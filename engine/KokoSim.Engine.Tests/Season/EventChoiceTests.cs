@@ -112,7 +112,7 @@ events:
     private static readonly EventStance[] CohesionStances = { EventStance.Scold, EventStance.Listen, EventStance.Captain };
 
     private static IReadOnlyList<GameEvent> RepositoryEvents()
-        => EventTableParser.Parse(File.ReadAllText(FindDataFile("events.yaml")));
+        => EventTableParser.Parse(File.ReadAllText(TestData.Find("events.yaml")));
 
     [Fact]
     public void RepositoryTable_BranchedEvents_HaveAllThreeStancesAndSixOutcomes()
@@ -569,15 +569,4 @@ events:
         return n;
     }
 
-    private static string FindDataFile(string fileName)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            var candidate = Path.Combine(dir.FullName, "data", fileName);
-            if (File.Exists(candidate)) return candidate;
-            dir = dir.Parent;
-        }
-        throw new FileNotFoundException($"data/{fileName} がリポジトリ内に見つかりません。");
-    }
 }

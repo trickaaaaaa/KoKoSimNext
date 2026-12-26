@@ -16,7 +16,7 @@ public sealed class ParodySchoolNameTests
 {
     private static SchoolNameVocab LoadVocab()
         => SchoolNamesLoader.LoadFromFile(
-            Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("school-names.yaml"));
+            TestData.Find("school-names.yaml"));
 
     private static SchoolNameVocab WithoutParody(SchoolNameVocab v) => v with
     {

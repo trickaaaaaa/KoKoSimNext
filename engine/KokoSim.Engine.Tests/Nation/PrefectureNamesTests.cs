@@ -40,7 +40,7 @@ public sealed class PrefectureNamesTests
     public void Yaml_AndConstantTable_AreAligned()
     {
         var table = KokoSim.Config.PrefectureTableLoader.LoadFromFile(
-            Balance.BalanceRegressionTests.FindDataFile("prefectures.yaml"));
+            TestData.Find("prefectures.yaml"));
 
         Assert.Equal(47, table.Prefectures.Count);
         foreach (var info in table.Prefectures)

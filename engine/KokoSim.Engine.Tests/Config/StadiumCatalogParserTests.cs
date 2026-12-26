@@ -15,7 +15,7 @@ public sealed class StadiumCatalogParserTests
     [Fact]
     public void RepositoryYaml_ParsesIdenticallyToTheConfigLoader()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("stadiums.yaml");
+        var path = TestData.Find("stadiums.yaml");
         var text = File.ReadAllText(path);
         var expected = StadiumCatalogLoader.Parse(text);
         var actual = StadiumCatalogParser.Parse(text);

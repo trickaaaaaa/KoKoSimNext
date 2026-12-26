@@ -17,7 +17,7 @@ public sealed class GrowthShapeTests
     private const ulong Seed = 42UL;
 
     private static GrowthShapeTargets LoadTargets()
-        => BalanceTargetsLoader.LoadGrowthShapeFromFile(BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+        => BalanceTargetsLoader.LoadGrowthShapeFromFile(TestData.Find("balance-targets.yaml"));
 
     /// <summary>Heavy の学校数とシード（2026-12-05 オーナー決定＝2000校×2シードの平均。1シードあたり新入生 約2万人）。</summary>
     private const int HeavySchools = 2000;
@@ -36,7 +36,7 @@ public sealed class GrowthShapeTests
         var results = GrowthShape.FocusSurvival(targets, HeavySchools, HeavySeeds);
         Assert.All(results.SelectMany(r => r.PerSeed),
             s => Assert.True(s.EntryCount >= 30, $"{s.Spec.Label}: 入学時の該当者が少なすぎて割合が測れない（{s.EntryCount}人）"));
-        var failures = results.Where(r => double.IsNaN(r.Survival) || r.Survival < targets.MinSurvival)
+        var failures = results.Where(r => !GrowthShape.Passes(r.Survival, targets.MinSurvival))
             .Select(r => $"{r.Spec.Label}（{r.Regimen}）: 残る割合 {r.Survival:0.00}（シードごと "
                          + string.Join("／", r.PerSeed.Select(s => $"{s.Entry:P1}→{s.Graduation:P1}＝{s.Survival:0.00}")) + "）")
             .ToList();

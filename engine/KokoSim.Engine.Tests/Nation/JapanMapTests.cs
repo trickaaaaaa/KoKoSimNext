@@ -15,7 +15,7 @@ public sealed class JapanMapTests
 {
     private static JapanMap LoadReal()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("japan-map.yaml");
+        var path = TestData.Find("japan-map.yaml");
         var map = JapanMapParser.Parse(File.ReadAllText(path));
         Assert.NotNull(map);
         return map!;

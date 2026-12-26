@@ -35,8 +35,9 @@ public static class MatchReplayVersion
     /// 4: 代打で退いた自校の投手が、守備に就く前の継投の指示で試合へ戻らないようにした（issue #2477）。
     /// 4: 週の球数上限に達した投手を継投で選ばない・選べないようにした（固定の試合は上限なし＝指紋に出ない。issue #2476）。
     /// 4: 校風「全員野球」の代打・代走・継投を型なしより多くした（固定の試合は両校とも型なし＝指紋に出ない。issue #2478）。
+    /// 5: 打席の途中で継投したとき、交代までの球数・疲労を前の投手へ付けるようにした（采配AI同士は打席途中で替えない＝固定の試合の指紋は不変。issue #2957）。
     /// </summary>
-    public const int Schema = 4;
+    public const int Schema = 5;
 
     private static readonly Lazy<string> Probe = new(Compute, LazyThreadSafetyMode.ExecutionAndPublication);
 

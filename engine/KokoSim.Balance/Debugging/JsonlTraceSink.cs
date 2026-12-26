@@ -40,8 +40,7 @@ public sealed class JsonlTraceSink : IDebugTraceSink, System.IDisposable
     /// <summary>ファイルへ書き出すシンクを開く（親ディレクトリは自動作成）。</summary>
     public static JsonlTraceSink OpenFile(string path, Kinds kinds = Kinds.All)
     {
-        var dir = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path));
-        if (!string.IsNullOrEmpty(dir)) System.IO.Directory.CreateDirectory(dir);
+        OutputFile.EnsureDirectory(path);
         // BOM なしの UTF-8。先頭行に BOM が付くと jq が読めない（JSONL の要件は「1行=1JSON」）。
         var utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
         return new JsonlTraceSink(new System.IO.StreamWriter(path, append: false, utf8NoBom), kinds, ownsWriter: true);

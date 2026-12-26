@@ -317,7 +317,8 @@ public static class CoefficientsLoader
         {
             "equipment" => PurchaseKind.Equipment,
             "gear" => PurchaseKind.Gear,
-            _ => PurchaseKind.Facility,
+            "facility" or null or "" => PurchaseKind.Facility,
+            _ => throw new InvalidDataException($"施設の kind が未知: '{s}'（facility／equipment／gear）"),
         };
     }
 
@@ -519,14 +520,15 @@ public static class CoefficientsLoader
 
     private sealed class AeroDto
     {
-        public double BallMassKg { get; set; } = 0.145;
-        public double BallRadiusM { get; set; } = 0.0365;
-        public double AirDensity { get; set; } = 1.225;
-        public double Gravity { get; set; } = 9.81;
-        public double DragCoefficient { get; set; } = 0.35;
-        public double BattedBallDragScale { get; set; } = 1.2;
-        public double LiftCoefficientPerSpinFactor { get; set; } = 0.80;
-        public double MaxLiftCoefficient { get; set; } = 0.35;
+        private static readonly Aerodynamics D = new();
+        public double BallMassKg { get; set; } = D.BallMassKg;
+        public double BallRadiusM { get; set; } = D.BallRadiusM;
+        public double AirDensity { get; set; } = D.AirDensity;
+        public double Gravity { get; set; } = D.Gravity;
+        public double DragCoefficient { get; set; } = D.DragCoefficient;
+        public double BattedBallDragScale { get; set; } = D.BattedBallDragScale;
+        public double LiftCoefficientPerSpinFactor { get; set; } = D.LiftCoefficientPerSpinFactor;
+        public double MaxLiftCoefficient { get; set; } = D.MaxLiftCoefficient;
 
         public Aerodynamics ToModel() => new()
         {
@@ -543,7 +545,8 @@ public static class CoefficientsLoader
 
     private sealed class MoundDto
     {
-        public double ReleaseToPlateDistanceM { get; set; } = 16.74;
+        private static readonly MoundGeometry D = new();
+        public double ReleaseToPlateDistanceM { get; set; } = D.ReleaseToPlateDistanceM;
 
         public MoundGeometry ToModel() => new()
         {
@@ -683,19 +686,20 @@ public static class CoefficientsLoader
             "changeup" => PitchType.Changeup,
             "shuuto" => PitchType.Shuuto,
             "sinker" => PitchType.Sinker,
-            _ => PitchType.Fastball,
+            _ => throw new InvalidDataException($"未知の球種: '{s}'"),
         };
     }
 
     private sealed class ControlToSigmaDto
     {
-        public double InterceptCm { get; set; } = 30.0;
-        public double SlopeCmPerPoint { get; set; } = 0.22;
-        public double MinSigmaCm { get; set; } = 2.0;
-        public double ExtraBelowCmPerPoint { get; set; } = 0.27;
-        public double ExtraAboveCmPerPoint { get; set; } = 0.25;
-        public double ShapeWideExponent { get; set; } = 0.12;
-        public double ShapeTallExponent { get; set; } = 0.03;
+        private static readonly PitchingCoefficients D = new();
+        public double InterceptCm { get; set; } = D.ControlSigmaInterceptCm;
+        public double SlopeCmPerPoint { get; set; } = D.ControlSigmaSlopeCmPerPoint;
+        public double MinSigmaCm { get; set; } = D.ControlSigmaMinCm;
+        public double ExtraBelowCmPerPoint { get; set; } = D.ControlSigmaExtraBelowCmPerPoint;
+        public double ExtraAboveCmPerPoint { get; set; } = D.ControlSigmaExtraAboveCmPerPoint;
+        public double ShapeWideExponent { get; set; } = D.ControlShapeWideExponent;
+        public double ShapeTallExponent { get; set; } = D.ControlShapeTallExponent;
     }
 
     private sealed class BattingDto
@@ -2766,7 +2770,7 @@ public static class CoefficientsLoader
         public KokoSim.Engine.Players.PersonalityProfile ToModel() => new()
         {
             Type = Enum.TryParse<KokoSim.Engine.Players.Personality>(Type, ignoreCase: true, out var t)
-                ? t : KokoSim.Engine.Players.Personality.Normal,
+                ? t : throw new InvalidDataException($"未知の性格タイプ: '{Type}'"),
             SpawnWeight = SpawnWeight,
             LeadershipMeanOffset = LeadershipMeanOffset,
             Receptiveness = Receptiveness,
@@ -4454,7 +4458,7 @@ public static class CoefficientsLoader
         public int MinDoublePlayChances { get; set; } = D.MinDoublePlayChances;
         public int MinStealAttempts { get; set; } = D.MinStealAttempts;
         public int MinEdgeTakes { get; set; } = D.MinEdgeTakes;
-        public Dictionary<string, List<double>> Quantiles { get; set; } = new();
+        public Dictionary<string, List<double>>? Quantiles { get; set; }
 
         public KokoSim.Engine.Analytics.AnalyticsCoefficients ToModel() => new()
         {
@@ -4502,7 +4506,7 @@ public static class CoefficientsLoader
             MinDoublePlayChances = MinDoublePlayChances,
             MinStealAttempts = MinStealAttempts,
             MinEdgeTakes = MinEdgeTakes,
-            Quantiles = Quantiles.ToDictionary(x => x.Key, x => (IReadOnlyList<double>)x.Value.ToArray()),
+            Quantiles = Quantiles is null ? D.Quantiles : Quantiles.ToDictionary(x => x.Key, x => (IReadOnlyList<double>)x.Value.ToArray()),
         };
     }
 

@@ -209,7 +209,7 @@ public class AbilityExpectationTests
     [Fact]
     public void RepositoryYaml_WatchesTheHiddenAbilitiesWhereTheyShouldNotWork()
     {
-        var t = BalanceTargetsLoader.LoadAbilitySensitivityFromFile(BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+        var t = BalanceTargetsLoader.LoadAbilitySensitivityFromFile(TestData.Find("balance-targets.yaml"));
         Assert.True(t.Abilities["pitcher_arm_deception"].Metrics["PC7@G15"].IsInvariant);
         Assert.True(t.Abilities["pitcher_spin_efficiency"].Metrics["E2"].IsInvariant);
         Assert.Contains("PC7@G15", AbilitySweep.SplitMetricKeys(t));

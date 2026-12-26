@@ -220,7 +220,7 @@ public static partial class AtBatSimulation
         if (rows is not null)
         {
             var ordered = rows.OrderBy(r => int.Parse(r[..r.IndexOf(',')], CultureInfo.InvariantCulture));
-            File.WriteAllLines(csvPath!, new[] { "ab,dist_m,hang_s,dir,caught,role,catch_margin_s" }.Concat(ordered));
+            OutputFile.WriteAllLines(csvPath!, new[] { "ab,dist_m,hang_s,dir,caught,role,catch_margin_s" }.Concat(ordered));
         }
 
         return new OutfieldReachProfile

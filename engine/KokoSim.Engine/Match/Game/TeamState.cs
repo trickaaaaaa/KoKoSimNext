@@ -247,6 +247,8 @@ public sealed class TeamState
             : FielderAt(pos);
     public int PitchesThrown { get; private set; }
     public int Runs { get; set; }
+    /// <summary>いまの打席が始まった時点の得点。打席中の暴投・捕逸・重盗の生還も「その打席の失点」に数えるための控え（issue #2985）。</summary>
+    public int PaStartRuns { get; set; }
     public int PitcherChanges { get; private set; }
     /// <summary>直近の継投の詳細（issue #209 表現。イニング非依存。ドライバがイニングを付けてログ化する）。観測専用。</summary>
     public PitchingChangeOutcome? LastPitchingChange { get; private set; }
@@ -622,6 +624,19 @@ public sealed class TeamState
         var a = GetOrAddPit(key);
         a.Pitches += pitches;
         AppearanceOf(key, onMound: true).Pitches += pitches;
+    }
+
+    /// <summary>
+    /// 打席の途中で継投したとき、前の投手がその打席で投げた球数と疲労（ギア込み）を前の投手へ確定させる（issue #2957）。
+    /// 交代の時点でスティントは保存済みなのでそこへ足し、登板記録（週の球数上限・成績）にも足す。対戦記録は動かさない。
+    /// </summary>
+    public void CommitMidPaPitches(Player outgoing, int pitches, double fatiguePitches)
+    {
+        if (pitches <= 0) return;
+        var key = KeyOf(outgoing);
+        _stint.TryGetValue(key, out var s);
+        _stint[key] = (s.Pitches + pitches, s.Fatigue + fatiguePitches);
+        RecordUnresolvedPitches(outgoing, pitches);
     }
 
     /// <summary>当該試合でこの打者が既に完了した打席数（尻上がり等の試合内非線形スキル用, 設計書10）。</summary>
@@ -1188,8 +1203,10 @@ public sealed class TeamState
     /// <summary>
     /// rattledThreshold: 精神力込みの発生閾値（<see cref="Tactics.TacticsCoefficients.RattledThresholdFor"/>）。
     /// outsThisPa/recoveryOuts: 動揺中に無失点でアウトを積んだ数がrecoveryOutsに達すると自然回復（issue #73）。
+    /// runsThisPa: その打席で入った得点（打席の途中の暴投・捕逸・重盗の生還も含む）。失点した打席は立ち直りに数えず、積んだアウトも数え直す（issue #2985）。
     /// </summary>
-    public void NotePitchingResult(PlateAppearanceResult r, int rattledThreshold, int outsThisPa, int recoveryOuts)
+    public void NotePitchingResult(PlateAppearanceResult r, int rattledThreshold, int outsThisPa, int recoveryOuts,
+        int runsThisPa = 0)
     {
         if (r.IsHit() || r is PlateAppearanceResult.Walk or PlateAppearanceResult.HitByPitch
             or PlateAppearanceResult.ReachedOnError)
@@ -1201,7 +1218,11 @@ public sealed class TeamState
         else
         {
             _consecutiveBaserunners = 0;
-            if (PitcherRattled)
+            if (PitcherRattled && runsThisPa > 0)
+            {
+                _outsSinceRattled = 0;
+            }
+            else if (PitcherRattled)
             {
                 _outsSinceRattled += outsThisPa;
                 if (_outsSinceRattled >= recoveryOuts) ClearRattled();

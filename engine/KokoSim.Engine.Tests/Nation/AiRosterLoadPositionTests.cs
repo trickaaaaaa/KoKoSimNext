@@ -21,8 +21,8 @@ public sealed class AiRosterLoadPositionTests
             .ToList();
         foreach (var s in schools) before.GetOrBootstrap(s, 2);
 
-        var json = JsonValue.Parse(AiRosterSaves.NationRostersToJson(before).ToString()).AsArray();
-        AiRosterSaves.RestoreInto(after, json);
+        var json = JsonValue.Parse(RosterBlobSaves.ToJson(before.Snapshot()).ToString()).AsObject();
+        foreach (var r in RosterBlobSaves.FromJson(json)) after.RestoreRoster(r);
 
         foreach (var s in schools)
         {

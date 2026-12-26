@@ -39,8 +39,8 @@ public sealed class LowTierRegressionTests
     public void LowTierMatchups_StayWithinTargetBands(ulong seed)
     {
         var targets = BalanceTargetsLoader.LoadLowTierFromFile(
-            BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
-        var coeffPath = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+            TestData.Find("balance-targets.yaml"));
+        var coeffPath = TestData.Find("coefficients.yaml");
 
         // レポート（out/tier-matchup-*.md）と同じ経路で測る＝帯が守るものと目で見るものを一致させる。
         var cells = TierMatchupSimulation.MeasureManagerLadder(
@@ -88,8 +88,8 @@ public sealed class LowTierRegressionTests
     public void LowTierMercyMatchups_StayWithinTargetBands(ulong seed)
     {
         var targets = BalanceTargetsLoader.LoadLowTierMercyFromFile(
-            BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
-        var coeffPath = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+            TestData.Find("balance-targets.yaml"));
+        var coeffPath = TestData.Find("coefficients.yaml");
 
         var cells = TierMatchupSimulation.MeasureManagerLadder(
             games: 800, seed, coeffPath, new RosterCoefficients(), new[] { 40.0, 45.0, 50.0 }, mercy: true);
@@ -122,8 +122,8 @@ public sealed class LowTierRegressionTests
     public void Bands_WouldCatch_TheUnmutedGradient()
     {
         var targets = BalanceTargetsLoader.LoadLowTierFromFile(
-            BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
-        var coeffPath = BalanceRegressionTests.FindDataFile("coefficients.yaml");
+            TestData.Find("balance-targets.yaml"));
+        var coeffPath = TestData.Find("coefficients.yaml");
 
         // 効き 1.0（寝かせない）＝設計書21 以前の物理層に戻した世界。生成は既定（圧縮恒等）のまま。
         var cells = TierMatchupSimulation.MeasureManagerLadder(

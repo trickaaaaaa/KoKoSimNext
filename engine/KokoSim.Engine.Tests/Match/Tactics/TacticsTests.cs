@@ -655,6 +655,21 @@ public sealed class TacticsTests
     }
 
     [Fact]
+    public void Rattled_DoesNotRecoverOnOutsThatAllowedRuns()
+    {
+        var st = new TeamState(TeamOf("A"));
+        for (int i = 0; i < 3; i++) st.NotePitchingResult(PlateAppearanceResult.Single, 3, 0, 2);
+        Assert.True(st.PitcherRattled);
+        st.NotePitchingResult(PlateAppearanceResult.InPlayOut, 3, 1, 2, runsThisPa: 1); // 犠飛
+        st.NotePitchingResult(PlateAppearanceResult.InPlayOut, 3, 1, 2, runsThisPa: 1); // ゴロの間の生還
+        Assert.True(st.PitcherRattled);
+        st.NotePitchingResult(PlateAppearanceResult.InPlayOut, 3, 1, 2);
+        Assert.True(st.PitcherRattled); // 数え直し＝無失点の1アウト目
+        st.NotePitchingResult(PlateAppearanceResult.InPlayOut, 3, 1, 2);
+        Assert.False(st.PitcherRattled);
+    }
+
+    [Fact]
     public void Rattled_RecoveryProgressResetsOnNewBaserunner()
     {
         var st = new TeamState(TeamOf("A"));
@@ -1033,7 +1048,7 @@ public sealed class TacticsTests
     [Fact]
     public void CoefficientsYaml_LoadsPressureAndTactics()
     {
-        var path = Engine.Tests.Balance.BalanceRegressionTests.FindDataFile("coefficients.yaml");
+        var path = TestData.Find("coefficients.yaml");
         var b = KokoSim.Config.CoefficientsLoader.LoadFromFile(path);
         Assert.Equal(new PressureCoefficients().MultiplierSlope, b.Pressure.MultiplierSlope, 9);
         Assert.Equal(new TacticsCoefficients().SacBuntProb, b.Tactics.SacBuntProb, 9);

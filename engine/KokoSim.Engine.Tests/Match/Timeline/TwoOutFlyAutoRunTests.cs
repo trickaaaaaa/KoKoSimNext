@@ -61,8 +61,8 @@ public sealed class TwoOutFlyAutoRunTests
         Assert.NotNull(beforeContact);
         Assert.InRange(DistanceFromFirst(beforeContact!.Value), 0.0, Baserunning.HomeLeadDistanceM + 1e-6);
 
-        // 捕球時刻（0.85 + 3.0 = 3.85s）には一塁から動き出している。
-        var catchAt = 0.85 + 3.0;
+        // 捕球時刻（TimelineBuilder.ContactAt + 3.0 = 3.85s）には一塁から動き出している。
+        var catchAt = TimelineBuilder.ContactAt + 3.0;
         var atCatch = PlaybackEvaluator.RunnerAt(r, catchAt);
         Assert.NotNull(atCatch);
         Assert.True(DistanceFromFirst(atCatch!.Value) > 1.0, "2アウトのフライで走者がスタートを切っていない");
@@ -89,7 +89,7 @@ public sealed class TwoOutFlyAutoRunTests
         var r = Assert.Single(play.Runners, x => x.Label == "走一");
 
         var start = PlaybackEvaluator.RunnerAt(r, 0.0);
-        var atCatch = PlaybackEvaluator.RunnerAt(r, 0.85 + 3.0);
+        var atCatch = PlaybackEvaluator.RunnerAt(r, TimelineBuilder.ContactAt + 3.0);
         var end = PlaybackEvaluator.RunnerAt(r, tl.Duration);
         Assert.NotNull(start);
         Assert.NotNull(atCatch);

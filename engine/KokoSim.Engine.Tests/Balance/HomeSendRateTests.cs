@@ -18,7 +18,7 @@ public sealed class HomeSendRateTests
     public void SingleSecondRunner_ScoresLessOftenWithFewerOuts_WithinBands()
     {
         var targets = BalanceTargetsLoader.LoadGameFromFile(
-            BalanceRegressionTests.FindDataFile("balance-targets.yaml"));
+            TestData.Find("balance-targets.yaml"));
 
         var samples = new List<HomeThrowSample>();
         var gate = new object();

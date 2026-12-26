@@ -168,7 +168,7 @@ public sealed class UnassistedPutoutTests
         // 一塁手のカバー移動は捕球後に始まる（捕球点でボールを持ってからベースへ運ぶ）。
         var cover = Assert.Single(tl.Moves, m => m.Role == FieldPosition.FirstBase && Near(m.To, first));
         Assert.Equal(FielderTask.CoverBase, cover.Task);
-        Assert.True(cover.T0 >= 0.85 + play.FieldedAtSeconds!.Value - 1e-6, "カバー移動が捕球より前に始まっている");
+        Assert.True(cover.T0 >= TimelineBuilder.ContactAt + play.FieldedAtSeconds!.Value - 1e-6, "カバー移動が捕球より前に始まっている");
     }
 
     [Fact]

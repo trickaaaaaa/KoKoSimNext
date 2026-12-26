@@ -180,8 +180,8 @@ public sealed class JudgementOverlayTests
         var j = Assert.Single(tl.Judgements);
         Assert.Equal(JudgementKind.Out, j.Kind);
         Assert.Equal("打", j.Label);
-        Assert.Equal(ContactAtSeconds + play.FieldedAtSeconds!.Value, j.T, 6);
-        Assert.NotEqual(ContactAtSeconds + play.BatterToFirstSeconds, j.T, 6);
+        Assert.Equal(TimelineBuilder.ContactAt + play.FieldedAtSeconds!.Value, j.T, 6);
+        Assert.NotEqual(TimelineBuilder.ContactAt + play.BatterToFirstSeconds, j.T, 6);
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public sealed class JudgementOverlayTests
 
         var j = Assert.Single(tl.Judgements);
         Assert.Equal(JudgementKind.Out, j.Kind);
-        Assert.Equal(ContactAtSeconds + play.ThrowArriveSeconds!.Value, j.T, 6);
+        Assert.Equal(TimelineBuilder.ContactAt + play.ThrowArriveSeconds!.Value, j.T, 6);
         Assert.True(j.T < BatterLeg(tl).T1, "判定は走者到達より前のはず（走者は判定確定後も一塁まで走り切る）");
     }
 
@@ -231,7 +231,7 @@ public sealed class JudgementOverlayTests
         var j = Assert.Single(tl.Judgements);
         Assert.Equal(JudgementKind.Fair, j.Kind);
         Assert.Equal("打", j.Label);
-        Assert.Equal(ContactAtSeconds + play.HangTimeSeconds, j.T, 6); // 着地の瞬間(landAt)
+        Assert.Equal(TimelineBuilder.ContactAt + play.HangTimeSeconds, j.T, 6); // 着地の瞬間(landAt)
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public sealed class JudgementOverlayTests
 
         var j = Assert.Single(tl.Judgements);
         Assert.Equal(JudgementKind.Fair, j.Kind);
-        Assert.Equal(ContactAtSeconds + play.HangTimeSeconds, j.T, 6);
+        Assert.Equal(TimelineBuilder.ContactAt + play.HangTimeSeconds, j.T, 6);
     }
 
     [Fact]
@@ -288,7 +288,7 @@ public sealed class JudgementOverlayTests
 
         var j = Assert.Single(tl.Judgements);
         Assert.Equal(JudgementKind.Fair, j.Kind);
-        Assert.Equal(ContactAtSeconds + play.HangTimeSeconds, j.T, 6); // 着地の瞬間(landAt)
+        Assert.Equal(TimelineBuilder.ContactAt + play.HangTimeSeconds, j.T, 6); // 着地の瞬間(landAt)
     }
 
     [Fact]
@@ -337,8 +337,6 @@ public sealed class JudgementOverlayTests
         Assert.Equal(JudgementKind.Out, j.Kind);
     }
 
-    /// <summary>投球開始→接触までのリード[s]（TimelineBuilder の ContactAt と同値。private const のため複製）。</summary>
-    private const double ContactAtSeconds = 0.85;
 
     // --- PlayTimelineAdapter: OutAtEnd/CloseCall はそのままPlaybackRunへ通る ---
 

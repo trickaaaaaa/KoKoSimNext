@@ -20,7 +20,6 @@ namespace KokoSim.Engine.Tests.Match.Timeline;
 /// </summary>
 public sealed class RunnerLegMatchesVerdictTests
 {
-    private const double ContactAtSeconds = 0.85;
     private static readonly FieldGeometry Field = new();
     private static readonly BaserunningCoefficients Baserunning = new();
     private static readonly FieldingCoefficients Fielding = new();
@@ -56,7 +55,7 @@ public sealed class RunnerLegMatchesVerdictTests
             var moves = new List<RunnerMove> { new(runner, fromBase, toBase, Out: false) };
             var tl = TimelineBuilder.AppendRunnerLegs(BaseTimeline(play), moves, Field, Baserunning, Fielding);
 
-            var expected = ContactAtSeconds
+            var expected = TimelineBuilder.ContactAt
                            + HomePlayResolver.RunnerTimeSeconds(runner, fromBase, toBase, Field, Baserunning);
 
             Assert.Equal(expected, ArriveOf(tl, "走1"));   // 許容差なし＝判定とまったく同じ時刻
@@ -79,7 +78,7 @@ public sealed class RunnerLegMatchesVerdictTests
         };
         var tl = TimelineBuilder.AppendRunnerLegs(BaseTimeline(play), moves, Field, Baserunning, Fielding);
 
-        var expected = ContactAtSeconds
+        var expected = TimelineBuilder.ContactAt
                        + HomePlayResolver.RunnerTimeSeconds(runner, 3, 4, Field, Baserunning, delay);
         Assert.Equal(expected, ArriveOf(tl, "走1"));
 
@@ -110,7 +109,7 @@ public sealed class RunnerLegMatchesVerdictTests
             // ExtraBaseResolver.ResolveBases が塁打数を決めるのに使った到達時刻そのもの。
             var perBase = RunnerClock.SegmentSeconds(
                 batter.ToBatter(Baserunning.AbilityEffect).SpeedToFirstMps(), 1, 2, ExtraBaseResolver.BatterContextOf(Fielding), Field);
-            var expected = ContactAtSeconds + play.BatterToFirstSeconds;
+            var expected = TimelineBuilder.ContactAt + play.BatterToFirstSeconds;
             for (var b = 1; b < toBase; b++) expected += perBase;
 
             Assert.Equal(expected, ArriveOf(tl, "打"));   // 許容差なし＝判定とまったく同じ時刻
@@ -137,7 +136,7 @@ public sealed class RunnerLegMatchesVerdictTests
 
         // #316 以前の表示式をそのまま書き下したもの。
         var oldPerBase = Field.BaseDistanceM / runner.ToFielder(Baserunning.AbilityEffect).SprintSpeedMps + 0.35;
-        var oldArrive = ContactAtSeconds + 0.10 + (toBase - fromBase) * oldPerBase;
+        var oldArrive = TimelineBuilder.ContactAt + 0.10 + (toBase - fromBase) * oldPerBase;
 
         var gained = oldArrive - ArriveOf(tl, "走1");
         Assert.True(gained >= atLeastSeconds,

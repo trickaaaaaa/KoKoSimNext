@@ -13,9 +13,9 @@ public static partial class AtBatSimulation
     /// 打席の経路（<see cref="RunGrounderGapProfile"/> と同じ打席）で、ゴロ系の2つの定義が食い違う件数を数える。
     /// 返り値: (ゴロ系, 両方真, フラグだけ真, 処理野手だけ外野)。
     /// </summary>
-    public static (long Grounders, long Both, long FlagOnly, long RoleOnly) CheckThroughDefinition(int atBats, ulong seed)
+    public static (long Grounders, long Both, long FlagOnly, long RoleOnly) CheckThroughDefinition(int atBats, ulong seed, string? coefficientsPath = null)
     {
-        var ctx = BuildContext(null);
+        var ctx = BuildContext(coefficientsPath);
         var root = new Xoshiro256Random(seed);
         long n = 0, both = 0, flagOnly = 0, roleOnly = 0;
         for (var i = 0; i < atBats; i++)

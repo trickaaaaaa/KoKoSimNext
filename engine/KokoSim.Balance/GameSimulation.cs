@@ -264,7 +264,7 @@ public static partial class GameSimulation
     {
         var ctx = BuildContext(coefficientsPath, field);
         // 天候は既定オフ。coefficients.yaml に weather ブロックがあっても applyWeather:false の間は剥がして従来挙動に固定する。
-        if (!applyWeather) ctx = ctx with { Weather = null };
+        ctx = ApplyWeatherChoice(ctx, applyWeather);
         // 係数ファイルの外から文脈を差し替える口（表示→物理の効きの掃引など。既定 null＝従来と1ビットも変えない）。
         if (contextTransform is not null) ctx = contextTransform(ctx);
         var brain = useTacticsBrain ? new StandardTacticsBrain(ctx.Tactics, ctx.Baserunning) : null;
@@ -601,6 +601,16 @@ public static partial class GameSimulation
         };
     }
 
+    /// <summary>
+    /// --weather の選択を文脈へ反映する（issue #2997）。false＝天候を剥がす（従来）。true＝係数ファイルに weather が無くても
+    /// C#既定の8月の気温（YAML と同じ値）を入れる＝係数ファイルの有無によらず夏の気温で測る。
+    /// </summary>
+    public static GameContext ApplyWeatherChoice(GameContext ctx, bool applyWeather)
+    {
+        if (!applyWeather) return ctx with { Weather = null };
+        return ctx.Weather is null ? ctx with { Weather = WeatherModel.ForMonth(8) } : ctx;
+    }
+
     public static GameContext BuildContext(string? coefficientsPath, FieldGeometry? field = null)
     {
         var geom = field ?? new FieldGeometry();
@@ -622,7 +632,7 @@ public static partial class GameSimulation
             // Issue #120/#803/#971: 天候（月別気温）モデル。null＝weather ブロック無し＝無効。
             // Heavy の summer 帯（games_10k_summer）は夏の甲子園（8月）想定なので8月ぶんを使う（従来と同値）。
             Weather = b.Weather?.ForMonth(8),
-            Wind = b.Wind,   // issue #1614: Weather が有効な試合（--apply-weather）だけで実際に効く
+            Wind = b.Wind,   // issue #1614: Weather が有効な試合（--weather）だけで実際に効く
             Form = b.Form,
             Skills = b.Skills,
             Pressure = b.Pressure,
