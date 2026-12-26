@@ -43,6 +43,19 @@ public sealed class PurchaseCatalogTests
         Assert.Equal(140, e.BudgetAdd);
     }
 
+    /// <summary>issue #2972: どの施設の組み合わせでも練習時間（基準300＋増分）は配分の刻み（10分）の倍数。</summary>
+    [Fact]
+    public void EveryFacilityTier_BudgetAddKeepsStepMultiple()
+    {
+        foreach (var f in Catalog.Facilities)
+        {
+            foreach (var t in f.Tiers)
+                Assert.True(t.BudgetAdd % TrainingPresets.StepMinutes == 0, f.Id + " の増分 " + t.BudgetAdd);
+            var acc = 0;
+            foreach (var t in f.Tiers) { acc += t.BudgetAdd; Assert.Equal(0, (300 + acc) % TrainingPresets.StepMinutes); }
+        }
+    }
+
     [Fact]
     public void NewItems_HaveNoCoefOrBudget()
     {

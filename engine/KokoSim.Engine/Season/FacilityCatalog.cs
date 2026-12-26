@@ -184,8 +184,8 @@ public sealed record FacilityCatalog
                 Tiers = new[]
                 {
                     new FacilityUpgrade(),
-                    new FacilityUpgrade { Cost = 3000, CoefAdd = 0.05, BudgetAdd = 15 },
-                    new FacilityUpgrade { Cost = 5000, CoefAdd = 0.05, BudgetAdd = 15 },
+                    new FacilityUpgrade { Cost = 3000, CoefAdd = 0.05, BudgetAdd = 10 },
+                    new FacilityUpgrade { Cost = 5000, CoefAdd = 0.05, BudgetAdd = 20 },
                     new FacilityUpgrade { Cost = 8000, CoefAdd = 0.05, BudgetAdd = 20 },
                 },
             },
