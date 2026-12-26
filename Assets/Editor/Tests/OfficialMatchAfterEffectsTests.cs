@@ -28,27 +28,24 @@ namespace KokoSim.EditorTests
             return $"{players}#{rec.OfficialWins}-{rec.OfficialLosses}#{s.LastOutcome.ManagerWon}";
         }
 
-        private static GameSession Enter(ulong seed)
+        /// <summary>本番と同じ入口（PlayerMatchResolver つきの夏大会）に入る。母種は固定。</summary>
+        private static GameSession Enter()
         {
             SaveGameIO.ResetForNewGame();
-            var s = GameSession.Current;
-            var field = new List<School> { NationService.ManagerSchool() };
-            field.AddRange(NationService.Nation.Schools.Where(x => x.Id != NationService.ManagerSchoolId).Take(3));
-            s.EnterTournament(TournamentKind.Summer, "テスト大会",
-                new TournamentRunner(field, field[0], new NationCoefficients(), new Xoshiro256Random(seed),
-                    new TournamentSchedule(), "テスト大会"), field);
-            return s;
+            GameSeed.Reset(0x3029UL);
+            TournamentEntry.Enter(TournamentKind.Summer);
+            return GameSession.Current;
         }
 
         [Test]
         public void AutoPlay_And_LiveComplete_LeaveSameAfterEffects()
         {
-            var s = Enter(7);
+            var s = Enter();
             s.PlayMatch();
             var auto = Snapshot(s);
             var autoScore = s.LastOutcome.Detail;
 
-            s = Enter(7);
+            s = Enter();
             var live = s.BeginMatch();
             var result = live.Progression.SkipDelegateToAi(live.ManagerIsAway, ManagerService.TacticalSenseForAi);
             s.CompleteMatch(result);
