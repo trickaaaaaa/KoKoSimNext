@@ -118,7 +118,7 @@
 /* Label の既定余白を消す（詳細度 11）。余白を持たせる Label は下で .tmo-scrim を前置して勝たせる（詳細度 20）。 */
 .tmo-scrim Label { margin: 0; padding: 0; }
 .tmo-card {
-    width: 800px;
+    width: 900px;
     flex-shrink: 0;
     background-color: var(--sbk-dialog);
     border-radius: var(--sbk-r-dialog);
@@ -143,7 +143,7 @@
     padding: 4px 14px;
 }
 
-/* 2. 状況欄（罫線で区切った3列：170 / 可変 / 300） */
+/* 2. 状況欄（罫線で区切った3列：170 / 可変 / 410） */
 .tmo-situ {
     flex-direction: row;
     flex-shrink: 0;
@@ -189,7 +189,7 @@
 .tmo-base--third { left: 3.7px; top: 14.4px; }
 .tmo-base--on { background-color: var(--color-accent); border-color: var(--color-accent); }
 .tmo-situ__score {
-    width: 300px; flex-shrink: 0;
+    width: 410px; flex-shrink: 0;
     flex-direction: row; align-items: center;
     padding: 14px 4px 14px 22px;
 }
@@ -214,7 +214,7 @@
 /* 「–」は点数の数字の高さに合わせる（校名の行ぶん下げる）。 */
 .tmo-scrim .tmo-score-sep { font-size: 18px; color: var(--sbk-mute); margin: 22px 14px 0 14px; }
 
-/* 3. 対戦欄（列 64 / 32 / 132 / 可変 / 196 / 30・行の高さ54・列間14） */
+/* 3. 対戦欄（列 64 / 32 / 148 / 可変 / 196 / 30・行の高さ54・列間14） */
 .tmo-matchup { flex-shrink: 0; margin-top: 22px; }
 .tmo-mrow {
     flex-direction: row; align-items: center;
@@ -225,7 +225,7 @@
 .tmo-mrow__role { width: 64px; flex-shrink: 0; font-size: 14px; color: var(--sbk-sub); }
 .tmo-mrow__num { width: 32px; flex-shrink: 0; margin-left: 14px; align-items: center; }
 .tmo-scrim .tmo-mrow__name {
-    width: 132px; flex-shrink: 0; margin-left: 14px;
+    width: 148px; flex-shrink: 0; margin-left: 14px;
     font-size: 20px; letter-spacing: 1.6px; color: var(--sbk-text);
     white-space: nowrap; overflow: hidden;
 }

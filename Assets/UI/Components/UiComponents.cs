@@ -123,6 +123,7 @@ namespace KokoSim.Unity.Components
             {
                 case RankChipSize.Large: chip.AddToClassList("grade--lg"); break;
                 case RankChipSize.XLarge: chip.AddToClassList("grade--xl"); break;
+                case RankChipSize.Small: chip.AddToClassList("grade--sm"); break;
             }
             return chip;
         }

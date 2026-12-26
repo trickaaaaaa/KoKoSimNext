@@ -83,16 +83,14 @@
 
 /* ── 施設台帳：ヘッダー ────────────────────────────────────
    線を引くのは表のヘッダー下だけ（UI原則④）。行の区切りは row-panel の枠が持つ。 */
-/* 左右の余白は行パネルの内側と実測で揃える（井 12 ＋ 枠 2/5 ＋ 行パディング 16）。
-   ここを row-well の padding だけで揃えると、行パネルの非対称ボーダー（案イのベタ影）ぶん
-   右端が 11px ずれて費用の数字がヘッダーと合わなくなる。 */
+/* 左右の余白は行パネルの内側と実測で揃える（スコアブックは井の余白0＋枠1＋行パディング16＝17px）。 */
 .mn-thead {
     flex-direction: row;
     align-items: center;
     height: var(--h-thead);
     flex-shrink: 0;
-    padding-left: 30px;
-    padding-right: 33px;
+    padding-left: 17px;
+    padding-right: 17px;
     border-bottom-width: 1px;
     border-bottom-color: var(--divider);
 }
@@ -112,15 +110,9 @@
     flex-grow: 1;
     min-height: 0;
 }
-/* 井の下端の余白と行間は共通値より詰める（1画面に見える行数を増やす・UI原則①）。 */
-.mn-well {
-    flex-shrink: 0;
-    padding-bottom: var(--sp-2);
-}
 /* 行の縦余白は落とし、背は中身（数字ラベル）に決めさせる。
    実測: 余白ありだと58px（枠余白15＋費用セル43）で、窓254pxに4.4行しか入らなかった。 */
 .mn-row {
-    margin-bottom: 2px;
     padding-top: 0;
     padding-bottom: 0;
 }
@@ -225,8 +217,8 @@
     flex-direction: row;
     align-items: center;
     flex-shrink: 0;
-    padding-left: 30px;
-    padding-right: 33px;
+    padding-left: 17px;
+    padding-right: 17px;
 }
 .mn-total {
     flex-direction: row;

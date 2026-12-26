@@ -155,7 +155,7 @@ namespace KokoSim.Unity.Match
             if (p.Number.Length > 0) numCell.Add(MakeLabel(p.Number, "sbk-patch", "f-num-bd"));
             row.Add(numCell);
 
-            row.Add(MakeLabel(p.Name, "tmo-mrow__name", "f-display"));
+            row.Add(MakeLabel((p.Name ?? "").Replace('　', ' '), "tmo-mrow__name", "f-display"));
             var detail = new VisualElement { pickingMode = PickingMode.Ignore };
             detail.AddToClassList("tmo-mrow__detail");
             if (p.Detail.Length > 0) detail.Add(MakeLabel(p.Detail, "tmo-mrow__detail-t", "tmo-mrow__detail-head", "f-body"));
