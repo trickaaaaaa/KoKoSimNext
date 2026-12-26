@@ -357,8 +357,8 @@ public enum ForcedOutcome
 ```
 
 > **このスケッチは起票時の案で、実装とは違う**。現行の `ForcedOutcome`（`engine/KokoSim.Engine/Debugging/ForcedOutcome.cs`）は
-> `None` を除いて**32種**。`PassedBall` は持たず（`WildPitch` の強制は `PassedBallProb = 0` に寄せる）、`Error` は `ReachedOnError`、
-> `TriplePlay`／`Balk`／`Squeeze`／`EnterTieBreak`／`WalkOff` は持たない（§12.1）。スケッチに無い種別として、
+> 種別の数は増えるたびに古くなるので書かない（一覧は enum を見る）。`PassedBall` は持たず（`WildPitch` の強制は `PassedBallProb = 0` に寄せる）、`Error` は `ReachedOnError`、
+> `TriplePlay`／`Balk`／`EnterTieBreak`／`WalkOff` は持たない（§12.1）。`Squeeze` もスクイズの成否そのものは固定しない（本塁の勝負だけを固定する `SqueezeHomeOut`／`SqueezeHomeSafe` はある）。スケッチに無い種別として、
 > 撮影用の `BuntInPlay`（#1089）・`SqueezeHomeOut`／`SqueezeHomeSafe`（#1841・スクイズで守備が本塁へ投げる／走者が刺される・間に合う）・`ChasedFoulFly`／`BigFoul`／`GroundFoul`／`HighFoul`（#1074）・`LinerFoul`（#1766・鋭いライナー性のファウル）・
 > `ThroughInfieldLeft`／`ThroughInfieldMiddle`／`ThroughInfieldRight`（#1591・#1639）・`InfieldLineOut`（#1724・内野手が通り道で捕るライナーのアウト）・`FieldingError`（#1247）・`OutfieldFumble`／`LongOutfieldFumble`（#2393・外野手のファンブル）を足してある。
 
@@ -553,7 +553,7 @@ return KokoSim.Unity.Debugging.DebugBridge.DumpState();   // JSON が返る
 | §3.4 YAML パース | （未指定） | engine の `ScenarioYamlParser`（純パーサ）＋ IO は Config/Unity 側 | Unity は YamlDotNet を持たない。`SchoolNameVocabParser` と同じ分け方で、CLI と Unity の解釈のズレを構造的に潰す |
 | §3.4 `data/debug/` の Unity 供給 | StreamingAssets 経路を流用 | **StreamingAssets へ複製しない**。Editor/Development Build はリポジトリの `data/debug/` を直読み | StreamingAssets へ置くとビルドに同梱されてしまい Q18-2 の「ディレクトリ単位で除外」と矛盾する。直読みなら除外を1行も書かずに除外できる |
 | §5 P4 候補スコア | `TacticsDecision` に候補スコア配列 | `PitchTacticsDirective.Explanation`（文字列）＋ `IExplainTactics` | `AiTacticsBrain` は「スコア比較」ではなく「①能力値の当たり外れ×②ティア関門」で手を絞る構造。候補スコアを捏造せず、実際の関門通過状況を出す |
-| §6.1 `ForcedOutcome` | 26種 | F4 時点で19種、**現在は28種（`None` 除く）**（F4 時点の19種から撮影用の9種を足した。上の追補とスケッチ直後の注記）。除外は（`TriplePlay` / `Balk` / `Squeeze` / `EnterTieBreak` / `WalkOff` を除外。`PassedBall` は持たず、`Error` は `ReachedOnError` に改名） | いずれも単独の抽選ゲートを持たず、守備の共同解決や試合状況の帰結として現れる。固定するには物理層の偽装か第二の解決経路が要り、どちらも不変条件#1に反する。`EnterTieBreak` は `TieBreakEnabled` ＋シナリオの開始イニング指定で作れる |
+| §6.1 `ForcedOutcome` | 26種 | F4 時点で19種、**現在は撮影用などを足して増え続けている（一覧は enum を見る）**（F4 時点の19種から撮影用を足した。上の追補とスケッチ直後の注記）。除外は（`TriplePlay` / `Balk` / `EnterTieBreak` / `WalkOff` を除外。`Squeeze` も成否は固定せず本塁の勝負だけ `SqueezeHome*` で固定。`PassedBall` は持たず、`Error` は `ReachedOnError` に改名） | いずれも単独の抽選ゲートを持たず、守備の共同解決や試合状況の帰結として現れる。固定するには物理層の偽装か第二の解決経路が要り、どちらも不変条件#1に反する。`EnterTieBreak` は `TieBreakEnabled` ＋シナリオの開始イニング指定で作れる |
 | §6.1 実装方式 | 抽選をスキップして固定 | 打席結果系は**投球ループごとスキップ**（敬遠と同じ・物理層を1回も回さない）／稀プレー系は**該当ゲートの確率を1.0にした1打席コピーの走塁係数**（抽選自体は残す） | 後者は乱数消費順が「そのゲートを既定オンにした状態」と一致するので、副作用の範囲が読める |
 | §5 HUD の等幅 | 等幅フォント | 固定幅 Label を横に並べて整列 | プロジェクトに等幅フォントが無く、空白詰めでは球種名の長さ差（Fork/Slider/Fastball）で桁が崩れる。整列はフォントに頼らずレイアウトで取る |
 
@@ -579,7 +579,7 @@ return KokoSim.Unity.Debugging.DebugBridge.DumpState();   // JSON が返る
 | F2 全シナリオ | 6件すべて宣言どおりの局面（イニング・表裏・アウト・走者・カウント・得点・打順・球数）で起動 |
 | F2 `DebugBridge` | 全メソッドを `execute_code`（C#6/codedom）から実行して確認。異常系はすべて `{"ok":false,"err":...}` を返し例外を投げない |
 | F2 `data/debug/` 欠損 | `ListScenarios()` が 0件で ok を返す（例外なし） |
-| F4 全 `ForcedOutcome` | 19種すべて1回で発動し、下流（進塁・記録・タイムライン）が破綻せず完走（F4 時点の実測。`ForcedOutcomeTests` は `None` 以外の全値を列挙して回すので、現在の28種も同じテストが見張る） |
+| F4 全 `ForcedOutcome` | 19種すべて1回で発動し、下流（進塁・記録・タイムライン）が破綻せず完走（F4 時点の実測。`ForcedOutcomeTests` は `None` 以外の全値を列挙して回すので、現在の全種も同じテストが見張る） |
 | F4 pitch粒度シーク | 往復（進む→戻る→進む）で同一トレース。シーク後に最後まで流すと中断なし実行と digest 一致 |
 | F3 HUD | A案（右サイドバー縦一列）で実装。表示専用でリングバッファを読むだけ＝`CaptureTrace` on/off の digest 一致に含まれる |
 

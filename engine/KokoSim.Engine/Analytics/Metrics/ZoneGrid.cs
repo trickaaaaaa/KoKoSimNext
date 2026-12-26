@@ -48,7 +48,7 @@ public static class ZoneGridMetrics
 {
     /// <summary>ゾーン別打率の値の ID（マスの番号を後ろに付ける: ZA0〜ZA8）。</summary>
     public const string BattingAverageId = "ZA";
-    /// <summary>投球位置の値の ID（ZL＝対左打者・ZR＝対右打者。マスの番号を後ろに付ける）。</summary>
+    /// <summary>投球位置の値の ID（ZPL＝対左打者・ZPR＝対右打者。マスの番号を後ろに付ける: ZPL0〜ZPR24）。</summary>
     public const string PitchLocationId = "ZP";
 
     /// <summary>

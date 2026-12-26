@@ -265,7 +265,7 @@ public sealed class SaveState
     // --- 注目試合の再生データ（issue #1580。v53 で追加） ---
     /// <summary>
     /// 注目試合（自校の全試合＋自県の上位ティア校＋甲子園）を同じエンジンで解き直すための入力
-    /// （<see cref="MatchReplayBook"/>）。再生した中身は持たない。自校が関わった試合は全履歴、他は直近2年。
+    /// （<see cref="MatchReplayBook"/>）。再生した中身は持たない。残す期間は <see cref="MatchReplayPolicy"/> による（自校の公式戦＝全履歴・自校の練習試合＝今年度だけ・他校＝直近2年・版違いは捨てる）。
     /// 空＝旧セーブか、まだ記録した試合がない。
     /// </summary>
     public MatchReplayBook MatchReplays { get; set; } = new();

@@ -124,7 +124,7 @@ public sealed class TournamentArchiveTests
         Assert.Equal(1, store.Archive.LastUniformNumber(1));
     }
 
-    /// <summary>同学年では暦の新しい大会の番号が優先（夏県→夏甲子園→秋→センバツ。センバツは1月＝進級前の学年のまま記録される）。</summary>
+    /// <summary>同学年では暦の新しい大会の番号が優先（夏県→夏甲子園→秋→センバツ。センバツは3月で4月の進級より前＝進級前の学年のまま記録される）。</summary>
     [Fact]
     public void LastUniformNumber_WithinGrade_PrefersTheLatestInCalendarOrder()
     {

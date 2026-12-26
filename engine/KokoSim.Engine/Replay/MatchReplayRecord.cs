@@ -8,8 +8,8 @@ using KokoSim.Engine.Season;
 namespace KokoSim.Engine.Replay;
 
 /// <summary>
-/// 残す理由（issue #1580）。複数立つことがある。<see cref="OwnSchool"/> が立つ試合は全履歴、他は直近の年だけ残す
-/// （OPEN-QUESTIONS Q15 未決3）。
+/// 残す理由（issue #1580）。複数立つことがある。どの試合をいつまで残すか（自校の公式戦・練習試合・他校・版違い）は
+/// <see cref="MatchReplayPolicy"/> が決める（OPEN-QUESTIONS Q15 未決3）。
 /// </summary>
 [Flags]
 public enum NotableReason

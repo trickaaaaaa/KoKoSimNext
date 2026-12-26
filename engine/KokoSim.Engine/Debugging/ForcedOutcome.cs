@@ -14,9 +14,10 @@ namespace KokoSim.Engine.Debugging;
 /// 決定論ゲート（digest）と統計集計から自動的に外れる。</para>
 ///
 /// <para><b>ここに無いもの</b>（設計書17 §6.1 のスケッチから外した理由）:
-/// TriplePlay / Balk / Squeeze / EnterTieBreak / WalkOff は、単独の抽選ゲートを持たず
+/// TriplePlay / Balk / EnterTieBreak / WalkOff は、単独の抽選ゲートを持たず
 /// 「守備の共同解決」や「試合状況の帰結」として現れる。無理に固定すると物理層の偽装か第二の解決経路が要り、
-/// どちらも不変条件#1に反する。EnterTieBreak は <c>GameContext.TieBreakEnabled</c>＋シナリオの
+/// どちらも不変条件#1に反する。Squeeze はスクイズの成否そのものは固定しない
+/// （本塁の勝負だけを固定する <see cref="SqueezeHomeOut"/>／<see cref="SqueezeHomeSafe"/> はある）。EnterTieBreak は <c>GameContext.TieBreakEnabled</c>＋シナリオの
 /// 開始イニング指定で作れるため、強制発動としては持たない。</para>
 /// </summary>
 public enum ForcedOutcome
@@ -214,12 +215,14 @@ public static class ForcedOutcomes
     };
 
     /// <summary>
-    /// 1打席ぶんの守備係数（<see cref="ForcedOutcome.FieldingError"/>・<see cref="ForcedOutcome.TunnelError"/>・<see cref="ForcedOutcome.OutfieldFumble"/> 系だけが変える。他は同一参照＝乱数順・結果は不変）。
-    /// 捕球の失策確率を下限・上限とも 1 にし、トンネルの分岐を止め（お手玉に揃える）、こぼれ幅を広げる。抽選自体は残るので乱数の消費順は変わらない。
+    /// 1打席ぶんの守備係数（<see cref="ForcedOutcome.FieldingError"/>・<see cref="ForcedOutcome.TunnelError"/>・<see cref="ForcedOutcome.OutfieldFumble"/>／<see cref="ForcedOutcome.LongOutfieldFumble"/>・
+    /// <see cref="ForcedOutcome.InfieldFumbleRecoveredOut"/>・<see cref="ForcedOutcome.FirstBaseReceiveError"/> だけが変える。他は同一参照＝乱数順・結果は不変）。
+    /// 何をどう寄せるかは各 case のコメントを見る。抽選自体は残るので乱数の消費順は変わらない。
     /// </summary>
     public static Match.Fielding.FieldingCoefficients ApplyFielding(
         Match.Fielding.FieldingCoefficients c, ForcedOutcome f) => f switch
     {
+        // 捕球の失策確率を下限・上限とも 1 にし、トンネルの分岐を止め（お手玉に揃える）、こぼれ幅を広げる。
         // こぼれ幅を広げる＝拾い直して一塁に間に合う（記録はアウト・issue #817）ことを減らす。間に合ってしまった打席は次へ持ち越す
         ForcedOutcome.FieldingError => c with { ErrorBaseProb = 1.0, ErrorMinProb = 1.0, ErrorMaxProb = 1.0, FlyErrorBaseProb = 1.0, TunnelShareProb = 0.0, CatchFumbleScatterSigmaM = 4.0 },
         // 内野の捕球エラーを必ずトンネルにする。下限（ErrorMinProb）はフライの落球にも効くので触らず、ゴロの基準確率だけを
