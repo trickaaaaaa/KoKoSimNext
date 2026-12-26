@@ -476,10 +476,11 @@ screens:
       - new_game: {seed: 1, prefecture: 24, school: 湖北台, district: 0}
       - call: RegionalEntry.StartPlayoffForCapture()
       - read: =GameSession.Current.Kind
+      - call: EventService.Clear()
       - show: TournamentPreview
-      - wait: 10
+      - wait: 20
       - click: tp-go-preview
-      - wait: 10
+      - wait: 20
       - read: tp-meta
       - read: tp-lead
       - shot: 01-playoff-preview
@@ -490,20 +491,22 @@ screens:
       - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
       - boost_roster: {level: 95, cap: 99}
       - advance_to_kind: SummerKoshien
+      - call: EventService.Clear()
       - show: TournamentPreview
-      - wait: 10
+      - wait: 20
       - click: tp-go-preview
-      - wait: 10
+      - wait: 20
       - read: .seg-tab[0]
       - click: .seg-tab[1]
       - wait: 5
       - read: tp-ed-tag
       - shot: 01-koshien-current-scope
       - advance_to_kind: SenbatsuKoshien
+      - call: EventService.Clear()
       - show: TournamentPreview
-      - wait: 10
+      - wait: 20
       - click: tp-go-preview
-      - wait: 10
+      - wait: 20
       - read: tp-ed-tag
       - shot: 02-senbatsu-opens-regional
 
@@ -4003,10 +4006,11 @@ screens:
       - call: HomeState.Current.ConsumeBanner()
       - call: EventService.Clear()
       - read: =GameSession.Current.Kind
+      - call: EventService.Clear()
       - show: TournamentPreview
-      - wait: 10
+      - wait: 20
       - click: tp-go-preview
-      - wait: 10
+      - wait: 20
       - read: tp-meta
       - read: tp-lead
       - shot: 01-aomori
@@ -4016,10 +4020,11 @@ screens:
       - call: HomeState.Current.ConsumeBanner()
       - call: EventService.Clear()
       - read: =GameSession.Current.Kind
+      - call: EventService.Clear()
       - show: TournamentPreview
-      - wait: 10
+      - wait: 20
       - click: tp-go-preview
-      - wait: 10
+      - wait: 20
       - read: tp-meta
       - read: tp-lead
       - shot: 02-shiga
