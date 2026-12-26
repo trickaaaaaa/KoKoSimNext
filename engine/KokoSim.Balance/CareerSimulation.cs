@@ -17,12 +17,7 @@ public static class CareerSimulation
 
     private static SeasonContext BuildContext(string? coefficientsPath, string? eventsPath)
     {
-        var ctx = new SeasonContext();
-        if (coefficientsPath is not null)
-        {
-            var b = CoefficientsLoader.LoadFromFile(coefficientsPath);
-            ctx = ctx with { Training = b.Training, Roster = b.Roster, Personalities = b.Personalities };
-        }
+        var ctx = SeasonContexts.Build(coefficientsPath);
         if (eventsPath is not null)
         {
             ctx = ctx with { Events = EventsLoader.LoadFromFile(eventsPath) };

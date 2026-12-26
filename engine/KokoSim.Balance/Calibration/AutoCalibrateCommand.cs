@@ -1,3 +1,4 @@
+using KokoSim.Config;
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -51,6 +52,14 @@ public static class AutoCalibrateCommand
         var coeffPath = o.CoefficientsPath ?? FindRepoFile("data/coefficients.yaml");
         var mapPath = o.MapPath ?? FindRepoFile("data/calibration-map.yaml");
         var targetsPath = o.TargetsPath ?? FindRepoFile("data/balance-targets.yaml");
+        // --apply は C# 既定（常にリポジトリの engine）と YAML の両方を書き換える。写しの係数ファイルを渡すと
+        // 写しと C# だけが変わり、正典の data/coefficients.yaml と食い違うので、探索の前に断る（issue #3092）。
+        if (o.Apply)
+        {
+            var canonical = Path.GetFullPath(FindRepoFile("data/coefficients.yaml"));
+            if (!string.Equals(Path.GetFullPath(coeffPath), canonical, StringComparison.Ordinal))
+                throw new UsageException($"--apply は data/coefficients.yaml にだけ書ける（渡されたのは {coeffPath}）。写しで試すときは --apply を外す");
+        }
         var baseYaml = File.ReadAllText(coeffPath);
 
         var bands = CalibrationMap.Parse(File.ReadAllText(mapPath), File.ReadAllText(targetsPath));
@@ -102,7 +111,7 @@ public static class AutoCalibrateCommand
         if (!result.TimedOut && !result.HasUnreachable && (o.VerifyAtBats > 0 || o.VerifyGames > 0))
         {
             Console.WriteLine("確かめ（帯の回帰と同じシード）を回しています…");
-            verify = Verify(baseYaml, bands, result, workYaml, o);
+            verify = Verify(baseYaml, bands, result, workYaml, o, targetsPath);
         }
         if (File.Exists(workYaml)) File.Delete(workYaml);
 
@@ -183,14 +192,60 @@ public static class AutoCalibrateCommand
         IReadOnlyDictionary<string, (double Min, double Max, double Mean)> Before,
         IReadOnlyDictionary<string, (double Min, double Max, double Mean)> After,
         IReadOnlyList<CalibrationBand> Bands,
-        string Conditions)
+        string Conditions,
+        IReadOnlyList<ExtraBand> Extras)
     {
-        public bool AllInBand => Bands.All(b => !After.TryGetValue(b.Id, out var r) || (b.InBand(r.Min) && b.InBand(r.Max)));
+        public bool AllInBand => Bands.All(b => !After.TryGetValue(b.Id, out var r) || (b.InBand(r.Min) && b.InBand(r.Max)))
+            && ExtrasOutOfBand.Count == 0;
+
+        /// <summary>対応表に無い（＝動かす係数を持たない）が測れる帯のうち、確かめで外れたもの。</summary>
+        public IReadOnlyList<ExtraBand> ExtrasOutOfBand => Extras.Where(e => !e.InBand).ToList();
+    }
+
+    /// <summary>対応表の外の帯（長打率・二塁打率など）。測っているのに合否に入っていなかった（issue #3092）。</summary>
+    private sealed record ExtraBand(string Id, string Label, string Metric, double Min, double Max, double ObsMin, double ObsMax, double ObsMean)
+    {
+        public bool InBand => ObsMin >= Min && ObsMax <= Max;
+        public string Text => $"{Label} {Fmt(ObsMean, Metric)}（帯 {Fmt(Min, Metric)}–{Fmt(Max, Metric)}）";
+    }
+
+    /// <summary>MeasureAtBat・MeasureGames が返す指標のうち、balance-targets.yaml に帯があるもの（Id・表示名・指標・下限・上限）。</summary>
+    internal static IReadOnlyList<(string Id, string Measure, string Label, string Metric, double Min, double Max)> MeasurableBands(string targetsPath)
+    {
+        var a = BalanceTargetsLoader.LoadFromFile(targetsPath);
+        var g = BalanceTargetsLoader.LoadGameFromFile(targetsPath);
+        return new (string, string, string, string, double, double)[]
+        {
+            ("atbat_10k.batting_average", "atbat", "打率", "batting_average", a.BattingAverage.Min, a.BattingAverage.Max),
+            ("atbat_10k.strikeout_rate", "atbat", "三振率", "strikeout_rate", a.StrikeoutRate.Min, a.StrikeoutRate.Max),
+            ("atbat_10k.walk_rate", "atbat", "四球率", "walk_rate", a.WalkRate.Min, a.WalkRate.Max),
+            ("atbat_10k.home_run_rate", "atbat", "本塁打率", "home_run_rate", a.HomeRunRate.Min, a.HomeRunRate.Max),
+            ("atbat_10k.slugging", "atbat", "長打率", "slugging", a.Slugging.Min, a.Slugging.Max),
+            ("atbat_10k.double_rate", "atbat", "二塁打率", "double_rate", a.DoubleRate.Min, a.DoubleRate.Max),
+            ("atbat_10k.triple_rate", "atbat", "三塁打率", "triple_rate", a.TripleRate.Min, a.TripleRate.Max),
+            ("atbat_10k.doubles_per_homerun", "atbat", "二塁打÷本塁打", "doubles_per_homerun", a.DoublesPerHomeRun.Min, a.DoublesPerHomeRun.Max),
+            ("games_10k.runs_per_team", "games", "得点/チーム", "runs_per_team", g.RunsPerTeam.Min, g.RunsPerTeam.Max),
+            ("games_10k.pitches_per_game", "games", "球数/試合", "pitches_per_game", g.PitchesPerGame.Min, g.PitchesPerGame.Max),
+            ("games_10k.innings_per_game", "games", "イニング/試合", "innings_per_game", g.InningsPerGame.Min, g.InningsPerGame.Max),
+        };
     }
 
     private static Verification Verify(string baseYaml, IReadOnlyList<CalibrationBand> bands, CalibrationResult result,
-        string workYaml, Options o)
+        string workYaml, Options o, string targetsPath)
     {
+        // 対応表に無い帯も全部照合する（--only で絞っても確かめは全部・issue #3092）。
+        var extraDefs = MeasurableBands(targetsPath)
+            .Where(d => !bands.Any(b => b.Measure == d.Measure && b.Metric == d.Metric)).ToList();
+        var extraPerSeed = new Dictionary<string, List<double>>(StringComparer.Ordinal);
+        void PutExtras(string measure, Dictionary<string, double> m)
+        {
+            foreach (var d in extraDefs.Where(d => d.Measure == measure))
+            {
+                if (!extraPerSeed.TryGetValue(d.Id, out var l)) extraPerSeed[d.Id] = l = new List<double>();
+                l.Add(m[d.Metric]);
+            }
+        }
+        var collectExtras = false;
         Dictionary<string, (double, double, double)> Run(IReadOnlyDictionary<string, double> knobs)
         {
             File.WriteAllText(workYaml, Patched(baseYaml, bands, knobs));
@@ -203,21 +258,34 @@ public static class AutoCalibrateCommand
                     l.Add(m[b.Metric]);
                 }
             }
-            if (o.VerifyAtBats > 0 && bands.Any(b => b.Measure == "atbat"))
+            if (o.VerifyAtBats > 0 && (bands.Any(b => b.Measure == "atbat") || (collectExtras && extraDefs.Any(d => d.Measure == "atbat"))))
                 foreach (var seed in VerifyAtBatSeeds)
-                    Put(bands.Where(b => b.Measure == "atbat"), MeasureAtBat(workYaml, o.VerifyAtBats, new[] { seed }));
-            if (o.VerifyGames > 0 && bands.Any(b => b.Measure == "games"))
+                {
+                    var m = MeasureAtBat(workYaml, o.VerifyAtBats, new[] { seed });
+                    Put(bands.Where(b => b.Measure == "atbat"), m);
+                    if (collectExtras) PutExtras("atbat", m);
+                }
+            if (o.VerifyGames > 0 && (bands.Any(b => b.Measure == "games") || (collectExtras && extraDefs.Any(d => d.Measure == "games"))))
                 foreach (var seed in VerifyGameSeeds)
-                    Put(bands.Where(b => b.Measure == "games"), MeasureGames(workYaml, o.VerifyGames, new[] { seed }));
+                {
+                    var m = MeasureGames(workYaml, o.VerifyGames, new[] { seed });
+                    Put(bands.Where(b => b.Measure == "games"), m);
+                    if (collectExtras) PutExtras("games", m);
+                }
             return perSeed.ToDictionary(kv => kv.Key, kv => (kv.Value.Min(), kv.Value.Max(), kv.Value.Average()), StringComparer.Ordinal);
         }
 
+        collectExtras = true;
         var after = Run(result.Final);
+        collectExtras = false;
+        var extras = extraDefs.Where(d => extraPerSeed.ContainsKey(d.Id))
+            .Select(d => new ExtraBand(d.Id, d.Label, d.Metric, d.Min, d.Max,
+                extraPerSeed[d.Id].Min(), extraPerSeed[d.Id].Max(), extraPerSeed[d.Id].Average())).ToList();
         var same = result.Final.All(kv => result.Initial[kv.Key] == kv.Value);
         var before = same ? after : Run(result.Initial);
         var cond = $"打席シム {o.VerifyAtBats:N0}打席×seed {string.Join("/", VerifyAtBatSeeds)}・"
             + $"フルゲーム {o.VerifyGames:N0}試合×seed {string.Join("/", VerifyGameSeeds)}";
-        return new Verification(before.ToDictionary(kv => kv.Key, kv => kv.Value), after.ToDictionary(kv => kv.Key, kv => kv.Value), bands, cond);
+        return new Verification(before.ToDictionary(kv => kv.Key, kv => kv.Value), after.ToDictionary(kv => kv.Key, kv => kv.Value), bands, cond, extras);
     }
 
     // ---------- 書き込み ----------
@@ -304,10 +372,7 @@ public static class AutoCalibrateCommand
         var sb = new StringBuilder();
         sb.Append(baseYaml).Append('\n');
         sb.Append(string.Join(",", o.Seeds)).Append('|').Append(o.AtBats).Append('|').Append(o.Games).Append('|');
-        sb.Append(typeof(KokoSim.Engine.Core.Xoshiro256Random).Assembly.ManifestModule.ModuleVersionId).Append('|');
-        sb.Append(typeof(AtBatSimulation).Assembly.ManifestModule.ModuleVersionId).Append('|');
-        // YAML を係数へ写す KokoSim.Config。中身だけの変更では Balance は再コンパイルされない（参照アセンブリが変わらない）ので別に入れる（issue #2996）
-        sb.Append(typeof(KokoSim.Config.CoefficientsLoader).Assembly.ManifestModule.ModuleVersionId);
+        sb.Append(RunFingerprint.Modules());   // engine・Balance・Config のビルド（#2996・#3092 で共用）
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
     }
 
@@ -343,9 +408,17 @@ public static class AutoCalibrateCommand
         if (r.TimedOut) verdict = "**時間切れ**。下の最良の値と残りのずれを見て、`--resume` で続きから探す。";
         else if (r.HasUnreachable) verdict = "**人に戻す（needs-human）**: 表の係数の範囲では届かない帯がある。範囲を広げる・別の係数を表に足すかは人が決める。";
         else if (!r.AllInBand) verdict = "**人に戻す（needs-human）**: 探す回数の上限までに帯へ入らなかった（帯どうしがぶつかっている疑い）。";
+        else if (v is { ExtrasOutOfBand.Count: > 0 } && v.Bands.All(b => !v.After.TryGetValue(b.Id, out var ra) || (b.InBand(ra.Min) && b.InBand(ra.Max))))
+            verdict = "**人に戻す（needs-human）**: 対応表の帯は帯の中だが、対応表の外の帯が外れた（書き込まない）: "
+                + string.Join("／", v.ExtrasOutOfBand.Select(e => e.Text)) + "。";
         else if (v is { AllInBand: false }) verdict = "**人に戻す（needs-human）**: 探索の条件では帯の中だが、確かめ（帯の回帰と同じ条件）で外れた。";
-        else if (changes.Count == 0) verdict = "すべての帯が帯の中。動かす係数は無い。";
-        else verdict = o.Apply ? "すべての帯が帯の中。下の値を書き込んだ。" : "すべての帯が帯の中。下の差分を `--apply` で書き込める。";
+        else
+        {
+            var checkedCount = r.Bands.Count + (v?.Extras.Count ?? 0);
+            var scope = v is null ? $"対応表の{r.Bands.Count}本" : $"対応表の{r.Bands.Count}本と対応表の外の{v.Extras.Count}本（計{checkedCount}本）";
+            if (changes.Count == 0) verdict = $"{scope}の帯がすべて帯の中。動かす係数は無い。";
+            else verdict = o.Apply ? $"{scope}の帯がすべて帯の中。下の値を書き込んだ。" : $"{scope}の帯がすべて帯の中。下の差分を `--apply` で書き込める。";
+        }
         sb.AppendLine("## 結論");
         sb.AppendLine();
         sb.AppendLine(verdict);
@@ -353,7 +426,7 @@ public static class AutoCalibrateCommand
         sb.AppendLine("## 条件");
         sb.AppendLine();
         sb.AppendLine(c, $"- 係数: `{Rel(coeffPath)}` ／ 対応表: `{Rel(mapPath)}`");
-        sb.AppendLine(c, $"- 探索の測り方: 打席シム {o.AtBats:N0}打席・フルゲーム {o.Games:N0}試合 × seed {string.Join("/", o.Seeds)}（全試行で同じシード）");
+        sb.AppendLine(c, $"- 探索の測り方: 打席シム {o.AtBats:N0}打席・フルゲーム {o.Games:N0}試合（確かめは {o.VerifyGames:N0} 試合・帯の回帰は 2000 試合） × seed {string.Join("/", o.Seeds)}（全試行で同じシード）");
         sb.AppendLine(c, $"- 狙い: 帯の中心 ±（半幅×許容の割合）。{(o.Recenter ? "--recenter: 帯の中でも中心へ寄せる" : "帯の外の帯だけ探す")}");
         sb.AppendLine(c, $"- 持ち時間: {(o.BudgetSec is { } bs ? bs.ToString("0", c) + "秒" : "無制限")} ／ 記録: `{o.TrialsPath}`（{resumeNote}）");
         sb.AppendLine(c, $"- 試行: 新しく回した {r.NewTrials} 回・前の記録から読み直した {r.ReplayedTrials} 回（記録の合計 {trialCount} 件）・{r.Sweeps} 周");
@@ -396,6 +469,16 @@ public static class AutoCalibrateCommand
                 sb.AppendLine(c, $"| {b.Id} | {R(bf)} | {R(a)} | {(b.InBand(a.Min) && b.InBand(a.Max) ? "✓" : "**✗**")} |");
             }
             sb.AppendLine();
+            if (v.Extras.Count > 0)
+            {
+                sb.AppendLine("### 対応表に無い帯（動かす係数は無いが、測っているので照合する）");
+                sb.AppendLine();
+                sb.AppendLine("| 帯 | 後（平均・最小〜最大） | 帯の範囲 | 後が帯の中 |");
+                sb.AppendLine("|---|---|---|---|");
+                foreach (var e in v.Extras)
+                    sb.AppendLine(c, $"| {e.Id} | {Fmt(e.ObsMean, e.Metric)}（{Fmt(e.ObsMin, e.Metric)}〜{Fmt(e.ObsMax, e.Metric)}） | {Fmt(e.Min, e.Metric)}–{Fmt(e.Max, e.Metric)} | {(e.InBand ? "✓" : "**✗**")} |");
+                sb.AppendLine();
+            }
         }
 
         sb.AppendLine("## 差分（YAML と C# 既定）");

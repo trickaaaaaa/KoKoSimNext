@@ -81,6 +81,10 @@ public static class TraceDiff
     {
         var a = ReadPitches(pathA);
         var b = ReadPitches(pathB);
+        // 投球の行が無いと何も比べられず「完全一致」に見える（--only pa,end など）。失敗にする（issue #3092）。
+        if (a.Count == 0 || b.Count == 0)
+            throw new UsageException(
+                $"比べる投球（pitch）の行が無い（A {a.Count} 本・B {b.Count} 本）。trace --only に pitch を含めて取り直す");
 
         PitchLine? first = null;
         string? field = null, va = null, vb = null;

@@ -1,3 +1,4 @@
+using KokoSim.Config;
 using System.Globalization;
 using System.Text;
 using KokoSim.Engine.Analytics;
@@ -311,10 +312,11 @@ public static class AnalyticsProfile
     /// 指標ごとの「能力で決まる分」（選手間の散らばり÷全体）。能力の読み取りやすさの表（設計書25 段階6）が使う。
     /// 試合の作りは <see cref="Run"/> と同じ（強さ50のチーム <see cref="Teams"/> 個・1区切り <see cref="BlockGames"/> 試合）。
     /// </summary>
-    public static IReadOnlyDictionary<string, MetricSpread> MetricSpreads(int games, ulong seed)
+    public static IReadOnlyDictionary<string, MetricSpread> MetricSpreads(int games, ulong seed, string? coefficientsPath = null)
     {
-        var ctx = new GameContext();
-        var analytics = new AnalyticsCoefficients();
+        // 係数ファイルを渡したときはその値で測る（issue #3092）。無ければ従来どおり C#既定。
+        var ctx = coefficientsPath is null ? new GameContext() : GameSimulation.BuildContext(coefficientsPath) with { Weather = null };
+        var analytics = coefficientsPath is null ? new AnalyticsCoefficients() : CoefficientsLoader.LoadFromFile(coefficientsPath).Analytics;
         var blocks = SpreadBlocks(games);
         var logs = new GameEventLog[blocks * Teams * BlockGames];
         Parallel.For(0, logs.Length, i => logs[i] = PlayGame(i, seed, ctx, null));

@@ -1104,7 +1104,8 @@ public static partial class AtBatSimulation
         };
     }
 
-    public static string Report(Stats s, ulong seed)
+    /// <param name="bands">balance-targets.yaml の atbat_10k の帯（null＝帯の表示は「参考」のみ。issue #3092）。</param>
+    public static string Report(Stats s, ulong seed, BalanceTargets? bands = null)
     {
         var sb = new StringBuilder();
         var c = CultureInfo.InvariantCulture;
@@ -1115,20 +1116,20 @@ public static partial class AtBatSimulation
         sb.AppendLine();
         sb.AppendLine("| 指標 | 値 | 目標帯 |");
         sb.AppendLine("|---|---|---|");
-        sb.AppendLine(c, $"| 打率 AVG | {s.Average:F3} | .235–.290 |");
-        sb.AppendLine(c, $"| 三振率 K% | {s.StrikeoutRate:P1} | 15.0–23.0% |");
+        sb.AppendLine(c, $"| 打率 AVG | {s.Average:F3} | {BandText.Avg(bands?.BattingAverage)} |");
+        sb.AppendLine(c, $"| 三振率 K% | {s.StrikeoutRate:P1} | {BandText.Pct(bands?.StrikeoutRate)} |");
         sb.AppendLine(c, $"| うち見逃し三振率（打席あたり） | {s.LookingStrikeoutRate:P1} | 参考（目標帯未設定） |");
         sb.AppendLine(c, $"| 見逃し三振の割合（三振に占める） | {s.LookingStrikeoutShare:P1} | 参考（実野球はおよそ3割前後） |");
-        sb.AppendLine(c, $"| 四球率 BB% | {s.WalkRate:P1} | 6.0–10.0% |");
-        sb.AppendLine(c, $"| 死球率 HBP% | {s.HitByPitchRate:P2} | 参考 0.5–2.0% |");
-        sb.AppendLine(c, $"| 本塁打率 HR% | {s.HomeRunRate:P2} | 2.0–4.0% |");
-        sb.AppendLine(c, $"| BABIP | {s.Babip:F3} | 参考 .290–.320 |");
+        sb.AppendLine(c, $"| 四球率 BB% | {s.WalkRate:P1} | {BandText.Pct(bands?.WalkRate)} |");
+        sb.AppendLine(c, $"| 死球率 HBP% | {s.HitByPitchRate:P2} | 参考 |");
+        sb.AppendLine(c, $"| 本塁打率 HR% | {s.HomeRunRate:P2} | {BandText.Pct(bands?.HomeRunRate)} |");
+        sb.AppendLine(c, $"| BABIP | {s.Babip:F3} | 参考 |");
         sb.AppendLine(c, $"| 出塁率 OBP | {s.OnBase:F3} | 参考 |");
-        sb.AppendLine(c, $"| 長打率 SLG | {s.Slugging:F3} | 参考 |");
+        sb.AppendLine(c, $"| 長打率 SLG | {s.Slugging:F3} | {BandText.Avg(bands?.Slugging)} |");
         sb.AppendLine();
-        sb.AppendLine(c, $"| 二塁打率 2B% | {s.DoubleRate:P2} | 参考 3.5–5.5% |");
-        sb.AppendLine(c, $"| 三塁打率 3B% | {s.TripleRate:P2} | 参考 0.2–0.9% |");
-        sb.AppendLine(c, $"| 二塁打÷本塁打 | {s.DoublesPerHomeRun:F2} | 参考 1.5–3.0 |");
+        sb.AppendLine(c, $"| 二塁打率 2B% | {s.DoubleRate:P2} | {BandText.Pct(bands?.DoubleRate)} |");
+        sb.AppendLine(c, $"| 三塁打率 3B% | {s.TripleRate:P2} | {BandText.Pct(bands?.TripleRate)} |");
+        sb.AppendLine(c, $"| 二塁打÷本塁打 | {s.DoublesPerHomeRun:F2} | {BandText.Num(bands?.DoublesPerHomeRun, "0.##")} |");
         sb.AppendLine();
         sb.AppendLine("## 内訳");
         sb.AppendLine(c, $"- 単打 {s.Singles} / 二塁打 {s.Doubles} / 三塁打 {s.Triples} / 本塁打 {s.HomeRuns}");

@@ -507,9 +507,10 @@ public static class AbilitySweep
         var ladder = new List<Cell>(VelocityLadderKmh.Length);
         foreach (var kmh in VelocityLadderKmh)
         {
-            var reused = ladders?.FirstOrDefault(x => x.Item1.Id == velocity.Id).Item2?.FirstOrDefault(cell => cell.Value == kmh);
-            if (known.Item1 is not null && kmh == velocity.Low) ladder.Add(known.Item2);
-            else if (known.Item1 is not null && kmh == velocity.High) ladder.Add(known.Item3);
+            var reused = ladders?.FirstOrDefault(x => x.Item1.Id == velocity.Id).Item2?.FirstOrDefault(cell => cell.Value == kmh && cell.Games == games);
+            // 使い回すのは試合数が同じセルだけ（能力ごとの試合数 #2216 で少ないセルを使うと、梯子の6点で試合数がそろわない・#3092）
+            if (known.Item1 is not null && kmh == velocity.Low && known.Item2.Games == games) ladder.Add(known.Item2);
+            else if (known.Item1 is not null && kmh == velocity.High && known.Item3.Games == games) ladder.Add(known.Item3);
             else if (reused is not null) ladder.Add(reused with { Id = "velocity_ladder", Label = "最速" });
             else
             {
