@@ -3695,7 +3695,6 @@ public static class CoefficientsLoader
         public double AptitudeBaseSd { get; set; } = D.AptitudeBaseSd;
         public double AptitudeGroupAffinitySd { get; set; } = D.AptitudeGroupAffinitySd;
         public double AptitudePositionNoiseSd { get; set; } = D.AptitudePositionNoiseSd;
-        // 旧フィールド（後方互換）
         // 球質タイプ（本格派/技巧派/軟投派）: 出現割合と配分オフセット。自校・AI校で共有する。
         public double ArchetypePowerShare { get; set; } = AD.PowerShare;
         public double ArchetypeFinesseShare { get; set; } = AD.FinesseShare;
