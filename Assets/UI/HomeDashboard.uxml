@@ -48,7 +48,7 @@
               <ui:Label name="match-day" class="hm-hero__fact-v" text="9月15日" />
             </ui:VisualElement>
             <!-- 天気（issue #803/#1199）。試合当日だけ・屋内は出さない＝コントローラが display:none で隠す。 -->
-            <ui:VisualElement name="weather-group" class="hm-hero__fact hm-hero__fact--wx">
+            <ui:VisualElement name="weather-group" class="hm-hero__fact">
               <ui:Label class="hm-hero__fact-k" text="天気予報" />
               <ui:VisualElement class="hm-hero__wx">
                 <ui:VisualElement name="weather-icon" class="hm-hero__weather-icon wx-icon--sunny-dark" />
@@ -127,8 +127,8 @@
             </ui:VisualElement>
             <ui:VisualElement name="team-stats" />
             <ui:VisualElement name="stats-empty" class="hm-empty">
-              <ui:VisualElement class="hm-empty__icon hm-icon-chart" />
-              <ui:VisualElement class="hm-empty__text">
+              <ui:VisualElement class="hm-empty__icon" />
+              <ui:VisualElement>
                 <ui:Label class="hm-empty__t1" text="まだ試合の記録がありません" />
                 <ui:Label class="hm-empty__t2" text="練習試合や公式戦を行うと、ここに打率や防御率が出ます" />
               </ui:VisualElement>
@@ -160,8 +160,8 @@
               </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement name="rank-empty" class="hm-empty">
-              <ui:VisualElement class="hm-empty__icon hm-icon-trophy" />
-              <ui:VisualElement class="hm-empty__text">
+              <ui:VisualElement class="hm-empty__icon" />
+              <ui:VisualElement>
                 <ui:Label class="hm-empty__t1" text="まだランキングはありません" />
                 <ui:Label class="hm-empty__t2" text="試合を重ねると、打撃・投手の部門ごとにチーム内の上位が出ます" />
               </ui:VisualElement>
@@ -250,7 +250,7 @@
 
       <!-- 大会モード: 試合開始ダイアログ（はい／いいえ）。 -->
       <ui:VisualElement name="tm-dialog" class="ui-root tm-scrim">
-        <ui:VisualElement class="tm-card tm-dialog__card">
+        <ui:VisualElement class="tm-card">
           <ui:Label name="tm-dialog-round" class="tm-dialog__round" text="２回戦" />
           <ui:Label name="tm-dialog-vs" class="tm-dialog__vs" text="vs 享栄 [B]" />
           <ui:Label class="tm-dialog__q" text="試合を始めますか？" />
@@ -369,7 +369,7 @@
 
       <!-- 大会モード: 試合結果（自動消化）。 -->
       <ui:VisualElement name="tm-result" class="ui-root tm-scrim">
-        <ui:VisualElement class="tm-card tm-result__card">
+        <ui:VisualElement class="tm-card">
           <ui:Label name="tm-result-round" class="tm-result__round" text="２回戦" />
           <ui:Label name="tm-result-headline" class="tm-result__headline" text="勝利！" />
           <ui:Label name="tm-result-score" class="tm-result__score" text="桜丘 5 - 2 享栄" />

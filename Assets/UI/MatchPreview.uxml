@@ -90,7 +90,7 @@
 
             <ui:VisualElement class="mp-col mp-col--side">
                 <ui:VisualElement class="mp-col__head">
-                    <ui:VisualElement name="mp-opp-mark" class="mp-col__mark mp-col__mark--opp" />
+                    <ui:VisualElement name="mp-opp-mark" class="mp-col__mark" />
                     <ui:Label name="mp-opp-lineup-name" text="" class="mp-col__title f-display" />
                     <ui:Label text="スタメン" class="mp-col__sub f-body" />
                     <ui:VisualElement class="mp-band__spacer" />

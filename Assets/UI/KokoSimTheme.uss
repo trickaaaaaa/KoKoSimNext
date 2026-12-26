@@ -684,6 +684,8 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 }
 .hm-root .hm-card--side { padding-left: 20px; padding-right: 20px; }
 .hm-root .hm-card--grow { flex-grow: 1; flex-shrink: 1; min-height: 0; margin-bottom: 0; }
+/* 押せるカード（チームランク）。個別指導の枠・今週の出来事の行と同じく乗せたら地の色が変わる。 */
+.hm-root .hm-card--link:hover { background-color: var(--hm-slot); }
 .hm-root .hm-card__hd { flex-direction: row; align-items: center; justify-content: space-between; flex-shrink: 0; }
 .hm-root .hm-card__hd-right { flex-direction: row; align-items: center; }
 .hm-root .hm-card__title {
