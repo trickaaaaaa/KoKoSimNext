@@ -77,7 +77,7 @@ namespace KokoSim.Unity.MatchResult
                 if (!o.IsOffense && guard % 3 == 0) { prog.SetIntentionalWalk(false); ibb++; }
             }
             var r = prog.FinishRemaining();
-            Debug.Log("[MR] ibb requested=" + ibb);
+            Debug.Log("[MR] ibb requested=" + ibb + " inLog=" + System.Linq.Enumerable.Count(r.Log, e => e.IntentionalWalk));
             ctrl.RenderForCapture(r, managerIsAway: false, AwayName, HomeName);
         }
 
