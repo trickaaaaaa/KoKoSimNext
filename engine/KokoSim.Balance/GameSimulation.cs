@@ -727,7 +727,8 @@ public static partial class GameSimulation
         return new Team { Name = name, BattingOrder = order, PitcherSlot = 8, Reserves = bullpen };
     }
 
-    public static string Report(Stats s, ulong seed)
+    /// <param name="bands">balance-targets.yaml の games_10k の帯（null＝帯の表示は「参考」のみ。issue #3092）。</param>
+    public static string Report(Stats s, ulong seed, GameTargets? bands = null)
     {
         var sb = new StringBuilder();
         var c = CultureInfo.InvariantCulture;
@@ -737,19 +738,19 @@ public static partial class GameSimulation
         sb.AppendLine();
         sb.AppendLine("| 指標 | 値 | 目標帯 |");
         sb.AppendLine("|---|---|---|");
-        sb.AppendLine(c, $"| 平均得点/チーム | {s.AverageRunsPerTeam:F2} | 3.5–6.0 |");
-        sb.AppendLine(c, $"| 平均球数/試合 | {s.AveragePitchesPerGame:F0} | 210–330 |");
-        sb.AppendLine(c, $"| 推定試合時間(分) | {s.AverageMinutes:F0} | 90–160 |");
-        sb.AppendLine(c, $"| 平均イニング | {s.AverageInnings:F2} | 9.0–9.8 |");
-        sb.AppendLine(c, $"| 後攻勝率 | {s.HomeWinRate:P1} | 48–60% |");
+        sb.AppendLine(c, $"| 平均得点/チーム | {s.AverageRunsPerTeam:F2} | {BandText.Num(bands?.RunsPerTeam, "0.0")} |");
+        sb.AppendLine(c, $"| 平均球数/試合 | {s.AveragePitchesPerGame:F0} | {BandText.Num(bands?.PitchesPerGame, "0")} |");
+        sb.AppendLine(c, $"| 推定試合時間(分) | {s.AverageMinutes:F0} | {BandText.Num(bands?.MinutesPerGame, "0")} |");
+        sb.AppendLine(c, $"| 平均イニング | {s.AverageInnings:F2} | {BandText.Num(bands?.InningsPerGame, "0.0")} |");
+        sb.AppendLine(c, $"| 後攻勝率 | {s.HomeWinRate:P1} | 参考 |");
         sb.AppendLine(c, $"| 延長試合率 | {s.ExtraInningRate:P1} | 参考 |");
         sb.AppendLine(c, $"| 完封試合率 | {(double)s.Shutouts / s.Games:P1} | 参考 |");
         sb.AppendLine(c, $"| 平均継投数/試合 | {(double)s.TotalPitcherChanges / s.Games:F2} | 参考 |");
-        sb.AppendLine(c, $"| 本塁憤死/試合 | {s.AverageHomePlayOutsPerGame:F3} | 0.12–0.50 |");
-        sb.AppendLine(c, $"| 三塁憤死/試合 | {s.AverageThirdPlayOutsPerGame:F3} | 0.02–0.40 |");
-        sb.AppendLine(c, $"| 併殺打/試合（両軍計） | {s.DoublePlaysPerGame:F3} | 0.70–2.20 |");
-        sb.AppendLine(c, $"| 失策数/試合（両軍計） | {s.ErrorsPerGame:F2} | 1.8–3.6 |");
-        sb.AppendLine(c, $"| 外野失策シェア | {s.OutfieldErrorShare:P1} | 5–20% |");
+        sb.AppendLine(c, $"| 本塁憤死/試合 | {s.AverageHomePlayOutsPerGame:F3} | {BandText.Num(bands?.HomePlayOutsPerGame, "0.00")} |");
+        sb.AppendLine(c, $"| 三塁憤死/試合 | {s.AverageThirdPlayOutsPerGame:F3} | {BandText.Num(bands?.ThirdPlayOutsPerGame, "0.00")} |");
+        sb.AppendLine(c, $"| 併殺打/試合（両軍計） | {s.DoublePlaysPerGame:F3} | {BandText.Num(bands?.DoublePlayPerGame, "0.00")} |");
+        sb.AppendLine(c, $"| 失策数/試合（両軍計） | {s.ErrorsPerGame:F2} | {BandText.Num(bands?.ErrorsPerGame, "0.0")} |");
+        sb.AppendLine(c, $"| 外野失策シェア | {s.OutfieldErrorShare:P1} | {BandText.Pct(bands?.OutfieldErrorShare)} |");
         sb.AppendLine(c, $"| 三振率（打席あたり） | {s.StrikeoutRate:P2} | 参考 |");
         sb.AppendLine(c, $"| うち見逃し三振率（打席あたり） | {s.LookingStrikeoutRate:P2} | 参考（目標帯未設定） |");
         sb.AppendLine(c, $"| 見逃し三振の割合（三振に占める） | {s.LookingStrikeoutShare:P1} | 参考（実野球はおよそ3割前後） |");
@@ -764,7 +765,7 @@ public static partial class GameSimulation
             sb.AppendLine(c, $"| {thirdLabels[i]} | {s.LookingStrikeoutShareOfThird(i):P1} | {s.TwoStrikeZoneTakeRateOfThird(i):P2} |");
         }
         sb.AppendLine(c, $"| 四球率（打席あたり） | {s.WalkRate:P2} | 参考 |");
-        sb.AppendLine(c, $"| 死球率（打席あたり） | {s.HitByPitchRate:P2} | 参考 0.5–2.0% |");
+        sb.AppendLine(c, $"| 死球率（打席あたり） | {s.HitByPitchRate:P2} | 参考 |");
         sb.AppendLine(c, $"| 本塁打率（打席あたり） | {s.HomeRunRate:P2} | 参考 |");
         sb.AppendLine();
         sb.AppendLine("## 1試合（両軍計）の本塁打数の分布（issue #1014）");
@@ -799,7 +800,7 @@ public static partial class GameSimulation
         sb.AppendLine("## 守備位置別・フライ/ゴロ別 失策内訳（issue #532）");
         sb.AppendLine();
         sb.AppendLine(c,
-            $"- 外野失策シェア: {s.OutfieldErrorShare:P1}（外野失策 {s.OutfieldErrors} / 全失策 {s.TotalLoggedErrors}）目標帯 5–20%");
+            $"- 外野失策シェア: {s.OutfieldErrorShare:P1}（外野失策 {s.OutfieldErrors} / 全失策 {s.TotalLoggedErrors}）目標帯 {BandText.Pct(bands?.OutfieldErrorShare)}");
         sb.AppendLine("- 機会＝その位置が処理した打球（凡打 or 失策出塁。安打で終わった打球は除く）／落球・失策＝そのうち ReachedOnError");
         sb.AppendLine("- 外野手のファンブル（安打＋失策）は、機会と失策の両方に数える。ファンブルしなかった安打は機会に入らないので、外野のゴロの率は失策のしやすさを表さない（「-」。件数は残す）");
         sb.AppendLine();

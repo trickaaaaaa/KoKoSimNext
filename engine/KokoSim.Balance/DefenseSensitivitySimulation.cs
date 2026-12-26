@@ -255,7 +255,8 @@ public static class DefenseSensitivitySimulation
     {
         if (budgetSeconds is not null && cachePath is null)
             throw new UsageException("--budget-sec には --cache が要ります（測った結果を書く先が無いと、打ち切った分を続きから測れない）");
-        var cacheKey = $"{games}\t{seed}\t{coefficientsPath ?? "-"}";
+        // 鍵は係数ファイルの中身と engine のビルドを含む＝式や係数を直したら測り直す（パス名だけだと古い結果を出した・issue #3092）。
+        var cacheKey = $"{games}\t{seed}\t{RunFingerprint.Of(coefficientsPath)}";
         var cache = LoadCache(cachePath, cacheKey);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var cells = new Dictionary<Condition, Cell>();
@@ -270,7 +271,7 @@ public static class DefenseSensitivitySimulation
             cells[c] = cell;
             if (cachePath is not null) OutputFile.AppendAllText(cachePath, cacheKey + "\t" + Serialize(cell) + "\n");
         }
-        return remaining > 0 ? (null, remaining) : (ToMarkdown(cells, games, seed), 0);
+        return remaining > 0 ? (null, remaining) : (ToMarkdown(cells, games, seed, coefficientsPath), 0);
     }
 
     private static string Serialize(Cell x) => string.Join('\t',
@@ -298,13 +299,13 @@ public static class DefenseSensitivitySimulation
     }
 
     /// <summary>測定済みの条件からレポートを組む。</summary>
-    internal static string ToMarkdown(IReadOnlyDictionary<Condition, Cell> cells, int games, ulong seed)
+    internal static string ToMarkdown(IReadOnlyDictionary<Condition, Cell> cells, int games, ulong seed, string? coefficientsPath = null)
     {
         var c = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
         sb.AppendLine("# 走力・守備の能力差が守備範囲と失点に効く大きさの計測（issue #832）");
         sb.AppendLine();
-        sb.AppendLine(c, $"- 試合数: 条件ごとに {games}／シード: {seed}／係数・帯は変更なし（C#既定）");
+        sb.AppendLine(c, $"- 試合数: 条件ごとに {games}／シード: {seed}／係数: {coefficientsPath ?? "C#既定"}（帯は変更なし）");
         sb.AppendLine("- 母集団: 平均的なチーム同士（全能力 N(50,12) クランプ[20,88] の合成チーム）。采配Brainなし・天候オフ・既定球場");
         sb.AppendLine("- 守備条件: 後攻（地元校）の野手8人（捕手・一二三遊・左中右）の走力／守備を固定値に差し替える。投手は据え置き。"
                       + "「内野のみ」は一二三遊、「外野のみ」は左中右。測るのは先攻（遠征校）の攻撃だけ");

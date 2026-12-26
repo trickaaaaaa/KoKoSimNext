@@ -38,7 +38,7 @@
    - **Heavy が要る変更のときだけ、主な帯を短く確かめる**（前面で・Bash ツールの `timeout` は `600000`）。
      要るかは `bash tools/needs-heavy.sh`（終了コード0＝要る。未コミットの変更も見る）で決める。要らなければ何もせず PR へ:
      `dotnet run --project engine/KokoSim.Balance -c Release -- auto-calibrate --budget-sec 500 --report out/auto-calibrate.md`
-     - 終了コード0で、結論が「すべての帯が帯の中。動かす係数は無い。」 → そのまま PR へ（ふつうは1分以内）
+     - 終了コード0で、結論が「…の帯がすべて帯の中。動かす係数は無い。」 → そのまま PR へ（ふつうは1分以内）
      - 終了コード0で、係数を動かしている → `--resume --apply` で YAML と C# 既定へ書き、`bash tools/regen-determinism-baseline.sh` で
        指紋を作り直し、非Heavy をもう一度緑にしてから PR（issue #2069。係数を手で探さない）
      - 終了コード2（時間切れ）→ 同じコマンドに `--resume` を付けて続きから

@@ -29,11 +29,14 @@ public static class PitcherRoleCalibration
     /// 旧判定の実測（400,000個体）に近い規模になる。乱数は毎コホート独立シード（決定論）。
     /// <paramref name="talentCenter"/>=null は <see cref="RosterCoefficients.TalentCenterDefault"/>（一般校）。
     /// </summary>
+    /// <summary>コホート i の乱数。連番の種だと別シードのコホートが重なるので Fork で独立にする（issue #3092）。</summary>
+    public static IRandomSource CohortRandom(ulong seed, int cohort) => new Xoshiro256Random(seed).Fork((ulong)cohort);
+
     public static Result Run(int cohorts, ulong seed, RosterCoefficients rc, double? talentCenter = null)
     {
         var all = new List<DevelopingPlayer>();
         for (var i = 0; i < cohorts; i++)
-            all.AddRange(ProspectGenerator.Intake(1, rc, new Xoshiro256Random(seed + (ulong)i), talentCenter: talentCenter));
+            all.AddRange(ProspectGenerator.Intake(1, rc, CohortRandom(seed, i), talentCenter: talentCenter));
 
         var leans = 0;
         var diffSum = 0.0;

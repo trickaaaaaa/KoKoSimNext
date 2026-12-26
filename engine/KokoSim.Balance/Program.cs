@@ -270,13 +270,15 @@ internal static class CommandLine
                 default: return Fail($"未知のオプション: {args[i]}");
             }
         }
+        // 係数ファイルの roster を土台にし、--compress-* だけ上書きする（issue #3092）。
+        var rosterBase = coefficientsPath is null ? KokoSim.Engine.Season.RosterCoefficients.Default : CoefficientsLoader.LoadFromFile(coefficientsPath).Roster;
         var roster = slope is null && pivot is null && knee is null
             ? null
-            : new KokoSim.Engine.Season.RosterCoefficients
+            : rosterBase with
             {
-                TierCompressionSlope = slope ?? KokoSim.Engine.Season.RosterCoefficients.Default.TierCompressionSlope,
-                TierCompressionPivot = pivot ?? KokoSim.Engine.Season.RosterCoefficients.Default.TierCompressionPivot,
-                TierCompressionKnee = knee ?? KokoSim.Engine.Season.RosterCoefficients.Default.TierCompressionKnee,
+                TierCompressionSlope = slope ?? rosterBase.TierCompressionSlope,
+                TierCompressionPivot = pivot ?? rosterBase.TierCompressionPivot,
+                TierCompressionKnee = knee ?? rosterBase.TierCompressionKnee,
             };
         var report = TierMatchupSimulation.Report(games, seed, coefficientsPath, roster);
         if (reportPath is not null)
@@ -507,7 +509,7 @@ internal static class CommandLine
         var targets = ResolveAbilityTargets(targetsPath);
 
         var result = AbilitySweep.Run(games, seed, coefficientsPath, only, metrics: true, splitKeys: AbilitySweep.SplitMetricKeys(targets));
-        var spreads = AnalyticsProfile.MetricSpreads(spreadGames, seed);
+        var spreads = AnalyticsProfile.MetricSpreads(spreadGames, seed, coefficientsPath);
         var report = AbilityReadability.Report(result, targets, o, spreads, spreadGames);
         if (reportPath is not null)
         {
@@ -856,7 +858,7 @@ internal static class CommandLine
         }
 
         var stats = GameSimulation.Run(games, seed, coefficientsPath, ResolveStadium(stadiumId), useTacticsBrain, applyWeather);
-        var text = GameSimulation.Report(stats, seed);
+        var text = GameSimulation.Report(stats, seed, TryLoad(() => BalanceTargetsLoader.LoadGameFromFile(FindDataFile("balance-targets.yaml"))));
         Console.Write(text);
         WriteReport(reportPath, text);
         return 0;
@@ -1488,7 +1490,7 @@ internal static class CommandLine
 
         var stadium = ResolveStadium(stadiumId);
         var stats = AtBatSimulation.Run(atBats, seed, coefficientsPath, stadium, histogram);
-        var text = AtBatSimulation.Report(stats, seed);
+        var text = AtBatSimulation.Report(stats, seed, TryLoad(() => BalanceTargetsLoader.LoadFromFile(FindDataFile("balance-targets.yaml"))));
         {
             // issue #1014: 本塁打の打球の上側（初速・角度・フェンス上の余裕）と、1試合あたりの本塁打数の二項近似。
             var hr = AtBatSimulation.RunHomeRunProfile(atBats, seed, coefficientsPath, stadium);
@@ -1554,6 +1556,13 @@ internal static class CommandLine
         }
         try { return BalanceTargetsLoader.LoadAbilitySensitivityFromFile(FindDataFile("balance-targets.yaml")); }
         catch (FileNotFoundException) { return null; }
+    }
+
+    /// <summary>レポートの帯表示用。yaml が見つからない・読めないときは null（帯は「参考」と出る・issue #3092）。</summary>
+    private static T? TryLoad<T>(Func<T> load) where T : class
+    {
+        try { return load(); }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or InvalidDataException or YamlDotNet.Core.YamlException) { return null; }
     }
 
     private static string FindDataFile(string fileName)

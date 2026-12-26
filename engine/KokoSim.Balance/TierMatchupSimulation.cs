@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Globalization;
 using System.Text;
+using KokoSim.Config;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Nation;
@@ -128,14 +129,14 @@ public static class TierMatchupSimulation
         var c = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
         // ティア圧縮（issue #578）の掃引用に外から差し込めるようにする。既定は C#既定＝実ゲームと同じ。
-        var coeff = roster ?? new RosterCoefficients();
+        var coeff = roster ?? (coefficientsPath is null ? new RosterCoefficients() : CoefficientsLoader.LoadFromFile(coefficientsPath).Roster);
         // 30〜60 を5刻み。F=30–40 / E=40–50 / D=50–60（Tier.cs の境界は10刻み）。
         var strengths = new[] { 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0 };
 
         sb.AppendLine("# 低ティア帯・非対称マッチの得点環境（issue #536 Phase 1・計測のみ）");
         sb.AppendLine();
         sb.AppendLine(c, $"- シード: {seed} ／ 1マスあたり {games} 試合 ／ 係数: {coefficientsPath ?? "C#既定"}");
-        var defRoster = new RosterCoefficients();
+        var defRoster = new RosterCoefficients();   // 「既定との差」の比較用（係数ファイルの roster が既定と違えば差分として出る）
         var compressChanged = coeff.TierCompressionSlope != defRoster.TierCompressionSlope
             || coeff.TierCompressionPivot != defRoster.TierCompressionPivot
             || coeff.TierCompressionKnee != defRoster.TierCompressionKnee;

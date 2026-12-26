@@ -34,6 +34,10 @@ public sealed class BalanceContextsCarryCoefficientsTests : IDisposable
     public void AtBatSimulationContext_CarriesBundleCoefficients()
         => AssertCarries(AtBatSimulation.BuildContext(_path), typeof(AtBatContext));
 
+    [Fact]
+    public void SeasonContext_CarriesBundleCoefficients()
+        => AssertCarries(SeasonContexts.Build(_path), typeof(KokoSim.Engine.Season.SeasonContext));
+
     private void AssertCarries(object ctx, Type ctxType)
     {
         var bundle = CoefficientsLoader.LoadFromFile(_path);

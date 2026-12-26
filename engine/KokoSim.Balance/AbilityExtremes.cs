@@ -49,12 +49,19 @@ public static class AbilityExtremes
         TimeSpan? cellTimeout = null, IReadOnlyDictionary<string, int>? gamesById = null)
     {
         var timeout = cellTimeout ?? TimeSpan.FromMinutes(5);
+        // 打ち間違いの Id は何も測らず合格に見える（issue #1232 と同じ・#3092）ので、知らない Id は止める。all＝全能力の条件。
+        if (only is not null)
+        {
+            var unknown = only.Where(id => id != AllId && AbilityCatalog.All.All(a => a.Id != id)).ToList();
+            if (unknown.Count > 0)
+                throw new UsageException($"--only に知らない能力 Id: {string.Join(", ", unknown)}（使える Id: {AllId}, {string.Join(", ", AbilityCatalog.All.Select(a => a.Id))}）");
+        }
         var cases = new List<(string Id, string Label, IReadOnlyList<AbilityDefinition> Abilities)>();
         foreach (var a in AbilityCatalog.All)
         {
             if (only is null || only.Contains(a.Id)) cases.Add((a.Id, a.Label, new[] { a }));
         }
-        if (only is null) cases.Add((AllId, "全能力", AbilityCatalog.All));
+        if (only is null || only.Contains(AllId)) cases.Add((AllId, "全能力", AbilityCatalog.All));
 
         var opponent = AbilitySweep.UniformTeam("相手校");
         var rows = new List<Row>();

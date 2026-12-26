@@ -20,11 +20,15 @@ public static class ManagerSimulation
 
         var nationCoeff = new NationCoefficients();
         var careerCoeff = new CareerCoefficients();
+        ManagerGrowthCoefficients? growthCoeff = null;
+        KokoSim.Engine.Nation.Tournaments.SenbatsuBerths? berths = null;
         if (coefficientsPath is not null)
         {
             var b = CoefficientsLoader.LoadFromFile(coefficientsPath);
             nationCoeff = b.Nation;
             careerCoeff = b.Career;
+            growthCoeff = b.ManagerGrowth;
+            berths = b.SenbatsuBerths;
         }
 
         var manager = new Manager { Name = "プレイヤー監督" };
@@ -35,12 +39,12 @@ public static class ManagerSimulation
             var (prefTable, regionals, prefFormats) = NationSimulation.LoadAutumnData(autumnDataDir);
             timeline = CareerEngine.Run(
                 years, manager, vocab, nationCoeff, careerCoeff, new Xoshiro256Random(seed),
-                growthCoeff: null, prefTable: prefTable, regionals: regionals,
-                senbatsuBerths: null, prefFormats: prefFormats, startYear: startYear);
+                growthCoeff: growthCoeff, prefTable: prefTable, regionals: regionals,
+                senbatsuBerths: berths, prefFormats: prefFormats, startYear: startYear);
         }
         else
         {
-            timeline = CareerEngine.Run(years, manager, vocab, nationCoeff, careerCoeff, new Xoshiro256Random(seed));
+            timeline = CareerEngine.Run(years, manager, vocab, nationCoeff, careerCoeff, new Xoshiro256Random(seed), growthCoeff);
         }
         return (timeline, manager);
     }

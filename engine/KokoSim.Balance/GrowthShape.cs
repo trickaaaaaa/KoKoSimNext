@@ -797,10 +797,7 @@ public static class GrowthShape
 
     public static SeasonContext BuildContext(string? coefficientsPath)
     {
-        var ctx = new SeasonContext();
-        if (coefficientsPath is null) return ctx;
-        var b = CoefficientsLoader.LoadFromFile(coefficientsPath);
-        return ctx with { Training = b.Training, Roster = b.Roster, Personalities = b.Personalities };
+        return SeasonContexts.Build(coefficientsPath);
     }
 
     public static Result Run(Options o, GrowthShapeTargets targets)

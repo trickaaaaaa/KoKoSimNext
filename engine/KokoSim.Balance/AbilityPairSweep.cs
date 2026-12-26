@@ -93,6 +93,15 @@ public static class AbilityPairSweep
     public static Result Run(IReadOnlyList<AbilityPairSpec> pairs, int games, ulong seed, string? coefficientsPath = null,
         IReadOnlySet<string>? only = null, IReadOnlyCollection<string>? splitKeys = null, bool useSpecGames = false)
     {
+        // 打ち間違いの Id は何も測らず「向きの変化: なし」になる（issue #1232 と同じ・#3092）ので、知らない Id は止める。
+        if (only is not null)
+        {
+            var known = AbilityCatalog.All.Select(a => a.Id)
+                .Concat(pairs.SelectMany(p => { var (x, y) = Resolve(p); return new[] { x.Ability.Id, y.Ability.Id }; })).ToHashSet();
+            var unknown = only.Where(id => !known.Contains(id)).ToList();
+            if (unknown.Count > 0)
+                throw new UsageException($"--only に知らない能力 Id: {string.Join(", ", unknown)}（使える Id: {string.Join(", ", known)}）");
+        }
         var results = new List<PairResult>(pairs.Count);
         foreach (var spec in pairs)
         {
@@ -242,7 +251,7 @@ public static class AbilityPairSweep
             ? "- 向きの変化: なし"
             : "- 向きの変化: " + string.Join("、", reversals.Select(x =>
                 $"{x.Pair} {x.Effect.Ability} {MeasureLabel(x.Effect)}（相方が{(x.Effect.PartnerHigh ? "高い" : "低い")}とき {Num(x.Effect.Measure, x.Effect.Delta)}・揺れ {x.Effect.Noise.ToString("0.000", c)}）{(x.KnownIssue is { } n ? $"（既知 #{n}）" : "")}")));
-        var stale = targets.KnownDefects.Where(d => d.Side == KnownSide && reversals.All(x => x.Pair != d.Ability)).ToList();
+        var stale = targets.KnownDefects.Where(d => d.Side == KnownSide && reversals.All(x => x.Pair != d.Ability) && r.Pairs.Any(p => p.Spec.Key == d.Ability)).ToList();
         if (stale.Count > 0) sb.AppendLine("- もう起きていない既知の不具合（外す）: " + string.Join("、", stale.Select(d => $"{d.Ability}（#{d.Issue}）")));
         return sb.ToString();
     }

@@ -1,3 +1,4 @@
+using KokoSim.Config;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
@@ -84,6 +85,14 @@ public static class HomeRunMeasurement
     public static string Run(Options o, Action<string>? log = null)
     {
         log ??= _ => { };
+        // 打ち間違いの Id は何も測らず空の表になる（issue #1232 と同じ・#3092）ので、知らない Id は止める。
+        if (o.Only is not null)
+        {
+            var known = SeedOrder().Concat(new[] { "koshien-split", "tier" }).ToHashSet();
+            var unknown = o.Only.Where(id => !known.Contains(id)).ToList();
+            if (unknown.Count > 0)
+                throw new UsageException($"--only に知らない条件 Id: {string.Join(", ", unknown)}（使える Id: {string.Join(", ", known)}）");
+        }
         var rows = new List<Row>();
         var notes = new List<string>();
         bool Want(string id) => o.Only is null || o.Only.Contains(id);
@@ -99,10 +108,19 @@ public static class HomeRunMeasurement
         }
 
         // ── 実ゲームの全国（年度1）。神奈川の学校の強さの分布と、各県の最強校（甲子園の代表の近似）。 ──
-        var nation = NationGenerator.Generate(Vocab(), new NationCoefficients(), new Xoshiro256Random(NationSeed));
+        // 係数ファイルを渡したときは、全国の生成・ロスターもその係数で作る（issue #3092）。
+        var bundle = o.CoefficientsPath is null ? null : CoefficientsLoader.LoadFromFile(o.CoefficientsPath);
+        var nation = NationGenerator.Generate(Vocab(), bundle?.Nation ?? new NationCoefficients(), new Xoshiro256Random(NationSeed));
         var kanagawa = nation.InPrefecture(KanagawaId).ToList();
         var prefTops = nation.Prefectures.Select(p => nation.InPrefecture(p.Id).OrderByDescending(s => s.Strength).First()).ToList();
-        var rosters = new NationRosters(new AiRosterDeps());
+        var rosters = new NationRosters(bundle is null ? new AiRosterDeps() : new AiRosterDeps
+        {
+            Persistent = bundle.PersistentRoster,
+            Roster = bundle.Roster,
+            Personality = bundle.Personalities,
+            TeamStrength = bundle.TeamStrength,
+            Form = bundle.Form,
+        });
         var rules = new ModernRules();
 
         // 夏の県大会（神奈川）: 単純トーナメント n 校＝n−1 試合のうち準決勝・決勝の3試合だけが決勝球場。
@@ -194,24 +212,27 @@ public static class HomeRunMeasurement
         }
 
         // ── ⑤' 甲子園の切り分け（issue #976 追補・甲子園の三塁打の少なさ）: 球場とチームを入れ替える ──
-        if (Want("koshien-teams-at-default") || Want("koshien-split"))
+        if (Want("koshien-teams-at-default") || Want("koshien-teams-at-pref") || Want("koshien-split"))
         {
             var teams = BuildTeams(rosters, prefTops, rules, SeasonBaseYear, log);
             var ctxD = rules.ApplyTo(baseCtx with { Weather = WeatherModel.ForMonth(8) }, SeasonBaseYear);
+            if (Want("koshien-teams-at-default") || Want("koshien-split"))
             rows.Add(Measure("koshien-teams-at-default", "切り分け: 甲子園の2校×既定球場",
                 "47都道府県の最強校から2校・永続ロスター＋敵AI・既定球場（両翼95/中堅118/フェンス4m）・8月の気温",
                 o.Games, Next("koshien-teams-at-default"), log, (i, g) => { var (a, h) = PickPair(g, teams.Length); return (teams[a], teams[h], ctxD); }));
             var ctxP = rules.ApplyTo(baseCtx with { Field = Stadium.PrefLarge.ToFieldGeometry(), Weather = WeatherModel.ForMonth(8) }, SeasonBaseYear);
+            if (Want("koshien-teams-at-pref") || Want("koshien-split"))
             rows.Add(Measure("koshien-teams-at-pref", "切り分け: 甲子園の2校×県営球場（広い）",
                 "47都道府県の最強校から2校・永続ロスター＋敵AI・県営級（広い）・8月の気温",
                 o.Games, Next("koshien-teams-at-pref"), log, (i, g) => { var (a, h) = PickPair(g, teams.Length); return (teams[a], teams[h], ctxP); }));
         }
-        if (Want("koshien-no-deep") || Want("koshien-split"))
+        if (Want("koshien-no-deep") || Want("koshien-no-deep-of-kana") || Want("koshien-split"))
         {
             // 強打者（パワー≥outfield_deep_min_power）への外野後退を切った敵AI。
             var noDeep = new TacticsCoefficients() with { OutfieldDeepMinPower = 999 };
             var teams = BuildTeams(rosters, prefTops, rules, SeasonBaseYear, log, noDeep);
             var ctxK = rules.ApplyTo(baseCtx with { Field = Stadium.Koshien.ToFieldGeometry(), Weather = WeatherModel.ForMonth(8) }, SeasonBaseYear);
+            if (Want("koshien-no-deep") || Want("koshien-split"))
             rows.Add(Measure("koshien-no-deep", "切り分け: 甲子園の2校×甲子園・外野後退なし",
                 "夏の甲子園と同じ（最強校2校・甲子園・8月）で、敵AIの「強打者に外野後退」だけ切る",
                 o.Games, Next("koshien-no-deep"), log, (i, g) => { var (a, h) = PickPair(g, teams.Length); return (teams[a], teams[h], ctxK); }));
@@ -225,6 +246,7 @@ public static class HomeRunMeasurement
                     ? p with { Speed = ofAvg.Speed, ArmStrength = ofAvg.Arm, Fielding = ofAvg.Fld, Catching = ofAvg.Cat, ThrowAccuracy = ofAvg.Acc }
                     : p).ToList(),
             }).ToArray();
+            if (Want("koshien-no-deep-of-kana") || Want("koshien-split"))
             rows.Add(Measure("koshien-no-deep-of-kana", "切り分け: 甲子園・外野後退なし・外野手の守備を神奈川並みに",
                 string.Create(CultureInfo.InvariantCulture, $"上の条件で、外野手の走力/肩/守備/捕球/送球精度を神奈川の外野手の平均（{ofAvg.Speed}/{ofAvg.Arm}/{ofAvg.Fld}/{ofAvg.Cat}/{ofAvg.Acc}）へ"),
                 o.Games, Next("koshien-no-deep-of-kana"), log, (i, g) => { var (a, h) = PickPair(g, weakOf.Length); return (weakOf[a], weakOf[h], ctxK); }));

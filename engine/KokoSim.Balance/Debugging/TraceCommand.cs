@@ -73,7 +73,8 @@ public static class TraceCommand
 
     public static Summary Run(Options o)
     {
-        var ctx = GameSimulation.BuildContext(o.CoefficientsPath, o.Field);
+        // 天候は剥がす（係数なしの trace・simulate-games と同じ試合にする・issue #3092）。
+        var ctx = GameSimulation.ApplyWeatherChoice(GameSimulation.BuildContext(o.CoefficientsPath, o.Field), false);
         var brain = o.UseTacticsBrain ? new StandardTacticsBrain(ctx.Tactics, ctx.Baserunning) : null;
 
         using var sink = JsonlTraceSink.OpenFile(o.OutPath, o.Only);

@@ -43,6 +43,10 @@ public static class ReliefFrequency
         }
     }
 
+    /// <summary>ティア t・試合 g の乱数。連番の種だと別シードの試合が重なる（seed 42 と 7 で98%同じ）ので、Fork で独立にする（issue #3092）。</summary>
+    public static IRandomSource GameRandom(ulong seed, int tier, int game)
+        => new Xoshiro256Random(seed).Fork((ulong)tier).Fork((ulong)game);
+
     public static TierRow[] Run(int gamesPerTier, ulong seed, EnemyAiCoefficients? aiCoeff = null)
     {
         var rows = new TierRow[TierPoints.Length];
@@ -51,13 +55,13 @@ public static class ReliefFrequency
             var (tier, strength) = TierPoints[t];
             var total = new Acc();
             var lk = new object();
-            var tierSeed = seed + (ulong)t * 1_000_000UL;
+            var tierRoot = new Xoshiro256Random(seed).Fork((ulong)t);
             var sense = (int)MathUtil.Clamp(20 + t * 10, 1, 99); // G=20 〜 S=90
             var tierIdx = t;
 
             Parallel.For(0, gamesPerTier, () => new Acc(), (g, _, acc) =>
             {
-                var rng = new Xoshiro256Random(tierSeed + (ulong)g);
+                var rng = tierRoot.Fork((ulong)g);
                 var starterExit = new int[2]; // 先発が最初に替わった回（なければ 0）。[0]=ビジター [1]=ホーム
                 Team Make(int side)
                 {
