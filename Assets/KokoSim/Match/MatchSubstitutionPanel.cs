@@ -651,6 +651,8 @@ namespace KokoSim.Unity.Match
             public static RowPreview To(Player p) => new RowPreview(p, null, false);
             public static RowPreview Move(FieldPosition pos) => new RowPreview(null, pos, false);
             public static RowPreview Out() => new RowPreview(null, null, true);
+            /// <summary>入る選手と、その枠で就く守備位置を一緒に出す（打順の行は動かさず、そこに入る選手と位置を示す・issue #2970）。</summary>
+            public static RowPreview ToAt(Player p, FieldPosition pos) => new RowPreview(p, pos, false);
         }
 
         /// <summary>
@@ -665,21 +667,34 @@ namespace KokoSim.Unity.Match
                 case DefKind.Relieve:
                     return s.Role == SlotRole.Pitcher ? RowPreview.To(op.Incoming) : (RowPreview?)null;
                 case DefKind.Convert:
-                    if (s.Role == SlotRole.Pitcher) return RowPreview.To(op.Incoming);
-                    if (s.Role == SlotRole.Fielder && s.Pos == op.Pos) return RowPreview.To(_opt.CurrentPitcher);
-                    return null;
-                case DefKind.PromoteFielder:
-                    // 単純な入れ替え＝投手枠に野手、その守備位置に今の投手（issue #452）。
-                    // DHでは投手が打順外＝入れ替えが成立せず、元DHがその守備位置に就く（DH解除）。
-                    if (s.Role == SlotRole.Pitcher) return RowPreview.To(op.Incoming);
-                    if (StarterStaysAt(op) != null)
+                    // 打順の行は動かさない（issue #2970）。非DH＝元投手は自分の行のまま守備位置だけ移り、押し出された野手の行に
+                    // 控え投手が入ってマウンドへ。DH制＝押し出された野手の行に元投手が入り、DHの行に控え投手が入る（DHは消滅）。
+                    if (!_opt.UsesDh)
                     {
-                        // 元の投手を守備に残す（#2330）：その守備位置に元の投手、DHは退場。
-                        if (s.Role == SlotRole.Fielder && s.Pos == op.Pos) return RowPreview.To(_opt.CurrentPitcher);
-                        if (s.Role == SlotRole.Dh) return RowPreview.Out();
+                        if (s.Role == SlotRole.Pitcher) return RowPreview.Move(op.Pos);
+                        if (s.Role == SlotRole.Fielder && s.Pos == op.Pos) return RowPreview.ToAt(op.Incoming, FieldPosition.Pitcher);
                         return null;
                     }
-                    if (s.Role == SlotRole.Fielder && s.Pos == op.Pos) return RowPreview.To(SwapBackfiller());
+                    if (s.Role == SlotRole.Fielder && s.Pos == op.Pos) return RowPreview.ToAt(_opt.CurrentPitcher, op.Pos);
+                    if (s.Role == SlotRole.Dh) return RowPreview.ToAt(op.Incoming, FieldPosition.Pitcher);
+                    return null;
+                case DefKind.PromoteFielder:
+                    // 打順の行は動かさず、その行の守備位置だけを替える（issue #2970）。
+                    // 非DH＝投手と野手が守備位置を入れ替える（#452）。DH制＝投手は打順外で入れ替えが成立せず、元DHが空いた守備位置に就く（DH解除）。
+                    if (!_opt.UsesDh)
+                    {
+                        if (s.Role == SlotRole.Pitcher) return RowPreview.Move(op.Pos);
+                        if (s.Role == SlotRole.Fielder && s.Pos == op.Pos) return RowPreview.Move(FieldPosition.Pitcher);
+                        return null;
+                    }
+                    if (s.Role == SlotRole.Fielder && s.Pos == op.Pos) return RowPreview.Move(FieldPosition.Pitcher);
+                    if (StarterStaysAt(op) != null)
+                    {
+                        // 元の投手を守備に残す（#2330）：DHの行に元の投手が入ってその守備位置へ、元DHは退場。
+                        if (s.Role == SlotRole.Dh) return RowPreview.ToAt(_opt.CurrentPitcher, op.Pos);
+                        return null;
+                    }
+                    if (s.Role == SlotRole.Pitcher) return RowPreview.Out();
                     if (s.Role == SlotRole.Dh) return RowPreview.Move(op.Pos);
                     return null;
                 case DefKind.FielderSwap:
@@ -1631,15 +1646,25 @@ namespace KokoSim.Unity.Match
             who.AddToClassList("sx-lrow__who");
             if (preview is { } pv)
             {
-                who.Add(NumBox(SubstitutionDisplay.Number(p), "sx-num--gone"));
-                who.Add(Text(p?.Name ?? "—", "sx-lrow__name sx-lrow__name--gone f-display-lg"));
+                // 入る選手＋守備位置を並べる行は幅が足りず位置チップが切れるので、退く側の背番号を省き矢印を詰める（issue #2970）。
+                var tight = pv.In != null && pv.Pos != null;
+                if (!tight) who.Add(NumBox(SubstitutionDisplay.Number(p), "sx-num--gone"));
+                who.Add(Text(p?.Name ?? "—", "sx-lrow__name sx-lrow__name--gone f-display-lg" + (tight ? " sx-lrow__name--tight" : "")));
                 var arrow = new LineIcon(LineIcon.Kind.Walk);
                 arrow.AddToClassList("sx-lrow__arrow");
+                if (tight) arrow.AddToClassList("sx-lrow__arrow--tight");
                 who.Add(arrow);
                 if (pv.In != null)
                 {
                     who.Add(NumBox(SubstitutionDisplay.Number(pv.In), "sx-num--in"));
-                    who.Add(Text(pv.In.Name, "sx-lrow__name sx-lrow__name--in f-display"));
+                    who.Add(Text(pv.In.Name, "sx-lrow__name sx-lrow__name--in f-display" + (tight ? " sx-lrow__name--tight" : "")));
+                    if (pv.Pos is { } at)
+                    {
+                        var atChip = new PositionChip(PosJp(at));
+                        atChip.AddToClassList("sx-pos24");
+                        atChip.AddToClassList("f-body-bd");
+                        who.Add(atChip);
+                    }
                 }
                 else if (pv.Pos is { } to)
                 {
