@@ -5,16 +5,19 @@ using System.Linq;
 namespace KokoSim.Engine.Nation.Tournaments;
 
 /// <summary>
-/// data/pref-formats/&lt;県&gt;.yaml から**県内地区の数だけ**を抜く純パーサ（IO・依存なし＝不変条件#3）。
-/// 新設校スタート（issue #585）の地区選択が要るのは「その県に県内地区があるか／いくつか」の2点だけで、
+/// data/pref-formats/&lt;県&gt;.yaml から**県内地区の情報**（地区数・名前・重み・進出校数・推薦・春の規則）を抜く純パーサ（IO・依存なし＝不変条件#3）。
+/// 実ゲームが県別 YAML を読む唯一の入口。新設校スタート（issue #585）の地区選択などが要る値だけを返し、
 /// 大会フォーマット全体（<see cref="PrefFormat"/>）を Unity 側で組む必要はない。
 ///
 /// 正典は <c>data/pref-formats/</c> のまま（不変条件#4）。Balance/CLI は Config 層の完全ロードを、
 /// Unity は Resources の同じ YAML（DataFiles）をこのパーサで読む＝**同じファイルの同じ値**を見る。
 /// <see cref="DistrictPlan.Build"/> が完全ロードから作る「県Id→地区数」と同じ意味の値を返す。
 ///
-/// 見るのは次の5つだけ:
+/// 見るのは次のキー（これ以外は読まない）:
 ///   - 先頭の <c>pref: kanagawa</c>（ローマ字県名）
+///   - 先頭の <c>districts:</c>（地区の実名）・<c>district_weights:</c>（地区の学校数の重み）
+///   - 地区予選のステージの <c>advance_total:</c>（県の進出校数の合計。地区の学校数で按分。issue #1819）
+///   - 先頭の <c>spring:</c> 配下の <c>advance_total:</c>・<c>exempt_autumn_top:</c>（春の地区予選）
 ///   - <c>district_assignment: geographic</c>（地理固定割でなければ地区は無い＝0）
 ///   - <c>stages:</c> の中で <c>type: group_split</c> かつ <c>grouping: geographic</c> のステージの <c>groups: N</c>
 ///   - 同ステージの <c>advance_per_group: N</c>（各地区から県大会へ進む校数。null/無し＝1。issue #688）

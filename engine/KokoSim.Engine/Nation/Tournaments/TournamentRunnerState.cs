@@ -29,7 +29,7 @@ public sealed class TournamentRunnerState
     /// <summary>大会名（例「2028年 選手権神奈川大会」）。</summary>
     public string Title { get; set; } = "";
 
-    /// <summary>全国大会（甲子園）か。ラウンド名の付け方が変わる。</summary>
+    /// <summary>甲子園・センバツか。真ならコールドゲームなし（設計書05 §1.3）。ラウンド名には関係しない。</summary>
     public bool IsNationalTournament { get; set; }
 
     /// <summary>準決勝敗退2校の3位決定戦がある大会か（issue #1219）。</summary>

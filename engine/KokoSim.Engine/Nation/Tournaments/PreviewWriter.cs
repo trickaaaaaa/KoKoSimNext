@@ -142,7 +142,7 @@ internal static class PreviewWriter
     private const int YoungStarters = 5;
     // 投手の頭数（能力）: エースと2番手の投手総合の差。小さい＝継投で回せる／大きい＝エース頼み。
     private const double StaffDeepGap = 1.5, StaffAceGap = 12;
-    // 足・守り: 先発野手の走力・盗塁・走塁（守備・捕球・送球精度）の平均が、見える野手能力の平均をこれだけ上回る。
+    // 足・守り: 打順の9人（DH 無しなら投手も入る）の走力・走塁（守備・捕球・送球精度）の平均が、見える野手能力の平均をこれだけ上回る。
     private const double RunTeamMargin = 2.0, DefenseTeamMargin = 1.8;
     // エースの最速（km/h は画面に出ている）。140キロから書く（全国の学校のエースの上位1割ほど）。
     private const double AceKmhNote = 140;
@@ -276,7 +276,7 @@ internal static class PreviewWriter
     /// ＝テストが <see cref="AbilityVisibility.Shown"/> であることを確かめる。<paramref name="Offset"/> は軸ごとの目盛りのずれ
     /// （同じ学校の最高値でもミートは長打より15ほど高く出る＝実測 2026-11-08。新しい6つは 2026-12-06 に全国1000校で実測）。
     /// 水準の判定は差し引いた値で行い、「県内屈指」と書く基準を軸ごとに揃える。
-    /// 同じ値なら表の上にある特徴が勝つ（生成で走力と同じ値になる盗塁・走塁は、走力を上回った選手だけが選ばれる）。
+    /// 同じ値なら表の上にある特徴が勝つ（生成で走力と同じ値になる走塁は、走力を上回った選手だけが選ばれる）。
     /// </summary>
     internal sealed record AbilityTrait(string Trait, string AbilityId, System.Func<Player, int> Value, double Offset);
 
