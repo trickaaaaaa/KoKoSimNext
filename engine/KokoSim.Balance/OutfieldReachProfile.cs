@@ -69,7 +69,7 @@ public static partial class AtBatSimulation
             sb.AppendLine("MLB Statcast の Catch Probability と同じ2軸（distance needed × opportunity time。出典:");
             sb.AppendLine("[MLB Glossary: Catch Probability](https://www.mlb.com/glossary/statcast/catch-probability)）。");
             sb.AppendLine("Statcast の opportunity time は投球リリースから数えるため、接触basisの本表の滞空時間より");
-            sb.AppendLine("0.4〜0.5秒ほど短く出る（投球の飛行時間ぶん。比較するときはその分を補正して読む）。");
+            sb.AppendLine("0.4〜0.5秒ほど長く出る（投球の飛行時間ぶんが足される。Statcast の時間から引いて、この表の列を読む。例: 投球から 2.7秒 ≒ 打ってから 2.28秒）。");
             sb.AppendLine();
             sb.Append("| 距離\\\\滞空 |");
             for (var t = 0; t < TimeBinCount; t++)

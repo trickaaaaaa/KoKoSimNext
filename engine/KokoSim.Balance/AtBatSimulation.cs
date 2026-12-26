@@ -141,7 +141,7 @@ public static partial class AtBatSimulation
                 var detailed = AtBatResolver.ResolveDetailed(batter, pitcher, ctx, rng);
                 var r = detailed.Result;
 
-                if (histogram && detailed.Play is { } play && play.Result != BattedBallResult.Foul)
+                if (histogram && detailed.Play is { } play && play.Result != BattedBallResult.Foul && !play.FoulFly)
                 {
                     var kind = play.Result switch
                     {
@@ -770,7 +770,7 @@ public static partial class AtBatSimulation
                 var batter = SampleBatter(rng);
                 var pitcher = SamplePitcher(rng);
                 var detailed = AtBatResolver.ResolveDetailed(batter, pitcher, ctx, rng);
-                if (detailed.Play is not { } play || play.Result == BattedBallResult.Foul || play.Class is not { } cls)
+                if (detailed.Play is not { } play || play.Result == BattedBallResult.Foul || play.FoulFly || play.Class is not { } cls)
                     return local;
 
                 local[(int)cls]++;
@@ -821,13 +821,15 @@ public static partial class AtBatSimulation
     {
         /// <summary>打席数（分母の算出に使う。1試合あたり換算は呼び出し側が PA/試合を掛ける）。</summary>
         public int PlateAppearances { get; init; }
-        /// <summary>打球数（ファウルを除くフェア打球＝安打+アウト+失策+本塁打）。各シェアの分母。</summary>
+        /// <summary>打球数（ファウルを除くフェア打球＝安打+アウト+失策+本塁打。捕られたファウルフライは含めない）。各シェアの分母。</summary>
         public int BattedBalls { get; init; }
         public int FlyBallsTotal { get; init; }
         public int InfieldFlyOuts { get; init; }
         public int OutfieldFlyOuts { get; init; }
         public int InfieldLinerOuts { get; init; }
         public int OutfieldLinerOuts { get; init; }
+        /// <summary>捕られたファウルフライのアウト（フェアの打球数には入れない。係数の注記で1試合あたり約1.6本）。</summary>
+        public int FoulFlyOuts { get; init; }
         public int GroundOuts { get; init; }
         /// <summary>初球（Pitches==1）で終わった打席のうち、内野フライのアウトだったもの。</summary>
         public int FirstPitchInfieldFlyOuts { get; init; }
@@ -849,9 +851,12 @@ public static partial class AtBatSimulation
             Row("内野フライのアウト", InfieldFlyOuts);
             Row("外野フライのアウト", OutfieldFlyOuts);
             Row("内野ライナーのアウト", InfieldLinerOuts);
+            Row("外野ライナーのアウト", OutfieldLinerOuts);
             Row("ゴロ・バウンドのアウト", GroundOuts);
             Row("フライ打球（全体）", FlyBallsTotal);
             Row("初球の内野フライ", FirstPitchInfieldFlyOuts);
+            // ファウルフライは打球数（フェア）に入らないので、割合は参考（フェア打球に対する比）。
+            Row("ファウルフライのアウト（フェア打球数の外）", FoulFlyOuts);
             return sb.ToString();
         }
     }
@@ -865,8 +870,8 @@ public static partial class AtBatSimulation
         for (var i = 0; i < atBats; i++) forks[i] = root.Fork((ulong)i);
 
         // レイアウト: 0=打球数, 1=フライ総数, 2=内野フライアウト, 3=外野フライアウト,
-        // 4=内野ライナーアウト, 5=外野ライナーアウト, 6=ゴロ・バウンドアウト, 7=初球内野フライアウト。
-        const int Width = 8;
+        // 4=内野ライナーアウト, 5=外野ライナーアウト, 6=ゴロ・バウンドアウト, 7=初球内野フライアウト, 8=捕られたファウルフライのアウト。
+        const int Width = 9;
         var total = new int[Width];
         Parallel.For(0, atBats,
             () => new int[Width],
@@ -877,6 +882,13 @@ public static partial class AtBatSimulation
                 var pitcher = SamplePitcher(rng);
                 var detailed = AtBatResolver.ResolveDetailed(batter, pitcher, ctx, rng);
                 if (detailed.Play is not { } play || play.Result == BattedBallResult.Foul) return local;
+
+                // 捕られたファウルフライ（結果はアウト）はフェアの集計に入れず、別の行に数える。
+                if (play.FoulFly)
+                {
+                    if (play.Result == BattedBallResult.Out) local[8]++;
+                    return local;
+                }
 
                 local[0]++;
                 if (play.Class == BattedBallClass.Fly) local[1]++;
@@ -917,6 +929,7 @@ public static partial class AtBatSimulation
             OutfieldFlyOuts = total[3],
             InfieldLinerOuts = total[4],
             OutfieldLinerOuts = total[5],
+            FoulFlyOuts = total[8],
             GroundOuts = total[6],
             FirstPitchInfieldFlyOuts = total[7],
         };

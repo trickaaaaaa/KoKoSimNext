@@ -7,7 +7,7 @@ public enum MonkeyKind { Match, Illegal, Save, Nation }
 /// <summary>
 /// モンキーテストの1ケース＝「種類＋シード＋縮小の印」。このトークン1本から試合の条件・采配・突然変異まで全部を作り直せる
 /// （設計書26 §2）。形式: <c>mk1:&lt;kind&gt;:&lt;seed16桁16進&gt;[:&lt;code&gt;,&lt;code&gt;...]</c>。
-/// <see cref="Codes"/> は縮小（MonkeyShrinker）が「この条件を単純にしても壊れる」と確かめた単純化の印。
+/// <see cref="Codes"/> は縮小（<see cref="MonkeyRunner.Shrink"/>）が「この条件を単純にしても壊れる」と確かめた単純化の印。
 /// 試合の中の場面を指す設計書17の再現トークン（k1）は、レポートに別途添える。
 /// </summary>
 public sealed record MonkeyCase(MonkeyKind Kind, ulong Seed, IReadOnlyList<string> Codes)
