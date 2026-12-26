@@ -50,7 +50,7 @@ public sealed class PlayerStatStoreTests
         var store = new PlayerStatStore();
         store.StartTournament();
         store.FoldGame(ManagerHomeGame(sourceId: 1, hits: 2), managerIsAway: false);
-        store.ArchiveCurrentTournament(TournamentSlot.SummerPref, Info(1, grade: 1, number: 7));
+        store.ArchiveCurrentTournament(TournamentSlot.SummerPref, Info(1, grade: 1, number: 7), year: 2);
 
         store.CloseForTransfer("前任校", startYearIndex: 1, endYearIndex: 2);
 
@@ -61,7 +61,11 @@ public sealed class PlayerStatStoreTests
         Assert.Equal(1, closed.StartYearIndex);
         Assert.Equal(2, closed.EndYearIndex);
         Assert.Equal(2, closed.Career.Get(1)!.Batting.Hits);
-        Assert.NotNull(closed.Archive.Get(new TournamentArchiveKey(1, TournamentSlot.SummerPref), 1));
+        var archived = closed.Archive.Get(new TournamentArchiveKey(1, TournamentSlot.SummerPref), 1);
+        Assert.NotNull(archived);
+        Assert.Equal(2, archived!.Batting.Hits);
+        Assert.Equal(7, archived.UniformNumber);
+        Assert.Equal(2, archived.Year);
     }
 
     [Fact]

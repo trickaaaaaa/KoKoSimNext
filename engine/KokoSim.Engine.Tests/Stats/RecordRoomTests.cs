@@ -230,6 +230,31 @@ public sealed class RecordRoomTests
         Assert.Equal(3, cands[0].Batting.HomeRuns);
     }
 
+    /// <summary>シーズン記録は投手成績も畳む（夏と秋の Outs・StrikeOuts・自責点が足される）。</summary>
+    [Fact]
+    public void SeasonCandidates_FoldPitching_AcrossSummerAndAutumn()
+    {
+        var archive = new TournamentArchive();
+        var info = new Dictionary<int, (int Grade, int UniformNumber)> { [9] = (2, 1) };
+
+        var summer = new StatBook();
+        summer.GetOrCreate(9).Pitching.Add(
+            new KokoSim.Engine.Match.Game.PitchingLine("投", 27, 0, 0, 1, 11, 0, 0, SourceId: 9, EarnedRuns: 1), started: true);
+        archive.Archive(TournamentSlot.SummerPref, summer, info, year: 3);
+
+        var autumn = new StatBook();
+        autumn.GetOrCreate(9).Pitching.Add(
+            new KokoSim.Engine.Match.Game.PitchingLine("投", 18, 0, 0, 2, 6, 0, 0, SourceId: 9, EarnedRuns: 2), started: true);
+        archive.Archive(TournamentSlot.Autumn, autumn, info, year: 3);
+
+        var cands = RecordRoom.SeasonCandidates(archive);
+        Assert.Single(cands);
+        Assert.Equal(45, cands[0].Pitching.Outs);
+        Assert.Equal(17, cands[0].Pitching.StrikeOuts);
+        Assert.Equal(3, cands[0].Pitching.EarnedRuns);
+        Assert.Equal(2, cands[0].Pitching.Games);
+    }
+
     /// <summary>学年が違えば別シーズン＝同じ選手でも2件に分かれる（校歴代の「シーズン1位」の単位）。</summary>
     [Fact]
     public void SeasonCandidates_SplitByGrade()
