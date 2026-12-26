@@ -47,7 +47,7 @@ public static class SaveCodec
 
     /// <summary>
     /// セーブの JSON を、人が読める形に書き直す（デバッグ用・issue #2192）。全国ロスター（v61 から詰めたバイト列）を
-    /// キー付きの配列（v60 までの形）に戻す。ほかの項目はそのまま。読めない入力は例外。
+    /// 配列（v60 までの並び）に戻し、選手の能力は名前のキー付き（<see cref="PlayerSaves.ToJson"/>）で書く。ほかの項目はそのまま。読めない入力は例外。
     /// </summary>
     public static string ToReadableJson(string json)
     {
@@ -55,7 +55,7 @@ public static class SaveCodec
         if (root.Has("nationRosters") && root["nationRosters"] is JsonObject blob)
         {
             var arr = new JsonArray();
-            foreach (var r in RosterBlobSaves.FromJson(blob)) arr.Add(AiRosterSaves.SchoolRosterToJson(r));
+            foreach (var r in RosterBlobSaves.FromJson(blob)) arr.Add(AiRosterSaves.SchoolRosterToReadableJson(r));
             root.Add("nationRosters", arr);
         }
         return root.ToString();
@@ -460,7 +460,7 @@ public static class SaveCodec
         if (version < 26 && !root.Has("scoutFieldSelection")) root.Add("scoutFieldSelection", "Omakase");
         // v27（issue #932・設計書23 §1.5）: 性格を8タイプの列挙から4軸（素直さ・勤勉さ・姿勢＋既存の統率）へ。
         // 部員・AI校の選手1人ぶんのキーなので、ここでは補わず PlayerSaves / DevelopingPlayerSaves が
-        // PersonalitySaveMigration で読む（旧タイプのマスの代表値・勤勉さは旧 personalityFactor から逆算。乱数不使用）。
+        // PersonalitySaveMigration で読む（旧タイプのマスの代表値。旧 personalityFactor の残りは隠れた個人差 growthJitter へ（v30）。乱数不使用）。
         // v28（issue #933・設計書23 §2.3）: 自校のバッテリーの積み重ね（組ごとのイニング数）。旧セーブは記録が無い＝空。
         if (version < 28 && !root.Has("batteryInnings")) root.Add("batteryInnings", new JsonArray());
         // v29（issue #934・設計書23 §3.3）: 自校の結束の上下 ΔU。旧セーブは0で補う。

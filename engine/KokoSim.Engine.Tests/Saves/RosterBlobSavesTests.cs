@@ -228,7 +228,11 @@ public sealed class RosterBlobSavesTests
         var rosters = Rosters(2);
         var readable = JsonValue.Parse(SaveCodec.ToReadableJson(SaveCodec.Serialize(new SaveState { NationRosters = rosters }))).AsObject();
         var arr = Assert.IsType<JsonArray>(readable["nationRosters"]);
-        Assert.Equal(Legacy(rosters), string.Join("\n", arr.Items.Select(v => v.ToString())));
+        // 選手の能力は名前のキー付き（配列でない）・隠し能力は選手ごとに出て学校の見出しは無い。
+        var first = arr.Items.First().AsObject().Arr("players").Items.First().AsObject();
+        var snap = Assert.IsType<JsonObject>(first["snapshot"]);
+        Assert.True(snap.Has("contact") && snap.Has("power"));
+        Assert.All(arr.Items, v => Assert.False(v.AsObject().Has("hk")));
         // 書き出したものも読める（v60 までの形）。
         Assert.True(SaveCodec.TryDeserialize(readable.ToString(), out var s, out var err), err);
         Assert.Equal(Legacy(rosters), Legacy(s.NationRosters));

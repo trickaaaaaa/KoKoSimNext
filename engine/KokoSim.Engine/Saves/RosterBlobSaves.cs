@@ -17,9 +17,9 @@ namespace KokoSim.Engine.Saves;
 /// 塊の中は「文字の表」「隠し能力の見出し（Id の並び）」「人数」「1人ぶんの値を <c>fields</c> の順に」。
 /// 値はどれも型の印つき（<see cref="BlobTag"/>）なので、<b>知らない項目は読み飛ばし、無い項目は既定値で読む</b>
 /// ＝項目を足しても版を上げずに済む（隠し能力は今までどおり見出しの Id で足す・設計書25 §2.7）。
-/// 項目の並びはここが単一ソース（<see cref="Fields"/>）。小数は 8 バイトをそのまま持つ＝往復で1ビットも変えない。</para>
+/// 項目の並びはここが単一ソース（<see cref="Fields"/>）。小数は、仮数の整数÷10^桁（桁0〜6）でビット単位に戻るならその形、戻らなければ 8 バイトをそのまま＝往復で1ビットも変えない。</para>
 ///
-/// <para>中身を目で見るときは <c>KokoSim.Balance save-json</c> で今の形（キー付き）に書き出す。
+/// <para>中身を目で見るときは <c>KokoSim.Balance save-json</c> で書き出す（選手の能力は名前のキー付き）。
 /// 古い形（v60 以前の配列）は <see cref="AiRosterSaves"/> が読む（<see cref="SaveCodec"/> が形で分ける）。</para>
 /// </summary>
 internal static class RosterBlobSaves
