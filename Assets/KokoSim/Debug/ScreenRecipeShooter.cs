@@ -240,6 +240,7 @@ namespace KokoSim.Unity.Debugging
                 while (BackgroundGameOp.Running) yield return null;
                 SaveGameIO.StartNewSchool(school, pref, district, seed);
                 HomeState.Reset();
+                HomeState.Current.PushNewTeamStartedFeed();   // 新規開始の最初の通知欄を従来どおりにする（#3007）
                 foreach (var x in ShowAndWait("HomeDashboard", s)) yield return x;
                 _notes.Add($"new_game: {PrefectureNames.JapaneseOf(pref)} {school} seed={seed} 部員={RosterService.Active.Count}人");
             }

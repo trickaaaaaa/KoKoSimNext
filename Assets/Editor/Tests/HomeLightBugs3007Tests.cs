@@ -64,26 +64,7 @@ namespace KokoSim.EditorTests
             Assert.AreEqual(1, HomeState.Current.BuildView().Feed.Count);
         }
 
-        // ---- 4. 調子の波 ----
-        [Test]
-        public void WrapUpWeekForm_DiffersFromOpeningWeekForm()
-        {
-            var week = TournamentDate.OpeningWeek(TournamentEntry.Schedule, new SeasonCalendar(), TournamentKind.SpringRegional);
-            GameClock.Restore(new SaveState { Week = week, YearIndex = 1 });
-            var roster = RosterService.Active.ToList();
-            var run = typeof(HomeState).GetMethod("RunFormWeek", BindingFlags.Instance | BindingFlags.NonPublic);
-            foreach (var p in roster) p.ConditionValue = 0.5;
-            run.Invoke(HomeState.Current, null);   // 開幕週（日=0）の波
-            var opening = roster.Select(p => p.ConditionValue).ToList();
-
-            foreach (var p in roster) p.ConditionValue = 0.5;
-            // 大会明けの1週ぶんの後始末と同じ並び: 時計を進めてから波を引く＝開幕週とは別の種。
-            GameClock.Advance();
-            run.Invoke(HomeState.Current, null);
-            var next = roster.Select(p => p.ConditionValue).ToList();
-
-            CollectionAssert.AreNotEqual(opening, next, "週が違うのに調子の揺れが同じ");
-        }
+        // ---- 4. 調子の波 ---- は EarlyLossPracticeWeekTests（大会を負けて明ける経路そのもの）に置く。
 
         // ---- 5. 見えない能力の伸び ----
         private static void FillWeek()
@@ -107,6 +88,7 @@ namespace KokoSim.EditorTests
             FillWeek();
             var before = EventService.Pending.Count;
             Assume.That(before, Is.EqualTo(3));
+            Assume.That(HiddenGrowthWordModel.Abilities, Does.Contain(AbilityKind.Discipline), "選球眼が見えない能力として言葉になる前提");
             Push(Awakening(new AbilityGain(AbilityKind.Discipline, 5)));
             Assert.AreEqual(before + 1, EventService.Pending.Count, "見えない能力の言葉つきの会話が上限で落ちた");
         }

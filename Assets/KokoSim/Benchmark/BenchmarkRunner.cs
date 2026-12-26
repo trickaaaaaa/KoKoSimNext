@@ -156,6 +156,7 @@ namespace KokoSim.Unity.Benchmark
             var sw = Stopwatch.StartNew();
             SaveGameIO.StartNewSchool(NationService.DefaultSchoolName, NationService.DefaultPrefectureId, null, _options.Seed);
             HomeState.Reset();
+            HomeState.Current.PushNewTeamStartedFeed();   // 新規開始の最初の通知欄を従来どおりにする（#3007）
             AddRow("new_game_call", Num(sw.Elapsed.TotalMilliseconds), "ms");
             router.ShowDeferred(Home);
             waited = 0f;
