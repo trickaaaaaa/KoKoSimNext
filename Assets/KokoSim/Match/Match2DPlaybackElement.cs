@@ -296,6 +296,7 @@ namespace KokoSim.Unity.Match
             _play = null;
             _trail.Clear();
             _cameraPlan = null;
+            _cameraPlanBuilt = false;
             _activeViewport = null;
             _fielders.Clear();
             _runners.Clear();

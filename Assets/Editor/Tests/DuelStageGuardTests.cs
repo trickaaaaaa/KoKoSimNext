@@ -822,11 +822,14 @@ namespace KokoSim.EditorTests
         public void FieldDiveDiag_CountsPerPlay_NotAccumulated()
         {
             FlightCatchClip(82, 3.75, 9.2, 0);
-            string first = _rig.FieldDiveDiagForCapture().Split('\t')[0];
+            string first = _rig.FieldDiveDiagForCapture();
+            float firstGap = _rig.MissGloveGapForCapture;
             FlightCatchClip(82, 3.75, 9.2, 0);
-            string second = _rig.FieldDiveDiagForCapture().Split('\t')[0];
-            Assert.That(first, Does.Contain("捕球=1"), "前提: 1プレーめは捕球が1つ");
-            Assert.That(second, Is.EqualTo(first), "2プレーめの内訳は2プレーめだけの数（累計にならない）");
+            FlightCatchClip(82, 3.75, 9.2, 0);
+            string second = _rig.FieldDiveDiagForCapture();
+            Assert.That(first.Split('\t')[0], Does.Contain("捕球=1"), "前提: 1プレーめは捕球が1つ");
+            Assert.That(second, Is.EqualTo(first), "内訳・接地の最悪値とも、直前のプレーだけの値（累計にならない）");
+            Assert.That(_rig.MissGloveGapForCapture, Is.EqualTo(firstGap), "届かない距離もプレーごとに戻る");
         }
 
         /// <summary>
