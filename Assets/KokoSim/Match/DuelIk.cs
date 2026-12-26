@@ -23,9 +23,11 @@ namespace KokoSim.Unity.Match
         /// （角度で組むと符号を1つ間違えるだけで肘が180°裏返り、脇が開いた絵になる。2026-07-29 実害）。
         /// <paramref name="poleHint"/> を渡したときだけ、肘をその向き（ワールド）へ張らせる＝収録の肘の向きが
         /// 目標と合わない補正（捕手の素手を背中へ回す #2244）用。渡さなければ従来どおり。
+        /// <paramref name="fallbackPole"/> は、肘（膝）が軸の真上にあって「はみ出し方向」が取れないときだけ使う予備の向き
+        /// （既定は上向き。伸び切った脚は前へ曲げたいので、横手投げの腰下げ #3027 が前向きを渡す）。poleHint と違い、向きが取れるときは使わない。
         /// </summary>
         internal static void TwoBoneIk(Transform root, Transform mid, Transform tip, Vector3 target,
-            float poleDeg, Vector3? poleHint = null)
+            float poleDeg, Vector3? poleHint = null, Vector3? fallbackPole = null)
         {
             Vector3 s = root.position, e = mid.position, w = tip.position;
             float l1 = Vector3.Distance(s, e), l2 = Vector3.Distance(e, w);
@@ -40,7 +42,7 @@ namespace KokoSim.Unity.Match
             // 今の肘の「横へのはみ出し」方向＝ポール。これを保つ限り解は一意に決まる
             Vector3 pole = Vector3.ProjectOnPlane(poleHint ?? (e - s), axis);
             if (pole.sqrMagnitude < 1e-8f)
-                pole = Vector3.ProjectOnPlane(Vector3.up, axis);
+                pole = Vector3.ProjectOnPlane(fallbackPole ?? Vector3.up, axis);
             if (pole.sqrMagnitude < 1e-8f) return;
             pole.Normalize();
             if (Mathf.Abs(poleDeg) > 0.01f)

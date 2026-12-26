@@ -56,6 +56,7 @@ namespace KokoSim.Unity.Match
         // そのまま使う＝カメラワークが無効な間・プレー間の見た目は今までと1px も変わらない。
         private const double WideZoomEpsilon = 1.02;
         private IReadOnlyList<CameraKeyframe> _cameraPlan;
+        private bool _cameraPlanBuilt;   // 今の _play のプランを組んだか（SetPlay で戻し、CameraWorkEnabled の SetTime で組む）
         private CameraViewport? _activeViewport;
         // 直近に静的フィールド層(_fieldLayer)を描いたときの視野。SetTime() は毎フレーム呼ばれるが、
         // 視野が変わっていなければ Project() の出力（フィールド形状の画面位置）も変わらないので
@@ -145,10 +146,6 @@ namespace KokoSim.Unity.Match
         /// <summary>判定を出しておく時間（×1速のときの実時間・秒。issue #1179 以降は速度ぶん縮む）。</summary>
         public const double JudgementHoldRealSeconds = 0.6;
         private VisualElement _judgementHost;
-        private Label _judgementLabel;
-        // 判定テキストの硬い影（0 3px 0）を担う複製ラベル（issue #479）。USS の text-shadow は1要素1つ
-        // しか持てないので、ぼかし影は面のラベル・硬い影はこれが出す。面と対で書かないと影だけ前の判定が残る。
-        private Label _judgementLabelShadow;
         // 判定の下段（本塁打の飛距離。1球判定の球種・球速行と同じ器 .pitch-call__detail を流用, issue #354）。
         // ホームランは専用の homerun-telop へ移った（issue #1179）ので、ここは SetHomeRunHost 未設定の
         // 画面（試合詳細の2D再生等）向けフォールバックでしか使わない。
@@ -222,19 +219,9 @@ namespace KokoSim.Unity.Match
 
             _judgementHost = new VisualElement { pickingMode = PickingMode.Ignore };
             _judgementHost.AddToClassList("pitch-call");
-            // 影の複製→面 の順に積む（先に置いた方が背面）。器（stack）は面のラベルだけが幅を決め、
-            // 影は絶対配置で3px下に敷かれる（issue #479）。
+            // 判定は画像の面だけ（issue #1179）。文字ラベルとその影は使わないので持たない（#3027）。
             var stack = new VisualElement { pickingMode = PickingMode.Ignore };
             stack.AddToClassList("pitch-call__stack");
-            _judgementLabelShadow = new Label { pickingMode = PickingMode.Ignore };
-            _judgementLabelShadow.AddToClassList("pitch-call__judge");
-            _judgementLabelShadow.AddToClassList("pitch-call__judge--shadow");
-            _judgementLabelShadow.style.display = DisplayStyle.None;
-            stack.Add(_judgementLabelShadow);
-            _judgementLabel = new Label { pickingMode = PickingMode.Ignore };
-            _judgementLabel.AddToClassList("pitch-call__judge");
-            _judgementLabel.style.display = DisplayStyle.None;
-            stack.Add(_judgementLabel);
             // 画像の判定面（issue #1179）。面の切替・拡大率・不透明度は CallTelopView が担う。
             var judgementImage = new VisualElement { pickingMode = PickingMode.Ignore };
             judgementImage.AddToClassList("tl-call-img");
@@ -292,7 +279,9 @@ namespace KokoSim.Unity.Match
         {
             _play = play;
             _trail.Clear();
-            _cameraPlan = play != null ? CameraPlanBuilder.Build(play) : null;
+            // 2D用のカメラプランは CameraWorkEnabled のときだけ使う（試合では常にオフ・#1193）＝最初に要る SetTime で組む（#3027）
+            _cameraPlan = null;
+            _cameraPlanBuilt = false;
             SetTime(0);
         }
 
@@ -333,6 +322,11 @@ namespace KokoSim.Unity.Match
             _runners.Clear();
             _ballState = null;
 
+            if (CameraWorkEnabled && !_cameraPlanBuilt)
+            {
+                _cameraPlan = _play != null ? CameraPlanBuilder.Build(_play) : null;
+                _cameraPlanBuilt = true;
+            }
             if (CameraWorkEnabled && _cameraPlan != null)
             {
                 var vp = CameraEvaluator.ViewportAt(_cameraPlan, t);
@@ -499,18 +493,22 @@ namespace KokoSim.Unity.Match
         ///
         /// 呼ばない画面（試合詳細の2D再生）は自前の器のままで、挙動は1ビットも変わらない。
         /// </summary>
-        public void SetJudgementHost(VisualElement host, Label judge, Label judgeShadow, Label detail)
+        public void SetJudgementHost(VisualElement host, Label detail)
         {
-            if (host == null || judge == null || detail == null) return;
+            if (host == null || detail == null) return;
+            // 判定は画像面だけで出す＝面が無い器へ差し替えると3D表示中にアウト／セーフが一度も出なくなる。黙って進まず警告して差し替えない
+            var image = host.Q<VisualElement>("judgement-call-image");
+            if (image == null)
+            {
+                UnityEngine.Debug.LogWarning("[Match2DPlayback] 判定の器に judgement-call-image が無い＝判定が出なくなるので差し替えない");
+                return;
+            }
             if (_judgementOwned && _judgementHost != null) Remove(_judgementHost);
             _judgementOwned = false;
             _judgementHost = host;
-            _judgementLabel = judge;
-            _judgementLabelShadow = judgeShadow;   // 影は無くても動く（面だけになる＝ぼかし影のみ）
             _judgementDetail = detail;
             // 画像面（issue #1179）はUXML側が judgement-call の中に用意する（judgement-call-image）。
-            var image = host.Q<VisualElement>("judgement-call-image");
-            _judgementTelop = image != null ? new KokoSim.Unity.Match.Telops.CallTelopView(image) : null;
+            _judgementTelop = new KokoSim.Unity.Match.Telops.CallTelopView(image);
             _judgementHost.style.display = DisplayStyle.None;
         }
 

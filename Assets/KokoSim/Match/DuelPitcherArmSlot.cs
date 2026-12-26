@@ -98,32 +98,6 @@ namespace KokoSim.Unity.Match
             return 1f - Smooth((t - CrouchOutFrom) / Mathf.Max(1e-4f, CrouchOutTo - CrouchOutFrom));
         }
 
-        /// <summary>
-        /// 2ボーンIK（股関節→膝→足首）。膝の向きは**今の膝のはみ出し方向**を保つ
-        /// （角度で組むと符号1つで膝が裏返る＝打撃補正で踏んだ罠）。足首の向きは元へ戻す。
-        /// </summary>
-        private static void SolveLeg(Transform up, Transform lo, Transform ft, Vector3 target, Quaternion footRot)
-        {
-            Vector3 hip = up.position;
-            float a = Vector3.Distance(hip, lo.position);
-            float b = Vector3.Distance(lo.position, ft.position);
-            Vector3 toT = target - hip;
-            float dist = toT.magnitude;
-            if (dist < 1e-4f || a < 1e-4f || b < 1e-4f) return;
-            Vector3 dir = toT / dist;
-            float d = Mathf.Clamp(dist, Mathf.Abs(a - b) + 1e-3f, a + b - 1e-3f);
-            Vector3 knee = lo.position - hip;
-            Vector3 pole = knee - Vector3.Dot(knee, dir) * dir;
-            if (pole.sqrMagnitude < 1e-8f) pole = Vector3.Cross(dir, Vector3.right);
-            pole.Normalize();
-            float cosA = Mathf.Clamp((a * a + d * d - b * b) / (2f * a * d), -1f, 1f);
-            float sinA = Mathf.Sqrt(1f - cosA * cosA);
-            Vector3 kneeTarget = hip + dir * (a * cosA) + pole * (a * sinA);
-            up.rotation = Quaternion.FromToRotation(lo.position - hip, kneeTarget - hip) * up.rotation;
-            lo.rotation = Quaternion.FromToRotation(ft.position - lo.position, target - lo.position) * lo.rotation;
-            ft.rotation = footRot;
-        }
-
         private static float Smooth(float u)
         {
             u = Mathf.Clamp01(u);
@@ -197,8 +171,12 @@ namespace KokoSim.Unity.Match
                     Vector3 lPos = lFt.position, rPos = rFt.position;
                     Quaternion lRot = lFt.rotation, rRot = rFt.rotation;
                     hips.position += Vector3.down * (HipDropM * wc);
-                    SolveLeg(lUp, lLo, lFt, lPos, lRot);
-                    SolveLeg(rUp, rLo, rFt, rPos, rRot);
+                    // 共通の2ボーンIK（DuelIk）。膝は今のはみ出し方向を保ち、伸び切って向きが取れないときだけキャラの前へ曲げる
+                    Vector3 kneeFwd = anim.transform.forward;
+                    DuelIk.TwoBoneIk(lUp, lLo, lFt, lPos, 0f, null, kneeFwd);
+                    DuelIk.TwoBoneIk(rUp, rLo, rFt, rPos, 0f, null, kneeFwd);
+                    lFt.rotation = lRot;
+                    rFt.rotation = rRot;
                 }
             }
 

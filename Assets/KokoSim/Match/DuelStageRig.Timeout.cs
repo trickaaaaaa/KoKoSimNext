@@ -78,7 +78,7 @@ namespace KokoSim.Unity.Match
         private bool _toActive;
         private float _toT;
         private float _toTalkStartT = -1f, _toLeaveStartT = -1f;
-        private bool _toNod1, _toNod2, _toUmpireOut;
+        private bool _toNod1, _toNod2;
         private Vector2 _toCenter;
         private float _toPitcherYaw;
         private Actor _messenger;
@@ -184,7 +184,7 @@ namespace KokoSim.Unity.Match
             _toActive = true;
             _toT = 0f;
             _toTalkStartT = _toLeaveStartT = -1f;
-            _toNod1 = _toNod2 = _toUmpireOut = false;
+            _toNod1 = _toNod2 = false;
             ApplyTimeoutCamera();
             return true;
         }

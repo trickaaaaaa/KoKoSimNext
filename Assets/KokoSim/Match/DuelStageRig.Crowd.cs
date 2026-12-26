@@ -13,6 +13,8 @@ namespace KokoSim.Unity.Match
         /// <summary>
         /// 見せる層の数（0=無人／1=まばら／2=半分／3=満員＝<see cref="KokoSim.Engine.Nation.Tournaments.CrowdTurnout"/> の値）。
         /// 球場を組むときに読む受け渡し窓（MatchLiveController.NewDuelRig が試合ごとに設定する）。
+        /// 観客の入りを変える入口はここへの代入だけ（球場を組む前）。組んだ後に変えるなら、3Dの客席（ApplyCrowdVisibility）と
+        /// 対決ビューの背景の一枚絵（UpdateBackdrop）の両方を引き直す形で作ること。
         /// </summary>
         public static int CrowdLayersShown = 3;
 
@@ -24,13 +26,6 @@ namespace KokoSim.Unity.Match
             const string prefix = "crowd_";
             return partName != null && partName.StartsWith(prefix)
                    && int.TryParse(partName.Substring(prefix.Length), out layer);
-        }
-
-        /// <summary>観客の入りを変える（層の表示を切り替えるだけ）。</summary>
-        public void SetCrowdLayers(int shown)
-        {
-            CrowdLayersShown = Mathf.Clamp(shown, 0, 3);
-            ApplyCrowdVisibility();   // 板人形の層があれば、箱の層とどちらを見せるかもここで決める
         }
     }
 }
