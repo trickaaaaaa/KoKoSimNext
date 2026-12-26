@@ -1649,7 +1649,7 @@ namespace KokoSim.Unity.Match
                 // 入る選手＋守備位置を並べる行は幅が足りず位置チップが切れるので、退く側の背番号を省き矢印を詰める（issue #2970）。
                 var tight = pv.In != null && pv.Pos != null;
                 if (!tight) who.Add(NumBox(SubstitutionDisplay.Number(p), "sx-num--gone"));
-                who.Add(Text(p?.Name ?? "—", "sx-lrow__name sx-lrow__name--gone f-display-lg"));
+                who.Add(Text(p?.Name ?? "—", "sx-lrow__name sx-lrow__name--gone f-display-lg" + (tight ? " sx-lrow__name--tight" : "")));
                 var arrow = new LineIcon(LineIcon.Kind.Walk);
                 arrow.AddToClassList("sx-lrow__arrow");
                 if (tight) arrow.AddToClassList("sx-lrow__arrow--tight");
@@ -1657,7 +1657,7 @@ namespace KokoSim.Unity.Match
                 if (pv.In != null)
                 {
                     who.Add(NumBox(SubstitutionDisplay.Number(pv.In), "sx-num--in"));
-                    who.Add(Text(pv.In.Name, "sx-lrow__name sx-lrow__name--in f-display"));
+                    who.Add(Text(pv.In.Name, "sx-lrow__name sx-lrow__name--in f-display" + (tight ? " sx-lrow__name--tight" : "")));
                     if (pv.Pos is { } at)
                     {
                         var atChip = new PositionChip(PosJp(at));
