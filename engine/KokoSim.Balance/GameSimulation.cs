@@ -146,7 +146,9 @@ public static partial class GameSimulation
 
         // ===== 守備位置別・フライ/ゴロ別の失策内訳（issue #532: 外野フライ落球の偏りを測る）=====
         // FieldPosition enum の添字。整数集計＝並列マージ順に依らず決定論。機会＝その位置が処理した打球
-        // （InPlayOut または ReachedOnError。安打で終わった打球は含まない）、失策＝そのうち ReachedOnError。
+        // （InPlayOut または ReachedOnError。安打で終わった打球は含まない。ただし外野手のファンブル＝安打＋失策は
+        // 機会と失策の両方に数える・issue #811）、失策＝そのうち ReachedOnError またはファンブル。
+        // ファンブルしなかった安打は機会に入らないので、外野のゴロの率は失策のしやすさを表さない。
         public long[] FlyChancesByPos { get; init; } = new long[FieldPositionCount];
         public long[] FlyErrorsByPos { get; init; } = new long[FieldPositionCount];
         public long[] GroundChancesByPos { get; init; } = new long[FieldPositionCount];
@@ -799,6 +801,7 @@ public static partial class GameSimulation
         sb.AppendLine(c,
             $"- 外野失策シェア: {s.OutfieldErrorShare:P1}（外野失策 {s.OutfieldErrors} / 全失策 {s.TotalLoggedErrors}）目標帯 5–20%");
         sb.AppendLine("- 機会＝その位置が処理した打球（凡打 or 失策出塁。安打で終わった打球は除く）／落球・失策＝そのうち ReachedOnError");
+        sb.AppendLine("- 外野手のファンブル（安打＋失策）は、機会と失策の両方に数える。ファンブルしなかった安打は機会に入らないので、外野のゴロの率は失策のしやすさを表さない（「-」。件数は残す）");
         sb.AppendLine();
         sb.AppendLine("| 守備位置 | フライ機会 | 落球 | 率 | ゴロ機会 | 失策 | 率 |");
         sb.AppendLine("|---|---|---|---|---|---|---|");
@@ -811,8 +814,10 @@ public static partial class GameSimulation
             var grCh = s.GroundChancesByPos[pi];
             var grErr = s.GroundErrorsByPos[pi];
             totFlyCh += flyCh; totFlyErr += flyErr; totGrCh += grCh; totGrErr += grErr;
+            var isOutfield = pos is FieldPosition.LeftField or FieldPosition.CenterField or FieldPosition.RightField;
+            var grRate = isOutfield ? "-" : Rate(grErr, grCh).ToString("P2", c);
             sb.AppendLine(c,
-                $"| {PositionName(pos)} | {flyCh} | {flyErr} | {Rate(flyErr, flyCh):P2} | {grCh} | {grErr} | {Rate(grErr, grCh):P2} |");
+                $"| {PositionName(pos)} | {flyCh} | {flyErr} | {Rate(flyErr, flyCh):P2} | {grCh} | {grErr} | {grRate} |");
         }
         sb.AppendLine(c,
             $"| 合計 | {totFlyCh} | {totFlyErr} | {Rate(totFlyErr, totFlyCh):P2} | {totGrCh} | {totGrErr} | {Rate(totGrErr, totGrCh):P2} |");
