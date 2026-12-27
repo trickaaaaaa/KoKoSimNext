@@ -20,6 +20,7 @@ namespace KokoSim.Unity.Match
         private const float GroundDecalY = 0.006f;
 
         private GameObject _groundDecal;
+        private Material _groundDecalMat;   // 板（GameObject）が先に消えても素材を消せるようにフィールドで持つ（#3153）
         private string _groundDecalBuilt;
         private string _groundDecalFailed;
 
@@ -31,7 +32,7 @@ namespace KokoSim.Unity.Match
             // 球場を組み直すと子の板も消えるので、名前が同じでも板が無ければ作り直す（読めなかった名前は繰り返さない）
             bool want = !string.IsNullOrEmpty(decal) && _groundDecalFailed != decal;
             if (_groundDecalBuilt == decal && (_groundDecal != null) == want) return;
-            DestroyOwnedMaterial(_groundDecal);
+            DestroyOwnedMaterial(ref _groundDecalMat);
             if (_groundDecal != null) Object.DestroyImmediate(_groundDecal);
             _groundDecal = null;
             _groundDecalBuilt = decal;
@@ -65,6 +66,7 @@ namespace KokoSim.Unity.Match
             _groundDecal.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mat = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             mat.mainTexture = tex;
+            _groundDecalMat = mat;
             _materials.Add(mat);   // Dispose でまとめて消す（#3153）。この shader は _Ambient 等を持たず光の調整は空振り＝見た目は変わらない
             var mr = _groundDecal.AddComponent<MeshRenderer>();
             mr.sharedMaterial = mat;

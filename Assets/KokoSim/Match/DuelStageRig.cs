@@ -5151,14 +5151,12 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>板を作り直す前に、その板の素材を一覧ごと消す（作り直しのたびに残らないように・#3153）。</summary>
-        private void DestroyOwnedMaterial(GameObject go)
+        private void DestroyOwnedMaterial(ref Material m)
         {
-            if (go == null) return;
-            var mr = go.GetComponent<MeshRenderer>();
-            var m = mr != null ? mr.sharedMaterial : null;
             if (m == null) return;
             _materials.Remove(m);
             Object.DestroyImmediate(m);
+            m = null;
         }
 
         public void Dispose()
