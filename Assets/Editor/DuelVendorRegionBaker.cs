@@ -9,9 +9,12 @@ namespace KokoSim.EditorTools
     /// <summary>
     /// 購入素体（School Baseball Player 0001）を既存の領域塗り分け（design-18 §3.5）へ載せるベイカ。
     ///
-    /// 購入モデルはパーツごとに別メッシュなので、帽子・パンツ・ソックス等は「メッシュ＝1領域」で足りる。
-    /// 唯一 Suit（上衣）だけが「白ユニ本体＋紺アンダーシャツ袖・襟」を1メッシュ1テクスチャに同居させて
-    /// いるため、ここだけ三角形単位で元テクスチャの色を見て Shirt / Undershirt に振り分ける。
+    /// 購入モデルはパーツごとに別メッシュなので、ソックス・靴・バックルは「メッシュ＝1領域」で足りる。
+    /// 1メッシュに複数の領域が同居する次の4つだけは、ここで振り分ける（<see cref="BakeAll"/> の分岐と同じ）。
+    ///   Suit（上衣）: 三角形単位で元テクスチャの色を見て Shirt / Undershirt（白ユニ本体＋紺アンダーシャツ袖・襟）
+    ///   Pants: 三角形単位で本体 / ベルト
+    ///   Cap（帽子）: 三角形単位でクラウン / つば（#621）
+    ///   Head（頭）: 頂点ごとに髪の濃さを焼く（#916）
     /// 振り分け結果は UV1.x =(id+0.5)/8 に載せる＝DuelStageProxyLambert の _UseRegions/_RegionColors が
     /// 無改修でそのまま効く（マスクテクスチャを別途持たない＝正典どおり「1アクター1マテリアル」を維持）。
     ///
@@ -61,7 +64,7 @@ namespace KokoSim.EditorTools
         /// </summary>
         private const float BeltLuma = 0.35f;
 
-        /// <summary>メッシュ名 → 領域（Suit / Pants だけは三角形単位で振り分けるのでここには載せない）。</summary>
+        /// <summary>メッシュ名 → 領域（Suit / Pants / Cap / Head は内部で振り分けるのでここには載せない）。</summary>
         private static readonly Dictionary<string, Region> WholeMeshRegion = new Dictionary<string, Region>
         {
             { "A_Players_0001_Sox_001", Region.Socks },

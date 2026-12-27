@@ -18,7 +18,7 @@ namespace KokoSim.UnityEditorTools
     ///   ③ リニア変換とポスタライズを通したあとの実際の見え方（design-18 §3.5.1 の罠）
     ///
     /// Play を通さず Edit mode で組む（<see cref="DuelCatalogOnlyShot"/> と同じ流儀）。
-    /// 立たせるのは投手だけ＝配色対象の6領域が全部見えるのは投手（<see cref="DuelStageRig.PosePreviewStanding"/>）。
+    /// 立たせるのは投手（帽子）と打者（ヘルメット）の2人を並べる＝配色対象の6領域が2人で全部見える（<see cref="DuelStageRig.PosePreviewStanding"/>・#1620）。
     /// </summary>
     public static class TeamColorSheetShot
     {
@@ -126,7 +126,7 @@ namespace KokoSim.UnityEditorTools
         }
 
         /// <summary>
-        /// 縦縞の寄り（ズボン・袖の縞が脚・腕に沿って真っ直ぐ通るか）。正面・斜め・横の4方向で全身・脚・上半身を撮る。
+        /// 縦縞の寄り（ズボン・袖の縞が脚・腕に沿って真っ直ぐ通るか）。5方向（0・40・75・90・110度）× 4種類（全身・脚・腕・胴）＝20枚を撮る。隣に立つ打者も画に入りうる。
         /// 刻み座標の等高線が脚の側面で輪になる不具合（脚の先細りで x=一定の面が筒から抜ける）は
         /// 横からでないと見えない。
         /// </summary>

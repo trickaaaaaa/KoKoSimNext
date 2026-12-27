@@ -13,7 +13,7 @@ namespace KokoSim.EditorTools
     /// UI Toolkit 用 SDF フォントアセット（<see cref="FontAsset"/>）の生成ツール（設計書16 F0）。
     ///
     /// UI Toolkit の -unity-font-definition が取るのは TextMeshPro の TMP_FontAsset ではなく
-    /// UnityEngine.TextCore.Text.FontAsset。既存 KokoSimFont と同条件（90pt / padding 9 / SDFAA /
+    /// UnityEngine.TextCore.Text.FontAsset。設計書16 F0 の条件（64pt / padding 6 / SDFAA /
     /// 4096角 / Static）で作り、書体を差し替えても文字の鮮鋭度が変わらないようにする。
     ///
     /// Atlas は必ず Static で保存する。Dynamic のままだと Editor 終了時にアトラスが自動クリアされ、
@@ -32,13 +32,13 @@ namespace KokoSim.EditorTools
         private const int DotSamplingPointSize = 64;
         private const int DotAtlasPadding = 6;
 
-        // アトラスは「必要なグリフが入る最小の面」にする。90pt＋padding 9 のセルは約108px角なので、
+        // アトラスは「必要なグリフが入る最小の面」にする。64pt＋padding 6 のセルは約76px角（64＋6×2）なので、
         // 4096角だと1400字ぶんの面を確保してしまい 1書体 34MB になる（検証用15書体で500MB超）。
         // 和文（約400字）は 2048×4096、欧文（ASCIIのみ約95字）は 1024×2048 で足りる。
         private const int JpAtlasW = 2048, JpAtlasH = 4096;
         private const int LatinAtlasW = 1024, LatinAtlasH = 2048;
 
-        // 本番用。約1600字を 90pt のまま収めるため 4096角＋複数アトラス許可にする
+        // 本番用。約1600字を 64pt のまま収めるため 4096角＋複数アトラス許可にする
         // （サンプリングを落として1枚に詰めると鮮鋭度が変わってしまう）。
         private const int ProdJpAtlas = 4096;
 
@@ -74,7 +74,7 @@ namespace KokoSim.EditorTools
         }
 
         /// <summary>
-        /// 本番用。F0 で確定した8書体だけを、data/ の語彙を含む全文字セットで焼き直す（設計書16 F0ゲート後）。
+        /// 本番用。F0 で確定した6書体（明朝2・ドット1・Noto Sans JP 3）だけを、data/ の語彙を含む全文字セットで焼き直す（設計書16 F0ゲート後）。
         /// 語彙（校名・選手名）を増やしたら必ずこれを回す＝豆腐の再発防止。
         /// </summary>
         [MenuItem("KokoSim/Fonts/本番用の SDF を生成（採用書体・全語彙）")]
@@ -228,11 +228,6 @@ namespace KokoSim.EditorTools
         }
 
         /// <summary>
-        /// 検証ボードに出す文字だけを焼く。本番の全文字ベイクは書体確定後（設計書16 F4）に行う。
-        /// 欧文フォント（Oswald / Barlow）は和文グリフを持たないので未収録が出るが、それが正しい
-        /// （和文は本文フォントへフォールバックさせる設計）。
-        /// </summary>
-        /// <summary>
         /// 本番用の文字セット。ASCII＋かな全域＋記号に加え、<c>data/</c> の YAML から
         /// 実際に使う漢字（校名語彙・選手名・県名・イベント文・特殊能力名・球場名）を全部拾う。
         ///
@@ -361,6 +356,11 @@ namespace KokoSim.EditorTools
             return sb.ToString();
         }
 
+        /// <summary>
+        /// 検証ボードに出す文字だけの文字セット。本番の文字集め（<see cref="ProductionCharacterSet"/>）の土台にも使う。
+        /// 欧文フォント（Oswald / Barlow）は和文グリフを持たないので未収録が出るが、それが正しい
+        /// （和文は本文フォントへフォールバックさせる設計）。
+        /// </summary>
         public static string VerificationCharacterSet()
         {
             var set = new HashSet<char>();
