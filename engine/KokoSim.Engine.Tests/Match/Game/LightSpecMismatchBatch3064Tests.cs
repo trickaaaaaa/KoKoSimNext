@@ -171,6 +171,14 @@ public sealed class LightSpecMismatchBatch3064Tests
             // 四球は記録され、次の回は次の打者（4番目）から
             var result = prog.BuildResult();
             Assert.Equal(1, result.AwayBatting.Single(b => b.Order == 3).Walks);
+            // 記録のアウト数は決着した球の直前＝2（画面に「3死」と出さない）。打席のアウトは0のまま、回が終わった印が立つ（issue #3290）
+            var pa = result.Log[^1];
+            Assert.Equal((PlateAppearanceResult.Walk, 2, 0, true), (pa.Result, pa.OutsBefore, pa.OutsThisPa, pa.RunnerOutEndedHalf));
+            Assert.Equal(2, prog.Current!.OutsBefore);
+            Assert.DoesNotContain(MatchInvariants.Check(result, new GameContext()), x => x.Name is "outs-range" or "outs-over-three");
+            // 勝率は次の半回（3回裏の頭）の値＝2アウト一塁が続いている扱いにしない
+            Assert.Equal(LiveWinProbability.HomeWinProbability(0, 0, 3, false, 0, false, false, false),
+                LiveWinProbability.HomeWinProbability(pa, 0, 0), 12);
             var guard = 0;
             while (prog.AdvancePitch() != AdvancePitchResult.Finished && guard++ < 400)
                 if (prog.CurrentAtBat is { IsTop: true, Inning: 4, PitchNumberInPa: 1 } next)
