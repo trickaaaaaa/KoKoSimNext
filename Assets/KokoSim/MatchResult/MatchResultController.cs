@@ -29,8 +29,6 @@ namespace KokoSim.Unity.MatchResult
             public bool ManagerIsAway;
             public string AwayName;
             public string HomeName;
-            /// <summary>大会戦（勝者が要る文脈）か。旧画面の「引き分け（再試合）」表記用。今の画面は勝敗の文言を出さないので未使用。</summary>
-            public bool RematchOnTie;
             /// <summary>「閉じる」で呼ぶ後処理（大会への結果反映＋画面遷移）。null ならホームへ戻すだけ。</summary>
             public System.Action OnClose;
         }

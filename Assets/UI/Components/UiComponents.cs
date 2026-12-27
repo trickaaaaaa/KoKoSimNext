@@ -31,9 +31,7 @@ namespace KokoSim.Unity.Components
         public bool Dim;                 // 行全体を淡色
         public bool Divided;             // 行下に区切り線
         public AbilityRowSize Size = AbilityRowSize.Normal;
-        // --- タイプ軸表示（issue #219）: 弾道など優劣のない軸はランクチップの代わりにこの中立ラベルを出す ---
-        public string TypeLabel = "";    // 非空ならランクチップの代わりにこのラベルを表示（Grade は無視）
-        public bool HideBar;             // true: バー＋数値を出さずアイコン/名前/タイプラベルだけにする
+        public bool HideBar;             // true: バー＋数値を出さずアイコン/名前だけにする
         // --- 上限のない量の数値表示（issue #356）: スタミナ＝目安投球数など 0..100 バーに載らない量は
         //     バーを出さず「数字＋和文単位」を右端に出す（HideBar と併用。数字と単位を分ける＝NumUnit）。 ---
         public string Unit = "";         // 非空かつ HideBar のとき Value をこの単位付き数値（例「135球」）で右端表示
@@ -93,19 +91,6 @@ namespace KokoSim.Unity.Components
                 case RankChipSize.XLarge: chip.AddToClassList("rank-chip--xl"); break;
                 case RankChipSize.Small: chip.AddToClassList("rank-chip--sm"); break;
             }
-            return chip;
-        }
-
-        // ===== TypeChip（issue #219） =====
-
-        /// <summary>
-        /// タイプ軸バッジ（弾道＝ゴロ型〜フライ型など優劣のない値の表示）。
-        /// RankChip と違い単色・中立色（tokens.uss --color-panel-deep/--color-chalk）で優劣色に見せない。
-        /// </summary>
-        public static Label TypeChip(string label)
-        {
-            var chip = new Label(label);
-            chip.AddToClassList("type-chip");
             return chip;
         }
 
@@ -935,8 +920,7 @@ namespace KokoSim.Unity.Components
             }
             row.Add(name);
 
-            if (!string.IsNullOrEmpty(d.TypeLabel)) row.Add(TypeChip(d.TypeLabel));
-            else if (!string.IsNullOrEmpty(d.Grade)) row.Add(RankChip(d.Grade));
+            if (!string.IsNullOrEmpty(d.Grade)) row.Add(RankChip(d.Grade));
             else if (d.KeepChipSlot)
             {
                 var slot = new VisualElement();

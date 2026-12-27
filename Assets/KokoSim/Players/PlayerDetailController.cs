@@ -279,9 +279,8 @@ namespace KokoSim.Unity.Players
                 Value = a.Value.ToString(),
                 Pct = a.Pct,
                 Grade = a.Grade,
-                TypeLabel = a.TypeLabel,
-                // スタミナ＝目安投球数（issue #356）はバー無し数値行。弾道のタイプ軸と同じくバーを隠す。
-                HideBar = a.HideBar || !string.IsNullOrEmpty(a.TypeLabel),
+                // スタミナ＝目安投球数（issue #356）はバー無し数値行。バーを隠す。
+                HideBar = a.HideBar,
                 Unit = a.Unit,
                 Divided = true,
             });

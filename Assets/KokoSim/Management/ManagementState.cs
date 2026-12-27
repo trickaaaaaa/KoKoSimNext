@@ -444,14 +444,5 @@ namespace KokoSim.Unity.Management
             foreach (var f in catalog.Facilities) set.SetLevel(f.Id, f.MaxLevel);
             return set;
         }
-
-        /// <summary>効果の1行表記。効果ゼロ（未所持）は「—」＝空セルを作らない。</summary>
-        private static string EffectText(double coefAdd, int minutesAdd)
-        {
-            if (coefAdd <= 0 && minutesAdd <= 0) return "—";
-            if (coefAdd <= 0) return "週練習 +" + minutesAdd + "分";
-            if (minutesAdd <= 0) return "練習効率 +" + coefAdd.ToString("0.00");
-            return "練習効率 +" + coefAdd.ToString("0.00") + " ／ 週練習 +" + minutesAdd + "分";
-        }
     }
 }

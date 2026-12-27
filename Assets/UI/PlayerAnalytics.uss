@@ -276,7 +276,6 @@
 .pa-root .pa-arow__k { width: 46px; font-size: 14px; color: var(--pa-label); margin-right: 8px; }
 .pa-arow__chip { width: 22px; height: 22px; margin-right: 8px; align-items: center; justify-content: center; flex-shrink: 0; }
 .sbk .pa-arow__chip .rank-chip { width: 22px; height: 22px; min-width: 22px; padding: 0; margin: 0; font-size: 14px; }
-.pa-root .pa-arow__type { font-size: 14px; color: var(--pa-label); }
 .pa-arow .pa-track { flex-grow: 1; height: 8px; border-radius: 4px; margin-right: 8px; }
 .pa-arow .pa-fill { border-radius: 4px; }
 .pa-arow__v { width: 26px; font-size: 15px; color: var(--pa-ink); -unity-text-align: middle-right; }

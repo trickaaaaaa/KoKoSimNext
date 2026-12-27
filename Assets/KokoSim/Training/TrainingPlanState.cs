@@ -57,7 +57,6 @@ namespace KokoSim.Unity.Training
         public string Jp = "";
         public int Value;              // 内部値 0..100（バー割合・ランクの元）
         public string Grade = "";      // ランク S〜G（空＝チップ無し）
-        public string TypeLabel = "";  // 弾道のタイプ軸ラベル（非空ならランクの代わりに表示）
         public string ValueText = "";  // 表示値の上書き（球速の km/h）。空なら Value をそのまま表示
         public bool HideBar;           // true: バーもランクチップも出さない
         public string Unit = "";       // 非空かつ HideBar のとき ValueText をこの単位付きで表示
@@ -125,7 +124,6 @@ namespace KokoSim.Unity.Training
         public int Budget;
         public int RosterCount;      // 在籍の全員
         public int ShownCount;       // 絞り込み後に一覧へ出ている人数
-        public string TeamRankGrade = "F";   // 共通トップバーのチーム総合力ランク
 
         // 個別指導3枠（Index＝ロスター添字・空き枠は -1。枠の×で外すのに使う, issue #707）
         public List<NominationSlot> Nominations = new List<NominationSlot>();
@@ -511,9 +509,6 @@ namespace KokoSim.Unity.Training
                 BenchFilter = _benchFilter,
                 Templates = TemplateNames(),
             };
-
-            // チーム総合力（共通トップバー表示）＝6指標のリーグ標準化総合を Tier 変換（③, 全画面統一）。
-            view.TeamRankGrade = KokoSim.Unity.Shell.TeamOverall.GradeOf(_roster);
 
             BuildNominations(view);
 

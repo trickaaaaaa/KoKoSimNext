@@ -173,13 +173,6 @@ namespace KokoSim.Unity.Lineup
             GameSession.Current.ConsumeBanner();
         }
 
-        private static void SetUpLineup(bool useDh)
-        {
-            var state = new LineupSettingState();
-            if (useDh) state.ToggleDh();
-            GameSession.Current.Lineup = state.ToLineupSpec();
-        }
-
         private IEnumerator Capture(MonoBehaviour ctrl, string file)
         {
             yield return null;

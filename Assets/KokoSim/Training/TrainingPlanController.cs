@@ -495,8 +495,7 @@ namespace KokoSim.Unity.Training
                     Value = string.IsNullOrEmpty(a.ValueText) ? a.Value.ToString() : a.ValueText,
                     Pct = a.Value / 100f,
                     Grade = a.Grade,
-                    TypeLabel = a.TypeLabel,
-                    HideBar = a.HideBar || !string.IsNullOrEmpty(a.TypeLabel),
+                    HideBar = a.HideBar,
                     Unit = a.Unit,
                     Size = AbilityRowSize.Compact,
                 }));

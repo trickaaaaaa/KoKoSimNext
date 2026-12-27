@@ -1,5 +1,5 @@
 // ViewModel層（設計書06 §3.2 選手一覧）。UnityEngine 非依存に保つ。
-// ソート・フィルタ付きテーブル（守備位置・学年・能力）。調子は試合系画面限定のため出さない（issue #214）。
+// ソート付きテーブル（学年順・名前順の2つ）。調子は試合系画面限定のため出さない（issue #214）。
 using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Core;
@@ -21,23 +21,21 @@ namespace KokoSim.Unity.Players
         /// <summary>カテゴリ別ランク（打撃力/走力/守備力/投手力の4つ, Issue #30）。総合ランクは廃止（2026-07-22 owner決定）。
         /// 部品辞書 <see cref="KokoSim.Unity.Components.UiComponents.CategoryRankChips"/> にそのまま渡す（Issue #140）。</summary>
         public PlayerStrength Strength = new PlayerStrength(0, 0, 0, 0);
-        /// <summary>故障中の短縮表示（例「捻挫・中度」）。健常なら空。詳細は行クリック→選手詳細（UI原則⑦）。</summary>
+        /// <summary>故障中の短縮表示（例「捻挫・中度」）。健常なら空。詳細は行に乗せると右ペインに出る（#131・UI原則⑦）。</summary>
         public string Injury = "";
     }
 
     public sealed class PlayerListView
     {
-        public string Title = "選手一覧";
         public int Total;
         public PlayerSort Sort;
         public string SortLabel = "";
-        public string TeamRankGrade = "C";   // 共通トップバー（スコアボード）へ表示するチーム総合力ランク
         public List<PlayerRow> Rows = new List<PlayerRow>();
     }
 
     /// <summary>
     /// 選手一覧の状態。純エンジンで生成した部員をソートして表に整形する。
-    /// ホーム画面と同じ seed=42 の部員を再現し、同一チームとして見せる。
+    /// 共有ロスター（RosterService）の部員を使い、全画面で同一チームとして見せる。
     /// </summary>
     public sealed class PlayerListState
     {
@@ -71,8 +69,6 @@ namespace KokoSim.Unity.Players
                 _indexOf[_roster[i]] = i;
         }
 
-        public void SetSort(PlayerSort sort) => Sort = sort;
-
         /// <summary>ソートを順送りで切り替える（ボタン1つで循環）。</summary>
         public void CycleSort()
             => Sort = (PlayerSort)(((int)Sort + 1) % 2);
@@ -85,10 +81,6 @@ namespace KokoSim.Unity.Players
                 Sort = Sort,
                 SortLabel = SortJp(Sort),
             };
-
-            // 共通トップバー用：6指標のリーグ標準化総合からチーム総合力ランクを算出（③, 全画面統一）。
-            if (_roster.Count > 0)
-                view.TeamRankGrade = KokoSim.Unity.Shell.TeamOverall.GradeOf(_roster);
 
             IEnumerable<DevelopingPlayer> q = _roster;
 
