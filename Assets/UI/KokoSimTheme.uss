@@ -28,7 +28,6 @@
 .board,
 .school,
 .main,
-.panel,
 .stats,
 .stat,
 .days,
@@ -117,21 +116,6 @@
     padding: 10px 22px 0 22px;
 }
 
-.panel {
-    background-color: var(--color-panel);   /* --panel（枠線廃止・角丸12・面色で区切る） */
-    border-width: 0;
-    border-radius: var(--radius-card);
-    padding: 14px 16px;
-    margin-bottom: 12px;
-}
-
-.panel__title {
-    font-size: 19px;
-    letter-spacing: 2px;
-    color: var(--color-muted);
-    margin-bottom: 7px;
-}
-
 /* ===== 次の試合 ===== */
 .vs {
     background-color: var(--color-panel-deep);
@@ -199,7 +183,7 @@
 /* ===== 等級チップ（S〜G 共通カラー, 色覚対応で文字併記） ===== */
 /* 等級チップはパワプロ風レター画像（components.uss .rank-chip と同方式のミラー）。
    文字は画像に焼き込み済み。Label テキストはレイアウト幅のために残し透明化する。
-   塗り色（バー・レーダー等）は tokens.uss --rank-* ＝画像から抽出した代表色（RankPalette.cs と3面同期）。 */
+   塗り色（バー・レーダー等）は RankPalette.cs（C#が正）の画像から抽出した代表色。 */
 .grade {
     min-width: 28px;
     height: 30px;

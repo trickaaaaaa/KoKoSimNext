@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 namespace KokoSim.Unity.Debugging
 {
     /// <summary>
-    /// 選手分析の部品（ドーナツ・打球方向図・指標タイル）の見本帳（設計書24 §14・issue #1958）。撮影レシピから
+    /// 選手分析の部品（打球の点・指標タイル）の見本帳（設計書24 §14・issue #1958）。撮影レシピから
     /// <c>call: AnalyticsPartsGallery.Show("PlayerList")</c> で、表示中の画面の上に通常・分母0・サンプル不足を並べる。
     /// 製品の画面には載せない。値は見た目の確認用の作り物。
     /// </summary>
@@ -33,19 +33,6 @@ namespace KokoSim.Unity.Debugging
             g.style.backgroundColor = (Color)new Color32(0xf2, 0xef, 0xe8, 0xff);
             g.style.paddingLeft = 24; g.style.paddingTop = 20;
             root.Add(g);
-
-            // ドーナツ（GB・LD・FB）
-            var donuts = Row(g);
-            donuts.Add(Cell("通常", Donut(Normal(), 148)));
-            donuts.Add(Cell("サンプル不足", Donut(Normal(), 12)));
-            donuts.Add(Cell("分母0", Donut(None(), 0)));
-
-            // 打球方向図
-            var sprays = Row(g);
-            sprays.Add(Cell("通常（右打者）", Spray(0.46, 0.34, 0.20, MetricState.Normal, true), 380));
-            sprays.Add(Cell("通常（左打者）", Spray(0.46, 0.34, 0.20, MetricState.Normal, false), 380));
-            sprays.Add(Cell("サンプル不足", Spray(0.50, 0.30, 0.20, MetricState.Insufficient, true), 380));
-            sprays.Add(Cell("分母0", Spray(0, 0, 0, MetricState.None, true), 380));
 
             // 打球の点（塁の上に落ちた打球が塁の絵に重なること・#1996）
             var dotsRow = Row(g);
@@ -89,38 +76,6 @@ namespace KokoSim.Unity.Debugging
 
         private static MetricValue V(string id, double? v, int? denominator, MetricState s, int? rank = null)
             => new MetricValue(id, v, null, denominator, s, rank);
-
-        private static List<(string, double?)> Normal() => new List<(string, double?)>
-        {
-            ("B6", 0.481), ("B8", 0.204), ("B7", 0.315),
-        };
-
-        private static List<(string, double?)> None() => new List<(string, double?)> { ("B6", null), ("B8", null), ("B7", null) };
-
-        private static VisualElement Donut(List<(string Id, double? Value)> items, int denominator)
-        {
-            var state = denominator == 0 ? MetricState.None : denominator < 20 ? MetricState.Insufficient : MetricState.Normal;
-            if (items.Count > 0 && items[0].Value is null) state = MetricState.None;
-            var shares = new List<MetricShare>();
-            foreach (var (id, v) in items)
-                shares.Add(MetricShare.From(MetricCatalog.Default[id], V(id, v, denominator, state)));
-            var donut = new DonutChartView();
-            donut.SetData(shares, new[] { "cat-1", "cat-2", "cat-3" });
-            donut.style.width = 340;
-            return donut;
-        }
-
-        private static VisualElement Spray(double pull, double center, double oppo, MetricState state, bool right)
-        {
-            double? Val(double x) => state == MetricState.None ? (double?)null : x;
-            var chart = new SprayChartView();
-            chart.SetData(
-                MetricShare.From(MetricCatalog.Default["B10"], V("B10", Val(pull), 90, state)),
-                MetricShare.From(MetricCatalog.Default["B11"], V("B11", Val(center), 90, state)),
-                MetricShare.From(MetricCatalog.Default["B12"], V("B12", Val(oppo), 90, state)),
-                pullOnLeft: right, centerHalfWidthDeg: (float)Coeff.CenterHalfWidthDeg);
-            return chart;
-        }
 
         private static VisualElement SprayDotsOnBases()
         {
