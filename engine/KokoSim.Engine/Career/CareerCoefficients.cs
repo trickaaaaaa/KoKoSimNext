@@ -99,6 +99,8 @@ public sealed record CareerCoefficients
     public double FameUpsetWinPerTier { get; init; } = 3.0;
     /// <summary>格下に負けた時、Tier 格差1段あたりの名声低下（取りこぼし）。取りこぼしはやや重く。</summary>
     public double FameUpsetLossPerTier { get; init; } = 3.5;
+    /// <summary>1ランク下に負けた時だけの基準値（issue #3181）。ランクは10点区切りで、互角に近い相手でも1段差になるため軽くする。2段以上は <see cref="FameUpsetLossPerTier"/>×格差。</summary>
+    public double FameUpsetLossOneTier { get; init; } = 1.0;
     /// <summary>
     /// 取りこぼしの名声低下に掛ける倍率 <c>1 + 名声/この値</c> の分母（issue #868）。50 なら名声0で×1.0・50で×2.0・100で×3.0。
     /// 名門ほど取りこぼしが許されない。0以下で倍率なし。取りこぼしは上昇側の逓減を受けず、別枠で引く。

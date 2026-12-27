@@ -44,6 +44,22 @@ public sealed class FameUpsetTests
         Assert.Equal(C.FameUpsetLossPerTier * -2, delta, 6);
     }
 
+    [Theory]
+    [InlineData(35.0, 1, 1.0)]   // F: 1ランク下（#3181）
+    [InlineData(25.0, 2, 7.0)]   // G: 2ランク下
+    public void UpsetLoss_ByTierGap_OneTierIsLight(double opp, int tiers, double expectedBase)
+    {
+        Assert.Equal(-expectedBase, FameUpsetModel.MatchDelta(SelfE, opp, won: false, C), 6);
+        Assert.Equal(-tiers, FameUpsetModel.TierGap(SelfE, opp));
+    }
+
+    [Fact]
+    public void UpsetLoss_ThreeTiersDown_Is10_5()
+    {
+        // 自校=D(55)・相手=G(25) ＝ 3段下
+        Assert.Equal(-10.5, FameUpsetModel.MatchDelta(55.0, 25.0, won: false, C), 6);
+    }
+
     [Fact]
     public void ExpectedResults_AreNeutral()
     {
