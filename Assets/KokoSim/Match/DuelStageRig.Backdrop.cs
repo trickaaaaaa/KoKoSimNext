@@ -48,6 +48,7 @@ namespace KokoSim.Unity.Match
                   + "_" + BackdropTurnoutSuffix(CrowdLayersShown);
             if (_backdropBuilt != name)
             {
+                DestroyOwnedMaterial(_backdrop);
                 if (_backdrop != null) Object.DestroyImmediate(_backdrop);
                 _backdrop = null;
                 _backdropBuilt = name;
@@ -88,6 +89,7 @@ namespace KokoSim.Unity.Match
             _backdrop.layer = LayerMask.NameToLayer(LayerName);
             var mat = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             mat.mainTexture = tex;
+            _materials.Add(mat);   // Dispose でまとめて消す（#3153）。この shader は _Ambient 等を持たず光の調整は空振り＝見た目は変わらない
             var mr = _backdrop.GetComponent<MeshRenderer>();
             mr.sharedMaterial = mat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
