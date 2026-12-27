@@ -29,7 +29,7 @@ namespace KokoSim.EditorTests
         [Test]
         public void StageRig_OpenAndDispose_LeavesNoMaterials()
         {
-            bool Has(string n) => Resources.FindObjectsOfTypeAll<GameObject>().Any(g => g.name == n && g.scene.IsValid());
+            bool Has(string n) => Resources.FindObjectsOfTypeAll<GameObject>().Any(g => g.name == n);
             int Count() => Resources.FindObjectsOfTypeAll<Material>().Length;
             // 初回はシェーダ等の共有物が増えるので、1回開閉してから数える
             var w = new DuelStageRig();
