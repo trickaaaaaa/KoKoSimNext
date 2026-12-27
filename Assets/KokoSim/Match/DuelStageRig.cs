@@ -979,9 +979,9 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private const float OwnIdlePoseRefSec = 0.50f;
 
-        private const float BatterIdleEnd = 0.85f;     // 待機ループの折り返し（ここから先を待機中に見せない）
-        private const float BatterSwingStart = 0.90f;  // ここから先が「振っている」区間（バット片手判定の許可域）
-        private const float BatterRunStart = 2.60f;    // フォローの収まり。ファール・空振りはここで打ち切って構えへ戻す
+        public const float BatterIdleEnd = 0.85f;     // 待機ループの折り返し（ここから先を待機中に見せない）
+        public const float BatterSwingStart = 0.90f;  // ここから先が「振っている」区間（バット片手判定の許可域）
+        public const float BatterRunStart = 2.60f;    // フォローの収まり。ファール・空振りはここで打ち切って構えへ戻す
                                                        // （走り出しが無いので「間延びの手前」の意味になる）
 
         public RenderTexture Target { get; private set; }
@@ -2518,8 +2518,8 @@ namespace KokoSim.Unity.Match
         // 空振りは判定面（z=0）なので、握りの速さ（3.7 m/クリップ秒）で 0.30m ぶん手前の 1.08。
         // 立ち位置 BatterX も同時に解く必要がある（この時刻の握り→打点が腕の長さ 0.605m になる値）＝
         // -0.71 では 0.382m しかなく芯が球を通り越す。design-18 §4.5-⑪
-        private const float SwingMissPlane = 1.08f;
-        private const float SwingHitContact = 1.17f;
+        public const float SwingMissPlane = 1.08f;
+        public const float SwingHitContact = 1.17f;
 
         // ---- 見逃しの「タイミング取り」（issue batter-take-timing-load, 2026-08-18） ----
         // 見逃す球（ボール見送り・見逃しストライク・振らない暴投/捕逸）でも足を上げてトップを作り、振らずに構えへ戻す。

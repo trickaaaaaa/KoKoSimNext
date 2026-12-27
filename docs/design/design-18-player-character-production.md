@@ -2299,7 +2299,8 @@ issue batter-timing-load-earlier）**: 一発物をリリースで予約する�
      収録では一致しない（本クリップは約68°ずれ）。`RunRootPathProbe`（本差し替えで追加）で
      踏み込みベクトルを実測し、**セット基準でなくリリース基準でyawを決める**（採用 `PitcherYaw=236°`）。
      ③Edit modeの単発描画はスキンが前ポーズのまま止まる既知現象のため、`RunPoseSheet` の絵は
-     モーション検証に使えない。**確認はPlay modeの `DuelViewRecorder` で行う**（骨・ルートの数値だけは
+     （`DuelMotionSpike.SpawnBody` に `forceMatrixRecalculationPerRender` を入れて直したが）
+     モーション検証の決め手に使わない。**確認はPlay modeの `DuelViewRecorder` で行う**（骨・ルートの数値だけは
      Edit modeでも正しい）
    - **打撃モーションも自作モーキャップへ差し替え（2026-07-27）**
      （⚠ **その後さらに差し替わった**: 2026-07-30 に スイングは Mixamo「Baseball Strike」へ、構えだけ自作のまま＝**現行は §3.1a**。
@@ -2340,7 +2341,7 @@ issue batter-timing-load-earlier）**: 一発物をリリースで予約する�
      捕球面までの延長＋捕球後の球のミット追従。ずれ0.60〜0.69m → ゾーン内0.007〜0.039m
      （詳細と実測表は§4.5-③の実装メモ）
    - 残り: 大きく外れたコースの上半身寄せ（現状は胸14°まで。ゾーン外10cmの高めでミットの縁）
-   - **⚠ Edit modeの静止コマ撮影はスキニングが更新されない（2026-07-26 実測・要再検証）**:
+   - **⚠ Edit modeの静止コマ撮影はスキニングが更新されない（2026-07-26 実測。2026-12-27 に `DuelMotionSpike.SpawnBody` へ `forceMatrixRecalculationPerRender` を入れて静止画ツールは直した＝`RunPoseSheet` で時刻ごとに別ポーズが写ることを撮影で確認。下の対処・影響範囲は当時の記録。ポーズ依存の判断の再検証は未了）**:
      Edit modeで `RenderPipeline.SubmitRenderRequest` の単発描画をすると、骨Transformをいくら動かしても
      **SkinnedMeshRendererのスキニング結果が更新されず、前のポーズのまま焼き付く**。ルート（位置・向き）
      だけは効くので「動いているように見える棒立ち」が撮れて気づきにくい。切り分けの決め手は

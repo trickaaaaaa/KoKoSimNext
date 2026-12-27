@@ -18,7 +18,8 @@ Mixamo プロファイルで FBX エクスポートしたもの。自作物な�
   差し替え時に測り直す定数は `DuelStageRig` の `PitcherYaw` / `ReleaseTime` / `FollowSeconds`
   （プローブ: `RunFacingProbe` / `RunClipSpeedProbe` / `RunRootPathProbe`）。
 - **モーション検証は Play mode で行う**。Edit modeの単発描画は骨を動かしてもスキンが前ポーズのまま
-  止まるため `RunPoseSheet` の絵は当てにならない（骨・ルートの数値は Edit mode でも正しい）。
+  止まるため、静止画ツール（`DuelMotionSpike.RunPoseSheet` ほか）は `forceMatrixRecalculationPerRender` で
+  直してあるが、決め手にはせず Play mode の `DuelViewRecorder` で確かめる（骨・ルートの数値は Edit mode でも正しい）。
 
 ## 収録側の注意（次に撮るとき）
 

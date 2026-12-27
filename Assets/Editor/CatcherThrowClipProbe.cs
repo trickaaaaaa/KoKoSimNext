@@ -23,7 +23,7 @@ namespace KokoSim.EditorTools
         private const float TargetHeight = 1.75f;
         private const float Release = 1.16f;   // DuelStageRig.CatcherThrowAnchor と同じ
 
-        public static string Run(float from = 0f, float to = 1.6f, float step = 1f / 30f)
+        public static string Run(float from = 0f, float to = 1.6f, float step = 1f / 120f)
         {
             var sb = new StringBuilder();
             GameObject go = null;

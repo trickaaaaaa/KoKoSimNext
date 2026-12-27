@@ -11,7 +11,7 @@ namespace KokoSim.EditorTools
     /// （<see cref="DuelBatterPose"/>）をスライダで追い込むための窓。
     ///
     /// 作りは対決ビュー本体（<see cref="DuelStageRig"/>）をそのまま組む＝**ツールと本番で絵が同じ**。
-    /// 素体・装備・シェーダ（ポスタライズ6段）・カメラまで実機と同一で、ここで決めた値は
+    /// 素体・装備・シェーダ・カメラまで実機と同一で、ここで決めた値は
     /// キャリブレーション窓と同じ <see cref="DuelCalibration"/> に入るので、そのままJSONへ書き出して
     /// <c>DuelCalibration.Default</c> へ焼き戻せる。
     ///
@@ -161,7 +161,10 @@ namespace KokoSim.EditorTools
 
                 // 区間の目安（実測アンカー。design-18 §7-2）
                 EditorGUILayout.LabelField(
-                    "構え 0.00–1.70 ／ 予備動作 –2.80 ／ スイング –3.15（面通過3.05）／ 走り出し 3.25–",
+                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "構え 0.00–{0:0.00} ／ 振り出し {1:0.00}– ／ 空振りの面通過 {2:0.00} ／ 接触 {3:0.00} ／ 打ち切り {4:0.00}",
+                        DuelStageRig.BatterIdleEnd, DuelStageRig.BatterSwingStart,
+                        DuelStageRig.SwingMissPlane, DuelStageRig.SwingHitContact, DuelStageRig.BatterRunStart),
                     EditorStyles.miniLabel);
                 EditorGUILayout.SelectableLabel(_rig.BatterPoseDiag(),
                     EditorStyles.miniLabel, GUILayout.Height(30f));

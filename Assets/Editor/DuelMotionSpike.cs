@@ -37,16 +37,16 @@ namespace KokoSim.EditorTools
 
         public static string RunPoseSheet()
         {
-            // 注視点y=0.9が正（2026-07-26改定・監督選定。design-18 §7-1）
-            return RunPoseSheet(0.9f, "r");
+            // 構図は採用構図（ApplyAdoptedCamera）固定。注視点は引数にしない（以前の aimY は効いていなかった）
+            return RunPoseSheet("r");
         }
 
-        public static string RunPoseSheet(float aimY, string tag)
+        public static string RunPoseSheet(string tag)
         {
-            return WithStage(root => RenderPoseSheet(root, aimY, tag));
+            return WithStage(root => RenderPoseSheet(root, tag));
         }
 
-        private static string RenderPoseSheet(GameObject root, float aimY, string tag)
+        private static string RenderPoseSheet(GameObject root, string tag)
         {
             var outDir = OutDir("out/duel-stage/motion");
 
@@ -76,7 +76,7 @@ namespace KokoSim.EditorTools
 
             GameObject camGo;
             var cam = NewStageCamera(out camGo);
-            // aimY 変種は旧R構図の選定用だった。採用構図が R-comp60 になった現在は共通カメラを使う
+            // 採用構図が R-comp60 になったので共通カメラを使う（注視点の変種は撮らない）
             ApplyAdoptedCamera(cam);
 
             var rt = new RenderTexture(480, 270, 24, RenderTextureFormat.ARGB32) { filterMode = FilterMode.Point };
@@ -882,7 +882,12 @@ namespace KokoSim.EditorTools
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             }
             foreach (var smr in go.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
                 smr.updateWhenOffscreen = true; // バウンズをバインドポーズ箱でなく実ポーズから再計算させる
+                // Edit mode の単発描画で骨を動かしても前ポーズのまま写る現象（design-18 §7-3）の対策。
+                // 描画ごとにスキン行列を計算し直させる（DuelStageRig の描画前と同じ直し方）
+                smr.forceMatrixRecalculationPerRender = true;
+            }
 
             // バインドポーズで「足ボーン高さ−接地面」を測っておく（足ボーンは足首にあり底面より高い）
             if (animator != null)
@@ -1689,15 +1694,17 @@ namespace KokoSim.EditorTools
         /// 走者の**塁に着く瞬間**を実測する（打球処理の3D化 F7）。
         ///
         /// 走行ループと違って到達・スライディングは「前へ進んで、止まる」演技なので、
-        /// 判定材料は**前進が止まる時刻**。engine の走者レッグの終端（T1）へこの瞬間を合わせる。
+        /// 判定材料は**塁に触る瞬間**＝地面の高さにある手足（足首・手首）のうち、最も前へ出た点が最大になる時刻。
+        /// engine の走者レッグの終端（T1）へこの瞬間を合わせる。
         ///
         /// ⚠ 尺で決め打たない。<c>Running_To_Base</c> は 6.43s あるが前進はごく短く、
         /// 残りは立ち止まってからの芝居（design-18 §4.5-⑬「収録の要らない芝居は尺でなく補正窓で消す」）。
         ///
-        /// 出す量:
-        ///   tArr/fwdMax … 前進が最大に達した時刻[s]と前進量[m]（＝塁に着く瞬間の候補）
+        /// 出す量（列: clip / len / tTouch / reachX / reachZ / reachY / limb / tLow / hipLow）:
+        ///   tTouch      … 触る瞬間[s]（地面の高さの手足の最前点が最大の時刻）
+        ///   reachX/Z/Y  … その点の根のローカル位置[m]（Z＝前・X＝横・Y＝床からの高さ）
+        ///   limb        … 触った手足の骨
         ///   tLow/hipLow … 腰が最も低くなった時刻[s]と高さ[m]（スライディングかどうかが割れる）
-        ///   vHead       … 前進が始まってから止まるまでの平均速度[m/s]（走り込みの速さ）
         /// </summary>
         public static string RunRunnerArriveProbe()
         {
@@ -1728,7 +1735,7 @@ namespace KokoSim.EditorTools
                     if (clip == null) { sb.AppendLine(shortName + "\t(クリップが無い)"); continue; }
 
                     int n = Mathf.Max(1, Mathf.FloorToInt(clip.length / dt));
-                    // ⚠ 前進量は**腰では測れない**。Sample はルートモーションを載せないので
+                    // ⚠ 前進量は**腰では測れない**。位置を根のローカル（BodyLocal）で測るので根の前進は含まれず、
                     //    腰と根の差は体の中の傾きしか出ず、実測で 0.08〜0.18m しか動かなかった。
                     //    塁に届くのは足か手なので、その**最も前へ出た点**を採る（F5 のグラブと同じ考え方）
                     var reach = new Vector3[n + 1];
