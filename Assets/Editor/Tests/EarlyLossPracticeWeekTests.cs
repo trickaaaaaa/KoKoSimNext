@@ -24,6 +24,9 @@ namespace KokoSim.EditorTests
         public void NewGame()
         {
             SaveGameIO.ResetForNewGame();
+            // 母種は新規ゲームのたびに時計から引かれる。固定しないと、明けの週に成長イベントの覚醒（調子 +0.15）が
+            // 当たった回だけ、調子の波の比較が偶然赤くなる。
+            GameSeed.Reset(3007UL);
             EventService.Clear();
             GameClock.Restore(new SaveState
             {
