@@ -1015,6 +1015,7 @@ namespace KokoSim.Unity.Match
         private DuelCalibration _cal = DuelCalibration.Default;   // 実行時ポーズ補正が参照する現在値
         private float _acc;
         private int _poseGen;
+        private int _lastQuantumSteps;   // 直近の StepPoseQuantum で進めたコマ数（バット残像の時計に使う）
 
         /// <summary>ポーズ時計を 12fps（PoseFps）のコマ単位で進める。1コマ以上進めたら true。</summary>
         private bool StepPoseQuantum(float deltaTime)
@@ -1022,10 +1023,15 @@ namespace KokoSim.Unity.Match
             _acc += deltaTime;
             float step = 1f / PoseFps;
             bool stepped = false;
+            _lastQuantumSteps = 0;
+            // 書き直した印は**この呼び出しの頭で1回だけ**消す（コマ単位で消すと、処理落ち・4倍速で2コマ以上進んだとき
+            // 前のコマの印が消えて補正が抜ける・issue #3095）。StepActor は true を立てるだけ
+            if (_acc >= step) foreach (var a in _actors) if (a != null) a.PoseAdvanced = false;
             while (_acc >= step)
             {
                 _acc -= step;
-                foreach (var a in _actors) StepActor(a, step);
+                _lastQuantumSteps++;
+                foreach (var a in _actors) StepActor(a, step, false);
                 GroundBaseUmps();   // 塁審の判定で腰が落ちても足を地面に着ける（issue #3326）
                 // 球審も同じ。構え・コールのクリップごとに根の高さが違い、靴底が地面へ沈んでいた（issue #3325）
                 if (_umpire != null && _umpire.Go != null && _umpire.Go.activeSelf) GroundFix(_umpire);
@@ -2367,6 +2373,23 @@ namespace KokoSim.Unity.Match
         /// <summary>テスト用: 打者の足上げの予約が残っているか（issue #3008）。</summary>
         internal bool PreLoadArmedForTest => _preLoadCountdown >= 0f;
 
+        /// <summary>テスト用（issue #3095）: カットバック予約を入れる。</summary>
+        internal void SetCutCountdownForTest(float seconds) => _cutCountdown = seconds;
+        /// <summary>テスト用（issue #3095）: 球が投手の手に付いているか。</summary>
+        internal bool PitcherBallHeldForTest => _ballHeld;
+        /// <summary>テスト用（issue #3095）: 前の打球の表示が続いている状態にする／残っているか。</summary>
+        internal void SetBattedTForTest(float t) => _battedT = t;
+        internal bool BattedActiveForTest => _battedT >= 0f || _batted != null;
+        /// <summary>テスト用（issue #3095）: 球の局所縮尺。</summary>
+        internal float BallLocalScaleForTest => _ball != null ? _ball.transform.localScale.x : -1f;
+        internal float BallRealDiameterForTest => BallRealDiameterM;
+        /// <summary>テスト用（issue #3095）: 球審の再生倍率（取得・設定）。</summary>
+        internal float UmpireSpeedForTest { get => _umpire != null ? _umpire.Speed : 1f; set { if (_umpire != null) _umpire.Speed = value; } }
+        /// <summary>テスト用（issue #3095）: 打者の間引き間隔と積み残しを入れる。</summary>
+        internal void SetBatterThinningForTest(float interval, float accum) { _batter.PoseInterval = interval; _batter.PoseAccum = accum; }
+        /// <summary>テスト用（issue #3095）: 打者が直近のコマでポーズを書き直したか。</summary>
+        internal bool BatterPoseAdvancedForTest => _batter != null && _batter.PoseAdvanced;
+
         private bool _keepBuntTransitionOnReset;   // OnPitchWindup 経由の仕切り直しで、移行中のバント構えを残す
 
         private void ResetBatterToStance()
@@ -2478,7 +2501,11 @@ namespace KokoSim.Unity.Match
             _catchIsStrike = false;
             _passedBallCountdown = -1f;   // 後逸の予約も打席をまたがない（issue #525）
             _passedBallIndex = -1;
-            if (_umpire != null && _umpire.IdleClip != null) SetActorClip(_umpire, _umpire.IdleClip, 0f, 0f);
+            if (_umpire != null && _umpire.IdleClip != null)
+            {
+                SetActorClip(_umpire, _umpire.IdleClip, 0f, 0f);
+                _umpire.Speed = 1f;   // コール（2.1倍）の倍率を待機へ持ち越さない（issue #3095）
+            }
             ResetPitcherToSet();
             HoldBallInHand();   // 振りかぶりから球を手に持たせる（issue #332）
         }
@@ -3437,6 +3464,11 @@ namespace KokoSim.Unity.Match
 
         /// <summary>テスト用: 捕手の構えの横の位置（BasePos.x）。</summary>
         internal float CatcherBaseXForTest => _catcher != null ? _catcher.BasePos.x : 0f;
+        /// <summary>テスト用（issue #3095）: 捕手の体が構えの位置から横へずれている量[m]。</summary>
+        internal float CatcherXFromBaseForTest => _catcher?.Go != null ? _catcher.Go.transform.localPosition.x - _catcher.BasePos.x : 0f;
+        /// <summary>テスト用（issue #3095）: 捕手の素手の位置（腰から・ステージの向き）[m]。</summary>
+        internal Vector3 CatcherBareHandFromHipsForTest => _root.transform.InverseTransformVector(
+            _catcher.Animator.GetBoneTransform(HumanBodyBones.RightHand).position - _catcher.Animator.GetBoneTransform(HumanBodyBones.Hips).position);
 
         /// <summary>この球の残差（実着弾−狙い）[m]。x=左右, y=高さ。<see cref="StanceCatcherToAim"/> が控える。</summary>
         private Vector2 _catcherResidual;
@@ -3465,7 +3497,7 @@ namespace KokoSim.Unity.Match
         /// （<see cref="DuelCalibration.BallInHandOffset"/>）を手ボーンローカルで足す。
         /// 手ボーンローカルで持つので、以後は手がどう動いても球は手の中（掌側）に留まる。
         /// </summary>
-        private void HoldBallInHand()
+        private void HoldBallInHand(bool keepCatcherReturn = false)
         {
             if (_ball == null || _pitcher == null || _pitcher.Animator == null) return;
             var hand = _pitcher.Animator.GetBoneTransform(HumanBodyBones.RightHand);
@@ -3480,8 +3512,12 @@ namespace KokoSim.Unity.Match
             _ballHeld = true;
             _ballInMitt = false;   // 前球がミットの中に残っていても投手の手へ戻す
             _ballT = -1f;
-            _catcherShiftT = -1f;   // 前球の体寄せの戻り残りを持ち越さない（次の球の構えが基準）
+            // 前球の体寄せの戻り残りを持ち越さない（次の球の構えが基準）。同じ打席のカットバックでは戻りの途中のことがある
+            // ＝止めると外れた球の側へ最大20cmずれたまま次のリリースまで固まるので、最後まで戻らせる（issue #3095）
+            if (!keepCatcherReturn) _catcherShiftT = -1f;
             _ball.transform.SetParent(hand, false);
+            // 前球がミットの中だと局所縮尺がミット基準に書き換わっている（TryPutBallInMitt）＝手の中は実寸へ戻す（issue #3095）
+            _ball.transform.localScale = Vector3.one * BallRealDiameterM;
             _ball.transform.localPosition = _ballHeldLocal;
             _ball.SetActive(true);
         }
@@ -4181,6 +4217,10 @@ namespace KokoSim.Unity.Match
                     RefixPoseAtFadeStart(_pitcher);
                     HasCutToNextWindup = true;   // 次の1球の振りかぶりへ入った＝采配カードの受付締切
                     BeginPitcherSweat();         // 動揺中なら投球動作の入りで汗が飛ぶ（issue #1178）
+                    // 2球目以降も球を握って振りかぶる（設計書18 §4.5-③・issue #3095）。前の球の打球の表示が
+                    // 続いていると UpdateBall が手の子の球へ打球の位置を書くので、先に畳む
+                    if (_battedT >= 0f || _batted != null) { _battedT = -1f; _batted = null; _battedLeftFrame = false; _trail.Clear(); _trailNow = -1f; }
+                    HoldBallInHand(keepCatcherReturn: true);
                 }
             }
 
@@ -4317,7 +4357,7 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private void SampleBatTrail()
         {
-            _batTrailT += 1f / PoseFps;
+            _batTrailT += Mathf.Max(1, _lastQuantumSteps) / (float)PoseFps;
             if (_bat == null || !_bat.activeSelf || _root == null)
             {
                 // バットが消える区間（インプレーの走り出し＝BatDropTime）では**積むのを止めるだけ**。
@@ -5771,13 +5811,13 @@ namespace KokoSim.Unity.Match
         /// 待機へ戻す（空振りの振り切りポーズ用。design-18の掟によりクリップ内部の緩急は変えず、
         /// 単に再生を一時停止するだけ）。
         /// </summary>
-        private void StepActor(Actor a, float step)
+        private void StepActor(Actor a, float step, bool resetAdvanced = true)
         {
             // Play停止・ドメインリロードは HideAndDontSave の素体を先に壊すので、Tick が
             // 生き残っている間だけ例外が出る。呼び元（Update・撮影ハーネス）に後始末を強いるより
             // ここで黙って降りる方が安全（2026-07-29 プレビュー撮影で実害）
             if (a == null || a.Go == null) return;
-            a.PoseAdvanced = false;   // ポーズを書き直した経路だけが true を立てる（補正の二度当て防止）
+            if (resetAdvanced) a.PoseAdvanced = false;   // ポーズを書き直した経路だけが true を立てる（補正の二度当て防止）
             if (!a.Enabled) return;   // 打席中の野手など＝ポーズを進めない（N体化の間引き）
             // 役ごとの固定間隔で間引く（0=毎コマ＝現行）。溜めた分は次の更新へ持ち越して丸ごと進める＝
             // クリップ内時刻は実時間とずれない（コマ数だけが減る）

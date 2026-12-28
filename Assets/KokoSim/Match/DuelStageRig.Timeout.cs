@@ -284,6 +284,9 @@ namespace KokoSim.Unity.Match
             StepTimeoutScene(deltaTime);
             FollowCatcherForCapture();
             StepOffenseTimeoutScene(deltaTime, posed);   // 攻撃伝令の場面（issue #1175）
+            // 攻撃伝令の間も奥の捕手は構えのまま＝素手を腰の後ろへ（場面の前後と同じ位置・issue #3095／#2244）。
+            // 重みは場面の前の値のまま（AdvanceCatcherBareHand は場面中は回らない）。守備伝令では捕手が立つので当てない
+            if (_otActive && posed && _catcher != null && _catcher.PoseAdvanced) FixCatcherBareHand();
         }
 
         /// <summary>
