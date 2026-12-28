@@ -49,5 +49,23 @@ namespace KokoSim.EditorTests
             Assert.AreEqual(0, stats.ForSchool(opponent.Id)?.Get(PlayerId)?.Batting.Hits ?? 0, "今大会には積まない");
             Assert.AreEqual(0, stats.AutumnSeasonForSchool(opponent.Id)?.Get(PlayerId)?.Batting.Hits ?? 0, "この秋には積まない");
         }
+
+        /// <summary>練習試合の分析記録の Week は年内の週（GameClock.Week）。通算の週（_practiceWeek）ではない（issue #3067）。</summary>
+        [Test]
+        public void CompletePracticeMatch_RecordsWeekOfYear_NotAbsolutePracticeWeek()
+        {
+            var opponent = NationService.PrefectureSchools.First(s => s.Id != NationService.ManagerSchool().Id);
+            var session = GameSession.Current;
+            session.EnterPracticeMatchFlow(opponent, 100);   // 通算の週（2年目相当）
+            var before = session.Analytics.Games.Count;
+            // 申込の受諾判定（運）を通さず、実際に試合を最後まで回す（空の試合は記録されない）
+            var live = new PlayerMatchResolver().BeginLive(
+                NationService.ManagerSchool(), opponent, GameSession.PracticeMatchRng(opponent.Id, 100), true);
+            session.CompletePracticeMatch(live.Progression.FinishRemaining());
+            var games = session.Analytics.Games;
+            Assert.AreEqual(before + 1, games.Count, "分析記録が積まれていない");
+            Assert.AreEqual(GameClock.Week, games[games.Count - 1].Header.Week);
+            Assert.Less(games[games.Count - 1].Header.Week, 50);
+        }
     }
 }

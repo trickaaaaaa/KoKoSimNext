@@ -23,13 +23,20 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public sealed class PlayerMatchResolver : IPlayerMatchResolver
     {
+        /// <summary>
+        /// 自校側に載せる取材の加点（保留）。大会の文脈（<paramref name="context"/>）がある公式戦だけ。
+        /// 練習試合も同じ resolver を通るので、context が null なら0（保留は公式戦を終えるまで消えない＝掛けると前の練習試合すべてに掛かる）。
+        /// </summary>
+        internal static int ExtraPressureFor(TournamentMatchContext? context)
+            => context == null ? 0 : GameSession.Current.PendingMatchPressure;
+
         public PlayerMatchDetail Resolve(School manager, School opponent, IRandomSource rng, bool mercyRuleEnabled,
             TournamentMatchContext? context = null)
         {
-            // 取材の後の最初の公式戦は自校側だけプレッシャー +1（issue #1467 P2）。この resolver は公式戦専用。
+            // 取材の後の最初の公式戦は自校側だけプレッシャー +1（issue #1467 P2）。練習試合（context なし）には掛けない（#3067）。
             // 学校の強さは格下の上振れ（issue #2185）が読む（裏試合と同じ School.Strength）。
             var mgrTeam = BuildManagerTeam(manager.Name)
-                with { ExtraPressure = GameSession.Current.PendingMatchPressure, SchoolStrength = manager.Strength };
+                with { ExtraPressure = ExtraPressureFor(context), SchoolStrength = manager.Strength };
             var oppTeam = BuildOpponentTeam(opponent, AceRestContext.From(context, manager.Tier)) with { SchoolStrength = opponent.Strength };
             var (field, stadiumName, stadiumId) = Stadium(context, rng, manager.PrefectureId);
             var ctx = Rules.ApplyTo(
@@ -72,10 +79,10 @@ namespace KokoSim.Unity.Shell
             // 唯一の差は観測ゲート（CaptureTimelines=観戦用タイムライン／CapturePitches=1球進行の供給口,
             // 設計書15 §8）。いずれも RNG 中立なので、全打席を進めた結果は Resolve のボックススコアと
             // 一致する＝観戦しても大会結果は変わらない。
-            // 取材の後の最初の公式戦は自校側だけプレッシャー +1（issue #1467 P2）。この resolver は公式戦専用。
+            // 取材の後の最初の公式戦は自校側だけプレッシャー +1（issue #1467 P2）。練習試合（context なし）には掛けない（#3067）。
             // 学校の強さは格下の上振れ（issue #2185）が読む（裏試合と同じ School.Strength）。
             var mgrTeam = BuildManagerTeam(manager.Name)
-                with { ExtraPressure = GameSession.Current.PendingMatchPressure, SchoolStrength = manager.Strength };
+                with { ExtraPressure = ExtraPressureFor(context), SchoolStrength = manager.Strength };
             var oppTeam = BuildOpponentTeam(opponent, AceRestContext.From(context, manager.Tier)) with { SchoolStrength = opponent.Strength };
             var (field, stadiumName, stadiumId) = Stadium(context, rng, manager.PrefectureId);
             var ctx = Rules.ApplyTo(

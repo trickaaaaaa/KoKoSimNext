@@ -416,39 +416,34 @@ namespace KokoSim.Unity.Analytics
         /// 記録開始前の大会は挙がらない（R3）。</summary>
         private static List<PlayerAnalyticsTournamentOption> BuildTournamentOptions(int playerId)
         {
-            var seen = new HashSet<(int Year, TournamentKind Kind)>();
-            var list = new List<PlayerAnalyticsTournamentOption>();
-            foreach (var g in GameSession.Current.Analytics.Games)
-            {
-                var h = g.Header;
-                if (h.SchoolId != MatchRecordBook.ManagerKey || h.Kind is not { } kind) continue;
-                if (!h.OwnGrades.ContainsKey(playerId)) continue;
-                if (seen.Contains((h.Year, kind))) continue;
-                // 在籍していただけでは並べない＝打席か投球があった大会だけ（#3016）。在籍で先に絞ってから出場を見る（#2537）。
-                if (!PlayerGameLog.Participated(g, MatchRecordBook.ManagerKey, id => id == playerId)) continue;
-                seen.Add((h.Year, kind));
-                list.Add(new PlayerAnalyticsTournamentOption { Year = h.Year, Kind = kind, Label = TournamentLabel(h.Year, kind) });
-            }
-            list.Reverse();   // Games は積んだ順＝古い順なので、逆順で新しい順にする。
-            return list;
+            return BuildTournamentOptionsFor(GameSession.Current.Analytics.Games, new[] { playerId });
         }
 
-        /// <summary>自校が出た（年×大会種別）の一覧。新しい順。［一覧］は部員全員を見るので、選手を問わず挙げる。</summary>
+        /// <summary>いまの部員のだれかが出た（年×大会種別）の一覧。新しい順。［一覧］は部員全員を見るので、部員のだれか1人でも出ていれば挙げる。
+        /// いまの部員が1人も出ていない昔の大会は挙げない（設計書24 §14.0・#3067）。</summary>
         private static List<PlayerAnalyticsTournamentOption> BuildTeamTournamentOptions()
+            => BuildTournamentOptionsFor(GameSession.Current.Analytics.Games, RosterService.Active.Select(p => p.Id).ToHashSet());
+
+        /// <summary>
+        /// 選手の集合 <paramref name="players"/> のだれかが打席か投球で出た（年×大会種別）の一覧。新しい順。
+        /// 個人の［大会別］と［一覧］の「出た」の判定をここ1つに揃える（在籍だけでは並べない・#3016 #3067）。
+        /// </summary>
+        internal static List<PlayerAnalyticsTournamentOption> BuildTournamentOptionsFor(
+            IEnumerable<GameEventLog> games, ICollection<int> players)
         {
             var seen = new HashSet<(int Year, TournamentKind Kind)>();
             var list = new List<PlayerAnalyticsTournamentOption>();
-            foreach (var g in GameSession.Current.Analytics.Games)
+            foreach (var g in games)
             {
                 var h = g.Header;
                 if (h.SchoolId != MatchRecordBook.ManagerKey || h.Kind is not { } kind) continue;
                 if (seen.Contains((h.Year, kind))) continue;
-                // 部員のだれかが出た大会だけ（#3016）。
-                if (!PlayerGameLog.Participated(g, MatchRecordBook.ManagerKey, id => h.OwnGrades.ContainsKey(id))) continue;
+                if (!players.Any(id => h.OwnGrades.ContainsKey(id))) continue;   // 在籍で先に絞る＝打席の走査を減らす（#2537）
+                if (!PlayerGameLog.Participated(g, MatchRecordBook.ManagerKey, id => players.Contains(id) && h.OwnGrades.ContainsKey(id))) continue;
                 seen.Add((h.Year, kind));
                 list.Add(new PlayerAnalyticsTournamentOption { Year = h.Year, Kind = kind, Label = TournamentLabel(h.Year, kind) });
             }
-            list.Reverse();
+            list.Reverse();   // Games は古い順＝逆順で新しい順。
             return list;
         }
 

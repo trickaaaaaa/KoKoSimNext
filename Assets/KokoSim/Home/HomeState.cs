@@ -548,15 +548,24 @@ namespace KokoSim.Unity.Home
         {
             var items = new List<FeedItem>();
             foreach (var o in KokoSim.Unity.Shell.ScoutPromiseTracker.DrainNotices())
-                items.Add(new FeedItem
-                {
-                    When = when,
-                    Text = KokoSim.Unity.Shell.ScoutPromiseTracker.FeedText(o),
-                    Tag = o.Kept ? "情報" : "警告",
-                    PlayerId = o.Player.Id,
-                });
+                items.Add(PromiseFeedItem(o, when));
             return items;
         }
+
+        /// <summary>約束の決着の1行。選手1人の通知＝その選手の詳細へ飛ぶ（#3067）。</summary>
+        internal static FeedItem PromiseFeedItem(KokoSim.Engine.Season.ScoutPromiseOutcome o, string when) => new FeedItem
+        {
+            When = when,
+            Text = KokoSim.Unity.Shell.ScoutPromiseTracker.FeedText(o),
+            Tag = o.Kept ? "情報" : "警告",
+            Screen = FeedLinks.Players, PlayerId = o.Player.Id,
+        };
+
+        /// <summary>大舞台で化けた・練習試合で掴んだ、の1行（本日）。選手1人の通知＝その選手の詳細へ飛ぶ（#3067）。</summary>
+        internal static FeedItem GrowthFeedItem(GrowthNotice n, GrowthEventCoefficients c) => new FeedItem
+        {
+            When = "本日", Text = GrowthEventText.Feed(n, c), Tag = "成長", Screen = FeedLinks.Players, PlayerId = n.Player.Id,
+        };
 
         /// <summary>
         /// 年度替わりの克服（issue #1471）を通知フィードへ流す。克服そのものは <see cref="KokoSim.Unity.Shell.RosterService.AdvanceYear"/>
@@ -1285,7 +1294,7 @@ namespace KokoSim.Unity.Home
             var items = new List<FeedItem>();
             foreach (var n in GameSession.Current.DrainPracticeGraspNotices())
             {
-                items.Add(new FeedItem { When = "本日", Text = GrowthEventText.Feed(n, _growth), Tag = "成長" });
+                items.Add(GrowthFeedItem(n, _growth));
                 // 週の上限で落とさない（能力だけ上がって会話が出ない、を避ける・issue #2366）。
                 KokoSim.Unity.Shell.EventService.PushUncapped(
                     GrowthEventText.EventId(n), n.Player.Name, GrowthEventText.Effect(n, _growth, HiddenWordsOnEvent(n)), n.Player.Id);
@@ -1302,7 +1311,7 @@ namespace KokoSim.Unity.Home
             var items = new List<FeedItem>();
             foreach (var n in GameSession.Current.DrainBigStageNotices())
             {
-                items.Add(new FeedItem { When = "本日", Text = GrowthEventText.Feed(n, c), Tag = "成長" });
+                items.Add(GrowthFeedItem(n, c));
                 PushGrowthEvent(n, c);
             }
             return items;

@@ -79,6 +79,33 @@ namespace KokoSim.EditorTests
             }
         }
 
+        /// <summary>戻せなかった球場があるときは、退避フォルダを消さずに残す（消すと退避先にしか無い球場が失われる・#3067）。</summary>
+        [Test]
+        public void RestoreParkedStadiums_KeepsParkDirWhenAMoveFails()
+        {
+            var target = WebDemoBuild.StadiumsToPark().FirstOrDefault();
+            Assume.That(target, Is.Not.Null, "外す球場が手元に無い（焼いていない環境）");
+            var guid = AssetDatabase.AssetPathToGUID(target);
+            try
+            {
+                if (!AssetDatabase.IsValidFolder(WebDemoBuild.ParkDir))
+                    AssetDatabase.CreateFolder("Assets", WebDemoBuild.ParkDir.Substring("Assets/".Length));
+                Assert.That(AssetDatabase.MoveAsset(target, WebDemoBuild.ParkDir + "/" + Path.GetFileName(target)), Is.Empty);
+
+                UnityEngine.TestTools.LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("球場を戻せない"));
+                var deleted = WebDemoBuild.RestoreParkedStadiums(WebDemoBuild.ParkDir, WebDemoBuild.StadiumDir, (_, __) => "失敗");
+
+                Assert.IsFalse(deleted);
+                Assert.IsTrue(AssetDatabase.IsValidFolder(WebDemoBuild.ParkDir), "戻せないのに退避先を消した");
+                Assert.IsTrue(WebDemoBuild.HasLeftovers(), "次のビルドが拾えない");
+                StringAssert.StartsWith(WebDemoBuild.ParkDir, AssetDatabase.GUIDToAssetPath(guid), "退避した球場が失われた");
+            }
+            finally
+            {
+                WebDemoBuild.RestoreLeftovers();
+            }
+        }
+
         /// <summary>
         /// 隠すフォルダが「~付き」と両方在るとき（落ちた後に素材を取り込み直した状態）は、黙って止まらず
         /// 2つの場所と対処を LogError で出し、何も動かさない。隠す側も IOException でなく同じ案内で止まる（issue #3006）。
