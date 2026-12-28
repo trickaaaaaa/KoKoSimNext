@@ -225,6 +225,9 @@ public sealed record PlaybackPlay
     /// <summary>走りながら一塁へ投げる野手（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.RunningThrowBy"/> の写し・issue #3288）。
     /// 3D の守備ビューはこの野手だけ、走る勢いのまま捕って走りながら投げる絵にする。null＝対象外。</summary>
     public FieldPosition? RunningThrowBy { get; init; }
+    /// <summary>その野手が素手でつかむか（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.BareHandPickup"/> の写し・issue #3291）。
+    /// <see cref="RunningThrowBy"/> が null なら常に false。</summary>
+    public bool BareHandPickup { get; init; }
     /// <summary>打球がフェンスに当たった時刻と点（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.FenceHitAt"/> の写し・issue #2395）。</summary>
     public double? FenceHitAt { get; init; }
     public PlaybackVec? FenceHitPoint { get; init; }

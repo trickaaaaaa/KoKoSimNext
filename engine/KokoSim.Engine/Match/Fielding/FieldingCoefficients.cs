@@ -259,6 +259,17 @@ public sealed record FieldingCoefficients
     public double RunningThrowTransferFactorMin { get; init; } = 0.35;
 
     /// <summary>
+    /// 素手でつかむ球の速さの上限[m/s]（issue #3291）。走りながら投げる場面（<see cref="RunningThrowMinAdvanceM"/>）のうち、
+    /// 捕る瞬間の球の水平の速さがこれ<b>未満</b>のときだけ、グラブを使わず投げる手で直接つかんで一塁へ投げる
+    /// （オーナー承認 2026-12-26）。0以下＝無効。data/coefficients.yaml と同値。
+    /// </summary>
+    public double BareHandMaxBallSpeedMps { get; init; } = 14.0;
+
+    /// <summary>素手でつかんだとき、捕ってから投げるまでが同じ選手のグラブ版より短くなる秒（issue #3291）。
+    /// グラブから投げる手へ持ち替えない分。守備力には依らない。data/coefficients.yaml と同値。</summary>
+    public double BareHandTransferSavingSeconds { get; init; } = 0.04;
+
+    /// <summary>
     /// もたつき（<see cref="InfieldHandleJitterMeanSeconds"/>）の平均を守備で伸縮する傾き（issue #765）。
     /// 倍率 = max(<see cref="InfieldHandleJitterFactorMin"/>, 1 − (守備−50)×この値)。
     /// 上手い内野手は「一発で握り替える」＝もたつきがほぼ出ず、下手な内野手ほど握り損ね・お手玉が増える。

@@ -93,6 +93,7 @@ public static class PlayTimelineAdapter
             InfieldFumbleAt = t.InfieldFumbleAt,
             BobbleError = t.BobbleError,
             RunningThrowBy = RunningThrowOf(t),
+            BareHandPickup = t.BareHandPickup && RunningThrowOf(t) is not null,
             FenceHitAt = t.FenceHitAt,
             FenceHitPoint = t.FenceHitPoint is { } fenceHit ? new PlaybackVec(fenceHit.X, fenceHit.Z) : null,
             HomeRun = t.HomeRunStyle,

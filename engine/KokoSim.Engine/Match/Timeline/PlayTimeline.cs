@@ -344,6 +344,10 @@ public sealed record PlayTimeline
     /// </summary>
     public FieldPosition? RunningThrowBy { get; init; }
 
+    /// <summary><see cref="RunningThrowBy"/> の野手が、グラブを使わず投げる手で直接つかむか（<c>FieldingPlay.BareHand</c> の写し・
+    /// 表示専用・issue #3291）。<see cref="RunningThrowBy"/> が null なら常に false。</summary>
+    public bool BareHandPickup { get; init; }
+
     /// <summary>
     /// 打球がフェンスに当たった時刻と点（<c>FieldingPlay.Carom</c> の写し・表示専用・issue #2395）。当たっていなければ null。
     /// 3D の守備が「フェンス側を向いて跳ね返りを待つ」外野手を見分ける材料。
