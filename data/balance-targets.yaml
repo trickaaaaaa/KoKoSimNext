@@ -489,7 +489,9 @@ ability_sensitivity:
     # 球の重さ（issue #2055・見えない能力・単位は生成のσ）: 当てられた打球の初速を (1−値/100) 倍。満初速（Hard/Med/Soft の物差し）は変えない。
     # 実測と min は設計書25 §4.7（2点・1000試合・seed42）。min は約半分。
     # issue #2118（2026-12-06）: σ 1.25→1.0% に下げて測り直した。±2σ（±2%）で 相手得点 −2.36・PB13 −5.31・PB4 −0.138・PB1 −0.152。min を半分に引き直した。
-    pitcher_heavy_ball: { games: 500, defense: { expect: down, min_runs: 1.2 }, metrics: { PB13: { expect: down, min: 2.7 }, PB4: { expect: down, min: 0.069 }, PB1: { expect: down, min: 0.076 } } }
+    # issue #3435（2026-12-29・オーナー承認）: 相手得点の min 1.2→0.7。送りバントが増えて打って転がす打席が減り、効きが 1.55→1.35 になった
+    # （各12,000試合）。500試合の揺れで 1.2 を割るので、実測の約半分に引き直した。球の重さの係数は変えていない。
+    pitcher_heavy_ball: { games: 500, defense: { expect: down, min_runs: 0.7 }, metrics: { PB13: { expect: down, min: 2.7 }, PB4: { expect: down, min: 0.069 }, PB1: { expect: down, min: 0.076 } } }
     # ゴロ・フライを打たせる（issue #2056・見えない能力・単位は生成のσ＝1.5°）: 打たれた打球の角度の中心から引く（＋＝ゴロ）。−2σ→+2σ（±3°）を
     # 2点・1000試合・seed42 で実測: 相手得点 6.08→4.48（−1.60）・PB15 15.7°→9.7°・PB7 27.4%→16.9%・PB6 25.0%→36.9%。min は約半分。
     # issue #2140（2026-12-07 オーナー判断）: 得点の期待（min_runs 0.8）は外し、指標の期待だけ残す（pitcher_attack と同じ）。#2131 の後は

@@ -143,9 +143,13 @@ public sealed class EnemyAiInjectionTests
         var opponent = StrengthTeamFactory.Create(60, "対戦相手", new Xoshiro256Random(4242));
         var ctx = new GameContext(); // 既定の効き（実ゲームと同じ）
 
+        // 送りバントは切って比べる（issue #3435）。采配力が高い監督は送りバントも多く決める＝一塁走者が二塁へ進んで
+        // 盗塁の機会が減るので、混ぜると「盗塁をどれだけ使いこなすか」が見えない。
+        var noBunts = new TacticsCoefficients { SacBuntProb = 0.0, SacBuntTieBreakProb = 0.0 };
+
         int Steals(School school)
         {
-            var team = SpeedyOnBaseTeam(EnemyAiFactory.BrainFor(school, baserunning: ctx.Baserunning));
+            var team = SpeedyOnBaseTeam(EnemyAiFactory.BrainFor(school, noBunts, baserunning: ctx.Baserunning));
             var total = 0;
             const int games = 300;
             for (ulong i = 0; i < games; i++)
@@ -160,9 +164,7 @@ public sealed class EnemyAiInjectionTests
     }
 
     /// <summary>
-    /// 送りバントは Power&lt;=58・Bunt&gt;=40・7回以降の接戦でしか候補にならない（StandardTacticsBrain）。
-    /// StrengthTeamFactory の強度65ロースターは Power が65前後でこの条件に乗らずほぼ発生しないため、
-    /// 弱打・好バント・高出塁の打線を手組みして機会を稼働させる。
+    /// 送りバントの機会（走者が一塁か二塁にいる無死）を多く作るため、高出塁の打線を手組みする。
     /// </summary>
     private static Team LowPowerOnBaseTeam(ITacticsBrain tactics)
     {
