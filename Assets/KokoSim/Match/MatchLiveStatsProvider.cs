@@ -163,7 +163,7 @@ namespace KokoSim.Unity.Match
             return null;
         }
 
-        /// <summary>守備適性の並び。UiComponents.AptitudeStrip の表示順と必ず一致させる。</summary>
+        /// <summary>守備適性の並び。交代パネル（MatchSubstitutionPanel）の守備適性9列の並びと必ず一致させる。</summary>
         private static readonly FieldPosition[] AptOrder =
         {
             FieldPosition.Pitcher, FieldPosition.Catcher, FieldPosition.FirstBase, FieldPosition.SecondBase,

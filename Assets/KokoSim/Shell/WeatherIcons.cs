@@ -3,9 +3,9 @@ using KokoSim.Engine.Match.Game;
 namespace KokoSim.Unity.Shell
 {
     /// <summary>
-    /// 天気の状態（<see cref="WeatherState"/>）→ 天気マークの写像（issue #1200）。ホーム画面（明るい紙色）と
+    /// 天気の状態（<see cref="WeatherState"/>）→ 天気マークの写像（issue #1200）。ホーム画面（スクールカラーの地）と
     /// 試合中の電光掲示板（暗い黒島）の両方がここを単一ソースにする。返すのは USS のクラス名で、
-    /// 画像（Assets/UI/Images/weather/）との対応は KokoSimTheme.uss の <c>.wx-icon--*</c> が持つ。
+    /// 画像（Assets/UI/Images/weather/）との対応は components.uss の <c>.wx-icon--*</c> が持つ。
     /// </summary>
     public static class WeatherIcons
     {

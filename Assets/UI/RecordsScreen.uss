@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════
    RecordsScreen.uss — 記録画面（設計書06 §3.9 / 16 §10.1・issue #600）の画面固有スタイル。
-   昼NBスキンは tokens/KokoSimTheme が担い、器（.card / .chip / .rule-head / SegTabs /
-   RecordCell / EmptyState）は共通部品 components.uss を使う。
+   スキンは scorebook.uss（ルートの .sbk・設計書22）。器の .card は KokoSimTheme.uss、
+   それ以外の共通部品（.chip / .rule-head / SegTabs / RecordCell / EmptyState）は components.uss。
    ここに置くのは「タブ3ページの並べ方」と「歴代大会・個人記録・戦績の列合わせ」だけ。
    ═══════════════════════════════════════════════════════════════════════ */
 

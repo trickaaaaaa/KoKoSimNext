@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════
    ScoutScreen.uss — スカウト画面（設計書04 §2.1 / 06 §3.6・issue #587）の画面固有スタイル。
-   昼NBスキンは tokens/KokoSimTheme が担い、器（.nb-plate / .plate-header / .row-well /
-   .row-panel / .card / .tool-btn）は共通部品 components.uss を使う。
+   スキンは scorebook.uss（ルートの .sbk・設計書22）。器の .card は KokoSimTheme.uss、
+   それ以外の共通部品（.nb-plate / .plate-header / .row-well / .row-panel / .tool-btn）は components.uss。
    ここに置くのは「左右2ペイン分割」と「予定者一覧の列合わせ」だけ。
    ═══════════════════════════════════════════════════════════════════════ */
 

@@ -7,9 +7,9 @@
      延長で回が増えたときはルート要素に lsc の修飾子 dense が付き、マス幅が詰まる。 -->
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:VisualElement name="lsc-outer" class="lsc-outer">
-        <!-- 球場・天気（issue #803）。盤面の端（右）に小さく出す。球場は Shell（大会タイトル）から、
-             天気は engine の観測データ（GameContext.ResolvedWeather）から＝ここで抽選し直さない。
-             試合に天気が無ければ MatchLiveController が display:none で丸ごと隠す。 -->
+        <!-- 球場・天気（issue #803）。盤面の端（右）に小さく出す。球場名・天気は engine の観測データ
+             （GameContext.StadiumName / ResolvedWeather）から LineScorePanel.Fill が埋める＝ここで抽選し直さない。
+             天気が無い試合は天気の欄だけを隠す（球場名は残る）。 -->
         <ui:VisualElement name="lsc-venue" class="lsc-venue">
             <ui:Label name="lsc-venue-name" class="lsc-venue__name f-body" text="" />
             <ui:VisualElement name="lsc-venue-weather" class="lsc-venue__weather">

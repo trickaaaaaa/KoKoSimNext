@@ -394,8 +394,7 @@ namespace KokoSim.Unity.Lineup
             // 判断画面は実効守備力ランク一本（issue #371）。行見出しは姓。
             host.Add(UiComponents.AptitudeStrip(
                 v.HasAptA ? v.AptA : null, v.HasAptB ? v.AptB : null,
-                v.CardA.Present ? v.CardA.ShortName : "", v.CardB.Present ? v.CardB.ShortName : "",
-                tight: true));
+                v.CardA.Present ? v.CardA.ShortName : "", v.CardB.Present ? v.CardB.ShortName : ""));
         }
 
         // 持ち球のミニ球種変化チャート（投手能力タブのときだけ・タブでゲートする, Issue #93/#293）。
