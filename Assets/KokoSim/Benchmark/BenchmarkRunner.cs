@@ -9,6 +9,7 @@ using KokoSim.Engine.Debugging;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Timeline.Playback;
 using KokoSim.Engine.Nation.Tournaments;
+using KokoSim.Unity.Debugging;
 using KokoSim.Unity.Home;
 using KokoSim.Unity.Match;
 using KokoSim.Unity.Shell;
@@ -87,23 +88,24 @@ namespace KokoSim.Unity.Benchmark
         }
 
         // 例外で止まっても、そこまでの結果は必ず書いて終わる（無人で回すため、CSV が無いのが一番困る）。
-        // 入れ子のコルーチンは使わない（Unity は入れ子の中の例外をここへ返さない）。
+        // 入れ子のコルーチン（IdleFor など）は SafeCoroutineStack で自分で回す
+        // （Unity に入れ子を回させると、中の例外がここへ届かない・#3016）。
         private IEnumerator RunSafe(IEnumerator inner)
         {
+            var drive = new SafeCoroutineStack(inner);
             while (true)
             {
                 object current;
-                try
+                bool more;
+                Exception error;
+                more = drive.Next(out current, out error);
+                if (error != null)
                 {
-                    if (!inner.MoveNext()) break;
-                    current = inner.Current;
-                }
-                catch (Exception e)
-                {
-                    _error = e.ToString();
-                    Debug.LogException(e);
+                    _error = error.ToString();
+                    Debug.LogException(error);
                     break;
                 }
+                if (!more) break;
                 yield return current;
             }
             Finish();

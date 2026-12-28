@@ -9,7 +9,7 @@ namespace KokoSim.Unity.Management
     /// <summary>
     /// 経営画面（設計書04 §1.4 資金 ／ 設計書03 §4 施設・Issue #128）。
     /// 上＝部費の年間収支（表示専用。収入と固定支出は年度末の総括（第46週）にエンジンが自動処理する）、
-    /// 下＝施設4系統の台帳で、行の右端から1段ずつ買う。購入の可否・資金の減算はエンジン
+    /// 下＝台帳（施設5つ・区分タブ＝施設／練習道具／備品／年契約で切り替え）で、行の右端から1段ずつ買う。購入の可否・資金の減算はエンジン
     /// （<see cref="KokoSim.Engine.Career.FacilityPurchase"/>）が判定し、ここは表示と入力の中継だけ
     /// （UI-BUILD-METHOD 大原則④）。
     /// 主要CTA（応援団赤）はトップバーの「今週を進める」が持つので、購入ボタンは操作系の空の青
@@ -227,7 +227,7 @@ namespace KokoSim.Unity.Management
         {
             var row = new VisualElement();
             row.AddToClassList("row-panel");
-            // 4系統＋合計を1画面に収める（縮めて収めるのではなく、行高の詰まった
+            // 台帳の行＋合計を1画面に収める（縮めて収めるのではなく、行高の詰まった
             // 高密度バリアントを選ぶ＝UI原則①・UI-BUILD-METHOD「潰して収めない」）。
             row.AddToClassList("row-panel--dense");
             row.AddToClassList("mn-row");

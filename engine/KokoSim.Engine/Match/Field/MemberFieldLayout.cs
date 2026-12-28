@@ -1,7 +1,7 @@
 namespace KokoSim.Engine.Match.Field;
 
 /// <summary>
-/// メンバー画面の球場図（俯瞰）で使う固定幾何と標準守備位置（表示専用・純データ・検算可能）。
+/// 俯瞰図（Unity の BaseballFieldElement。メンバー設定画面の絵は別の MemberFieldArtElement）で使う固定幾何と標準守備位置（表示専用・純データ・検算可能）。
 /// 座標: 本塁=原点[m]、+Y=二塁方向、+X=一塁側。
 /// ※ 実試合の守備解決は <see cref="FieldGeometry"/>（3D・+Z=センター）を用いる別系統。ここは表示のみ。
 /// </summary>
@@ -10,7 +10,7 @@ public static class MemberFieldLayout
     public const double BaseDistanceM = FieldDiagramGeometry.BaseDistanceM; // 塁間（共通ジオメトリ）
     // 内野ダート境界は共通ソース FieldDiagramGeometry.InfieldDirtRadius（マウンド中心弧）を使うこと。
     // 旧 InfieldDirtRadiusM（本塁基準29m固定）は二塁が土の外に浮く誤りだったため廃止（2026-07-20）。
-    public const double WingFenceM = 98.0;         // 両翼フェンス（メンバー画面＝端見切れ回避で詰めた framing）
+    public const double WingFenceM = 98.0;         // 両翼フェンス（俯瞰図＝端見切れ回避で詰めた framing）
     public const double CenterFenceM = 122.0;      // 中堅フェンス
 
     // 内野の固定5点[m]（本塁・一・二・三・マウンド）。地理は共通ソース FieldDiagramGeometry を参照。
@@ -38,7 +38,7 @@ public static class MemberFieldLayout
     /// <summary>球場座標の方位角[rad]（+Y=中堅を0、+X側を正）。</summary>
     public static double BearingRad((double X, double Y) p) => FieldDiagramGeometry.BearingRad(p);
 
-    /// <summary>方位角[rad]の外野フェンスまでの距離[m]。式は共通ソース、両翼/中堅はメンバー画面の framing 値。</summary>
+    /// <summary>方位角[rad]の外野フェンスまでの距離[m]。式は共通ソース、両翼/中堅は俯瞰図の framing 値。</summary>
     public static double FenceRadiusM(double bearingRad) =>
         FieldDiagramGeometry.FenceRadius(bearingRad, WingFenceM, CenterFenceM);
 

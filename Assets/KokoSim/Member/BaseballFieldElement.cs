@@ -8,7 +8,9 @@ namespace KokoSim.Unity.Member
     /// 野球場の俯瞰図を「座標系」から描く VisualElement（設計書 mock-match-2d-view.html と同じ図法）。
     /// 本塁を原点、二塁方向を +Y、一塁側を +X とする球場座標系[m]を、要素サイズに合わせて画面座標へ
     /// 写す唯一の変換 <see cref="FieldToLocal"/> で全要素（芝/ファウルゾーン/ダート/ライン/ベース/フェンス）を
-    /// 配置する。選手チップの立ち位置も必ず同じ変換を使うこと（Controller が FieldToLocal を参照）。
+    /// 配置する。この上に物を置くなら、立ち位置も必ず同じ変換を使うこと（呼び出し側が FieldToLocal を参照）。
+    /// 今はどの画面も使っていない（メンバー設定は <c>MemberFieldArtElement</c>、試合の2D俯瞰は <c>Match2DPlaybackElement</c>。
+    /// 打球方向図の土台だった SprayChartView は #3354 で消えた）。座標系ドリブンの俯瞰図の部品として残してある。
     ///
     /// スケール：内野ダイヤ（塁間27.4m ＝ 1塁〜3塁の横幅 38.8m）が描画幅の <see cref="DiamondFraction"/> を
     /// 占めるよう Sx を決める。縦は要素の高さに合わせて伸ばし（等方が上限）、収まりきらない分だけ非等方（下限 Sy = 0.8·Sx）で圧縮する（issue #732）。
@@ -27,17 +29,17 @@ namespace KokoSim.Unity.Member
         private const float DiamondWidthM = 38.8f;  // 1塁〜3塁の横幅
         // 描画幅に占めるダイヤ横幅の割合。両翼(WingFenceM・θ=±45°)が要素の半幅を超えない上限は
         // DiamondFraction ≤ 0.5 × DiamondWidthM / (WingFenceM × sin45°) ≈ 0.280（issue #271 オーナー決定）。
-        // 0.28 を超えて大きくすると両翼が要素の外へ見切れる。.ms-field 幅は MemberSetting.uss 側で700pxに固定。
+        // 0.28 を超えて大きくすると両翼が要素の外へ見切れる（幅に依らない比の条件）。
         private const float DiamondFraction = 0.28f;
         private const float Aniso = 0.8f;            // 縦圧縮（Sy = Aniso·Sx）
         private const float HomeYFrac = 0.90f;       // 本塁の縦位置（下寄り）
         // 縦の見切れ条件（中堅=WingFenceM側でなくCenterFenceM=122mが要素上端で切れない）：
         // 必要高さ ≥ CenterFenceM × Sy / HomeYFrac = CenterFenceM × Sx × Aniso / HomeYFrac。
-        // .ms-field 幅700px・DiamondFraction 0.28 では Sx≈5.05px/m → 必要高さ≈548px。
-        // .ms-field は align-self:stretch で高さを親から継承するため、幅と同様に定数を変えたら
-        // この式で見切れないか再検算すること。
+        // 幅 W に対し Sx = DiamondFraction × W / 38.8 ≈ 0.00722·W。高さは幅の0.8倍（H = 0.8·W）で使う前提だと
+        // 必要高さ ≈ 122 × 0.8 × 0.00722·W / 0.90 ≈ 0.783·W ≤ 0.8·W で収まる（余裕はわずか）。
+        // 縦横比か定数（DiamondFraction・Aniso・HomeYFrac）を変えたら、この式で見切れないか再検算すること。
 
-        // 球場寸法[m]（メンバー画面は標準球場）。検算済み定数 MemberFieldLayout を単一ソースに使う。
+        // 球場寸法[m]（標準球場）。検算済み定数 MemberFieldLayout を単一ソースに使う。
         public float WingM = (float)MemberFieldLayout.WingFenceM;
         public float CenterM = (float)MemberFieldLayout.CenterFenceM;
 
