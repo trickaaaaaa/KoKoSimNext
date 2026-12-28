@@ -53,7 +53,7 @@ public sealed record PitcherArchetypeCoefficients
     public double BreakingBallArtistShare { get; init; } = 0.03;
 
     // --- 本格派: 球速↑・キレ↑（代償は制球とスタミナ） ---
-    public double PowerVelocity { get; init; } = 7;   // 10→7: issue #2250（data/coefficients.yaml のコメント参照）
+    public double PowerVelocity { get; init; } = 9;   // 10→7: issue #2250 ／ 7→9: issue #3434（data/coefficients.yaml のコメント参照）
     public double PowerControl { get; init; } = -7;   // 2026-08-16: −12→−7 ／ 2026-08-18: −7→−4・球速 8→10（投手の打球品質寄与×3 で制球の価値がさらに上がった分。issue pitcher-barely-affects-contact-quality）／issue #2250: −4→−7
     public double PowerStamina { get; init; } = -2;
     public double PowerPitchRank { get; init; } = 2;
@@ -65,20 +65,20 @@ public sealed record PitcherArchetypeCoefficients
     public double FinessePitchRank { get; init; } = 2;
 
     // --- 軟投派: 球速↓↓ 制球・キレ↑（上乗せは Issue #24 の打球変更後に実戦で再校正済み） ---
-    public double SoftTossVelocity { get; init; } = -10;  // issue #2250: −11→−10
+    public double SoftTossVelocity { get; init; } = -11;  // issue #2250: −11→−10 ／ issue #3434: −10→−11
     public double SoftTossControl { get; init; } = 5;    // issue #2250: 2→5
     public double SoftTossStamina { get; init; } = 2;
     public double SoftTossPitchRank { get; init; } = 2;
 
     // --- 剛腕: 全国屈指の球速だが制球は壊滅的（四球も三振も多く試合が荒れる）（issue #908。実戦の失点が他の型と揃うよう実測で校正） ---
-    public double FlamethrowerVelocity { get; init; } = 22;   // issue #2250: 30→22
+    public double FlamethrowerVelocity { get; init; } = 30;   // issue #2250: 30→22 ／ issue #3434: 22→30（四死球を増やして剛腕だけ損をした分を戻す）
     /// <summary>
     /// 剛腕の制球は足し算でなく<b>割合</b>で決める（issue #908・オーナー決定 2026-11-14「1＋2」）: 制球＝地力×これ＋<see cref="FlamethrowerControl"/>。
     /// 足し算（旧 −22）だと強豪校は地力が上限 99 に溢れて制球77（B）になり「荒れ球」にならなかった。割合なら学校の水準に
-    /// 連動しつつ、いつも「その学校で一番荒れている」投手になる（地力45→G・68→F・99→D）。成長も地力側に足してから掛け直すので、
+    /// 連動しつつ、いつも「その学校で一番荒れている」投手になる（地力45→G・68→E・99→D。issue #3434 で 68 が F→E）。成長も地力側に足してから掛け直すので、
     /// 溢れた分は制球に回らない（<see cref="PitcherArchetypes.Apply"/>）。
     /// </summary>
-    public double FlamethrowerControlFactor { get; init; } = 0.58;   // 0.55→0.58: issue #1988（data/coefficients.yaml のコメント参照）
+    public double FlamethrowerControlFactor { get; init; } = 0.60;   // 0.55→0.58: issue #1988 ／ 0.58→0.60: issue #3434（data/coefficients.yaml のコメント参照）
     public double FlamethrowerControl { get; init; } = 0;
     public double FlamethrowerStamina { get; init; } = 0;
     /// <summary>

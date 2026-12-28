@@ -21,9 +21,9 @@ public sealed record PitchingCoefficients
     /// <summary>
     /// 制球50未満の側だけに足す散布σの傾き[cm/能力1]（issue #1589）。σ に ＋この値×(50−C) を足す。
     /// 制球の低い投手を「四球で崩れる」投手にするための非対称項。50以上は従来の一次式のまま＝好投手の四球の床は動かない。
-    /// issue #3434 で 0.27→0.15（全員の四球を増やしたので、制球の低い投手だけ増えすぎるのを戻す）。
+    /// issue #3434 で 0.27→0.12（全員の四球を増やしたので、制球の低い投手だけ増えすぎるのを戻す）。
     /// </summary>
-    public double ControlSigmaExtraBelowCmPerPoint { get; init; } = 0.15;
+    public double ControlSigmaExtraBelowCmPerPoint { get; init; } = 0.12;
 
     /// <summary>
     /// 制球50超の側だけに足す散布σの傾き[cm/能力1]（issue #1988）。σ から この値×(C−50) を引く（=50超でσが

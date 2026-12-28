@@ -254,7 +254,10 @@ namespace KokoSim.Unity.Match
             float y = _root.transform.InverseTransformPoint(hips.position).y - a.GroundY;
             // 起点は**捕る直前**の姿勢。捕った後の1コマ目で測ると、捕球の収録がもう起き上がり始めていて、その分だけ1コマで跳ねた
             // （捕った直後に腰が最大6.5cm・上体が40度。135通り中17通り・issue #3291 で見つけた）
-            if (t < _rt.TCatch || _rtCatchHipsY < 0f) { _rtCatchHipsY = Mathf.Min(y, leg * RunningThrowReleaseHipsRatio); _rtCatchLean = lean; }
+            // 捕る直前の高さはそのまま控える: 投げる瞬間の低さまで切り下げると、少し高い姿勢で捕ったプレーで捕った1コマに腰が落ちた
+            // （左投げの遊撃手で3cm・issue #3434）。捕った後から見始めた場合だけ、立った高さを拾わないよう低さの上限を掛ける。
+            if (t < _rt.TCatch) { _rtCatchHipsY = y; _rtCatchLean = lean; }
+            else if (_rtCatchHipsY < 0f) { _rtCatchHipsY = Mathf.Min(y, leg * RunningThrowReleaseHipsRatio); _rtCatchLean = lean; }
             if (t < _rt.TCatch) return;
 
             // 腰: 捕った高さ → 投げる瞬間の低さ → 投げた後に起き上がる。今の姿勢がそれより高い分だけ下げる

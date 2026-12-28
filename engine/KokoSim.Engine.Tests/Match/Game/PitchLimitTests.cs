@@ -246,15 +246,19 @@ public sealed class PitchLimitTests
             using var e = GameEngine.Steps(p).GetEnumerator();
             var lastPa = false;
             var predicted = false;
+            var midPlateAppearance = false;
             while (e.MoveNext())
             {
+                midPlateAppearance = e.Current.Kind == GameStepKind.Pitch;
                 if (e.Current.Kind != GameStepKind.PlateAppearance) continue;
                 Assert.False(predicted, $"seed {seed} mercy {mercy}: 終わると言った後に打席が出た");
                 lastPa = true;
                 predicted = GameEngine.IsGameOverAfterPlate(p);
             }
             Assert.True(lastPa);
-            Assert.True(predicted, $"seed {seed} mercy {mercy}: 最後の打席を終わりと答えていない");
+            // 打席の途中の球（サヨナラの暴投など）で終わった試合は、その前に確定した打席を「終わり」と答えないのが正しい。
+            Assert.True(predicted != midPlateAppearance,
+                $"seed {seed} mercy {mercy}: {(midPlateAppearance ? "打席の途中で終わったのに、前の打席を終わりと答えた" : "最後の打席を終わりと答えていない")}");
             // どの終わり方を通ったかを数える（終わり方ごとに1回は通らないと一致を見たことにならない）。
             var homeLeads = p.Home.Runs > p.Away.Runs;
             kinds.Add(p.MercyEnded ? "mercy"

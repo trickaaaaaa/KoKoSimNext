@@ -692,8 +692,8 @@ public sealed record FieldingCoefficients
     /// </summary>
     /// <remarks>issue #2131（2026-12-06・オーナー承認）: 14→7.5。ゴロの安打率 8.5→19.5%（打球の抗力 1.2 倍で消えた長打の代わり）。
     /// issue #2142（2026-12-07・オーナー承認）: 7.5→6.0。ゴロが内野を抜けやすくして、非力なチームの得点を戻す。
-    /// issue #3434（2026-12-28・オーナー承認）: 6.0→7.0。四死球を増やした分の得点を戻す（10ヤード 1.87→1.78秒。9 だと人の足より速い）。</remarks>
-    public double InfielderAccelMps2 { get; init; } = 7.0;
+    /// issue #3434（2026-12-28・オーナー承認）: 6.0→7.5。四死球を増やした分の得点を戻す（10ヤード 1.87→1.75秒。9 だと人の足より速い）。</remarks>
+    public double InfielderAccelMps2 { get; init; } = 7.5;
 
     /// <summary>
     /// 横（<see cref="KokoSim.Engine.Core.Vector3D.X"/>方向＝一塁/三塁側）へ動くときのトップスピード倍率
