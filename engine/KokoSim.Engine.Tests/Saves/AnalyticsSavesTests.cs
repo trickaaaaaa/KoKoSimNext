@@ -64,6 +64,15 @@ public sealed class AnalyticsSavesTests
         return store;
     }
 
+    /// <summary><see cref="Store"/> の g 番目の試合だけを入れた記録。</summary>
+    private static AnalyticsEventStore OneGame(int g)
+    {
+        var store = new AnalyticsEventStore();
+        var (r, inputs) = Game((ulong)(1000 + g), eventful: true);
+        store.Record(r, Header(g), inputs);
+        return store;
+    }
+
     private static string Dump(AnalyticsEventStore s) => JsonSerializer.Serialize(s.Games);
 
     private static SaveState Reload(AnalyticsEventStore store)
@@ -260,7 +269,11 @@ public sealed class AnalyticsSavesTests
     [Fact]
     public void SaveFromBeforeSlowCurveAndSweeper_ReadsThePitchTypes()
     {
-        var json = SaveCodec.Serialize(new SaveState { Analytics = Store(1) });
+        // その頃の記録に新しい2球種は無い。相手校も新しい球種を投げる（issue #3382）ので、1球も投げていない試合を選ぶ
+        static bool HasNewType(AnalyticsEventStore st) => st.Games[0].PlateAppearances
+            .Any(p => p.Pitches.Any(x => x.Type is PitchType.SlowCurve or PitchType.Sweeper));
+        var store = Enumerable.Range(0, 30).Select(OneGame).First(st => !HasNewType(st));
+        var json = SaveCodec.Serialize(new SaveState { Analytics = store });
         var now = "\"PitchType\":[\"Fastball\",\"TwoSeam\",\"Cutter\",\"Slider\",\"Curve\",\"Fork\",\"Changeup\",\"Shuuto\",\"Sinker\",\"SlowCurve\",\"Sweeper\"]";
         Assert.Contains(now, json);
         var old = json.Replace(now, "\"PitchType\":[\"Fastball\",\"TwoSeam\",\"Cutter\",\"Slider\",\"Curve\",\"Fork\",\"Changeup\",\"Shuuto\",\"Sinker\"]");
