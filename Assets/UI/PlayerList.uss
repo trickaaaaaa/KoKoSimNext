@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════════════════
    PlayerList.uss — 選手一覧＋能力詳細（マスターディテール, issue #131）の画面固有スタイルだけを置く。
-   昼NBスキンは tokens/KokoSimTheme(全面) が担い、行の独立パネル化は
+   スキンは scorebook.uss（ルートの .sbk・設計書22）。器の .card は KokoSimTheme.uss。行の独立パネル化は
    共通部品 components.uss の .row-well / .row-panel / .plate-header / .tool-btn / .nb-plate
    に集約した（G1・ユーザー要望で共通化）。ここに残すのは「見出し行の列合わせ」と
    「左右2ペイン分割」「この画面だけの行高48px基準への上書き」。

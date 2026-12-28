@@ -454,28 +454,22 @@ namespace KokoSim.Unity.Components
 
         /// <summary>
         /// 守備適性を「9ポジション × 2選手」の帯で出す（issue #452・監督選択の案A, 2026-08-09）。
-        /// <para>盤面表示は 210px×2枚＋見出し＝<b>252px</b> あり、試合中の交代モーダルに
-        /// 残っている高さ（56px）に入らない。同じ情報＝ポジション別の<b>実効守備力ランク</b>を約90pxへ畳んだのがこれで、
-        /// 3画面（交代／メンバー設定／スタメン設定）で共有する。</para>
+        /// <para>同じ情報＝ポジション別の<b>実効守備力ランク</b>を、見出し行＋2行の約70pxへ畳んだ帯。
+        /// 使い手はメンバー設定とスタメン設定の比較列の2画面（表13行と同時に見せるため詰めた寸法だけを持つ）。
+        /// 試合中の交代パネルはこの帯を使わず、自前の9列の表（MatchSubstitutionPanel）を持つ。</para>
         /// <para>grades は 0〜8 が上の並びに対応する。null や要素不足の側は「—」を出す
         /// （相手校のように <see cref="Players.Player.SourceId"/> が無く名簿へ join できない選手がある）。</para>
         /// </summary>
-        /// <param name="tight">
-        /// 詰め版（issue #452）。比較列（メンバー設定／スタメン設定）は表13行と帯を同時に見せたいので、
-        /// 見出し行を薄く・データ行をチップの高さぎりぎりまで寄せて 90px→70px にする。
-        /// 交代モーダルは高さが別に決まっているので既定（false）のまま＝あちらの見た目は変えない。
-        /// </param>
         public static VisualElement AptitudeStrip(
             IReadOnlyList<string> gradesA, IReadOnlyList<string> gradesB,
-            string labelA, string labelB, string caption = "守備適性", bool tight = false)
+            string labelA, string labelB, string caption = "守備適性")
         {
             var strip = new VisualElement();
             strip.AddToClassList("apt-strip");
-            if (tight) strip.AddToClassList("apt-strip--tight");
 
             var head = new VisualElement();
             head.AddToClassList("apt-strip__row");
-            head.AddToClassList("apt-strip__row--head");   // 詰め版で見出し行だけ薄くするため（USS に nth-child は無い）
+            head.AddToClassList("apt-strip__row--head");   // 見出し行だけ薄くするため（USS に nth-child は無い）
             var cap = new Label(caption);
             cap.AddToClassList("apt-strip__lab");
             head.Add(cap);

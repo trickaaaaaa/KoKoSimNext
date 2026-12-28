@@ -1,8 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   scorebook.uss — 試作スキン「モダンミニマル＋スコアブック」のトークンと部品（2026-11-09）
+   scorebook.uss — スコアブック・スキン（設計書22）のトークンと部品の正典
    ───────────────────────────────────────────────────────────────────────
-   オーダー画面（LineupSetting）で試す新スキン。良ければ設計書を改訂して他画面へ広げる前提の試作で、
-   それまでは .sbk を付けた画面ルートの中だけに効く（他画面の昼NBスキンは変えない）。
+   画面ルートに .sbk を付けた全データ画面に効く（試合中の画面は付けない＝設計書19のまま）。
    ・トークンは .sbk に置く（USSカスタムプロパティは子へ継承される）。部品はトークンだけを参照する。
    ・スクールカラー --color-accent は既定値。実行時の差し替えは C# SchoolAccent.Apply が
      acc-fg / acc-bg / acc-bd / acc-bd-top の付いた要素へ直接色を流し込む
@@ -592,12 +591,9 @@
 
 /* 守備適性（9マス）。共通部品 AptitudeStrip を表の列（能力名64）に合わせて敷き直す。 */
 .sbk .sbk-cmp__apt { margin-top: 12px; padding-top: 10px; border-top-width: 1px; border-top-color: var(--sbk-rule-soft); }
-.sbk .sbk-cmp__apt .apt-strip { margin-top: 0; }
-.sbk .sbk-cmp__apt .apt-strip__row { min-height: 26px; }
-.sbk .sbk-cmp__apt .apt-strip__row--head { min-height: 18px; }
-.sbk .sbk-cmp__apt .apt-strip__lab { width: 64px; font-size: 14px; color: var(--sbk-text); border-left-width: 0; padding-left: 0; }
+.sbk .sbk-cmp__apt .apt-strip__lab { width: 64px; color: var(--sbk-text); border-left-width: 0; padding-left: 0; }
 .sbk .sbk-cmp__apt .apt-strip__row--head .apt-strip__lab { color: var(--sbk-sub); }
-.sbk .sbk-cmp__apt .apt-strip__pos { font-size: 14px; color: var(--sbk-sub); }
+.sbk .sbk-cmp__apt .apt-strip__pos { color: var(--sbk-sub); }
 .sbk .sbk-cmp__apt .apt-strip__cell .rank-chip { min-width: 22px; height: 22px; padding: 0; }
 
 /* 持ち球チャート（投手能力タブ） */

@@ -17,7 +17,7 @@ namespace KokoSim.Unity.Components
         public string ShortName = "";
         public string Kire = "C";     // 変化球のキレ（Sharpness）ランク→S〜G。丸の数とチップ（Issue #274）。ストレートは読まない（球威は見えない能力＝issue #1976）
         public float AngleDeg;        // 変化の向き（右=0°・上=90°・反時計回り）。投げ手の反転は済ませた値（PitchTypeStyle.AngleFor）
-        public bool IsFastball;       // ストレートは最速（km/h）を添える（チップは変化球と同じく出す）
+        public bool IsFastball;       // ストレートは最速（km/h）だけを添える（球威は見えない能力＝ランクのチップは出さない・issue #1976）
         public string VeloText = "";  // ストレートに添える最速（"148"。null/空で出さない）
         public int TopKmh;            // ストレートの最速（km/h）。丸の列の長さに使う（issue #2267）。0＝不明（固定の長さ）
     }

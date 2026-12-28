@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 試合前オーダー（スタメン設定）画面。大会モードで「試合開始→はい」直後に表示。
-     スコアブック試作スキン（2026-11-09。Components/scorebook.uss・画面ルートの sbk クラスの中だけに効く）。
+     スコアブック・スキン（設計書22。Components/scorebook.uss・画面ルートの sbk クラスの中に効く）。
      ヘッダー／本体3列（スタメン・控え・入れ替え比較）／フッター。
      骨組みだけ置き、行・比較・成績は LineupSettingController が部品で動的生成する。
      スタイルは tokens → KokoSimTheme → components → scorebook → 画面USS の順。 -->

@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════
    CareerScreen.uss — キャリア画面（設計書06 §3.8 / 16 §3.8・issue #586）の画面固有スタイル。
-   昼NBスキンは tokens/KokoSimTheme が担い、器（.card / .chip / .rule-head / AbilityRow /
-   Timeline）は共通部品 components.uss を使う。
+   スキンは scorebook.uss（ルートの .sbk・設計書22）。器の .card は KokoSimTheme.uss、
+   それ以外の共通部品（.chip / .rule-head / AbilityRow / Timeline）は components.uss。
    ここに置くのは「上下2段の並べ方」と「教え子名鑑・歴任校の列合わせ」だけ。
    ═══════════════════════════════════════════════════════════════════════ */
 

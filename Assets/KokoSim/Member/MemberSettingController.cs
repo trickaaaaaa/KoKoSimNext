@@ -312,8 +312,7 @@ namespace KokoSim.Unity.Member
             if (!v.ShowApt) return;
             host.Add(UiComponents.AptitudeStrip(
                 v.HasAptA ? v.AptA : null, v.HasAptB ? v.AptB : null,
-                v.CardA.Present ? Surname(v.CardA.Name) : "", v.CardB.Present ? Surname(v.CardB.Name) : "",
-                tight: true));
+                v.CardA.Present ? Surname(v.CardA.Name) : "", v.CardB.Present ? Surname(v.CardB.Name) : ""));
         }
 
         private static string Surname(string name) => KokoSim.Engine.Season.PlayerNameGenerator.Surname(name);

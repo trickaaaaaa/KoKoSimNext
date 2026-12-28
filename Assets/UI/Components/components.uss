@@ -704,25 +704,18 @@
 
 
 /* ── AptitudeStrip：守備適性の帯（issue #452・監督選択の案A, 2026-08-09） ──
-   盤面表示（210px×2枚＋見出し＝252px）は試合中の交代モーダルに残っている高さ56pxに入らない。
-   同じ情報＝9ポジションの実効守備力ランクを 見出し30＋2行×30 ＝ 約90px の帯へ畳んだ形で、3画面で共有する。
+   9ポジションの実効守備力ランクを 見出し18＋2行×26 ＝ 約70px の帯へ畳んだ形。
+   使い手はメンバー設定とスタメン設定の比較列の2画面（表13行＋帯を同時に見せるので、chip の高さ(22px)ぎりぎりまで寄せる）。
    ラベル列の幅は同じパネルの .cmp-row__lab と揃える＝縦の線が通る（揃わないと帯だけ左右にずれて見える）。 */
-.apt-strip { flex-shrink: 0; margin-top: var(--sp-2); }
-.apt-strip__row { flex-direction: row; align-items: center; min-height: 30px; }
-/* 詰め版（issue #452・メンバー設定／スタメン設定）: 比較列は 表13行＋帯 を同時に見せたいので、
-   見出し行を薄く・データ行を chip の高さ(22px)ぎりぎりまで寄せる。90px→70px。
-   交代モーダルは高さが別に決まっているので付けない＝あちらの見た目は変えない。 */
-.apt-strip--tight { margin-top: 0; }
-.apt-strip--tight .apt-strip__row { min-height: 26px; }
-.apt-strip--tight .apt-strip__row--head { min-height: 18px; }
-.apt-strip--tight .apt-strip__pos { font-size: 14px; }
+.apt-strip { flex-shrink: 0; margin-top: 0; }
+.apt-strip__row { flex-direction: row; align-items: center; min-height: 26px; }
+.apt-strip__row--head { min-height: 18px; }
 /* データ行の高さは chip(22px) でなく **ラベル列の行箱** が決めていた（--fs-cap 17px の CJK 行箱が32px）。
-   min-height を下げるだけでは縮まないので、詰め版はラベルも小さくする。 */
-.apt-strip--tight .apt-strip__lab { font-size: 14px; }
+   min-height を下げるだけでは縮まないので、ラベルも小さくする。 */
 .apt-strip__lab {
     width: 76px;
     flex-shrink: 0;
-    font-size: var(--fs-cap);
+    font-size: 14px;
     color: var(--color-muted);
     margin-top: 0;
     margin-bottom: 0;
@@ -735,7 +728,7 @@
 .apt-strip__lab--b { border-left-width: 3px; border-left-color: var(--cmp-b); padding-left: 5px; }
 /* 9列は等分。チップは盤面版（apt-node）と同寸にして、見比べたときに大きさが変わらないようにする。 */
 .apt-strip__cell { flex-grow: 1; flex-basis: 0; align-items: center; }
-.apt-strip__pos { font-size: var(--fs-cap); color: var(--color-muted); margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
+.apt-strip__pos { font-size: 14px; color: var(--color-muted); margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
 .apt-strip__cell .rank-chip { min-width: 20px; height: 22px; font-size: var(--fs-cap); }
 .apt-strip__dash { font-size: var(--fs-label); color: var(--color-faint); margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
 
@@ -999,7 +992,7 @@
     padding-bottom: 0;
     margin-right: var(--sp-1);
 }
-/* チップの外寸は高さ --hud-h-cp（24px）で固定。中の文字は外寸を変えずに、行箱を殺した高さ＝外寸いっぱいまで上げる。 */
+/* チップの外寸は高さ --hud-h-cp で固定。中の文字は外寸を変えずに、行箱を殺した高さ＝外寸いっぱいまで上げる。 */
 .mhud-cp__t { font-size: var(--hud-fs-cp); height: var(--hud-h-cp); -unity-text-align: middle-center; }
 /* 数字に添える和文単位（「番」「年」「番手」）。Label を分ける（Oswald 時代の名残）
    ＝.nu-unit と同じ作法（設計書16 §2 書体3役ルール）。 */
@@ -1669,7 +1662,7 @@
 .lsc-outer { flex-direction: column; flex-shrink: 0; }
 
 /* 球場・天気（issue #803）。掲示板本体の上、右端に小さく出す。天気が無い試合は
-   MatchLiveController が lsc-venue-weather を display:none で隠す（球場名だけは常に出す）。 */
+   LineScorePanel.Fill が lsc-venue-weather だけを display:none で隠す（球場名は常に出す）。 */
 /* 掲示板は黒島＝文字は常に明色（--color-* に追従させない。--sb-ink-* を使う。PR #883 レビュー指摘）。 */
 .lsc-venue { flex-direction: row; justify-content: flex-end; align-items: center; margin-bottom: 2px; }
 .lsc-venue__name { font-size: var(--fs-cap); color: var(--sb-ink-2); margin-right: 10px; }
@@ -1682,7 +1675,7 @@
 .lsc-venue__wind-icon { width: 20px; height: 20px; margin-right: 3px; color: var(--sb-ink-1); }
 .lsc-venue__wind-num { font-size: var(--fs-cap); color: var(--sb-ink-1); }
 
-/* 天気マーク（issue #1200）。明暗2セット：-light＝紙色（ホーム）／-dark＝黒島（電光掲示板）。
+/* 天気マーク（issue #1200）。明暗2セット：-dark＝暗い地（ホーム・電光掲示板の両方がこちらを使う）。-light（紙色用）は今は使う画面が無い。
    天気→クラス名の写像は WeatherIcons（C#）が単一ソース。ホームと電光掲示板の両方が使うので components.uss に置く。 */
 .hm-hero__weather-icon, .lsc-venue__weather-icon {
     background-size: contain;
@@ -2013,8 +2006,7 @@
    野球中継のアレ。打席の演出中も切らさずカウント・塁・両校の得点を出しっぱなしにする。
    面は掲示板の黒（--sb-face）＋インク枠＝design-19 の黒島語彙で、盤面の絵の上でも沈まない。
 
-   左袖＝縦の B/S/O。ランプ（点の並び）ではなく**数字**で出す（2026-07-31 ユーザー判断）。
-   ラベル列は黒面、数字列は明地に反転させて「カウントだけ別の板」に見せる。
+   左袖＝縦の B/S/O。点灯するランプ（issue #479。下の「左袖：縦の B/S/O ランプ」が正）。
    右＝回表示と塁ダイヤを重ねた段＋チーム2行。塁は埋まっている塁だけ描く（空塁は描かない）。
    アンバーは「走者」と「攻撃中の印」だけ＝盤面ビューの状態コード（UI原則②の但し書き）。 */
 .sbug {
@@ -2030,8 +2022,8 @@
 
 /* ── 左袖：縦の B/S/O ランプ（issue #479。2026-07-31 の数字方式から再改定） ──────────
    寸法は参照モック docs/design/mock-pitch-view.html の実測値そのまま（径13 / 間隔6 / 行間5 /
-   ラベル幅14）。島は 71×49px にしかならないので、右ブロック（56+32+32=120px）に対して
-   上下中央へ置き、余る71pxは均等に捨てる＝案A（2026-08-05 監督選択）。
+   ラベル幅は --lamp-key-w）。島は右ブロックより低いので、右ブロックに対して
+   上下中央へ置き、余りは均等に捨てる＝案A（2026-08-05 監督選択）。
    USS に gap は無いのでランプ側の margin-left で間隔を作る（ラベル→1個目の6pxも同じ margin が担う）。 */
 .sbug-lamps {
     justify-content: center;   /* 余りを上下へ等分＝案A */
@@ -2628,7 +2620,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
 
 /* ── MatchSidePanel：試合画面の左右のチーム欄（打順・投手・控え。GameScreen.mock 準拠・2026-11-21） ──
    色は --ms-* の固定色（スクールカラーは使わない）。UI Toolkit に gap が無いので、行の間隔4pxは
-   各行の margin-bottom で作る。書体は tokens.uss の登録（校名・打順＝明朝800／名前＝明朝700）と、
+   各行の margin-bottom で作る。書体は tokens.uss の登録（校名・打順・名前＝明朝800。理由は tokens.uss の .mside-* の節）と、
    チップ・背番号に付ける .f-body-bd（Noto Sans JP Bold）。 */
 .mside {
     background-color: var(--ms-panel);
@@ -2744,7 +2736,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     --face-ring: rgba(0, 0, 0, 0);   /* モックの顔は縁なし */
 }
 
-/* 投手の行: 18（空き）| 24「投」| 名前 | 26 背番号 | 球数。背景・枠なし */
+/* 投手の行: 12（空き）| 24「投」| 名前 | 26 背番号 | 球数。背景・枠なし */
 .mside-pitcher {
     flex-direction: row;
     align-items: center;
