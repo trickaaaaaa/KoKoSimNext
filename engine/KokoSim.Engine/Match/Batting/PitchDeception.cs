@@ -40,6 +40,41 @@ public static class PitchDeception
     }
 
     /// <summary>
+    /// 手元の落ち[m]（issue #3255）: ストレートと見分けにくい速さのまま、本塁で縦に大きく沈む量。
+    /// max(0, 下向きの縦の外れ − 横の重み×|横の外れ| − 閾) × min(1, max(0, 1 − 飛翔時間の差/窓))。
+    /// 横に逃げる球は軌道の早い段階で見分けられるので横の外れぶんを引き、遅い球は見る時間が長いので速さの差で減らす。
+    /// 球種の名前は読まない（不変条件#1）。ストレート自身・窓0以下は0。
+    /// </summary>
+    public static double LateDropM(PitchTrajectoryFeatures f, BattingCoefficients coeff)
+    {
+        if (f.Fastball is not { } fb || coeff.LateDropFlightTimeWindowS <= 0.0) return 0.0;
+        var drop = -RelativeVerticalM(f) - coeff.LateDropHorizontalWeight * System.Math.Abs(RelativeHorizontalM(f)) - coeff.LateDropThresholdM;
+        if (drop <= 0.0) return 0.0;
+        var closeness = 1.0 - (f.FlightTimeSeconds - fb.FlightTimeSeconds) / coeff.LateDropFlightTimeWindowS;
+        if (closeness <= 0.0) return 0.0;
+        return drop * System.Math.Min(1.0, closeness);
+    }
+
+    /// <summary>
+    /// 手元で落ちる球の空振りの対数オッズ（issue #3255）: 係数×(<see cref="LateDropM"/> − 基準)。基準は全投球から引く
+    /// （リーグ全体の空振り率を揃える）。係数0は0ちょうど。
+    /// </summary>
+    public static double LateDropWhiffLogit(PitchTrajectoryFeatures f, BattingCoefficients coeff)
+        => coeff.LateDropWhiffPerM == 0.0 ? 0.0 : coeff.LateDropWhiffPerM * (LateDropM(f, coeff) - coeff.LateDropRefM);
+    /// <summary>
+    /// 手元で落ちる球の打球の質の上乗せ（issue #3255・負＝弱い打球）: 係数×<see cref="LateDropM"/>。
+    /// 基準は引かない＝落ちない球（ストレートなど）の打球は1ビットも変わらない（打球の質は少しの定数でも全打球の初速を動かすため）。
+    /// 係数0・落ち0は0ちょうど。
+    /// </summary>
+    public static double LateDropQualityShift(PitchTrajectoryFeatures f, BattingCoefficients coeff)
+    {
+        if (coeff.LateDropQualityPerM == 0.0) return 0.0;
+        var d = LateDropM(f, coeff);
+        return d == 0.0 ? 0.0 : coeff.LateDropQualityPerM * d;
+    }
+
+
+    /// <summary>
     /// 判定に使う変化量[m]。ストレート＝従来の合成量。変化球＝ストレートの合成量＋
     /// <see cref="BattingCoefficients.RelativeBreakWeight"/>×ストレートからの外れ。
     /// </summary>

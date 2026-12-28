@@ -114,11 +114,26 @@ public sealed class BracketLookahead
             var a = cur[2 * i]!;
             var b = cur[2 * i + 1]!;
             var games1 = new List<GameResult>(1);
+            TournamentPitchLedger? replayLedger = null;
             // 本解決（TournamentRunner.ResolveBackgroundCardCore）と同じ決着・同じ Fork・同じ試合の条件。台帳だけ写し。
             var (_, awayWon, _) = TournamentRunner.DecideByReplay(a, b, attempt =>
             {
+                // 引き分け再試合は初戦の翌日の扱いで台帳を引く（TournamentMatchContext.LedgerDay）＝本解決は初戦の球数を積んでから
+                // 再試合を解く。共有の写し（_ledger）はラウンドの間は読むだけなので、このカード専用の写しに前の試合を積んで渡す
+                // （issue #3255 で裏カードが引き分けたとき、先読みだけ再試合の投手の疲れが軽く、結果が食い違った）。
+                var ledger = _ledger;
+                if (attempt > 0)
+                {
+                    if (replayLedger is null)
+                    {
+                        replayLedger = new TournamentPitchLedger();
+                        replayLedger.RestoreState(_ledger.CaptureState());
+                    }
+                    replayLedger.RecordGame(games1[attempt - 1], a.Id, b.Id, card.MatchDay, _managerId);
+                    ledger = replayLedger;
+                }
                 var context = new TournamentMatchContext(
-                    plan.RoundsRemaining, card.MatchDay, _ledger, attempt, _aceRestSalt);
+                    plan.RoundsRemaining, card.MatchDay, ledger, attempt, _aceRestSalt);
                 var g = _resolver.Warm(a, b, card.Rngs![attempt], context);
                 games1.Add(g);
                 return g;
