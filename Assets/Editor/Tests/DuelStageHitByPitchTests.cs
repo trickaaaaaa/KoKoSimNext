@@ -151,6 +151,7 @@ namespace KokoSim.EditorTests
                 prevStage = st;
             }
             Assert.That(atHit, Is.Not.NaN, "当たらない");
+            if (Mathf.Abs(atHit) >= 0.05f) Assert.Fail("DUMP " + rig.HbDumpForTest());
             Assert.That(Mathf.Abs(atHit), Is.LessThan(0.05f), $"当たる瞬間の球と体の表面の距離が {atHit * 100f:F1}cm");
             Assert.That(minBefore, Is.GreaterThan(-0.03f), $"球が体を突き抜けた（最も深いところ {minBefore * 100f:F1}cm）");
         }
@@ -170,6 +171,7 @@ namespace KokoSim.EditorTests
             while (k > 0 && s[k].Since > last.Since - 0.4f) k--;
             var walk = last.Hips - s[k].Hips;
             Assert.That(Horizontal(walk), Is.GreaterThan(0.1f), "歩いていない");
+            Assert.Fail($"DUMP walk=({walk.x:F2},{walk.z:F2}) hips=({last.Hips.x:F2},{last.Hips.z:F2}) since={last.Since:F2} clip={last.ClipTime:F2} first=({s[0].Hips.x:F2},{s[0].Hips.z:F2})");
             float deg = DuelStageRig.HbAngleToFirstForTest(walk, last.Hips);
             Assert.That(deg, Is.LessThanOrEqualTo(15f), $"歩き出す向きが一塁から {deg:F0} 度ずれている");
         }

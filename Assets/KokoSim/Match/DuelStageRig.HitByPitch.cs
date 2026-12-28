@@ -484,6 +484,18 @@ namespace KokoSim.Unity.Match
 
         private const float HbBallRadiusM = 0.037f;
 
+        internal string HbDumpForTest()
+        {
+            var an = _batter.Animator; string P(HumanBodyBones b) { var v = _root.transform.InverseTransformPoint(an.GetBoneTransform(b).position); return $"({v.x:F2},{v.y:F2},{v.z:F2})"; }
+            var bp = _ball.transform.localPosition;
+            var c = _ball.transform.position; float best = float.MaxValue; Vector3 bv = Vector3.zero; var tmp = new Mesh();
+            foreach (var smr in _batter.Go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            { if (!smr.gameObject.activeInHierarchy || smr.sharedMesh == null) continue; smr.BakeMesh(tmp); var m = smr.transform.localToWorldMatrix;
+              foreach (var v in tmp.vertices) { var w = m.MultiplyPoint3x4(v); float d = (w - c).sqrMagnitude; if (d < best) { best = d; bv = _root.transform.InverseTransformPoint(w); } } }
+            Object.DestroyImmediate(tmp);
+            return $"part={_hbPart} mirrored={_batter.Mirrored} ball=({bp.x:F2},{bp.y:F2},{bp.z:F2}) hips={P(HumanBodyBones.Hips)} chest={P(HumanBodyBones.Chest)} LUA={P(HumanBodyBones.LeftUpperArm)} LLA={P(HumanBodyBones.LeftLowerArm)} LUL={P(HumanBodyBones.LeftUpperLeg)} LLL={P(HumanBodyBones.LeftLowerLeg)} LF={P(HumanBodyBones.LeftFoot)} RLL={P(HumanBodyBones.RightLowerLeg)} RF={P(HumanBodyBones.RightFoot)} nearestVertex=({bv.x:F2},{bv.y:F2},{bv.z:F2}) dist={Mathf.Sqrt(best):F3}";
+        }
+
         /// <summary>歩き出しの向き: 腰の動き（ステージローカル・水平）と、打者から一塁へ向かう向きのなす角[度]。</summary>
         internal static float HbAngleToFirstForTest(Vector3 walk, Vector3 batter)
         {
