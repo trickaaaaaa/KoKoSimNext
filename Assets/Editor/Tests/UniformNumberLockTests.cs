@@ -33,33 +33,53 @@ namespace KokoSim.EditorTests
 
         private static int[] Numbers() => RosterService.Active.Select(p => p.UniformNumber).ToArray();
 
-        private static void TryAllFourOperations(MemberSettingState state)
+        public enum Op { Swap, PoolSwap, Place, Clear, Auto }
+
+        private static int IndexOfNumber(int n) => RosterService.Active.Select((p, i) => (p, i)).First(t => t.p.UniformNumber == n).i;
+
+        private static int BenchedOutIndex() => RosterService.Active.Select((p, i) => (p, i)).First(t => t.p.UniformNumber == 0).i;
+
+        /// <summary>
+        /// 新規ゲームの背番号は「自動で振る」と同じ並びなので、そのままだと自動で振っても何も変わらない。
+        /// 枠1の選手とベンチ外の選手を入れ替えて、自動で振った並びと違う状態にしておく。
+        /// </summary>
+        private static void Scramble()
         {
-            var roster = RosterService.Active;
-            var benchedOut = roster.Select((p, i) => (p, i)).First(t => t.p.UniformNumber == 0).i;
-            state.ClickSlot(1);          // 枠から掴む
-            state.ClickPool(benchedOut); // 入れ替え
+            Assume.That(RosterService.Active.Count(p => p.UniformNumber == 0), Is.GreaterThan(0));
+            var state = new MemberSettingState();
             state.ClickSlot(1);
-            state.ClickSlot(2);          // 置く
-            state.ClearSlot(3);          // 外す
-            state.AutoAssign();          // 自動で振る
+            state.ClickPool(BenchedOutIndex());
+        }
+
+        private static void Apply(MemberSettingState state, Op op)
+        {
+            switch (op)
+            {
+                case Op.Swap: state.ClickSlot(1); state.ClickPool(BenchedOutIndex()); break;   // 枠から掴んでベンチ外と入れ替え
+                // 一覧だけで入れ替え（枠を先に押さない）＝ ClickPool のロックだけを見る。Swap は枠を掴む所で止まるので見張れない
+                case Op.PoolSwap: state.ClickPool(IndexOfNumber(1)); state.ClickPool(BenchedOutIndex()); break;
+                case Op.Place: state.ClickSlot(1); state.ClickSlot(2); break;                   // 枠から掴んで別の枠へ置く
+                case Op.Clear: state.ClearSlot(3); break;                                       // 外す
+                case Op.Auto: state.AutoAssign(); break;                                        // 自動で振る
+            }
         }
 
         [Test]
-        public void BeforeTournament_AllFourOperationsWork()
+        public void BeforeTournament_EachOperationChangesNumbers([Values] Op op)
         {
-            var roster = RosterService.Active;
-            Assume.That(roster.Count(p => p.UniformNumber == 0), Is.GreaterThan(0));
+            Scramble();
             var state = new MemberSettingState();
             Assert.IsFalse(state.Locked);
             var before = Numbers();
-            state.ClearSlot(3);
-            Assert.AreNotEqual(before, Numbers(), "大会の前は外せるはず");
+            Apply(state, op);
+            Assert.AreNotEqual(before, Numbers(), "大会の前は " + op + " で背番号が変わるはず");
         }
 
         [Test]
-        public void DuringTournament_FourOperationsChangeNothing()
+        public void DuringTournament_EachOperationChangesNothing([Values] Op op)
         {
+            Scramble();
+            var scrambled = Numbers();
             var (runner, field) = NewRunner(99, 30);
             GameSession.Current.EnterTournament(TournamentKind.Summer, "テスト大会", runner, field);
             Assert.IsTrue(GameSession.Current.UniformNumbersLocked);
@@ -67,10 +87,11 @@ namespace KokoSim.EditorTests
             Assert.IsTrue(state.Locked);
             Assume.That(RosterService.Active.Any(p => p.UniformNumber == 0));
             var before = Numbers();
+            CollectionAssert.AreEqual(scrambled, before, "前提: 入れ替えた並びのまま大会に入る（自動で振った並びではない）");
 
-            TryAllFourOperations(state);
+            Apply(state, op);
 
-            Assert.AreEqual(before, Numbers(), "大会中に背番号が変わった");
+            Assert.AreEqual(before, Numbers(), "大会中に " + op + " で背番号が変わった");
             Assert.IsTrue(state.BuildView().Locked);
         }
 
@@ -104,8 +125,9 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
-        public void AfterLoadRestore_StaysLocked()
+        public void AfterLoadRestore_StaysLocked([Values] Op op)
         {
+            Scramble();
             var (runner, field) = NewRunner(99, 30);
             GameSession.Current.EnterTournament(TournamentKind.Summer, "テスト大会", runner, field);
             var saved = new TournamentSaveState
@@ -123,8 +145,8 @@ namespace KokoSim.EditorTests
 
             Assert.IsTrue(GameSession.Current.UniformNumbersLocked);
             var before = Numbers();
-            new MemberSettingState().AutoAssign();
-            Assert.AreEqual(before, Numbers());
+            Apply(new MemberSettingState(), op);
+            Assert.AreEqual(before, Numbers(), "ロード後に " + op + " で背番号が変わった");
         }
     }
 }
