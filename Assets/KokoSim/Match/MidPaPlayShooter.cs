@@ -162,7 +162,21 @@ namespace KokoSim.Unity.Match
 
                 // 打席数は「打席の頭の窓」で数える（球ごとの窓で数えると MaxPa が球数になる）。
                 bool paHead = _ctrl.AtPaHeadWindowForCapture;
-                if (paHead && !prevPaHead) pa++;
+                if (paHead && !prevPaHead)
+                {
+                    pa++;
+                    // 暴投・振り逃げは確率を上げず、まだ撮れていない種類を強制で出す（撮り終えたら素へ戻る）。
+                    // ForceNext は「次の1打席」への一度きりの予約＝球間の窓ではかけず、打席の頭で1回だけ予約する。
+                    // 暴投は走者一塁が前提、振り逃げは一塁が空いている時だけ成り立つ（走者一塁ではどちらか片方だけ強制する）。
+                    if (_set == Set.Battery)
+                    {
+                        bool first = _ctrl.RunnerOnFirstForCapture;
+                        if (first && !done.Contains("battery-miss"))
+                            _ctrl.ForceNextForCapture(KokoSim.Engine.Debugging.ForcedOutcome.WildPitch);
+                        else if (!first && !done.Contains("drop-third"))
+                            _ctrl.ForceNextForCapture(KokoSim.Engine.Debugging.ForcedOutcome.DroppedThirdStrike);
+                    }
+                }
                 prevPaHead = paHead;
 
                 // ── 采配（窓の頭で1回だけ）───────────────────────────────
@@ -170,15 +184,6 @@ namespace KokoSim.Unity.Match
                 if (win && !prevWindow)
                 {
                     windows++;
-                    // 暴投・振り逃げは確率を上げず、まだ撮れていない種類を強制で出す（撮り終えたら素へ戻る）。
-                    // 暴投は走者一塁が前提＝走者がいない窓では振り逃げを先に強制する。
-                    if (_set == Set.Battery)
-                    {
-                        if (!done.Contains("battery-miss") && _ctrl.RunnerOnFirstForCapture)
-                            _ctrl.ForceNextForCapture(KokoSim.Engine.Debugging.ForcedOutcome.WildPitch);
-                        else if (!done.Contains("drop-third"))
-                            _ctrl.ForceNextForCapture(KokoSim.Engine.Debugging.ForcedOutcome.DroppedThirdStrike);
-                    }
                     if (_ctrl.ManagerOnOffenseForCapture)
                     {
                         winOnOffense++;
