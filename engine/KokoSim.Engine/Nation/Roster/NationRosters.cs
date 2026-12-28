@@ -229,7 +229,7 @@ public sealed class NationRosters
     /// <see cref="BeginExistingYear(System.Func{int, School?}, int)"/> の並列／逐次の切り替え版（issue #3151）。
     /// 学校ごとのロスターは互いの状態を読み書きしない（新入生の先読みも (校ID, 年度) の専用シード）ので、
     /// 学校ごとの処理は順序に依らず同じ結果になる。<paramref name="parallel"/>=false は突き合わせ用の参照実装。
-    /// <paramref name="schoolById"/> は複数スレッドから呼ばれる（読み取り専用であること）。
+    /// <paramref name="schoolById"/> は並列区間の前に呼び出しスレッドで順に引く（並列区間では呼ばない）。
     /// </summary>
     public void BeginExistingYear(System.Func<int, School?> schoolById, int newYearIndex, bool parallel)
     {

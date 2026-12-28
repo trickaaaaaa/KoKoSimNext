@@ -37,12 +37,12 @@ public sealed class NationRostersParallelTests
         return sb.ToString();
     }
 
-    private static string Run(bool parallel)
+    private static string Run(bool parallel, bool dropSomeSchools = false)
     {
         var schools = Enumerable.Range(1, SchoolCount).Select(MakeSchool).ToDictionary(s => s.Id);
         var nr = new NationRosters(new AiRosterDeps { SeedMix = 77 });
         nr.BootstrapAll(schools.Values, 2);
-        School? ById(int id) => schools.TryGetValue(id, out var s) ? s : null;
+        School? ById(int id) => (!dropSomeSchools || id % 5 != 0) && schools.TryGetValue(id, out var s) ? s : null;
 
         var log = new List<string>();
         for (var year = 2; year <= 4; year++)
@@ -70,4 +70,9 @@ public sealed class NationRostersParallelTests
     [Fact]
     public void Parallel_IsRepeatable()
         => Assert.True(Run(parallel: true) == Run(parallel: true));
+
+    /// <summary>学校が引けない（一部の学校だけ計画・年度替わりを飛ばす）経路も、逐次と1ビット一致する。</summary>
+    [Fact]
+    public void UnresolvedSchools_ParallelMatchesSequential()
+        => Assert.True(Run(parallel: false, dropSomeSchools: true) == Run(parallel: true, dropSomeSchools: true));
 }
