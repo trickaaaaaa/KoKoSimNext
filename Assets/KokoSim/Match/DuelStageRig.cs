@@ -1014,6 +1014,7 @@ namespace KokoSim.Unity.Match
             {
                 _acc -= step;
                 foreach (var a in _actors) StepActor(a, step);
+                GroundBaseUmps();   // 塁審の判定で腰が落ちても足を地面に着ける（issue #3326）
                 stepped = true;
                 // ポーズが進んだ回数。**ポーズ補正IKは「進んだ回だけ」当てる**必要があり
                 // （重み<1は今の位置からの補間＝二度当てると寄りすぎる）、呼び出し側が

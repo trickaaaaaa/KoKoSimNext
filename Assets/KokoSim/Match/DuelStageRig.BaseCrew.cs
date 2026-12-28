@@ -243,10 +243,30 @@ namespace KokoSim.Unity.Match
                     float seek = (c.Out ? BaseCallOutOnsetSeconds : BaseCallSafeOnsetSeconds) - BaseCallLeadSeconds;
                     CrossfadeActorToClip(a, clip, seek + Mathf.Max(0f, t - c.TStart), 0f, 0.1f);   // 終わったら待機（IdleClip）へ戻る
                     a.Speed = 1f;
+                    GroundBaseUmps();   // 判定の頭出しでポーズが変わる＝高さを合わせ直す（issue #3326）
                 }
                 c.Fired = true;
                 _baseCalls[i] = c;
             }
+        }
+
+        /// <summary>
+        /// 塁審の足を地面へ合わせ直す（issue #3326）。塁審は rootMotion なしで作るので、判定で腰を落とすと
+        /// 体を下げる分が捨てられ、膝だけ曲がって足が浮く。ポーズを書き直すたびに縦だけ合わせる
+        /// （<see cref="GroundFix"/> は骨の実位置から差を引く＝何度呼んでも同じ高さに収まる。横は動かさない）。
+        /// </summary>
+        private void GroundBaseUmps()
+        {
+            foreach (var a in _baseUmps)
+                if (a != null && a.Enabled && a.Go != null && a.Go.activeSelf) GroundFix(a);
+        }
+
+        /// <summary>テスト用（issue #3326）: 塁審 i の接地誤差[m]（<see cref="FootClearance"/>）と体の位置。居なければ null。</summary>
+        internal (float Clearance, Vector3 Pos)? BaseUmpGroundForTest(int i)
+        {
+            var a = _baseUmps[i];
+            if (a == null || !a.Enabled || a.Go == null) return null;
+            return (FootClearance(a), a.Go.transform.localPosition);
         }
 
         /// <summary>撮影レシピの probes 用（issue #1595）: 塁審3人の再生中のクリップと再生位置、予定した判定の数。</summary>
@@ -364,6 +384,7 @@ namespace KokoSim.Unity.Match
                 if (a == null || a.Go == null || a.IdleClip == null) continue;
                 SetActorClip(a, a.IdleClip, 0f, 0f);
                 a.Speed = 1f;
+                if (a.Enabled && a.Go.activeSelf) GroundFix(a);   // 待機へ戻るときも高さを合わせ直す（issue #3326）
             }
         }
     }

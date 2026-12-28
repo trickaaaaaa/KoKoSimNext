@@ -1717,6 +1717,63 @@ namespace KokoSim.EditorTests
             Assert.That(calls[0].TStart, Is.GreaterThan(2.0f), "捕球の時刻でなく塁でのアウトの時刻に動くはず");
         }
 
+        // ---- 塁審の判定のあいだ足が地面に着いている（issue #3326） ----
+
+        /// <summary>
+        /// アウト・セーフの判定の全コマで塁審の低い方の足が地面から -3cm〜+2cm に収まり、
+        /// 1コマの高さの飛びが5cm未満、横の位置が動かないこと（塁審は rootMotion なし＝腰を落とすと足が浮いた）。
+        /// </summary>
+        [TestCase(true, TestName = "BaseUmpire_FeetStayOnGround_Out")]
+        [TestCase(false, TestName = "BaseUmpire_FeetStayOnGround_Safe")]
+        public void BaseUmpire_FeetStayOnGround_DuringCall(bool isOut)
+        {
+            var rig = Rig;
+            var first = KokoSim.Engine.Match.Field.FieldDiagramGeometry.First;
+            var from = KokoSim.Engine.Match.Field.FieldDiagramGeometry.Second;
+            var kind = isOut ? KokoSim.Engine.Match.Timeline.JudgementKind.Out : KokoSim.Engine.Match.Timeline.JudgementKind.Safe;
+            var play = new KokoSim.Engine.Match.Timeline.Playback.PlaybackPlay
+            {
+                Name = "t", Dur = 6, Result = "x", ResAt = 1,
+                Ball = new KokoSim.Engine.Match.Timeline.Playback.PlaybackBallSegment[0],
+                Runners = new[]
+                {
+                    new KokoSim.Engine.Match.Timeline.Playback.PlaybackRunner
+                    {
+                        Label = "打",
+                        Segs = new[]
+                        {
+                            new KokoSim.Engine.Match.Timeline.Playback.PlaybackRun(1.0, 3.0,
+                                new KokoSim.Engine.Match.Timeline.Playback.PlaybackVec(from.X, from.Y),
+                                new KokoSim.Engine.Match.Timeline.Playback.PlaybackVec(first.X, first.Y)) { OutAtEnd = isOut, CloseCall = !isOut },
+                        },
+                    },
+                },
+                Judgements = new[]
+                {
+                    new KokoSim.Engine.Match.Timeline.Playback.PlaybackJudgement(3.0, kind, !isOut, "打"),
+                },
+            };
+            rig.BeginFieldPlay(play, 0f);
+            var start = rig.BaseUmpGroundForTest(0);
+            Assert.That(start.HasValue, "塁審が組めていない（検査が空振りしている）");
+            float prevY = start.Value.Pos.y;
+            var xz0 = new Vector2(start.Value.Pos.x, start.Value.Pos.z);
+            float worst = 0f, maxJump = 0f, maxDrift = 0f;
+            for (float t = 0.05f; t <= 5.5f; t += 1f / 60f)
+            {
+                rig.SetFieldTime(t);
+                rig.Tick(1f / 60f);
+                var g = rig.BaseUmpGroundForTest(0).Value;
+                if (g.Clearance < -0.03f || g.Clearance > 0.02f) worst = Mathf.Max(worst, Mathf.Abs(g.Clearance));
+                maxJump = Mathf.Max(maxJump, Mathf.Abs(g.Pos.y - prevY));
+                prevY = g.Pos.y;
+                maxDrift = Mathf.Max(maxDrift, (new Vector2(g.Pos.x, g.Pos.z) - xz0).magnitude);
+            }
+            Assert.That(worst, Is.EqualTo(0f).Within(1e-6f), "低い方の足が地面から -3〜+2cm を外れた（最大 " + worst + "m）");
+            Assert.That(maxJump, Is.LessThan(0.05f), "1コマで体の高さが5cm以上飛んだ");
+            Assert.That(maxDrift, Is.LessThan(0.001f), "塁審の横の位置が動いた");
+        }
+
         // ---- 塁審は帽子だけ（マスク・胸当てが無い。issue #1740） ----
 
         /// <summary>
