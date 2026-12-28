@@ -24,7 +24,7 @@
     background-color: rgba(0, 0, 0, 0);
     padding: 6px 17px 8px 17px;
 }
-.pl-thead .cell--head { color: var(--color-faint); }
+.pl-thead .cell--head { color: var(--tx-1); }
 
 /* ── 行高48px基準への上書き（issue #131 owner追記・2026-07-23）。
    共通部品 .row-panel の既定（--h-row=60px）はそのまま他画面と共有し、この画面（部員名簿の

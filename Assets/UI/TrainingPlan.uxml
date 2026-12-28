@@ -25,7 +25,7 @@
                     <ui:Label text="個別指導" class="tp-coach__title f-display" />
                     <ui:VisualElement class="tp-coach__count">
                         <ui:Label name="nom-count" text="0" class="tp-coach__count-num f-num-bd" />
-                        <ui:Label name="nom-cap" text="/ 3枠" class="tp-coach__count-cap" />
+                        <ui:Label name="nom-cap" text="/ 3枠" class="tp-coach__count-cap f-minor" />
                     </ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement name="nom-slots" class="tp-coach__slots" />
@@ -36,7 +36,7 @@
                 <ui:VisualElement class="tp-toolbar">
                     <ui:Label name="roster-title" text="部員別 練習割当" class="tp-toolbar__title f-display" />
                     <ui:Label name="roster-count" text="0" class="tp-toolbar__count-num f-num-bd" />
-                    <ui:Label text="名" class="tp-toolbar__count-cap" />
+                    <ui:Label text="名" class="tp-toolbar__count-cap f-minor" />
                     <ui:VisualElement class="tp-toolbar__spacer" />
                     <ui:Label text="在籍" class="tp-toolbar__cap" />
                     <ui:VisualElement name="bench-filters" class="tp-seg" />
@@ -105,7 +105,7 @@
                             <ui:VisualElement class="tpm-spacer" />
                             <ui:Label name="sel-remain" text="残り 0分" class="tpm-budget__remain" />
                             <ui:Label name="sel-total" text="300" class="tpm-budget__total f-display" />
-                            <ui:Label name="sel-budget" text="/ 300分" class="tpm-budget__of" />
+                            <ui:Label name="sel-budget" text="/ 300分" class="tpm-budget__of f-minor" />
                         </ui:VisualElement>
                         <ui:VisualElement name="sel-alloc-bar" class="tpm-budget__bar" />
                     </ui:VisualElement>
@@ -118,7 +118,7 @@
                             <ui:Label text="野手練習" class="tpm-group__name f-display" />
                             <ui:VisualElement class="tpm-spacer" />
                             <ui:Label name="sum-fielder" text="0" class="tpm-group__sum f-num-bd" />
-                            <ui:Label text="分" class="tpm-group__unit" />
+                            <ui:Label text="分" class="tpm-group__unit f-minor" />
                         </ui:VisualElement>
                         <ui:VisualElement name="tpm-fielder" class="tpm-list" />
                     </ui:VisualElement>
@@ -127,14 +127,14 @@
                             <ui:Label text="投手練習" class="tpm-group__name f-display" />
                             <ui:VisualElement class="tpm-spacer" />
                             <ui:Label name="sum-pitcher" text="0" class="tpm-group__sum f-num-bd" />
-                            <ui:Label text="分" class="tpm-group__unit" />
+                            <ui:Label text="分" class="tpm-group__unit f-minor" />
                         </ui:VisualElement>
                         <ui:VisualElement name="tpm-pitcher" class="tpm-list" />
                         <ui:VisualElement class="tpm-group tpm-group--gap">
                             <ui:Label text="守備練習" class="tpm-group__name f-display" />
                             <ui:VisualElement class="tpm-spacer" />
                             <ui:Label name="sum-defense" text="0" class="tpm-group__sum f-num-bd" />
-                            <ui:Label text="分" class="tpm-group__unit" />
+                            <ui:Label text="分" class="tpm-group__unit f-minor" />
                         </ui:VisualElement>
                         <ui:VisualElement name="tpm-defense" class="tpm-list" />
                     </ui:VisualElement>
@@ -142,13 +142,13 @@
                         <ui:VisualElement class="tpm-ggroup">
                             <ui:Label text="野手能力" class="tpm-ggroup__name f-body-bd" />
                             <ui:VisualElement class="tpm-spacer" />
-                            <ui:Label text="この配分での伸び" class="tpm-ggroup__note" />
+                            <ui:Label text="この配分での伸び" class="tpm-ggroup__note f-minor" />
                         </ui:VisualElement>
                         <ui:VisualElement name="tpm-growth-fielder" class="tpm-glist" />
                         <ui:VisualElement class="tpm-ggroup tpm-ggroup--gap">
                             <ui:Label text="投手能力" class="tpm-ggroup__name f-body-bd" />
                             <ui:VisualElement class="tpm-spacer" />
-                            <ui:Label text="この配分での伸び" class="tpm-ggroup__note" />
+                            <ui:Label text="この配分での伸び" class="tpm-ggroup__note f-minor" />
                         </ui:VisualElement>
                         <ui:VisualElement name="tpm-growth-pitcher" class="tpm-glist" />
                     </ui:VisualElement>

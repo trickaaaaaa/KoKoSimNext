@@ -29,10 +29,10 @@
 }
 .lu-root .lu-head__bar { width: 12px; height: 28px; border-radius: 2px; margin-right: 14px; flex-shrink: 0; }
 .lu-root .lu-head__title { font-size: 30px; letter-spacing: 3.6px; color: var(--sbk-text); margin-right: 20px; }
-.lu-root .lu-head__match { font-size: 15px; color: var(--sbk-sub); margin-right: 16px; }
+.lu-root .lu-head__match { font-size: 15px; color: var(--tx-1); margin-right: 16px; }
 .lu-root .lu-head__opp { font-size: 15px; color: var(--sbk-text); }
 .lu-root .lu-head__spacer { flex-grow: 1; }
-.lu-root .lu-head__cap { font-size: 14px; color: var(--sbk-sub); margin-right: 10px; }
+.lu-root .lu-head__cap { font-size: 14px; color: var(--tx-1); margin-right: 10px; }
 .lu-root .lu-head__rank { flex-direction: row; align-items: center; }
 .lu-root .lu-head__value { font-size: 22px; color: var(--sbk-text); margin-left: 8px; }
 
@@ -52,7 +52,7 @@
     padding-left: 18px;
     padding-right: 18px;
 }
-.lu-root .lu-th { font-size: 14px; color: var(--sbk-sub); }
+.lu-root .lu-th { font-size: 14px; color: var(--tx-1); }
 
 /* 列（ヘッダーとデータで共用）。要素間の横の間隔10は、2列目以降の左マージンで作る。 */
 .lu-root .lu-c-ord { width: 36px; flex-shrink: 0; -unity-text-align: middle-center; }
@@ -88,7 +88,7 @@
     flex-shrink: 1;
     min-width: 0;
 }
-.lu-root .lu-row__info { font-size: 15px; color: var(--sbk-info); white-space: nowrap; overflow: hidden; }
+.lu-root .lu-row__info { font-size: 15px; color: var(--tx-1); white-space: nowrap; overflow: hidden; }
 .lu-root .lu-row__avg { font-size: 18px; color: var(--sbk-text); }
 .lu-root .lu-row__cnt { font-size: 17px; color: var(--sbk-text); }
 /* 名前の下に置く怪我タグ（行高52の中に2段で収める） */
@@ -115,11 +115,11 @@
     padding-right: 17px;
 }
 .lu-root .lu-sp-card.sbk-card--sel { padding-left: 16px; padding-right: 16px; }
-.lu-root .lu-sp-card__cap { font-size: 14px; color: var(--sbk-sub); }
+.lu-root .lu-sp-card__cap { font-size: 14px; color: var(--tx-1); }
 .lu-root .lu-sp-card__info-row { margin-top: 2px; }
-.lu-root .lu-sp-card__info { font-size: 15px; color: var(--sbk-info); white-space: nowrap; }
+.lu-root .lu-sp-card__info { font-size: 15px; color: var(--tx-1); white-space: nowrap; }
 .lu-root .lu-sp-stats { flex-direction: row; align-items: center; flex-shrink: 0; margin-left: 10px; }
-.lu-root .lu-sp-stats__lab { font-size: 14px; color: var(--sbk-sub); margin-left: 12px; margin-right: 4px; }
+.lu-root .lu-sp-stats__lab { font-size: 14px; color: var(--tx-1); margin-left: 12px; margin-right: 4px; }
 .lu-root .lu-sp-stats__val { font-size: 17px; color: var(--sbk-text); }
 .lu-root .lu-sp-stats__frac { font-size: 14px; color: var(--sbk-text); align-self: flex-start; margin-top: 0; margin-left: 1px; }
 
@@ -158,10 +158,10 @@
 /* 成績表は能力表と同じ列（ラベル64）に揃え、級数を比較表の小見出しと揃える。 */
 .lu-root .lu-cmp__stats .stat-table__row { height: 22px; }
 .lu-root .lu-cmp__stats .stat-table__row--head { height: 18px; }
-.lu-root .lu-cmp__stats .stat-table__lab { width: 64px; font-size: 14px; color: var(--sbk-sub); }
-.lu-root .lu-cmp__stats .stat-table__scope { font-size: 14px; color: var(--sbk-sub); -unity-text-align: middle-right; }
+.lu-root .lu-cmp__stats .stat-table__lab { width: 64px; font-size: 14px; color: var(--tx-1); }
+.lu-root .lu-cmp__stats .stat-table__scope { font-size: 14px; color: var(--tx-1); -unity-text-align: middle-right; }
 .lu-root .lu-cmp__stats .stat-table__val { font-size: 15px; color: var(--sbk-text); -unity-text-align: middle-right; }
-.lu-root .lu-cmp-stat-name { font-size: 14px; color: var(--sbk-info); margin-top: 6px; margin-bottom: 2px; }
+.lu-root .lu-cmp-stat-name { font-size: 14px; color: var(--tx-1); margin-top: 6px; margin-bottom: 2px; }
 
 /* ── フッター（高さ56） ── */
 .lu-root .lu-foot { flex-direction: row; height: 56px; flex-shrink: 0; margin-top: 20px; }
@@ -170,7 +170,7 @@
     flex-shrink: 0;
     margin: 0;
     font-size: 15px;
-    color: var(--sbk-sub);
+    color: var(--tx-1);
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
     border-radius: 0;

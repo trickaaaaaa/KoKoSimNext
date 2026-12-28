@@ -49,7 +49,7 @@ USSカスタムプロパティ（`--var`）で、以下を**1ファイルに集�
   ランクS〜Gの色は C# の `RankPalette.cs` が正（色覚対応・文字併記前提。変数は持たない・#3030）。
   **データ画面はこの上に design-22「スコアブック」の読み替えが乗る**（画面ルートの `.sbk` の中だけ。
   紙色 `--sbk-paper` #F2EFE8／白カード `--sbk-card`／淡い線 `--sbk-rule` #D9D4C8・`--sbk-rule-soft` #ECE8DF／
-  文字 `--sbk-text` #1D1B18・`--sbk-sub` #6F6A60・`--sbk-info` #4F4A42／選択の墨 `--sbk-ink` #2F2C27。
+  文字 `--sbk-text` #1D1B18・`--sbk-sub` #5B5A50・`--sbk-info` #4F4A42／選択の墨 `--sbk-ink` #2F2C27。
   定義は `Components/scorebook.uss`）。試合中の画面（`.sbk` を付けない）は上の昼NBのまま。
 - **タイポグラフィ**: フォント指定（SDF丸ゴ `KokoSimFont`）と、見出し／本文／数値の**サイズ段階**
   （例 `--fs-page` 18 / `--fs-body` 16 / `--fs-label` 13 / `--fs-cap` 11 / `--fs-num-lg` 22）。
@@ -168,8 +168,8 @@ UIの文字は**役割で書体を割り当てる**。役割ごとにユーテ�
 | 役割 | 書体 | クラス | 何に当てるか |
 |---|---|---|---|
 | ディスプレイ（新聞見出し） | Shippori Mincho B1 | `.f-display`（ExtraBold 16〜28px）／`.f-display-lg`（Bold 32px以上・**-lg の方が細い**） | **校名・大会名・ページ見出し・人名（選手/監督/主将候補）**。太ウェイト限定＝本文には使わない |
-| 本文・UI | Noto Sans JP | `.f-body`／`.f-body-md`／`.f-body-bd`（Regular/Medium/Bold） | ラベル・本文・ボタン・説明。強調は**実ウェイト**（`-md`/`-bd`）で出す |
-| 数字 | Noto Sans JP | `.f-num`／`.f-num-bd`（Regular/Bold） | 数字のセル（能力値・打率・スコア・金額・背番号・回別得点）。クラス名は残し向き先だけ Noto |
+| 本文・UI | Noto Sans JP | `.f-body`＝`.f-body-md`（Medium・既定）／`.f-body-bd`（Bold）／`.f-minor`（Regular・灰色） | ラベル・本文・説明は Medium の黒、ボタンと選択中は Bold、単位・目盛り・時刻は `.f-minor`（文字の3段＝設計書22 §3・#3445） |
+| 数字 | Noto Sans JP | `.f-num`（Medium）／`.f-num-bd`（Bold・その画面で決め手になる数字） | 数字のセル（能力値・打率・スコア・金額・背番号・回別得点）。クラス名は残し向き先だけ Noto |
 | 掲示板（電光） | DotGothic16 | `.f-dot` | **掲示板部品の中だけ**（ScoreboardStrip / LineScorePanel）。外に出たら明朝＋サンセリフに戻す |
 | ランクの文字 | Dela Gothic One | `.f-rank`（components.uss） | **ランクの文字（S〜G）だけ**＝`RankBadge` 部品の中（試合開始前の画面の総合ランク）。焼く字は S〜G の8字だけ（`FontAssetBuilder.BuildRankSet`）。2026-11-25 オーナー決定の例外 |
 

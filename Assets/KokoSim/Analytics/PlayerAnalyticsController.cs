@@ -471,7 +471,7 @@ namespace KokoSim.Unity.Analytics
                 var line = new VisualElement();
                 line.AddToClassList("pa-best__vline");
                 line.Add(Cell(cut > 0 ? text.Substring(0, cut) : text, "pa-best__v", "f-num-bd"));
-                if (cut > 0 && cut < text.Length) line.Add(Cell(text.Substring(cut), "pa-best__u", "f-body"));
+                if (cut > 0 && cut < text.Length) line.Add(Cell(text.Substring(cut), "pa-best__u", "f-minor"));
                 box.Add(line);
                 box.Add(Cell(k, "pa-best__k", "f-body"));
                 return box;

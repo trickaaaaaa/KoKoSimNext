@@ -218,7 +218,7 @@ namespace KokoSim.Unity.Players
                 val.text = c.Value + "<size=45%>" + c.Unit + "</size>";
             }
             val.AddToClassList("pd2-statcell__v");
-            val.AddToClassList("f-num");
+            val.AddToClassList("f-num-bd");
             cell.Add(k);
             cell.Add(val);
             return cell;
@@ -238,7 +238,7 @@ namespace KokoSim.Unity.Players
                 head.AddToClassList("pd2-trow__head");
                 var num = new Label(r.Number);
                 num.AddToClassList("pd2-trow__num");
-                num.AddToClassList("f-num");
+                num.AddToClassList("f-num-bd");
                 var slot = new Label(r.Slot);
                 slot.AddToClassList("pd2-trow__slot");
                 head.Add(num);

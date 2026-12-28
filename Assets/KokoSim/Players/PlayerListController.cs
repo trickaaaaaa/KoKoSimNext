@@ -155,7 +155,7 @@ namespace KokoSim.Unity.Players
             var l = new Label(text);
             l.AddToClassList("cell");
             l.AddToClassList("cell--no");
-            l.AddToClassList("f-num");
+            l.AddToClassList("f-num-bd");
             return l;
         }
 
