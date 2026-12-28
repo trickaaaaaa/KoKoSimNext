@@ -21,8 +21,9 @@ public sealed record PitchingCoefficients
     /// <summary>
     /// 制球50未満の側だけに足す散布σの傾き[cm/能力1]（issue #1589）。σ に ＋この値×(50−C) を足す。
     /// 制球の低い投手を「四球で崩れる」投手にするための非対称項。50以上は従来の一次式のまま＝好投手の四球の床は動かない。
+    /// issue #3434 で 0.27→0.15（全員の四球を増やしたので、制球の低い投手だけ増えすぎるのを戻す）。
     /// </summary>
-    public double ControlSigmaExtraBelowCmPerPoint { get; init; } = 0.27;
+    public double ControlSigmaExtraBelowCmPerPoint { get; init; } = 0.15;
 
     /// <summary>
     /// 制球50超の側だけに足す散布σの傾き[cm/能力1]（issue #1988）。σ から この値×(C−50) を引く（=50超でσが
@@ -47,8 +48,9 @@ public sealed record PitchingCoefficients
     /// </summary>
     public double ControlShapeWideExponent { get; init; } = 0.12;
 
-    /// <summary>制球の形（issue #2057）の補正 g＝r^α の、縦に散る側（r&gt;1）の α。理由と実測は <see cref="ControlShapeWideExponent"/>。</summary>
-    public double ControlShapeTallExponent { get; init; } = 0.03;
+    /// <summary>制球の形（issue #2057）の補正 g＝r^α の、縦に散る側（r&gt;1）の α。理由と実測は <see cref="ControlShapeWideExponent"/>。
+    /// issue #3434 で 0.03→0.01（四球を増やした後に揃え直した）。</summary>
+    public double ControlShapeTallExponent { get; init; } = 0.01;
 
     /// <summary>
     /// コントロール表示値(1〜100)から本塁面での投球散布の標準偏差σ[m]を求める。
@@ -89,8 +91,8 @@ public sealed record PitchingCoefficients
     public double HbpBodyBottomM { get; init; } = 0.20;
     /// <summary>体側ウィンドウの上端[m]（肩口。これ超は頭上を抜けるボール扱い）。</summary>
     public double HbpBodyTopM { get; init; } = 1.60;
-    /// <summary>体側ウィンドウに入った球を打者が避けられる確率。</summary>
-    public double HbpDodgeProb { get; init; } = 0.85;
+    /// <summary>体側ウィンドウに入った球を打者が避けられる確率。issue #3434 で 0.85→0.50（死球を実際の夏の地方大会の約2.5%へ）。</summary>
+    public double HbpDodgeProb { get; init; } = 0.50;
 
     // === 抜けた変化球（issue #2445・2026-12-21 オーナー決定）===
     // 狙いより上に外れた変化球は直球との変化量の差を縮める（<see cref="HangingBreak"/>）。物理層駆動（不変条件#1）。

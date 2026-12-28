@@ -236,7 +236,8 @@ public sealed class PitchLimitTests
     {
         var ended = 0;
         var kinds = new HashSet<string>();
-        for (var seed = 1UL; seed <= 60; seed++)
+        const ulong seeds = 180;   // 60→180（issue #3434 で延長上限の引き分けが60シードに出なくなった）
+        for (var seed = 1UL; seed <= seeds; seed++)
         foreach (var mercy in new[] { false, true })
         {
             // 延長上限の引き分けを通すため、上限10回の試合も混ぜる（9 だと bottom3Out に入る）。
@@ -263,9 +264,9 @@ public sealed class PitchLimitTests
                 : "bottom3Out");
             ended++;
         }
-        Assert.Equal(120, ended);
+        Assert.Equal((int)seeds * 2, ended);
         foreach (var k in new[] { "mercy", "skipBottom", "walkoff", "bottom3Out", "maxInnings" })
-            Assert.True(kinds.Contains(k), $"終わり方 {k} が60シードに出なかった（通ったのは {string.Join(",", kinds)}）");
+            Assert.True(kinds.Contains(k), $"終わり方 {k} が{seeds}シードに出なかった（通ったのは {string.Join(",", kinds)}）");
     }
 
     /// <summary>

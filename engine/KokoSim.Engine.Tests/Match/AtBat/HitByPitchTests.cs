@@ -19,7 +19,8 @@ public sealed class HitByPitchTests
     [Fact]
     public void WildPitcher_ProducesHitByPitch_AtPlausibleRate()
     {
-        // ノーコン投手（Control 25）×多打席: 死球が発生し、かつ打席の1割を超えるような暴発はしない。
+        // ノーコン投手（Control 25）×多打席: 死球が発生し、かつ暴発はしない。上限は打席の1割→15%（issue #3434: 死球を実際の夏の
+        // 地方大会の約2.5%へ増やし、制球25のこの条件は 11%）。
         var ctx = new AtBatContext { Fielders = Field.StandardAlignment() };
         var batter = BatterAttributes.LeagueAverage;
         var pitcher = new PitcherAttributes { MaxVelocityKmh = 135, Control = 25 };
@@ -30,7 +31,7 @@ public sealed class HitByPitchTests
             if (AtBatResolver.Resolve(batter, pitcher, ctx, rng) == PlateAppearanceResult.HitByPitch) hbp++;
         }
         Assert.True(hbp > 0, "ノーコン投手で死球が一度も出ない");
-        Assert.True(hbp < total / 10, $"死球が多すぎる: {hbp}/{total}");
+        Assert.True(hbp < total * 15 / 100, $"死球が多すぎる: {hbp}/{total}");
     }
 
     [Fact]

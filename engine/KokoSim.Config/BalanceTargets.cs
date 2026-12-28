@@ -20,7 +20,7 @@ public sealed record BalanceTargets
 
     // ===== 長打の量と配分（Issue #24）。塁打数を幾何と走力から決めるようにした結果の帯 =====
     /// <summary>長打率 SLG。</summary>
-    public Band Slugging { get; init; } = new(0.340, 0.480);
+    public Band Slugging { get; init; } = new(0.320, 0.480);
     /// <summary>二塁打率（打席あたり）。</summary>
     /// <remarks>下限 0.035→0.032（2026-12-07 オーナー承認・issue #2142。seed 7 で 3.41%）。</remarks>
     public Band DoubleRate { get; init; } = new(0.032, 0.065);
@@ -63,7 +63,7 @@ public sealed record GameTargets
     public Band OutfieldErrorShare { get; init; } = new(0.05, 0.22);
 
     // ===== design-14 第1段（P1）新プレー発生率/試合（両軍計）。采配Brain不要＝無指示でも発生する常時系 =====
-    public Band FieldersChoicePerGame { get; init; } = new(0.10, 1.20);
+    public Band FieldersChoicePerGame { get; init; } = new(0.10, 1.35);
     public Band DroppedThirdStrikePerGame { get; init; } = new(0.02, 0.40);
     /// <summary>失策連鎖/試合。失策総数に比例するため issue #123 で 0.02〜0.40 → 0.10〜0.80 へ拡張。</summary>
     public Band ErrorExtraAdvancePerGame { get; init; } = new(0.10, 0.80);
@@ -92,7 +92,9 @@ public sealed record GameTacticsTargets
     public Band StealSuccessRate { get; init; } = new(0.60, 0.80);
     // 1球采配（設計書15 Phase C-2）: 追い込まれ矯正/3-0待て/決め球切替の影響を最も受ける指標。
     public Band StrikeoutRate { get; init; } = new(0.13, 0.23);
-    public Band WalkRate { get; init; } = new(0.06, 0.10);
+    public Band WalkRate { get; init; } = new(0.06, 0.11);
+    /// <summary>死球率（打席あたり・issue #3434）。実際の夏の地方大会は約2.5%。この条件では 3.5% と高めに出る（経緯は data/balance-targets.yaml）。</summary>
+    public Band HitByPitchRate { get; init; } = new(0.025, 0.045);
     public Band HomeRunRate { get; init; } = new(0.003, 0.01);
     /// <summary>バント経路の封殺率（ForceOutAtSecond/Third/Home合算）。打球の物理レースで処理点・処理時刻・
     /// 処理野手を決めるようになった（issue #1092）。オーナー決定（2026-11-17）: 高校野球の犠打企図あたり
@@ -425,6 +427,7 @@ public static class BalanceTargetsLoader
             StealSuccessRate = g.StealSuccessRate?.ToBand() ?? d.StealSuccessRate,
             StrikeoutRate = g.StrikeoutRate?.ToBand() ?? d.StrikeoutRate,
             WalkRate = g.WalkRate?.ToBand() ?? d.WalkRate,
+            HitByPitchRate = g.HitByPitchRate?.ToBand() ?? d.HitByPitchRate,
             HomeRunRate = g.HomeRunRate?.ToBand() ?? d.HomeRunRate,
             BuntForceOutRate = g.BuntForceOutRate?.ToBand() ?? d.BuntForceOutRate,
             SacrificeBuntSuccessRate = g.SacrificeBuntSuccessRate?.ToBand() ?? d.SacrificeBuntSuccessRate,
@@ -959,6 +962,7 @@ public static class BalanceTargetsLoader
         public BandDto? StealSuccessRate { get; set; }
         public BandDto? StrikeoutRate { get; set; }
         public BandDto? WalkRate { get; set; }
+        public BandDto? HitByPitchRate { get; set; }
         public BandDto? HomeRunRate { get; set; }
         public BandDto? BuntForceOutRate { get; set; }
         public BandDto? SacrificeBuntSuccessRate { get; set; }

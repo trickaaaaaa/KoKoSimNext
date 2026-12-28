@@ -97,7 +97,9 @@ public sealed class MatchAilmentTests
     {
         var roles = new List<ForcedSubRole>();
         var sides = new HashSet<bool>();
-        for (ulong seed = 1; seed <= 24; seed++)
+        // 本塁のクロスプレーは1試合に何度も起きないので試合数を増やす（issue #3434 で安打が減り、24試合では3件に届かなくなった）。
+        var games = scene == InjuryScene.HomeCollision ? 96UL : 24UL;
+        for (ulong seed = 1; seed <= games; seed++)
         {
             var prog = new MatchProgression(TeamOf("先攻", seed, ai), TeamOf("後攻", seed + 500, ai),
                 Ctx(Only(scene), InjurySeverity.Moderate), seed);
@@ -135,7 +137,7 @@ public sealed class MatchAilmentTests
     public void InjuredCatcher_IsReplacedByAPlayerWhoCanCatch()
     {
         var found = 0;
-        for (ulong seed = 1; seed <= 30; seed++)
+        for (ulong seed = 1; seed <= 90; seed++)   // 30→90試合（issue #3434 で安打が減り、本塁のクロスプレーが減った）
         {
             var away = TeamOf("先攻", seed);
             var home = TeamOf("後攻", seed + 500);

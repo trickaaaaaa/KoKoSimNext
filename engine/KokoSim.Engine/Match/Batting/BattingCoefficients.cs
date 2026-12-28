@@ -75,8 +75,8 @@ public sealed record BattingCoefficients
     // --- 打者判断（スイング/見逃し） ---
     /// <summary>ゾーン内球へのスイング率の基準。</summary>
     public double ZoneSwingBase { get; init; } = 0.68;
-    /// <summary>ゾーン外球への釣られ率（追いかけ）の基準。</summary>
-    public double ChaseBase { get; init; } = 0.28;
+    /// <summary>ゾーン外球への釣られ率（追いかけ）の基準。issue #3434 で 0.28→0.23（四死球率を実際の夏の地方大会へ近づける。8.3→11.1%）。</summary>
+    public double ChaseBase { get; init; } = 0.23;
     /// <summary>選球眼が追いかけ率を下げる強さ（Discipline−50 あたり）。</summary>
     public double ChaseDisciplineSlope { get; init; } = 0.0045;
     /// <summary>選球眼がゾーン内スイング率を上げる強さ。</summary>
@@ -426,8 +426,9 @@ public sealed record BattingCoefficients
     /// 打球全体の質を 0.635→0.660 で少し上げて戻す（10000打席×seed 42/7/2024: AVG .253〜.262・SLG .365〜.383。main は
     /// AVG .255〜.265・SLG .349〜.367）。抜けたのは単打なので、打率を戻すと長打率は少し上へ出る。0.650 では打率が main より
     /// −.009 低いままで、強豪ティアの敵AIの継投が目安の下限 0.8 を割った（AiSubstitutionFrequencyTests の B=0.76）。
+    /// issue #3434（2026-12-28・オーナー承認）: 0.660→0.645。四死球を増やした分の得点を戻す（10県の夏の打率 .296→.281・実際 .275）。
     /// </summary>
-    public double QualityMean { get; init; } = 0.660;
+    public double QualityMean { get; init; } = 0.645;
     /// <summary>コンタクト品質へのミート寄与((Contact−50)あたり)。</summary>
     public double QualityContactSlope { get; init; } = 0.0020;
     /// <summary>コンタクト品質の標準偏差。</summary>

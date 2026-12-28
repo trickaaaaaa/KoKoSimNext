@@ -119,10 +119,10 @@ public sealed class ReproBasisTests
     // →2/9（issue #811 の外野手のファンブル判定・#835 の球種ごとの回転軸で列がずれた。1 は次打席が1球で終わるようになった）
     // →1/9（issue #858 の送球の逸れの一般化で内野ゴロ→一塁送球の乱数消費が1→2系統に増え列がずれた。2 は
     // 次打席が1球で終わるようになった。9 は変わらず）→2/9（issue #1967 の2ストライク・ゾーン内の縁減衰で
-    // 列がずれた。1 は次打席が1球で終わるようになった。9 は変わらず）。
+    // 列がずれた。1 は次打席が1球で終わるようになった。9 は変わらず）→2/8（issue #3434 の四死球率の調整。9 は次打席が1球で終わるようになった）。
     [Theory]
     [InlineData(2UL)]
-    [InlineData(9UL)]
+    [InlineData(8UL)]
     public void InjectedRng_SaveMidPlateAppearance_MatchesUninterrupted(ulong seed)
     {
         var full = GameResultDigest.Sha256Of(
