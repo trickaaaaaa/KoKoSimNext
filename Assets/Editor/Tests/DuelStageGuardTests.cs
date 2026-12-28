@@ -178,6 +178,47 @@ namespace KokoSim.EditorTests
             Assert.That(worst, Is.LessThan(0.05f), $"場面の間に捕手の素手が {worst * 100f:F0}cm 動いた");
         }
 
+        // ---- issue #3096（守備ビューの名札と重さ） ----
+
+        /// <summary>
+        /// フェンス高だけ違う球場（甲子園・神宮など）では、fence_outfield 以外の部品を複製しない（#3096）。
+        /// 水平が違えば従来どおり全部複製する。
+        /// </summary>
+        [Test]
+        public void PartNeedsWarp_FenceHeightOnly_OnlyOutfieldFence()
+        {
+            var rig = Rig;
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            void Set(string n, object v) => typeof(DuelStageRig).GetField(n, flags).SetValue(rig, v);
+            var baseField = new KokoSim.Engine.Match.Field.FieldGeometry();
+            Set("BakedLeftM", (float)baseField.LeftFenceM);
+            Set("BakedRightM", (float)baseField.RightFenceM);
+            Set("BakedCenterM", (float)baseField.CenterFenceM);
+            Set("BakedFenceHeightM", (float)baseField.FenceHeightM);
+
+            Set("_field", new KokoSim.Engine.Match.Field.FieldGeometry { FenceHeightM = baseField.FenceHeightM + 0.8 });
+            Assert.IsFalse(rig.PartNeedsWarp("stand_back"), "高さだけ違うなら外野スタンドは複製しない");
+            Assert.IsTrue(rig.PartNeedsWarp("fence_outfield"), "フェンス本体は高さを伸ばす");
+
+            Set("_field", new KokoSim.Engine.Match.Field.FieldGeometry { CenterFenceM = baseField.CenterFenceM + 3 });
+            Assert.IsTrue(rig.PartNeedsWarp("stand_back"), "水平が違えば従来どおり複製する");
+
+            Set("_field", baseField);
+            Assert.IsFalse(rig.PartNeedsWarp("fence_outfield"), "焼いたままなら何も複製しない");
+        }
+
+        /// <summary>画面の外の役者は名札の枠を使わせない（#3096）。</summary>
+        [Test]
+        public void FieldLabel_OffScreenActorsAreDropped()
+        {
+            Assert.IsTrue(DuelStageRig.IsLabelOnScreen(0.5f, 0.5f));
+            Assert.IsTrue(DuelStageRig.IsLabelOnScreen(-0.02f, 1.05f), "端の余白内は出す");
+            Assert.IsFalse(DuelStageRig.IsLabelOnScreen(-0.2f, 0.5f));
+            Assert.IsFalse(DuelStageRig.IsLabelOnScreen(1.2f, 0.5f));
+            Assert.IsFalse(DuelStageRig.IsLabelOnScreen(0.5f, -0.1f));
+            Assert.IsFalse(DuelStageRig.IsLabelOnScreen(0.5f, 1.3f));
+        }
+
         // ---- 本塁まわりの地面の絵（【試作】DuelStageRig.GroundDecal.cs） ----
 
         /// <summary>

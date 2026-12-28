@@ -56,8 +56,15 @@ namespace KokoSim.Unity.Match
         /// <summary>
         /// 現在画面内に映っている野手・走者のラベル候補を、優先順位の高い順に最大 <paramref name="maxCount"/> 件返す
         /// （issue #393・重なりの間引き案＝打球/送球経路の関与者を優先）。走者は常に優先（②）し、
-        /// 守備側だけを間引く。打球プレー中でなければ空。カメラの後ろに回った役者は含めない。
+        /// 守備側だけを間引く。打球プレー中でなければ空。カメラの後ろ・画面の外（余白つき）の役者は含めない。
         /// </summary>
+        private const float ViewportMarginMinX = -0.05f, ViewportMarginMaxX = 1.05f;
+        private const float ViewportMarginMinY = 0f, ViewportMarginMaxY = 1.1f;
+
+        /// <summary>ビューポート座標が名札の出る範囲（余白つき）か。</summary>
+        internal static bool IsLabelOnScreen(float x, float y) =>
+            x >= ViewportMarginMinX && x <= ViewportMarginMaxX && y >= ViewportMarginMinY && y <= ViewportMarginMaxY;
+
         public IReadOnlyList<FieldLabel> CurrentFieldLabels(int maxCount)
         {
             if (_fieldPlay == null || !Available || _camera == null) return Array.Empty<FieldLabel>();
@@ -90,6 +97,8 @@ namespace KokoSim.Unity.Match
                 if (result.Count >= maxCount) break;
                 var sp = _camera.WorldToViewportPoint(c.World);
                 if (sp.z <= 0f) continue;   // カメラの後ろ
+                // 画面の外（名札の大きさぶんの余白つき）は枠を使わせない（#3096）
+                if (!IsLabelOnScreen(sp.x, sp.y)) continue;
                 result.Add(new FieldLabel(c.Name, c.IsRunner, new Vector2(sp.x, sp.y)));
             }
             return result;
