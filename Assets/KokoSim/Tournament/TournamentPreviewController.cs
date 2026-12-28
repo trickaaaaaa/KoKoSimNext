@@ -523,7 +523,8 @@ namespace KokoSim.Unity.Tournament
             SetText("tp-meta", v.Meta);
             SetText("tp-lead", Kinsoku.Apply(v.Lead));
 
-            Fill("tp-contenders", v.Contenders, BuildCard);
+            _root.Q<VisualElement>("tp-contenders")?.EnableInClassList("tp-cards4", LayoutForCapture == 1);
+            Fill("tp-contenders", v.Contenders, LayoutForCapture == 1 ? BuildColumnCard : BuildCard);
             Fill("tp-notables", v.Notables, BuildNotable);
             RenderEntrants(v.Entrants);
         }
@@ -689,13 +690,11 @@ namespace KokoSim.Unity.Tournament
             SetText("tp-ed-tag", r.Tag + " ／ " + r.StatsCaption);
             SetText("tp-ed-blurb", Kinsoku.Apply(r.Sub));
 
-            var bars = _root.Q<VisualElement>("tp-ed-bars");
-            if (bars != null)
+            var radar = _root.Q<VisualElement>("tp-ed-radar");
+            if (radar != null)
             {
-                bars.Clear();
-                bars.Add(Bar("打力", r.Batting, false));
-                bars.Add(Bar("投手", r.Pitching, false));
-                bars.Add(Bar("守備", r.Defense, true));
+                radar.Clear();
+                radar.Add(Radar(r.Radar, r.TierLetter, "tp-radar--card"));
             }
 
             var tabs = _root.Q<VisualElement>("tp-ed-tabs");
@@ -801,15 +800,71 @@ namespace KokoSim.Unity.Tournament
             blurb.AddToClassList("tp-blurb");
             body.Add(blurb);
 
-            var bars = new VisualElement();
-            bars.AddToClassList("tp-bars");
-            bars.Add(Bar("打力", c.Batting, false));
-            bars.Add(Bar("投手", c.Pitching, false));
-            bars.Add(Bar("守備", c.Defense, true));
-            body.Add(bars);
-
             team.Add(body);
+            team.Add(Radar(c.Radar, c.TierLetter, "tp-radar--card"));
             return team;
+        }
+
+        /// <summary>案を見比べるための切り替え（0＝縦に4枚・右に6角形／1＝横に4校）。</summary>
+        internal static int LayoutForCapture;
+        internal static void SetLayoutForCapture(int n) => LayoutForCapture = n;
+        internal void RenderForCapture() => Render();
+
+        private static VisualElement Radar(System.Collections.Generic.List<KokoSim.Unity.Players.RadarAxis> axes, string grade, string cls)
+        {
+            var host = new VisualElement();
+            host.AddToClassList("tp-radar");
+            host.AddToClassList(cls);
+            new RadarChartView(host, 0.37f, 1.20f, RadarLabelSize.Normal, cls == "tp-radar--col" ? 1.34f : 1.40f).SetData(axes, grade);
+            return host;
+        }
+
+        /// <summary>横に4校を並べる形の1枚（印 → 校名 → 6角形 → 寸評）。</summary>
+        private static VisualElement BuildColumnCard(TournamentPreviewState.ContenderRow c)
+        {
+            var team = new VisualElement();
+            team.AddToClassList("tp-team");
+            team.AddToClassList("tp-team--col");
+            if (c.IsFavorite) team.AddToClassList("tp-team--fav");
+
+            var top = new VisualElement();
+            top.AddToClassList("tp-col__top");
+            var sym = new Label(c.MarkSym);
+            sym.AddToClassList("tp-mark__sym");
+            sym.AddToClassList("tp-mark__sym--" + c.MarkClass);
+            top.Add(sym);
+            var mlabel = new Label(c.MarkLabel);
+            mlabel.AddToClassList("tp-col__mark");
+            top.Add(mlabel);
+            var chip = UiComponents.RankChipLegacy(c.TierLetter);
+            chip.text = "総合 " + c.TierLetter;
+            chip.AddToClassList("tp-col__rank");
+            top.Add(chip);
+            team.Add(top);
+
+            var school = UiComponents.SchoolName(c.Name);
+            school.AddToClassList("tp-col__name");
+            team.Add(school);
+            var sub = new VisualElement();
+            sub.AddToClassList("tp-col__sub");
+            if (!string.IsNullOrEmpty(c.PrefectureName)) sub.Add(SeedLabel(c.PrefectureName));
+            if (!string.IsNullOrEmpty(c.SeedLabel)) sub.Add(SeedLabel(c.SeedLabel));
+            if (c.IsCentury) sub.Add(UiComponents.CenturyMark());
+            team.Add(sub);
+
+            team.Add(Radar(c.Radar, c.TierLetter, "tp-radar--col"));
+
+            var blurb = new Label(Kinsoku.Apply(c.Blurb));
+            blurb.AddToClassList("tp-blurb");
+            team.Add(blurb);
+            return team;
+        }
+
+        private static Label SeedLabel(string text)
+        {
+            var l = new Label(text);
+            l.AddToClassList("tp-seed");
+            return l;
         }
 
         /// <summary>注目選手カード（背番号バッジ＋氏名＋所属サブ＋成績＋寸評）。</summary>

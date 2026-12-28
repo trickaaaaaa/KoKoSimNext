@@ -110,12 +110,16 @@
                         </ui:VisualElement>
 
                         <ui:ScrollView mode="Vertical" name="tp-ent-detail" class="tp-ent-split__right">
-                            <ui:VisualElement name="tp-ed-head" class="tp-ed-head">
-                                <ui:Label name="tp-ed-name" class="tp-ed-name f-display" text="" />
+                            <ui:VisualElement class="tp-ed-top">
+                                <ui:VisualElement class="tp-ed-top__l">
+                                    <ui:VisualElement name="tp-ed-head" class="tp-ed-head">
+                                        <ui:Label name="tp-ed-name" class="tp-ed-name f-display" text="" />
+                                    </ui:VisualElement>
+                                    <ui:Label name="tp-ed-tag" class="tp-ed-tag" text="" />
+                                    <ui:Label name="tp-ed-blurb" class="tp-ed-blurb" text="" />
+                                </ui:VisualElement>
+                                <ui:VisualElement name="tp-ed-radar" />
                             </ui:VisualElement>
-                            <ui:Label name="tp-ed-tag" class="tp-ed-tag" text="" />
-                            <ui:Label name="tp-ed-blurb" class="tp-ed-blurb" text="" />
-                            <ui:VisualElement name="tp-ed-bars" class="tp-bars" />
                             <ui:VisualElement name="tp-ed-tabs" class="tp-ed-tabs" />
                             <ui:VisualElement name="tp-ed-roster" class="tp-roster" />
                         </ui:ScrollView>

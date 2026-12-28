@@ -303,7 +303,7 @@
     white-space: nowrap; -unity-text-align: middle-center;
 }
 
-.tp-body { flex-grow: 1; }
+.tp-body { flex-grow: 1; flex-basis: 0; min-width: 0; }
 .tp-team-sub { flex-direction: row; align-items: center; flex-wrap: wrap; }
 
 .tp-team-sub__rank { margin-left: 8px; }
@@ -315,6 +315,27 @@
     letter-spacing: 1px;
 }
 .tp-blurb { font-size: 19px; color: var(--color-chalk); white-space: normal; margin-top: 5px; margin-bottom: 9px; }
+
+/* 戦力の6角形（issue #3428）。軸のラベルは「打撃力 98」と1行にして、図を大きく取る。 */
+.tp-radar { flex-shrink: 0; }
+.tp-radar--card { width: 330px; height: 196px; margin-left: 20px; }
+.tp-radar--col { height: 236px; margin-top: 6px; }
+.tp-radar .radar-axis { flex-direction: row; }
+.tp-radar .radar-axis__l { font-size: 14px; margin: 0; padding: 0; }
+.tp-radar .radar-axis__v { font-size: 18px; margin: 0; padding: 0 0 0 5px; }
+.tp-ed-top { flex-direction: row; flex-shrink: 0; }
+.tp-ed-top__l { flex-grow: 1; flex-basis: 0; min-width: 0; }
+
+/* 横に4校を並べる形 */
+.tp-cards4 { flex-direction: row; align-items: stretch; margin-right: -12px; }
+.tp-cards4 .tp-team--col { flex-direction: column; flex-grow: 1; flex-basis: 0; min-width: 0; margin-right: 12px; padding: 14px 16px; }
+.tp-col__top { flex-direction: row; align-items: center; height: 36px; }
+.tp-col__top .tp-mark__sym { height: 36px; font-size: 28px; margin: 0; padding: 0; -unity-text-align: middle-left; }
+.tp-col__mark { height: 36px; font-size: var(--fs-label); color: var(--color-muted); margin: 0; padding: 0 0 0 8px; flex-grow: 1; -unity-text-align: middle-left; }
+.tp-col__top .tp-col__rank { margin: 0; }
+.tp-cards4 .tp-col__name { margin: 8px 0 0 0; padding: 0; }
+.tp-col__sub { flex-direction: row; align-items: center; height: 28px; }
+.tp-col__sub .tp-seed { margin: 0 10px 0 0; padding: 0; }
 
 .tp-bars { flex-direction: row; }
 .tp-bar { flex-grow: 1; margin-right: 14px; }

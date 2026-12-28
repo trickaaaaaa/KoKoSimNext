@@ -34,6 +34,8 @@ namespace KokoSim.Unity.Tournament
             public string SeedLabel;    // 第1シード / ノーシード
             public string Blurb;
             public int Batting, Pitching, Defense;
+            /// <summary>戦力の6角形（実際に出る選手から・issue #3428）。</summary>
+            public List<KokoSim.Unity.Players.RadarAxis> Radar;
         }
 
         public sealed class NotableRow
@@ -80,6 +82,8 @@ namespace KokoSim.Unity.Tournament
             public bool IsCentury;
             // 3軸（打力/投手/守備）。甲子園の右ペインは展望カードと同じ物差しをその場で出す。
             public int Batting, Pitching, Defense;
+            /// <summary>戦力の6角形（実際に出る選手から・issue #3428）。</summary>
+            public List<KokoSim.Unity.Players.RadarAxis> Radar;
             public List<MemberRow> Members;
         }
 
@@ -213,6 +217,7 @@ namespace KokoSim.Unity.Tournament
                     Batting = c.Rating.Batting,
                     Pitching = c.Rating.Pitching,
                     Defense = c.Rating.Defense,
+                    Radar = schoolById.TryGetValue(c.SchoolId, out var rs2) ? RadarOf(rs2) : null,
                 });
             }
 
@@ -329,6 +334,7 @@ namespace KokoSim.Unity.Tournament
                 Batting = excerpt.Rating.Batting,
                 Pitching = excerpt.Rating.Pitching,
                 Defense = excerpt.Rating.Defense,
+                Radar = RadarOf(school),
                 Members = new List<MemberRow>(excerpt.Members.Count),
             };
             foreach (var m in excerpt.Members)
@@ -626,6 +632,11 @@ namespace KokoSim.Unity.Tournament
                 _ => lookup.CurrentTournamentBook(schoolId),
             };
         }
+
+        /// <summary>戦力の6角形。総合のランクと同じ、実際に出るチームから出す（issue #3428）。</summary>
+        private static List<KokoSim.Unity.Players.RadarAxis> RadarOf(School s)
+            => KokoSim.Unity.Shell.TeamRadarAxes.Of(ScoutedTeamProfile.Compute(
+                TeamFor(s, KokoSim.Unity.Shell.GameSession.Current.Year), KokoSim.Unity.Shell.TeamStrengthCoeff.Default));
 
         /// <summary>
         /// 紹介文の材料にする成績。裏で打ち直している途中の学校は null（成績に触れない文になる）＝途中の数字を大会の成績として
