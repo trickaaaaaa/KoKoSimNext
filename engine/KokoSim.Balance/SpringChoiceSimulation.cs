@@ -63,6 +63,8 @@ public static class SpringChoiceSimulation
         public double SummerAvgLevel { get; init; }
         public double SummerMental { get; init; }
         public int SpringGames { get; init; }
+        /// <summary>春の引き分け再試合の数（SpringGames は対戦の数＝再試合を数えない）。試合として回った数は SpringGames＋これ。</summary>
+        public int SpringReplays { get; init; }
         public int SpringWins { get; init; }
         public bool SpringRegional { get; init; }
         public int SummerSeedRank { get; init; }
@@ -231,6 +233,7 @@ public static class SpringChoiceSimulation
             }
 
             var springGames = 0;
+            var springReplays = 0;
             var springWins = 0;
             var springRegional = false;
             IReadOnlyDictionary<int, int>? springRanks = null;
@@ -252,6 +255,7 @@ public static class SpringChoiceSimulation
                     {
                         var r = PlayTournament(TournamentKind.Spring, year, week, Field(), "春季県大会", null);
                         springGames += r.Games;
+                        springReplays += r.Replays;
                         springWins += r.Wins;
                         springRanks = SeedRanking.RanksFromPlacement(r.Placement);
                         regionalField = SpringRegionalField(r.Placement, year);
@@ -274,6 +278,7 @@ public static class SpringChoiceSimulation
                 {
                     var r = PlayTournament(TournamentKind.SpringRegional, year, week, regionalField, "春季地区大会", null);
                     springGames += r.Games;
+                    springReplays += r.Replays;
                     springWins += r.Wins;
                     regionalOpenWeek = null;
                     week += r.Weeks;
@@ -318,7 +323,7 @@ public static class SpringChoiceSimulation
             {
                 Year = year, FameEnd = _manager.Fame,
                 SummerOverall = summerOverall, SummerAvgLevel = summerAvg, SummerMental = summerMental,
-                SpringGames = springGames, SpringWins = springWins, SpringRegional = springRegional,
+                SpringGames = springGames, SpringReplays = springReplays, SpringWins = springWins, SpringRegional = springRegional,
                 SummerSeedRank = summerSeedRank, SummerSeeded = summerSeeded,
                 SummerWins = summer.Wins, SummerBest8 = summer.RoundsLeftAtExit <= 3, SummerChampion = summer.Champion,
                 OfficialWins = _officialWins, MatchInjuries = _matchInjuries, WeeklyInjuries = _weeklyInjuries,
@@ -356,7 +361,7 @@ public static class SpringChoiceSimulation
         }
 
         private readonly record struct TourneyResult(
-            int Games, int Wins, bool Champion, int RoundsLeftAtExit, int Weeks, IReadOnlyList<int> Placement);
+            int Games, int Wins, bool Champion, int RoundsLeftAtExit, int Weeks, IReadOnlyList<int> Placement, int Replays = 0);
 
         /// <summary>大会1つを自校の敗退（か優勝）まで戦い、大会明けの週送り（練習半分・練習なし・通常）まで済ませる。</summary>
         private TourneyResult PlayTournament(
@@ -370,6 +375,7 @@ public static class SpringChoiceSimulation
                 springRanks: kind == TournamentKind.Summer ? springRanks : null);
 
             var games = 0;
+            var replays = 0;
             var wins = 0;
             var champion = false;
             var lastDay = 0;
@@ -380,6 +386,7 @@ public static class SpringChoiceSimulation
                 roundsLeft = runner.NextMatchRoundsRemaining ?? roundsLeft;
                 var o = runner.PlayNextPlayerMatch();
                 games++;
+                replays += o.TieReplays;
                 if (o.ManagerWon) wins++;
                 if (o.IsChampion) champion = true;
             }
@@ -402,7 +409,7 @@ public static class SpringChoiceSimulation
                 var w = startWeek + i;
                 PlainWeek(year, w, i < halfWeeks ? _training.TournamentPracticeMult : 1.0);
             }
-            return new TourneyResult(games, wins, champion, roundsLeft, Math.Max(1, weeks), placement);
+            return new TourneyResult(games, wins, champion, roundsLeft, Math.Max(1, weeks), placement, replays);
         }
 
         /// <summary>練習1週（倍率つき）＋調子・怪我・成長イベント（SeasonEngine と同じ並び）。</summary>

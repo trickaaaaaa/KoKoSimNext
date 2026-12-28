@@ -2014,6 +2014,17 @@ screens:
       - wait: 5
       - shot: 02-gallery
 
+  - id: pitch-chart-3256
+    name: "球種チャート：スローカーブ・スイーパー（カーブ/スライダーと両持ちで点と名前が重ならないか・480×310／230×150／154×104）"
+    size: {w: 2100, h: 1500}
+    steps:
+      - new_game: {seed: 1}
+      - show: PlayerList
+      - wait: 5
+      - call: PitchChartGallery.Show("PlayerList")
+      - wait: 5
+      - shot: 01-gallery
+
   # ── 選手分析の部品（打球の点・指標タイル。製品の画面には載せない・設計書24 P5-1・#1958）──
 
   - id: analytics-parts-1958

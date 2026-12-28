@@ -66,6 +66,11 @@ pitching:
   speed_spread_max_ratio: 0.92
   # 配球（Phase 簡略。設計書09で采配・慣れ §2.3b に接続）
   straight_share: 0.55
+  # スローカーブ（issue #3256）: 変化球の等分に入れず、たまに混ぜる球にする。全投球に占める割合の目安で、変化球のうち これ÷(1−直球の割合) を
+  # スローカーブにする（乱数は変化球の1回のまま）。0で等分。_only は変化球がスローカーブだけの投手（残りは直球）。
+  # 実測（最速132・能力50・1000試合）: 0.15 で失点は等分と同じ。スローカーブだけの投手は 35% 前後がいちばん失点が少ない（15%だと直球ばかりで約5.2点）。
+  slow_curve_share: 0.15
+  slow_curve_only_share: 0.35
   catcher_lead_stuff_per_point: 0.004   # 捕手リード→球威（設計書01 §2①）。(Lead−50)×これ。50=恒等
   lead_straight_share_max_shift: 0.10   # 捕手リード→配球のストレート比率シフト上限（符号あり・catcher_lead_stuff_per_pointと同じ対称設計）。(Lead−50)×投手の軸差(FB球威 vs 変化球キレ平均)で最大この幅。Lead50/軸互角は恒等
   lead_pitch_weight_max_exponent: 1.0   # 捕手リード→変化球の選び分け強さ上限。weight=Rank^exponent（exponent=leadFactor×これ、符号あり）。Lead50/変化球1本以下は一様抽選のまま
@@ -136,6 +141,15 @@ pitching:
       tilt_deg: 56.0
       rpm_scale: 0.73
       speed_ratio: 0.90
+    # issue #3256: 最速132・能力50・キレ50の測定（PitchSimulator）。
+    - type: slow_curve   # カーブより遅く大きく落ちる（89km/h・縦−31/横−19cm）。混ぜると強く、続けると弱い（batting.pitch_familiarity_by_type）
+      tilt_deg: -150.0
+      rpm_scale: 0.64
+      speed_ratio: 0.70
+    - type: sweeper      # スライダーより大きく横へ（112km/h・縦+4/横−44cm）
+      tilt_deg: -88.0
+      rpm_scale: 0.95
+      speed_ratio: 0.88
   # 投手ギア「飛ばす/流す」（設計書02 §1.1f）🟡
   gear_push_velocity_bonus_kmh: 2.0
   gear_push_stamina_factor: 1.6
@@ -298,6 +312,14 @@ batting:
   pitch_familiarity_rank_discount_per_point: 0.01
   pitch_familiarity_whiff_per_level: 0.05
   pitch_familiarity_quality_per_level: 0.01
+  # 球種ごとの慣れの強さ（issue #3256）。載せた球種だけ、上の見慣れ度の効き（空振り・打球の質）に倍率を掛け、
+  # ignore_break_discount なら対戦回数の慣れの「変化量が大きいほど慣れられにくい割引」（familiarity_break_discount_per_m）を外す。
+  # スローカーブ＝「混ぜると強く、続けると弱い」。たまに混ぜれば見慣れ度が基準（0.7）より低く投手有利、続ければ打者有利に大きく振れる。
+  pitch_familiarity_by_type:
+    - type: slow_curve
+      whiff_scale: 12.0
+      quality_scale: 12.0
+      ignore_break_discount: true
   # 対左投手経験（設計書02 §2.3「左のプレミア」・issue #1072）: §2.3bの試合内の慣れ（上）とは別レイヤーの
   # 恒久寄りの個人差。加重打席数（公式戦1.0／練習試合0.5）で蓄積し、同じ「ロジットへの加減算」の形で
   # 空振り・追いかけ率へ乗せる。右投手には常に0＝1ビットも変わらない（呼び出し側のゲート）。
@@ -2919,6 +2941,9 @@ roster:
   pitcher_third_pitch_prob: 0.30
   fielder_breaking_prob: 0.35
   pitch_offset_sd: 8.0
+  # 新入生の変化球の抽選の重み（issue #3256）。ほかの変化球は1。スローカーブとスイーパーはほかの半分から始める。
+  prospect_slow_curve_weight: 0.5
+  prospect_sweeper_weight: 0.5
   # 守備位置適性の初期分布（設計書01 §1.1, 創発モデル）: 本職は事前に決めず結果として定まる
   aptitude_base_mean: 50.0         # 守備地力の全体水準（高い個体は全ポジ器用になりうる）
   aptitude_base_sd: 14.0

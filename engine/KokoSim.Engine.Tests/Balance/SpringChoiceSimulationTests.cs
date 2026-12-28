@@ -42,7 +42,8 @@ public class SpringChoiceSimulationTests
         var enter = Runs.Value.Single(r => r.Arm == SpringChoiceSimulation.Arm.Enter).Years[0];
         var decline = Runs.Value.Single(r => r.Arm == SpringChoiceSimulation.Arm.Decline).Years[0];
         Assert.Equal(0, decline.SpringMatchGrowth);
-        Assert.Equal(enter.SpringGames, enter.SpringMatchGrowth);
+        // 引き分けの再試合は1つの対戦（SpringGames は1）で試合が2つ＝成長も試合ごとに回る（issue #3256）。
+        Assert.Equal(enter.SpringGames + enter.SpringReplays, enter.SpringMatchGrowth);
         Assert.True(enter.SpringMatchGrowth >= 1);
     }
 

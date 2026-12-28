@@ -633,6 +633,20 @@ public sealed record RosterCoefficients
     public double FielderBreakingProb { get; init; } = 0.35;
     /// <summary>球種ランクのオフセットσ（PitchRankレベル基準の個体差）。</summary>
     public double PitchOffsetSd { get; init; } = 8.0;
+    /// <summary>
+    /// 新入生の変化球の出やすさ（issue #3256）: スローカーブとスイーパーの抽選の重み。ほかの変化球は1。0.5＝ほかの半分から始める。
+    /// </summary>
+    public double ProspectSlowCurveWeight { get; init; } = 0.5;
+    /// <summary>スイーパーの抽選の重み（<see cref="ProspectSlowCurveWeight"/> と同じ）。</summary>
+    public double ProspectSweeperWeight { get; init; } = 0.5;
+
+    /// <summary>新入生の変化球の抽選の重み（スローカーブ・スイーパー以外は1）。</summary>
+    public double ProspectPitchWeight(PitchType t) => t switch
+    {
+        PitchType.SlowCurve => ProspectSlowCurveWeight,
+        PitchType.Sweeper => ProspectSweeperWeight,
+        _ => 1.0,
+    };
 
     // --- 守備位置適性の初期分布（設計書01 §1.1 / 03 §3.1）。本職は事前に決めず創発させる ---
     // 各選手の「守備地力(base)」＋系統(投/捕/内/外)ごとの独立な向き不向き＋ポジ個体差。
@@ -1288,6 +1302,7 @@ public static class ProspectGenerator
     {
         PitchType.TwoSeam, PitchType.Cutter, PitchType.Slider, PitchType.Curve,
         PitchType.Fork, PitchType.Changeup, PitchType.Shuuto, PitchType.Sinker,
+        PitchType.SlowCurve, PitchType.Sweeper,
     };
 
     /// <summary>
@@ -1309,17 +1324,32 @@ public static class ProspectGenerator
         if (rng.NextDouble() < secondProb) count++;
         if (rng.NextDouble() < c.PitcherThirdPitchProb * wRole) count++;
 
-        // 重複しない球種を選ぶ（順序依存を避けるため先頭から確率抽選でなくインデックス抽選）。
+        // 重複しない球種を選ぶ。重み付きの抽選（スローカーブ・スイーパーはほかの半分・issue #3256）で、1本につき乱数は1回。
         var pool = new List<PitchType>(BreakingTypes);
         for (var i = 0; i < count && pool.Count > 0; i++)
         {
-            var idx = rng.NextInt(0, pool.Count);
+            var idx = WeightedIndex(pool, c, rng.NextDouble());
             var type = pool[idx];
             pool.RemoveAt(idx);
             var powerOff = (int)MathUtil.Clamp(Math.Round(rng.NextGaussian(0, c.PitchOffsetSd)), -20, 20);
             var sharpOff = (int)MathUtil.Clamp(Math.Round(rng.NextGaussian(0, c.PitchOffsetSd)), -20, 20);
             p.LearnedPitches.Add(new LearnedPitch(type, powerOff, sharpOff));
         }
+    }
+
+    /// <summary>重み（<see cref="RosterCoefficients.ProspectPitchWeight"/>）で pool の1つを選ぶ。<paramref name="u"/> は [0,1) の一様乱数。</summary>
+    internal static int WeightedIndex(IReadOnlyList<PitchType> pool, RosterCoefficients c, double u)
+    {
+        var total = 0.0;
+        foreach (var t in pool) total += Math.Max(0.0, c.ProspectPitchWeight(t));
+        var r = u * total;
+        for (var i = 0; i < pool.Count; i++)
+        {
+            var w = Math.Max(0.0, c.ProspectPitchWeight(pool[i]));
+            if (r < w) return i;
+            r -= w;
+        }
+        return pool.Count - 1;
     }
 
     /// <summary>総合力 center を kinds へ凸凹配分（重み=exp(N(0,σ))を平均1正規化 → mean(level)≈center）。</summary>
