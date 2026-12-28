@@ -527,6 +527,14 @@ namespace KokoSim.Unity.Shell
         public void SetSenbatsuCenturyIds(IEnumerable<int> ids)
             => SenbatsuCenturyIds = ids != null ? new List<int>(ids) : new List<int>();
 
+        /// <summary>直近のセンバツの出場校が、秋の大会で何番目だったか（大会展望の「九州大会優勝」・issue #3428）。選考で書き、次の年の選考まで持つ。
+        /// 元になる自地区の順位は選考発表で消える（<see cref="ClearRegionalPlacement"/>）ので、ここに控えてセーブに載せる。</summary>
+        public List<SchoolPlacing> SenbatsuPlacings { get; private set; } = new List<SchoolPlacing>();
+
+        /// <summary>センバツの出場校の秋の順位を控える（issue #3428）。</summary>
+        public void SetSenbatsuPlacings(IEnumerable<SchoolPlacing> placings)
+            => SenbatsuPlacings = placings != null ? new List<SchoolPlacing>(placings) : new List<SchoolPlacing>();
+
         // ===== 発表済み・開幕週待ちのセンバツ（issue #1864） =====
         // 選考発表週（第42週）は発表の場面だけを出して通常モードに戻り、開幕日（既定3月19日）が入る
         // 暦週になったら大会モード（自校選出）／観るだけのセンバツ（選外・非候補）へ入る。その間の控え。
@@ -552,6 +560,10 @@ namespace KokoSim.Unity.Shell
         {
             PendingSenbatsuFieldIds = SchoolIdHandover.Remap(PendingSenbatsuFieldIds, NationService.ManagerSchoolId, oldSchoolId, targetSchoolId);
             SenbatsuCenturyIds = SchoolIdHandover.Remap(SenbatsuCenturyIds, NationService.ManagerSchoolId, oldSchoolId, targetSchoolId);
+            SenbatsuPlacings = SenbatsuPlacings.ConvertAll(p => p with
+            {
+                SchoolId = SchoolIdHandover.Map(p.SchoolId, NationService.ManagerSchoolId, oldSchoolId, targetSchoolId),
+            });
             PendingSenbatsuOpeningFieldIds = SchoolIdHandover.Remap(PendingSenbatsuOpeningFieldIds, NationService.ManagerSchoolId, oldSchoolId, targetSchoolId);
         }
 
@@ -2107,6 +2119,7 @@ namespace KokoSim.Unity.Shell
             s.PendingSenbatsuJinguRegion = PendingSenbatsuJinguRegion;
             s.PendingSenbatsuManagerIsCentury = PendingSenbatsuManagerIsCentury;
             s.SenbatsuCenturyIds = new List<int>(SenbatsuCenturyIds);
+            s.SenbatsuPlacings = new List<SchoolPlacing>(SenbatsuPlacings);
             s.PendingSenbatsuOpeningFieldIds = new List<int>(PendingSenbatsuOpeningFieldIds);
             s.PendingSenbatsuOpeningTitle = PendingSenbatsuOpeningTitle;
             s.PendingSenbatsuOpeningYearIndex = PendingSenbatsuOpeningYearIndex;
@@ -2268,6 +2281,7 @@ namespace KokoSim.Unity.Shell
             PendingSenbatsuManagerIsCentury = s.PendingSenbatsuManagerIsCentury;   // 旧セーブは既定false（一般選考扱い）
             SenbatsuCenturyIds = s.SenbatsuCenturyIds != null
                 ? new List<int>(s.SenbatsuCenturyIds) : new List<int>();   // 旧セーブは空＝印なし（issue #1937）
+            SetSenbatsuPlacings(s.SenbatsuPlacings);   // 旧セーブは空＝結果を出さない（issue #3428）
             // 開幕週待ちの控え（issue #1864）。旧セーブには無いので null→空（控えなし）で読む。
             PendingSenbatsuOpeningFieldIds = s.PendingSenbatsuOpeningFieldIds != null
                 ? new List<int>(s.PendingSenbatsuOpeningFieldIds) : new List<int>();
@@ -2403,6 +2417,7 @@ namespace KokoSim.Unity.Shell
             PendingSenbatsuJinguRegion = "";
             PendingSenbatsuManagerIsCentury = false;
             SenbatsuCenturyIds = new List<int>();
+            SenbatsuPlacings = new List<SchoolPlacing>();
             PendingSenbatsuOpeningFieldIds = new List<int>();
             PendingSenbatsuOpeningTitle = "";
             PendingSenbatsuOpeningYearIndex = 0;

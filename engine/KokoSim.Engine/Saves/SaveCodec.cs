@@ -141,6 +141,7 @@ public static class SaveCodec
             .Add("pendingSenbatsuFieldIds", IntsToJson(s.PendingSenbatsuFieldIds))
             .Add("pendingSenbatsuJinguRegion", s.PendingSenbatsuJinguRegion)
             .Add("senbatsuCenturyIds", IntsToJson(s.SenbatsuCenturyIds))
+            .Add("senbatsuPlacings", PlacingsToJson(s.SenbatsuPlacings))
             .Add("pendingSenbatsuManagerIsCentury", s.PendingSenbatsuManagerIsCentury)
             .Add("pendingSenbatsuOpeningFieldIds", IntsToJson(s.PendingSenbatsuOpeningFieldIds))
             .Add("pendingSenbatsuOpeningTitle", s.PendingSenbatsuOpeningTitle)
@@ -823,6 +824,9 @@ public static class SaveCodec
             // 21世紀枠で選ばれた校（issue #1937）は版を上げず追加。旧セーブに無ければ空＝印なしで読む。
             SenbatsuCenturyIds = root.Has("senbatsuCenturyIds")
                 ? IntsFromJson(root.Arr("senbatsuCenturyIds")) : new List<int>(),
+            // センバツ出場校の秋の順位（issue #3428）も版を上げず追加。旧セーブに無ければ空＝結果を出さない。
+            SenbatsuPlacings = root.Has("senbatsuPlacings")
+                ? PlacingsFromJson(root.Arr("senbatsuPlacings")) : new List<Nation.Tournaments.SchoolPlacing>(),
             // 自校が21世紀枠で選ばれたか（issue #2182）。キーの無い旧セーブは false（版は上げない）。
             PendingSenbatsuManagerIsCentury = root.Has("pendingSenbatsuManagerIsCentury") && root.Bool("pendingSenbatsuManagerIsCentury"),
             // 開幕週待ちの控え（issue #1864）は版を上げず追加。旧セーブに無ければ「控えなし」で読む。
@@ -1057,6 +1061,25 @@ public static class SaveCodec
     }
 
     // 校ID列（v16・センバツ選考発表待ちの32校）: [id, id, ...]。
+    // 1校＝[校ID, 何番目, 出場校数]
+    private static JsonArray PlacingsToJson(List<Nation.Tournaments.SchoolPlacing> values)
+    {
+        var arr = new JsonArray();
+        foreach (var v in values) arr.Add(IntsToJson(new List<int> { v.SchoolId, v.Place, v.Entrants }));
+        return arr;
+    }
+
+    private static List<Nation.Tournaments.SchoolPlacing> PlacingsFromJson(JsonArray arr)
+    {
+        var list = new List<Nation.Tournaments.SchoolPlacing>();
+        for (var i = 0; i < arr.Count; i++)
+        {
+            var v = IntsFromJson(arr.Arr(i));
+            if (v.Count >= 3) list.Add(new Nation.Tournaments.SchoolPlacing(v[0], v[1], v[2]));
+        }
+        return list;
+    }
+
     private static JsonArray IntsToJson(List<int> values)
     {
         var arr = new JsonArray();

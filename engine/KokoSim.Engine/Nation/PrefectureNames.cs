@@ -87,4 +87,20 @@ public static class PrefectureNames
     /// <summary>Id → 秋季地区大会の所属地区（ローマ字）。範囲外は空文字。</summary>
     public static string RegionOf(int id)
         => id >= 0 && id < RegionRomaji.Count ? RegionRomaji[id] : "";
+
+    /// <summary>地区名（ローマ字）→大会名に使う表示名（「九州」「北信越」。都大会は「東京都」）。知らない地区はそのまま返す。</summary>
+    public static string RegionDisplayName(string regionRomaji) => regionRomaji switch
+    {
+        "hokkaido" => "北海道",
+        "tohoku" => "東北",
+        "kanto" => "関東",
+        "tokyo" => "東京都",
+        "hokushinetsu" => "北信越",
+        "tokai" => "東海",
+        "kinki" => "近畿",
+        "chugoku" => "中国",
+        "shikoku" => "四国",
+        "kyushu" => "九州",
+        _ => regionRomaji,
+    };
 }

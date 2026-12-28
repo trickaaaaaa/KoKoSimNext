@@ -30,7 +30,7 @@ namespace KokoSim.EditorTests
             var v = new TournamentPreviewState().Build();
 
             Assert.IsNotNull(v);
-            var expected = "秋季" + RegionalEntry.RegionDisplayName(region) + "大会";
+            var expected = "秋季" + PrefectureNames.RegionDisplayName(region) + "大会";
             StringAssert.Contains(expected, v.Meta);
             StringAssert.Contains(expected, v.Lead);
             // 書き出すパンフレットも同じ文（リードは view.Lead をそのまま載せる）。

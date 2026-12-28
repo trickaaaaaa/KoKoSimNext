@@ -115,17 +115,19 @@ namespace KokoSim.Unity.Tournament
             // 全校が抽選の大会（甲子園など）は欄ごと出さない（issue #2549）。
             var hasSeedCol = rows.Exists(r => !string.IsNullOrEmpty(r.SeedLabel));
             var seedHead = rows.Exists(r => r.SeedLabel != null && r.SeedLabel.Contains("シード")) || !hasSeedCol ? "シード" : "評価";
+            sb.Append(MarkSymbols);
             sb.Append("<section id=\"contenders\">\n<h2>").Append(Esc(heading)).Append("</h2>\n<table class=\"grid\">\n<thead><tr>")
               .Append("<th>印</th><th class=\"l\">校名</th><th>総合</th>").Append(hasSeedCol ? "<th class=\"l\">" + seedHead + "</th>" : "")
-              .Append("<th class=\"n\">打力</th><th class=\"n\">投手</th><th class=\"n\">守備</th><th class=\"l\">寸評</th></tr></thead>\n<tbody>\n");
+              .Append("<th>戦力</th><th class=\"l\">寸評</th></tr></thead>\n<tbody>\n");
             foreach (var c in rows)
             {
-                sb.Append("<tr><td class=\"mk mk-").Append(Esc(c.MarkClass)).Append("\">").Append(Esc(c.MarkSym))
+                sb.Append("<tr><td class=\"mk mk-").Append(Esc(c.MarkClass)).Append("\"><svg class=\"mi\" role=\"img\" aria-label=\"").Append(Esc(c.MarkSym))
+                  .Append("\"><use href=\"#mk-").Append(Esc(c.MarkClass)).Append("\"/></svg>")
                   .Append("<small>").Append(Esc(c.MarkLabel)).Append("</small></td>")
                   .Append("<td class=\"l sn\">").Append(Esc(TournamentPreviewState.SchoolWithPrefecture(c.Name, c.PrefectureName))).Append("</td>")
                   .Append("<td>").Append(Rank(c.TierLetter)).Append("</td>")
                   .Append(hasSeedCol ? "<td class=\"l sub\">" + Esc(c.SeedLabel) + "</td>" : "")
-                  .Append(Num(c.Batting)).Append(Num(c.Pitching)).Append(Num(c.Defense))
+                  .Append("<td class=\"rc\">").Append(Radar(c.Radar, c.TierLetter)).Append("</td>")
                   .Append("<td class=\"l blurb\">").Append(Esc(c.Blurb)).Append("</td></tr>\n");
             }
             sb.Append("</tbody>\n</table>\n</section>\n");
@@ -160,10 +162,9 @@ namespace KokoSim.Unity.Tournament
                 if (s.Region.Length > 0) sb.Append("<span class=\"rg\">").Append(Esc(s.Region)).Append("</span>");
                 sb.Append("<h3>").Append(Esc(r.SchoolName)).Append("</h3>")
                   .Append(r.IsCentury ? CenturyMark : "").Append(Rank(r.TierLetter))
-                  .Append("<span class=\"tag\">").Append(Esc(r.Tag)).Append(" ／ ").Append(Esc(r.StatsCaption)).Append("</span>")
-                  .Append("<span class=\"axes\">打力<b>").Append(r.Batting).Append("</b>投手<b>").Append(r.Pitching)
-                  .Append("</b>守備<b>").Append(r.Defense).Append("</b></span></div>\n")
-                  .Append("<p class=\"blurb\">").Append(Esc(r.Sub)).Append("</p>\n")
+                  .Append("<span class=\"tag\">").Append(Esc(r.TagLine)).Append("</span></div>\n")
+                  .Append("<div class=\"sb\"><p class=\"blurb\">").Append(Esc(r.Sub)).Append("</p>")
+                  .Append(Radar(r.Radar, r.TierLetter)).Append("</div>\n")
                   .Append("<table class=\"grid roster\">\n<thead><tr><th class=\"n\">背番号</th><th class=\"l\">選手</th>")
                   .Append("<th class=\"l\">学年</th><th class=\"l\">投打</th><th class=\"n\">打率</th><th class=\"n\">本</th>")
                   .Append("<th class=\"n\">点</th><th class=\"n\">防</th><th class=\"n\">回</th><th class=\"n\">奪</th></tr></thead>\n<tbody>\n");
@@ -306,7 +307,42 @@ namespace KokoSim.Unity.Tournament
         private static string Rank(string letter)
             => "<span class=\"rk\"><i style=\"background:" + RankPalette.Hex(letter) + "\"></i>" + Esc(letter) + "</span>";
 
-        private static string Num(int v) => "<td class=\"n num\">" + v.ToString(CultureInfo.InvariantCulture) + "</td>";
+        /// <summary>
+        /// 戦力の6角形（画面の <see cref="KokoSim.Unity.Components.RadarChart"/> と同じ形: 真上から時計回り・目盛り5段・ランクの色）。
+        /// 数字は出さず、軸の名前だけ。軸が無ければ空。
+        /// </summary>
+        private static string Radar(List<KokoSim.Unity.Players.RadarAxis> axes, string grade)
+        {
+            if (axes == null || axes.Count < 3) return "";
+            const double Cx = 110, Cy = 84, R = 62;
+            var n = axes.Count;
+            string Point(int i, double radius)
+            {
+                var a = -Math.PI / 2 + Math.PI * 2 * i / n;
+                return F(Cx + Math.Cos(a) * radius) + "," + F(Cy + Math.Sin(a) * radius);
+            }
+            string Polygon(Func<int, double> radius)
+            {
+                var pts = new string[n];
+                for (var i = 0; i < n; i++) pts[i] = Point(i, radius(i));
+                return string.Join(" ", pts);
+            }
+            var color = RankPalette.Hex(grade);
+            var sb = new StringBuilder("<svg class=\"radar\" viewBox=\"0 0 220 168\" role=\"img\">");
+            for (var ring = 1; ring <= 5; ring++)
+                sb.Append("<polygon class=\"").Append(ring == 5 ? "ro" : "ri").Append("\" points=\"").Append(Polygon(_ => R * ring / 5)).Append("\"/>");
+            sb.Append("<polygon class=\"rv\" style=\"fill:").Append(color).Append(";stroke:").Append(color).Append("\" points=\"")
+              .Append(Polygon(i => R * Math.Max(0.04, axes[i].Value01))).Append("\"/>");
+            for (var i = 0; i < n; i++)
+            {
+                var a = -Math.PI / 2 + Math.PI * 2 * i / n;
+                var dx = Math.Cos(a);
+                var anchor = dx > 0.1 ? "start" : dx < -0.1 ? "end" : "middle";
+                sb.Append("<text x=\"").Append(F(Cx + dx * (R + 8))).Append("\" y=\"").Append(F(Cy + Math.Sin(a) * (R + (anchor == "middle" ? 13 : 8))))
+                  .Append("\" text-anchor=\"").Append(anchor).Append("\">").Append(Esc(axes[i].Label)).Append("</text>");
+            }
+            return sb.Append("</svg>").ToString();
+        }
 
         private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
@@ -350,6 +386,16 @@ namespace KokoSim.Unity.Tournament
             return sb.ToString();
         }
 
+        // 優勝争いの印（画面の UiComponents.ContenderMark と同じ絵・元は Assets/UI/Images/marks/src~）。1ファイルで完結させるので記号として埋め込む
+        private const string MarkSymbols = "<svg width='0' height='0' style='position:absolute' aria-hidden='true'><defs>" +
+            "<linearGradient id='mk-g-fav' x1='0' y1='0' x2='0' y2='1'><stop offset='.04' stop-color='#fff6cf'/><stop offset='.45' stop-color='#ffc928'/><stop offset='1' stop-color='#e08a00'/></linearGradient>" +
+            "<symbol id='mk-fav' viewBox='0 0 128 128'><g><circle cx='64' cy='61' r='54' fill='url(#mk-g-fav)' stroke='#8a4f00' stroke-width='5'/><path d='M20 50 A46 46 0 0 1 108 50 Q64 66 20 50Z' fill='#fff' opacity='.28'/></g><g fill='#fff' stroke='#8a4f00' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'><g transform='translate(9 9) scale(.86)'><path d='M30 84 L24 42 L45 57 L64 28 L83 57 L104 42 L98 84 Z'/><path d='M31 90 H97 V98 Q97 100 95 100 H33 Q31 100 31 98Z'/><circle cx='64' cy='27' r='6'/><circle cx='23' cy='41' r='5'/><circle cx='105' cy='41' r='5'/></g></g></symbol>" +
+            "<linearGradient id='mk-g-cont' x1='0' y1='0' x2='0' y2='1'><stop offset='.04' stop-color='#e6f4ff'/><stop offset='.45' stop-color='#58aef0'/><stop offset='1' stop-color='#1c6fc4'/></linearGradient>" +
+            "<symbol id='mk-cont' viewBox='0 0 128 128'><g><circle cx='64' cy='61' r='54' fill='url(#mk-g-cont)' stroke='#0d3f7d' stroke-width='5'/><path d='M20 50 A46 46 0 0 1 108 50 Q64 66 20 50Z' fill='#fff' opacity='.28'/></g><g fill='#fff' stroke='#0d3f7d' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'><g transform='rotate(-42 64 62)'><path d='M60 102 Q64 106 68 102 L67.4 74 Q73 52 73 34 Q73 17 64 17 Q55 17 55 34 Q55 52 60.6 74 Z'/></g><g transform='rotate(42 64 62)'><path d='M60 102 Q64 106 68 102 L67.4 74 Q73 52 73 34 Q73 17 64 17 Q55 17 55 34 Q55 52 60.6 74 Z'/></g></g></symbol>" +
+            "<linearGradient id='mk-g-dark' x1='0' y1='0' x2='0' y2='1'><stop offset='.04' stop-color='#e9e2f5'/><stop offset='.45' stop-color='#8a63c9'/><stop offset='1' stop-color='#4a2a86'/></linearGradient>" +
+            "<symbol id='mk-dark' viewBox='0 0 128 128'><g><circle cx='64' cy='61' r='54' fill='url(#mk-g-dark)' stroke='#26124e' stroke-width='5'/><path d='M20 50 A46 46 0 0 1 108 50 Q64 66 20 50Z' fill='#fff' opacity='.28'/></g><g fill='#fff' stroke='#26124e' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'><path d='M42 103 H92 C97 78 95 50 79 34 C74 29 68 26 62 25 L57 13 L50 27 C44 31 41 37 39 44 L22 66 C19 71 20 77 25 79 L31 81 C36 82 39 79 42 74 L56 68 C58 77 52 83 47 88 C43 92 42 97 42 103 Z'/><circle cx='54' cy='46' r='3.6' fill='#26124e' stroke='none'/><path d='M71 38 C82 50 85 68 83 90' fill='none'/></g></symbol>" +
+            "</defs></svg>\n";
+
         private const string Css = @"
 :root{--base:#F7F5EF;--card:#FFFFFF;--inset:#EFEBDD;--ink:#131512;--tx2:#5B5A50;--tx3:#8A887B;--div:#E4E0D2;--sky:#3E8ED0}
 *{box-sizing:border-box}
@@ -385,7 +431,8 @@ table.grid{border-collapse:collapse;width:100%;background:var(--card)}
 .blurb{color:var(--tx2);font-size:13px}
 .stat{white-space:nowrap}
 .mk{font-size:18px;white-space:nowrap}
-.mk small{font-size:11px;color:var(--tx2);margin-left:4px}
+.mk .mi{width:34px;height:34px;vertical-align:middle}
+.mk small{font-size:14px;font-weight:700;margin-left:6px}
 .cm{flex:none;display:inline-block;font-family:sans-serif;font-weight:400;font-size:12px;line-height:1.4;color:var(--ink);border:1px solid var(--ink);padding:0 6px;white-space:nowrap}
 .rk{display:inline-flex;align-items:center;gap:3px;font-weight:700;font-size:12px}
 .rk i{display:inline-block;width:10px;height:10px}
@@ -410,8 +457,14 @@ table.grid{border-collapse:collapse;width:100%;background:var(--card)}
 .sh .rg{color:var(--tx2);font-size:12px}
 .sh h3{font-family:serif;font-weight:700;font-size:18px;margin:0}
 .sh .tag{color:var(--tx2);font-size:12px}
-.sh .axes{margin-left:auto;font-size:12px;color:var(--tx2)}
-.sh .axes b{font-variant-numeric:tabular-nums;color:var(--ink);font-size:14px;margin:0 10px 0 4px}
+.sb{display:flex;gap:16px;align-items:flex-start}
+.sb .blurb{flex:1;min-width:0}
+.radar{flex:none;width:220px;height:168px;display:block}
+.radar .ri{fill:none;stroke:#D9D4C8}
+.radar .ro{fill:none;stroke:var(--tx3);stroke-width:1.4}
+.radar .rv{fill-opacity:.32;stroke-width:2.2}
+.radar text{font-size:12px;fill:var(--tx2);dominant-baseline:central}
+.grid td.rc{padding:4px 8px}
 .school .blurb{margin:4px 0 6px}
 .totop{display:inline-block;margin-top:4px;font-size:12px;color:var(--tx2)}
 .blk{margin:0 0 18px;padding:10px 12px;background:var(--card)}

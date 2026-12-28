@@ -63,15 +63,16 @@ internal static class PreviewWriter
     // ===== 学校の寸評 =====
 
     /// <summary>
-    /// 出場校全体の寸評（書き出し＋特徴＋材料 か 締め）。番号は、◎○▲ は <see cref="Slots"/>、無印は「書き出し×特徴」の組ごとに
+    /// 出場校全体の寸評（書き出し＋特徴＋材料 か 締め）。番号は、◎○▲ は <see cref="Slots"/>、無印は書き出しの段ごとに
     /// 戦力順で振る＝1校だけ欲しいとき（<see cref="TournamentPreviewBuilder.BuildRosterFor"/>）も全体を数えれば同じ文になる。
+    /// 番号は特徴によらない＝開いた学校だけ特徴を実際の値で決めても、ほかの学校の番号とぶつからない（#3428）。
     /// 3部品の材料は格付け・順位・3軸・校風だけ（全出場校ぶん軽く出せる）。チームを組んだ学校だけ
     /// <paramref name="noteFor"/> が材料の一文（<see cref="SchoolNote"/>）を返す。材料がある学校は締めを省く（事実を優先・#3427）。
     /// </summary>
     public static Dictionary<int, string> SchoolBlurbs(
         IReadOnlyList<School> ranked, IReadOnlyDictionary<int, TeamRating> ratings,
         IReadOnlyDictionary<int, ContenderMark> marks, PreviewStage stage, int yearIndex, PreviewPhrases phrases,
-        System.Func<School, string?>? noteFor = null)
+        System.Func<School, string?>? noteFor = null, IReadOnlyDictionary<int, string>? profiles = null)
     {
         var result = new Dictionary<int, string>(ranked.Count);
         var counters = new Dictionary<string, int>();
@@ -86,14 +87,14 @@ internal static class PreviewWriter
             var openKey = marked && stage.IsLeague() ? "school.open.league." + band
                 : band is "lower" or "bottom" && Area(stage) != "県内" ? "school.open.wide." + band
                 : "school.open." + band;
-            var profile = Profile(r);
+            // チームを組んだ学校は、材料の一文を選んだときと同じ形（実際に出る選手の値から）
+            var profile = profiles is not null && profiles.TryGetValue(s.Id, out var chosen) ? chosen : Profile(r);
             // 「凹凸が無い」は強い学校なら穴が無い、弱い学校ならどれもまだ武器でない＝意味が逆なので強弱で分ける
             var bodyKey = "school.body." + profile + (profile == "balanced" ? strength : "");
             var closeKey = "school.close." + (SaysTheSame(profile, s.Style) ? "standard" : StyleKey(s.Style)) + strength;
 
-            var k = marked ? slots[s.Id] : Next(counters, openKey + "|" + bodyKey);
-            // 無印は、特徴が違えば書き出しの始点もずらす（特徴ごとに 0 から振るので、そのままだと同じ書き出しに偏る）
-            var parts = ComposeParts(phrases, k, stage, yearIndex, openKey, bodyKey, closeKey, groupA: marked ? "" : "|" + bodyKey);
+            var k = marked ? slots[s.Id] : Next(counters, openKey);
+            var parts = ComposeParts(phrases, k, stage, yearIndex, openKey, bodyKey, closeKey);
             var note = noteFor?.Invoke(s) ?? "";
             var text = parts[0] + parts[1] + (note.Length > 0 ? note : parts[2]);
             result[s.Id] = Fill(text, ("{field}", ranked.Count.ToString()), ("{seed}", (i + 1).ToString()),
@@ -118,18 +119,68 @@ internal static class PreviewWriter
         return p < 0.25 ? "upper" : p < 0.55 ? "middle" : p < 0.80 ? "lower" : "bottom";
     }
 
+    // 3軸の差がこの点数以内なら「そろっている」。6角形でほぼ同じ高さに見える幅
+    private const int EvenGap = 6;
+    // 一番高い軸との差がこの点数以内なら、その軸も「看板」と書いてよい
+    private const int SpikeTolerance = 4;
+    // 3軸ともこの点数以上（ランクA）なら、だいぶ上位の学校。「課題」は書かず、「大きな穴が見当たらない」（balanced）を選べる
+    // （オーナー決定 2026-12-28）
+    private const int NoWeakness = 80;
+
     /// <summary>
-    /// 3軸の形。差が4以内なら balanced、最上位の抜け方が最下位の落ち方以上なら spike（突出）、
-    /// そうでなければ hole（弱点）。その学校の中での比較だけで決める。
+    /// 3軸の形。差が <see cref="EvenGap"/> 以内なら balanced。それ以外は「看板」（spike）か「課題」（hole）のうち、
+    /// <b>同じくらいの強さの学校と比べて一番目立つもの</b>を選ぶ。ただし 6角形と食い違う言い方はしない＝看板は一番高い軸
+    /// （<see cref="SpikeTolerance"/> 点差まで）、課題は一番低い軸だけ（issue #3428。課題の文は「守備に課題を残す分、攻撃で」のように
+    /// ほかの軸と比べるので、少しでも低い軸がほかにあれば書かない。3軸とも <see cref="NoWeakness"/> 点以上の学校にも書かない）。
+    /// 比べる相手が要るのは、強い学校ほど打撃が投手より低く出るため（総合80台の平均で16点差）。値の高低だけで決めると、
+    /// 上位の学校がほぼ全部「課題は打線」になる。
     /// </summary>
-    internal static string Profile(TeamRating r)
+    /// <param name="used">並ぶ4校を順に組むときの入れ物。前の学校が書いた形を避け、選んだ形を書き足す
+    /// （4校そろって「投手陣が強み」にしない）。書ける形が残っていなければ、使った回数の少ないものを重ねる。</param>
+    internal static string Profile(TeamRating r, ISet<string>? used = null)
     {
-        var axes = new[] { ("bat", r.Batting), ("pitch", r.Pitching), ("def", r.Defense) }
-            .OrderByDescending(a => a.Item2).ToArray();
-        var (top, mid, low) = (axes[0], axes[1], axes[2]);
-        if (top.Item2 - low.Item2 <= 4) return "balanced";
-        return top.Item2 - mid.Item2 >= mid.Item2 - low.Item2 ? "spike." + top.Item1 : "hole." + low.Item1;
+        var (batting, pitching, defense) = Standout(r);
+        var axes = new[] { ("bat", r.Batting, batting), ("pitch", r.Pitching, pitching), ("def", r.Defense, defense) };
+        var high = axes.Max(a => a.Item2);
+        var low = axes.Min(a => a.Item2);
+        var choices = new List<(string Profile, double Score)>();
+        if (high - low <= EvenGap || low >= NoWeakness) choices.Add(("balanced", 0));
+        foreach (var (name, value, standout) in axes)
+        {
+            if (high - low <= EvenGap) break;
+            // 看板は、一番低い軸からも離れていること（差が小さいときに、低いほうの軸を看板と書かない）
+            if (value >= high - SpikeTolerance && value - low > EvenGap / 2) choices.Add(("spike." + name, standout));
+            if (value == low && low < NoWeakness) choices.Add(("hole." + name, -standout));
+        }
+        // 前の学校が書いた回数の少ない形から選ぶ（2回目は「形#2」を入れておく）
+        int Times(string p) => used is null || !used.Contains(p) ? 0 : used.Contains(p + "#2") ? 2 : 1;
+        var best = choices.OrderBy(c => Times(c.Profile)).ThenByDescending(c => c.Score).First().Profile;
+        if (used is not null && !used.Add(best)) used.Add(best + "#2");
+        return best;
     }
+
+    /// <summary>投手力で採る学校か（注目選手をエースにするか）。同じくらいの強さの学校と比べて、打撃より投手が目立つ学校。</summary>
+    internal static bool PitcherLed(TeamRating r)
+    {
+        var (batting, pitching, _) = Standout(r);
+        return pitching > batting;
+    }
+
+    /// <summary>
+    /// 3軸が、同じくらいの強さの学校のふつうの形からどれだけ外れているか。ふつうの形は全国1,334校×2年の実測（2026-12-28）:
+    /// 3軸の平均が20・50・90の学校で、打撃は平均より −1・−2・−9、投手は +6・+3・+6.5（守備は残り）。
+    /// 見積もりの3軸（<see cref="TeamRating.Measured"/> でない）は偏りが無いので、平均との差だけを見る。
+    /// </summary>
+    private static (double Batting, double Pitching, double Defense) Standout(TeamRating r)
+    {
+        var mean = (r.Batting + r.Pitching + r.Defense) / 3.0;
+        var batting = !r.Measured ? 0 : mean < 50 ? Between(mean, 20, -1, 50, -2) : Between(mean, 50, -2, 90, -9);
+        var pitching = !r.Measured ? 0 : mean < 45 ? Between(mean, 20, 6, 45, 2.5) : Between(mean, 45, 2.5, 90, 6.5);
+        return (r.Batting - mean - batting, r.Pitching - mean - pitching, r.Defense - mean + batting + pitching);
+    }
+
+    private static double Between(double x, double x0, double y0, double x1, double y1)
+        => x <= x0 ? y0 : x >= x1 ? y1 : y0 + (y1 - y0) * (x - x0) / (x1 - x0);
 
     /// <summary>
     /// 特徴（3軸の形）と校風の締めが同じこと・逆のことを言う組か（「守備の堅さが土台」×「守って試合を作る」、
@@ -192,9 +243,9 @@ internal static class PreviewWriter
     public static string SchoolNote(
         School school, TeamRating rating, Match.Game.Team team, Pick pick, StatBook? book,
         PreviewStage stage, int number, int yearIndex, PreviewPhrases phrases, string? periodName = null,
-        ISet<string>? used = null)
+        ISet<string>? used = null, string? profile = null)
     {
-        var profile = Profile(rating);
+        profile ??= Profile(rating);
         var members = Members(team);
         var starters = team.BattingOrder;
         var cands = new List<(string Key, (string, string)[] Fill)>();
@@ -667,14 +718,14 @@ internal static class PreviewWriter
 
     private static int Gcd(int x, int y) => y == 0 ? x : Gcd(y, x % y);
 
-    private static string[] ComposeParts(PreviewPhrases phrases, int k, PreviewStage stage, int yearIndex, string keyA, string keyB, string keyC, string groupA = "")
+    private static string[] ComposeParts(PreviewPhrases phrases, int k, PreviewStage stage, int yearIndex, string keyA, string keyB, string keyC)
     {
         var (a, b, c) = (phrases.Pool(keyA), phrases.Pool(keyB), phrases.Pool(keyC));
         var (ia, ib, ic) = Spread(k, a.Count, b.Count, c.Count);
         // 始点は置き場の名前と年度だけで決める（組では決めない）＝同じ置き場を使う別の組の選手とも重ならない
         return new[]
         {
-            Pick1(a, ia, Salt(keyA + groupA, yearIndex, stage)), Pick1(b, ib, Salt(keyB, yearIndex, stage)), Pick1(c, ic, Salt(keyC, yearIndex, stage)),
+            Pick1(a, ia, Salt(keyA, yearIndex, stage)), Pick1(b, ib, Salt(keyB, yearIndex, stage)), Pick1(c, ic, Salt(keyC, yearIndex, stage)),
         };
     }
 
@@ -687,7 +738,11 @@ internal static class PreviewWriter
         h *= 1099511628211UL;
         h ^= (ulong)(uint)(int)stage;   // 同じ年でも大会が違えば別の言い回し（夏の県大会と甲子園で同じ文が続かない・#3427）
         h *= 1099511628211UL;
-        return h % 1_000_000_007UL;
+        // 仕上げにビットを混ぜる（splitmix64）。掛け算だけだと、隣り合う年の始点が置き場の約8割で同じになり、
+        // 年が変わっても同じ文から始まっていた（#3428 で発見）
+        h = (h ^ (h >> 30)) * 0xBF58476D1CE4E5B9UL;
+        h = (h ^ (h >> 27)) * 0x94D049BB133111EBUL;
+        return (h ^ (h >> 31)) % 1_000_000_007UL;
     }
 
     private static string Fill(string text, params (string Key, string Value)[] pairs)

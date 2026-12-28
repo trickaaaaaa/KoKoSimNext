@@ -14,6 +14,9 @@ namespace KokoSim.Unity.Tournament
     /// </summary>
     public static class TournamentPamphletHtmlCheck
     {
+        private static List<KokoSim.Unity.Players.RadarAxis> Axes(double b, double p, double d, double m, double depth, double mental)
+            => KokoSim.Unity.Shell.TeamRadarAxes.WithoutNumbers(new KokoSim.Engine.Nation.TeamStrength(b, p, d, m, depth, mental, 70));
+
         public static string Run(bool writeFiles = true)
         {
             var log = new StringBuilder();
@@ -33,7 +36,7 @@ namespace KokoSim.Unity.Tournament
             view.Contenders.Add(new TournamentPreviewState.ContenderRow
             {
                 MarkSym = "◎", MarkClass = "fav", MarkLabel = "優勝候補", Name = "A&B高", TierLetter = "S",
-                SeedLabel = "第1シード", Blurb = "\"強打\"", Batting = 85, Pitching = 90, Defense = 80,
+                SeedLabel = "第1シード", Blurb = "\"強打\"", Radar = Axes(85, 90, 80, 70, 60, 50),
             });
             view.Notables.Add(new TournamentPreviewState.NotableRow
             {
@@ -43,7 +46,7 @@ namespace KokoSim.Unity.Tournament
             TournamentPreviewState.RosterBlock Block(int id, string name, string tier) => new TournamentPreviewState.RosterBlock
             {
                 SchoolId = id, SchoolName = name, TierLetter = tier, Tag = "総合 " + tier + " ／ ノーシード", Sub = "寸評",
-                StatsCaption = "今大会 1試合", Batting = 50, Pitching = 50, Defense = 50,
+                StatsCaption = id == 4 ? "" : "九州大会優勝", Radar = Axes(50, 50, 50, 50, 50, 50),
                 Members = new List<TournamentPreviewState.MemberRow>
                 {
                     new TournamentPreviewState.MemberRow { Number = "1", Name = "佐藤（投）", Grade = 3, Hand = "右投右打", Avg = ".250", HomeRuns = "0", Rbi = "1", Era = "1.50", Innings = "9", StrikeOuts = "10" },
@@ -89,6 +92,12 @@ namespace KokoSim.Unity.Tournament
             Check(!html.Contains("未定"), "「未定」を書かない");
             Check(html.Contains("<tspan class=\"cap\">優勝</tspan></text>"), "優勝校が決まるまで名前を出さない");
             Check(html.Contains("background:#E19900") && html.Contains(">S</span>"), "ランクはレター＋色の併記");
+            Check(Count(html, "<svg class=\"radar\"") == 1 + 4, "戦力は6角形（優勝争い1校＋登録メンバー4校・#3428）");
+            Check(html.Contains(">打撃力</text>") && html.Contains(">精神力</text>") && !html.Contains("85<"), "6角形は軸の名前だけ（数字を出さない）");
+            Check(!html.Contains("打力"), "3軸の数字は残っていない");
+            Check(html.Contains("<symbol id='mk-fav'") && html.Contains("<use href=\"#mk-fav\"/>"), "優勝争いの印はアイコン");
+            Check(html.Contains("総合 S ／ ノーシード ／ 九州大会優勝"), "直前の大会の結果が総合の横に出る");
+            Check(html.Contains("総合 G ／ ノーシード</span>"), "結果が無い学校は区切りだけを残さない");
             Check(html.Contains("<span class=\"nm\">丙高</span><span class=\"cm\">21世紀枠</span>"), "索引: 21世紀枠の校は校名の右に印");
             Check(html.Contains("<h3>丙高</h3><span class=\"cm\">21世紀枠</span>"), "登録メンバー表の見出し: 21世紀枠の校は校名の右に印");
             Check(System.Text.RegularExpressions.Regex.Matches(html, "class=\"cm\">21世紀枠").Count == 2, "印は21世紀枠の校だけ（索引＋見出しの2か所）");
@@ -150,10 +159,10 @@ namespace KokoSim.Unity.Tournament
                 view.Contenders.Add(new TournamentPreviewState.ContenderRow
                 {
                     MarkSym = c.Mark == ContenderMark.Favorite ? "◎" : c.Mark == ContenderMark.Contender ? "○" : "▲",
-                    MarkClass = "cont", MarkLabel = TournamentPreviewBuilder.MarkLabel(c.Mark, PreviewStage.DistrictLeague),
+                    MarkClass = c.Mark == ContenderMark.Favorite ? "fav" : c.Mark == ContenderMark.Contender ? "cont" : "dark", MarkLabel = TournamentPreviewBuilder.MarkLabel(c.Mark, PreviewStage.DistrictLeague),
                     Name = c.Name, TierLetter = c.Tier.ToString(),
                     SeedLabel = TournamentPreviewBuilder.SeedLabel(c.Seed, field.Count, PreviewStage.DistrictLeague),
-                    Blurb = c.Blurb, Batting = c.Rating.Batting, Pitching = c.Rating.Pitching, Defense = c.Rating.Defense,
+                    Blurb = c.Blurb, Radar = KokoSim.Unity.Shell.TeamRadarAxes.WithoutNumbers(c.Strength),
                 });
             foreach (var n in preview.NotablePlayers)
                 view.Notables.Add(new TournamentPreviewState.NotableRow
@@ -176,8 +185,8 @@ namespace KokoSim.Unity.Tournament
                     var block = new TournamentPreviewState.RosterBlock
                     {
                         SchoolId = ex.SchoolId, SchoolName = ex.SchoolName, TierLetter = ex.Tier.ToString(), Tag = "総合 " + ex.Tier + " ／ " + ex.SeedLabel,
-                        Sub = ex.TeamBlurb, StatsCaption = "今大会", Batting = ex.Rating.Batting, Pitching = ex.Rating.Pitching,
-                        Defense = ex.Rating.Defense, Members = new List<TournamentPreviewState.MemberRow>(),
+                        Sub = ex.TeamBlurb, StatsCaption = "今大会", Radar = KokoSim.Unity.Shell.TeamRadarAxes.WithoutNumbers(ex.Strength),
+                        Members = new List<TournamentPreviewState.MemberRow>(),
                     };
                     foreach (var m in ex.Members)
                         block.Members.Add(new TournamentPreviewState.MemberRow

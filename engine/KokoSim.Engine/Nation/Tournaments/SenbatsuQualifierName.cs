@@ -15,18 +15,7 @@ public static class SenbatsuQualifierName
         if (pref.Length == 0) return "秋の大会";
         if (region is "tokyo" or "hokkaido") return "秋の" + pref + "大会";
         if (century) return "秋の" + pref[pref.Length - 1] + "大会";   // 「秋の県大会」「秋の府大会」
-        return region switch
-        {
-            "tohoku" => "秋の東北大会",
-            "kanto" => "秋の関東大会",
-            "hokushinetsu" => "秋の北信越大会",
-            "tokai" => "秋の東海大会",
-            "kinki" => "秋の近畿大会",
-            "chugoku" => "秋の中国大会",
-            "shikoku" => "秋の四国大会",
-            "kyushu" => "秋の九州大会",
-            _ => "秋の大会",
-        };
+        return "秋の" + PrefectureNames.RegionDisplayName(region) + "大会";
     }
 
     /// <summary>成績行の短い呼び名（「秋の九州大会」→「九州大会」。「秋の大会」はそのまま）。</summary>

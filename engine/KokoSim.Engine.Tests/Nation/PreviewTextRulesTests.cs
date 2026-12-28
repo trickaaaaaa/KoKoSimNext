@@ -34,6 +34,12 @@ public sealed class PreviewTextRulesTests
             Style = (SchoolStyle)((i * 5 + salt) % 6),
         }).ToList();
 
+    private static System.Func<School, int, Team> Rosters()
+    {
+        var rosters = new KokoSim.Engine.Nation.Roster.NationRosters(new KokoSim.Engine.Nation.Roster.AiRosterDeps());
+        return (s, year) => rosters.TeamFor(s, year);
+    }
+
     private static Team WithIds(Team t)
     {
         static Player Id(Player p) => p with { SourceId = p.UniformNumber };
@@ -157,9 +163,10 @@ public sealed class PreviewTextRulesTests
     {
         var (schoolNotes, playerNotes) = (0, 0);
         var field = Field(200);
+        var rosters = Rosters();   // 実際のゲームと同じ名簿（特殊能力・完投型のエースが居る）
         foreach (var s in field)
         {
-            var parts = Parts(TournamentPreviewBuilder.BuildRosterFor(s, field, 1, 2, stage: PreviewStage.SummerPrefecture, phrases: Marked).TeamBlurb);
+            var parts = Parts(TournamentPreviewBuilder.BuildRosterFor(s, field, 1, 2, rosters, PreviewStage.SummerPrefecture, Marked).TeamBlurb);
             var hasNote = parts.Any(p => p.StartsWith("school.note."));
             Assert.NotEqual(hasNote, parts.Any(p => p.StartsWith("school.close.")));
             var hasPlayerNote = parts.Any(p => p.StartsWith("player.note.") || p.StartsWith("player.skill."));
@@ -231,6 +238,84 @@ public sealed class PreviewTextRulesTests
             }
         }
         Assert.True(seen >= 5, $"60大会で {seen} 回しか出ていない");
+    }
+
+    // ===== 6角形と食い違わない（#3428） =====
+
+    /// <summary>
+    /// 「看板」は6角形で一番高い軸（4点差まで）、「課題」は一番低い軸だけ。差が6点以内なら、そろっていると書く。
+    /// 3軸とも80点以上の学校には「課題」を書かない（打撃90の学校に「得点力に課題」と書いていた）。
+    /// 実際の学校の値で確かめる（以前は学校の強さと校風からの見積もりで書いていて、打撃が一番高いのに「課題は打線」が出た）。
+    /// </summary>
+    [Fact]
+    public void Profile_NeverContradictsTheHexagon()
+    {
+        var seen = new Dictionary<string, int>();
+        var rosters = Rosters();
+        for (var strength = 25; strength <= 95; strength += 5)
+        for (var i = 0; i < 24; i++)
+        {
+            var school = new School { Id = 7000 + strength * 100 + i, Name = "形", PrefectureId = i % 47, Strength = strength, Style = (SchoolStyle)(i % 6) };
+            var r = TeamRating.From(ScoutedTeamProfile.Compute(rosters(school, 2), new TeamStrengthCoefficients()));
+            var axes = new Dictionary<string, int> { ["bat"] = r.Batting, ["pitch"] = r.Pitching, ["def"] = r.Defense };
+            // 前の学校と重ならないように別の形へ回されたときも、食い違わない
+            var profile = PreviewWriter.Profile(r, i % 2 == 0 ? null : new HashSet<string> { PreviewWriter.Profile(r) });
+            seen[profile] = seen.GetValueOrDefault(profile) + 1;
+            var (high, low) = (axes.Values.Max(), axes.Values.Min());
+            if (profile == "balanced") { Assert.True(high - low <= 6 || low >= 80, $"{r}: 差があるのに「そろっている」"); continue; }
+            var parts = profile.Split('.');
+            if (parts[0] == "spike") Assert.True(axes[parts[1]] >= high - 4 && axes[parts[1]] > low, $"{r}: {profile}");
+            else Assert.True(axes[parts[1]] == low && low < 80, $"{r}: {profile}");
+        }
+        Assert.True(seen.Count >= 5, "形が偏っている: " + string.Join("、", seen));
+    }
+
+    /// <summary>強い学校ほど打撃は投手より低く出る。値の高低だけで決めると上位校がほぼ全部「課題は打線」になるので、偏らないことを見張る。</summary>
+    [Fact]
+    public void StrongSchools_AreNotAllDescribedTheSameWay()
+    {
+        var rosters = Rosters();
+        var profiles = Enumerable.Range(0, 120).Select(i => new School { Id = 9000 + i, Name = "強豪", PrefectureId = i % 47, Strength = 84 + i % 12, Style = (SchoolStyle)(i % 6) })
+            .Select(s => TeamRating.From(ScoutedTeamProfile.Compute(rosters(s, 2), new TeamStrengthCoefficients()))).ToList();
+        var most = profiles.GroupBy(r => PreviewWriter.Profile(r)).Max(g => g.Count());
+        Assert.True(most <= profiles.Count * 0.6, "同じ形に偏っている: " + string.Join("、", profiles.GroupBy(r => PreviewWriter.Profile(r)).Select(g => g.Key + " " + g.Count())));
+        var aces = profiles.Count(PreviewWriter.PitcherLed);
+        Assert.InRange(aces, profiles.Count * 0.2, profiles.Count * 0.8);
+    }
+
+    /// <summary>並ぶ4校が、そろって同じ「看板」「課題」にならない（多くて2校。強い学校はどこも投手の軸が高い）。</summary>
+    [Fact]
+    public void TheFourSchools_DoNotShareTheSameStrength()
+    {
+        var rosters = Rosters();
+        for (var salt = 0; salt < 12; salt++)
+        {
+            var field = Field(49, pref: -1, salt);
+            var p = TournamentPreviewBuilder.Build("甲子園", field, 1, "", 2, rosters, stage: PreviewStage.SummerKoshien, phrases: Marked);
+            var bodies = p.Contenders.Select(c => Parts(c.Blurb).Single(x => x.StartsWith("school.body.")).Split('#')[0]).ToList();
+            Assert.True(bodies.GroupBy(b => b).All(g => g.Count() <= 2), string.Join("、", bodies));
+            foreach (var c in p.Contenders)   // 1校の詳細も同じ文
+                Assert.StartsWith(c.Blurb, TournamentPreviewBuilder.BuildRosterFor(field.First(s => s.Id == c.SchoolId), field, 1, 2, rosters, PreviewStage.SummerKoshien, Marked).TeamBlurb);
+        }
+    }
+
+    /// <summary>展望の戦力（6角形）は、練習試合の相手画面と同じ計算（<see cref="ScoutedTeamProfile.Compute"/>）。一覧と1校詳細でも同じ。</summary>
+    [Fact]
+    public void Hexagon_IsTheSameMeasureAsThePracticeOpponent()
+    {
+        var field = Field(49, pref: -1);
+        var c = new TeamStrengthCoefficients();
+        var p = TournamentPreviewBuilder.Build("t", field, 1, "", 2, stage: PreviewStage.SummerKoshien, phrases: Phrases);
+        Assert.Equal(4, p.Contenders.Count);
+        foreach (var contender in p.Contenders)
+        {
+            var school = field.First(s => s.Id == contender.SchoolId);
+            var expected = ScoutedTeamProfile.Compute(StrengthTeamFactory.ForSchool(school, 2), c);
+            Assert.Equal(expected, contender.Strength);
+            var detail = TournamentPreviewBuilder.BuildRosterFor(school, field, 1, 2, stage: PreviewStage.SummerKoshien, phrases: Phrases);
+            Assert.Equal(expected, detail.Strength);
+            Assert.StartsWith(contender.Blurb, detail.TeamBlurb);
+        }
     }
 
     // ===== 舞台に合った言い方 =====

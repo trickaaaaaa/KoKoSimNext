@@ -200,37 +200,28 @@ namespace KokoSim.Unity.Practice
                 AcceptPercent = Percent(ManagerService.Practice.AcceptChance(ManagerService.Manager, own, s, OwnTier(own), OpponentRank.Of(s))),
             };
 
-            // 軸順はチーム総合力パネルと同一（並べて比較できる）。
-            Add(d, "打撃力", strength.Batting);
-            Add(d, "投手力", strength.Pitching);
-            Add(d, "守備力", strength.Defense);
-            Add(d, "機動力", strength.Mobility);
-            Add(d, "選手層", strength.Depth);
-            Add(d, "精神力", strength.Mental);
+            // 軸の順・ラベル・丸めは大会展望と同じ表から（並べて比較できる）。
+            d.Radar = TeamRadarAxes.Of(strength);
+            Add(d, d.Radar[0], strength.Batting);
+            Add(d, d.Radar[1], strength.Pitching);
+            Add(d, d.Radar[2], strength.Defense);
+            Add(d, d.Radar[3], strength.Mobility);
+            Add(d, d.Radar[4], strength.Depth);
+            Add(d, d.Radar[5], strength.Mental);
             return d;
         }
 
         // 相手校の6指標は実際に戦うチームから（issue #737。一覧の格・総合と詳細とホーム・試合前画面で同じ値）。
         private static TeamStrength Profile(School s) => OpponentRank.ProfileOf(s);
 
-        private static void Add(PracticeOpponentDetail d, string label, double value)
-        {
-            var pct = (float)Math.Max(0.0, Math.Min(1.0, value / 100.0));
-            var grade = Tiers.FromDisplayed(value).ToString();
-            d.Factors.Add(new AbilityBar
+        private static void Add(PracticeOpponentDetail d, RadarAxis axis, double value)
+            => d.Factors.Add(new AbilityBar
             {
-                Label = label,
+                Label = axis.Label,
                 Value = Tiers.DisplayPoints(value),
-                Grade = grade,
-                Pct = pct,
+                Grade = Tiers.FromDisplayed(value).ToString(),
+                Pct = axis.Value01,
             });
-            d.Radar.Add(new RadarAxis
-            {
-                Label = label,
-                Value01 = pct,
-                ValueText = Tiers.DisplayPoints(value).ToString(),
-            });
-        }
 
         private static PracticeOpponentRow Row(
             School s, string prefName, KokoSim.Engine.Career.Manager manager, School own,

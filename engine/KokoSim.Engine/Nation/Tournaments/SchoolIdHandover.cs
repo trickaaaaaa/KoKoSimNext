@@ -18,9 +18,13 @@ public static class SchoolIdHandover
         var result = new List<int>(schoolIds.Count);
         foreach (var id in schoolIds)
         {
-            var mapped = id == managerId ? oldSchoolId : id == targetSchoolId ? managerId : id;
+            var mapped = Map(id, managerId, oldSchoolId, targetSchoolId);
             if (!result.Contains(mapped)) result.Add(mapped);
         }
         return result;
     }
+
+    /// <summary>1校ぶんの付け替え。</summary>
+    public static int Map(int id, int managerId, int oldSchoolId, int targetSchoolId)
+        => id == managerId ? oldSchoolId : id == targetSchoolId ? managerId : id;
 }
