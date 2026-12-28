@@ -181,7 +181,7 @@ public sealed class ReturnThrowWildTests
         // 戻し送球の悪送球を多めにした試合で、チーム計と個人の失策が一致し、試合が最後まで回る。
         var c = new BaserunningCoefficients { DoubledOffThrowErrorBaseProb = 0.6 };
         var wildRuns = 0;
-        for (ulong seed = 1; seed <= 20; seed++)
+        for (ulong seed = 1; seed <= 100; seed++)
         {
             var r = AnalyticsObservationTests.Play(seed, ctx => ctx with { Baserunning = c });
             Assert.Equal(r.AwayErrors, r.AwayFielding.Sum(l => l.Errors));
@@ -193,6 +193,7 @@ public sealed class ReturnThrowWildTests
                 if (e.Rbi == 0) Assert.False(e.IsSacFly, $"seed={seed} 悪送球だけで入った点が犠飛になっている");
             }
         }
-        Assert.True(wildRuns > 0, "悪送球で生還した打席が1件も出ない（検査が空振り）");
+        // 実測 7件（シード1〜100・issue #3382 で相手校の持ち球が変わり20試合では0件になった）。下限は実測の半分以下。
+        Assert.True(wildRuns >= 3, $"悪送球で生還した打席 {wildRuns} 件（検査が空振り）");
     }
 }

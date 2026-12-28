@@ -582,11 +582,7 @@ public static class GrowthEventModel
         { AbilityKind.Fielding, AbilityKind.Catching, AbilityKind.ThrowAccuracy, AbilityKind.ArmStrength };
     private static readonly AbilityKind[] RunningKinds = { AbilityKind.Speed, AbilityKind.Steal, AbilityKind.Baserunning };
 
-    private static readonly PitchType[] BreakingTypes =
-    {
-        PitchType.TwoSeam, PitchType.Cutter, PitchType.Slider, PitchType.Curve,
-        PitchType.Fork, PitchType.Changeup, PitchType.Shuuto, PitchType.Sinker,
-    };
+    private static IReadOnlyList<PitchType> BreakingTypes => PitchSlot.BreakingTypes;
     private const int PitchOffsetMax = 20;   // ProspectGenerator のオフセットの範囲（±20）と同じ
 
     /// <summary>分野の主要能力（覚醒・大覚醒・大舞台で上がる候補）。</summary>

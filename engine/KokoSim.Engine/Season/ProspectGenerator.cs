@@ -1284,11 +1284,7 @@ public static class ProspectGenerator
         p.SetAbilityGrowthAptitude(k, value);
     }
 
-    private static readonly PitchType[] BreakingTypes =
-    {
-        PitchType.TwoSeam, PitchType.Cutter, PitchType.Slider, PitchType.Curve,
-        PitchType.Fork, PitchType.Changeup, PitchType.Shuuto, PitchType.Sinker,
-    };
+    private static IReadOnlyList<PitchType> BreakingTypes => PitchSlot.BreakingTypes;
 
     /// <summary>
     /// 変化球レパートリーの習得（#377: 役割の三分岐を連続量へ）。3回の抽選を**必ず**引くので

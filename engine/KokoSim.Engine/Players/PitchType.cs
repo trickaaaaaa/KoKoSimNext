@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace KokoSim.Engine.Players;
 
@@ -53,6 +55,14 @@ public sealed record PitchSlot
     /// （腕の振り・issue #2062）が同じ定義を読む＝指標と効きの対象がずれない。
     /// </summary>
     public static bool IsBreaking(PitchType type) => type != PitchType.Fastball;
+
+    /// <summary>
+    /// 変化球の一覧（<see cref="IsBreaking"/> の全球種・enum の宣言順）。自校の習得（ProspectGenerator）・成長イベント・
+    /// 相手校の持ち球（StrengthTeamFactory・issue #3382）が同じ一覧を読む＝球種を足せば全員に出る（#3256）。
+    /// 並び順は抽選の結果を決めるので、enum の宣言順（旧来の手書き配列と同じ並び）を保つ。
+    /// </summary>
+    public static readonly IReadOnlyList<PitchType> BreakingTypes =
+        Enum.GetValues(typeof(PitchType)).Cast<PitchType>().Where(IsBreaking).ToArray();
 
     /// <summary>球種の変化球グループ（<see cref="PitchGroup"/>）。ストレートは <see cref="PitchGroup.None"/>。</summary>
     public static PitchGroup GroupOf(PitchType type) => type switch
