@@ -22,7 +22,7 @@ namespace KokoSim.EditorTests
         {
             TournamentEntry.Enter(TournamentKind.Summer);
             var s = GameSession.Current;
-            Assume.That(s.InTournament && !s.Runner.Finished, "前提: 大会に入って次戦がある");
+            Assert.That(s.InTournament && !s.Runner.Finished, "前提: 大会に入って次戦がある");
             Assume.That(!MatchStadium.IsIndoor(s.Kind, s.Runner.NextMatchRoundsRemaining, NationService.PrefectureId),
                 "前提: 屋内球場は天気欄を出さない（#1020）");
 

@@ -6,6 +6,7 @@ CI には Unity のライセンスが無く、画面側のテスト（Assets/Edi
 
 使い方:
   python3 tools/run-editmode-tests.py SenbatsuOpeningTests LoadFailureTests   # クラスを選んで回す
+  python3 tools/run-editmode-tests.py --heavy                                 # 重い組だけ（[Category("Heavy")]）
   python3 tools/run-editmode-tests.py --all                                   # 全部（所要は --out の結果に出る）
   python3 tools/run-editmode-tests.py --all --timeout 7200 --out out/editmode
 
@@ -41,8 +42,10 @@ def unwrap(r):
     return r.get("result") if isinstance(r, dict) and isinstance(r.get("result"), dict) and "success" in r["result"] else r
 
 
-def start(m, iid, classes):
+def start(m, iid, classes, category=None):
     args = {"mode": "EditMode", "unity_instance": iid}
+    if category:
+        args["category_names"] = [category]
     if classes:
         args["group_names"] = [c if "." in c else PREFIX + c for c in classes]
     r = unwrap(m.tool("run_tests", args, timeout=120))
@@ -131,11 +134,12 @@ def main(argv=None, mcp=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("classes", nargs="*", help="テストのクラス名（KokoSim.EditorTests. は省ける）")
     ap.add_argument("--all", action="store_true")
+    ap.add_argument("--heavy", action="store_true", help="[Category(\"Heavy\")] の重いテストだけ回す（大会を最後まで解く・アセットの取り込み直し。数分かかる）")
     ap.add_argument("--timeout", type=int, default=3600)
     ap.add_argument("--out", default="out/editmode")
     a = ap.parse_args(argv)
-    if bool(a.classes) == a.all:
-        print("クラス名を1つ以上か、--all のどちらかを渡す", file=sys.stderr)
+    if bool(a.classes) + a.all + a.heavy != 1:
+        print("クラス名を1つ以上か、--all か、--heavy のどれか1つを渡す", file=sys.stderr)
         return 2
 
     m = mcp or verify.Mcp()
@@ -145,7 +149,7 @@ def main(argv=None, mcp=None):
         if not iid or state != "待機中":
             print("検証用 Editor を使えない: %s" % state, file=sys.stderr)
             return 2
-        job = start(m, iid, a.classes)
+        job = start(m, iid, a.classes, "Heavy" if a.heavy else None)
     except Exception as e:  # noqa: BLE001
         print("検証用 Editor を使えない: %s" % str(e)[:300], file=sys.stderr)
         return 2

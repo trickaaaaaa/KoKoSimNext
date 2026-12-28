@@ -58,7 +58,7 @@ namespace KokoSim.EditorTests
         public void FromSideScreen_DoesNotAdvanceWhileAnEventIsUnseen()
         {
             for (var i = 0; i < 60 && !EventService.HasPending; i++) WeekAdvance.FromSideScreen(null);
-            Assume.That(EventService.HasPending, "60週のうちにイベントが1つも積まれなかった（前提が崩れた）");
+            Assert.That(EventService.HasPending, "60週のうちにイベントが1つも積まれなかった（前提が崩れた）");
 
             var week = GameClock.Week;
             var year = GameClock.YearIndex;

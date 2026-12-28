@@ -99,7 +99,7 @@ namespace KokoSim.EditorTests
         {
             var state = OpenFirst();
             var v = state.BuildView();
-            Assume.That(v.SelectedGrowth.Any(g => g.Grows), "練習できない週（既定の配分で何も伸びない）");
+            Assert.That(v.SelectedGrowth.Any(g => g.Grows), "練習できない週（既定の配分で何も伸びない）");
             foreach (var g in v.SelectedGrowth)
             {
                 Assert.That(g.Fraction, Is.InRange(0.0, 1.0), g.AbilityJp);
@@ -117,7 +117,7 @@ namespace KokoSim.EditorTests
         {
             var state = OpenFirst();
             var v = state.BuildView();
-            Assume.That(v.SelectedGrowth.Any(g => g.Grows));
+            Assert.That(v.SelectedGrowth.Any(g => g.Grows), "既定の配分で何も伸びない（見込みが全部0）");
             var menus = v.SelectedSlots.Select(s => s.Menu).ToArray();
             var best = 0.0;
             foreach (var m in menus)
@@ -153,7 +153,7 @@ namespace KokoSim.EditorTests
         public void Nominations_CarryPlayerDetails_AndCount()
         {
             var state = OpenFirst();
-            Assume.That(state.ToggleNominate(0), Is.Not.EqualTo(NominationResult.Full));
+            Assert.That(state.ToggleNominate(0), Is.Not.EqualTo(NominationResult.Full), "前提: 指名枠が埋まっていない");
             var v = state.BuildView();
             var slot = v.Nominations.First(n => n.Index == 0);
             Assert.AreEqual(RosterService.Active[0].Name, slot.Name);
@@ -173,7 +173,7 @@ namespace KokoSim.EditorTests
             state.AdjustMinutes(0, TrainingMenu.Batting, -1);
             state.AdjustMinutes(0, TrainingMenu.Bunt, +1);
             var changed = state.BuildView();
-            Assume.That(changed.SelectedSlots.First(s => s.Menu == TrainingMenu.Bunt).Minutes, Is.GreaterThan(0));
+            Assert.That(changed.SelectedSlots.First(s => s.Menu == TrainingMenu.Bunt).Minutes, Is.GreaterThan(0), "前提: バントの時間が配分されている");
             Assert.AreEqual("", changed.ActiveTemplate, "配分を変えたら選択中ではない");
 
             state.ApplyTemplate(0, "テンプレ1");
