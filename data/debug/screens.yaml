@@ -985,7 +985,6 @@ screens:
       - shot: 03-new-game-popup-picked
       - click: name-popup-ok
       - wait: 3
-      - read: ngs-name
       - read: ngs-summary-text
       - shot: 04-new-game-picked
       - new_game: {seed: 1}
