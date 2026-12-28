@@ -19,9 +19,9 @@ namespace KokoSim.Unity.Match
         /// <summary>走りの収録で、右足・左足が前へ着く位相（実測: 走り・全力・見ながら走るの6本とも 0.025〜0.10／0.55〜0.625）。</summary>
         private const float RunRightPlantPhase = 0.05f, RunLeftPlantPhase = 0.55f;
         /// <summary>足の回りを変える倍率の範囲（捕る前／捕ってから投げるまで）。</summary>
-        private const float BareHandGaitMin = 0.7f, BareHandGaitMax = 1.4f, BareHandGaitMaxAfter = 2.2f;
+        private const float BareHandGaitMin = 0.7f, BareHandGaitMax = 1.4f, BareHandGaitMaxAfter = 2.8f;
         /// <summary>1歩で進む距離の上限[m]。つかんでから投げるまでがこれより長ければ、1歩でなく3歩で投げる。</summary>
-        private const float BareHandMaxStepM = 2.0f;
+        private const float BareHandMaxStepM = 1.9f;
 
         /// <summary>つかむ瞬間の腰の高さ（脚の長さに対する割合。試作の 0.45m÷0.70m）。</summary>
         private const float BareHandHipsRatio = 0.64f;
@@ -49,9 +49,13 @@ namespace KokoSim.Unity.Match
         /// <summary>a から b の間に 0→1 へ滑らかに上がる重み。</summary>
         private static float Ease01(float a, float b, float t) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));
 
+        /// <summary>つかんでから投げるまでに脚を回す周期の数（0.5＝1歩・1.5＝3歩）と、それを決めた時刻。決めていなければ負。</summary>
+        private float _bareGaitCycles = -1f, _bareGaitFrom;
+
         /// <summary>
         /// 足の回りの倍率。つかむ瞬間に投げる手の側の足、投げる瞬間に反対の足が前へ着くよう、残りの距離から決める
         /// （毎コマ測り直すので、途中で走りの段が替わっても合う）。投げた後は 1。
+        /// つかんでから投げるまでの歩数は、つかんだ所で1回だけ決める（毎コマ選ぶと、1歩と3歩の境目の長さで途中から入れ替わる）。
         /// </summary>
         private float BareHandGaitRate(Actor a, float t, float mul)
         {
@@ -69,6 +73,14 @@ namespace KokoSim.Unity.Match
             float natural = dist / stride;
             float need = Mathf.Repeat((before ? RunRightPlantPhase : RunLeftPlantPhase) - a.Time / a.Clip.length, 1f);
             if (natural < 0.2f && (need < 0.05f || need > 0.9f)) return 1f;   // もう着いている
+            if (before) _bareGaitCycles = -1f;
+            else if (_bareGaitCycles > 0f)
+            {
+                // 決めた歩数の残り（時間の割合ぶん）にいちばん近い周回を採る
+                float left = _bareGaitCycles * (until - now) / Mathf.Max(1e-3f, until - _bareGaitFrom);
+                float c = need + Mathf.Round(left - need);
+                return c <= 0f ? BareHandGaitMin : Mathf.Clamp(c / natural, BareHandGaitMin, BareHandGaitMaxAfter);
+            }
             float best = -1f, bestErr = float.MaxValue;
             for (int k = 0; k <= 8; k++)
             {
@@ -78,6 +90,7 @@ namespace KokoSim.Unity.Match
                 float err = Mathf.Abs(Mathf.Log(c / natural));
                 if (err < bestErr) { bestErr = err; best = c; }
             }
+            if (!before) { _bareGaitCycles = best; _bareGaitFrom = now; }
             return best < 0f ? 1f : Mathf.Clamp(best / natural, BareHandGaitMin, before ? BareHandGaitMax : BareHandGaitMaxAfter);
         }
 

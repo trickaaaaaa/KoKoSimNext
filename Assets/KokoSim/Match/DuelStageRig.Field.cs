@@ -884,7 +884,8 @@ namespace KokoSim.Unity.Match
             // ⚠ Speed は SetActorClip では戻らない。毎コマ入れ直す（差し替えの前後で持ち越さない）
             a.Speed = want < 0 ? 1f : mul;
             // 素手でつかむ野手（issue #3291）: つかむ瞬間に投げる手の側の足、投げる瞬間に反対の足が着くよう、足の回りを少し変える
-            if (_rt.BareHand && pos == _rt.Who && want > 0) a.Speed *= BareHandGaitRate(a, t, mul);
+            a.LoopCarry = _rt.BareHand && pos == _rt.Who && want > 0;
+            if (a.LoopCarry) a.Speed *= BareHandGaitRate(a, t, mul);
             // 退場側の速さは入場側の倍率との比で持つので、倍率を決めてから合わせ直す
             if (handbackFrom > 0f) SetFadeFromSpeed(a, handbackFrom);
 
@@ -6662,7 +6663,9 @@ namespace KokoSim.Unity.Match
             _fieldPlay = null;
             _fieldPlan = null;
             EndRunningThrowOverlay();
+            if (_rt.Active && FielderActor(_rt.Who) is { } rtDone) rtDone.LoopCarry = false;
             _rt = RunningThrowPath.Plan.None;
+            _bareGaitCycles = -1f;
             _rtCatchHipsY = -1f;
             _bobble = HandleBobble.NoneValue;
             _sideStep = (FieldPosition.Pitcher, -1f, -1f);

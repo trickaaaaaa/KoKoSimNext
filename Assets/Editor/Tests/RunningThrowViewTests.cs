@@ -295,6 +295,9 @@ namespace KokoSim.EditorTests
         /// </summary>
         [TestCase(FieldPosition.ThirdBase, false, 80)]
         [TestCase(FieldPosition.ThirdBase, false, 45)]
+        [TestCase(FieldPosition.ThirdBase, false, 60)]
+        [TestCase(FieldPosition.Shortstop, false, 55)]
+        [TestCase(FieldPosition.Shortstop, false, 65)]
         [TestCase(FieldPosition.Shortstop, false, 99)]
         [TestCase(FieldPosition.Shortstop, true, 80)]
         [TestCase(FieldPosition.Shortstop, true, 45)]
@@ -340,7 +343,7 @@ namespace KokoSim.EditorTests
                         foreach (var b in com)
                             if (b.t > a.t && b.t - a.t <= 0.161f)
                                 Assert.That(b.y - a.y, Is.LessThanOrEqualTo(0.20f), $"{who}/{skill}: {b.t - a.t:F2}秒で重心が {(b.y - a.y) * 100f:F0}cm 上がった");
-                    // 投げる瞬間は反対の足が前（踏み込んだ足は体の後ろ）
+                    // 投げる瞬間は反対の足が前（踏み込んだ足は体の後ろ）。1歩で投げる長さと3歩で投げる長さの境目（守備55〜65）も見る
                     rig.BareHandPoseForTest(out _, out _, out _, out _, out float back);
                     Assert.That(back, Is.LessThan(-0.15f), $"{who}/{skill}: 投げる瞬間、つかんだ足が後ろへ抜けていない（{back:F2}m）");
                     rig.EndFieldPlay();
