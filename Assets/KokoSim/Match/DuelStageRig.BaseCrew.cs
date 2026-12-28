@@ -272,8 +272,23 @@ namespace KokoSim.Unity.Match
             return (FootClearance(a), a.Go.transform.localPosition);
         }
 
+        /// <summary>テスト用（issue #3325）: 塁審 i のアニメーターと、地面の高さ[m]（靴底を測る基準）。居なければ null。</summary>
+        internal (Animator Animator, float GroundY)? BaseUmpAnimatorForTest(int i)
+        {
+            var a = _baseUmps[i];
+            if (a == null || !a.Enabled || a.Go == null || a.Animator == null) return null;
+            return (a.Animator, _root.transform.position.y + a.GroundY);
+        }
+
+        /// <summary>テスト用（issue #3325）: 球審など役者 who のアニメーターの地面の高さ[m]。</summary>
+        internal float? ActorGroundYForTest(int who)
+        {
+            var a = who == 4 ? _umpire : null;
+            return a == null ? (float?)null : _root.transform.position.y + a.GroundY;
+        }
+
         /// <summary>
-        /// テスト用（issue #3326）: 塁審 i の「足の底」の高さ[m]＝足首・つま先の骨のうち最も低いものの、地面からの高さ。
+        /// テスト用（issue #3325）: 塁審 i の「足の底」の高さ[m]＝足首・つま先の骨のうち最も低いものの、地面からの高さ。
         /// <see cref="FootClearance"/>（足首の骨だけ・GroundFix が打ち消す量そのもの）とは別の式で測る＝
         /// 接地補正が写し取られて常に 0 になる検査にしない。つま先が下を向いて沈む分もここに出る。居なければ null。
         /// </summary>
@@ -354,6 +369,43 @@ namespace KokoSim.Unity.Match
                 foreach (var r in t.GetComponentsInChildren<MeshRenderer>(true)) names.Add(r.name);
             }
             return names.ToArray();
+        }
+
+        private int _umpShoeShots;
+        private int _umpShoeCalls;
+
+        /// <summary>
+        /// 撮影レシピの probes 用（issue #3325）: 球審（p）と一塁塁審（b）の足もとを寄りで撮る。
+        /// 呼ばれるたび数え、15回に1回（最大8組）撮る＝screenshots/_umpire-shoes-{組}-{p|b}-{front|side|top}.png。
+        /// 絵の赤点は足の骨の位置の高さの定規（5cm刻み）、緑点は前後の定規。靴と裾が崩れないか・足が裾を突き抜けないか・すき間から地面が見えないかを見る。
+        /// </summary>
+        internal string UmpireShoesCloseForCapture
+        {
+            get
+            {
+                if (_umpShoeShots >= 8) return "done";
+                if (_umpShoeCalls++ % 15 != 0) return "wait";
+                var dir = System.IO.Path.Combine(Application.dataPath, "..", "screenshots");
+                int n = 0;
+                foreach (var (tag, a) in new[] { ("p", _umpire), ("b", _baseUmps != null && _baseUmps.Length > 0 ? _baseUmps[0] : null) })
+                {
+                    if (a == null || a.Animator == null || !a.Go.activeInHierarchy) continue;
+                    var lf = a.Animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                    var rf = a.Animator.GetBoneTransform(HumanBodyBones.RightFoot);
+                    if (lf == null || rf == null) continue;
+                    var focus = (lf.position + rf.position) * 0.5f;
+                    focus.y -= 0.03f;
+                    var fwd = a.Go.transform.forward; fwd.y = 0f; fwd.Normalize();
+                    var side = Vector3.Cross(Vector3.up, fwd).normalized;
+                    string stem = System.IO.Path.Combine(dir, "_umpire-shoes-" + _umpShoeShots + "-" + tag + "-");
+                    ShootHeadClose(focus + (fwd * 0.9f + Vector3.up * 0.15f), focus, focus, Vector3.up, fwd, stem + "front.png");
+                    ShootHeadClose(focus + (side * 0.9f + Vector3.up * 0.1f), focus, focus, Vector3.up, fwd, stem + "side.png");
+                    ShootHeadClose(focus + (-fwd * 0.5f + side * 0.5f + Vector3.up * 0.45f), focus, focus, Vector3.up, fwd, stem + "top.png");
+                    n++;
+                }
+                _umpShoeShots++;
+                return "shot" + _umpShoeShots + "x" + n;
+            }
         }
 
         private void ShootHeadClose(Vector3 eye, Vector3 focus, Vector3 origin, Vector3 up, Vector3 fwd, string path)

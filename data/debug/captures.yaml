@@ -1984,6 +1984,29 @@ captures:
     shots: [catch]
     probes: [BaseUmpHeadClose]
 
+  # ── 審判の革靴と裾（issue #3325）。球審の構え・ストライクコールと、一塁塁審のアウトの判定で足もとを寄りで撮る ──
+  - id: umpire-shoes-1b-out-3325
+    name: "一塁アウトの場面。一塁塁審（b）と球審（p）の靴と裾を足もとの寄りで撮る（issue #3325）。寄りは screenshots/_umpire-shoes-*.png"
+    scenario: if-grounder-3b-lab
+    manager: home
+    shots: [start, judgement+0.15]
+    probes: [UmpireShoesClose]
+
+  - id: umpire-shoes-plate-3325
+    name: "三振の場面。球審の構え・ストライクコールの靴と裾（issue #3325）。寄りは screenshots/_umpire-shoes-*-p-*.png"
+    scenario: game-end-strikeout-lab
+    view: rig
+    duel_seconds: 6.0
+    duel_frames: false
+    probes: [UmpireShoesClose]
+
+  - id: umpire-shoes-1b-safe-3325
+    name: "際どいセーフの場面。一塁塁審の靴と裾（issue #3325）"
+    scenario: steal-caught-lab
+    manager: home
+    shots: [start, judgement+0.15]
+    probes: [UmpireShoesClose]
+
   - id: base-umpire-2b-steal-out-1595
     name: "二盗失敗の二塁タッチアウトで二塁塁審がアウトのコール（issue #1595）"
     scenario: steal-caught-lab
