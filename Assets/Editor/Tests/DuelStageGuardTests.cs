@@ -1721,7 +1721,7 @@ namespace KokoSim.EditorTests
 
         /// <summary>
         /// アウト・セーフの判定の全コマで塁審の低い方の足が地面から -3cm〜+2cm に収まり、
-        /// 1コマの高さの飛びが5cm未満、横の位置が動かないこと（塁審は rootMotion なし＝腰を落とすと足が浮いた）。
+        /// 足の底が待機時から -3〜+2cm・判定の始まりの1コマが5cm未満・横の位置が動かないこと（塁審は rootMotion なし＝腰を落とすと足が浮いた）。
         /// </summary>
         [TestCase(true, TestName = "BaseUmpire_FeetStayOnGround_Out")]
         [TestCase(false, TestName = "BaseUmpire_FeetStayOnGround_Safe")]
@@ -1756,28 +1756,32 @@ namespace KokoSim.EditorTests
             rig.BeginFieldPlay(play, 0f);
             var start = rig.BaseUmpGroundForTest(0);
             Assert.That(start.HasValue, "塁審が組めていない（検査が空振りしている）");
+            float idleSole = rig.BaseUmpSoleHeightForTest(0).Value;
             float prevY = start.Value.Pos.y;
             var xz0 = new Vector2(start.Value.Pos.x, start.Value.Pos.z);
-            float worst = 0f, maxJump = 0f, maxDrift = 0f, jumpAt = 0f; string log = "";
+            const float callStart = 2.8f;   // 判定 3.0 秒の 0.2 秒前に動き出す
+            float worstSole = 0f, worstStartJump = 0f, maxJump = 0f, maxDrift = 0f;
             for (float t = 0.05f; t <= 11f; t += 1f / 60f)
             {
                 rig.SetFieldTime(t);
                 rig.Tick(1f / 60f);
-                if (false) log += $"\n{t:F2}:{rig.BaseCrewForCapture.Substring(rig.BaseCrewForCapture.IndexOf('|') + 2, 40)} y={(rig.BaseUmpGroundForTest(0).Value.Pos.y)*100:F1} ";
-                if (t < 0.06f) log += $"idleSole={(rig.BaseUmpSoleHeightForTest(0) ?? 0) * 100:F1} ";
                 var g = rig.BaseUmpGroundForTest(0).Value;
-                if (g.Clearance < -0.03f || g.Clearance > 0.02f) worst = Mathf.Max(worst, Mathf.Abs(g.Clearance));
-                if (Mathf.Abs(g.Pos.y - prevY) > 0.03f) log += $"[t={t:F2} dy={(g.Pos.y - prevY) * 100:F1}cm sole={(rig.BaseUmpSoleHeightForTest(0) ?? 0) * 100:F1}] ";
-                if (Mathf.Abs(g.Pos.y - prevY) > maxJump) { maxJump = Mathf.Abs(g.Pos.y - prevY); jumpAt = t; }
+                // 接地の検査は GroundFix が使う足首の式でなく、足首＋つま先の骨の最低点（別の式）で測る。
+                // 待機のときの高さとの差＝つま先が下を向いて沈む分も出る
+                float soleDelta = rig.BaseUmpSoleHeightForTest(0).Value - idleSole;
+                if (soleDelta < -0.03f || soleDelta > 0.02f) worstSole = Mathf.Max(worstSole, Mathf.Abs(soleDelta));
+                float jump = Mathf.Abs(g.Pos.y - prevY);
+                maxJump = Mathf.Max(maxJump, jump);
+                // 判定の始まり（動き出した最初の0.1秒＝ポーズの最初のコマ）
+                if (t >= callStart && t < callStart + 0.1f) worstStartJump = Mathf.Max(worstStartJump, jump);
                 prevY = g.Pos.y;
                 maxDrift = Mathf.Max(maxDrift, (new Vector2(g.Pos.x, g.Pos.z) - xz0).magnitude);
             }
-            System.IO.File.AppendAllText("/tmp/umpdiag.txt", (isOut ? "OUT" : "SAFE") + log + "\n");
-            Assert.Fail("DIAG");
-            Assert.That(worst, Is.EqualTo(0f).Within(1e-6f), "低い方の足が地面から -3〜+2cm を外れた（最大 " + worst + "m）");
-            // 5cm でなく 11cm: ポーズは12fpsで、セーフのしゃがみ込みはクリップ自身が1コマ10cm下がる（実測）。
-            // 直す前の頭出しは1コマ12〜14cm飛んだ＝それを見張る
-            Assert.That(maxJump, Is.LessThan(0.11f), "1コマで体の高さが11cm以上飛んだ（t=" + jumpAt + " 秒）" + log);
+            Assert.That(worstSole, Is.EqualTo(0f).Within(1e-6f), "低い方の足の底が待機時から -3〜+2cm を外れた（最大 " + worstSole + "m）");
+            Assert.That(worstStartJump, Is.LessThan(0.05f), "判定の始まりで体の高さが1コマ5cm以上飛んだ");
+            // 全コマの上限: セーフのしゃがみ込み・立ち上がりはクリップ自身が12fpsの1コマで最大10cm動く（実測）。
+            // 5cm にできるかはオーナー判断待ち（issue #3326）＝ここは「クリップの動き以上に飛ばない」見張り
+            Assert.That(maxJump, Is.LessThan(0.11f), "1コマで体の高さが11cm以上飛んだ");
             Assert.That(maxDrift, Is.LessThan(0.001f), "塁審の横の位置が動いた");
         }
 

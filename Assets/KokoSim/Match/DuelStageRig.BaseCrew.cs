@@ -19,7 +19,7 @@ namespace KokoSim.Unity.Match
         public const string BaseUmpireSafeClipName = "AA_Baseball_Umpire_Standing_Safe_Type01";
 
         /// <summary>判定の腕が上がり始める時刻の、判定の瞬間より前の余裕[s]。</summary>
-        private const float BaseCallLeadSeconds = 0.5f;
+        private const float BaseCallLeadSeconds = 0.2f;
 
         // 収録の頭には腕を動かさない長い待ち（アウト約2.5s・セーフ約2.0s）が入っている＝そこを飛ばして
         // 腕が上がり始める所から流す（右手首の高さの実測 2026-11-25: アウトは2.40→2.67s、セーフは1.87→2.13s で跳ね上がる）。
