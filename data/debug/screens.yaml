@@ -777,6 +777,18 @@ screens:
       - show: ManagementScreen
       - wait: 5
       - shot: 05-management
+      - show: PracticeMatch
+      - wait: 5
+      - shot: 06-practice-match
+      - show: ScoutScreen
+      - wait: 5
+      - shot: 07-scout
+      - show: RecordsScreen
+      - wait: 5
+      - shot: 08-records
+      - show: MemberSetting
+      - wait: 5
+      - shot: 09-member-setting
 
   - id: training-presets-2385
     name: "練習の設定ポップアップのメニューの型が14個・2段（issue #2385）。枠からはみ出さないか・捕手汎用を選ぶと捕手守備になるか"

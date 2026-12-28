@@ -325,7 +325,7 @@ namespace KokoSim.Unity.Member
         }
 
         // 背番号1〜9のランク：投=投手ランク（PlayerStrengthProfile.PitchingTier＝比較の「投」と同じ）、他=その守備位置の実効守備力ランク（issue #371）。
-        private static string SlotRank(DevelopingPlayer p, int number)
+        internal static string SlotRank(DevelopingPlayer p, int number)
         {
             if (number == 1)
             {

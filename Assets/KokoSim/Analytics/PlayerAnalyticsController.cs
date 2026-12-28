@@ -56,11 +56,16 @@ namespace KokoSim.Unity.Analytics
         {
             get
             {
-                if (_compareId < 0) return -1;
-                var r = RosterService.Active;
-                for (var i = 0; i < r.Count; i++) if (r[i].Id == _compareId) return i;
-                return -1;
+                return CompareIndexOf(RosterService.Active, _compareId);
             }
+        }
+
+        /// <summary>比較の相手 Id の、名簿での添字。未選択・居なくなった選手は -1（#3094）。</summary>
+        internal static int CompareIndexOf(System.Collections.Generic.IReadOnlyList<DevelopingPlayer> roster, int id)
+        {
+            if (id < 0) return -1;
+            for (var i = 0; i < roster.Count; i++) if (roster[i].Id == id) return i;
+            return -1;
         }
         private PlayerAnalyticsView _compareView;
 

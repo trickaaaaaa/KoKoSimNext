@@ -1,4 +1,10 @@
+using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Nation;
+using KokoSim.Engine.Season;
+using KokoSim.Unity.Analytics;
+using KokoSim.Unity.Member;
+using KokoSim.Unity.Practice;
 using KokoSim.Unity.Players;
 using KokoSim.Unity.Records;
 using KokoSim.Unity.Scout;
@@ -51,6 +57,47 @@ namespace KokoSim.EditorTests
             Assert.That(RecordsScreenController.LastKoshienValue(Rec("S", 2026, "P", 2027)), Is.EqualTo("春 P"));
             Assert.That(RecordsScreenController.LastKoshienValue(Rec("S", 2027, "P", 2026)), Is.EqualTo("夏 S"));
             Assert.That(RecordsScreenController.LastKoshienValue(Rec("S", 2027, "P", 2027)), Is.EqualTo("夏 S"));
+        }
+
+        [Test]
+        public void PracticeMatch_OwnTier_FollowsDisplayedPoints_NotRawStrength()
+        {
+            SaveGameIO.ResetForNewGame();
+            GameSeed.Reset(20261228UL);
+            NationService.Reset();
+            var own = NationService.ManagerSchool();
+            own.Strength = 49.6;   // 表示点は四捨五入で 50 → D。丸める前の 49.6 だと E になる
+            Assert.That(Tiers.DisplayPoints(own.Strength), Is.EqualTo(50));
+            Assert.That(PracticeMatchState.OwnTier(own), Is.EqualTo(Tiers.FromStrength(50)));
+            Assert.That(PracticeMatchState.OwnTier(own), Is.Not.EqualTo(own.Tier));
+            var label = new PracticeMatchState().BuildView().OwnLabel;
+            Assert.That(label, Does.EndWith("総合 " + Tiers.FromStrength(50) + "（50）"));
+        }
+
+        [Test]
+        public void MemberSetting_SlotRankForNumber1_MatchesComparePitchingTier()
+        {
+            SaveGameIO.ResetForNewGame();
+            GameSeed.Reset(20261228UL);
+            NationService.Reset();
+            foreach (var p in RosterService.Active)
+                Assert.That(MemberSettingState.SlotRank(p, 1),
+                    Is.EqualTo(PlayerStrengthProfile.Compute(p, TeamStrengthCoeff.Default).PitchingTier.ToString()), p.Name);
+        }
+
+        [Test]
+        public void CompareIndexOf_FollowsIdAndDropsDepartedPlayer()
+        {
+            SaveGameIO.ResetForNewGame();
+            GameSeed.Reset(20261228UL);
+            NationService.Reset();
+            var roster = RosterService.Active;
+            Assert.That(PlayerAnalyticsController.CompareIndexOf(roster, -1), Is.EqualTo(-1));
+            Assert.That(PlayerAnalyticsController.CompareIndexOf(roster, roster[3].Id), Is.EqualTo(3));
+            // 名簿が入れ替わっても Id で引く（添字3の人が抜けたら、残りの添字が詰まっても別人にならない）
+            var shrunk = roster.Where((_, i) => i != 3).ToList();
+            Assert.That(PlayerAnalyticsController.CompareIndexOf(shrunk, roster[3].Id), Is.EqualTo(-1));
+            Assert.That(PlayerAnalyticsController.CompareIndexOf(shrunk, roster[4].Id), Is.EqualTo(3));
         }
     }
 }
