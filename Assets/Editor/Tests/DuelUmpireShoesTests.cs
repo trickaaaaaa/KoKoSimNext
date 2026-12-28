@@ -134,6 +134,7 @@ namespace KokoSim.EditorTests
                     float y = l2w.MultiplyPoint3x4(verts[i]).y - ground;
                     if (left) lowL = Mathf.Min(lowL, y); else if (right) lowR = Mathf.Min(lowR, y);
                 }
+                UnityEngine.Debug.Log("[soles] kind=" + kind + " L=" + lowL + " R=" + lowR + " ground=" + ground + " scale=" + body.transform.lossyScale);
                 Assert.That(lowL, Is.EqualTo(0f).Within(0.005f), "左の靴底の最低点が地面から外れた(m)");
                 Assert.That(lowR, Is.EqualTo(0f).Within(0.005f), "右の靴底の最低点が地面から外れた(m)");
             }
