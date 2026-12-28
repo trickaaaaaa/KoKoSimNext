@@ -68,5 +68,28 @@ namespace KokoSim.EditorTests
             Assert.That(up.BatterX, Is.EqualTo(-0.75f).Within(1e-6f), "補正が働くのに立ち位置が旧のまま＝接触の芯が球から約13cm遠い");
             Assert.That(up.IdleYawDeg, Is.EqualTo(112f), "その版で動かした項目以外は調整値のまま");
         }
+
+        [Test]
+        public void V29_ThinsTheOverlayLines_ForTheColorMask_AndKeepsOtherTunedValues()
+        {
+            // v28 で保存された調整済みJSON＝重ね描きが描画先のアルファに書いていた頃の濃さ（#2659）
+            var saved = DuelCalibration.Default;
+            saved.Version = 28;
+            saved.ZoneLineAlpha = 0.22f;
+            saved.ZoneFillAlpha = 0.05f;
+            saved.BattedTrailAlpha = 0.25f;
+            saved.BatTrailFillAlpha = 0.20f;
+            saved.BatTrailEdgeAlpha = 0.50f;
+            saved.IdleYawDeg = 112f;
+
+            var up = DuelCalibration.Upgrade(saved);
+
+            Assert.That(up.ZoneLineAlpha, Is.EqualTo(0.06f).Within(1e-6f));
+            Assert.That(up.ZoneFillAlpha, Is.EqualTo(0.01f).Within(1e-6f));
+            Assert.That(up.BattedTrailAlpha, Is.EqualTo(0.06f).Within(1e-6f));
+            Assert.That(up.BatTrailFillAlpha, Is.EqualTo(0.05f).Within(1e-6f));
+            Assert.That(up.BatTrailEdgeAlpha, Is.EqualTo(0.18f).Within(1e-6f));
+            Assert.That(up.IdleYawDeg, Is.EqualTo(112f), "その版で動かした項目以外は調整値のまま");
+        }
     }
 }
