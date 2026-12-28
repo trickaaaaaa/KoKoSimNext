@@ -46,6 +46,8 @@
 #   wait_idle: ""       裏処理・ロードの幕・全国裏試合が止まるまで待つ（最大15分）。デバッグ開始のように長い手順を始めたあとに置く
 #   read: ngs-district  要素の中身（ドロップダウンは選択肢まで）を summary.json の reads に書く
 #   read: =GameSession.Current.PendingSenbatsuFieldIds   static から辿った値（コレクションは件数と先頭8件）。画面に出ない状態の確認用
+#   read: =TrainingWeek.CampMultiplier(18)   メソッドの戻り値も読める（引数は call と同じ書き方。戻り値からさらに辿ることはできない）
+#         一覧の要素は .0（先頭）・.-1（末尾）。型・メンバー・要素が見つからなければ FAILED（途中の値が null のときは null と書いて続ける）
 #   shot: 01-name | {name: 01-name, h: 1400}   いまの画面を撮る（同時に書体監査を summary.json へ）
 
 screens:
