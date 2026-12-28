@@ -84,7 +84,7 @@ namespace KokoSim.Unity.Practice
             var v = new PracticeMatchView
             {
                 WeekLabel = GameClock.CurrentLabel(),
-                OwnLabel = own.Name + "　総合 " + OwnTier(own) + "（" + Tiers.DisplayPoints(own.Strength) + "）",
+                OwnLabel = OwnLabelFor(own),
                 CostText = "¥" + scheduler.Cost.ToString("0") + "万",
             };
 
@@ -249,6 +249,10 @@ namespace KokoSim.Unity.Practice
         // ＝契約を解いた週に選択が残っていても null になって申込ボタンが落ちるだけで壊れない。
         /// <summary>自校の画面上のランク（点の四捨五入と同じ丸め）。受諾判定・開始時の再判定（GameSession.BeginPracticeMatch）と共通（#3094）。</summary>
         public static Tier OwnTier(School own) => Tiers.FromDisplayed(own.Strength);
+
+        /// <summary>自校の見出し「校名　総合 X（点）」。ランクと点は同じ丸めで揃える（#3094）。</summary>
+        internal static string OwnLabelFor(School own)
+            => own.Name + "　総合 " + OwnTier(own) + "（" + Tiers.DisplayPoints(own.Strength) + "）";
 
         private static School Find(int schoolId)
         {
