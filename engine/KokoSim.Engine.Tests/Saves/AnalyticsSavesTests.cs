@@ -134,6 +134,21 @@ public sealed class AnalyticsSavesTests
     }
 
     /// <summary>書けてしまった int.MinValue のセーブも読める。int を超える桁は壊れたセーブとして FormatException 系で落ちる。</summary>
+    /// <summary>週が50以上で保存された練習試合の記録は、読み込むと年内の週へ直る。公式戦の記録は変わらない（#3067）。</summary>
+    [Fact]
+    public void PracticeGameSavedWithAbsoluteWeek_IsFoldedToWeekOfYear()
+    {
+        var store = new AnalyticsEventStore();
+        var (r0, in0) = Game(1000);
+        var (r1, in1) = Game(1001);
+        var (r2, in2) = Game(1002);
+        store.Record(r0, Header(3) with { Year = 3, Week = 113 }, in0);   // 練習試合・3年目の通算週 113 → 13
+        store.Record(r1, Header(3) with { Year = 1, Week = 12 }, in1);    // 練習試合・1年目＝そのまま
+        store.Record(r2, Header(0) with { Year = 3, Week = 20 }, in2);    // 公式戦＝そのまま
+        var loaded = Reload(store).Analytics.Games;
+        Assert.Equal(new[] { 13, 12, 20 }, loaded.Select(g => g.Header.Week).ToArray());
+    }
+
     [Fact]
     public void IntMinValue_InASavedRecord_CanBeLoaded()
     {

@@ -81,7 +81,7 @@ namespace KokoSim.UnityEditorTools
             (StadiumDir, "t:Texture2D DuelCrowdAtlas", 0, true), // 外野の観客の絵（1024×2048）
         };
 
-        private const string StadiumDir = "Assets/KokoSim/Resources";
+        internal const string StadiumDir = "Assets/KokoSim/Resources";
         /// <summary>退避先（Resources の外・gitignore）。中身が残っていれば前回の戻し損ね。</summary>
         internal const string ParkDir = "Assets/WebDemoParked";
         /// <summary>ビルドの間だけ置く生成物（弾道の表・gitignore）。終わったら消す。</summary>
@@ -327,6 +327,35 @@ namespace KokoSim.UnityEditorTools
                 || HiddenResourceDirs.Any(d => Directory.Exists(Path.Combine(root, d) + "~"));
         }
 
+        /// <summary>
+        /// 退避した球場を <paramref name="dstDir"/> へ戻す。戻す先に同名の球場がもう在るときは、焼き直したほうを正として
+        /// 退避した古いほうを消す。戻せなかった物があれば退避フォルダは消さずに残す＝次のビルドの <see cref="HasLeftovers"/> が
+        /// 拾ってもう一度試す（<see cref="RestoreMetas"/> の控えと同じ扱い）。全部戻せたときだけフォルダを消す。
+        /// </summary>
+        /// <param name="move">アセットの移動（失敗は空でない文字列を返す。<see cref="AssetDatabase.MoveAsset"/> と同じ形）。</param>
+        /// <returns>退避フォルダを消したか。</returns>
+        internal static bool RestoreParkedStadiums(string parkDir, string dstDir, System.Func<string, string, string> move)
+        {
+            if (!AssetDatabase.IsValidFolder(parkDir)) return false;
+            var failed = 0;
+            foreach (var guid in AssetDatabase.FindAssets("", new[] { parkDir }))
+            {
+                var p = AssetDatabase.GUIDToAssetPath(guid);
+                if (AssetDatabase.IsValidFolder(p)) continue;
+                var dst = dstDir + "/" + Path.GetFileName(p);
+                if (File.Exists(dst))
+                {
+                    // 焼き直した同名の球場が在る＝退避した古いほうは要らない
+                    if (!AssetDatabase.DeleteAsset(p)) { Debug.LogError("[WebDemo] 退避した古い球場を消せない: " + p); failed++; }
+                    continue;
+                }
+                var err = move(p, dst);
+                if (!string.IsNullOrEmpty(err)) { Debug.LogError("[WebDemo] 球場を戻せない: " + p + " " + err); failed++; }
+            }
+            if (failed > 0) return false;
+            return AssetDatabase.DeleteAsset(parkDir);
+        }
+
         // ---- 後始末 ----------------------------------------------------------------
 
         /// <summary>隠した声・退避した球場・書き換えた音と画像の設定を元へ戻す。何も残っていなければ何もしない。</summary>
@@ -337,16 +366,7 @@ namespace KokoSim.UnityEditorTools
                 .Where(d => Directory.Exists(Path.Combine(root, d) + "~")).ToArray();
             if (leftHidden.Length > 0) PlayerBuilder.RestoreDirs(leftHidden);
 
-            if (AssetDatabase.IsValidFolder(ParkDir))
-            {
-                foreach (var guid in AssetDatabase.FindAssets("", new[] { ParkDir }))
-                {
-                    var p = AssetDatabase.GUIDToAssetPath(guid);
-                    var err = AssetDatabase.MoveAsset(p, StadiumDir + "/" + Path.GetFileName(p));
-                    if (!string.IsNullOrEmpty(err)) Debug.LogError("[WebDemo] 球場を戻せない: " + p + " " + err);
-                }
-                AssetDatabase.DeleteAsset(ParkDir);
-            }
+            RestoreParkedStadiums(ParkDir, StadiumDir, AssetDatabase.MoveAsset);
 
             if (Directory.Exists(GeneratedDir)) AssetDatabase.DeleteAsset(GeneratedDir);
 

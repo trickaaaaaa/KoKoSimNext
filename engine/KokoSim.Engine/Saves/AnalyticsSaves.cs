@@ -182,10 +182,15 @@ internal static class AnalyticsSaves
             fr2.ExpectEnd();
         }
 
+        // 練習試合（Kind 無し）は昔、通算の週（(年度-1)×50＋週）を入れていた＝年内の週（0〜49）へ直す。
+        // 公式戦は最初から年内の週なので触らない。1年目の値は変わらない（#3067）。
+        var kind = EnumJson.ReadNullable<TournamentKind>(o.Str("k"));
+        var week = o.Int("w");
+        if (kind is null && week >= new SeasonCalendar().WeeksPerYear) week %= new SeasonCalendar().WeeksPerYear;
         return new GameEventLog(new GameEventHeader
         {
-            SchoolId = o.Int("sid"), Year = o.Int("y"), Week = o.Int("w"), Month = o.Int("m"), Day = o.Int("d"), Sequence = o.Int("q"),
-            Kind = EnumJson.ReadNullable<TournamentKind>(o.Str("k")), RoundName = o.Str("rd") ?? "", IsOfficial = o.Bool("of"),
+            SchoolId = o.Int("sid"), Year = o.Int("y"), Week = week, Month = o.Int("m"), Day = o.Int("d"), Sequence = o.Int("q"),
+            Kind = kind, RoundName = o.Str("rd") ?? "", IsOfficial = o.Bool("of"),
             OpponentId = o.Int("oid"), OpponentName = o.Str("opp") ?? "", OpponentTier = EnumJson.Read<Tier>(o.Str("ot")),
             OpponentLinked = o.Bool("ol"), StadiumId = o.Str("st"), ManagerIsAway = o.Bool("away"), OwnGrades = grades, Spins = spins, Releases = releases,
         })
