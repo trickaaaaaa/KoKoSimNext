@@ -26,6 +26,7 @@ namespace KokoSim.Unity.Match
             public float MovedM;      // 捕ってから投げるまでに進んだ距離[m]
             public bool BareHand;     // 素手でつかむ（engine の印 PlaybackPlay.BareHandPickup・issue #3291）
             public Vector2 BallAt;    // 捕る瞬間の球の位置（x=一塁側・y=中堅側）
+            public float BallHeight;  // 素手でつかむ球の中心の高さ[m]（転がる球は engine では高さ0なので、掌に収まる高さまで上げる）
             public float Hold => TRelease - TCatch;
             public static Plan None => default;
         }
@@ -48,6 +49,8 @@ namespace KokoSim.Unity.Match
         public const float BareHandSideM = 0.26f;
         /// <summary>素手でつかむ瞬間、球が体の前にある距離[m]（同上）。</summary>
         public const float BareHandAheadM = 0.34f;
+        /// <summary>地面の球を素手でつかむとき、掌の中心（＝球の中心）が来る高さ[m]。</summary>
+        public const float BareHandMinBallHeightM = 0.05f;
         /// <summary>刻み[秒]（守備ビューの描画より細かく）。</summary>
         public const double StepSeconds = 1.0 / 60.0;
 
@@ -172,7 +175,7 @@ namespace KokoSim.Unity.Match
             plan = new Plan
             {
                 Active = true, Who = who, TCatch = (float)tc, TRelease = (float)tr, TEnd = (float)tEnd,
-                MovedM = (relPos - p2).magnitude, BareHand = bare, BallAt = ballAt,
+                MovedM = (relPos - p2).magnitude, BareHand = bare, BallAt = ballAt, BallHeight = Mathf.Max((float)be.H, BareHandMinBallHeightM),
             };
             return play with { Moves = moves, Ball = ball };
         }

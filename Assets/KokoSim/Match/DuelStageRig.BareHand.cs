@@ -25,6 +25,8 @@ namespace KokoSim.Unity.Match
 
         /// <summary>つかむ瞬間の腰の高さ（脚の長さに対する割合。試作の 0.45m÷0.70m）。</summary>
         private const float BareHandHipsRatio = 0.64f;
+        /// <summary>投げる瞬間の腰の高さ（脚の長さに対する割合）。グラブ版より低い所から起きるぶん、投げる所も低い。</summary>
+        private const float BareHandReleaseHipsRatio = 0.80f;
         /// <summary>腰を落とし始めるのは捕る何秒前か・背中を倒し始めるのは何秒前か。</summary>
         private const float BareHandDownSeconds = 0.68f, BareHandBendSeconds = 0.85f;
         /// <summary>つかむときの前傾の足し分[度]（腰・背骨）と、投げる側の肩を下げる角[度]。</summary>
@@ -36,13 +38,13 @@ namespace KokoSim.Unity.Match
         /// <summary>つかむ間、後ろへ伸ばす足の伸び（脚の長さに対する割合）。</summary>
         private const float BareHandRearLegRatio = 0.86f;
         /// <summary>つかんだ低さから投げる低さまで腰を戻す秒の上限（長く持つ野手も、踏み込んだ足の上を越える間に膝が潰れない）。</summary>
-        private const float BareHandHipsSettleSeconds = 0.36f;
-        /// <summary>くるぶしの高さ[m]・膝を畳む下限（股から足首まで÷脚の長さ）。</summary>
-        private const float BareHandAnkleM = 0.09f, BareHandMinLegRatio = 0.5f;
+        private const float BareHandHipsSettleSeconds = 0.42f;
+        /// <summary>膝を畳む下限（股から足首まで÷脚の長さ）。</summary>
+        private const float BareHandMinLegRatio = 0.5f;
         /// <summary>投げる腕を、上から投げる収録より下げる角[度]（横手に近い低い振り）。</summary>
         private const float BareHandArmSlotDeg = 35f;
-        /// <summary>地面の球をつかむ高さ[m]と、つかんだ後に手が上がる量[m]。</summary>
-        private const float BareHandBallY = 0.05f, BareHandLiftM = 0.35f;
+        /// <summary>つかんだ後に手が上がる量[m]。</summary>
+        private const float BareHandLiftM = 0.35f;
 
         /// <summary>a から b の間に 0→1 へ滑らかに上がる重み。</summary>
         private static float Ease01(float a, float b, float t) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));
@@ -123,9 +125,11 @@ namespace KokoSim.Unity.Match
             if (hips == null) return;
             for (int k = 0; k < 2; k++) if (ul[k] == null || ll[k] == null || ft[k] == null || toe[k] == null) return;
 
+            // 接地は1コマ前の姿勢のまま来る。先に今の収録の足で合わせてから直す（合わせ直しが後から来ると、腰も手も上下に跳ぶ）
+            GroundFix(a);
             var up = _root.transform.up;
             BareHandAxes(a, out var fwd, out var right);
-            float ground = _root.transform.position.y + a.GroundY;
+            float ground = _root.transform.position.y + a.GroundY, ankle = ground + a.AnkleOffset;
             float leg = Vector3.Distance(ul[0].position, ll[0].position) + Vector3.Distance(ll[0].position, ft[0].position);
             var fp = new[] { ft[0].position, ft[1].position };
             var fr = new[] { ft[0].rotation, ft[1].rotation };
@@ -141,9 +145,7 @@ namespace KokoSim.Unity.Match
             float y = hips.position.y - ground;
             float hy = before
                 ? Mathf.Lerp(y, leg * BareHandHipsRatio, down)
-                : Mathf.Min(y, Mathf.Lerp(Mathf.Lerp(leg * BareHandHipsRatio, leg * RunningThrowReleaseHipsRatio, settle), leg * RunningThrowStandHipsRatio, riseEase));
-            float lift = Mathf.Max(0f, Mathf.Min(toe[0].position.y, toe[1].position.y) - ground - 0.03f) * down;   // 走りの宙に浮く間は地面へ下ろす
-            for (int k = 0; k < 2; k++) fp[k] -= up * lift;
+                : Mathf.Min(y, Mathf.Lerp(Mathf.Lerp(leg * BareHandHipsRatio, leg * BareHandReleaseHipsRatio, settle), leg * RunningThrowStandHipsRatio, riseEase));
             hips.position += up * (hy - y);
 
             // 背中: 前へ倒し、投げる側の肩を下げる。つかんだ後は、投げる瞬間の前傾へ少しずつ戻す
@@ -171,7 +173,7 @@ namespace KokoSim.Unity.Match
                 var d = (BareHandBodyAt(when + 0.03f, sign) - BareHandBodyAt(when - 0.03f, sign)).normalized;
                 var plant = BareHandBodyAt(Mathf.Min(t, when), sign) + drift + d * (grab ? BareHandGrabStepM : BareHandThrowStepM)
                     + new Vector3(d.z, 0f, -d.x) * (grab ? 0.07f : -0.09f);
-                plant.y = BareHandAnkleM + a.GroundY;
+                plant.y = a.GroundY + a.AnkleOffset;
                 fp[k] = Vector3.Lerp(fp[k], _root.transform.TransformPoint(plant), w)
                     + up * (t < at ? 0.10f * 4f * inW * (1f - inW) : 0f);
                 var to = _root.transform.TransformDirection(d) - up * 0.45f;
@@ -186,17 +188,21 @@ namespace KokoSim.Unity.Match
                 back.y = ground + 0.13f;
                 fp[0] = Vector3.Lerp(fp[0], back, rear);
             }
+            // 低い方の足は必ず地面に着ける（走りの宙に浮く間も、腰の高さは上で決めた値のまま）
+            float lift = Mathf.Min(fp[0].y, fp[1].y) - ankle;
             for (int k = 0; k < 2; k++)
             {
+                fp[k] -= up * lift;
                 var v = fp[k] - ul[k].position;
                 float min = leg * BareHandMinLegRatio;
                 if (v.magnitude < min) fp[k] = ul[k].position + v.normalized * Mathf.Lerp(v.magnitude, min, down);
-                fp[k].y = Mathf.Max(fp[k].y, ground + 0.08f);
+                fp[k].y = Mathf.Max(fp[k].y, ankle);
                 v = fp[k] - ul[k].position;
                 if (v.magnitude > leg * 0.98f) fp[k] = ul[k].position + v.normalized * leg * 0.98f;
                 DuelIk.TwoBoneIk(ul[k], ll[k], ft[k], fp[k], 0f, fwd + up * 0.15f);
                 ft[k].rotation = fr[k];
             }
+            GroundFix(a);   // 脚が届き切らずに残った分（数mm）もこのコマのうちに消す
         }
 
         /// <summary>
@@ -227,7 +233,7 @@ namespace KokoSim.Unity.Match
             if (arm > 0f)
             {
                 // つかむ前: 捕る瞬間に球の所へ来る位置（骨はこのコマで固まり、体だけが進む）。つかんだ後: 体と一緒に進みながら上がる
-                var ball = new Vector3(_rt.BallAt.x * sign, BareHandBallY + BareHandLiftM * Ease01(tc, outEnd, t), _rt.BallAt.y)
+                var ball = new Vector3(_rt.BallAt.x * sign, _rt.BallHeight + BareHandLiftM * Ease01(tc, outEnd, t), _rt.BallAt.y)
                     + BareHandBodyAt(t, sign) - BareHandBodyAt(tc, sign);
                 var goal = _root.transform.TransformPoint(ball);
                 // 指を下、掌を前へ

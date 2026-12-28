@@ -2310,7 +2310,7 @@ namespace KokoSim.Unity.Match
                 bool bareHand = _rt.BareHand && IsRunningCatch(who, tc);
                 if (bareHand)
                 {
-                    pt = new Vector3((float)end.X, (float)end.H, (float)end.Y);
+                    pt = new Vector3((float)end.X, _rt.BallHeight, (float)end.Y);
                     bodyShift = Vector2.zero;
                     pulled = 0f;
                     lineOff = 0f;
