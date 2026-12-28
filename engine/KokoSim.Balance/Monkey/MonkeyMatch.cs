@@ -445,6 +445,17 @@ internal static class MonkeyMatch
                 Guarded(failures, "poke", true, () => r = RunStepwise(spec, pokeIllegalApi: true, passLive, true, maxPitchWindows));
                 if (pass == 0) live.AddRange(passLive);
                 if (r is null) break;
+                if (pass == 0)
+                {
+                    // DH の操作（PromoteDhToMound 等）を撃った試合の結果も整合の検査に掛ける（#3321・#3002 項目4）。
+                    // 受理された手が試合を壊したら「不正な手が効いた」観察として残す（方針は通常ケースと同じく未決）。
+                    Guarded(failures, "poke-invariants", true, () =>
+                    {
+                        var (_, _, pokeCtx) = Build(spec, capturePitches: false);
+                        foreach (var v in MatchInvariants.Check(r!, pokeCtx))
+                            live.Add(new("illegal-effect:poke:" + v.Name, v.Detail, FailureSeverity.Observation));
+                    });
+                }
                 var canon = MatchInvariants.Canonical(r);
                 if (first is null) first = canon;
                 else if (first != canon) failures.Add(new("nondeterministic", "不正な手を撃った試合を同じシードで2回解いた結果が違う", FailureSeverity.Bug));
