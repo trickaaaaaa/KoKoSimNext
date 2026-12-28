@@ -196,14 +196,14 @@ namespace KokoSim.Unity.Tournament
             Debug.Log("[SBFLOW] " + (_fail == 0 ? "PASS" : "FAIL(" + _fail + ")") + "\n" + _log);
         }
 
-        /// <summary>
-        /// 対話中の大会があれば決着まで消化し、結果を閉じる（連鎖で次の大会へ入ればそれも消化する）。
-        /// 秋季県大会→地区大会→神宮大会の連鎖を1本のループで追う。
-        /// </summary>
         /// <summary>連鎖の途中で入った大会の種別（地区予選→県大会の順に入ったかの確認用）。</summary>
         private readonly System.Collections.Generic.HashSet<TournamentKind> _seenKinds
             = new System.Collections.Generic.HashSet<TournamentKind>();
 
+        /// <summary>
+        /// 対話中の大会があれば決着まで消化し、結果を閉じる（連鎖で次の大会へ入ればそれも消化する）。
+        /// 秋季県大会→地区大会→神宮大会の連鎖を1本のループで追う。
+        /// </summary>
         private IEnumerator PlayChainToCompletion()
         {
             var guard = 0;
