@@ -55,7 +55,14 @@ namespace KokoSim.Unity.Match
         /// 収録の歩きは構えに対して背中・腕で約56°・足で約62°（一塁は約46°）、鏡映した左打者はそのぶん一塁から外れるので、
         /// 実測（<c>DuelStageHitByPitchTests.TheBatterWalksOffTowardFirstBase</c>）で一塁の向きへ合わせた。
         /// </summary>
-        private float HbWalkTurnDeg => _hbPart == HbPart.Leg ? (_batter.Mirrored ? -110f : -17f) : (_batter.Mirrored ? -102f : -10f);
+        private float HbWalkTurnDeg => (_hbPart == HbPart.Leg ? (_batter.Mirrored ? -110f : -17f) : (_batter.Mirrored ? -102f : -10f))
+            + Mathf.DeltaAngle(_hbAlignYaw, _hbPart == HbPart.Leg ? HbAlignRefLegDeg : HbAlignRefDeg);
+        /// <summary>
+        /// 上の回す量を合わせたときの、足を合わせ終わった体の向き[度]（ふだんの構え・<see cref="HbFeetAlign"/>・鏡映の内側の値＝左右同じ）。
+        /// バントの構えは足の並びが違い、体の向きが変わるので、その差を歩き出しで引く（引かないと一塁から約35度外れた）。
+        /// </summary>
+        private const float HbAlignRefDeg = 121.9f, HbAlignRefLegDeg = 151.0f;
+        private float _hbAlignYaw;
         private const float HbFootShare = 0.4f;      // 両足の寄せ: 右足（軸足）寄りの割合
         private const float HbFootFadeM = 0.25f;     // 足が地面を離れて動いた距離がこれに達したら差を消し切る
         private const float HbApologyAt = 1.15f;     // 投手が帽子へ手をやり始める（当たってから）
@@ -83,7 +90,14 @@ namespace KokoSim.Unity.Match
             if (!_hbOn) return;
             bool ballMoved = _hbStage >= 2;
             _hbOn = false;
-            if (_hbStage >= 1 && _batter != null) _batter.RebaseXWhileSwinging = _hbRebaseWas;
+            if (_hbStage >= 1 && _batter != null)
+            {
+                _batter.RebaseXWhileSwinging = _hbRebaseWas;
+                // 先に構えの収録へ戻しておく: 歩いた死球の収録から次の姿勢へ直接切り替えると、収録の移動の残りが1度だけ足され、
+                // 次の打者の最初の1コマが打席から16〜30cm横へずれて映った（この切り替えで受け取っておけば次は足されない）
+                if (_batter.IdleClip != null) SetActorClip(_batter, _batter.IdleClip, 0f, _batter.IdleEndAt);
+                _batter.Speed = 1f;
+            }
             _hbBlends.Clear();
             if (_pitcher != null) _pitcher.EndAt = _pitcher.DefaultEndAt;
             if (_bat != null) _bat.SetActive(true);   // 手放したバットは次の AlignBat が手元へ戻す
@@ -152,6 +166,7 @@ namespace KokoSim.Unity.Match
             var a1 = In(_hbFootFrom[0]) - In(_hbFootFrom[1]); var a0 = In(HbFoot(0)) - In(HbFoot(1)); a1.y = a0.y = 0f;
             float turn = Vector3.SignedAngle(a0, a1, Vector3.up);
             g.localRotation = Quaternion.Euler(0f, turn, 0f) * g.localRotation;
+            _hbAlignYaw = g.localEulerAngles.y;
             var r = _hbFootFrom[1] - HbFoot(1); var l = _hbFootFrom[0] - HbFoot(0); r.y = l.y = 0f;
             var shift = Vector3.Lerp(r, l, HbFootShare);
             g.position += _root.transform.TransformVector(shift); GroundFix(_batter);
