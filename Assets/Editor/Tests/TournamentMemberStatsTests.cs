@@ -32,7 +32,7 @@ namespace KokoSim.EditorTests
                 },
                 AwayPitching = new[]
                 {
-                    new PitchingLine("二刀流", 27, 30, 5, 1, 8, 2, 100, SourceId: TwoWay, EarnedRuns: 3),
+                    new PitchingLine("二刀流", 27, 30, 5, 3, 8, 2, 100, SourceId: TwoWay, EarnedRuns: 3),
                 },
             };
             var book = new StatBook();

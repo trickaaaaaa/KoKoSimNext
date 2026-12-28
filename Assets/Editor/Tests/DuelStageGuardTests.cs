@@ -2314,14 +2314,15 @@ namespace KokoSim.EditorTests
             return sb.ToString();
         }
 
+        private const int MaxUncaughtSweepCases = 0;     // 2026-12-28 の実測（117本中すべて捕球を組めた）
+        private const int MaxUnmeasuredGloveCases = 0;   // 同・グラブ誤差が未計測の当たりも0
+
         /// <summary>
         /// 外野手が左右・前後へ走って捕るとき、描かれた球が捕球の直前に engine の線（放物線・転がり）を外れて
         /// グラブへ吸い込まれないこと（issue #1768）。捕球前0.3秒の球の横ずれが小さく、ゴロは捕球直前の速さが
         /// engine の転がる速さのまま残る（捕球点へ補間すると終端速度が0になり、減速しながら止まった点へ寄っていた）。
         /// 実測の表は <c>out/issue1768-sweep.tsv</c> に書く。
         /// </summary>
-        private const int MaxUncaughtSweepCases = 0;     // 2026-12-28 の実測（117本中すべて捕球を組めた）
-        private const int MaxUnmeasuredGloveCases = 0;   // 同・グラブ誤差が未計測の当たりも0
 
         [Test]
         public void OutfieldCatch_BallStaysOnItsLine_WhileFielderRunsSideways()
