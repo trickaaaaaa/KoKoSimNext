@@ -8,11 +8,11 @@ namespace KokoSim.Engine.Nation.Tournaments;
 /// 大会展望の文を部品から組む（issue #784）。語彙は <see cref="PreviewPhrases"/>（data/preview-phrases.yaml）、
 /// ここは「どの置き場から何番目を採るか」の規則だけを持つ。
 ///
-/// <para><b>被らせない仕組み</b>: 文は3つの部品（置き場A×B×C）の組み合わせ。同じ置き場の組を使う学校・選手に、
-/// 大会の中で<b>別々の通し番号 k</b> を振り、k を組み合わせ番号へ写す。写像は (k×P＋塩) mod M
-/// （M＝3つの本数の積、P は M と互いに素）なので、k が M 未満なら別々の k は必ず別々の組み合わせになる。
-/// 置き場の組が違う2校は、どれかの部品が別の置き場から来るので文が一致しない。
-/// 材料の一文（<c>school.note.*</c>・<c>player.note.*</c>・issue #2099）は3部品の間に挟むだけ＝被らない保証は3部品が持つ。</para>
+/// <para><b>被らせない仕組み</b>: 文は3つの部品（置き場A×B×C）の組み合わせ。大会の中で学校・選手に<b>別々の番号 k</b> を振り、
+/// k を各部品の番号へ写す（<see cref="Spread"/>）。k が3つの本数の積未満なら、別々の k は必ず別々の組み合わせになる。
+/// さらに k が 0〜3 の4つ（◎○▲＝同じ画面に並ぶ学校・選手）は、<b>どの部品も重ならない</b>（#3427。以前は番号が隣でも
+/// 結びがほとんど動かず、注目選手4人の結びが同じになっていた）。部品の始点は置き場の名前と年度だけで決めるので、
+/// 特徴や学年が違って置き場の組が違う2人でも、同じ置き場（結びなど）からは必ず別の文を採る。</para>
 ///
 /// <para><b>材料は画面で見えるものだけ</b>（issue #2099）: 見える能力（台帳の <see cref="AbilityVisibility.Shown"/>）・
 /// 見える特殊能力・最速（km/h）・持ち球の数・学年・実際の成績。見えない能力（選球眼・弾道・性格・隠しスキル・
@@ -23,9 +23,6 @@ namespace KokoSim.Engine.Nation.Tournaments;
 /// </summary>
 internal static class PreviewWriter
 {
-    // M（多くても数千）と互いに素な大きな素数。
-    private const ulong Stride = 1_000_003UL;
-
     // ===== 成績を材料にする舞台 =====
 
     /// <summary>
@@ -35,22 +32,41 @@ internal static class PreviewWriter
     internal static bool UsesStats(PreviewStage stage)
         => stage is PreviewStage.SummerKoshien or PreviewStage.Regional or PreviewStage.RegionalPlayoff or PreviewStage.Jingu or PreviewStage.SenbatsuKoshien;
 
-    /// <summary>成績の文の頭（「県予選では3本塁打」の「県予選では」）。</summary>
-    internal static string PeriodPhrase(PreviewStage stage) => stage switch
+    /// <summary>
+    /// 成績の文が指す大会の呼び名（「県予選」）。センバツは学校ごとに違う（秋の九州大会・21世紀枠は秋の県大会 など）ので、
+    /// 呼び元が <see cref="SenbatsuQualifierName"/> で渡す。渡されなければ、どの学校にも当てはまる「秋の大会」（#3427）。
+    /// </summary>
+    internal static string PeriodName(PreviewStage stage, string? ofSchool = null) => stage switch
     {
-        PreviewStage.SummerKoshien => "県予選では",
-        // 地区大会に出ていない学校（21世紀枠）・県大会が地区大会を兼ねる東京・北海道もあるので、大会の呼び名は書かない（#3427）
-        PreviewStage.SenbatsuKoshien => "秋の大会では",
-        _ => "この秋は",
+        PreviewStage.SummerKoshien => "県予選",
+        PreviewStage.SenbatsuKoshien => string.IsNullOrEmpty(ofSchool) ? "秋の大会" : ofSchool,
+        _ => "この秋",
     };
+
+    /// <summary>成績の文の頭（「県予選では3本塁打」の「県予選では」）。</summary>
+    internal static string PeriodPhrase(PreviewStage stage, string? ofSchool = null)
+        => PeriodName(stage, ofSchool) + (UsesStats(stage) && stage is not (PreviewStage.SummerKoshien or PreviewStage.SenbatsuKoshien) ? "は" : "では");
+
+    // ===== 番号の振り方 =====
+
+    /// <summary>
+    /// 学校→番号。◎○▲ を 0 から先に、残りを戦力順に続ける（1校だけ欲しいときも全体から同じ番号が出る）。
+    /// </summary>
+    internal static Dictionary<int, int> Slots(IReadOnlyList<School> ranked, IReadOnlyDictionary<int, ContenderMark> marks)
+    {
+        var slots = new Dictionary<int, int>(ranked.Count);
+        foreach (var s in ranked) if (marks[s.Id] != ContenderMark.None) slots[s.Id] = slots.Count;
+        foreach (var s in ranked) if (marks[s.Id] == ContenderMark.None) slots[s.Id] = slots.Count;
+        return slots;
+    }
 
     // ===== 学校の寸評 =====
 
     /// <summary>
-    /// 出場校全体の寸評（書き出し＋特徴＋［材料］＋締め）。通し番号は「置き場の組」ごとに戦力順で振る
-    /// ＝1校だけ欲しいとき（<see cref="TournamentPreviewBuilder.BuildRosterFor"/>）も全体を数えれば同じ文になる。
+    /// 出場校全体の寸評（書き出し＋特徴＋材料 か 締め）。番号は、◎○▲ は <see cref="Slots"/>、無印は「書き出し×特徴」の組ごとに
+    /// 戦力順で振る＝1校だけ欲しいとき（<see cref="TournamentPreviewBuilder.BuildRosterFor"/>）も全体を数えれば同じ文になる。
     /// 3部品の材料は格付け・順位・3軸・校風だけ（全出場校ぶん軽く出せる）。チームを組んだ学校だけ
-    /// <paramref name="noteFor"/> が材料の一文（<see cref="SchoolNote"/>）を返し、特徴と締めの間に挟む。
+    /// <paramref name="noteFor"/> が材料の一文（<see cref="SchoolNote"/>）を返す。材料がある学校は締めを省く（事実を優先・#3427）。
     /// </summary>
     public static Dictionary<int, string> SchoolBlurbs(
         IReadOnlyList<School> ranked, IReadOnlyDictionary<int, TeamRating> ratings,
@@ -59,33 +75,27 @@ internal static class PreviewWriter
     {
         var result = new Dictionary<int, string>(ranked.Count);
         var counters = new Dictionary<string, int>();
+        var slots = Slots(ranked, marks);
         for (var i = 0; i < ranked.Count; i++)
         {
             var s = ranked[i];
             var r = ratings[s.Id];
             var band = Band(marks[s.Id], i + 1, ranked.Count);
-            var league = stage.IsLeague() && band is "fav" or "cont" or "dark";
-            var strength = band is "fav" or "cont" or "dark" or "upper" ? ".strong" : ".weak";
-            var openKey = league ? "school.open.league." + band : "school.open." + band;
+            var marked = band is "fav" or "cont" or "dark";
+            var strength = marked || band == "upper" ? ".strong" : ".weak";
+            var openKey = marked && stage.IsLeague() ? "school.open.league." + band
+                : band is "lower" or "bottom" && Area(stage) != "県内" ? "school.open.wide." + band
+                : "school.open." + band;
             var profile = Profile(r);
             // 「凹凸が無い」は強い学校なら穴が無い、弱い学校ならどれもまだ武器でない＝意味が逆なので強弱で分ける
             var bodyKey = "school.body." + profile + (profile == "balanced" ? strength : "");
-            var closeKey = "school.close." + StyleKey(s.Style) + strength;
+            var closeKey = "school.close." + (SaysTheSame(profile, s.Style) ? "standard" : StyleKey(s.Style)) + strength;
 
-            var group = openKey + "|" + bodyKey + "|" + closeKey;
-            var k = Next(counters, group);
-            // ◎○▲ は展望の上段に数校だけ並ぶ＝同じ印どうしは書き出しから変える（対抗2校が同じ一文で始まらない）。
-            // 書き出しが違えば文全体も違うので、被らない保証はそのまま。
-            string[] parts;
-            if (band is "fav" or "cont" or "dark")
-            {
-                var bc = ComposeParts(phrases, k, Salt(group, yearIndex), bodyKey, closeKey);
-                parts = new[] { Pick1(phrases.Pool(openKey), Next(counters, openKey), Salt(openKey, yearIndex)), bc[0], bc[1] };
-            }
-            else
-                parts = ComposeParts(phrases, k, Salt(group, yearIndex), openKey, bodyKey, closeKey);
+            var k = marked ? slots[s.Id] : Next(counters, openKey + "|" + bodyKey);
+            // 無印は、特徴が違えば書き出しの始点もずらす（特徴ごとに 0 から振るので、そのままだと同じ書き出しに偏る）
+            var parts = ComposeParts(phrases, k, stage, yearIndex, openKey, bodyKey, closeKey, groupA: marked ? "" : "|" + bodyKey);
             var note = noteFor?.Invoke(s) ?? "";
-            var text = parts[0] + parts[1] + note + parts[2];
+            var text = parts[0] + parts[1] + (note.Length > 0 ? note : parts[2]);
             result[s.Id] = Fill(text, ("{field}", ranked.Count.ToString()), ("{seed}", (i + 1).ToString()),
                 ("{strong}", AxisName(r, strongest: true)), ("{weak}", AxisName(r, strongest: false)));
         }
@@ -120,6 +130,18 @@ internal static class PreviewWriter
         if (top.Item2 - low.Item2 <= 4) return "balanced";
         return top.Item2 - mid.Item2 >= mid.Item2 - low.Item2 ? "spike." + top.Item1 : "hole." + low.Item1;
     }
+
+    /// <summary>
+    /// 特徴（3軸の形）と校風の締めが同じこと・逆のことを言う組か（「守備の堅さが土台」×「守って試合を作る」、
+    /// 「課題は打線」×「どこからでも長打が出る」）。締めを standard に替える（#3427）。
+    /// </summary>
+    internal static bool SaysTheSame(string profile, SchoolStyle style) => style switch
+    {
+        SchoolStyle.DefensiveMinded => profile is "spike.def" or "hole.def" or "spike.pitch",
+        SchoolStyle.PowerHitting => profile is "spike.bat" or "hole.bat",
+        SchoolStyle.AceDependent => profile is "spike.pitch" or "hole.pitch",
+        _ => false,
+    };
 
     internal static string StyleKey(SchoolStyle s) => s switch
     {
@@ -167,7 +189,7 @@ internal static class PreviewWriter
     /// </summary>
     public static string SchoolNote(
         School school, TeamRating rating, Match.Game.Team team, Pick pick, StatBook? book,
-        PreviewStage stage, int seed, int yearIndex, PreviewPhrases phrases)
+        PreviewStage stage, int number, int yearIndex, PreviewPhrases phrases, string? periodName = null)
     {
         var profile = Profile(rating);
         var members = Members(team);
@@ -183,7 +205,7 @@ internal static class PreviewWriter
         var ace = Ace(team);
         var aceName = ("{ace}", AceName(ace, members));
         var stats = UsesStats(stage) ? book : null;
-        var period = ("{period}", PeriodPhrase(stage));
+        var period = ("{period}", PeriodPhrase(stage, periodName));
 
         // 投手の頭数。成績がある大会は実際の登板（投球回）、無い大会は投手として置かれた選手の能力で見る。
         if (stats is not null)
@@ -210,7 +232,7 @@ internal static class PreviewWriter
         {
             var kmh = (int)System.Math.Round(ace.Pitching.MaxVelocityKmh);
             if (kmh >= AceKmhNote)
-                cands.Add(("school.note.ace.kmh", new[] { ("{kmh}", kmh.ToString()), aceName }));
+                cands.Add((AceKmhKey(ArchetypeOf(ace)), new[] { ("{kmh}", kmh.ToString()), aceName }));
             if (stats is not null && profile != "hole.pitch" && ace.SourceId is int id && stats.Get(id)?.Pitching is { } ap)
             {
                 if (ap.Outs >= AceEraMinOuts && ap.Era <= AceEraNote)
@@ -263,9 +285,37 @@ internal static class PreviewWriter
         }
 
         if (cands.Count == 0) return "";
-        var (key, fill) = cands[(int)(Salt("school.note|" + seed, yearIndex) % (ulong)cands.Count)];
-        return Fill(Pick1(phrases.Pool(key), seed - 1, Salt(key, yearIndex)), fill);
+        // 話の種類（学年／投手／打撃と足／守り）を番号ごとに1つずつずらして選ぶ＝並ぶ4校が、そろって「エースが一人で投げた」に
+        // ならない（#3427）。その種類の材料が無い学校は、当てはまる学校の少ない種類から順に送る（投手の話はほとんどの学校にある＝最後）
+        var first = (int)((Salt("school.note", yearIndex, stage) + (ulong)number) % 4);
+        var best = cands.Min(x => NoteKind(x.Key) == first ? -1 : System.Array.IndexOf(NoteKindFallback, NoteKind(x.Key)));
+        var kind = best < 0 ? first : NoteKindFallback[best];
+        var same = cands.Where(x => NoteKind(x.Key) == kind).ToList();
+        var (key, fill) = same[(int)(Salt("school.note|" + number, yearIndex, stage) % (ulong)same.Count)];
+        return Fill(Pick1(phrases.Pool(key), number - 1, Salt(key, yearIndex, stage)), fill);
     }
+
+    private static readonly int[] NoteKindFallback = { 3, 0, 2, 1 };
+
+    /// <summary>材料の一文が何の話か（0=学年 1=投手 2=打撃と足 3=守り）。</summary>
+    internal static int NoteKind(string key) => key switch
+    {
+        "school.note.veteran" or "school.note.young" => 0,
+        "school.note.defense" or "school.note.stat.runs" or "school.note.stat.runs.strong" => 3,
+        "school.note.run" => 2,
+        _ => key.StartsWith("school.note.stat.", System.StringComparison.Ordinal) ? 2 : 1,
+    };
+
+    /// <summary>
+    /// エースの最速を書く置き場。球質タイプの名前は書かず、言い回しだけを変える（変化球で打ち取る投手に「速球が武器」と書かない・#3427）。
+    /// </summary>
+    internal static string AceKmhKey(PitcherArchetype type) => "school.note.ace.kmh." + type switch
+    {
+        PitcherArchetype.Power or PitcherArchetype.Flamethrower => "fast",
+        PitcherArchetype.Finesse or PitcherArchetype.Pinpoint => "control",
+        PitcherArchetype.SoftToss or PitcherArchetype.BreakingBallArtist => "breaking",
+        _ => "balanced",
+    };
 
     // 成績の置き場の名前。線に届かなければ null、強い言い方の線に届けば ".strong"（#3427）。
     internal static string? HomeRunKey(int hr, int games)
@@ -283,7 +333,8 @@ internal static class PreviewWriter
     internal static string AceName(Player ace, IReadOnlyList<Player> members)
     {
         var surname = Season.PlayerNameGenerator.Surname(ace.Name);
-        var clash = members.Any(m => !ReferenceEquals(m, ace)
+        // 本人は背番号と名前で除く（投手兼DHなどで、守備位置だけ違う同じ選手の実体が打順の側にも居ることがある）
+        var clash = members.Any(m => !ReferenceEquals(m, ace) && !(m.UniformNumber > 0 && m.UniformNumber == ace.UniformNumber && m.Name == ace.Name)
             && Season.PlayerNameGenerator.Surname(m.Name) == surname);
         return clash ? ace.Name.Replace("　", "").Replace(" ", "") : surname;
     }
@@ -454,26 +505,30 @@ internal static class PreviewWriter
     };
 
     /// <summary>
-    /// 注目選手の紹介文（見出し＋描写＋［材料］＋結び）。通し番号は出場校の中の戦力順（seed−1）＝チームを組まずに
-    /// 全校ぶんを数える必要が無い。置き場の組が同じなら、組み合わせ数（いまは320）までの大会で被らない。
+    /// 注目選手の紹介文（見出し＋材料 か 描写＋結び）。番号は <see cref="Slots"/>（◎○▲ が先）＝チームを組まずに決まるので、
+    /// 1校だけ欲しいときに全校ぶんを数える必要が無い。同じ画面に並ぶ ◎○▲ の4人は、見出し・描写・結びのどれも重ならない。
+    /// 材料（<see cref="PlayerNote"/>）がある選手は描写を省く（事実を優先・#3427）。
     /// 成績で選んだ特徴の見出しは水準で分けない（数字がそのまま水準を語る）。
     /// </summary>
-    public static string PlayerBlurb(Pick pick, int seed, PreviewStage stage, int yearIndex, PreviewPhrases phrases,
-        string note = "")
+    public static string PlayerBlurb(Pick pick, int slot, PreviewStage stage, int yearIndex, PreviewPhrases phrases,
+        string note = "", string? periodName = null)
     {
         var headKey = IsStatTrait(pick.Trait)
             ? "player.head." + pick.Trait
             : "player.head." + pick.Trait + "." + LevelOf(pick.Level, stage);
-        var bodyKey = "player.body." + pick.Trait;
         var tailKey = TailKey(pick.Player.Grade, stage);
-        var group = headKey + "|" + bodyKey + "|" + tailKey;
-        var parts = ComposeParts(phrases, seed - 1, Salt(group, yearIndex), headKey, bodyKey, tailKey);
-        return Fill(parts[0] + parts[1] + note + parts[2],
-            ("{area}", Area(stage)), ("{period}", PeriodPhrase(stage)), ("{stat}", pick.Stat ?? ""));
+        // 描写を省くときは、見出し×結びだけで番号を写す（描写の桁に番号を使うと、省いた分だけ同じ文が出やすくなる）
+        var parts = note.Length > 0
+            ? ComposeParts(phrases, slot, stage, yearIndex, headKey, tailKey, "player.body." + pick.Trait)
+            : ComposeParts(phrases, slot, stage, yearIndex, headKey, "player.body." + pick.Trait, tailKey);
+        return Fill(note.Length > 0 ? parts[0] + note + parts[1] : parts[0] + parts[1] + parts[2],
+            ("{area}", Area(stage)), ("{period}", PeriodPhrase(stage, periodName)), ("{stat}", pick.Stat ?? ""));
     }
 
     // 選手の材料: 完投型と書くスタミナ（表示Lv。全国のエースの上位2割ほど）。
     private const int StaminaNoteLevel = 65;
+    // 見出し4×結び10
+    private const int NoteStep = 40;
 
     /// <summary>
     /// 見どころとして書く特殊能力（見えるものだけ・良いものだけ）。打者の紹介には打撃・チーム・体質の、エースの紹介には
@@ -498,7 +553,8 @@ internal static class PreviewWriter
     /// （直球だけ／変化球3種類以上）から、当てはまるものを通し番号と年度で1つ選ぶ。当てはまらなければ空文字。
     /// 最速・防御率・奪三振は注目選手の成績行（<see cref="NotablePlayer.StatLine"/>）が書くのでここでは書かない。
     /// </summary>
-    public static string PlayerNote(Pick pick, int seed, int yearIndex, PreviewPhrases phrases)
+    /// <param name="number">番号（<see cref="Slots"/>＋1）。1〜4 の4人は、同じ材料でも別の言い方になる。</param>
+    public static string PlayerNote(Pick pick, int number, PreviewStage stage, int yearIndex, PreviewPhrases phrases)
     {
         var p = pick.Player;
         var cands = new List<(string Key, (string, string)[] Fill)>();
@@ -514,17 +570,23 @@ internal static class PreviewWriter
         if (pick.Ace)
         {
             var a = p.Pitching;
-            if (PitcherAttributes.LevelFromStaminaPitches(a.StaminaPitches) >= StaminaNoteLevel)
+            // 強い学校のエースはほとんどが完投でき、変化球も3種類以上ある＝並ぶ4人がそろって同じ話になる。
+            // 番号4つのうち1つずつにだけ、完投の話・変化球の話を許す（ほかの選手は描写で書く・#3427）
+            var turn = (Salt("player.note.ace", yearIndex, stage) + (ulong)number) % 4;
+            if (turn == 0 && PitcherAttributes.LevelFromStaminaPitches(a.StaminaPitches) >= StaminaNoteLevel)
                 cands.Add(("player.note.ace.stamina", System.Array.Empty<(string, string)>()));
             var breaking = a.EffectiveRepertoire.Count(s => s.Type != PitchType.Fastball);
-            // 直球だけ、は速球で押す型だけ（変化球・緩急・制球を看板にする型の紹介と食い違う）
-            var fastballType = pick.Trait is "ace.power" or "ace.flamethrower" or "ace.balanced";
+            // 直球だけ、は速球で押す型だけ（変化球・緩急・制球・総合力を看板にする型の紹介と食い違う）
+            var fastballType = pick.Trait is "ace.power" or "ace.flamethrower";
             if (breaking == 0 && fastballType) cands.Add(("player.note.ace.fastball", System.Array.Empty<(string, string)>()));
-            else if (breaking >= 3) cands.Add(("player.note.ace.repertoire", new[] { ("{pitches}", breaking.ToString()) }));
+            // 変化球が看板の型は、見出しが同じことを言う
+            else if (turn == 2 && breaking >= 3 && pick.Trait != "ace.artist") cands.Add(("player.note.ace.repertoire", new[] { ("{pitches}", breaking.ToString()) }));
         }
         if (cands.Count == 0) return "";
-        var (key, fill) = cands[(int)(Salt("player.note|" + seed, yearIndex) % (ulong)cands.Count)];
-        return Fill(Pick1(phrases.Pool(key), seed - 1, Salt(key, yearIndex)), fill);
+        var (key, fill) = cands[(int)(Salt("player.note|" + number, yearIndex, stage) % (ulong)cands.Count)];
+        // 見出し×結びが一巡したら、言い方を1つずらす
+        var k = number - 1 + (number - 1) / NoteStep;
+        return Fill(Pick1(phrases.Pool(key), k, Salt(key, yearIndex, stage)), fill);
     }
 
     /// <summary>
@@ -543,9 +605,9 @@ internal static class PreviewWriter
     }
 
     /// <summary>1校詳細の寸評に挟む導入（「注目は2年の山田。」）。氏名の全角空白は詰める。</summary>
-    public static string Intro(Pick pick, int seed, int yearIndex, PreviewPhrases phrases)
+    public static string Intro(Pick pick, int seed, int yearIndex, PreviewPhrases phrases, PreviewStage stage)
     {
-        var text = Pick1(phrases.Pool("player.intro"), seed - 1, Salt("player.intro", yearIndex));
+        var text = Pick1(phrases.Pool("player.intro"), seed - 1, Salt("player.intro", yearIndex, stage));
         return Fill(text, ("{grade}", pick.Player.Grade.ToString()),
             ("{name}", pick.Player.Name.Replace("　", "").Replace(" ", "")));
     }
@@ -564,37 +626,45 @@ internal static class PreviewWriter
     }
 
     private static string Pick1(IReadOnlyList<string> pool, int k, ulong salt)
-        => pool[(int)(((ulong)k * Stride + salt) % (ulong)pool.Count)];
+        => pool[(int)(((ulong)k + salt) % (ulong)pool.Count)];
 
-    /// <summary>2部品版（◎○▲の特徴＋締め）。</summary>
-    private static string[] ComposeParts(PreviewPhrases phrases, int k, ulong salt, string keyA, string keyB)
+    /// <summary>
+    /// 番号 k を3部品の番号へ写す。k が a×b×c 未満なら1対1（別々の k は必ず別々の組）で、k がどれかの本数より小さい間は
+    /// 1つ進むごとに3つとも動く＝近い番号どうしは、どの部品も重ならない。
+    /// </summary>
+    internal static (int A, int B, int C) Spread(int k, int a, int b, int c)
     {
-        var a = phrases.Pool(keyA);
-        var b = phrases.Pool(keyB);
-        var idx = ((ulong)k * Stride + salt) % ((ulong)a.Count * (ulong)b.Count);
-        return new[] { a[(int)(idx % (ulong)a.Count)], b[(int)(idx / (ulong)a.Count)] };
+        var q = k / a;
+        var r = q / b;
+        // 上の桁が動いたときの進み幅。1対1になる最小の値（互いに素）を選ぶ
+        var m = 0;
+        while (Gcd(a + m, b) != 1) m++;
+        var n = 0;
+        while (Gcd(a * b + n, c) != 1) n++;
+        return (k % a, (k + q * m) % b, (k + r * n) % c);
     }
 
-    private static string[] ComposeParts(PreviewPhrases phrases, int k, ulong salt, string keyA, string keyB, string keyC)
+    private static int Gcd(int x, int y) => y == 0 ? x : Gcd(y, x % y);
+
+    private static string[] ComposeParts(PreviewPhrases phrases, int k, PreviewStage stage, int yearIndex, string keyA, string keyB, string keyC, string groupA = "")
     {
-        var a = phrases.Pool(keyA);
-        var b = phrases.Pool(keyB);
-        var c = phrases.Pool(keyC);
-        var m = (ulong)a.Count * (ulong)b.Count * (ulong)c.Count;
-        var idx = ((ulong)k * Stride + salt) % m;
-        var ia = (int)(idx % (ulong)a.Count);
-        var rest = idx / (ulong)a.Count;
-        var ib = (int)(rest % (ulong)b.Count);
-        var ic = (int)(rest / (ulong)b.Count);
-        return new[] { a[ia], b[ib], c[ic] };
+        var (a, b, c) = (phrases.Pool(keyA), phrases.Pool(keyB), phrases.Pool(keyC));
+        var (ia, ib, ic) = Spread(k, a.Count, b.Count, c.Count);
+        // 始点は置き場の名前と年度だけで決める（組では決めない）＝同じ置き場を使う別の組の選手とも重ならない
+        return new[]
+        {
+            Pick1(a, ia, Salt(keyA + groupA, yearIndex, stage)), Pick1(b, ib, Salt(keyB, yearIndex, stage)), Pick1(c, ic, Salt(keyC, yearIndex, stage)),
+        };
     }
 
-    /// <summary>置き場の組×年度の塩（FNV-1a 64bit）。</summary>
-    private static ulong Salt(string group, int yearIndex)
+    /// <summary>置き場×年度×大会の塩（FNV-1a 64bit）。</summary>
+    private static ulong Salt(string group, int yearIndex, PreviewStage stage)
     {
         var h = 14695981039346656037UL;
         foreach (var ch in group) { h ^= ch; h *= 1099511628211UL; }
         h ^= (ulong)(uint)yearIndex;
+        h *= 1099511628211UL;
+        h ^= (ulong)(uint)(int)stage;   // 同じ年でも大会が違えば別の言い回し（夏の県大会と甲子園で同じ文が続かない・#3427）
         h *= 1099511628211UL;
         return h % 1_000_000_007UL;
     }

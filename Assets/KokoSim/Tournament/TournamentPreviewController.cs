@@ -521,7 +521,7 @@ namespace KokoSim.Unity.Tournament
             SetText("tp-title", v.Title);
             SetText("tp-contenders-h", v.ContendersHeading);
             SetText("tp-meta", v.Meta);
-            SetText("tp-lead", v.Lead);
+            SetText("tp-lead", Kinsoku.Apply(v.Lead));
 
             Fill("tp-contenders", v.Contenders, BuildCard);
             Fill("tp-notables", v.Notables, BuildNotable);
@@ -687,7 +687,7 @@ namespace KokoSim.Unity.Tournament
                 if (r.IsCentury) head.Add(UiComponents.CenturyMark());
             }
             SetText("tp-ed-tag", r.Tag + " ／ " + r.StatsCaption);
-            SetText("tp-ed-blurb", r.Sub);
+            SetText("tp-ed-blurb", Kinsoku.Apply(r.Sub));
 
             var bars = _root.Q<VisualElement>("tp-ed-bars");
             if (bars != null)
@@ -733,7 +733,7 @@ namespace KokoSim.Unity.Tournament
             SetText("td-title", r.SchoolName);
             // 消化試合数は格付けと同じ1行に載せる（新しい欄を作らず、表の数字の分母を先に示す, issue #634）。
             SetText("td-tag", r.Tag + " ／ " + r.StatsCaption);
-            SetText("td-blurb", r.Sub);
+            SetText("td-blurb", Kinsoku.Apply(r.Sub));
 
             var host = _root.Q<VisualElement>("td-roster");
             if (host == null) return;
@@ -797,7 +797,7 @@ namespace KokoSim.Unity.Tournament
             }
             body.Add(sub);
 
-            var blurb = new Label(c.Blurb);
+            var blurb = new Label(Kinsoku.Apply(c.Blurb));
             blurb.AddToClassList("tp-blurb");
             body.Add(blurb);
 
@@ -844,7 +844,7 @@ namespace KokoSim.Unity.Tournament
             stat.AddToClassList("tp-pcard__stat");
             card.Add(stat);
 
-            var blurb = new Label(n.Blurb);
+            var blurb = new Label(Kinsoku.Apply(n.Blurb));
             blurb.AddToClassList("tp-pcard__blurb");
             card.Add(blurb);
             return card;

@@ -164,7 +164,8 @@ namespace KokoSim.Unity.Tournament
                 phrases: KokoSim.Unity.Shell.PreviewPhrasesProvider.Default,
                 strengthCoefficients: KokoSim.Unity.Shell.TeamStrengthCoeff.Default,
                 statPeriodLabel: ScopeLabel(statScope),
-                springRanks: SpringRanksOf(d.Kind));
+                springRanks: SpringRanksOf(d.Kind),
+                periodForSchool: SenbatsuPeriodOf(d));
 
             var regionalSeeds = RegionalSeedLabelsOf(d);   // 地区大会は1位校のシード校だけ（issue #2549）
             var v = new View
@@ -256,6 +257,18 @@ namespace KokoSim.Unity.Tournament
             return TournamentPreviewBuilder.RegionalSeedLabels(plan, d.Field);
         }
 
+        /// <summary>
+        /// センバツだけ、校ID→秋の成績の大会名（「秋の九州大会」・21世紀枠は「秋の県大会」）。一律に「地区大会」と書くと、
+        /// 出ていない学校にも書いてしまう（issue #3427）。
+        /// </summary>
+        private static System.Func<int, string> SenbatsuPeriodOf(KokoSim.Unity.Shell.TournamentDisplay d)
+        {
+            if (d.Kind != TK.SenbatsuKoshien) return null;
+            var prefOf = new Dictionary<int, int>();
+            foreach (var s in d.Field) prefOf[s.Id] = s.PrefectureId;
+            return id => prefOf.TryGetValue(id, out var pref) ? SenbatsuQualifierName.For(pref, IsCentury(d.Kind, id)) : null;
+        }
+
         /// <summary>夏の県大会だけ、シードの根拠になる春の順位を渡す（抽選と同じ序列にする・issue #1816）。</summary>
         private static IReadOnlyDictionary<int, int> SpringRanksOf(TK kind)
             => kind == TK.Summer ? KokoSim.Unity.Shell.SpringSeeding.RanksForSummer() : null;
@@ -289,7 +302,8 @@ namespace KokoSim.Unity.Tournament
                 phrases: KokoSim.Unity.Shell.PreviewPhrasesProvider.Default,
                 strengthCoefficients: KokoSim.Unity.Shell.TeamStrengthCoeff.Default,
                 statsForSchool: id => BookFor(id, blurbScope),
-                springRanks: SpringRanksOf(d.Kind));
+                springRanks: SpringRanksOf(d.Kind),
+                periodForSchool: SenbatsuPeriodOf(d));
 
             var regionalSeeds = RegionalSeedLabelsOf(d);
             var seedLabel = regionalSeeds != null

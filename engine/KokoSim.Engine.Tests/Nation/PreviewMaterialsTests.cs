@@ -84,7 +84,7 @@ public sealed class PreviewMaterialsTests
                 var pick = PreviewWriter.ChooseNotable(team, r.Pitching > r.Batting,
                     PreviewWriter.UsesStats(stage) ? p => book.Get(p.SourceId!.Value) : null);
                 return pick.Player.UniformNumber + "|" + pick.Trait + "|"
-                    + PreviewWriter.PlayerBlurb(pick, 5, stage, 2, Phrases, PreviewWriter.PlayerNote(pick, 5, 2, Phrases)) + "|"
+                    + PreviewWriter.PlayerBlurb(pick, 5, stage, 2, Phrases, PreviewWriter.PlayerNote(pick, 5, stage, 2, Phrases)) + "|"
                     + PreviewWriter.SchoolNote(school, r, team, pick, PreviewWriter.UsesStats(stage) ? book : null, stage, 5, 2, Phrases);
             }
             var expected = Text(baseTeam);
@@ -235,7 +235,7 @@ public sealed class PreviewMaterialsTests
         }
         var teams = field.ToDictionary(s => s.Id, s => WithIds(StrengthTeamFactory.ForSchool(s, 2)));
         var books = teams.ToDictionary(kv => kv.Key, kv => Hot(kv.Value));
-        var statWords = new System.Text.RegularExpressions.Regex(@"県予選では|秋の地区大会では|この秋は|\d+(本塁打|本の|盗塁|個の|四球|試合)|打率\.|防御率");
+        var statWords = new System.Text.RegularExpressions.Regex(@"県予選では|秋の大会では|この秋は|\d+(本塁打|本の|盗塁|個の|四球|試合)|打率\.|防御率");
         foreach (var stage in AllStages)
         {
             var p = TournamentPreviewBuilder.Build("t", field, berths: 1, "次", yearIndex: 2,
@@ -285,20 +285,20 @@ public sealed class PreviewMaterialsTests
     public void VisibleSkill_IsWrittenInBaseballWords_NotByName()
     {
         var batter = new Player { Name = "打者", Skills = new SkillSet(new[] { Skill.QuickDelivery, Skill.ClutchHitter }) };
-        var note = PreviewWriter.PlayerNote(new PreviewWriter.Pick(batter, "power", 80, 80, false), 1, 1, Phrases);
-        Assert.Contains("好機に強く", note);
+        var note = PreviewWriter.PlayerNote(new PreviewWriter.Pick(batter, "power", 80, 80, false), 1, PreviewStage.SummerPrefecture, 1, Phrases);
+        Assert.Contains(note, Phrases.Pool("player.skill.ClutchHitter"));
         Assert.DoesNotContain("チャンス○", note);
         Assert.DoesNotContain("特殊能力", note);
         Assert.DoesNotContain("クイック", note);
 
         var onlyPitching = batter with { Skills = new SkillSet(new[] { Skill.QuickDelivery }) };
-        Assert.Equal("", PreviewWriter.PlayerNote(new PreviewWriter.Pick(onlyPitching, "power", 80, 80, false), 1, 1, Phrases));
-        Assert.Equal("", PreviewWriter.PlayerNote(new PreviewWriter.Pick(batter, "power", 80, 80, false), 1, 1, PreviewPhrases.Fallback));
+        Assert.Equal("", PreviewWriter.PlayerNote(new PreviewWriter.Pick(onlyPitching, "power", 80, 80, false), 1, PreviewStage.SummerPrefecture, 1, Phrases));
+        Assert.Equal("", PreviewWriter.PlayerNote(new PreviewWriter.Pick(batter, "power", 80, 80, false), 1, PreviewStage.SummerPrefecture, 1, PreviewPhrases.Fallback));
 
         var ace = new Player { Name = "エース", Skills = new SkillSet(new[] { Skill.QuickDelivery }) };
         var any = Enumerable.Range(1, 40).Select(seed =>
-            PreviewWriter.PlayerNote(new PreviewWriter.Pick(ace, "ace.finesse", 70, 70, true), seed, 1, Phrases)).ToList();
-        Assert.Contains(any, n => n.Contains("クイックが速く"));
+            PreviewWriter.PlayerNote(new PreviewWriter.Pick(ace, "ace.finesse", 70, 70, true), seed, PreviewStage.SummerPrefecture, 1, Phrases)).ToList();
+        Assert.Contains(any, n => Phrases.Pool("player.skill.QuickDelivery").Contains(n));
         Assert.DoesNotContain(any, n => n.Contains("クイック○") || n.Contains("特殊能力"));
     }
 
@@ -352,7 +352,7 @@ public sealed class PreviewMaterialsTests
         foreach (var l in text)
         {
             var body = l.Substring(3, l.Length - 4);
-            Assert.True(body.EndsWith("。") || body.EndsWith("」") || body.EndsWith("）") || body.EndsWith("！") || body.EndsWith("？") || body.EndsWith("…") || body.Contains("{"), l);
+Assert.True(body.EndsWith("。"), l);
         }
     }
 
@@ -413,7 +413,7 @@ public sealed class PreviewMaterialsTests
     {
         foreach (var k in Phrases.Keys)
         foreach (var line in Phrases.Pool(k))
-            foreach (var w in new[] { "特殊能力", "戦力評価", "戦力値", "堂々の1番手", "格付け", "無印", "3部門", "2部門", "自動生成" })
+            foreach (var w in new[] { "特殊能力", "戦力評価", "戦力値", "番手の評価", "堂々の1番手", "格付け", "無印", "部門", "自動生成" })
                 Assert.False(line.Contains(w), $"{k}:「{line}」に {w}");
     }
 
@@ -450,8 +450,9 @@ public sealed class PreviewMaterialsTests
         foreach (var t in new[] { "accuracy", "catch", "bunt", "mental" })
             Assert.True(traits.GetValueOrDefault(t) > 0, $"特徴 {t} が一度も選ばれない: " + string.Join(", ", traits.Select(kv => kv.Key + ":" + kv.Value)));
         // 学校の材料（成績の無い大会で使えるもの）はどれも選ばれ、どれも4割を超えない
-        foreach (var k in new[] { "veteran", "young", "staff.deep", "staff.ace", "ace.kmh", "run", "defense" })
+        foreach (var k in new[] { "veteran", "young", "staff.deep", "staff.ace", "run", "defense" })
             Assert.True(notes.GetValueOrDefault("<school.note." + k + ">") > 0, $"材料 {k} が一度も選ばれない");
+        Assert.True(notes.Any(kv => kv.Key.StartsWith("<school.note.ace.kmh.")), "エースの最速が一度も選ばれない");
         foreach (var (k, c) in notes.Where(kv => kv.Key != ""))
             Assert.True(c <= 0.4 * n, $"材料 {k} が {100.0 * c / n:0}% に偏った");
     }
