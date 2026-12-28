@@ -23,6 +23,9 @@ public sealed class SummerPrefectureProfileTests
         Assert.Equal(a.AtBats + a.Walks + a.HitByPitches + a.SacrificeHits + a.SacrificeFlies, a.PlateAppearances);
         Assert.True(a.Walks > 0 && a.HitByPitches > 0 && a.Runs > 0 && a.InfieldGrounders > a.InfieldHits && a.InfieldHits > 0);
 
+        // 相手校の送りバント（issue #3435・オーナー決定: 1校1試合に約1.0回）。2シードの1県なので幅は広め。
+        Assert.InRange(a.SacrificeHitsPerTeam, 0.6, 1.4);
+
         // 投手側（戦った試合数ごと）に分けても、打者側の合計と一致する。
         Assert.Equal(a.PlateAppearances, r.ByGamesPlayed.Sum(b => b.Batters));
         Assert.Equal(a.Walks + a.HitByPitches, r.ByGamesPlayed.Sum(b => b.FreePasses));

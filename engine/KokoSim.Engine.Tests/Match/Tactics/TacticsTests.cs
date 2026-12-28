@@ -49,23 +49,51 @@ public sealed class TacticsTests
 
     // ===== StandardTacticsBrain: 攻撃サイン =====
 
-    [Fact]
-    public void Brain_SacBunt_LateCloseWeakBatter_SometimesCalled()
+    // 送りバントの場面（issue #3435・オーナー決定 2026-12-29）: 1回から・無死が中心・大差では送らない・その打線で抜けた強打者には打たせる。
+
+    private static int Bunts(TacticsSituation s, int n = 400)
+        => Roll(new StandardTacticsBrain(C), s, n).Count(x => x == OffensiveSign.SacrificeBunt);
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5)]
+    [InlineData(8)]
+    public void Brain_SacBunt_FromTheFirstInning_WithNobodyOut(int inning)
     {
-        var brain = new StandardTacticsBrain(C);
-        var s = Situation(inning: 8, outs: 0, first: P(), batter: P(power: 40, bunt: 60));
-        var signs = Roll(brain, s, 200);
-        Assert.Contains(OffensiveSign.SacrificeBunt, signs);
+        Assert.InRange(Bunts(Situation(inning: inning, first: P())) / 400.0, C.SacBuntProb - 0.08, C.SacBuntProb + 0.08);
+        Assert.InRange(Bunts(Situation(inning: inning, second: P())) / 400.0, C.SacBuntProb - 0.08, C.SacBuntProb + 0.08);
+        Assert.Equal(0, Bunts(Situation(inning: inning)));                              // 走者なし
+        Assert.Equal(0, Bunts(Situation(inning: inning, first: P(), third: P(bunt: 0), batter: P(bunt: 0))));   // 三塁走者がいる
     }
 
     [Fact]
-    public void Brain_SacBunt_NeverForSluggerOrWithOuts()
+    public void Brain_SacBunt_OnlyNowAndThenWithOneOut_NeverWithTwo()
     {
-        var brain = new StandardTacticsBrain(C);
-        var slugger = Situation(inning: 8, outs: 0, first: P(), batter: P(power: 90, bunt: 60));
-        Assert.DoesNotContain(OffensiveSign.SacrificeBunt, Roll(brain, slugger, 200));
-        var withOuts = Situation(inning: 8, outs: 1, first: P(), batter: P(power: 40, bunt: 60));
-        Assert.DoesNotContain(OffensiveSign.SacrificeBunt, Roll(brain, withOuts, 200));
+        var one = Bunts(Situation(inning: 3, outs: 1, first: P()), 2000) / 2000.0;
+        Assert.InRange(one, C.SacBuntProb * C.SacBuntOneOutFactor * 0.6, C.SacBuntProb * C.SacBuntOneOutFactor * 1.4);
+        Assert.Equal(0, Bunts(Situation(inning: 3, outs: 2, first: P())));
+    }
+
+    [Fact]
+    public void Brain_SacBunt_NotWhenTheGameIsLopsided()
+    {
+        Assert.True(Bunts(Situation(first: P(), diff: C.SacBuntMaxAhead)) > 0);
+        Assert.True(Bunts(Situation(first: P(), diff: -C.SacBuntMaxBehind)) > 0);
+        Assert.Equal(0, Bunts(Situation(first: P(), diff: C.SacBuntMaxAhead + 1)));
+        Assert.Equal(0, Bunts(Situation(first: P(), diff: -C.SacBuntMaxBehind - 1)));
+    }
+
+    /// <summary>強豪校の打線でも弱小校の打線でも、同じように「その中で抜けた打者」だけに打たせる（絶対値で決めると強豪校はほとんど送らない）。</summary>
+    [Theory]
+    [InlineData(25.0)]
+    [InlineData(50.0)]
+    [InlineData(80.0)]
+    public void Brain_SacBunt_OnlySluggersOfThatLineupSwingAway(double lineupMean)
+    {
+        TacticsSituation With(double power) => Situation(first: P(), batter: new Player { Power = (int)power, Bunt = 20 }) with { OffenseLineupMeanPower = lineupMean };
+        Assert.True(Bunts(With(lineupMean)) > 200);
+        Assert.True(Bunts(With(lineupMean + C.SacBuntMaxAboveLineupMean)) > 200);
+        Assert.Equal(0, Bunts(With(lineupMean + C.SacBuntMaxAboveLineupMean + 1)));
     }
 
     [Fact]
@@ -368,7 +396,8 @@ public sealed class TacticsTests
     public void Brain_IntentionalWalk_ZeroProb_NeverWalksNorDrawsRng()
     {
         var brain = new StandardTacticsBrain(C with { IntentionalWalkProb = 0.0 });
-        var s = Situation(inning: 9, diff: 0, second: P(), batter: P(power: 95));
+        // 打線で抜けた強打者＝送りバントの場面でない（バントシフトの抽選も入らない）。
+        var s = Situation(inning: 9, diff: 0, second: P(), batter: P(power: 95)) with { OffenseLineupMeanPower = 50 };
         for (ulong seed = 1; seed <= 50; seed++)
         {
             var rng = new Xoshiro256Random(seed);
@@ -448,19 +477,23 @@ public sealed class TacticsTests
     }
 
     [Fact]
-    public void Defense_BuntShift_NotWhenOffenseWouldNotBunt_AheadBeyondSacBuntMaxAhead()
+    public void Defense_BuntShift_NotWhenOffenseWouldNotBunt()
     {
-        // 攻撃側が2点リード（SacBuntMaxAhead=1 を超える）＝攻撃は送りバントしない場面でシフトを敷かない。
-        var batter = P(power: 40, bunt: 60);
-        Assert.False(brainWouldBunt(Situation(inning: 8, first: P(), batter: batter, diff: 2)));
-        Assert.Equal(0, BuntShifts(Situation(inning: 8, first: P(), batter: batter, diff: 2)));
+        // 攻撃が送りバントしない場面（大差・打線で抜けた強打者・三塁走者あり）ではシフトを敷かない。
+        var s = Situation(inning: 3, first: P()) with { OffenseLineupMeanPower = 40 };
+        Assert.Equal(300, BuntShifts(s));
+        Assert.Equal(0, BuntShifts(s with { ScoreDiff = C.SacBuntMaxAhead + 1 }));
+        Assert.Equal(0, BuntShifts(s with { ScoreDiff = -C.SacBuntMaxBehind - 1 }));
+        Assert.Equal(0, BuntShifts(s with { Batter = new Player { Power = 40 + (int)C.SacBuntMaxAboveLineupMean + 1 } }));
+        Assert.Equal(0, BuntShifts(s with { OnThird = P() }));
     }
 
+    /// <summary>1死から送ることは少ないので、1死ではシフトを敷かない（issue #3435）。</summary>
     [Fact]
-    public void Defense_BuntShift_NotWhenBatterCannotBunt()
+    public void Defense_BuntShift_OnlyWithNobodyOut()
     {
-        var s = Situation(inning: 8, first: P(), batter: P(power: 40, bunt: C.SacBuntMinSkill - 1));
-        Assert.Equal(0, BuntShifts(s));
+        Assert.Equal(300, BuntShifts(Situation(inning: 3, outs: 0, first: P())));
+        Assert.Equal(0, BuntShifts(Situation(inning: 3, outs: 1, first: P())));
     }
 
     [Fact]
@@ -471,14 +504,6 @@ public sealed class TacticsTests
             var s = Situation(inning: 8, first: P(), batter: P(power: 40, bunt: 60), diff: diff);
             Assert.True(BuntShifts(s) > 0, $"diff={diff}");
         }
-    }
-
-    private static bool brainWouldBunt(TacticsSituation s)
-    {
-        var brain = new StandardTacticsBrain(C with { SacBuntProb = 1.0 });
-        for (ulong i = 0; i < 50; i++)
-            if (brain.CallOffense(s, new Xoshiro256Random(i)) == OffensiveSign.SacrificeBunt) return true;
-        return false;
     }
 
     [Fact]

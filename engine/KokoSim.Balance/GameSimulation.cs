@@ -217,6 +217,8 @@ public static partial class GameSimulation
         public double StealSecondSuccessRate => TotalStealSecondAttempts > 0
             ? (double)(TotalStealSuccesses - TotalStealThirdSuccesses - TotalDoubleStealSuccesses) / TotalStealSecondAttempts : 0;
         public double SacrificeBuntsPerGame => Games > 0 ? (double)TotalSacrificeBunts / Games : 0;
+        /// <summary>1チーム1試合に成功した送りバント（スクイズは含まない）。</summary>
+        public double SacrificeHitsPerTeam => Games > 0 ? (double)TotalSacrificeBuntSuccesses / (2 * Games) : 0;
         public double SacrificeBuntSuccessRate =>
             TotalSacrificeBunts > 0 ? (double)TotalSacrificeBuntSuccesses / TotalSacrificeBunts : 0;
         /// <summary>バント経路の封殺率（issue bunt-no-take-on-ball-pitches）。</summary>
@@ -793,6 +795,7 @@ public static partial class GameSimulation
         sb.AppendLine(c, $"| うち二盗 | {s.StealSecondSuccessRate:P1}（試行 {s.TotalStealSecondAttempts}） |");
         sb.AppendLine(c, $"| うち三盗（一・二塁の重盗の先頭の走者を含む） | {s.StealThirdSuccessRate:P1}（試行 {s.TotalStealThirdAttempts}） |");
         sb.AppendLine(c, $"| 一・二塁重盗 | {s.DoubleStealsPerGame:F3}・成功率 {s.DoubleStealSuccessRate:P1}（試行 {s.TotalDoubleStealAttempts}） |");
+        sb.AppendLine(c, $"| 犠打（1チーム1試合・参考） | {s.SacrificeHitsPerTeam:F2} |");
         sb.AppendLine(c, $"| 犠打成功率（参考） | {s.SacrificeBuntSuccessRate:P1}（試行 {s.TotalSacrificeBunts}） |");
         sb.AppendLine(c, $"| バント封殺率（参考） | {s.BuntForceOutRate:P1}（試行 {s.TotalSacrificeBunts}） |");
         sb.AppendLine(c, $"| バント内野安打率（参考） | {s.BuntInfieldHitRate:P1}（試行 {s.TotalSacrificeBunts}） |");

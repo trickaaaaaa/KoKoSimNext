@@ -95,8 +95,8 @@ public sealed class GameEndScenarioTests
 
         var c = built.Ctx.Tactics;
         var batter = built.Away.BattingOrder[def.Batter - 1];
-        Assert.True(def.Inning >= c.SacBuntFromInning);
-        Assert.True(batter.Power <= c.SacBuntMaxPower && batter.Bunt >= c.SacBuntMinSkill,
-            $"先頭打者がバントの条件を満たさない: パワー{batter.Power} バント{batter.Bunt}");
+        var mean = built.Away.BattingOrder.Average(p => p.Power);
+        Assert.True(batter.Power <= mean + c.SacBuntMaxAboveLineupMean,
+            $"先頭打者がバントの条件を満たさない: パワー{batter.Power} 打線の平均{mean:F1}");
     }
 }

@@ -3059,11 +3059,10 @@ public static class CoefficientsLoader
     {
         private static readonly TacticsCoefficients D = new();
         // 攻撃サイン判断
-        public int SacBuntFromInning { get; set; } = D.SacBuntFromInning;
         public double SacBuntProb { get; set; } = D.SacBuntProb;
         public double SacBuntTieBreakProb { get; set; } = D.SacBuntTieBreakProb;
-        public int SacBuntMaxPower { get; set; } = D.SacBuntMaxPower;
-        public int SacBuntMinSkill { get; set; } = D.SacBuntMinSkill;
+        public double SacBuntOneOutFactor { get; set; } = D.SacBuntOneOutFactor;
+        public double SacBuntMaxAboveLineupMean { get; set; } = D.SacBuntMaxAboveLineupMean;
         public int SacBuntMaxBehind { get; set; } = D.SacBuntMaxBehind;
         public int SacBuntMaxAhead { get; set; } = D.SacBuntMaxAhead;
         public int SqueezeFromInning { get; set; } = D.SqueezeFromInning;
@@ -3230,11 +3229,10 @@ public static class CoefficientsLoader
 
         public TacticsCoefficients ToModel() => new()
         {
-            SacBuntFromInning = SacBuntFromInning,
             SacBuntProb = SacBuntProb,
             SacBuntTieBreakProb = SacBuntTieBreakProb,
-            SacBuntMaxPower = SacBuntMaxPower,
-            SacBuntMinSkill = SacBuntMinSkill,
+            SacBuntOneOutFactor = SacBuntOneOutFactor,
+            SacBuntMaxAboveLineupMean = SacBuntMaxAboveLineupMean,
             SacBuntMaxBehind = SacBuntMaxBehind,
             SacBuntMaxAhead = SacBuntMaxAhead,
             SqueezeFromInning = SqueezeFromInning,
@@ -3412,7 +3410,6 @@ public static class CoefficientsLoader
         public int PitchTacticsMinTier { get; set; } = D.PitchTacticsMinTier;
         public double SmallBallStealFactor { get; set; } = D.SmallBallStealFactor;
         public double SmallBallBuntFactor { get; set; } = D.SmallBallBuntFactor;
-        public int SmallBallBuntInningEarlier { get; set; } = D.SmallBallBuntInningEarlier;
         public double SmallBallHitAndRunFactor { get; set; } = D.SmallBallHitAndRunFactor;
         public double SmallBallStealMinSuccessRelax { get; set; } = D.SmallBallStealMinSuccessRelax;
         public double SmallBallGambleStartFactor { get; set; } = D.SmallBallGambleStartFactor;
@@ -3431,7 +3428,6 @@ public static class CoefficientsLoader
         public double AceDependentDefenseTimeoutKeepProb { get; set; } = D.AceDependentDefenseTimeoutKeepProb;
         // ④ 監督傾向層（issue #55）
         public double BuntHeavyBuntFactor { get; set; } = D.BuntHeavyBuntFactor;
-        public int BuntHeavyBuntInningEarlier { get; set; } = D.BuntHeavyBuntInningEarlier;
         public double RunAndGunStealFactor { get; set; } = D.RunAndGunStealFactor;
         public double RunAndGunHitAndRunFactor { get; set; } = D.RunAndGunHitAndRunFactor;
         public double RunAndGunStealMinSuccessRelax { get; set; } = D.RunAndGunStealMinSuccessRelax;
@@ -3543,7 +3539,6 @@ public static class CoefficientsLoader
             PitchTacticsMinTier = PitchTacticsMinTier,
             SmallBallStealFactor = SmallBallStealFactor,
             SmallBallBuntFactor = SmallBallBuntFactor,
-            SmallBallBuntInningEarlier = SmallBallBuntInningEarlier,
             SmallBallHitAndRunFactor = SmallBallHitAndRunFactor,
             SmallBallStealMinSuccessRelax = SmallBallStealMinSuccessRelax,
             SmallBallGambleStartFactor = SmallBallGambleStartFactor,
@@ -3561,7 +3556,6 @@ public static class CoefficientsLoader
             TotalBaseballPinchRunSpeedCeilingRelax = TotalBaseballPinchRunSpeedCeilingRelax,
             AceDependentDefenseTimeoutKeepProb = AceDependentDefenseTimeoutKeepProb,
             BuntHeavyBuntFactor = BuntHeavyBuntFactor,
-            BuntHeavyBuntInningEarlier = BuntHeavyBuntInningEarlier,
             RunAndGunStealFactor = RunAndGunStealFactor,
             RunAndGunHitAndRunFactor = RunAndGunHitAndRunFactor,
             RunAndGunStealMinSuccessRelax = RunAndGunStealMinSuccessRelax,

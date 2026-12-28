@@ -29,12 +29,11 @@ public sealed class ManagerTraitEffectsTests
     }
 
     [Fact]
-    public void BuntHeavy_RaisesBuntProb_AndStartsEarlier()
+    public void BuntHeavy_RaisesBuntProb()
     {
         var b = new TacticsCoefficients();
         var t = ManagerTraitEffects.ApplyTactics(b, new[] { ManagerTrait.BuntHeavy }, Ai);
         Assert.True(t.SacBuntProb > b.SacBuntProb);
-        Assert.True(t.SacBuntFromInning < b.SacBuntFromInning);
     }
 
     [Fact]
@@ -153,7 +152,7 @@ public sealed class ManagerTraitEffectsTests
     {
         var b = new TacticsCoefficients();
         var t = ManagerTraitEffects.ApplyTactics(b, new[] { ManagerTrait.BuntHeavy, ManagerTrait.RunAndGun }, Ai);
-        Assert.Equal(b.SacBuntProb * Ai.BuntHeavyBuntFactor, t.SacBuntProb, 6);
+        Assert.Equal(Math.Min(1.0, b.SacBuntProb * Ai.BuntHeavyBuntFactor), t.SacBuntProb, 6);
         Assert.Equal(b.StealProb * Ai.RunAndGunStealFactor, t.StealProb, 6);
     }
 

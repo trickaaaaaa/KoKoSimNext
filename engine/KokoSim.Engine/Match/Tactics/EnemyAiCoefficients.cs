@@ -54,10 +54,9 @@ public sealed record EnemyAiCoefficients
     // 破る設計だったため、頻度（旧1.7）と合わさって負のEVの盗塁企図を積み重ねていた。緩めを0に戻し（損益分岐を
     // 割らない）、頻度も1.4へ落として負けを数%（設計書11 §5 の想定）まで戻した。送りバントも早め発動
     // （旧SacBuntFromInning-2）＋頻度1.4が二番目の損要因だったため、早めは-1・頻度は1.2へ落とした
-    // （完全に Standard と同じにはしない＝校風の色は残す）。
+    // （完全に Standard と同じにはしない＝校風の色は残す）。issue #3435 で全校が1回から送るようになり、早めは廃止した。
     public double SmallBallStealFactor { get; init; } = 1.4;
     public double SmallBallBuntFactor { get; init; } = 1.2;
-    public int SmallBallBuntInningEarlier { get; init; } = 1;   // 送りバント開始回を早める
     public double SmallBallHitAndRunFactor { get; init; } = 1.8;
     /// <summary>
     /// 盗塁の損益分岐（<see cref="TacticsCoefficients.StealMinSuccessFor"/>）を校風で緩めない（0＝緩めなし）。
@@ -90,7 +89,6 @@ public sealed record EnemyAiCoefficients
     // === ④ 監督傾向層: 采配の癖の重み（issue #55, 校風と別軸で0〜2個重なる） ===
     // 1) バント多用
     public double BuntHeavyBuntFactor { get; init; } = 1.5;
-    public int BuntHeavyBuntInningEarlier { get; init; } = 2;
     // 2) 盗塁・エンドラン好き
     public double RunAndGunStealFactor { get; init; } = 1.6;
     public double RunAndGunHitAndRunFactor { get; init; } = 1.8;

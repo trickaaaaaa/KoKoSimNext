@@ -102,6 +102,8 @@ public sealed record GameTacticsTargets
     public Band BuntForceOutRate { get; init; } = new(0.04, 0.13);
     /// <summary>バント経路の犠打成功率（打者アウト・走者進塁）。オーナー決定の目安70〜80%（issue #1092）。</summary>
     public Band SacrificeBuntSuccessRate { get; init; } = new(0.68, 0.82);
+    /// <summary>1チーム1試合の犠打（スクイズは含まない・issue #3435）。</summary>
+    public Band SacrificeHitsPerTeam { get; init; } = new(1.15, 1.70);
     /// <summary>バント経路の内野安打率（オールセーフ含む）。オーナー決定の目安5〜10%（issue #1092）。</summary>
     public Band BuntInfieldHitRate { get; init; } = new(0.025, 0.11);
     /// <summary>スクイズでボールが実際にプレーされたときの三塁走者の本塁封殺率。同上、ゆるいスモークテスト帯。</summary>
@@ -431,6 +433,7 @@ public static class BalanceTargetsLoader
             HomeRunRate = g.HomeRunRate?.ToBand() ?? d.HomeRunRate,
             BuntForceOutRate = g.BuntForceOutRate?.ToBand() ?? d.BuntForceOutRate,
             SacrificeBuntSuccessRate = g.SacrificeBuntSuccessRate?.ToBand() ?? d.SacrificeBuntSuccessRate,
+            SacrificeHitsPerTeam = g.SacrificeHitsPerTeam?.ToBand() ?? d.SacrificeHitsPerTeam,
             BuntInfieldHitRate = g.BuntInfieldHitRate?.ToBand() ?? d.BuntInfieldHitRate,
             SqueezeRunnerOutAtHomeRate = g.SqueezeRunnerOutAtHomeRate?.ToBand() ?? d.SqueezeRunnerOutAtHomeRate,
         };
@@ -966,6 +969,7 @@ public static class BalanceTargetsLoader
         public BandDto? HomeRunRate { get; set; }
         public BandDto? BuntForceOutRate { get; set; }
         public BandDto? SacrificeBuntSuccessRate { get; set; }
+        public BandDto? SacrificeHitsPerTeam { get; set; }
         public BandDto? BuntInfieldHitRate { get; set; }
         public BandDto? SqueezeRunnerOutAtHomeRate { get; set; }
     }

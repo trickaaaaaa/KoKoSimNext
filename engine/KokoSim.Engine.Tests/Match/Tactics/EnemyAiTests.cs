@@ -287,7 +287,7 @@ public sealed class EnemyAiTests
     }
 
     [Fact]
-    public void Style_PowerHitting_BuntsLessThanStandard()
+    public void Style_ChangesHowOftenTheyBunt()
     {
         int Bunts(SchoolStyle style)
         {
@@ -295,8 +295,10 @@ public sealed class EnemyAiTests
             var s = Sit(inning: 8, outs: 0, first: P(), batter: P(power: 45, bunt: 60));
             return RollOffense(brain, s, 600).Count(x => x == OffensiveSign.SacrificeBunt);
         }
-        Assert.True(Bunts(SchoolStyle.PowerHitting) < Bunts(SchoolStyle.Standard),
-            "強打・待球はバントが少ないはず");
+        var standard = Bunts(SchoolStyle.Standard);
+        Assert.True(Bunts(SchoolStyle.PowerHitting) < standard * 0.5, "強打・待球はバントが少ないはず");
+        Assert.True(Bunts(SchoolStyle.SmallBall) > standard * 1.1, "機動力野球はバントが多いはず");
+        Assert.True(Bunts(SchoolStyle.DefensiveMinded) > standard * 1.1, "守り勝つ野球はバントが多いはず");
     }
 
     /// <summary>
