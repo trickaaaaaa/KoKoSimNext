@@ -1,3 +1,4 @@
+using System.Linq;
 using KokoSim.Engine.Nation.Tournaments;
 using KokoSim.Engine.Saves;
 using KokoSim.Engine.Season;
@@ -10,10 +11,19 @@ namespace KokoSim.EditorTests
     public class SpectatedSenbatsuWeekTests
     {
         [SetUp]
-        public void NewGame() => SaveGameIO.StartNewSchool("舞鶴", NationService.DefaultPrefectureId, null, 42UL);
+        public void NewGame()
+        {
+            // 裏の試合は集計モデルで解く（32校ぶんを実打席で回すと重い）。
+            BackgroundWork.SimulateBrowser = true;
+            SaveGameIO.StartNewSchool("舞鶴", NationService.DefaultPrefectureId, null, 42UL);
+        }
 
         [TearDown]
-        public void Cleanup() => SaveGameIO.ResetForNewGame();
+        public void Cleanup()
+        {
+            BackgroundWork.SimulateBrowser = false;
+            SaveGameIO.ResetForNewGame();
+        }
 
         private static int OpenWeek()
             => TournamentDate.OpeningWeek(TournamentEntry.Schedule, new SeasonCalendar(), TournamentKind.SenbatsuKoshien);
@@ -26,7 +36,9 @@ namespace KokoSim.EditorTests
             save.Week = OpenWeek() - 1;
             SaveGameIO.Restore(save);
             Assert.AreEqual(OpenWeek() - 1, GameClock.Week, "前提: 開幕週の1つ前");
-            GameSession.Current.SetPendingSenbatsuField(new[] { 5, 6 }, "");
+            var field = NationService.Nation.Schools.Select(x => x.Id).Where(id => id != NationService.ManagerSchoolId).Take(32).ToList();
+            Assert.AreEqual(32, field.Count, "前提: 実際と同じ32校");
+            GameSession.Current.SetPendingSenbatsuField(field, "");
             SenbatsuEntry.Announce();
         }
 
@@ -42,6 +54,9 @@ namespace KokoSim.EditorTests
             Assert.IsNull(GameSession.Current.PendingSenbatsuChampion);
             var runner = GameSession.Current.SenbatsuRunner;
             Assert.Greater(runner.RemainingBracketRounds, 0, "開幕週は1試合も解けていない");
+            Assert.AreEqual(32, runner.FieldSize);
+            var finalDay = TournamentEntry.Schedule.FinalDay(runner.RemainingBracketRounds, runner.FieldSize);
+            Assert.Greater(finalDay, 7, "前提: 決勝の日が1週（7日）を超える（超えないと延長を見張れない）");
 
             GameClock.Advance(1);   // 翌週
             Assert.AreEqual(0, runner.RemainingBracketRounds, "翌週に決勝まで解ける");
@@ -54,12 +69,20 @@ namespace KokoSim.EditorTests
         {
             ReachWeekBeforeOpening();
             GameClock.Advance(1);
+            var fieldBefore = GameSession.Current.SenbatsuField.Select(x => x.Id).ToList();
             var s = SaveGameIO.Capture();
+
+            GameClock.Advance(1);
+            var expected = GameSession.Current.PendingSenbatsuChampion;
+            Assert.IsNotNull(expected, "前提: 翌週に優勝校が決まる");
+
             SaveGameIO.Restore(s);
             Assert.IsTrue(GameSession.Current.HasSpectatedSenbatsu);
             Assert.AreEqual(0, GameSession.Current.SenbatsuDay);
+            CollectionAssert.AreEqual(fieldBefore, GameSession.Current.SenbatsuField.Select(x => x.Id).ToList(), "読み直した組み合わせ（出場校の並び）");
             GameClock.Advance(1);
             Assert.IsFalse(GameSession.Current.HasSpectatedSenbatsu);
+            Assert.AreEqual(expected, GameSession.Current.PendingSenbatsuChampion, "読み直しても同じ優勝校");
         }
     }
 }
