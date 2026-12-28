@@ -56,7 +56,7 @@ namespace KokoSim.Unity.Match
             _rig = new DuelStageRig();
             if (!_rig.Available) { Debug.LogError("[BatForm] rig が組めない"); yield break; }
             _rig.EnsureSize(W, H);
-            if (Left) _rig.SetHandedness(true, false);
+            if (Left || UnityEditor.EditorPrefs.GetBool("KokoSim.DuelBatterFormShooter.Left", false)) _rig.SetHandedness(true, false);
             for (int i = 0; i < 12; i++) { _rig.Tick(1f / 60f); yield return null; }
 
             // 素体GOの名前はクリップ名から作られる（SpawnActor）。クリップ差し替えで名前が変わるので
