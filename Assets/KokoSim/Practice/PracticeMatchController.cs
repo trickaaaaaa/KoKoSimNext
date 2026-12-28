@@ -162,7 +162,7 @@ namespace KokoSim.Unity.Practice
                 host.Clear();
                 if (d == null)
                 {
-                    var empty = new Label("左の一覧から相手校を選ぶと、6指標の戦力が表示されます。");
+                    var empty = new Label("左の一覧から相手校を選ぶと、6指標の戦力が表示されます");
                     empty.AddToClassList("pm-empty");
                     host.Add(empty);
                 }
