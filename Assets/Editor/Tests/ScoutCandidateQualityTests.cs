@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Season;
@@ -37,13 +36,11 @@ namespace KokoSim.EditorTests
         /// <summary>同じ乱数から、中心値をちょうど <paramref name="center"/> にして作った候補（固定の上振れ・質加算は0にして渡す）。</summary>
         private static List<int> LevelsAt(double center)
         {
-            var stream = (ulong)typeof(ScoutService).GetField("ListStream", BindingFlags.NonPublic | BindingFlags.Static)
-                .GetRawConstantValue();
             var state = ScoutModel.BuildCandidates(JoinYear, ScoutField.Omakase, ScoutService.Level, ScoutService.Slots,
                 NationService.PrefectureId, Tiers.FromStrength(TeamOverall.Of(RosterService.Active)),
                 talentCenter: center, contractQualityAdd: 0.0,
                 new RosterCoefficients(), new ScoutCoefficients { CandidateTalentCenterAdd = 0.0 }, new TeamStrengthCoefficients(),
-                new Xoshiro256Random(GameSeed.Master ^ (stream ^ (ulong)JoinYear)));
+                new Xoshiro256Random(GameSeed.Master ^ (YearStreams.ScoutList ^ (ulong)JoinYear)));
             return Levels(state);
         }
 
