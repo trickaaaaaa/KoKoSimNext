@@ -1206,6 +1206,32 @@ captures:
     video: {from: flight_end-0.6, to: flight_end+0.3, fps: 60}
     probes: [BallHoldDiag, FieldCatchDiag]
 
+  # ── 一塁手が送球を受ける（design-18 §4.5-㉚）。後ろ足がベースに着いているか・捕った後にしゃがんだ構えへ戻らないか ──
+  - id: fb-stretch
+    name: "一塁手の受け：伸びて捕り、1歩で止まる（走者なし）"
+    scenario: fb-stretch-lab
+    manager: home
+    view: rig
+    shots: [judgement-0.6, judgement-0.1, judgement+0.3, judgement+0.7]
+    video: {from: judgement-1.0, to: judgement+0.8, fps: 30}
+    probes: [FirstBaseStretchDiag]
+  - id: fb-stretch-runner
+    name: "一塁手の受け：走者が三塁に残る＝肩を向けて投げられる形で止まる"
+    scenario: fb-stretch-runner-lab
+    manager: home
+    view: rig
+    shots: [judgement-0.1, judgement+0.3, judgement+0.7]
+    video: {from: judgement-1.0, to: judgement+0.8, fps: 30}
+    probes: [FirstBaseStretchDiag]
+  - id: fb-stretch-left
+    name: "一塁手の受け：左投げ（左右が入れ替わる）"
+    scenario: fb-stretch-lab
+    manager: home
+    view: rig
+    shots: [judgement-0.1, judgement+0.7]
+    overrides: {MatchLiveController.FieldersLeftForceForCapture: true}
+    probes: [FirstBaseStretchDiag]
+
   # ── 落下点で待つフライを頭の上で両手で捕る（design-18 §4.5-㉙）。着いてすぐ捕る形と、捕ってすぐ投げる形 ──
   - id: fly-overhead-wait
     name: "落下点に入ってすぐ捕るセンターフライ：走りから頭の上の構えへつながる"

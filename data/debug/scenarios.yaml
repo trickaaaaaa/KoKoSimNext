@@ -601,6 +601,25 @@ scenarios:
     outs: 0
     seed: 20261724 # issue #2062: 腕の振りの生成で相手校の投手が変わったため選び直し／issue #2046: 積極性で初球の振り方が変わり 20261713→20261724
 
+  # 一塁手が送球を受ける絵（design-18 §4.5-㉚）。走者なし＝捕って1歩で止まる／二塁走者が三塁へ＝投げられる形で止まる
+  - id: fb-stretch-lab
+    name: 守備検証・ショートゴロの送球を一塁手が受ける（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 20289612
+  - id: fb-stretch-runner-lab
+    name: 守備検証・セカンドゴロの送球を一塁手が受け、二塁走者が三塁に残る（1回表無死二塁）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [2]
+    seed: 20303508
+
   # 落下点に着いて約0.5秒で落ちてくる外野フライ（降下角 約31度）。外野手が待って捕るフライでいちばん多い形
   - id: of-fly-wait-lab
     name: 守備検証・センターが落下点に入ってすぐ捕るフライ（1回表無死）
