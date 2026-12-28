@@ -758,7 +758,7 @@ namespace KokoSim.Unity.Training
         private static GainBar MakeGainBar(DevelopingPlayer p, AbilityKind k, bool pitcher, double amount, double max)
         {
             var v = p.ShownLevel(k);
-            var grows = amount > GrowthEpsilon;
+            var grows = false;
             var bar = new GainBar
             {
                 Kind = k, AbilityJp = AbilityJp(k), Pitcher = pitcher, Value = v,
