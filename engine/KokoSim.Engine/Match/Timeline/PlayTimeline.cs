@@ -335,6 +335,13 @@ public sealed record PlayTimeline
     public bool BobbleError { get; init; }
 
     /// <summary>
+    /// 走りながら一塁へ投げる野手（<c>FieldingPlay.RunningThrow</c> の写し・表示専用・issue #3288）。三塁手・遊撃手が
+    /// ボテボテのゴロへ突っ込んで捕り、その野手から一塁への送球を積んだときだけ非null。3D の守備ビューはこの野手だけ、
+    /// 走る勢いのまま捕って走りながら投げる絵にする（捕る・投げる・着く時刻は変えない）。
+    /// </summary>
+    public FieldPosition? RunningThrowBy { get; init; }
+
+    /// <summary>
     /// 打球がフェンスに当たった時刻と点（<c>FieldingPlay.Carom</c> の写し・表示専用・issue #2395）。当たっていなければ null。
     /// 3D の守備が「フェンス側を向いて跳ね返りを待つ」外野手を見分ける材料。
     /// </summary>

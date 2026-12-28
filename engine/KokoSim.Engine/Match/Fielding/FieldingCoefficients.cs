@@ -235,6 +235,30 @@ public sealed record FieldingCoefficients
     public double InfieldTransferFactorMin { get; init; } = 0.65;
 
     /// <summary>
+    /// 走りながら投げる一塁送球（issue #3288）の前進量のしきい値[m]。三塁手・遊撃手が内野ゴロへこれ以上突っ込んで捕り
+    /// （前進量＝最短の守備範囲からの上乗せ）一塁へ投げるときだけ、握り替え倍率に専用の傾き・下限
+    /// （<see cref="RunningThrowTransferFieldingSlope"/>・<see cref="RunningThrowTransferFactorMin"/>）を使う。
+    /// 対象かどうかは <c>FieldingPlay.RunningThrow</c> に写して再生データまで渡す（守備ビューが走りながら投げる絵にする）。
+    /// 0以下＝無効（従来どおり）。data/coefficients.yaml と同値。
+    /// issue の「4m」は試作の再生データの移動距離（定位置→捕球点）で、前進量で4mにすると1試合約0.2回と少なすぎた。
+    /// 1.0m で1試合約1.0回（三塁手23%・遊撃手77%・infield-timing 60,000打席 seed 42）＝試作の「60試合で58回」に合わせた。
+    /// </summary>
+    public double RunningThrowMinAdvanceM { get; init; } = 1.0;
+
+    /// <summary>
+    /// 走りながら投げる一塁送球（issue #3288）の握り替え倍率の守備傾き。握り替え（効き後）が50を超える選手だけに使う
+    /// （50以下は <see cref="InfieldTransferFieldingSlope"/> のまま＝下手な選手の秒は変えない）。
+    /// 倍率 = max(<see cref="RunningThrowTransferFactorMin"/>, 1 − (握り替え−50)×この値)。
+    /// 守備力（表示）70/80/90/99 で捕ってから投げるまで約0.60/0.50/0.43/0.38秒（オーナー承認 2026-12-26）。
+    /// 送球の飛ぶ時間（FirstBaseThrowFlightSeconds の handFactor）には使わない＝送球の速さは変えない。data/coefficients.yaml と同値。
+    /// </summary>
+    public double RunningThrowTransferFieldingSlope { get; init; } = 0.031;
+
+    /// <summary>走りながら投げる一塁送球（issue #3288）の握り替え倍率の下限。ふつうの内野ゴロの下限
+    /// <see cref="InfieldTransferFactorMin"/>（0.65）では表示80以上が頭打ちになるため、この場面だけ下げる。data/coefficients.yaml と同値。</summary>
+    public double RunningThrowTransferFactorMin { get; init; } = 0.35;
+
+    /// <summary>
     /// もたつき（<see cref="InfieldHandleJitterMeanSeconds"/>）の平均を守備で伸縮する傾き（issue #765）。
     /// 倍率 = max(<see cref="InfieldHandleJitterFactorMin"/>, 1 − (守備−50)×この値)。
     /// 上手い内野手は「一発で握り替える」＝もたつきがほぼ出ず、下手な内野手ほど握り損ね・お手玉が増える。

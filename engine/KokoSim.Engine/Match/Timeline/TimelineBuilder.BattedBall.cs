@@ -113,6 +113,8 @@ public static partial class TimelineBuilder
         private double recoveredPickupAt = 0.0;
         /// <summary>内野手が弾く時刻（絵の時刻・表示専用・issue #2594）。拾い直してアウト＝捕球点の時刻／一塁手の捕球ミス＝送球が着いた時刻。</summary>
         private double? infieldFumbleAt = null;
+        /// <summary>走りながら一塁へ投げる野手（issue #3288）。ふつうの一塁送球を積んだときだけ写す。</summary>
+        private FieldPosition? runningThrowBy = null;
         /// <summary>拾い直してアウト（issue #817）で、弾いた球へ拾いに寄る野手と行き先・拾う時刻（表示専用）。</summary>
         private FieldPosition? fumbleRetrieveRole = null;
         private TimelinePoint? fumbleRetrieveTo = null;
@@ -568,6 +570,8 @@ public static partial class TimelineBuilder
                             From = fieldPoint, To = firstBase,
                             FromRole = play.FielderRole, ToRole = firstBaseCoverer, ToBase = "first",
                         });
+                        // 走りながら投げる（issue #3288）: 判定が決めた印を写すだけ。お手玉の失策は握り直しの芝居が先に要るので外す
+                        if (play.RunningThrow && play.ErrorKind != FieldingErrorKind.Bobble) runningThrowBy = play.FielderRole;
                         if (play.ErrorKind == FieldingErrorKind.Receive)
                         {
                             // 一塁手の捕球ミス（issue #810）: 送球自体は正確に一塁へ届くが、受け手がグラブで
@@ -1523,6 +1527,7 @@ public static partial class TimelineBuilder
                 OutfieldFumbleAt = outfieldFumble ? reachAt : null,
                 InfieldFumbleAt = infieldFumbleAt,
                 BobbleError = play.ErrorKind == FieldingErrorKind.Bobble,
+                RunningThrowBy = runningThrowBy,
                 FenceHitAt = play.Carom is { } fenceHit ? ContactAt + fenceHit.HitAtSeconds : null,
                 FenceHitPoint = play.Carom is { } fenceAt ? new TimelinePoint(fenceAt.HitPoint.X, fenceAt.HitPoint.Z) : null,
                 HomeRunStyle = play.HomeRunStyle,
