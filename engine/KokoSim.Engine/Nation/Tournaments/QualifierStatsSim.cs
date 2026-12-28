@@ -129,7 +129,9 @@ public static class QualifierStatsSim
                 ^ ((ulong)(long)step.RoundsRemaining << 44));
 
             var game = resolver.Resolve(away, home, matchRng,
-                new TournamentMatchContext(step.RoundsRemaining, matchDay, ledger, AceRestSalt: aceRestSalt));
+                // 打ち直すのは県大会・地区大会の道のりだけ＝コールドの有無は本大会と同じ判定（決勝だけ無し・issue #3433）
+                new TournamentMatchContext(step.RoundsRemaining, matchDay, ledger, AceRestSalt: aceRestSalt,
+                    MercyRule: TournamentMercyRule.AppliesTo(step.RoundsRemaining)));
             ledger.RecordGame(game, away.Id, home.Id, matchDay);
 
             // 本人の側だけを積む（相手校は「その1試合だけ出てくる」ので成績としては半端になる）。

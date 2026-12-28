@@ -116,11 +116,14 @@ public sealed class BackgroundMatchResolver : IBackgroundMatchResolver, IReplayD
             context, _ctx.PitchRecovery,
             PitchRecoveryLookup.AllPlayers(awayTeam), p => PitcherLedgerKey.ForOpponent(away.Id, p.UniformNumber),
             PitchRecoveryLookup.AllPlayers(homeTeam), p => PitcherLedgerKey.ForOpponent(home.Id, p.UniformNumber));
+        // コールドの有無は大会側が試合ごとに決める（自校の試合と同じ判定・issue #3433）。大会に紐付かない一戦は渡された設定のまま。
+        var baseCtx = context is null || context.MercyRule == _ctx.MercyRuleEnabled
+            ? _ctx : _ctx with { MercyRuleEnabled = context.MercyRule };
         var ctx = _useRegionalStadiumTier
             // 県大会は両校とも同じ県＝後攻校の県で準決勝・決勝の球場を決める（東京は神宮・issue #904、神奈川の夏は横浜スタジアム・issue #956）
-            ? _ctx with { Field = RegionalStadiumTier.For(context?.RoundsRemaining, rng.Fork(StadiumStreamId),
+            ? baseCtx with { Field = RegionalStadiumTier.For(context?.RoundsRemaining, rng.Fork(StadiumStreamId),
                 _prefectureFinalStadiums ? _venuePrefectureId ?? home.PrefectureId : null, _summerStadiums) }
-            : _ctx;
+            : baseCtx;
         var matchRng = rng.Fork(2);
         // 注目試合は開始前の乱数状態を控える（Fork は新しい乱数源＝控えても本流・試合の乱数列は動かない）。
         var replayReasons = _replays?.Evaluate(away, home) ?? NotableReason.None;

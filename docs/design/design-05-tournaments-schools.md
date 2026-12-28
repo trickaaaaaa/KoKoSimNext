@@ -181,16 +181,20 @@
   ラウンド残数1（`TournamentRecorder.RoundsRemaining(...) == 1`）。県別・季節別の点差条件の差は設けない。
   `TournamentRunner` が大会種別＋ラウンドから有無を決定し、`IPlayerMatchResolver.Resolve`/`BeginLive`
   の両方へ同一設定を渡す（観戦しても大会結果・ルールが変わらない決定論契約）。試合結果・大会ブラケットの
-  スコア横に「コールド」を注記する。裏試合の合成スコア（`TournamentRunner.SynthesizeScore`）とBalance CLIの
-  統計回帰はイニング概念を持たない／帯が9回完走前提のため、当面OFF維持（裏試合フルシム化＝Q15が
-  入る際に裏試合側のGameContextへ同トグルを適用して自然解消させる）
+  スコア横に「コールド」を注記する。
+  **他校同士の試合（裏試合）も同じ規則**【2026-12-28 実装・issue #3433】: 判定は `TournamentMercyRule.AppliesTo` の1か所だけで、
+  自校の試合・裏試合・先読み（`BracketLookahead`）・リーグ戦・代表校の成績の打ち直し（`QualifierStatsSim`）が全部通る。
+  裏試合へは `TournamentMatchContext.MercyRule` で渡し、`BackgroundMatchResolver` が `GameContext` へ写す。
+  夏の県大会10県×3シードの実測（直す前→後・カッコ内は実際の2026年夏）: 1チーム1試合の打席 41.4→35.8（35.4）、
+  得点 6.52→5.21（5.09）、コールドの割合 0→40.8%。集計モデルの合成スコア（ブラウザ版・他県の代表決め）はイニングを
+  持たないのでコールドの区別が無い。Balance CLI の帯は9回完走のまま（コールドありの帯は `tiers_low_mercy`・Q29）
 - **タイブレーク・球数制限の配線【2026-07-26実装・issue #252】**: 上記2つは engine 側の解決ロジック
   （`GameEngine`）は実装済みだったが、`GameContext` へ流し込む配線が自校戦にも裏試合にも存在せず、
   実ゲームでは一度も発動していなかった。`ModernRules.ApplyTo(ctx, calendarYear)` を追加し、
   **自校戦（`PlayerMatchResolver.Resolve`/`BeginLive`）にのみ**暦年から `TieBreakEnabled` /
   `WeeklyPitchLimit` を適用する（`Resolve`/`BeginLive` は同一設定＝観戦しても結果は変わらない契約を維持）。
-  裏試合（`NationBackgroundSim` / `TournamentEntry` 経由の `BackgroundMatchResolver`）は、上のコールドと
-  同じ理由（全国4000校の得点分布・Balance CLI帯が動く）で**当面OFFのまま**据え置く。将来 裏試合にも
+  裏試合（`NationBackgroundSim` / `TournamentEntry` 経由の `BackgroundMatchResolver`）は、全国4000校の得点分布が
+  動くので**当面OFFのまま**据え置く（コールドだけは #3433 で入れた）。将来 裏試合にも
   適用する場合は Heavy統計回帰の帯再検証とセットで行うこと。なお `TournamentPitchLedger` による
   週またぎの持ち越し球数（`priorWeekPitches`）を `GameEngine.Play` へ渡す配線は本issueの範囲外
   （既存コメントのとおり帯再校正とセットの別issue）で、単一試合内の `WeeklyPitchLimit` 適用のみ行う。
