@@ -2464,6 +2464,7 @@ namespace KokoSim.Unity.Match
             if (_catcher != null && _catcher.IdleClip != null) SetActorClip(_catcher, _catcher.IdleClip, 0f, _catcher.IdleEndAt);
             _umpireCallCountdown = -1f;
             ResetPitcherSweat();   // 前の球の汗を持ち越さない（issue #1178）
+            HbStop();   // 死球の場面の後始末（球・バット・投手の打ち切り。issue #3306）
             PendingResultHoldSeconds = 0f;   // 打席をまたいで前の球の据え置き延長を引き継がない（issue #533）
             _catchCountdown = -1f;
             _catchIndex = -1;
@@ -7283,6 +7284,7 @@ namespace KokoSim.Unity.Match
                 // 左右が替わると骨のワールド位置だけが鏡映で入れ替わる。ResetBatterToStance は待機クリップが無いとき・
                 // バント構えへの移行を残すときに AlignBat を呼ばないので、バットが替わる前の場所に1コマ浮いて残った（issue #3306）。
                 // 骨から毎コマ組み直す純関数なので、いつ呼んでも二度当てにならない
+                if (_batter != null && !_standingPreview) AlignBat();
             }
             if (_pitcherMirror != null && _pitcherLeft != pitcherLeft)
             {
