@@ -4544,6 +4544,7 @@ public static class CoefficientsLoader
         public double FameDecayHigh { get; set; } = D.FameDecayHigh;
         public double FameUpsetWinPerTier { get; set; } = D.FameUpsetWinPerTier;
         public double FameUpsetLossPerTier { get; set; } = D.FameUpsetLossPerTier;
+        public double FameUpsetLossOneTier { get; set; } = D.FameUpsetLossOneTier;
         public double FameUpsetLossFameScale { get; set; } = D.FameUpsetLossFameScale;
         public double FameUpsetSeasonCap { get; set; } = D.FameUpsetSeasonCap;
         public double TrustReset { get; set; } = D.TrustReset;
@@ -4609,6 +4610,7 @@ public static class CoefficientsLoader
             FameDecayHigh = FameDecayHigh,
             FameUpsetWinPerTier = FameUpsetWinPerTier,
             FameUpsetLossPerTier = FameUpsetLossPerTier,
+            FameUpsetLossOneTier = FameUpsetLossOneTier,
             FameUpsetLossFameScale = FameUpsetLossFameScale,
             FameUpsetSeasonCap = FameUpsetSeasonCap,
             TrustReset = TrustReset,
