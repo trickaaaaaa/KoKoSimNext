@@ -358,6 +358,50 @@ namespace KokoSim.EditorTests
         }
 
         /// <summary>
+        /// 投げる瞬間、足は大きく前後に開いて着いている（issue #3291）。つかんでから投げるまでが1歩で足りる長さと3歩になる長さの
+        /// 境目（守備55〜70）を、コマ（12fps）の刻みの始まりもずらして見る。走りの収録が1周するときのはみ出しを捨てたり、
+        /// 歩数を毎コマ選び直したりすると、投げる瞬間に両足がそろう（195通り中24通りで起きた）。
+        /// </summary>
+        [TestCase(FieldPosition.ThirdBase)]
+        [TestCase(FieldPosition.Shortstop)]
+        public void BareHand_FeetLandOnTimeForTheThrow_AtAnyHoldLength(FieldPosition who)
+        {
+            var rig = new DuelStageRig();
+            try
+            {
+                if (!rig.Available) Assert.Ignore("DuelStageRig が組めない（素体/クリップ未導入の端末）");
+                rig.EnsureSize(64, 48);
+                int n = 0;
+                foreach (int skill in new[] { 55, 60, 65, 70 })
+                foreach (var pb in RunningThrowPlays(who, 3, bare: true, skill: skill))
+                foreach (float offset in new[] { 0f, 0.03f, 0.055f })
+                {
+                    rig.Tick(offset);
+                    rig.BeginFieldPlay(pb, 0f);
+                    Assert.That(rig.RunningThrowPlanForTest(out _, out float tc, out float tr), Is.True);
+                    float t0 = Mathf.Repeat(tc, 1f / 30f);
+                    for (int i = 0; t0 + i / 30f < tr - 1e-3f; i++)
+                    {
+                        rig.Tick(i == 0 ? t0 : 1f / 30f);
+                        rig.SetFieldTime(t0 + i / 30f);
+                    }
+                    Assert.That(rig.RunningThrowPoseForTest(out float spread, out _, out _), Is.True);
+                    Assert.That(rig.BareHandPoseForTest(out _, out _, out _, out _, out float back), Is.True);
+                    string at = $"{who}/{skill}・つかんでから投げるまで {tr - tc:F2}秒・刻み {offset:F3}";
+                    Assert.That(back, Is.LessThan(-0.22f), $"{at}: 投げる瞬間、つかんだ足が後ろに無い（{back:F2}m）");
+                    Assert.That(spread, Is.GreaterThan(0.6f), $"{at}: 投げる瞬間、両足がそろっている（脚の {spread:F2} 倍）");
+                    rig.EndFieldPlay();
+                    n++;
+                }
+                Assert.That(n, Is.GreaterThanOrEqualTo(24), $"確かめた場面が {n} 件しかない");
+            }
+            finally
+            {
+                rig.Dispose();
+            }
+        }
+
+        /// <summary>
         /// 捕ってから投げるまで、脚は前へ走る（issue #3291 で見つけた #3288 の不具合）。球の向きで走りの収録を選んでいたので、
         /// 自分の手の球を追って「後ろ走り」に替わっていた。守備力が低く、捕ってから投げるまでが長い野手ほど出た。
         /// </summary>

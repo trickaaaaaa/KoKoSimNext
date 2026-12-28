@@ -62,7 +62,8 @@ namespace KokoSim.Unity.Match
             if (a.Clip == null || a.Clip.length < 0.01f || _fieldPlay == null || mul <= 0f) return 1f;
             float now = t - _acc;   // いまの脚の位相は、直前にポーズが進んだ時刻のもの
             bool before = now < _rt.TCatch - 1e-3f;
-            float until = before ? _rt.TCatch : _rt.TRelease;
+            // 投げる足は半コマ早く着ける: 骨は12fpsの切れ目で固まるので、投げる瞬間に描かれているのは最大1コマ前の足
+            float until = before ? _rt.TCatch : _rt.TRelease - 0.5f / PoseFps;
             if (until - now < 1e-3f) return 1f;
             var p0 = PlaybackEvaluator.FielderAt(_fieldPlay, _rt.Who, now).Pos;
             var p1 = PlaybackEvaluator.FielderAt(_fieldPlay, _rt.Who, until).Pos;
