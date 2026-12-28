@@ -105,23 +105,22 @@ namespace KokoSim.EditorTests
         [Test]
         public void MultiFrameTick_BatterBonesMatchSingleFrameTicks()
         {
-            var a = Rig;
+            float step = 1f / DuelStageRig.PoseFps;
+            // リグは同時に2つ持てない（片付けで互いの役者が消える）＝順に作って骨の位置だけ持ち越す
+            var rig = Rig;
+            rig.Tick(2f * step + 0.002f);                       // 1回の Tick で2コマ
+            var multi = (Vector3[])rig.HbBatterPoseForTest().Clone();
+            rig.Dispose();
             var b = new DuelStageRig();
-            try
-            {
-                if (!b.Available) Assert.Ignore("2つ目のリグが組めない");
-                b.EnsureSize(320, 180);
-                float step = 1f / DuelStageRig.PoseFps;
-                for (int i = 0; i < 24; i++) b.Tick(step);
-                a.Tick(2f * step + 0.002f);                       // 1回の Tick で2コマ
-                b.Tick(step + 0.001f); b.Tick(step + 0.001f);     // 1コマずつ
-                var pa = a.HbBatterPoseForTest();
-                var pb = b.HbBatterPoseForTest();
-                Assert.That(pa.Length, Is.EqualTo(pb.Length));
-                for (int i = 0; i < pa.Length; i++)
-                    Assert.That(Vector3.Distance(pa[i], pb[i]), Is.LessThan(0.005f), $"骨{i}の位置が1コマずつと違う");
-            }
-            finally { b.Dispose(); }
+            _rig = b;   // TearDown が片付ける
+            if (!b.Available) Assert.Ignore("2つ目のリグが組めない");
+            b.EnsureSize(320, 180);
+            for (int i = 0; i < 24; i++) b.Tick(step);
+            b.Tick(step + 0.001f); b.Tick(step + 0.001f);       // 1コマずつ
+            var single = b.HbBatterPoseForTest();
+            Assert.That(multi.Length, Is.EqualTo(single.Length));
+            for (int i = 0; i < multi.Length; i++)
+                Assert.That(Vector3.Distance(multi[i], single[i]), Is.LessThan(0.005f), $"骨{i}の位置が1コマずつと違う");
         }
 
         // ---- 本塁まわりの地面の絵（【試作】DuelStageRig.GroundDecal.cs） ----
