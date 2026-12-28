@@ -332,6 +332,44 @@ captures:
     probes: [FielderGaitDiag]
     overrides: {MatchLiveController.FieldersLeftForceForCapture: true}
 
+  # ── 横へ追って届かない飛球で、右投げも左投げも球の来る方（本塁側）を見て追うか（issue #2966）。
+  # 直す前は右投げだけ走る先を見たままだった。お手玉は左投げが右投げの鏡写しになるか ──
+  - id: miss-left-2966-right
+    name: "横へ追って届かない・球は左手側・右投げ（issue #2966 の見比べ）"
+    scenario: fly-near-miss-left-lab
+    view: rig
+    video: {from: flight_end-1.2, to: flight_end+1.0, fps: 30}
+    probes: [MissDiag, MissGloveGap]
+  - id: miss-left-2966-left
+    name: "横へ追って届かない・球は左手側・全員左投げ（issue #2966）"
+    scenario: fly-near-miss-left-lab
+    view: rig
+    video: {from: flight_end-1.2, to: flight_end+1.0, fps: 30}
+    probes: [MissDiag, MissGloveGap]
+    overrides: {MatchLiveController.FieldersLeftForceForCapture: true}
+  - id: miss-right-2966-right
+    name: "横へ追って届かない・球は右手側・右投げ（issue #2966 の見比べ）"
+    scenario: fly-near-miss-right-lab
+    view: rig
+    video: {from: flight_end-1.2, to: flight_end+1.0, fps: 30}
+    probes: [MissDiag, MissGloveGap]
+  - id: miss-right-2966-left
+    name: "横へ追って届かない・球は右手側・全員左投げ（issue #2966）"
+    scenario: fly-near-miss-right-lab
+    view: rig
+    video: {from: flight_end-1.2, to: flight_end+1.0, fps: 30}
+    probes: [MissDiag, MissGloveGap]
+    overrides: {MatchLiveController.FieldersLeftForceForCapture: true}
+  - id: of-fumble-2966-left
+    name: "外野手のお手玉・全員左投げ（右投げは of-fumble-2393-short・issue #2966）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: OutfieldFumble
+    view: rig
+    video: {from: judgement-1.2, to: judgement+1.2, fps: 30}
+    probes: [FieldDiveDiag, FieldCatchPlan]
+    overrides: {MatchLiveController.FieldersLeftForceForCapture: true}
+
   - id: throw-slip-1552
     name: "左翼ゴロの送球で足が滑らない（issue #1552・捕球〜リリースの水平移動と足の滑りの実測）"
     scenario: of-grounder-runner-lf-lab

@@ -3700,6 +3700,18 @@ namespace KokoSim.Unity.Match
             return r;
         }
 
+        /// <summary>EditMode テスト用（issue #2966）: その野手の、いま描かれている顔の向きと球の方向との水平のずれ[度]。測れなければ負。</summary>
+        internal float FielderFaceToBallErrForTest(FieldPosition pos)
+        {
+            var a = FielderActor(pos);
+            var head = a?.Animator != null ? a.Animator.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (head == null || _ball == null || _root == null) return -1f;
+            // TransformVector は鏡映親（左投げ）の反転も通る。TransformDirection は回転しか見ないので左投げで逆を向く
+            var face = _root.transform.InverseTransformDirection(head.TransformVector(a.HeadFwdLocal));
+            var to = _root.transform.InverseTransformPoint(_ball.transform.position) - _root.transform.InverseTransformPoint(head.position);
+            return Vector2.Angle(new Vector2(face.x, face.z), new Vector2(to.x, to.z));
+        }
+
         /// <summary>EditMode テスト用（issue #2243 の続き）: 捕球の予定ごとの収録名と、捕る直前だけ流すか・その倍率。</summary>
         internal (string Clip, bool LateClip, float ClipRate)[] CatchClipsForTest()
         {
