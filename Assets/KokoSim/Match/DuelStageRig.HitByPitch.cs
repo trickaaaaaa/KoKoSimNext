@@ -200,6 +200,15 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private Vector3 HbContact()
         {
+            var est = HbContactEstimate();
+            // 当たる直前（球が体に届く最後の数コマ）と当たる瞬間だけ表面へ合わせる。毎コマ全身を焼くと重いので
+            return _hbT >= _hbHit - HbSnapWindowS ? HbSnapToSurface(est) : est;
+        }
+
+        private const float HbSnapWindowS = 0.08f;
+
+        private Vector3 HbContactEstimate()
+        {
             var an = _batter.Animator;
             Vector3 P(HumanBodyBones b) => _root.transform.InverseTransformPoint(an.GetBoneTransform(b).position);
             Vector3 OnLimb(HumanBodyBones from, HumanBodyBones to, float t, float reach)
@@ -509,13 +518,69 @@ namespace KokoSim.Unity.Match
                 for (int i = 0; i + 2 < tris.Count; i += 3)
                 {
                     var a = m.MultiplyPoint3x4(verts[tris[i]]); var b = m.MultiplyPoint3x4(verts[tris[i + 1]]); var d = m.MultiplyPoint3x4(verts[tris[i + 2]]);
-                    float q = (ClosestOnTriangle(c, a, b, d) - c).sqrMagnitude;
+                    float q = (HbClosestOnTriangle(c, a, b, d) - c).sqrMagnitude;
                     if (q < best) best = q;
                 }
             }
             Object.DestroyImmediate(tmp);
             return Mathf.Sqrt(best) - HbBallRadiusM;
         }
+
+        /// <summary>点 p から三角形 abc への最近点（Ericson, Real-Time Collision Detection）。</summary>
+        private static Vector3 HbClosestOnTriangle(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
+        {
+            var ab = b - a; var ac = c - a; var ap = p - a;
+            float d1 = Vector3.Dot(ab, ap), d2 = Vector3.Dot(ac, ap);
+            if (d1 <= 0f && d2 <= 0f) return a;
+            var bp = p - b; float d3 = Vector3.Dot(ab, bp), d4 = Vector3.Dot(ac, bp);
+            if (d3 >= 0f && d4 <= d3) return b;
+            float vc = d1 * d4 - d3 * d2;
+            if (vc <= 0f && d1 >= 0f && d3 <= 0f) return a + ab * (d1 / (d1 - d3));
+            var cp = p - c; float d5 = Vector3.Dot(ab, cp), d6 = Vector3.Dot(ac, cp);
+            if (d6 >= 0f && d5 <= d6) return c;
+            float vb = d5 * d2 - d1 * d6;
+            if (vb <= 0f && d2 >= 0f && d6 <= 0f) return a + ac * (d2 / (d2 - d6));
+            float va = d3 * d6 - d5 * d4;
+            if (va <= 0f && d4 - d3 >= 0f && d5 - d6 >= 0f) return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
+            float den = 1f / (va + vb + vc);
+            return a + ab * (vb * den) + ac * (vc * den);
+        }
+
+        private Mesh _hbBake;
+        private readonly List<Vector3> _hbVerts = new();
+        private readonly List<int> _hbTris = new();
+
+        /// <summary>
+        /// 骨から見積もった当たる点を、絵に出ている体の表面（CPU スキニングした三角形）へ寄せる。球の中心は表面から外へ
+        /// 球の半径ぶん（へこみ <see cref="HbDentM"/> を引く）。骨の線からの距離は部位・体格・服で違うので、
+        /// 見積もりの数字でなく表面に合わせる。メッシュが引けないときは見積もりのまま。
+        /// </summary>
+        private Vector3 HbSnapToSurface(Vector3 estimateLocal)
+        {
+            if (_batter?.Go == null) return estimateLocal;
+            var e = _root.transform.TransformPoint(estimateLocal);
+            float best = float.MaxValue; var bestPt = e;
+            _hbBake ??= new Mesh();
+            foreach (var smr in _batter.Go.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+            {
+                if (smr.sharedMesh == null) continue;
+                smr.BakeMesh(_hbBake);
+                var m = smr.transform.localToWorldMatrix;
+                _hbBake.GetVertices(_hbVerts); _hbTris.Clear(); _hbBake.GetTriangles(_hbTris, 0);
+                for (int i = 0; i + 2 < _hbTris.Count; i += 3)
+                {
+                    var q = HbClosestOnTriangle(e, m.MultiplyPoint3x4(_hbVerts[_hbTris[i]]), m.MultiplyPoint3x4(_hbVerts[_hbTris[i + 1]]), m.MultiplyPoint3x4(_hbVerts[_hbTris[i + 2]]));
+                    float d = (q - e).sqrMagnitude;
+                    if (d < best) { best = d; bestPt = q; }
+                }
+            }
+            if (best == float.MaxValue) return estimateLocal;
+            var n = e - bestPt;
+            n = n.sqrMagnitude < 1e-8f ? _root.transform.forward : n.normalized;
+            return _root.transform.InverseTransformPoint(bestPt + n * (HbBallRadiusM - HbDentM));
+        }
+
+        private const float HbDentM = 0.012f;
 
         private const float HbBallRadiusM = 0.037f;
 
