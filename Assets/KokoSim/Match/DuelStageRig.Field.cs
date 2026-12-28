@@ -258,10 +258,13 @@ namespace KokoSim.Unity.Match
             if (a == null || a.Go == null) return;
             // 捕球のための体の寄せ（issue #782）。engine の位置に足すだけ＝判定にも帯にも触れない。
             // 置き場所が6か所あるので、ここ1か所で足す（個別に足すと漏れた所だけ体が跳ぶ）
+            float x0 = x, z0 = z;
             var shift = CatchBodyShiftNow(a);
             x += shift.x;
             z += shift.y;
             ApplyFenceInset(a, ref x, ref z);   // フェンス際で足が面へ入らないためのずらし（issue #2451）
+            // 寄せ・ずらしの合計（stage 座標）。受け入れの posErr が「意図したずらし」を差し引くために持つ
+            _lastPlaceShift = new Vector2(x - x0, z - z0);
             // 引数は**ステージ座標**（x=+一塁側・yaw=世界の向き）。左投手は x=0 面の鏡映親ノード
             // （localScale.x=-1）の下に居るので、そのまま local へ書くと x も向きも左右が逆になる
             // ＝一塁カバーに走る左投手が三塁側へ走り、一塁は無人のままアウトになった（issue #672 の再現で実害）。
@@ -452,7 +455,7 @@ namespace KokoSim.Unity.Match
         /// <summary>
         /// 発進（構え→走り出し）の一発物。<c>MoveDirDeg</c> は**クリップ全体の変位の向き**
         /// （途中で体が回るので、進行方向をこれで合わせると入りの構えは球の方を向く）。
-        /// <c>VClip</c> は**終端付近の速さ**（実測 u=1.0 の speedHere）＝走りの段へ渡す直前の速さ。
+        /// <c>EndSpeed</c> は**終端付近の速さ**（実測 u=1.0 の speedHere）＝走りの段へ渡す直前の速さ。
         /// </summary>
         private readonly struct StartClip
         {
@@ -899,8 +902,12 @@ namespace KokoSim.Unity.Match
             if (dt > 0f && t > _fieldT0 + EntryFadeSeconds)
             {
                 var lp = StagePos(a);
+                // 体の寄せ（#782）・フェンス際のずらし（#2451）は意図した差なので引いてから比べる。
+                // 引いた分の最大値は別の数字（shiftMax）で出す
+                var sh = _lastPlaceShift;
                 _locoMaxPosErr = Mathf.Max(_locoMaxPosErr,
-                    new Vector2(lp.x - (float)cur.Pos.X, lp.z - (float)cur.Pos.Y).magnitude);
+                    new Vector2(lp.x - (float)cur.Pos.X - sh.x, lp.z - (float)cur.Pos.Y - sh.y).magnitude);
+                _locoMaxShift = Mathf.Max(_locoMaxShift, sh.magnitude);
             }
             if (dt > 0f && hadYaw)
                 _locoMaxYawStep = Mathf.Max(_locoMaxYawStep, Mathf.Abs(Mathf.DeltaAngle(prevYaw, st.Yaw)));
@@ -968,7 +975,9 @@ namespace KokoSim.Unity.Match
             return side > 0f ? LocoFacing.LookLeft : LocoFacing.LookRight;
         }
 
-        private float _locoMaxPosErr, _locoMaxYawStep, _locoMaxSpeed;
+        private float _locoMaxPosErr, _locoMaxYawStep, _locoMaxSpeed, _locoMaxShift;
+        /// <summary>直近の <see cref="PlaceFielder"/> が足した体の寄せ＋フェンス際のずらし（stage 座標）。</summary>
+        private Vector2 _lastPlaceShift;
         private int _locoMoveFrames, _locoClampFrames;
         private float _locoSlipMax, _locoSlipMin;
         /// <summary>動いているコマの区分別の数（前/左見/右見/背走/シャッフル）。絵に「向き」が出たかの実測。</summary>
@@ -979,21 +988,23 @@ namespace KokoSim.Unity.Match
         /// <summary>
         /// 【撮影ハーネス用】走りの受け入れ実測（プレー開始からの最悪値）。
         ///
-        /// <c>posErr</c> は「engine の言う位置」と実際に置いた位置の差＝**写しているだけなので 0.000 のはず**。
+        /// <c>posErr</c> は「engine の言う位置」と実際に置いた位置の差から、**意図した体の寄せ（#782）と
+        /// フェンス際のずらし（#2451）を引いたもの**＝正常なら 0.000。
         /// 0 でなければ位置を engine 以外の何かが動かしている（＝不変条件#1 違反）。
+        /// 引いた寄せ・ずらしの最大は <c>shiftMax</c> として別に出す。
         /// <c>yawStep</c> は1コマの向き変化＝レート制限が効いているかどうか。
         /// <c>vMax</c> は engine が野手に要求する最大の速さ＝段の選び方が妥当かの根拠。
         /// **どれも絵からは読めない**（立っている人と、1コマだけ飛んだ向き）。
         /// </summary>
         public string FielderRunDiagForCapture() => string.Format(
             System.Globalization.CultureInfo.InvariantCulture,
-            "posErrMax={0:F3}m\tyawStepMax={1:F1}deg\tvMax={2:F2}m/s\tslip={3:F2}〜{4:F2}\t目立つ={5}/{6}コマ"
+            "posErrMax={0:F3}m\tshiftMax={16:F3}m\tyawStepMax={1:F1}deg\tvMax={2:F2}m/s\tslip={3:F2}〜{4:F2}\t目立つ={5}/{6}コマ"
             + "\t向き 前{7}/左見{8}/右見{9}/背走{10}/横{11}コマ\t発進={12}本 {13}コマ slip={14:F2}〜{15:F2}",
             _locoMaxPosErr, _locoMaxYawStep, _locoMaxSpeed,
             _locoSlipMin > 1e6f ? 1f : _locoSlipMin, _locoSlipMax, _locoClampFrames, _locoMoveFrames,
             _facingFrames[0], _facingFrames[1], _facingFrames[2], _facingFrames[3], _facingFrames[4],
             _startFired, _startFrames,
-            _startSlipMin > 1e6f ? 1f : _startSlipMin, _startSlipMax);
+            _startSlipMin > 1e6f ? 1f : _startSlipMin, _startSlipMax, _locoMaxShift);
 
         // ---- 発進（構え→走り出し。issue wire-defender-locomotion-motions） ----------------------
         //
@@ -4919,7 +4930,7 @@ namespace KokoSim.Unity.Match
         /// <summary>走者の毎コマの実測（label, t, 速さ, 段, 倍率, 滑りの比）。診断専用（issue #1734）。</summary>
         private readonly List<(string label, float t, float speed, int ladder, float mul, float ratio)> _runnerTrace = new();
 
-        /// <summary>走者プールを生成する（2回目以降は何もしない）。装備は帽子だけ＝グラブは持たせない。</summary>
+        /// <summary>走者プールを生成する（2回目以降は何もしない）。装備は打者と同じヘルメットだけ（購入素体の帽子は落として被せる）＝グラブは持たせない。</summary>
         private void EnsureRunnerCast(GameObject bodyPrefab, bool useVendor, int layer)
         {
             if (_runnerCast.Count > 0 || bodyPrefab == null) return;
@@ -6550,7 +6561,7 @@ namespace KokoSim.Unity.Match
             // 動く差を0.3秒で滑らせない。issue #1936）
             _loco.Clear();
             _fenceInset.Clear();
-            _locoMaxPosErr = _locoMaxYawStep = _locoMaxSpeed = 0f;
+            _locoMaxPosErr = _locoMaxYawStep = _locoMaxSpeed = _locoMaxShift = 0f;
             _locoMoveFrames = _locoClampFrames = 0;
             _locoSlipMax = 0f; _locoSlipMin = float.MaxValue;
             for (int i = 0; i < _facingFrames.Length; i++) _facingFrames[i] = 0;
@@ -7257,7 +7268,9 @@ namespace KokoSim.Unity.Match
         /// 【撮影ハーネス用】守備9人の「engine が言う位置」と「実際に置かれた位置」をTSVで返す。
         ///
         /// この差は**絵では絶対に読めない**（どちらも野手が立っているだけ）ので、
-        /// 位置駆動の受け入れは必ずこの実測で採る。写しているだけなので差は 0.000 のはず。
+        /// 位置駆動の受け入れは必ずこの実測で採る。写しているだけなので差は 0.000 のはずだが、
+        /// **体の寄せ（#782）とフェンス際のずらし（#2451）の分は diffM に出る**（走りの経路の見張りは
+        /// <see cref="FielderRunDiagForCapture"/> の posErr。こちらは寄せ・ずらしを引かない）。
         /// 投手・捕手だけは対決ステージ側の立ち位置（マウンド z=18.44・捕手 z=-1.0）で置かれており、
         /// engine の定位置（17.4 / -2.2）と**構造的にずれる**＝この行の差が 0 でないのは正常。
         /// </summary>

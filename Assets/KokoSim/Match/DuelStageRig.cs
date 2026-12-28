@@ -2370,12 +2370,6 @@ namespace KokoSim.Unity.Match
             return true;
         }
 
-        /// <summary>
-        /// 打者を構え（待機クリップの頭）へ戻し、振り・見逃しの溜め・バット軌跡の状態を捨てる。
-        /// 打席の仕切り直し（<see cref="ResetForNewPlateAppearance"/>）と、打席の途中で打者の左右が
-        /// 裏返ったとき（代打, issue #802）に使う。後者は前の打者の姿勢と、右/左打席で焼いたバットの向きを
-        /// 残したまま鏡映すると、バットが手を離れて前の打席位置に浮いて見えるため。
-        /// </summary>
         /// <summary>テスト用: 投手をセット姿勢へ戻す（場面の後始末と同じ処理・issue #3008）。</summary>
         internal void ResetPitcherToSetForTest() => ResetPitcherToSet();
 
@@ -2401,6 +2395,12 @@ namespace KokoSim.Unity.Match
 
         private bool _keepBuntTransitionOnReset;   // OnPitchWindup 経由の仕切り直しで、移行中のバント構えを残す
 
+        /// <summary>
+        /// 打者を構え（待機クリップの頭）へ戻し、振り・見逃しの溜め・バット軌跡の状態を捨てる。
+        /// 打席の仕切り直し（<see cref="ResetForNewPlateAppearance"/>）と、打席の途中で打者の左右が
+        /// 裏返ったとき（代打, issue #802）に使う。後者は前の打者の姿勢と、右/左打席で焼いたバットの向きを
+        /// 残したまま鏡映すると、バットが手を離れて前の打席位置に浮いて見えるため。
+        /// </summary>
         private void ResetBatterToStance()
         {
             // 振りかぶりの頭の仕切り直しで、始めたばかりの構えへの移行（Idle_To_Bunt）を捨てない（issue #3008）
@@ -2614,7 +2614,6 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public int TimingPitcherKey { get; set; } = -1;
 
-        /// <summary>【撮影・検査用】いまの打者の再生倍率 ÷ 足上げの基準倍率（LoadSpeed）。足上げの途中の減速を見る（issue #2246）。</summary>
         /// <summary>テスト用: 打者がいま流しているクリップ時刻・足上げのクリップか・クロスフェード中か。</summary>
         internal (float Time, bool OnSwingClip, bool Fading) BatterClipForTest
             => _batter == null ? (-1f, false, false)
@@ -2623,14 +2622,15 @@ namespace KokoSim.Unity.Match
         /// <summary>テスト用: 捕手が据え置き明けのクロスフェード中か（issue #2587）。</summary>
         internal bool CatcherFadingForTest => _catcher != null && _catcher.FadeRemaining > 0f;
 
-        /// <summary>テスト用: 捕手のクロスフェード退場側が止まっている時刻[s]（フェード中でなければ -1）。</summary>
         /// <summary>テスト用: 打者のクロスフェード退場側が止まっている時刻[s]（フェード中でなければ -1。#2587）。</summary>
         internal float BatterFadeFromTimeForTest
             => _batter != null && _batter.FadeRemaining > 0f && _batter.FadeFrom.IsValid() ? (float)_batter.FadeFrom.GetTime() : -1f;
 
+        /// <summary>テスト用: 捕手のクロスフェード退場側が止まっている時刻[s]（フェード中でなければ -1）。</summary>
         internal float CatcherFadeFromTimeForTest
             => _catcher != null && _catcher.FadeRemaining > 0f && _catcher.FadeFrom.IsValid() ? (float)_catcher.FadeFrom.GetTime() : -1f;
 
+        /// <summary>【撮影・検査用】いまの打者の再生倍率 ÷ 足上げの基準倍率（LoadSpeed）。足上げの途中の減速を見る（issue #2246）。</summary>
         internal float BatterLoadRatioForCapture
             => _batter == null ? float.NaN : _batter.Speed / Mathf.Max(0.1f, _cal.LoadSpeed);
 
@@ -2800,7 +2800,8 @@ namespace KokoSim.Unity.Match
         /// （2026-08-05 監督指摘「ちゃんとボールがミットにおさまってからジャッジして」）。
         /// 今はクリップ開始そのものを「捕球 + この値」に置く（頭出し無し）。クリップ内部の緩急は
         /// 改変しない掟（design-18 §7-2）ゆえ、コール（腕が伸び切る瞬間）は
-        /// 捕球 + 反応 + <see cref="UmpireCallAnchorSeconds"/> に着地する＝判定テロップもそこに揃える。
+        /// 捕球 + 反応 + <see cref="UmpireCallAnchorSeconds"/>÷<see cref="UmpireCallPlaybackRate"/> に着地する
+        /// （球審は <see cref="UmpireCallPlaybackRate"/> 倍で再生するので実秒はアンカーを倍率で割る）＝判定テロップもそこに揃える。
         /// </summary>
         private const float UmpireCallReactSeconds = 0.10f;
 
@@ -3182,8 +3183,9 @@ namespace KokoSim.Unity.Match
         /// <summary>
         /// 見逃しのタイミング取り（issue batter-take-timing-load）。<see cref="SetSwing"/> と同じカウントダウン方式で、
         /// アンカー＝止める形（<see cref="TakeLoadStopSec"/>＝前足が着きトップが決まった直後・振り出す直前）を
-        /// 球の到達の <see cref="TakeLoadLeadSeconds"/> 前に置く。再生速度はスイングと同じ <c>SwingSpeed</c>＝
-        /// 振るときと見逃すときで足上げ〜トップの動きが同じ（振り出すかどうかまで見分けが付かない＝実物どおり）。
+        /// 球の到達の <see cref="TakeLoadLeadSeconds"/> 前に置く。足上げは <c>LoadSpeed</c> で先に始め（<see cref="StartPreLoad"/>）、リリースで倍率を合わせ直す
+        /// （<see cref="TryRetimePreLoaded"/>）＝振るときと見逃すときで足上げ〜トップの動きが同じ（振り出すかどうかまで見分けが付かない＝実物どおり）。
+        /// <c>SwingSpeed</c> を使うのは、合わせ直せなかった（足上げが始まっていない・予測から大きく外れた）ときだけ。
         /// 止めた後は <see cref="TakeLoadHoldSeconds"/> 据え置き（design-18 §4.5-⑭）→ 構えへクロスフェードで戻る。
         /// バット軌道（<see cref="SwingBatAxis"/>）は武装しない＝バットは構えで焼いた向きのまま手について動く。
         /// </summary>
@@ -4621,11 +4623,6 @@ namespace KokoSim.Unity.Match
         /// 捕った所からすっと構え直す速さ。短くすると大外れの球で瞬間移動に見える（監督報告 2026-08-04）。</summary>
         private const float CatcherShiftReturnSeconds = 0.45f;
 
-        /// <summary>
-        /// RTをカラム実寸由来のサイズへ張り替える（DuelViewElementから）。同寸なら何もしない。
-        /// 縦横比はカラム追従だが、極端な縦長/横長は構図が壊れるためクランプする。
-        /// 水平視野角は基準（16:9で垂直2.9°）固定＝縦に長い分は上下に描画範囲が広がるだけで構図は切れない。
-        /// </summary>
         // ---- 開発ツール（撮影ハーネス・打撃フォーム確認窓）用の入口 ----
         // 実機の絵作りは常にこのrigを通す＝ツールと本番でポーズ・装備がずれない（design-18 §3.3の教訓）。
 
@@ -4776,6 +4773,11 @@ namespace KokoSim.Unity.Match
             return n.sqrMagnitude < 0.5f ? 0f : Vector3.Angle(n, grip);
         }
 
+        /// <summary>
+        /// RTをカラム実寸由来のサイズへ張り替える（DuelViewElementから）。同寸なら何もしない。
+        /// 縦横比はカラム追従だが、極端な縦長/横長は構図が壊れるためクランプする。
+        /// 水平視野角は基準（16:9で垂直2.9°）固定＝縦に長い分は上下に描画範囲が広がるだけで構図は切れない。
+        /// </summary>
         public void EnsureSize(int width, int height)
         {
             if (!Available) return;
@@ -5278,7 +5280,8 @@ namespace KokoSim.Unity.Match
         //   ① 地面の広さ … 従来は 100m四方・中心z=+9 ＝ z=59m で尽きる。両翼95m・中堅118mの打球が
         //      板の外（背景色）へ抜けて行方が追えない
         //   ② 塁とファウルライン … 無いと「一塁へ送球した」の一塁が画面に存在しない
-        // 内野の土・外野フェンス・スタンドは**やらない**（決定どおり）。
+        // 内野の土・外野フェンス・スタンドは、焼いた球場メッシュがあればそれ（形の単一ソースは tools/stadium-gen.py）、
+        // 無ければ <see cref="BuildFieldSurface"/> が作る（以下の最小追加は後者の経路）。
         //
         // 対決構図（R-comp60）への非侵襲は幾何で保証してある:
         //   ・地面の拡張ぶん（z<-41）はバックネット書き割り（z=-16・34×8m）の裏＝画面に出ない
@@ -6541,9 +6544,8 @@ namespace KokoSim.Unity.Match
                 // 実測すると、トップから接触までに 上向き0.69→**真上0.99**→0.87→0.74→接触の瞬間は
                 // **捕手向き(0.18)** と暴れており、肝心の接触の姿勢が「芯が捕手を向く」＝軌道にならない。
                 // 収録の手首は道具を持たない前提の振りなので、そもそもバット軸の情報を持っていない。
-                // ---- バントの構え・結果の間はバットを真横（水平・一塁⇔三塁）に固定する（issue #938・監督決定 案A）----
-                // 握り線は Bunt_Loop の呼吸ぶん手が揺れるたびに上下へ振れる＝構えとして気持ち悪い。
-                // 握り点（両掌の中点）は下で今どおり手に追従させるので、バットは手から離れない。
+                // ---- バントの構え・結果の間のバット軸（issue #938 の「真横に固定」は #1087 で置き換わった）----
+                // 今は両手を結ぶ線を軸にする（<see cref="BuntHandAxis"/>。両手が近すぎる所だけ真横＝#938 の向きへ寄せる）。握り点（両掌の中点）は手に追従させるので、バットは手から離れない。
                 // 移行（Idle_To_Bunt）は進みに応じて寝かせ、クロスフェード中は重みを補間する＝1コマで寝る／起きる飛びを出さない。
                 float buntFlat = BuntBatFlatWeight();
                 // バントは「下の手＝ノブ、上の手がバットの中ほど」（issue #1087）。握りを詰めなくなったので両手は
@@ -7407,15 +7409,6 @@ namespace KokoSim.Unity.Match
         // ---- 【開発用・エディタ限定】録画ハーネス（DuelViewRecorder）向け観測窓 ----
 
         /// <summary>
-        /// グラブの装着結果を実測で返す（絵の目測でなく数値で確かめるため。2026-07-29 追加）。
-        /// 寄りカメラの狙いを外すと「付いていない」のか「見えていない」のか切り分けられないので、
-        /// 掌の位置とグラブ実体の位置を直接突き合わせる。
-        /// </summary>
-        /// <summary>
-        /// 【開発ツール用】ボールの実測。キャリブレーション窓が毎フレーム表示する＝スライダを動かしながら
-        /// 数値を0へ寄せられる（絵を撮らずに合わせる）。Editorアセンブリから呼ぶので public。
-        /// </summary>
-        /// <summary>
         /// 打球の実測（2026-07-31）。「枠から出た」のか「そもそも出ていない」のかは絵では区別できない
         /// （どちらも球が写らない）ので、打球時計・位置・**ビューポート座標**・残像の点数を数値で残す。
         /// </summary>
@@ -7432,6 +7425,10 @@ namespace KokoSim.Unity.Match
                 + " 残像=" + _trail.Count + "点";
         }
 
+        /// <summary>
+        /// 【開発ツール用】ボールの実測。キャリブレーション窓が毎フレーム表示する＝スライダを動かしながら
+        /// 数値を0へ寄せられる（絵を撮らずに合わせる）。Editorアセンブリから呼ぶので public。
+        /// </summary>
         public string BallDiagForCapture()
         {
             if (_ball == null) return "ball=なし";
@@ -7559,6 +7556,11 @@ namespace KokoSim.Unity.Match
             return sb.ToString();
         }
 
+        /// <summary>
+        /// グラブの装着結果を実測で返す（絵の目測でなく数値で確かめるため。2026-07-29 追加）。
+        /// 寄りカメラの狙いを外すと「付いていない」のか「見えていない」のか切り分けられないので、
+        /// 掌の位置とグラブ実体の位置を直接突き合わせる。
+        /// </summary>
         internal string GloveDiagForCapture()
         {
             var sb = new System.Text.StringBuilder();
@@ -7640,7 +7642,6 @@ namespace KokoSim.Unity.Match
             }
         }
 
-        /// <summary>バット追従の内部状態をTSV1行で返す（clip / clipT / 両手間隔 / 片手フラグ / バット表示）。</summary>
         /// <summary>
         /// 「バットが球に当たって見えるか」の実測（2026-07-31 監督指摘「スイングしてるとこがあまり見えない」）。
         /// アンカー <see cref="SwingHitContact"/> は**右手の速度ピーク**で採ってあるが、バットはしなって
@@ -7797,6 +7798,7 @@ namespace KokoSim.Unity.Match
              : _root.transform.InverseTransformDirection((_bat.transform.rotation * Vector3.up).normalized);
 #endif
 
+        /// <summary>バット追従の内部状態をTSV1行で返す（clip / clipT / 両手間隔 / 片手フラグ / バット表示）。</summary>
         internal string BatDiagForCapture()
         {
             if (_batter == null || _batter.Animator == null) return "-\t0\t-1\tFalse\tFalse";
@@ -7842,11 +7844,6 @@ namespace KokoSim.Unity.Match
         private static string XZ(Vector3 p)
             => "(" + p.x.ToString("F2") + "," + p.z.ToString("F2") + ")";
 
-        /// <summary>
-        /// 投手のルート状態をTSV1行で返す（clipT / 立ち向きのBaseRotからのずれ[度] / 立ち位置のBasePosからのずれ[m] /
-        /// applyRootMotion / フェード中）。ルートモーションの積分は絵では「向きが少し変」としか見えず
-        /// 目測で切り分けられないので、必ずこの実測で判定する（design-18 §7-2）。
-        /// </summary>
         /// <summary>
         /// 終局の静止の実測（issue #647）。投手・捕手・打者・球審ごとに「クリップ名 時刻 速度 フェード残」。
         /// 終局後に時刻が動かず、フェード残が0へ落ちていれば止まっている。
@@ -7915,6 +7912,11 @@ namespace KokoSim.Unity.Match
         internal readonly System.Collections.Generic.List<float> ReleaseDriftsForCapture =
             new System.Collections.Generic.List<float>();
 
+        /// <summary>
+        /// 投手のルート状態をTSV1行で返す（clipT / 立ち向きのBaseRotからのずれ[度] / 立ち位置のBasePosからのずれ[m] /
+        /// applyRootMotion / フェード中）。ルートモーションの積分は絵では「向きが少し変」としか見えず
+        /// 目測で切り分けられないので、必ずこの実測で判定する（design-18 §7-2）。
+        /// </summary>
         internal string PitcherDiagForCapture()
         {
             if (_pitcher == null || _pitcher.Go == null) return "0\t0\t0\t0\t-\t-";
