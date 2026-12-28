@@ -82,7 +82,7 @@ namespace KokoSim.Unity.Match
                 along[s] = Vector3.Dot(HandCenter(h0, m0, FistGripT) - _gripBatP, axis);
                 var ix = an.GetBoneTransform(L ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal);
                 var lt = an.GetBoneTransform(L ? HumanBodyBones.LeftLittleProximal : HumanBodyBones.RightLittleProximal);
-                if (ix == null || lt == null) return;
+                if (ix == null || lt == null) { _gripHave = false; BatGripWeightForTest = 0f; return; }
                 width = Mathf.Max(width, (ix.position - lt.position).magnitude + GripSkinM);
             }
             {
@@ -100,7 +100,7 @@ namespace KokoSim.Unity.Match
                 var lit = an.GetBoneTransform(left ? HumanBodyBones.LeftLittleProximal : HumanBodyBones.RightLittleProximal);
                 g.Ua = an.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
                 g.La = an.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
-                if (g.Mid == null || idx == null || lit == null || g.Ua == null || g.La == null) return;
+                if (g.Mid == null || idx == null || lit == null || g.Ua == null || g.La == null) { AbortGrip(st, s); return; }
                 var hd = g.Hd; var mid = g.Mid; var la = g.La;
                 var fist = HandCenter(hd, mid, FistGripT); g.Rot0 = hd.rotation; g.Pos0 = hd.position;
                 var lat = Vector3.ProjectOnPlane(idx.position - lit.position, (mid.position - hd.position).normalized).normalized;
@@ -108,7 +108,7 @@ namespace KokoSim.Unity.Match
                 bool flip = left != _batter.Mirrored; if (flip) nr = -nr;   // 握る側（右手＝指先×人差し指側）
                 // 1) 手の向き: 指の付け根の並び＝バット、指先＝前腕の延長（手首は少しだけ傾いてよい）
                 var fore = (fist - la.position).normalized; var flatUp = Vector3.ProjectOnPlane(fore, axis).normalized;
-                if (flatUp.sqrMagnitude < 0.5f) return;
+                if (flatUp.sqrMagnitude < 0.5f) { AbortGrip(st, s); return; }
                 float tilt = Mathf.Clamp(Vector3.SignedAngle(flatUp, fore, Vector3.Cross(flatUp, axis)), -GripWristTiltMaxDeg, GripWristTiltMaxDeg);
                 var tq = Quaternion.AngleAxis(tilt, Vector3.Cross(flatUp, axis)); g.UpW = tq * flatUp; g.LatW = tq * axis;
                 float chir = flip ? -1f : 1f; g.NrW = Vector3.Cross(g.UpW, g.LatW) * chir;
@@ -150,6 +150,13 @@ namespace KokoSim.Unity.Match
                 // 指を巻き付ける
                 GripShapeHand(an, g.Left, HandShapes.Grip, w, g.NrW); WrapFingers(an, g.Left, axis, g.NrW, g.UpW, w);
             }
+        }
+
+        /// <summary>途中で抜けるとき、先に回した手の向きを戻し、このコマは握りを効かせなかったことにする（片手だけ回ったまま残さない）。</summary>
+        private void AbortGrip(GripSide[] st, int done)
+        {
+            for (int i = 0; i < done; i++) if (st[i].Hd != null) st[i].Hd.rotation = st[i].Rot0;
+            _gripHave = false; BatGripWeightForTest = 0f;
         }
 
         private struct GripSide

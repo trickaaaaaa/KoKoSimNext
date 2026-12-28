@@ -24,6 +24,8 @@ namespace KokoSim.Unity.Match
 
         /// <summary>出力ファイル名の頭（before/after で撮り分けるため起動側が変える）。</summary>
         public static string Prefix = "i-batform";
+        /// <summary>true＝左打者で撮る（握りの鏡映の確認・issue #3308）。</summary>
+        public static bool Left;
 
         private DuelStageRig _rig;
         private Transform _stageRoot;   // ~DuelStageLive（ステージはワールド y=-500 に置かれている）
@@ -54,6 +56,7 @@ namespace KokoSim.Unity.Match
             _rig = new DuelStageRig();
             if (!_rig.Available) { Debug.LogError("[BatForm] rig が組めない"); yield break; }
             _rig.EnsureSize(W, H);
+            if (Left) _rig.SetHandedness(true, false);
             for (int i = 0; i < 12; i++) { _rig.Tick(1f / 60f); yield return null; }
 
             // 素体GOの名前はクリップ名から作られる（SpawnActor）。クリップ差し替えで名前が変わるので
@@ -101,7 +104,7 @@ namespace KokoSim.Unity.Match
             for (int i = 0, n = Mathf.CeilToInt(DuelStageRig.WindupSeconds * 60f); i < n; i++) { _rig.Tick(1f / 60f); yield return null; }
             _rig.OnPitchReleased(0f, DuelPitchOutcome.SwingMiss);
 
-            float[] marks = { 0.12f, 0.30f, 0.45f, 0.62f };   // リリースからの秒（面通過=0.45s）
+            float[] marks = { 0.12f, 0.30f, 0.45f, 0.52f, 0.62f, 0.80f, 1.00f };   // リリースからの秒（面通過=0.45s）
             float t = 0f;
             for (int m = 0; m < marks.Length; m++)
             {
@@ -109,6 +112,9 @@ namespace KokoSim.Unity.Match
                 var c = Center(anim);
                 yield return ShotStill("4-swing-front-" + m, c, 3.2f, 2.10f, toPitcher);
                 yield return ShotStill("5-swing-side-" + m, c, 3.2f, 2.10f, side);
+                // 手元の寄り（当たる瞬間・振り終わりの握りを見る・#3308）
+                yield return ShotStill("8-swing-grip-" + m, Grip(anim), 0.62f, 0.45f, toPitcher);
+                yield return ShotStill("9-swing-grip-side-" + m, Grip(anim), 0.62f, 0.45f, side);
                 if (m == 2) LogPose(anim, bat, toPitcher, "スイング面通過");
             }
 

@@ -54,7 +54,7 @@ namespace KokoSim.EditorTests
         }
 
         /// <summary>1打席ぶんの空振りを振らせて、毎コマの実測を返す。<paramref name="bunt"/> ならバントの構えのまま待つ。</summary>
-        private static List<Frame> Run(bool batterLeft, bool grip, bool bunt = false)
+        private static List<Frame> Run(bool batterLeft, bool grip, bool bunt = false, bool buntToSwing = false)
         {
             DuelStageRig.BatGripOff = !grip;
             var rig = new DuelStageRig();
@@ -63,9 +63,16 @@ namespace KokoSim.EditorTests
                 if (!rig.Available) Assert.Ignore("DuelStageRig が組めない（素体/クリップ未導入の端末）");
                 rig.EnsureSize(320, 180);
                 rig.SetHandedness(batterLeft, false);
-                if (bunt) rig.PrepareBatterBunt(true);
+                if (bunt || buntToSwing) rig.PrepareBatterBunt(true);
                 for (int i = 0; i < 24; i++) rig.Tick(1f / DuelStageRig.PoseFps);
                 var frames = new List<Frame>();
+                if (buntToSwing)
+                {
+                    // バントの構えから通常の構えへ戻す（重みが 1→0 へ動く区間）。毎コマ記録する
+                    rig.PrepareBatterBunt(false, 2f);
+                    for (int i = 0; i < 150; i++) { rig.Tick(Dt); if (rig.BatActiveForTest) frames.Add(Capture(rig)); }
+                    return frames;
+                }
                 if (!bunt)
                 {
                     rig.OnPitchWindup(0.45f);
@@ -91,10 +98,12 @@ namespace KokoSim.EditorTests
             foreach (var f in frames)
             {
                 idx++;
+                if (f.W < 0.001f) continue;
+                // 重みが半分しか効かない区間（片手へ向かう絞り・バントの出入り）でも、下の手が上の手より先に来る
+                Assert.That(f.AlongLow, Is.LessThan(f.AlongUp), $"コマ{idx}: 下の手（骨の左手）が上の手より先に来ていない（W={f.W:F2}）");
                 if (f.W < 0.99f) continue;
                 n++;
                 Assert.That(f.AlongUp - f.AlongLow, Is.EqualTo(f.WidthWant).Within(0.01f), $"コマ{idx}/{frames.Count}: 両手の間隔が手の幅から外れた（拳に重なる／離れる）下={f.AlongLow:F3} 上={f.AlongUp:F3}");
-                Assert.That(f.AlongLow, Is.LessThan(f.AlongUp), "下の手（骨の左手）が上の手より先に来ていない");
             }
             Assert.That(n, Is.GreaterThan(30), "握りが効いたコマが足りない（窓が閉じている）");
         }
@@ -142,6 +151,29 @@ namespace KokoSim.EditorTests
                 Assert.That(Vector3.Distance(on[i].LeftFist, off[i].LeftFist), Is.LessThan(0.001f), $"コマ{i}: バントの左手が動いた");
                 Assert.That(Vector3.Distance(on[i].RightFist, off[i].RightFist), Is.LessThan(0.001f), $"コマ{i}: バントの右手が動いた");
             }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void BuntToStanceTransition_GripFadesInSmoothlyAndBatStaysPut(bool batterLeft)
+        {
+            var on = Run(batterLeft, true, buntToSwing: true); var off = Run(batterLeft, false, buntToSwing: true);
+            Assert.That(on.Count, Is.EqualTo(off.Count));
+            float prev = -1f, mid = 0; bool sawZero = false, sawOne = false;
+            for (int i = 0; i < on.Count; i++)
+            {
+                float w = on[i].W;
+                if (w < 0.001f) sawZero = true;
+                if (w > 0.99f) sawOne = true;
+                if (w > 0.05f && w < 0.95f) mid++;
+                if (prev >= 0f) Assert.That(Mathf.Abs(w - prev), Is.LessThan(0.35f), $"コマ{i}: 握りの重みが飛んだ {prev:F2}→{w:F2}");
+                prev = w;
+                if (w > 0.001f) Assert.That(on[i].AlongLow, Is.LessThan(on[i].AlongUp), $"コマ{i}: 移り変わりで下の手と上の手が逆になった（W={w:F2}）");
+                Assert.That(Vector3.Distance(on[i].BatPos, off[i].BatPos), Is.LessThan(0.001f), $"コマ{i}: 移り変わりでバットの位置が動いた");
+                Assert.That(Quaternion.Angle(on[i].BatRot, off[i].BatRot), Is.LessThan(0.1f), $"コマ{i}: 移り変わりでバットの向きが動いた");
+            }
+            Assert.That(sawZero && sawOne, Is.True, "バントの構え（重み0）から通常の構え（重み1）まで通っていない");
+            Assert.That(mid, Is.GreaterThan(0), "重みが途中の値を取るコマが無い（なめらかにつながっていない）");
         }
     }
 }
