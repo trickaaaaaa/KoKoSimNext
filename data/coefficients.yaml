@@ -946,7 +946,7 @@ baserunning:
   # （A=一塁のみ／B=野選／C=併殺）。方向性・深さ・打者/走者の脚は係数でなく幾何から創発する。
   # ※実ゲーム（Unity）は coefficients.yaml を読まず C#既定で動く（不変条件・NationService）。ここは sim/テスト用に
   #   C#既定と同値で追随させる（BaserunningCoefficients の既定と一致）。
-  double_play_r1_start_delay_seconds: 0.30    # 一塁走者がゴロを読んでから二塁へ走り出す追加遅延[s]
+  double_play_r1_start_delay_seconds: 0.55    # 一塁走者がゴロを読んでから二塁へ走り出す追加遅延[s]（二塁・三塁のフォース走者も同じ）。issue #2576（2026-12-28・オーナー決定）: 0.30→0.55。野手の処理時刻を加速込みに揃えたぶん、走者の側もそろえて二塁封殺の割合を戻した
   second_force_tag_seconds: 0.10              # 二塁封殺のタッチ/捕球[s]。フォースなので issue #1139 でタッチ固有に分離した third_tag_seconds(0.22) より短いまま
   second_force_margin_scale: 0.45            # 二塁封殺 margin→到達確率のlogistic幅（三塁・進塁と同軸）
   second_force_success_bias: 0.00           # 二塁封殺の校正項[s]

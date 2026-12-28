@@ -630,8 +630,10 @@ public sealed record BaserunningCoefficients
     // 方向性・深さは係数でなく幾何から創発する（二遊間の浅いゴロは二塁が近い＝封殺容易＋転送短＝併殺／
     // 三遊間の深いゴロや一塁側のゴロは二塁が遠い＝封殺困難＝一塁のみ／快足打者は転送を上回る＝野選）。
     /// <summary>一塁走者がゴロを読んでから二塁へ走り出す追加スタート遅延[s]（RunnerContext の反応に上乗せ。
-    /// フォース走者は打球を見てから走るぶん、盗塁のような好スタートは切れない）。</summary>
-    public double DoublePlayR1StartDelaySeconds { get; init; } = 0.30;
+    /// フォース走者は打球を見てから走るぶん、盗塁のような好スタートは切れない）。二塁・三塁のフォース走者も同じ値を使う。
+    /// issue #2576（2026-12-28・オーナー決定）: 0.30→0.55。内野ゴロの処理時刻を加速込みの到達の式へ揃えると、走者だけ速いままで
+    /// 二塁封殺が間に合わず「一塁だけ取る」が 10→28% に増えた。走力50で一塁→二塁が約3.8秒になり、同じ距離の盗塁（3.72秒）とそろう。</summary>
+    public double DoublePlayR1StartDelaySeconds { get; init; } = 0.55;
     /// <summary>二塁封殺のタッチ/捕球[s]。フォース（塁に触れるだけ）なので、走者へ実際にタッチする
     /// <see cref="ThirdTagSeconds"/> 等（issue #1139 で 0.22〜0.28 へ分離）より短いまま 0.10 を保つ。</summary>
     public double SecondForceTagSeconds { get; init; } = 0.10;

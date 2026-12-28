@@ -951,8 +951,9 @@ public sealed class DoublePlayRaceTests
         // 一塁手の標準守備位置付近の捕球点は、直接二塁へ投げる標準ルートのほうが有利（二塁に近い）＝
         // 代替は選ばれず、今日どおりの二塁封殺（3-6-3型）に落ちる。
         // 二段目のオーバーヘッドを軽くした AltFriendly でも標準が勝つ（対照は同じ係数で代替が勝つ一塁ベース直上）。
+        // issue #2576: 一塁走者の走り出しを 0.30→0.55 にすると (15, 20) は代替が勝つようになった。実際の定位置 (19.1, 24.7) に近い (18, 26) へ替えた。
         AssertAlternateChosenAtBestGeometry(1060);
-        var home = Grounder(x: 15, z: 20, fieldedAt: 1.3, batterToFirst: 4.60, fielderRole: FieldPosition.FirstBase);
+        var home = Grounder(x: 18, z: 26, fieldedAt: 1.3, batterToFirst: 4.60, fielderRole: FieldPosition.FirstBase);
         var r1Probe = new Player { Speed = 50, Baserunning = 50 };
         Assert.True(PR1Safe(home, r1Probe, AltFriendly) < PR1SafeTag(home, r1Probe, AltFriendly), "この捕球点では標準の二塁封殺のほうが有利なはず");
 
