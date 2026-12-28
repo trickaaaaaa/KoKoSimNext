@@ -1765,13 +1765,14 @@ namespace KokoSim.EditorTests
                 rig.Tick(1f / 60f);
                 var g = rig.BaseUmpGroundForTest(0).Value;
                 if (g.Clearance < -0.03f || g.Clearance > 0.02f) worst = Mathf.Max(worst, Mathf.Abs(g.Clearance));
-                if (Mathf.Abs(g.Pos.y - prevY) > 0.02f) log += t.ToString("0.000") + ":" + (g.Pos.y - prevY).ToString("0.000") + " ";
                 if (Mathf.Abs(g.Pos.y - prevY) > maxJump) { maxJump = Mathf.Abs(g.Pos.y - prevY); jumpAt = t; }
                 prevY = g.Pos.y;
                 maxDrift = Mathf.Max(maxDrift, (new Vector2(g.Pos.x, g.Pos.z) - xz0).magnitude);
             }
             Assert.That(worst, Is.EqualTo(0f).Within(1e-6f), "低い方の足が地面から -3〜+2cm を外れた（最大 " + worst + "m）");
-            Assert.That(maxJump, Is.LessThan(0.05f), "1コマで体の高さが5cm以上飛んだ（t=" + jumpAt + " 秒）" + log);
+            // 5cm でなく 11cm: ポーズは12fpsで、セーフのしゃがみ込みはクリップ自身が1コマ10cm下がる（実測）。
+            // 直す前の頭出しは1コマ12〜14cm飛んだ＝それを見張る
+            Assert.That(maxJump, Is.LessThan(0.11f), "1コマで体の高さが11cm以上飛んだ（t=" + jumpAt + " 秒）" + log);
             Assert.That(maxDrift, Is.LessThan(0.001f), "塁審の横の位置が動いた");
         }
 
