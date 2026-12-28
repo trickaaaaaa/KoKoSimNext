@@ -58,12 +58,9 @@ namespace KokoSim.EditorTests
             var session = GameSession.Current;
             session.EnterPracticeMatchFlow(opponent, 100);   // 通算の週（2年目相当）
             var before = session.Analytics.Games.Count;
-            session.CompletePracticeMatch(new GameResult
-            {
-                AwayName = opponent.Name, HomeName = "自校", AwayRuns = 0, HomeRuns = 1, InningsPlayed = 9, TotalPitches = 0, PitcherChanges = 0,
-                HomeBatting = new BattingLine[0], AwayBatting = new BattingLine[0],
-                HomePitching = new PitchingLine[0], AwayPitching = new PitchingLine[0],
-            });
+            var outcome = session.BeginPracticeMatch();
+            Assert.IsTrue(outcome is { Started: true, Live: not null }, "練習試合が始まらない: " + outcome?.Rejection);
+            session.CompletePracticeMatch(outcome.Live.Progression.FinishRemaining());
             var games = session.Analytics.Games;
             Assert.AreEqual(before + 1, games.Count, "分析記録が積まれていない");
             Assert.AreEqual(GameClock.Week, games[games.Count - 1].Header.Week);
