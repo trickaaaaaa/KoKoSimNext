@@ -228,7 +228,7 @@ namespace KokoSim.Unity.Match
             // 歩き出す向きを一塁へ（収録は真横へ歩く。右打者はこのまま一塁方向・左打者は鏡映なので歩きながら回す）
             if (_hbStage == 2)
             {
-                float want = Ssr(HbTurnAt, HbTurnAt + 1.0f, _batter.Time) * (_batter.Mirrored ? HbMirroredTurnDeg : 0f), d = want - _hbTurned;
+                float want = Ssr(HbTurnAt, HbTurnAt + 1.0f, _batter.Time) * (float.IsNaN(HbTurnOverrideForTest) ? (_batter.Mirrored ? HbMirroredTurnDeg : 0f) : HbTurnOverrideForTest), d = want - _hbTurned;
                 if (Mathf.Abs(d) > 0.01f)
                 {
                     var g = _batter.Go.transform;
@@ -426,6 +426,7 @@ namespace KokoSim.Unity.Match
         // ── テスト・撮影用の窓 ─────────────────────────────────────
 
         internal float HbAlignTurnForTest;
+        internal static float HbTurnOverrideForTest = float.NaN;
         internal bool HbRecordForTest;
         internal readonly List<HbSample> HbSamplesForTest = new();
 
