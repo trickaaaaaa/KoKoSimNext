@@ -153,4 +153,4 @@ UI原則②の但し書きも忘れない: アンバーは1画面3箇所まで�
 | `screenshots/home-a-12-trim.png` | 現行ホーム（情報構成 案A・旧フォント） |
 | `screenshots/font-01.png`〜`font-04.png` | F0の書体検証ボード（明朝／本文／数字／掲示板ドット） |
 
-検証ボード（`FontGallery.uxml/uss`）は不採用書体を参照していたため**削除済み**。書体を見比べたくなったら `FontAssetBuilder.BuildVerificationSet()` とボードを作り直すことになる。
+検証ボード（`FontGallery.uxml/uss`）は不採用書体を参照していたため**削除済み**。書体を見比べたくなったら `FontAssetBuilder.BuildVerificationSet()`（#3097 で削除済み）とボードを作り直すことになる。

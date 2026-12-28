@@ -5933,8 +5933,8 @@ namespace KokoSim.Unity.Match
 
         /// <summary>
         /// 守備カメラの枠の詰め方（この rig が engine へ渡すもの）。
-        /// <b>実測プローブ（FieldCameraProbe）もここを呼ぶ</b>＝プローブが測っている枠と実機の枠が
-        /// 食い違わないようにするための単一ソース。片方だけ直すと「直したはずが絵に出ない」が起きる。
+        /// 枠の実測は、リグを建てて <c>FieldFrameDiagForCapture</c> を読む（撮影レシピの probes）。
+        /// 本番のカメラ計算の写しで測るツールは持たない（#3097 で撤去）。
         /// </summary>
         public static CameraFraming FieldFramingFor(PlaybackPlay play)
             => new CameraFraming(

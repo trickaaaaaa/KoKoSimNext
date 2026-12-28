@@ -7406,7 +7406,7 @@ namespace KokoSim.Unity.Match
         /// 区別できないので、位置と捕手ミット・打者の頭との距離を数値で残す。
         /// </summary>
 #if UNITY_EDITOR
-        // ---- 【開発用・エディタ限定】録画ハーネス（DuelViewRecorder）向け観測窓 ----
+        // ---- 【開発用・エディタ限定】録画・実測向け観測窓 ----
 
         /// <summary>
         /// 打球の実測（2026-07-31）。「枠から出た」のか「そもそも出ていない」のかは絵では区別できない
@@ -7797,19 +7797,6 @@ namespace KokoSim.Unity.Match
             => (_bat == null || _root == null || !_bat.activeSelf) ? Vector3.zero
              : _root.transform.InverseTransformDirection((_bat.transform.rotation * Vector3.up).normalized);
 #endif
-
-        /// <summary>バット追従の内部状態をTSV1行で返す（clip / clipT / 両手間隔 / 片手フラグ / バット表示）。</summary>
-        internal string BatDiagForCapture()
-        {
-            if (_batter == null || _batter.Animator == null) return "-\t0\t-1\tFalse\tFalse";
-            var lh = _batter.Animator.GetBoneTransform(HumanBodyBones.LeftHand);
-            var rh = _batter.Animator.GetBoneTransform(HumanBodyBones.RightHand);
-            float gap = (lh != null && rh != null) ? Vector3.Distance(lh.position, rh.position) : -1f;
-            string clip = _batter.Clip != null ? _batter.Clip.name : "-";
-            bool batOn = _bat != null && _bat.activeSelf;
-            return clip + "\t" + _batter.Time.ToString("F2") + "\t" + gap.ToString("F3")
-                + "\t" + _batOneHand + "\t" + batOn;
-        }
 
         /// <summary>
         /// 打者の足元の実測（clipT / 根の基準位置からのずれ[m] / 両足のステージローカルXZ / 腰XZ）。

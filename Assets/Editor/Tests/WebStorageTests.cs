@@ -17,7 +17,7 @@ namespace KokoSim.EditorTests
         // 撮影・診断の書き出し（セーブではない＝ブラウザ版で消えても困らない）。
         private static readonly string[] DiagnosticWriters =
         {
-            "DuelUmpireLookSheet.cs", "DuelViewRecorder.cs", "UmpireCallRecorder.cs", "ScreenshotBatch.cs", "ScreenshotCapture.cs",
+            "DuelUmpireLookSheet.cs", "UmpireCallRecorder.cs", "ScreenshotBatch.cs", "ScreenshotCapture.cs",
             "TournamentPreviewController.cs", "DuelStageRig.BaseCrew.cs",
             "SaveSandbox.cs",   // ファイル全体が UNITY_EDITOR＝ブラウザ版に入らない。書き先も撮影用の置き場所（issue #2578）
         };

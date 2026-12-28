@@ -13,7 +13,7 @@ namespace KokoSim.Unity.Match
     /// 実測ログ（球審のクリップ内時刻・右手の高さ）を書き出す。
     /// 「捕球の後に腕が出ているか」「腕を伸ばし切るまで見えるか」「次のリリースまでに構えへ戻るか」は
     /// 静止スクショでは判定できないので、必ずこの連番＋ログで見る（#333 が暫定値のまま閉じた再発防止）。
-    /// <see cref="DuelViewRecorder"/> と同型（打者クロップ→球審クロップに差し替えたもの）。
+    /// 打者の連番録画（撤去済みの DuelViewRecorder）の打者クロップを球審クロップに差し替えた型。
     /// </summary>
     public sealed class UmpireCallRecorder : MonoBehaviour
     {

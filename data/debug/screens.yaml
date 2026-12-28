@@ -46,6 +46,8 @@
 #   wait_idle: ""       裏処理・ロードの幕・全国裏試合が止まるまで待つ（最大15分）。デバッグ開始のように長い手順を始めたあとに置く
 #   read: ngs-district  要素の中身（ドロップダウンは選択肢まで）を summary.json の reads に書く
 #   read: =GameSession.Current.PendingSenbatsuFieldIds   static から辿った値（コレクションは件数と先頭8件）。画面に出ない状態の確認用
+#   read: =TrainingWeek.CampMultiplier(18)   メソッドの戻り値も読める（引数は call と同じ書き方。戻り値からさらに辿ることはできない）
+#         一覧の要素は .0（先頭）・.-1（末尾）。型・メンバー・要素が見つからなければ FAILED（途中の値が null のときは null と書いて続ける）
 #   shot: 01-name | {name: 01-name, h: 1400}   いまの画面を撮る（同時に書体監査を summary.json へ）
 
 screens:
@@ -950,19 +952,6 @@ screens:
       - hover: .ms-fcard[0]
       - shot: 01-member
 
-  - id: member-popover-close-1267
-    name: "背番号チップのポップオーバーの✕に届く（PR #1394・issue #1267 項目1）"
-    steps:
-      - new_game: {seed: 1}
-      - show: MemberSetting
-      - hover: .ms-fcard[0]
-      - shot: 01-popover-open
-      - leave: .ms-fcard[0]
-      - hover: .field-pop
-      - wait: 300ms
-      - read: .field-pop
-      - shot: 02-still-open-after-leaving-chip
-
   - id: home-feed-1239
     name: "ホームの通知フィードのタグ（枠なし・左バー・発見は空色）（PR #1412・issue #1239）"
     steps:
@@ -998,7 +987,6 @@ screens:
       - shot: 03-new-game-popup-picked
       - click: name-popup-ok
       - wait: 3
-      - read: ngs-name-shown
       - read: ngs-summary-text
       - shot: 04-new-game-picked
       - new_game: {seed: 1}
@@ -1016,7 +1004,6 @@ screens:
       - shot: 06-rename-popup-picked
       - click: name-popup-ok
       - wait: 3
-      - read: sr-name-shown
       - shot: 07-rename-picked
       - set: {BuildPlatform.ForceBrowserInEditor: false}
 
@@ -2152,13 +2139,17 @@ screens:
       - call: ScoutService.Visit(1)
       - call: ScoutService.Visit(1)
       - call: ScoutService.Visit(1)
+      # 入部の成否は確率なので、来やすい条件（強豪志向・競合校が弱い・訪問を重ねた）に固定する。
+      # 誰も入部しないと、確かめたい子が一覧に出ないまま DONE になる（下の read の Recruited が True であること）
+      - set: {ScoutService.Current.Candidates.0.Preference: Prestige, ScoutService.Current.Candidates.0.RivalTier: G, ScoutService.Current.Candidates.0.Visits: 9}
+      - set: {ScoutService.Current.Candidates.1.Preference: Prestige, ScoutService.Current.Candidates.1.RivalTier: G, ScoutService.Current.Candidates.1.Visits: 9}
       - call: EventService.Clear()
       - advance_to_week: 47
       - call: EventService.Clear()
       - call: ScoutService.TakeNavigation()
       - read: =ProspectService.Current.Reports.Count
-      - read: =ProspectService.Current.Reports[ProspectService.Current.Reports.Count - 1].Recruited
-      - read: =ProspectService.Current.Reports[ProspectService.Current.Reports.Count - 1].Batting
+      - read: =ProspectService.Current.Reports.-1.Recruited
+      - read: =ProspectService.Current.Reports.-1.Batting
       - show: ScoutScreen
       - wait: 5
       - click: .seg-tab[4]
@@ -2345,7 +2336,7 @@ screens:
       - wait: 5
       - call: OpenModal(0)
       - wait: 3
-      - click: .tpm-preset-chip[3]
+      - click: .tpm-preset[3]
       - wait: 5
       - shot: 06-preset-defense-before-done
       - click: modal-done
@@ -2354,7 +2345,7 @@ screens:
       # 「決定」以外（×）で閉じたら開いた時点へ戻る（2人目は主砲育成型を押して×＝バランス型のまま）
       - call: OpenModal(1)
       - wait: 3
-      - click: .tpm-preset-chip[5]
+      - click: .tpm-preset[5]
       - wait: 3
       - click: modal-close
       - wait: 5
@@ -2397,7 +2388,7 @@ screens:
       - wait: 5
       - call: OpenModal(0)
       - wait: 3
-      - click: .tpm-preset-chip[3]
+      - click: .tpm-preset[3]
       - wait: 5
       - shot: 06-preset-defense-before-done
       - click: modal-done
@@ -2406,7 +2397,7 @@ screens:
       # 「決定」以外（×）で閉じたら開いた時点へ戻る（2人目は主砲育成型を押して×＝バランス型のまま）
       - call: OpenModal(1)
       - wait: 3
-      - click: .tpm-preset-chip[5]
+      - click: .tpm-preset[5]
       - wait: 3
       - click: modal-close
       - wait: 5
@@ -2768,7 +2759,7 @@ screens:
       - new_game: {seed: 1}
       - transfer: ""
       - call: EventService.Clear()
-      - read: =TopBarMeters.SchoolDisplayName()
+      - read: =NationService.ManagerSchoolDisplayName
       - set: {SaveSlots.Entry: Tab}
       - show: SaveSlots
       - wait: 5
@@ -2776,7 +2767,7 @@ screens:
       - wait: 3000ms
       - shot: 01-ingame-color
       - call: NationService.SetSchoolIdentity("いちき串木野中央高校", 45, null)
-      - read: =TopBarMeters.SchoolDisplayName()
+      - read: =NationService.ManagerSchoolDisplayName
       - show: HomeDashboard
       - show: SaveSlots
       - wait: 5
