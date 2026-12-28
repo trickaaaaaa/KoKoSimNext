@@ -4876,3 +4876,13 @@ screens:
       - click: cr-next
       - wait: 3
       - shot: 05-renewal-summary
+
+  # ── 練習試合: 相手未選択の案内文が1行に収まる（issue #3154）──
+  - id: practice-empty-hint-3154
+    name: "練習試合で相手校を選ぶ前の案内文の「。」だけが次の行に落ちない（issue #3154）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: PracticeMatch
+      - wait: 5
+      - shot: 01-empty
