@@ -205,17 +205,33 @@ namespace KokoSim.EditorTests
 
         // ---- 打者の左右が替わる瞬間のバット ----
 
-        [Test]
-        public void BatFollowsTheHand_TheMomentTheBatterSwitchesSides()
+        /// <summary>前の打席の終わり方ごとに、打席の頭の流れ（仕切り直し→左右の切り替え）の直後にバットが手にあること。</summary>
+        [TestCase(0, false)] [TestCase(0, true)]
+        [TestCase(1, false)] [TestCase(1, true)]
+        [TestCase(2, false)] [TestCase(2, true)]
+        [TestCase(3, false)] [TestCase(3, true)]
+        public void BatFollowsTheHand_TheMomentTheBatterSwitchesSides(int how, bool startLeft)
         {
             var rig = Rig;
-            rig.SetHandedness(false, false);
+            rig.SetHandedness(startLeft, false);
             for (int i = 0; i < 12; i++) rig.Tick(1f / DuelStageRig.PoseFps);
-            rig.SetHandedness(true, false);
-            Assert.That(rig.HbBatToHandForTest(), Is.LessThan(0.06f), "左右が替わった瞬間にバットが元の場所に残った（右→左）");
-            for (int i = 0; i < 12; i++) rig.Tick(1f / DuelStageRig.PoseFps);
-            rig.SetHandedness(false, false);
-            Assert.That(rig.HbBatToHandForTest(), Is.LessThan(0.06f), "左右が替わった瞬間にバットが元の場所に残った（左→右）");
+            if (how == 1 || how == 2)
+            {
+                rig.OnPitchWindup(0.45f);
+                for (float t = Dt; t < DuelStageRig.WindupSeconds + 1e-4f; t += Dt) rig.Tick(Dt);
+                var pitch = new DuelPitchFlight(0f, 0.7f, 0f, 0.7f, 0.45f, 0.05f, 0.2f, 130f);
+                rig.OnPitchReleased(-1f, how == 1 ? DuelPitchOutcome.SwingMiss : DuelPitchOutcome.HitByPitch, pitch, null);
+                for (int i = 0; i < 60 * 6; i++) rig.Tick(Dt);
+            }
+            else if (how == 3)
+            {
+                rig.Tick(Dt);
+            }
+            rig.ResetForNewPlateAppearance();
+            rig.SetHandedness(!startLeft, false);
+            Assert.That(rig.HbBatToHandForTest(), Is.LessThan(0.06f), "左右が替わった瞬間にバットが元の場所に残った");
+            rig.Tick(Dt);
+            Assert.That(rig.HbBatToHandForTest(), Is.LessThan(0.06f), "左右が替わった次のコマでバットが手にない");
         }
     }
 }
