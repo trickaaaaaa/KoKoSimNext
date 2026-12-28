@@ -6786,10 +6786,10 @@ namespace KokoSim.Unity.Match
             {
                 _fieldPoseGen = _poseGen;
                 FixFielderCatchPose(t);
-                LowerRunningThrowPose(t);      // 捕った低い姿勢のまま投げる（issue #3288）
-                TwistRunningThrowOverlay(t);   // 胸を閉じて一塁へ開く（issue #3288）
+                PoseRunningThrow(t);     // 低い姿勢のまま、胸を閉じて一塁へ開く（issue #3288）
                 MeasureThrowFacing(t);   // 描かれている体の向きの実測（issue #505 ②）
             }
+            else PoseRunningThrow(t);    // 収録の切り替えで骨が書き直されたコマにも当てる
 
             // ボール
             var ball = PlaybackEvaluator.BallAt(_fieldPlay, t);

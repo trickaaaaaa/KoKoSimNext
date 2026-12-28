@@ -59,6 +59,9 @@ namespace KokoSim.Unity.Match
 
         /// <summary>捕った瞬間に描かれていた腰の高さ[m]と上体の前傾[度]（低い姿勢の起点）。まだ捕っていなければ負。</summary>
         private float _rtCatchHipsY = -1f, _rtCatchLean;
+        /// <summary>姿勢を直し終えたときの腰の位置と背骨の向き（ローカル）。骨がここから動いていれば、姿勢は書き直されている。</summary>
+        private Vector3 _rtPosedHips;
+        private Quaternion _rtPosedSpine;
 
         private float RunningThrowK => Mathf.Clamp01(_rt.Hold / RunningThrowRefHold);
         /// <summary>捕球の収録を流す秒（捕った後）。これを過ぎたら走りへ返す。</summary>
@@ -170,13 +173,33 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
+        /// 走りながら投げる野手の姿勢を直す（低い姿勢を保つ → 胸を閉じて開く）。毎コマ呼ぶ。
+        /// ポーズの歩み（12fps）だけでなく、<b>収録の切り替えでも骨は書き直される</b>（捕球→走り・投げる瞬間・待機へ入る時）。
+        /// 歩みだけで当てていると、その1コマだけ直立した。骨が前に直した形のままなら何もしない＝二度当てない。
+        /// </summary>
+        private void PoseRunningThrow(float t)
+        {
+            if (!_rt.Active || _root == null) return;
+            var a = FielderActor(_rt.Who);
+            if (a?.Animator == null) return;
+            var hips = a.Animator.GetBoneTransform(HumanBodyBones.Hips);
+            var spine = a.Animator.GetBoneTransform(HumanBodyBones.Spine);
+            if (hips == null || spine == null) return;
+            if (hips.localPosition == _rtPosedHips && Mathf.Abs(Quaternion.Dot(spine.localRotation, _rtPosedSpine)) > 0.9999999f) return;
+            LowerRunningThrowPose(a, t);
+            TwistRunningThrowOverlay(t);
+            _rtPosedHips = hips.localPosition;
+            _rtPosedSpine = spine.localRotation;
+        }
+
+        /// <summary>
         /// 胸の向きを「閉じた構え→的へ開く」に合わせる（脚は走る向きのまま）。顔は的へ。
-        /// ポーズを評価した直後だけ呼ぶ（二度当てると回りすぎる）。
+        /// 骨が書き直された直後だけ呼ぶ（二度当てると回りすぎる。<see cref="PoseRunningThrow"/>）。
         /// </summary>
         private void TwistRunningThrowOverlay(float t)
         {
             var a = _rtActor;
-            if (a == null || !a.PoseAdvanced || _root == null) return;
+            if (a == null || _root == null) return;
             float w = RunningThrowWeight(t);
             if (w <= 0f) return;
             if (!DrawnBodyYaw(a, out float hips, out float chest)) return;
@@ -200,16 +223,13 @@ namespace KokoSim.Unity.Match
         /// 捕った低い姿勢を投げ終わりまで保つ。投げる上半身も走りの脚も収録は立った姿勢なので、そのまま重ねると
         /// 捕った次の1コマで直立していた。<b>腰の高さに上限を掛け</b>（下げた分は膝を曲げて足を元の位置へ残す）、
         /// <b>上体の前傾を決めた値へ合わせる</b>。どちらも捕った瞬間の値から始めて滑らかに動かす＝収録の切り替わりで跳ばない。
-        /// ポーズを評価した直後だけ呼ぶ（<see cref="TwistRunningThrowOverlay"/> の前＝胸を開くのは前傾の後）。
+        /// 骨が書き直された直後だけ呼ぶ（<see cref="PoseRunningThrow"/>）。
         /// </summary>
-        private void LowerRunningThrowPose(float t)
+        private void LowerRunningThrowPose(Actor a, float t)
         {
-            if (!_rt.Active || _root == null) return;
             if (t < _rt.TCatch) { _rtCatchHipsY = -1f; return; }
             float rise = Mathf.InverseLerp(_rt.TRelease, _rt.TRelease + RunningThrowRiseSeconds, t);
             if (rise >= 1f) return;
-            var a = FielderActor(_rt.Who);
-            if (a?.Animator == null || !a.PoseAdvanced) return;
             Transform B(HumanBodyBones b) => a.Animator.GetBoneTransform(b);
             var hips = B(HumanBodyBones.Hips);
             Transform lu = B(HumanBodyBones.LeftUpperLeg), ll = B(HumanBodyBones.LeftLowerLeg), lf = B(HumanBodyBones.LeftFoot);
