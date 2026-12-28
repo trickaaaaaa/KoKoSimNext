@@ -169,6 +169,7 @@ namespace KokoSim.Unity.Debugging
                 MatchLiveController.ForceOverrideForCapture = _r.Force;
                 MatchLiveController.GameSeedOverrideForCapture = seed;
                 MatchLiveController.ManagerIsAwayOverrideForCapture = _r.ManagerAway;
+                MatchLiveController.CaptureContextOverride = _r.PlayerPicks ? c => c with { PlayerControlsPitcherChanges = true } : null;
                 MatchLiveController.AwayNameForCapture = _r.AwayName;
                 MatchLiveController.HomeNameForCapture = _r.HomeName;
                 MatchLiveController.AwayColorIdForCapture = _r.AwayColorId;

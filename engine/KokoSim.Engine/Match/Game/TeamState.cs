@@ -10,7 +10,7 @@ using KokoSim.Engine.Players;
 namespace KokoSim.Engine.Match.Game;
 
 /// <summary>試合中のチーム可変状態（打順位置・現投手・疲労・得点）。</summary>
-public sealed class TeamState
+public sealed partial class TeamState
 {
     private readonly Team _team;
     private int _battingIndex;
@@ -1531,7 +1531,7 @@ public sealed class TeamState
         if (!_reserves.Contains(sub)) return false;
         // 代打で退いた投手が居るまま継投しない（リエントリー禁止・issue #2477）。先に代打の選手をマウンドへ上げる。
         TakeMoundFromPinchHitter();
-        _reserves.Remove(sub);
+        LeaveBench(sub);
         // 退いた投手は再登板できない（リエントリー禁止）。非DHでは打順からも外れる。
         var outgoing = CurrentPitcher;
         // 実況上の区別は「控えから出たか／守備に就いていた者が回ったか」。ここは常に控えからの登板。
@@ -1996,7 +1996,7 @@ public sealed class TeamState
         if (benchFielder is not null)
         {
             // ②: 旧投手は退場（リエントリー禁止）。ベンチ野手が旧投手の打順スロットへ入り、空いた守備位置を守る。
-            _reserves.Remove(benchFielder);
+            LeaveBench(benchFielder);
             Retire(KeyOf(retiringPitcher));
             _lineup[_pitcherSlot] = Rekey(benchFielder, benchFielder.AtPosition(vacated));
             NoteEnteredLineup(_lineup[_pitcherSlot], _pitcherSlot, retiringPitcher.Name, pitchedBefore: false);
@@ -2102,7 +2102,7 @@ public sealed class TeamState
         if (useBench)
         {
             // ②: ベンチ野手が空き守備へ・元DHの打順スロットへ入る。元DHは退場（リエントリー禁止）。
-            _reserves.Remove(benchFielder!);
+            LeaveBench(benchFielder!);
             Retire(KeyOf(dh));
             _lineup[_dhSlot] = Rekey(benchFielder!, benchFielder!.AtPosition(vacated));
             NoteEnteredLineup(_lineup[_dhSlot], _dhSlot, dh.Name, pitchedBefore: false);
@@ -2269,7 +2269,7 @@ public sealed class TeamState
         // 代打で退いた投手が居るまま継投しない（リエントリー禁止・issue #2477）。先に代打の選手をマウンドへ上げる。
         // 動くのは投手の打順枠だけ＝fSlot（投手の枠は対象外）は変わらない。
         TakeMoundFromPinchHitter();
-        _reserves.Remove(reliever);
+        LeaveBench(reliever);
 
         var oldPitcher = CurrentPitcher;
         var displaced = _lineup[fSlot];
@@ -2453,7 +2453,7 @@ public sealed class TeamState
     private bool SubstituteAtSlot(int slot, Player sub, BoxEntry kind)
     {
         // 控えは1本の名簿＝代打・代走・守備交代も継投も同じプールから起用する（#93 / issue #256 / #381）。
-        if (!_reserves.Remove(sub)) return false;
+        if (!LeaveBench(sub)) return false;
         var outgoing = _lineup[slot];
         _lineup[slot] = Rekey(sub, sub.AtPosition(outgoing.Position));
         var entrantKey = KeyOf(_lineup[slot]);   // 成績の帰属キー（守備位置を書き換える前の選手）

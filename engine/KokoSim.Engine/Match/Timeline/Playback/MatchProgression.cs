@@ -81,6 +81,11 @@ public enum AdvancePitchResult
     /// （<see cref="MatchProgression.PendingForcedPitcherChange"/> が真の間）。
     /// </summary>
     AwaitingForcedPitcherChange,
+    /// <summary>
+    /// 怪我・足つりで続けられない自校の選手がいて、プレイヤーが代わりを選ぶまで進めない
+    /// （<see cref="MatchProgression.PendingForcedSub"/> が非 null の間・issue #3305）。
+    /// </summary>
+    AwaitingForcedSub,
 }
 
 /// <summary>
@@ -97,7 +102,7 @@ public readonly record struct ProgressPosition(int PlateAppearances, int PitchWi
 /// 采配なしで全打席進めれば結果はバッチと完全一致する（＝MatchProgressionSteppingTests で保証）。
 /// Unity 非依存で dotnet テスト可能。
 /// </summary>
-public sealed class MatchProgression
+public sealed partial class MatchProgression
 {
     private GameProgress _p;
     private IEnumerator<GameStep> _steps;
@@ -944,10 +949,13 @@ public sealed class MatchProgression
         }
     }
 
-    /// <summary>次の打席を1つ解決して <see cref="Current"/> に載せる。試合終了なら false。</summary>
+    /// <summary>
+    /// 次の打席を1つ解決して <see cref="Current"/> に載せる。試合終了・強制交代の待ち（<see cref="PendingForcedPitcherChange"/>／
+    /// <see cref="PendingForcedSub"/>）なら false。
+    /// </summary>
     public bool Advance()
     {
-        if (PendingForcedPitcherChange) return false;
+        if (AwaitingForcedChange) return false;
         if (IsFinished) return false;
         IsAtPitchWindow = false;
         // 1球ごとの采配窓（GameStepKind.Pitch, 設計書15）は読み飛ばし、打席が確定した境界だけを表に出す。
@@ -966,6 +974,14 @@ public sealed class MatchProgression
             }
             step = _steps.Current;
             ApplyPendingAfterStep(step);
+            if (step.Kind != GameStepKind.Pitch) continue;
+            // 読み飛ばした窓も数える（AdvancePitch・GameReplay.Restore と同じ数え方）。
+            _pitchIndexInCurrentPa++;
+            if (PendingForcedSub is null) continue;
+            // 盗塁死で半回が終わったときの怪我（issue #3305）は、次の半回の最初の窓で分かる。打席へ入る前にここで止める。
+            PendingPitchIndex = _pitchIndexInCurrentPa - 1;
+            IsAtPitchWindow = true;
+            return false;
         } while (step.Kind != GameStepKind.PlateAppearance);
         ConfirmPlateAppearance(step);
         return true;
@@ -979,6 +995,8 @@ public sealed class MatchProgression
     /// </summary>
     public AdvancePitchResult AdvancePitch()
     {
+        // 怪我の交代を先に出す（投手の怪我なら、継投すれば球数制限の待ちも一緒に消える）。
+        if (PendingForcedSub is not null) return AdvancePitchResult.AwaitingForcedSub;
         if (PendingForcedPitcherChange) return AdvancePitchResult.AwaitingForcedPitcherChange;
         if (IsFinished) return AdvancePitchResult.Finished;
         IsAtPitchWindow = false;
@@ -1174,7 +1192,7 @@ public sealed class MatchProgression
     /// <item>盗塁死などで打席を確定せずに半回が終わった（issue #2517）＝<b>次の半回の最初の采配窓</b>。
     /// 試合は進んでいるのに <see cref="IsAtPitchWindow"/> が true になる（1球も投げていないかは <see cref="IsStillAtWindow"/> で見る）</item>
     /// <item>同じく打席を確定せずに半回が終わり、次の半回が窓を開かずに打席を確定した（申告敬遠）＝その打席の境界</item>
-    /// <item>球数制限の交代待ち（<see cref="PendingForcedPitcherChange"/>）・試合終了</item>
+    /// <item>球数制限の交代待ち（<see cref="PendingForcedPitcherChange"/>）・怪我と足つりの交代待ち（<see cref="PendingForcedSub"/>）・試合終了</item>
     /// </list>
     /// </summary>
     public int AdvanceUntilInningEnd()
@@ -1184,7 +1202,7 @@ public sealed class MatchProgression
         (int Inning, bool IsTop)? half = IsAtPitchWindow && _steps.Current is { } cur ? (cur.Inning, cur.IsTop) : null;
         while (true)
         {
-            if (PendingForcedPitcherChange || IsFinished) return moved;
+            if (AwaitingForcedChange || IsFinished) return moved;
             IsAtPitchWindow = false;
             GameStep step;
             var steps = 0;

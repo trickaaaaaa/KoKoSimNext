@@ -67,6 +67,35 @@ namespace KokoSim.Unity.Match
         private const float HbFootFadeM = 0.25f;     // 足が地面を離れて動いた距離がこれに達したら差を消し切る
         private const float HbApologyAt = 1.15f;     // 投手が帽子へ手をやり始める（当たってから）
 
+        // ── 怪我をした死球（issue #3305） ───────────────────────────
+
+        private KokoSim.Engine.Players.InjurySite? _hbInjurySite;
+
+        /// <summary>
+        /// 次に投げる球が、打者の怪我をする死球だと知らせる（<see cref="OnPitchReleased(float,DuelPitchOutcome)"/> の直前に呼ぶ。1球で消える）。
+        /// 動きは怪我をした部位に合わせる＝「足首の捻挫」で腕を押さえない。
+        /// </summary>
+        public void SetHitByPitchInjury(KokoSim.Engine.Players.InjurySite site) => _hbInjurySite = site;
+
+        private bool _hbInjured, _hbGone;
+        private const float HbLeaveMaxSeconds = 4f;   // 万一出切らなくても、収録の終わりからこれだけ待てば次へ進める
+
+        /// <summary>
+        /// 怪我をした打者が、まだ画面から出切っていないか。怪我の帯は、打席が空いてから出す
+        /// （歩いている打者に「負傷」と重なると違和感がある。オーナー決定 2026-12-28）。
+        /// </summary>
+        public bool InjuredBatterLeaving => _hbOn && _hbInjured && !_hbGone && _hbT < _hbEnd + HbLeaveMaxSeconds;
+
+        /// <summary>もう待たない（呼び元の上限に達した）。以後この死球では <see cref="InjuredBatterLeaving"/> は false。</summary>
+        public void StopWaitingForInjuredBatter() => _hbGone = true;
+
+        private static float HbPlateYOf(KokoSim.Engine.Players.InjurySite site) => site switch
+        {
+            KokoSim.Engine.Players.InjurySite.Ankle or KokoSim.Engine.Players.InjurySite.Knee => 0.3f,
+            KokoSim.Engine.Players.InjurySite.Back => 0.85f,
+            _ => 1.25f,
+        };
+
         // ── 開始・終了 ──────────────────────────────────────────────
 
         /// <summary>1球ぶんの死球の場面を予約する（<see cref="ScheduleReactions"/> から。flight＝球の到達）。</summary>
@@ -74,6 +103,9 @@ namespace KokoSim.Unity.Match
         {
             // 収録が揃わない環境（購入モーションの無い端末）は何もせず、呼び元が従来の1本へ落とす
             if (LoadClip(HbBackClipName) == null || LoadClip(HbLegClipName) == null || LoadClip(UmpireTimeClipName) == null) return false;
+            _hbInjured = _hbInjurySite.HasValue; _hbGone = false;
+            if (_hbInjurySite is { } hurt) plateY = HbPlateYOf(hurt);
+            _hbInjurySite = null;
             _hbPart = plateY >= HbArmMinY ? HbPart.Arm : plateY >= HbBackMinY ? HbPart.Back : HbPart.Leg;
             _hbOn = true; _hbT = 0f; _hbHit = flight; _hbStage = 0;
             _hbUmp = _hbBatHand = _hbBatDown = _hbHitSoundDone = false;
@@ -90,6 +122,7 @@ namespace KokoSim.Unity.Match
             if (!_hbOn) return;
             bool ballMoved = _hbStage >= 2;
             _hbOn = false;
+            if (_hbStage >= 3) Restore(_batter, _hbWalkSnap);   // 立ち位置・待機の収録・ルートモーションを打席のものへ
             if (_hbStage >= 1 && _batter != null)
             {
                 _batter.RebaseXWhileSwinging = _hbRebaseWas;
@@ -102,6 +135,54 @@ namespace KokoSim.Unity.Match
             if (_pitcher != null) _pitcher.EndAt = _pitcher.DefaultEndAt;
             if (_bat != null) _bat.SetActive(true);   // 手放したバットは次の AlignBat が手元へ戻す
             if (ballMoved) HoldBallInHand();
+        }
+
+        // ── 場面の後（次の打席がすぐ始まらないとき） ─────────────────
+        // 怪我の帯・交代パネル（issue #3305）などで次の打席が待たされると、死球の収録が終わって待機＝打席の構えへ戻り、
+        // 歩いていた打者が打席へ瞬間移動して見えた。待つ間は、そのまま一塁へ歩かせて画面の外へ出す。怪我の帯は、出切ってから。
+
+        private const float HbWalkOffSpeed = 2f;          // 歩きの収録の倍率（死球の収録の歩き終わりから急に遅くならない）
+        private const float HbWalkOffClipMps = 0.73f;     // 歩きの収録の前進の速さ[m/s]（LocoClip と同じ）
+        private const float HbWalkOffMaxM = 8f;           // ここまで歩けば画面の外＝その場で足踏みさせておく
+        private DuelActorSnapshot _hbWalkSnap;
+        private Vector2 _hbWalkP, _hbWalkDir;
+        private float _hbWalked;
+
+        private void HbBeginWalkOff()
+        {
+            var walk = LoadClip(TimeoutWalkClipName);
+            if (walk == null) return;
+            _hbStage = 3; _hbWalked = 0f;
+            _hbWalkSnap = Snapshot(_batter);
+            _hbWalkSnap.Clip = _hbWalkSnap.IdleClip; _hbWalkSnap.Time = 0f; _hbWalkSnap.EndAt = _hbWalkSnap.IdleEndAt; _hbWalkSnap.Speed = 1f;
+            var hip = HbHips(_batter);
+            float f = (float)KokoSim.Engine.Match.Field.FieldGeometry.StandardBaseDistanceM * 0.70710678f;
+            _hbWalkP = new Vector2(hip.x, hip.z);
+            _hbWalkDir = (new Vector2(f, f) - _hbWalkP).normalized;
+            SetRootMotion(_batter, false);   // 前進は下の HbWalkOff が足す
+            HbSwitch(_batter, walk, 0f, HbWalkOffSpeed, _batter.BasePos, 0.25f);
+            _batter.IdleClip = walk; _batter.EndAt = _batter.IdleEndAt = 0f;
+            HbWalkOff(0f);
+        }
+
+        private void HbWalkOff(float dt)
+        {
+            float step = Mathf.Min(HbWalkOffClipMps * HbWalkOffSpeed * dt, HbWalkOffMaxM - _hbWalked);
+            _hbWalked += step; _hbWalkP += _hbWalkDir * step;
+            PlaceFielder(_batter, _hbWalkP.x, _hbWalkP.y, Mathf.Atan2(_hbWalkDir.x, _hbWalkDir.y) * Mathf.Rad2Deg);
+            if (!_hbGone) _hbGone = HbBatterRightEdge() < 0f;
+        }
+
+        /// <summary>打者の骨のうち、画面で一番右にある物の横の位置（0＝左端・1＝右端）。0 未満なら体が左へ出切っている。</summary>
+        private float HbBatterRightEdge()
+        {
+            float x = float.NegativeInfinity;
+            for (int b = 0; b < (int)HumanBodyBones.LastBone; b++)
+            {
+                var tr = _batter.Animator.GetBoneTransform((HumanBodyBones)b);
+                if (tr != null) x = Mathf.Max(x, _camera.WorldToViewportPoint(tr.position).x);
+            }
+            return x;
         }
 
         // ── つなぎ（前の姿勢から新しい収録へ混ぜる） ─────────────────
@@ -285,6 +366,8 @@ namespace KokoSim.Unity.Match
                     g.localPosition = r; g.localRotation = q * g.localRotation; _hbTurned = want;
                 }
             }
+            if (_hbStage == 3) HbWalkOff(dt);
+            else if (_hbStage == 2 && t >= _hbEnd) HbBeginWalkOff();
             // 次のセットへ飛ばず、立ったまま見守る
             if (_pitcher.Clip == _pitchClip && _pitcher.Time > 5.85f) _pitcher.Speed = 0f;
         }
@@ -298,7 +381,7 @@ namespace KokoSim.Unity.Match
             bool batterPosed = stepped && _batter.PoseAdvanced && _hbStage >= 1;
             if (batterPosed) { GroundFix(_batter); for (int k = 0; k < 2; k++) _hbRaw[k] = HbFoot(k); }
             if (stepped) foreach (var b in _hbBlends) if (b.A.PoseAdvanced) HbApplyBlend(b);
-            if (batterPosed) HbFeetFix();
+            if (batterPosed && _hbStage < 3) HbFeetFix();
             if (batterPosed && _hbPart == HbPart.Arm && _hbStage == 2) HbHoldArm();
             if (batterPosed) HbBatterHands();
             if (stepped && _umpire.PoseAdvanced && _hbUmp)
@@ -348,6 +431,7 @@ namespace KokoSim.Unity.Match
         /// <summary>打者の両手の形: 握る→当たって驚く→縮こまる→離す→力を抜いて歩く。</summary>
         private void HbBatterHands()
         {
+            if (_hbStage == 3) { HbHand(_batter.Animator, true, HandShapes.Rest, 1f); HbHand(_batter.Animator, false, HandShapes.Rest, 1f); return; }
             float c = _batter.Time, walk = Ssr(4.3f, 4.8f, c); var an = _batter.Animator;
             float hit = Ssr(HbMoment - 0.02f, HbMoment + 0.08f, c), shut = Ssr(HbMoment + 0.12f, HbMoment + 0.4f, c);
             // 左手（先にバットを離す）
@@ -504,6 +588,8 @@ namespace KokoSim.Unity.Match
         internal float HbHitTimeForTest => _hbHit;
         internal float HbEndTimeForTest => _hbEnd;
         internal string HbPartForTest => _hbPart.ToString();
+        internal Vector3 HbBatterHipsForTest => HbHips(_batter);
+        internal float HbBatterRightEdgeForTest() => HbBatterRightEdge();
 
         /// <summary>打者の足（左・右）のステージローカル位置。</summary>
         internal (Vector3 Left, Vector3 Right) HbBatterFeetForTest() => (HbFoot(0), HbFoot(1));

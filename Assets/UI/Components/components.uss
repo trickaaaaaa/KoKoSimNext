@@ -1427,6 +1427,13 @@
     padding: 0;
     flex-shrink: 0;
 }
+.sub-telop__detail {
+    font-size: var(--fs-body);
+    color: var(--sb-ink-1);
+    margin: var(--sp-1) 0 0 0;
+    padding: 0;
+    flex-shrink: 0;
+}
 .sub-telop__out {
     font-size: var(--fs-label);
     color: var(--sb-ink-2);

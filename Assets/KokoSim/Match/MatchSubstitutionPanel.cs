@@ -7,6 +7,7 @@ using KokoSim.Engine.Season;      // 入部の条件（約束）の名前（Scou
 using KokoSim.Unity.Components;   // 部品辞書（CompareRow等）
 using KokoSim.Unity.Shell;        // 球種チャート（PitchChartView / PitchChartDatum）
 using UnityEngine.UIElements;
+using ForcedSubRole = KokoSim.Engine.Match.Game.ForcedSubRole;   // 怪我・足つりで代わる選手の役割
 using TwoWayOp = KokoSim.Engine.Match.Game.TwoWayOp;             // 投手兼DHの拒否理由
 using TwoWayRefusal = KokoSim.Engine.Match.Game.TwoWayRefusal;
 using MoundReturnRefusal = KokoSim.Engine.Match.Game.MoundReturnRefusal;
@@ -193,10 +194,29 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 週間球数制限で強制的に開いた投手交代待ち（<see cref="MatchProgression.PendingForcedPitcherChange"/>）の間は、
-        /// 閉じても何も変えずに投げさせ続けることになるため、実際に継投するまで閉じさせない。
+        /// 強制的に開いた交代待ち（週間球数制限＝<see cref="MatchProgression.PendingForcedPitcherChange"/>／怪我・2回目の足つり＝
+        /// <see cref="MatchProgression.PendingForcedSub"/>）の間は、実際に交代するまで閉じさせない。
         /// </summary>
-        private bool ForcedPitcherChangePending => _prog != null && _prog.PendingForcedPitcherChange;
+        private bool ForcedPending => _prog != null && (_prog.PendingForcedPitcherChange || _prog.PendingForcedSub != null);
+
+        /// <summary>怪我・足つりの交代待ちの中身（無ければ null）。選択を戻すたびに引き直す（<see cref="ResetSelection"/>）。</summary>
+        private ForcedSubRequest _forcedReq;
+
+        /// <summary>
+        /// 怪我・足つりの交代を、退く選手を決めた一覧から選ぶ形で出すか。攻撃中は代打・代走の形で守備だけの選手を替えられず、
+        /// 守備中の割当は DH を控えと替えられない（issue #3305）。それ以外の守備中は、いつもの割当で退く選手を選んだ状態から始める。
+        /// </summary>
+        private bool ForcedList => _forcedReq != null && (_opt.IsOffense || _forcedReq.Role == ForcedSubRole.DesignatedHitter);
+
+        private bool OffenseLayout => _opt.IsOffense || ForcedList;
+
+        private static bool RunsFor(ForcedSubRequest r) => r.Role is ForcedSubRole.BatterRunner or ForcedSubRole.Runner;
+
+        private bool IsForcedCandidate(Player p)
+        {
+            foreach (var c in _forcedReq.Candidates) if (c.Equals(p)) return true;
+            return false;
+        }
 
         /// <summary>
         /// 閉じる。確定した交代が残っていれば取り消してから閉じる（確定は <see cref="CommitAndClose"/> だけ。issue #718）。
@@ -204,7 +224,7 @@ namespace KokoSim.Unity.Match
         public void Close()
         {
             if (_open && _prog != null && _prog.InSubstitutionDraft) { CancelAll(); return; }
-            if (ForcedPitcherChangePending) return;
+            if (ForcedPending) return;
             _open = false;
             if (_scrim != null) _scrim.style.display = DisplayStyle.None;
         }
@@ -225,7 +245,7 @@ namespace KokoSim.Unity.Match
             _prog.CancelSubstitutionDraft();
             _reserved.Clear();
             if (hadReserved) _onApplied?.Invoke();   // 盤面・スタメン列を開く前の姿へ戻す
-            if (ForcedPitcherChangePending)
+            if (ForcedPending)
             {
                 _prog.BeginSubstitutionDraft();
                 _opt = _prog.SubstitutionOptions(_teamIsAway, _shownOffenseIsTop?.Invoke());
@@ -240,7 +260,7 @@ namespace KokoSim.Unity.Match
         // 「試合へ戻る」: 確定した交代をそのまま試合へ持ち帰って閉じる（issue #718・文言は #796）。
         private void CommitAndClose()
         {
-            if (_prog == null || ForcedPitcherChangePending) return;
+            if (_prog == null || ForcedPending) return;
             _prog.CommitSubstitutionDraft();
             _reserved.Clear();
             _open = false;
@@ -278,7 +298,7 @@ namespace KokoSim.Unity.Match
         public void PickCandidateForCapture(int index)
         {
             if (!_open || _opt == null) return;
-            if (_opt.IsOffense)
+            if (OffenseLayout)
             {
                 if (index >= 0 && index < _opt.Reserves.Count) { _offInIndex = index; Render(); }
                 return;
@@ -429,6 +449,18 @@ namespace KokoSim.Unity.Match
                 // 野手能力が見えない体験の主因だった）。「枠未選択なら投枠へ」のフォールバックも
                 // issue #718 で廃止（ClickCandidate は控えを選んだまま次に押した枠を待つ）。
             }
+            _forcedReq = _opt == null ? null : _prog?.PendingForcedSub;
+            if (_forcedReq == null) return;
+            if (ForcedList)
+            {
+                _offKind = SubstitutionKind.PinchRun;
+                _baseIndex = _forcedReq.BaseIndex;
+            }
+            else
+            {
+                _pickedSlot = _slots.FindIndex(s => _forcedReq.Role == ForcedSubRole.Pitcher
+                    ? s.Role == SlotRole.Pitcher : s.LineupSlot == _forcedReq.LineupSlot);
+            }
         }
 
         // ── 守備割当モデル ──
@@ -503,7 +535,7 @@ namespace KokoSim.Unity.Match
             if (_opt == null) return;
             _hoverBench = -1;
             _hoverSlot = -1;
-            var forced = ForcedPitcherChangePending;
+            var forced = ForcedPending;
             if (_phase != null)
                 _phase.text = _opt.IsFinished ? "試合終了" : _opt.IsOffense ? "攻撃中" : "守備中";
             // 交代するまで閉じさせない（Close 側のガードと対で、押せる/押せないを見た目にも出す）。
@@ -512,7 +544,7 @@ namespace KokoSim.Unity.Match
             CollectBreakers();
             BuildKinds();
             BuildGuide(forced);
-            if (_opt.IsOffense) { BuildOffenseOut(); BuildOffenseIn(); }
+            if (OffenseLayout) { BuildOffenseOut(); BuildOffenseIn(); }
             else { BuildDefenseAssign(); BuildDefenseCandidates(); }
             BuildCompare();
             BuildFooter();
@@ -523,8 +555,9 @@ namespace KokoSim.Unity.Match
         {
             if (_kinds == null) return;
             _kinds.Clear();
-            _kinds.style.display = _opt.IsOffense ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!_opt.IsOffense) return;
+            var toggles = _opt.IsOffense && !ForcedList;
+            _kinds.style.display = toggles ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!toggles) return;
             foreach (var (kind, label) in new[] { (SubstitutionKind.PinchHit, "代打"), (SubstitutionKind.PinchRun, "代走") })
             {
                 var on = kind == _offKind;
@@ -537,14 +570,15 @@ namespace KokoSim.Unity.Match
             }
         }
 
-        // 手順の案内（① › ②）。球数制限の強制交代のときは代わりに赤字で理由を出す。
+        // 手順の案内（① › ②）。球数制限・怪我・足つりの強制交代のときは代わりに赤字で理由を出す。
         private void BuildGuide(bool forced)
         {
             if (_guide == null) return;
             _guide.Clear();
             if (forced)
             {
-                _guide.Add(Text("球数制限：投手を交代してください", "sx-guide__warn f-body-bd"));
+                _guide.Add(Text(_forcedReq != null ? MatchAilmentDisplay.ForcedGuide(_forcedReq) : "球数制限：投手を交代してください",
+                    "sx-guide__warn f-body-bd"));
                 return;
             }
             string first, second;
@@ -576,7 +610,15 @@ namespace KokoSim.Unity.Match
                 var tag = "";
                 var selectable = false;
                 var picked = false;
-                if (_offKind == SubstitutionKind.PinchHit)
+                if (ForcedList)
+                {
+                    if (i == _forcedReq.LineupSlot)
+                    {
+                        selectable = picked = true;
+                        if (_forcedReq.BaseIndex >= 0) tag = BaseName(_forcedReq.BaseIndex);
+                    }
+                }
+                else if (_offKind == SubstitutionKind.PinchHit)
                 {
                     if (i == _opt.UpcomingBatterSlot) { tag = "次打者"; picked = true; selectable = true; }
                 }
@@ -589,7 +631,7 @@ namespace KokoSim.Unity.Match
                 var preview = picked && incoming != null ? RowPreview.To(incoming) : (RowPreview?)null;
                 var row = LineupRow(i + 1, p, PosJp(MatchScoutView.LineupPosition(_opt, i)), selectable, picked, tag,
                     preview, preview == null ? null : CancelOffensePick);
-                if (selectable && _offKind == SubstitutionKind.PinchRun)
+                if (selectable && _offKind == SubstitutionKind.PinchRun && !ForcedList)
                     row.RegisterCallback<ClickEvent>(e =>
                     {
                         e.StopPropagation();
@@ -598,6 +640,10 @@ namespace KokoSim.Unity.Match
                     });
                 _outRows.Add(row);
             }
+            // DH制の投手は打順の外＝打順表の末尾に足す
+            if (ForcedList && _forcedReq.LineupSlot < 0)
+                _outRows.Add(LineupRow(0, _forcedReq.Player, PosJp(FieldPosition.Pitcher), selectable: true, picked: true, "",
+                    incoming != null ? RowPreview.To(incoming) : (RowPreview?)null, incoming != null ? CancelOffensePick : (System.Action)null));
         }
 
         private void BuildOffenseIn()
@@ -609,6 +655,11 @@ namespace KokoSim.Unity.Match
             for (var i = 0; i < _opt.Reserves.Count; i++)
             {
                 var idx = i;
+                if (ForcedList && !IsForcedCandidate(_opt.Reserves[i]))
+                {
+                    _inRows.Add(BenchRow(_opt.Reserves[i], used: true, picked: false));   // 球数の上限で投げられない控え
+                    continue;
+                }
                 var row = BenchRow(_opt.Reserves[i], used: false, picked: _offInIndex == i);
                 row.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); _offInIndex = idx; Render(); });
                 row.RegisterCallback<PointerEnterEvent>(_ => SetHover(idx, -1));
@@ -1005,9 +1056,11 @@ namespace KokoSim.Unity.Match
         private void ApplyHoverAsSelection()
         {
             if (_hoverBench < 0 && _hoverSlot < 0) return;
-            if (_opt.IsOffense)
+            if (OffenseLayout)
             {
-                var leftDecided = _offKind == SubstitutionKind.PinchHit ? _opt.UpcomingBatterSlot >= 0 : RunnerAt(_baseIndex) != null;
+                if (ForcedList && _hoverBench >= 0 && _hoverBench < _opt.Reserves.Count && !IsForcedCandidate(_opt.Reserves[_hoverBench])) return;
+                var leftDecided = ForcedList
+                    || (_offKind == SubstitutionKind.PinchHit ? _opt.UpcomingBatterSlot >= 0 : RunnerAt(_baseIndex) != null);
                 if (_hoverBench >= 0 && _hoverBench < _opt.Reserves.Count && _offInIndex < 0 && leftDecided)
                     _offInIndex = _hoverBench;
                 return;
@@ -1089,7 +1142,7 @@ namespace KokoSim.Unity.Match
             var face = CondFace(p, "sx-face24");
             if (face != null) who.Add(face);
             el.Add(who);
-            var chip = InjuryLabel.ChipOf(p.SourceId);
+            var chip = InjuryChipOf(p);
             if (!chip.IsEmpty) el.Add(InjuryTagFor(chip));
         }
 
@@ -1208,7 +1261,7 @@ namespace KokoSim.Unity.Match
         private HashSet<FieldPosition> AptTargets()
         {
             var set = new HashSet<FieldPosition>();
-            if (_opt == null || _opt.IsOffense) return set;
+            if (_opt == null || OffenseLayout) return set;
             var op = ResolveDef();
             switch (op.Kind)
             {
@@ -1238,13 +1291,13 @@ namespace KokoSim.Unity.Match
 
         private (Player Out, Player In, bool PitcherView, string CapA, string CapB) CompareSubjects()
         {
-            if (_opt.IsOffense)
+            if (OffenseLayout)
             {
-                var outP = _offKind == SubstitutionKind.PinchHit
+                var outP = ForcedList ? _forcedReq.Player : _offKind == SubstitutionKind.PinchHit
                     ? (_opt.UpcomingBatterSlot >= 0 ? _opt.Lineup[_opt.UpcomingBatterSlot] : null)
                     : RunnerAt(_baseIndex);
                 var inP = _offInIndex >= 0 && _offInIndex < _opt.Reserves.Count ? _opt.Reserves[_offInIndex] : null;
-                return (outP, inP, false, "退く", "入る");
+                return (outP, inP, ForcedList && _forcedReq.Role == ForcedSubRole.Pitcher, "退く", "入る");
             }
 
             var op = ResolveDef();
@@ -1298,12 +1351,12 @@ namespace KokoSim.Unity.Match
                 var label = _ok.Q<Label>(className: "sx-btn__t");
                 if (label != null)
                     label.text = _armedBreak != null ? "約束を破って確定"
-                        : _opt.IsOffense
+                        : _opt.IsOffense && (!ForcedList || RunsFor(_forcedReq))
                             ? (_offKind == SubstitutionKind.PinchRun ? "この代走を確定" : "この代打を確定")
                             : "この操作を確定";
                 _ok.SetEnabled(ready);
             }
-            _commit?.SetEnabled(!ForcedPitcherChangePending);
+            _commit?.SetEnabled(!ForcedPending);
             if (_cancel != null) _cancel.text = _reserved.Count > 0 ? "全部やめる" : "やめる";
             BuildQueue();
         }
@@ -1341,9 +1394,22 @@ namespace KokoSim.Unity.Match
         {
             var none = new List<NotePart>();
             if (_opt.IsFinished) return (false, SubstitutionDisplay.Hint("試合が終了している。"));
-            if (_opt.IsOffense)
+            if (OffenseLayout)
             {
                 var incoming = _offInIndex >= 0 && _offInIndex < _opt.Reserves.Count ? _opt.Reserves[_offInIndex] : null;
+                if (ForcedList)
+                {
+                    if (incoming == null) return (false, SubstitutionDisplay.Hint("控えから入る選手を選ぶ。"));
+                    var gone = _forcedReq.Player;
+                    if (RunsFor(_forcedReq) && _forcedReq.BaseIndex >= 0)
+                        return (true, SubstitutionDisplay.PinchRun(incoming, BaseName(_forcedReq.BaseIndex), gone, KeepsPitching(gone)));
+                    return (true, _forcedReq.Role switch
+                    {
+                        ForcedSubRole.Pitcher => SubstitutionDisplay.Relieve(incoming, gone),
+                        ForcedSubRole.DesignatedHitter => SubstitutionDisplay.Assign(incoming, FieldPosition.DesignatedHitter, gone),
+                        _ => SubstitutionDisplay.Assign(incoming, _forcedReq.Position, gone),
+                    });
+                }
                 if (_offKind == SubstitutionKind.PinchHit)
                 {
                     if (_opt.Reserves.Count == 0) return (false, SubstitutionDisplay.Hint("控えが残っていない。"));
@@ -1480,10 +1546,11 @@ namespace KokoSim.Unity.Match
             _armedBreak = null;
             var description = SubstitutionDisplay.Plain(FooterState().Parts);   // 確定した交代の一覧に残す一文（適用前の局面で組む）
             bool ok;
-            if (_opt.IsOffense)
+            if (OffenseLayout)
             {
                 if (_offInIndex < 0 || _offInIndex >= _opt.Reserves.Count) return;
-                ok = _offKind == SubstitutionKind.PinchRun
+                ok = ForcedList ? _prog.ResolveForcedSub(_opt.Reserves[_offInIndex])
+                    : _offKind == SubstitutionKind.PinchRun
                     ? _baseIndex >= 0 && _prog.PinchRun(_teamIsAway, _baseIndex, _opt.Reserves[_offInIndex])
                     : _prog.PinchHit(_teamIsAway, _opt.Reserves[_offInIndex]);
             }
@@ -1543,11 +1610,12 @@ namespace KokoSim.Unity.Match
             {
                 if (p != null && breaks && !_breakers.Contains(p)) _breakers.Add(p);
             }
-            if (_opt.IsOffense)
+            if (OffenseLayout)
             {
                 if (_offInIndex < 0 || _offInIndex >= _opt.Reserves.Count) return;
                 var incoming = _opt.Reserves[_offInIndex];
-                Check(incoming, ScoutPromiseTracker.BreaksOnEntry(incoming.SourceId, pitches: false));
+                Check(incoming, ScoutPromiseTracker.BreaksOnEntry(incoming.SourceId,
+                    pitches: ForcedList && _forcedReq.Role == ForcedSubRole.Pitcher));
                 if (_offKind == SubstitutionKind.PinchHit
                     && _opt.UpcomingBatterSlot >= 0 && _opt.UpcomingBatterSlot < _opt.Lineup.Count)
                 {
@@ -1599,15 +1667,22 @@ namespace KokoSim.Unity.Match
         /// 名前の行。自校の故障中の選手なら名前の下に怪我タグ（段階・あと N 日／週。スタメン設定の行と同じ部品）を
         /// 重ねた2段にする。健常・相手校は名前だけ（段を作らない＝行は従来のまま）。
         /// </summary>
-        private static void AddNameWithInjury(VisualElement host, Label name, Player p, string colClass)
+        private void AddNameWithInjury(VisualElement host, Label name, Player p, string colClass)
         {
-            var chip = InjuryLabel.ChipOf(p?.SourceId);
+            var chip = InjuryChipOf(p);
             if (chip.IsEmpty) { host.Add(name); return; }
             var col = new VisualElement();
             col.AddToClassList(colClass);
             col.Add(name);
             col.Add(InjuryTagFor(chip, row: true));
             host.Add(col);
+        }
+
+        /// <summary>怪我の札。この試合での怪我・足つりがあればそれを、無ければ試合前からの怪我を出す。</summary>
+        private InjuryChipView InjuryChipOf(Player p)
+        {
+            var now = MatchAilmentDisplay.Chip(_prog?.Ailments, _teamIsAway, p);
+            return now.IsEmpty ? InjuryLabel.ChipOf(p?.SourceId) : now;
         }
 
         private static VisualElement InjuryTagFor(InjuryChipView chip, bool row = false)

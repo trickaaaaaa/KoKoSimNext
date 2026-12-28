@@ -37,8 +37,9 @@ public static class MatchReplayVersion
     /// 4: 校風「全員野球」の代打・代走・継投を型なしより多くした（固定の試合は両校とも型なし＝指紋に出ない。issue #2478）。
     /// 5: 打席の途中で継投したとき、交代までの球数・疲労を前の投手へ付けるようにした（采配AI同士は打席途中で替えない＝固定の試合の指紋は不変。issue #2957）。
     /// 5: 3-6 のタッチ併殺が選ばれるようにし、タッチ失敗のあとの本塁への2本目を止めた（起きる試合が少なく、固定の試合に出るとは限らない。issue #2618）。
+    /// 6: 試合中の怪我・足つりが能力の低下と強制交代になるようにした（起きる試合が少なく指紋に出ないことがある・issue #3305）。
     /// </summary>
-    public const int Schema = 5;
+    public const int Schema = 6;
 
     private static readonly Lazy<string> Probe = new(Compute, LazyThreadSafetyMode.ExecutionAndPublication);
 

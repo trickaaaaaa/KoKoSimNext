@@ -23,6 +23,9 @@ internal sealed record MatchSpec(
     FieldGeometry Field, bool Weather, bool Dh, TeamSpec Away, TeamSpec Home,
     RandomMoves Moves, double Activity, double IllegalRate, ulong GameSeed)
 {
+    /// <summary>怪我と足つりが次々に起きる試合にするか（強制交代の壊れ方を探す・issue #3305）。</summary>
+    public bool HurtOften { get; init; }
+
     public string Describe()
     {
         var sb = new StringBuilder();
@@ -32,6 +35,7 @@ internal sealed record MatchSpec(
         if (Mercy) sb.Append(" コールド");
         if (WeeklyLimit != int.MaxValue) sb.Append(" 球数上限").Append(WeeklyLimit);
         if (Weather) sb.Append(" 天候");
+        if (HurtOften) sb.Append(" 怪我多発");
         sb.Append(" 球場").Append(Field.LeftFenceM.ToString("F0")).Append('/').Append(Field.CenterFenceM.ToString("F0"))
           .Append('/').Append(Field.RightFenceM.ToString("F0")).Append('/').Append(Field.FenceHeightM.ToString("F1"));
         if (Field.Indoor) sb.Append("(屋内)");
@@ -63,7 +67,7 @@ internal static class MonkeyMatch
     /// <summary>縮小が試す単純化の印（先頭ほど先に試す）。</summary>
     public static readonly string[] SimplifyCodes =
     {
-        "notwoway", "nodh", "stdfield", "nowx", "nolimit", "notie", "nomercy", "reg9", "avg", "stdpitch", "norand-away", "norand-home",
+        "nohurt", "notwoway", "nodh", "stdfield", "nowx", "nolimit", "notie", "nomercy", "reg9", "avg", "stdpitch", "norand-away", "norand-home",
         "mv-offense", "mv-defense", "mv-timeout", "mv-pinchhit", "mv-pinchrun", "mv-defensivesub", "mv-swap",
         "mv-releasedh", "mv-pitchingchange", "mv-pitchaction", "act=0.15", "res0",
     };
@@ -95,6 +99,8 @@ internal static class MonkeyMatch
         var spec = new MatchSpec(
             reg, max, rng.NextDouble() < 0.3, tieBreak, tieStart, limit, field, rng.NextDouble() < 0.25,
             rng.NextDouble() < 0.35, away, home, moves, activity, illegal ? 0.3 : 0.0, rng.NextUInt64());
+        // 4試合に1試合は怪我と足つりを多発させる。乱数は追加で引かない（ほかの条件の並びを変えない）。
+        spec = spec with { HurtOften = (spec.GameSeed & 3UL) == 0 };
         return Simplify(spec, c);
     }
 
@@ -128,6 +134,7 @@ internal static class MonkeyMatch
 
     private static MatchSpec Simplify(MatchSpec s, MonkeyCase c)
     {
+        if (c.Has("nohurt")) s = s with { HurtOften = false };
         if (c.Has("notwoway")) s = s with { Away = s.Away with { TwoWay = false }, Home = s.Home with { TwoWay = false } };
         if (c.Has("nodh")) s = s with { Dh = false };
         if (c.Has("stdfield")) s = s with { Field = new FieldGeometry() };
@@ -263,8 +270,14 @@ internal static class MonkeyMatch
             TieBreakStartInning = s.TieBreakStart,
             WeeklyPitchLimit = s.WeeklyLimit,
             Field = field,
-            Weather = s.Weather ? new WeatherCoefficients { Enabled = true } : null,
+            Weather = s.Weather || s.HurtOften ? new WeatherCoefficients { Enabled = true } : null,
             CapturePitches = capturePitches,
+            MatchInjury = s.HurtOften
+                ? new MatchInjuryCoefficients { HitByPitchProb = 0.5, HomeCollisionProb = 0.8, FenceCrashProb = 0.5, FenceCrashMarginM = 12, SlidingProb = 0.2, OveruseProb = 0.2, OveruseOverPitches = -40 }
+                : new MatchInjuryCoefficients(),
+            Cramp = s.HurtOften
+                ? new MatchCrampCoefficients { FromInning = 1, LateSpanInnings = 1, PitcherProb = 0.03, BatterProb = 0.1, FielderProb = 0.1 }
+                : new MatchCrampCoefficients(),
         };
     }
 
@@ -297,6 +310,7 @@ internal static class MonkeyMatch
             var r = prog.AdvancePitch();
             if (r == AdvancePitchResult.Finished) break;
             if (r == AdvancePitchResult.AwaitingForcedPitcherChange) throw new NonTerminationException("継投待ちで進行が止まった");
+            if (r == AdvancePitchResult.AwaitingForcedSub) throw new NonTerminationException("怪我・足つりの交代待ちで進行が止まった");
             if (r != AdvancePitchResult.PlateAppearance) continue;
             if (++pas > MaxPlateAppearances) throw new NonTerminationException($"打席が {MaxPlateAppearances} を超えても試合が終わらない");
 

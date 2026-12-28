@@ -48,6 +48,8 @@ public sealed record CoefficientsBundle
     public EnemyAiCoefficients EnemyAi { get; init; } = new();
     public InjuryCoefficients Injury { get; init; } = new();
     public MatchInjuryCoefficients MatchInjury { get; init; } = new();
+    /// <summary>足つり（設計書03 §3.5・issue #3305）。</summary>
+    public MatchCrampCoefficients Cramp { get; init; } = new();
     public GrowthEventCoefficients Growth { get; init; } = new();
     public InsightCoefficients Insight { get; init; } = new();
     /// <summary>特殊能力の後天習得・克服（設計書10 §3・issue #1471）。</summary>
@@ -131,6 +133,7 @@ public static class CoefficientsLoader
         public TacticsDto? Tactics { get; set; }
         public EnemyAiDto? EnemyAi { get; set; }
         public InjuryDto? Injury { get; set; }
+        public CrampDto? Cramp { get; set; }
         public GrowthDto? Growth { get; set; }
         public InsightDto? Insight { get; set; }
         public SkillAcquisitionDto? SkillAcquisition { get; set; }
@@ -185,6 +188,7 @@ public static class CoefficientsLoader
             EnemyAi = EnemyAi?.ToModel() ?? new EnemyAiCoefficients(),
             Injury = Injury?.ToModel() ?? new InjuryCoefficients(),
             MatchInjury = Injury?.ToMatchModel() ?? new MatchInjuryCoefficients(),
+            Cramp = Cramp?.ToModel() ?? new MatchCrampCoefficients(),
             Growth = Growth?.ToModel() ?? new GrowthEventCoefficients(),
             Insight = Insight?.ToModel() ?? new InsightCoefficients(),
             SkillAcquisition = SkillAcquisition?.ToModel() ?? new SkillAcquisitionCoefficients(),
@@ -1999,6 +2003,9 @@ public static class CoefficientsLoader
             OveruseProb = MatchOveruseProb,
             OveruseOverPitches = MatchOveruseOverPitches,
             ResistanceSlope = ResistanceSlope,
+            MinorPerformanceFactor = MinorPerformanceFactor,
+            ModeratePerformanceFactor = ModeratePerformanceFactor,
+            SeverePerformanceFactor = SeverePerformanceFactor,
         };
 
         public InjuryCoefficients ToModel() => new()
@@ -2017,6 +2024,47 @@ public static class CoefficientsLoader
             WorsenExtraWeeks = WorsenExtraWeeks,
             PlayThroughExtraWeeks = PlayThroughExtraWeeks,
             MedicalRecoveryFactor = MedicalRecoveryFactor,
+        };
+    }
+
+    private sealed class CrampDto
+    {
+        private static readonly MatchCrampCoefficients D = new();
+        public double HeatFromC { get; set; } = D.HeatFromC;
+        public double HeatReferenceC { get; set; } = D.HeatReferenceC;
+        public double HeatExponent { get; set; } = D.HeatExponent;
+        public int FromInning { get; set; } = D.FromInning;
+        public double LateSpanInnings { get; set; } = D.LateSpanInnings;
+        public double MaxLateFactor { get; set; } = D.MaxLateFactor;
+        public double PitcherProb { get; set; } = D.PitcherProb;
+        public double BatterProb { get; set; } = D.BatterProb;
+        public double FielderProb { get; set; } = D.FielderProb;
+        public double MaxPitchLoad { get; set; } = D.MaxPitchLoad;
+        public double StaminaSlopePerPitch { get; set; } = D.StaminaSlopePerPitch;
+        public double StaminaReferencePitches { get; set; } = D.StaminaReferencePitches;
+        public double MinStaminaFactor { get; set; } = D.MinStaminaFactor;
+        public double MaxStaminaFactor { get; set; } = D.MaxStaminaFactor;
+        public int ForcedOutCount { get; set; } = D.ForcedOutCount;
+        public double PerformanceFactor { get; set; } = D.PerformanceFactor;
+
+        public MatchCrampCoefficients ToModel() => new()
+        {
+            HeatFromC = HeatFromC,
+            HeatReferenceC = HeatReferenceC,
+            HeatExponent = HeatExponent,
+            FromInning = FromInning,
+            LateSpanInnings = LateSpanInnings,
+            MaxLateFactor = MaxLateFactor,
+            PitcherProb = PitcherProb,
+            BatterProb = BatterProb,
+            FielderProb = FielderProb,
+            MaxPitchLoad = MaxPitchLoad,
+            StaminaSlopePerPitch = StaminaSlopePerPitch,
+            StaminaReferencePitches = StaminaReferencePitches,
+            MinStaminaFactor = MinStaminaFactor,
+            MaxStaminaFactor = MaxStaminaFactor,
+            ForcedOutCount = ForcedOutCount,
+            PerformanceFactor = PerformanceFactor,
         };
     }
 

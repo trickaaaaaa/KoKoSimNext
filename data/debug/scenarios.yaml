@@ -118,6 +118,36 @@ scenarios:
     pitcher_fatigue: 105
     seed: 20260725
 
+  - id: ailment-own-lab
+    name: 自校（先攻）の打者が怪我・足つりをする1回表（相手校は采配AI・撮影用・issue #3305）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C;tactics", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: []
+    seed: 3305
+
+  - id: ailment-opponent-lab
+    name: 相手校（先攻・采配AI）の打者が怪我をする1回表（撮影用・issue #3305）
+    away: { school: "AI:tier=C;tactics", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: []
+    seed: 3305
+
+  - id: ailment-no-bench-lab
+    name: 控えが1人もいない自校の1回表（怪我をしても代えられない場面の撮影用・issue #3305）
+    away: { school: "AI:tier=C;bench=9", score: 0 }
+    home: { school: "AI:tier=C;tactics", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: []
+    seed: 3305
+
   - id: fresh-start
     name: 1回表の頭（基準・注入なしと同じ入り方）
     away: { school: "AI:tier=C", score: 0 }

@@ -239,6 +239,18 @@ internal static class SubstitutionCommands
         return team.AssignFielderToSlot(slot, candidates[candidateIndex]);
     }
 
+    /// <summary>
+    /// 怪我・足つりの強制交代（issue #3305）。いま代えなければならない選手（<see cref="TeamState.NextToLeave"/>）を控えの benchIndex に
+    /// 代える。投手として入るときは、週の球数上限の決まりも守る（issue #2476）。
+    /// </summary>
+    public static bool ReplaceForced(GameProgress p, bool teamIsAway, int benchIndex)
+    {
+        var team = p.OffenseOf(teamIsAway);
+        if (team.NextToLeave() is not { } player || !TryBench(team, benchIndex, out var sub)) return false;
+        if (GameEngine.RoleOf(p, team, teamIsAway, player) == ForcedSubRole.Pitcher && !team.MayNominateAsPitcher(sub)) return false;
+        return GameEngine.ApplyForcedSub(p, team, teamIsAway, player, sub, out _);
+    }
+
     private static bool TryBench(TeamState team, int benchIndex, out Players.Player sub)
     {
         var bench = team.Reserves;

@@ -19,6 +19,7 @@
 #                 欲しい結果が強制で作れないときは、シードを回さず ForcedOutcome に種類を足す
 #   sign        : 監督の攻撃中、毎球の采配窓で押す打撃の指示（PitchBattingOverride の名前。例: Bunt）
 #   manager     : away / home（監督が先攻か後攻か。省略＝既定）
+#   player_picks : true＝監督のチームの継投・強制交代を監督が選ぶ（本番と同じ。采配AIの付いた相手校は自動で選ぶ。issue #3305）
 #   duel_view   : 3Dの対決・守備ビューを点けるか（既定 true）
 #   view        : board＝盤面だけ / panel＝画面全体 / rig＝3Dの描画先そのまま（既定 board）
 #   size        : {w: 1600, h: 900}（既定）
@@ -3696,6 +3697,62 @@ captures:
     probes: [HbpDiag]
     video: {from: start, to: end, fps: 20}
     overrides: {DuelTuning.HbpPlateYForCapture: 0.3, DuelTuning.BatterForceLeftForCapture: true}
+  # ── 試合中の怪我・足つり（issue #3305）。帯（交代テロップと同じ）→ 続けられないときは交代パネルが自動で開くところまで。
+  # 自校＝監督側。相手校（-opponent）は帯の後に采配AIの代走の帯が続く。-no-bench は控え0人で「控えがいないため続行」
+  - id: ailment-injury-own-3305
+    name: "自校の打者が死球で中度の怪我：帯 → 代走を選ぶパネル（issue #3305）"
+    scenario: ailment-own-lab
+    manager: away
+    player_picks: true
+    force: HitByPitchInjury
+    view: panel
+    duel_seconds: 20.0
+    video: {from: start, to: end, fps: 10}
+  - id: ailment-bruise-own-3305
+    name: "自校の打者が死球で軽度の怪我：帯だけ（issue #3305）"
+    scenario: ailment-own-lab
+    manager: away
+    player_picks: true
+    force: HitByPitchBruise
+    view: panel
+    duel_seconds: 18.0
+    video: {from: start, to: end, fps: 10}
+  - id: ailment-cramp-own-3305
+    name: "自校の打者の足が1回目：帯だけ（issue #3305）"
+    scenario: ailment-own-lab
+    manager: away
+    player_picks: true
+    force: BatterCramp
+    view: panel
+    duel_seconds: 18.0
+    video: {from: start, to: end, fps: 10}
+  - id: ailment-cramp-out-own-3305
+    name: "自校の打者の足が2回目：帯 → 守備に入る選手を選ぶパネル（issue #3305）"
+    scenario: ailment-own-lab
+    manager: away
+    player_picks: true
+    force: BatterCrampOut
+    view: panel
+    duel_seconds: 20.0
+    video: {from: start, to: end, fps: 10}
+  - id: ailment-injury-opponent-3305
+    name: "相手校の打者が中度の怪我：帯 → 代走の帯（issue #3305）"
+    scenario: ailment-opponent-lab
+    manager: home
+    player_picks: true
+    force: HitByPitchInjury
+    view: panel
+    duel_seconds: 20.0
+    video: {from: start, to: end, fps: 10}
+  - id: ailment-no-bench-3305
+    name: "控えのいない自校の打者が中度の怪我：続行の帯（issue #3305）"
+    scenario: ailment-no-bench-lab
+    manager: away
+    player_picks: true
+    force: HitByPitchInjury
+    view: panel
+    duel_seconds: 18.0
+    video: {from: start, to: end, fps: 10}
   # 押し出し・サヨナラ（試合の流れの中で、死球の場面から次の打席・サヨナラの場面へ移るところ）
   - id: hbp-walk-in-run-3306
     name: "押し出し死球（5回裏1死満塁・次の打者へ。issue #3306）"

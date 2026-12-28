@@ -285,7 +285,8 @@ public sealed class PitchLimitTests
         var checkedGames = 0;
         for (var seed = 1UL; seed <= 80; seed++)
         {
-            var ctx0 = new GameContext { MercyRuleEnabled = mercy, MaxInnings = 12, PlayerControlsPitcherChanges = true };
+            // 球数制限の待ちだけを見る＝怪我の交代待ち（issue #3305）が混ざらないよう、怪我は起こさない。
+            var ctx0 = new GameContext { MercyRuleEnabled = mercy, MaxInnings = 12, PlayerControlsPitcherChanges = true, InjuryCatalog = InjuryCatalog.Empty };
             var probe = new MatchProgression(ReserveTeam("A"), ReserveTeam("H"), ctx0, new Xoshiro256Random(seed));
             var free = probe.FinishRemaining();
             var pitching = ownIsHome ? free.HomePitching : free.AwayPitching;
@@ -297,7 +298,7 @@ public sealed class PitchLimitTests
             var prior = new Dictionary<Player, int> { [ownStarter] = Limit - n };
             var ctx = new GameContext
             {
-                MercyRuleEnabled = mercy, MaxInnings = 12, PlayerControlsPitcherChanges = true, WeeklyPitchLimit = Limit,
+                MercyRuleEnabled = mercy, MaxInnings = 12, PlayerControlsPitcherChanges = true, WeeklyPitchLimit = Limit, InjuryCatalog = InjuryCatalog.Empty,
             };
             var prog = new MatchProgression(away, home, ctx, new Xoshiro256Random(seed),
                 awayPriorWeekPitches: ownIsHome ? null : prior, homePriorWeekPitches: ownIsHome ? prior : null);

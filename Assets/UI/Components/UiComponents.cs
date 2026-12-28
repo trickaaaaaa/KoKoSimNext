@@ -774,7 +774,7 @@ namespace KokoSim.Unity.Components
             tag.AddToClassList("sbk-injury");
             tag.AddToClassList("sbk-injury--row");
             tag.Add(new Label(row ? chip.RowHead : chip.Head));
-            tag.Add(NumUnit(chip.Digits, chip.Unit));
+            if (chip.Digits.Length > 0) tag.Add(NumUnit(chip.Digits, chip.Unit));   // この試合での怪我は、まだ全治が決まっていない
             return tag;
         }
 

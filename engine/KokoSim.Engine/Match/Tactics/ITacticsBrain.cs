@@ -60,4 +60,11 @@ public interface ITacticsBrain
     /// 人選は AiTacticsBrain が控え全員を横断ランキングで選ぶ（PickReliever）。
     /// </summary>
     PitchingChangeDecision? CallPitchingChange(in PitchingChangeSituation s, IRandomSource rng);
+
+    /// <summary>
+    /// 強制交代（設計書09 §6・issue #3305）: 怪我・足つりで続けられない選手の代わりを1人選ぶ。候補から必ず1人返すのが約束。
+    /// null・候補にいない選手を返したら、エンジンが <see cref="ForcedSubPicker"/> で選ぶ（＝既定の実装）。
+    /// 判断RNGは専用の Fork ストリーム（試合の乱数を進めない）。
+    /// </summary>
+    Player? CallForcedSub(in ForcedSubSituation s, IRandomSource rng) => null;
 }

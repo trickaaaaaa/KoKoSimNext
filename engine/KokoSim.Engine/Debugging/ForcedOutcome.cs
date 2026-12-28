@@ -1,3 +1,4 @@
+using KokoSim.Engine.Players;
 using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Game;
 
@@ -201,6 +202,14 @@ public enum ForcedOutcome
     BareHandThird,
     /// <summary><see cref="BareHandThird"/> の遊撃手版（issue #3291）。</summary>
     BareHandShort,
+    /// <summary>死球で中度の怪我（足首の捻挫）をして続けられない（issue #3305 の撮影用）。</summary>
+    HitByPitchInjury,
+    /// <summary>死球で軽度の怪我（足首の打撲）をするが、試合に残る（issue #3305 の撮影用）。</summary>
+    HitByPitchBruise,
+    /// <summary>凡打で走った打者の足がつる（1回目＝試合に残る）。気温・回に関係なく起きる（issue #3305 の撮影用）。</summary>
+    BatterCramp,
+    /// <summary>凡打で走った打者の足が、この試合で2回目につって続けられない（issue #3305 の撮影用）。</summary>
+    BatterCrampOut,
 }
 
 /// <summary>強制発動の分類と、打席結果への写像。</summary>
@@ -219,11 +228,27 @@ public static class ForcedOutcomes
         ForcedOutcome.Strikeout => PlateAppearanceResult.Strikeout,
         ForcedOutcome.Walk => PlateAppearanceResult.Walk,
         ForcedOutcome.IntentionalWalk => PlateAppearanceResult.Walk,
-        ForcedOutcome.HitByPitch => PlateAppearanceResult.HitByPitch,
-        ForcedOutcome.GroundOut => PlateAppearanceResult.InPlayOut,
+        ForcedOutcome.HitByPitch or ForcedOutcome.HitByPitchInjury or ForcedOutcome.HitByPitchBruise => PlateAppearanceResult.HitByPitch,
+        ForcedOutcome.GroundOut or ForcedOutcome.BatterCramp or ForcedOutcome.BatterCrampOut => PlateAppearanceResult.InPlayOut,
         ForcedOutcome.FlyOut => PlateAppearanceResult.InPlayOut,
         ForcedOutcome.ReachedOnError => PlateAppearanceResult.ReachedOnError,
         _ => null,
+    };
+
+    /// <summary>死球で必ずする怪我（しない種別は null）。</summary>
+    public static InjuryDraw? InjuryOf(ForcedOutcome f) => f switch
+    {
+        ForcedOutcome.HitByPitchInjury => new InjuryDraw(InjuryType.Sprain, InjurySite.Ankle, InjurySeverity.Moderate, 0.8),
+        ForcedOutcome.HitByPitchBruise => new InjuryDraw(InjuryType.Bruise, InjurySite.Ankle, InjurySeverity.Minor, 0.5),
+        _ => null,
+    };
+
+    /// <summary>この打席で打者の足がつったとき、試合で何回目にするか（つらない種別は 0）。</summary>
+    public static int CrampCountOf(ForcedOutcome f) => f switch
+    {
+        ForcedOutcome.BatterCramp => 1,
+        ForcedOutcome.BatterCrampOut => 2,
+        _ => 0,
     };
 
     /// <summary>

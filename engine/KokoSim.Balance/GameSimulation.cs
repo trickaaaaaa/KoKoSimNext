@@ -642,7 +642,8 @@ public static partial class GameSimulation
             Personalities = b.Personalities,
             Chemistry = b.BatteryChemistry,
             Cohesion = b.Cohesion,
-            MatchInjury = b.MatchInjury,   // 試合中の受傷（Fork隔離＝結果・帯には影響しない観測データ）
+            MatchInjury = b.MatchInjury,   // 試合中の受傷（抽選は Fork 隔離。起きた試合だけ、能力の低下と強制交代で結果が変わる）
+            Cramp = b.Cramp,
             Field = geom,
         };
     }

@@ -155,6 +155,11 @@ public enum GameDecisionKind
     /// 決定列へ積む＝保存した試合の再生で、委任後の采配が同じ打席・同じ球から再現される。
     /// </summary>
     DelegateToAi,
+    /// <summary>
+    /// 怪我・足つりの強制交代（issue #3305）。OffenseIsAway=**交代する側**が先攻か。BenchIndex=控え（TeamState.Reserves）の添字。
+    /// 誰を代えるかは、その時点で待っている選手（TeamState.NextToLeave）から決まる。
+    /// </summary>
+    ForcedSub,
 }
 
 /// <summary>復元された進行（状態＋続きを回すための enumerator）。drain して <see cref="GameEngine.BuildResult"/> へ。</summary>
@@ -361,6 +366,9 @@ public static class GameReplay
                     break;
                 case GameDecisionKind.DefenseAssign:
                     SubstitutionCommands.DefenseAssign(p, d.OffenseIsAway, d.TargetIndex, d.BenchIndex);
+                    break;
+                case GameDecisionKind.ForcedSub:
+                    SubstitutionCommands.ReplaceForced(p, d.OffenseIsAway, d.BenchIndex);
                     break;
                 case GameDecisionKind.ForcedOutcome:
                     if (d.Forced is { } forced) p.ForceNext(forced);

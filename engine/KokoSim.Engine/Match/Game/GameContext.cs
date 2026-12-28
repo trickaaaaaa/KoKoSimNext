@@ -73,10 +73,13 @@ public sealed record GameContext
     public MomentumCoefficients Momentum { get; init; } = new();
 
     /// <summary>
-    /// 試合中の受傷係数（設計書03 §3.5）。判定は Fork した専用ストリームで引くため、
-    /// 値を変えても試合結果・乱数順は動かない（観測データのみ）。
+    /// 試合中の受傷係数（設計書03 §3.5）。判定は Fork した専用ストリームで引くため、怪我が起きない試合は
+    /// 値を変えても動かない。起きた試合は、能力の低下と強制交代で結果が変わる（issue #3305）。
     /// </summary>
     public MatchInjuryCoefficients MatchInjury { get; init; } = new();
+
+    /// <summary>足つりの係数（設計書03 §3.5・issue #3305）。天候（気温）のない試合では起きない。</summary>
+    public MatchCrampCoefficients Cramp { get; init; } = new();
 
     /// <summary>傷病カタログ（data/injuries.yaml）。空にすると試合中の受傷は一切起きない。</summary>
     public Players.InjuryCatalog InjuryCatalog { get; init; } = Players.InjuryCatalog.Default;
