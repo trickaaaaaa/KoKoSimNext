@@ -158,7 +158,10 @@
     background-color: var(--sf-card); color: var(--pa-ink);
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
 }
-.pa-root .pa-tourn { width: 200px; flex-shrink: 0; margin-left: 8px; }
+.pa-root .pa-tourn { width: 260px; flex-shrink: 0; margin-left: 8px; }
+/* 大会を選ぶ欄：既定の高さ・字の大きさだと上下と右が切れる（#3349）。高さを字に合わせ、字は14px。 */
+.pa-root .pa-tourn .unity-base-field__input { height: 30px; min-height: 30px; padding: 0 8px; font-size: 14px; -unity-text-align: middle-left; }
+.pa-root .pa-tourn .unity-base-popup-field__text { font-size: 14px; -unity-text-align: middle-left; overflow: hidden; }
 
 /* ── ページ ── */
 .pa-page { display: none; flex-grow: 1; min-height: 0; }
