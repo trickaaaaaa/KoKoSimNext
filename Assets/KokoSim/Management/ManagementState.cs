@@ -36,7 +36,7 @@ namespace KokoSim.Unity.Management
         public string NextEffect = "";
         /// <summary>次の1段の費用[万円]。年契約は次の段の年額。null＝最大レベル（これ以上上げられない）。</summary>
         public double? NextCost;
-        /// <summary>資金が足りるか（最大レベルなら false）。年契約は前払いが無いので常に true。</summary>
+        /// <summary>資金が足りるか（最大レベルなら false）。年契約は、部費＋年度末の収入の見込み−合宿費−契約中の年額の合計（この段を含む）が0以上なら true（今の部費だけとは比べない・#2482）。</summary>
         public bool Affordable;
 
         /// <summary>年契約の行か（費用の単位が「/年」になり、解約できる）。</summary>
@@ -172,7 +172,7 @@ namespace KokoSim.Unity.Management
 
         /// <summary>
         /// 年契約（設計書04 §1.4a）。買い切りの3区分と違い、年額を毎年部費から払い、解約の操作はいつでもできる（効くのは年度末の総括の後）。
-        /// 契約時の前払いは無いが、年額が今の部費を超える段は契約できない（issue #1534）。
+        /// 契約時の前払いは無いが、部費＋年度末の収入の見込み−合宿費−年額の合計（この段を含む）が0を下回る段は契約できない（issue #1534・#2482）。
         /// 抱えすぎは「部費 年間差引」が赤くなることでも分かる（UI原則②: 本当の警告だけ警告色）。
         /// </summary>
         private static void AddContractGroup(ManagementView v)
@@ -221,7 +221,7 @@ namespace KokoSim.Unity.Management
                 var next = def.Tiers[lv + 1];
                 row.NextEffect = ContractEffectText(next);
                 row.NextCost = next.AnnualCost;
-                // 前払いは無い（年度末の総括でまとめて引かれる）が、年額が今の部費を超える段は押せない（issue #1534）。
+                // 前払いは無い（年度末の総括でまとめて引かれる）が、年額の合計が部費＋年度末の収入の見込みで払えない段は押せない（issue #1534・#2482）。
                 row.Affordable = ManagerService.CanAffordContractLevel(def.Id, lv + 1);
             }
             return row;

@@ -8,7 +8,13 @@ namespace KokoSim.EditorTests
     public class PracticeMatchStateTests
     {
         [SetUp]
-        public void NewGame() => SaveGameIO.ResetForNewGame();
+        public void NewGame()
+        {
+            SaveGameIO.ResetForNewGame();
+            // 新規ゲームのたびに母種を引き直すので、固定しないと断る相手が実行ごとに変わる（OtherDistrictBrowserTests と同じやり方）。
+            GameSeed.Reset(20261228UL);
+            NationService.Reset();
+        }
 
         [Test]
         public void View_SelectedSchoolId_MatchesDetail_AndReopenedStateIsUnselected()
@@ -39,7 +45,7 @@ namespace KokoSim.EditorTests
             var state = new PracticeMatchState();
             var rows = state.BuildView().Opponents;
 
-            // 断られる相手を探す（受諾は決定論＝同じ新規ゲームなら同じ結果）。
+            // 断られる相手を探す（母種を SetUp で固定しているので、断る相手は毎回同じ）。
             var declined = false;
             foreach (var r in rows)
             {
@@ -48,7 +54,7 @@ namespace KokoSim.EditorTests
                 var v = state.BuildView();
                 if (v.StatusText.Contains("断られた")) { declined = true; break; }
             }
-            if (!declined) Assert.Inconclusive("断られる相手が見つからなかった");
+            Assert.IsTrue(declined, "断られる相手が見つからなかった（母種を固定しているので不具合）");
 
             Assert.IsTrue(state.BuildView().StatusText.Contains("断られた"));
 

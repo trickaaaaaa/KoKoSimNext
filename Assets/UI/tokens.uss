@@ -338,7 +338,7 @@
     --cmp-b: #F5C64A;         /* 比較スロットB（= lamp 黄） */
 
     /* ── 盤面昼光セット（試合2D俯瞰＝「夏の昼間の高校野球」）─────────────────────────
-       試合の盤面（Match2DPlaybackElement）とメンバー設定の球場図（BaseballFieldElement）が共有する。
+       試合の盤面（Match2DPlaybackElement）と俯瞰図の部品（BaseballFieldElement）が読む。
        チョーク白（--field-chalk）と場外（--field-outside）は昼夜で変えないため -day 系を持たない。
        ★将来ナイター演出（決勝の延長等）を入れる場合はここに --field-*-night セットを併記し、
         盤面要素の SetDaylight(false) で読むプロパティ名を差し替えるだけで済む構造にしてある。 */

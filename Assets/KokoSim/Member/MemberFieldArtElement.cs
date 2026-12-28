@@ -6,7 +6,7 @@ namespace KokoSim.Unity.Member
     /// <summary>
     /// メンバー設定の球場の絵（背番号1〜9のカードの下地）。556×700 の設計座標で描き、要素の大きさに合わせて
     /// 等倍率で縮める（横は中央・縦は下端そろえ）。カードの置き場所も同じ変換（<see cref="ToLocal"/>）で決める。
-    /// 試合の2D俯瞰などが使う <see cref="BaseballFieldElement"/>（メートル座標）とは別物＝この画面の絵だけを持つ。
+    /// メートル座標で描く <see cref="BaseballFieldElement"/>（試合の2D俯瞰は <c>Match2DPlaybackElement</c>）とは別物＝この画面の絵だけを持つ。
     /// 色は scorebook.uss のトークン（--sbk-field-*）から読む。
     /// </summary>
     public sealed class MemberFieldArtElement : VisualElement

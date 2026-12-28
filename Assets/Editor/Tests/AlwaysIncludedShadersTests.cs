@@ -12,7 +12,8 @@ namespace KokoSim.EditorTests
     /// 実行時のコードが名前で探すシェーダ（<c>Shader.Find("…")</c>）は、どのマテリアルからも参照されないので
     /// 製品ビルドで剥がされる。Always Included Shaders に入れておく（issue #1311。2026-11-21 の Web お試しビルドで
     /// <c>KokoSim/DuelStageProxyLambert</c> が剥がされ ArgumentNullException になった）。Editor では必ず見つかるので
-    /// 絵では気づけない＝ここでソースを走査して止める。Editor 専用（Editor/ 配下・*Shooter・*Probe）は対象外。
+    /// 絵では気づけない＝ここでソースを走査して止める。URP の標準シェーダ（Universal Render Pipeline/…）も除外しない
+    /// （Always Included に無ければ剥がされうる。実行時コードは自前のシェーダだけを名前で探す）。Editor 専用（Editor/ 配下・*Shooter・*Probe）は対象外。
     /// </summary>
     public class AlwaysIncludedShadersTests
     {
@@ -27,7 +28,6 @@ namespace KokoSim.EditorTests
             {
                 var shader = Shader.Find(name);
                 if (shader == null) { missing.Add($"{name}（{file}）: シェーダが無い"); continue; }
-                if (IsBuiltinRenderPipelineShader(name)) continue;   // URP 既定のものはパイプラインが持ち込む
                 if (!included.Contains(shader)) missing.Add($"{name}（{file}）");
             }
             Assert.IsEmpty(missing,
@@ -54,8 +54,5 @@ namespace KokoSim.EditorTests
                     yield return (m.Groups[1].Value, p);
             }
         }
-
-        private static bool IsBuiltinRenderPipelineShader(string name)
-            => name.StartsWith("Universal Render Pipeline/") || name.StartsWith("Hidden/");
     }
 }

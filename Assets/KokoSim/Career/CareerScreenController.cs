@@ -143,8 +143,9 @@ namespace KokoSim.Unity.CareerMeta
 
         /// <summary>
         /// 年表の節点は<b>既にある記録からしか作らない</b>（就任・甲子園出場・ドラフト指名・現在）。
-        /// 年ごとの県大会成績は「その年の成績」を残す記録がまだ無いため出さない（新しい集計を作らない・
-        /// issue #586 の方針）。「就任」節点は<b>今の学校</b>の1つだけ（転任前の学校の就任節点は出さない・
+        /// 年度×大会ごとの結果は歴代大会結果の台帳（<c>GameSession.Current.History</c>・issue #600）にあるが、
+        /// 年表には直近の甲子園出場だけを出し、県大会の成績は並べない（出す年を増やすかは見せ方の判断。
+        /// 台帳の年度は YearIndex で、<c>SchoolRecord.LastSummerYear</c> の暦年とは尺度が違うので混ぜない・#1218）。「就任」節点は<b>今の学校</b>の1つだけ（転任前の学校の就任節点は出さない・
         /// 前任校の在籍期間と戦績は歴任校の表（<see cref="RenderPostings"/>）が持つ・issue #980）。
         /// </summary>
         private void RenderTimeline(SchoolRecord r)
@@ -159,8 +160,8 @@ namespace KokoSim.Unity.CareerMeta
                 }),
             };
 
-            // 甲子園出場は「直近の出場年とそのときの何年ぶり何回目」しか記録が無い（SchoolRecord）。
-            // 出場した全年を並べるには年ごとの記録が要るので、ここは持っているぶんだけ出す。
+            // ここで出す甲子園出場は、SchoolRecord が持つ「直近の出場年とそのときの何年ぶり何回目」だけ。
+            // 出場した全年を並べるなら台帳（GameSession.Current.History）から引く（見せ方の判断なので別 issue）。
             if (r.LastSummerYear is int summer)
                 nodes.Add((summer, 1, new UiComponents.TimelineNodeData
                 {

@@ -273,7 +273,7 @@ namespace KokoSim.Unity.Debugging
         public static string DumpTrace(int lastN)
         {
             var ring = _ring ?? DebugTraceHub.Ring;
-            if (ring == null) return Err("no-trace（DebugTraceHub.Enabled を立ててから StartMatch）");
+            if (ring == null) return Err("no-trace（先に StartMatch を呼ぶ）");
             var sb = new StringBuilder();
             foreach (var t in ring.RecentPitches(lastN <= 0 ? 8 : lastN))
             {
