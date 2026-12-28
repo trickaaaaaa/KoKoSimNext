@@ -126,7 +126,7 @@ public sealed partial class TeamState
         Player Of(Player current)
         {
             var h = a.Healthy.Position == current.Position ? a.Healthy : a.Healthy.AtPosition(current.Position);
-            return Rekey(current, MatchFitness.Cramp(MatchFitness.Weaken(h, a.InjuryFactor), a.CrampFactor));
+            return Rekey(current, MatchFitness.Cramp(MatchFitness.Weaken(h, a.InjuryFactor, _abilityDelta), a.CrampFactor, _abilityDelta));
         }
         var mound = CurrentPitcher;
         Player? made = null;
