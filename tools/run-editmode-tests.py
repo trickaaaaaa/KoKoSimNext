@@ -5,8 +5,11 @@ CI には Unity のライセンスが無く、画面側のテスト（Assets/Edi
 手元では関係するクラスだけ、夜間エージェントは最後に main の全部を1回回す（tools/overnight-agent.sh）。
 
 使い方:
-  python3 tools/run-editmode-tests.py SenbatsuOpeningTests LoadFailureTests   # クラスを選んで回す
-  python3 tools/run-editmode-tests.py --all                                   # 全部（所要は --out の結果に出る）
+  python3 tools/run-editmode-tests.py SenbatsuOpeningTests LoadFailureTests   # クラスを選んで回す（重いテストも含めて全部走る）
+  python3 tools/run-editmode-tests.py --light                                 # 重い組（[Category("Heavy")]）を外した全部（日常）
+  python3 tools/run-editmode-tests.py --heavy                                 # 重い組だけ
+  python3 tools/run-editmode-tests.py --light WebDemoBuildTests               # 選んだクラスのうち、重いテストを外す（--heavy なら重いものだけ）
+  python3 tools/run-editmode-tests.py --all                                   # Heavy も含む全部（所要は --out の結果に出る）
   python3 tools/run-editmode-tests.py --all --timeout 7200 --out out/editmode
 
 回すのは verify に今チェックアウトされているコード。先に `bash tools/verify-checkout.sh <ブランチ>` →
@@ -41,8 +44,10 @@ def unwrap(r):
     return r.get("result") if isinstance(r, dict) and isinstance(r.get("result"), dict) and "success" in r["result"] else r
 
 
-def start(m, iid, classes):
+def start(m, iid, classes, category=None):
     args = {"mode": "EditMode", "unity_instance": iid}
+    if category:
+        args["category_names"] = [category]
     if classes:
         args["group_names"] = [c if "." in c else PREFIX + c for c in classes]
     r = unwrap(m.tool("run_tests", args, timeout=120))
@@ -131,11 +136,14 @@ def main(argv=None, mcp=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("classes", nargs="*", help="テストのクラス名（KokoSim.EditorTests. は省ける）")
     ap.add_argument("--all", action="store_true")
+    ap.add_argument("--light", action="store_true", help="[Category(\"Heavy\")] の重いテストを外す（クラス名と一緒に渡せる）")
+    ap.add_argument("--heavy", action="store_true",
+                    help="[Category(\"Heavy\")] の重いテストだけ回す（クラス名と一緒に渡せる。大会を最後まで解く・アセットの取り込み直し。数分かかる）")
     ap.add_argument("--timeout", type=int, default=3600)
     ap.add_argument("--out", default="out/editmode")
     a = ap.parse_args(argv)
-    if bool(a.classes) == a.all:
-        print("クラス名を1つ以上か、--all のどちらかを渡す", file=sys.stderr)
+    if a.all + a.heavy + a.light > 1 or (a.all and a.classes) or not (a.classes or a.all or a.heavy or a.light):
+        print("クラス名か、--all・--light・--heavy のどれか1つを渡す（--light と --heavy はクラス名と一緒に渡せる）", file=sys.stderr)
         return 2
 
     m = mcp or verify.Mcp()
@@ -145,7 +153,9 @@ def main(argv=None, mcp=None):
         if not iid or state != "待機中":
             print("検証用 Editor を使えない: %s" % state, file=sys.stderr)
             return 2
-        job = start(m, iid, a.classes)
+        # クラス名だけのときは Heavy を外さない。黙って外すと、重いテストの失敗を名前で確かめ直したときに、
+        # 1本も走らせずに「失敗0」と見える（夜間が立てる失敗の issue は、クラス名で回すことを完了条件にしている）
+        job = start(m, iid, a.classes, "Heavy" if a.heavy else "!Heavy" if a.light else None)
     except Exception as e:  # noqa: BLE001
         print("検証用 Editor を使えない: %s" % str(e)[:300], file=sys.stderr)
         return 2

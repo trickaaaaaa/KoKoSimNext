@@ -15,6 +15,7 @@ namespace KokoSim.EditorTests
     /// 手順は <see cref="DebugStartFlow"/> の IEnumerator をここで手で回す（本番は <c>LoadingJob</c> が毎コマ進める）。
     /// 県大会・地区大会を実際に最後まで解くので1本あたり数分かかる。
     /// </summary>
+    [Category("Heavy")]
     public class DebugStartTests
     {
         private const int FukuokaId = 39;     // 九州（地区大会を開く地区）

@@ -105,7 +105,7 @@ namespace KokoSim.EditorTests
             state.SetPreset(idx, TrainingPreset.Custom);
             state.SetMinutes(idx, TrainingMenu.BreakingBall, 150);
             var even = state.BuildView().SelectedGrowth.First(g => g.Kind == AbilityKind.PitchRank);
-            Assume.That(even.Grows, "均等でもキレが伸びない週（練習不可の週など）");
+            Assert.That(even.Grows, "均等でもキレが伸びない週（練習不可の週など）");
 
             state.SetBreakingBallFocus(idx, state.BuildView().FocusOptions[1].Type);
             var focused = state.BuildView().SelectedGrowth.First(g => g.Kind == AbilityKind.PitchRank);

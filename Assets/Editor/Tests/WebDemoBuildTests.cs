@@ -19,13 +19,14 @@ namespace KokoSim.EditorTests
         public void StadiumsToPark_KeepsStandardAndKoshienOnly()
         {
             var parked = WebDemoBuild.StadiumsToPark().Select(Path.GetFileNameWithoutExtension).ToList();
+            // 焼いた球場が1つも無い環境（素材を取っていない clone）は測れない。1つでもあれば残す球場がそろっていること。
+            Assume.That(parked.Count, Is.GreaterThan(0), "外す球場が手元に無い（焼いていない環境）");
             foreach (var m in WebDemoBuild.KeptStadiumModels)
             {
                 var name = DuelStadiumMesh.ResourceNameFor(m);
                 Assert.IsNotNull(Resources.Load<DuelStadiumMesh>(name), $"残す球場 {name} が焼かれていない");
                 CollectionAssert.DoesNotContain(parked, name, $"残す球場 {name} を外している");
             }
-            Assume.That(parked.Count, Is.GreaterThan(0), "外す球場が手元に無い（焼いていない環境）");
             Assert.That(parked.All(n => n.StartsWith(DuelStadiumMesh.ResourceName + "_")), "球場以外を外そうとしている");
         }
 
@@ -55,7 +56,7 @@ namespace KokoSim.EditorTests
         }
 
         /// <summary>退避した球場が、後始末で元の場所へ戻る（途中で落ちても次のビルドで戻る仕組みの要）。</summary>
-        [Test]
+        [Test, Category("Heavy")]   // 球場アセットを動かして取り込み直す（数十秒）
         public void RestoreLeftovers_MovesParkedStadiumsBack()
         {
             var target = WebDemoBuild.StadiumsToPark().FirstOrDefault();
@@ -80,7 +81,7 @@ namespace KokoSim.EditorTests
         }
 
         /// <summary>戻せなかった球場があるときは、退避フォルダを消さずに残す（消すと退避先にしか無い球場が失われる・#3067）。</summary>
-        [Test]
+        [Test, Category("Heavy")]   // 球場アセットを動かして取り込み直す（数十秒）
         public void RestoreParkedStadiums_KeepsParkDirWhenAMoveFails()
         {
             var target = WebDemoBuild.StadiumsToPark().FirstOrDefault();

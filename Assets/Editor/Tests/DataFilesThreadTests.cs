@@ -11,6 +11,20 @@ namespace KokoSim.EditorTests
     /// </summary>
     public class DataFilesThreadTests
     {
+        /// <summary>
+        /// 起動時の先読み（Preload）が実際に起動時に走る印を持つこと。下の2本は手で Preload を呼ぶので、印を外しても緑になる
+        /// （2026-11-22 の実害は、この先読みが無かったこと）。
+        /// </summary>
+        [Test]
+        public void Preload_RunsAtStartup_BeforeSceneLoad()
+        {
+            var m = typeof(DataFiles).GetMethod("Preload", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.IsNotNull(m, "DataFiles.Preload が見つからない");
+            var attr = (UnityEngine.RuntimeInitializeOnLoadMethodAttribute)System.Attribute.GetCustomAttribute(m, typeof(UnityEngine.RuntimeInitializeOnLoadMethodAttribute));
+            Assert.IsNotNull(attr, "Preload に RuntimeInitializeOnLoadMethod が付いていない＝起動時に先読みされず、裏スレッドの初回読みが空になる");
+            Assert.AreEqual(UnityEngine.RuntimeInitializeLoadType.BeforeSceneLoad, attr.loadType, "シーンを読む前に先読みする");
+        }
+
         [Test]
         public void TryReadText_FromThreadPool_ReturnsSameAsMainThread()
         {

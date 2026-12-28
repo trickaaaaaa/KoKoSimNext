@@ -26,13 +26,13 @@ namespace KokoSim.EditorTests
                 AwayBatting = new[]
                 {
                     new BattingLine(1, FieldPosition.CenterField, "野手", 4, 4, 2, 0, 0, 1, 0, 1, 0, SourceId: Batter),
-                    new BattingLine(2, FieldPosition.Pitcher, "二刀流", 4, 4, 1, 0, 0, 0, 0, 1, 0, SourceId: TwoWay),
+                    new BattingLine(2, FieldPosition.Pitcher, "二刀流", 4, 4, 1, 0, 0, 1, 2, 1, 0, SourceId: TwoWay),
                     // 打席1・打数0・打点1（犠飛だけ）の代打（issue #3013）
                     new BattingLine(3, FieldPosition.LeftField, "代打", 1, 0, 0, 0, 0, 0, 1, 0, 0, SourceId: SacOnly, SacrificeFlies: 1),
                 },
                 AwayPitching = new[]
                 {
-                    new PitchingLine("二刀流", 27, 30, 5, 1, 8, 2, 100, SourceId: TwoWay),
+                    new PitchingLine("二刀流", 27, 30, 5, 3, 8, 2, 100, SourceId: TwoWay, EarnedRuns: 3),
                 },
             };
             var book = new StatBook();
@@ -51,11 +51,12 @@ namespace KokoSim.EditorTests
         public void FillStats_PitcherWhoBatted_ShowsBothBattingAndPitching()
         {
             var row = Fill(StatsOf(TwoWay));
-            Assert.AreNotEqual("—", row.Avg);
-            Assert.AreNotEqual("—", row.HomeRuns);
-            Assert.AreNotEqual("—", row.Rbi);
-            Assert.AreNotEqual("—", row.Era);
-            Assert.AreNotEqual("—", row.Innings);
+            // 列が入れ替わっても気づくよう、値そのもので突き合わせる（本塁打1・打点2・自責3を27アウトで防御率3.00）。
+            Assert.AreEqual(".250", row.Avg);
+            Assert.AreEqual("1", row.HomeRuns);
+            Assert.AreEqual("2", row.Rbi);
+            Assert.AreEqual("3.00", row.Era);
+            Assert.AreEqual("9", row.Innings);
             Assert.AreEqual("8", row.StrikeOuts);
         }
 

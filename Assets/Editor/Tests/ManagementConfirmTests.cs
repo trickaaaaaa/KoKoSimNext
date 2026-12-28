@@ -29,7 +29,7 @@ namespace KokoSim.EditorTests
             var state = new ManagementState();
             ManagerService.Manager.Funds = 0;
             var rows = ContractRows(state);
-            Assume.That(rows.Length, Is.GreaterThan(0), "結べる年契約が無い（前提が崩れた）");
+            Assert.That(rows.Length, Is.GreaterThan(0), "結べる年契約が無い（前提が崩れた）");
             // 部費0では、年額が年間の収入の見込み（合宿費を引いたあと）を超える契約は押せない（issue #2482）。
             Assert.IsTrue(rows.Any(r => !r.Affordable), "部費0でも全部の契約が押せてしまう");
             foreach (var r in rows)

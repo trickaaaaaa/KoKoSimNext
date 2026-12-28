@@ -597,7 +597,7 @@ namespace KokoSim.EditorTests
         /// 0.09 秒を過ぎれば軌道に重なる＝打球の時刻・物理はずらさない。
         /// </summary>
         [TestCase(40f, 8f, 150f)]    // 真後ろへの鋭いライナー
-        [TestCase(38f, 5f, -70f)]    // 三塁側への鋭いライナー
+        [TestCase(38f, 5f, -30f)]    // 三塁側への鋭いライナー（画面に残る向き。-70°は球が画面外へ消えて検査が空振りした）
         public void BattedBall_EasesAwayFromContact_ThenRejoinsTheTrajectory(float exitMps, float launchDeg, float bearingDeg)
         {
             var rig = Rig;
@@ -616,18 +616,16 @@ namespace KokoSim.EditorTests
             float t = rig.BattedElapsedSeconds;
             Assert.That(t, Is.LessThan(0.09f), "前提: まだ接触直後");
             var shown = rig.BallLocalForCapture;
-            if (shown.HasValue)
-            {
-                var truth = rig.BattedPointForCapture(t).Value;
-                Assert.That(Vector3.Distance(shown.Value, contact), Is.LessThan(Vector3.Distance(truth, contact) * 0.6f),
-                    "接触直後の最初のコマは、軌道より接触点の近くに描く");
-            }
+            Assert.That(shown.HasValue, "前提: 接触直後のコマに球が描かれている（画面外で消えると検査が空振りする）");
+            var truth = rig.BattedPointForCapture(t).Value;
+            Assert.That(Vector3.Distance(shown.Value, contact), Is.LessThan(Vector3.Distance(truth, contact) * 0.6f),
+                "接触直後の最初のコマは、軌道より接触点の近くに描く");
             for (int i = 0; i < 6; i++) rig.Tick(1f / 60f);
             Assert.That(rig.BattedElapsedSeconds, Is.GreaterThan(0.09f));
             var later = rig.BallLocalForCapture;
-            if (later.HasValue)
-                Assert.That(Vector3.Distance(later.Value, rig.BattedPointForCapture(rig.BattedElapsedSeconds).Value), Is.LessThan(1e-3f),
-                    "0.09秒を過ぎたら軌道に重なる");
+            Assert.That(later.HasValue, "前提: 0.09秒後も球が描かれている（画面外で消えると検査が空振りする）");
+            Assert.That(Vector3.Distance(later.Value, rig.BattedPointForCapture(rig.BattedElapsedSeconds).Value), Is.LessThan(1e-3f),
+                "0.09秒を過ぎたら軌道に重なる");
         }
 
         /// <summary>
@@ -2316,6 +2314,9 @@ namespace KokoSim.EditorTests
             return sb.ToString();
         }
 
+        private const int MaxUncaughtSweepCases = 0;     // 2026-12-28 の実測（117本中すべて捕球を組めた）
+        private const int MaxUnmeasuredGloveCases = 0;   // 同・グラブ誤差が未計測の当たりも0
+
         /// <summary>
         /// 外野手が左右・前後へ走って捕るとき、描かれた球が捕球の直前に engine の線（放物線・転がり）を外れて
         /// グラブへ吸い込まれないこと（issue #1768）。捕球前0.3秒の球の横ずれが小さく、ゴロは捕球直前の速さが
@@ -2337,11 +2338,13 @@ namespace KokoSim.EditorTests
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "issue1768-sweep.tsv"), SweepTable(rs));
 
             var bad = new System.Text.StringBuilder();
-            int caught = 0;
+            int caught = 0, unmeasuredGlove = 0;
+            var skipped = new System.Text.StringBuilder();
             foreach (var r in rs)
             {
-                if (!r.Caught) continue;
+                if (!r.Caught) { skipped.Append(r.C.Label).Append(' '); continue; }
                 caught++;
+                if (r.GloveErrM < 0f) unmeasuredGlove++;   // 未計測(-1)は下の「> 0.10」を黙って通ってしまう
                 if (r.BallLateralMaxM > 0.03f) bad.AppendLine($"{r.C.Label}: 球が線から横へ {r.BallLateralMaxM:F3}m");
                 if (r.C.Roll && r.SpeedRatio < 0.75f) bad.AppendLine($"{r.C.Label}: 捕球直前の球の速さが engine の {r.SpeedRatio:P0}");
                 // 捕球前0.3秒に球が下から持ち上がらない（ゴロ・低いライナーは、グラブが球の高さへ下りて迎える・issue #1858）
@@ -2349,6 +2352,10 @@ namespace KokoSim.EditorTests
                 // 捕った瞬間に球がグラブへ飛び移らない＝捕球直前のコマのグラブが捕球点に届いている
                 if (r.GloveErrM > 0.10f) bad.AppendLine($"{r.C.Label}: 捕球直前のグラブが捕球点から {r.GloveErrM:F3}m（球が捕った瞬間に飛び移る）");
             }
+            TestContext.WriteLine($"捕球を組めなかった当たり {rs.Count - caught}/{rs.Count}: {skipped}／グラブ誤差が未計測 {unmeasuredGlove}");
+            // 許す件数は今の実測で固定する（増えたら、検査が黙って飛ばしている当たりが増えたということ）。
+            Assert.That(rs.Count - caught, Is.LessThanOrEqualTo(MaxUncaughtSweepCases), $"捕球を組めなかった当たりが増えた: {skipped}");
+            Assert.That(unmeasuredGlove, Is.LessThanOrEqualTo(MaxUnmeasuredGloveCases), "グラブの誤差を測れなかった当たりが増えた");
             Assert.That(caught, Is.GreaterThan(rs.Count / 2), "前提: 捕球の予定が組めた本数");
             Assert.That(bad.Length, Is.EqualTo(0), "捕球の直前に球が線を外れる／減速して吸い込まれる:\n" + bad);
         }
@@ -2369,8 +2376,9 @@ namespace KokoSim.EditorTests
                 Starts = new Dictionary<KokoSim.Engine.Match.Field.FieldPosition, KokoSim.Engine.Match.Timeline.Playback.PlaybackVec>
                 { { cf, new KokoSim.Engine.Match.Timeline.Playback.PlaybackVec(0, endZ) } },
             };
-            _rig.BuildFieldCatchPlanForTest(play);
-            return _rig.FieldCatchDiagForCapture();
+            var rig = Rig;
+            rig.BuildFieldCatchPlanForTest(play);
+            return rig.FieldCatchDiagForCapture();
         }
 
         /// <summary>
