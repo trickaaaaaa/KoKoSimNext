@@ -6637,6 +6637,7 @@ namespace KokoSim.Unity.Match
             _fieldPlan = null;
             EndRunningThrowOverlay();
             _rt = RunningThrowPath.Plan.None;
+            _rtCatchHipsY = -1f;
             _bobble = HandleBobble.NoneValue;
             _sideStep = (FieldPosition.Pitcher, -1f, -1f);
             _holdFollow = (FieldPosition.Pitcher, 0f, -1f, -1f);
@@ -6785,6 +6786,7 @@ namespace KokoSim.Unity.Match
             {
                 _fieldPoseGen = _poseGen;
                 FixFielderCatchPose(t);
+                LowerRunningThrowPose(t);      // 捕った低い姿勢のまま投げる（issue #3288）
                 TwistRunningThrowOverlay(t);   // 胸を閉じて一塁へ開く（issue #3288）
                 MeasureThrowFacing(t);   // 描かれている体の向きの実測（issue #505 ②）
             }

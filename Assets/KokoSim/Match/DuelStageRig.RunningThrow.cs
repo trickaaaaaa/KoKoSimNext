@@ -13,6 +13,8 @@ namespace KokoSim.Unity.Match
     /// <item>捕球は走りから入る収録（右90°へ走りながら捕る）。捕った後は短く切って走りへ返す</item>
     /// <item>走る脚の上に、投げる上半身を重ねる（<see cref="AvatarMask"/>）。胸は閉じた向きから一塁へ開く</item>
     /// <item>球はグラブから投げる手へ短く移す</item>
+    /// <item>捕った低い姿勢のまま投げる: 腰は捕った高さを保ち（足は脚のIKで地面に残す）、上体の前傾は投げるまでに少しずつ戻す。
+    /// 起き上がるのは投げた後（オーナー指摘 2026-12-28「腰を落として捕ったあと、そのまま低い姿勢で送球する」）</item>
     /// <item>投げて流れ終えたら、構えでなく立った待機へゆっくり戻る（試作は構えへ急にしゃがんだ）</item>
     /// </list>
     /// 捕る・投げる・一塁に着く時刻は engine の値のまま。
@@ -42,12 +44,21 @@ namespace KokoSim.Unity.Match
         private const float RunningThrowClosedChestDeg = 70f;
         /// <summary>胸のひねりの上限[度]（腰に対して）。</summary>
         private const float RunningThrowMaxTwistDeg = 55f;
-        /// <summary>拾った低い姿勢から起き切らずに投げる前かがみ[度]。</summary>
-        private const float RunningThrowLeanDeg = 14f;
+        /// <summary>投げる瞬間の上体の前傾[度]（鉛直から。捕った瞬間の前傾からここまで、投げるまでに少しずつ戻す）。</summary>
+        private const float RunningThrowReleaseLeanDeg = 42f;
+        /// <summary>投げる瞬間の腰の高さ（脚の長さに対する割合）。立って走る腰は約1.0〜1.1。</summary>
+        private const float RunningThrowReleaseHipsRatio = 0.84f;
+        /// <summary>投げた後、低い姿勢から起き上がり切るまでの秒。</summary>
+        private const float RunningThrowRiseSeconds = 0.95f;
+        /// <summary>起き上がり切った腰の高さ（脚の長さに対する割合）。立った待機より少し高く取り、上限が絵に効かなくなる所まで上げる。</summary>
+        private const float RunningThrowStandHipsRatio = 1.12f;
         /// <summary>捕る何秒前に捕球の収録へ入るか（ふつうの動いたまま捕るゴロは0.30秒）。早めに入って、収録の沈みを走りから続ける。</summary>
         private const float RunningCatchLeadSeconds = 0.55f;
         /// <summary>腕の振りかぶりを速回しする上限（窓が収録より短いとき）。</summary>
         private const float RunningThrowMaxRate = 1.6f;
+
+        /// <summary>捕った瞬間に描かれていた腰の高さ[m]と上体の前傾[度]（低い姿勢の起点）。まだ捕っていなければ負。</summary>
+        private float _rtCatchHipsY = -1f, _rtCatchLean;
 
         private float RunningThrowK => Mathf.Clamp01(_rt.Hold / RunningThrowRefHold);
         /// <summary>捕球の収録を流す秒（捕った後）。これを過ぎたら走りへ返す。</summary>
@@ -179,13 +190,76 @@ namespace KokoSim.Unity.Match
             var up = _root.transform.up;
             RotateBone(a, HumanBodyBones.Spine, up, d * 0.4f);
             RotateBone(a, HumanBodyBones.Chest, up, d * 0.6f);
-            // 拾った低い姿勢から起き切らずに投げる
-            var side = _root.transform.TransformDirection(Quaternion.Euler(0f, hips, 0f) * Vector3.right);
-            RotateBone(a, HumanBodyBones.Spine, side, RunningThrowLeanDeg * w);
             if (DrawnBodyYaw(a, out _, out float chest2))
                 RotateBone(a, HumanBodyBones.Neck, up, Mathf.Clamp(Mathf.DeltaAngle(chest2, e.Yaw), -60f, 60f) * 0.8f * w);
             _rtDiag = string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "{0:F2} hips={1:F0} chest={2:F0} want={3:F0} d={4:F0} w={5:F2}", t, hips, chest, want, d, w);
+        }
+
+        /// <summary>
+        /// 捕った低い姿勢を投げ終わりまで保つ。投げる上半身も走りの脚も収録は立った姿勢なので、そのまま重ねると
+        /// 捕った次の1コマで直立していた。<b>腰の高さに上限を掛け</b>（下げた分は膝を曲げて足を元の位置へ残す）、
+        /// <b>上体の前傾を決めた値へ合わせる</b>。どちらも捕った瞬間の値から始めて滑らかに動かす＝収録の切り替わりで跳ばない。
+        /// ポーズを評価した直後だけ呼ぶ（<see cref="TwistRunningThrowOverlay"/> の前＝胸を開くのは前傾の後）。
+        /// </summary>
+        private void LowerRunningThrowPose(float t)
+        {
+            if (!_rt.Active || _root == null) return;
+            if (t < _rt.TCatch) { _rtCatchHipsY = -1f; return; }
+            float rise = Mathf.InverseLerp(_rt.TRelease, _rt.TRelease + RunningThrowRiseSeconds, t);
+            if (rise >= 1f) return;
+            var a = FielderActor(_rt.Who);
+            if (a?.Animator == null || !a.PoseAdvanced) return;
+            Transform B(HumanBodyBones b) => a.Animator.GetBoneTransform(b);
+            var hips = B(HumanBodyBones.Hips);
+            Transform lu = B(HumanBodyBones.LeftUpperLeg), ll = B(HumanBodyBones.LeftLowerLeg), lf = B(HumanBodyBones.LeftFoot);
+            Transform ru = B(HumanBodyBones.RightUpperLeg), rl = B(HumanBodyBones.RightLowerLeg), rf = B(HumanBodyBones.RightFoot);
+            if (hips == null || lu == null || ll == null || lf == null || ru == null || rl == null || rf == null) return;
+            if (!TrunkLean(a, out float lean, out var side)) return;
+
+            float leg = Vector3.Distance(lu.position, ll.position) + Vector3.Distance(ll.position, lf.position);
+            float y = _root.transform.InverseTransformPoint(hips.position).y - a.GroundY;
+            if (_rtCatchHipsY < 0f) { _rtCatchHipsY = Mathf.Min(y, leg * RunningThrowReleaseHipsRatio); _rtCatchLean = lean; }
+
+            // 腰: 捕った高さ → 投げる瞬間の低さ → 投げた後に起き上がる。今の姿勢がそれより高い分だけ下げる
+            float hold = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_rt.TCatch, _rt.TRelease, t));
+            float riseEase = Mathf.SmoothStep(0f, 1f, rise);
+            float cap = Mathf.Lerp(Mathf.Lerp(_rtCatchHipsY, leg * RunningThrowReleaseHipsRatio, hold),
+                leg * RunningThrowStandHipsRatio, riseEase);
+            float drop = y - cap;
+            if (drop > 0f)
+            {
+                Vector3 lp = lf.position, rp = rf.position;
+                Quaternion lr = lf.rotation, rr = rf.rotation;
+                var fwd = hips.rotation * Vector3.forward;
+                hips.position += _root.transform.up * -drop;
+                DuelIk.TwoBoneIk(lu, ll, lf, lp, 0f, null, fwd);
+                DuelIk.TwoBoneIk(ru, rl, rf, rp, 0f, null, fwd);
+                lf.rotation = lr;
+                rf.rotation = rr;
+            }
+
+            // 上体: 捕った前傾 → 投げる瞬間の前傾 → 投げた後は収録の姿勢へ戻す
+            float want = Mathf.Lerp(Mathf.Lerp(_rtCatchLean, RunningThrowReleaseLeanDeg, hold), lean, riseEase);
+            float d = want - lean;
+            RotateBone(a, HumanBodyBones.Spine, side, d * 0.5f);
+            RotateBone(a, HumanBodyBones.Chest, side, d * 0.5f);
+            RotateBone(a, HumanBodyBones.Neck, side, -Mathf.Max(0f, d) * 0.7f);   // 前傾しても顔は投げる先を見る
+        }
+
+        /// <summary>描かれている上体の前傾[度]（腰→首の向きが鉛直から腰の前へ倒れた角）と、それを増やす回転軸（ワールド）。</summary>
+        private bool TrunkLean(Actor a, out float deg, out Vector3 side)
+        {
+            deg = 0f;
+            side = Vector3.right;
+            var hips = a.Animator.GetBoneTransform(HumanBodyBones.Hips);
+            var neck = a.Animator.GetBoneTransform(HumanBodyBones.Neck);
+            if (hips == null || neck == null || !DrawnBodyYaw(a, out float yaw, out _)) return false;
+            var rot = Quaternion.Euler(0f, yaw, 0f);
+            side = _root.transform.TransformDirection(rot * Vector3.right);
+            var v = _root.transform.InverseTransformVector(neck.position - hips.position);
+            deg = Mathf.Atan2(Vector3.Dot(v, rot * Vector3.forward), v.y) * Mathf.Rad2Deg;
+            return true;
         }
 
         private static void RotateBone(Actor a, HumanBodyBones b, Vector3 axis, float deg)
@@ -213,6 +287,14 @@ namespace KokoSim.Unity.Match
                 _rt.Who, _rt.TCatch, _rt.TRelease, _rt.TEnd, _rt.MovedM, _rtActor != null ? "on" : "off", _rtDiag,
                 RunningThrowPoseForTest(out float spread, out float hipsY, out float legLen)
                     ? $"spread={spread:F2}leg hipsY={hipsY:F3} leg={legLen:F3}" : "-");
+
+        /// <summary>【テスト用】走りながら投げる野手の、いま描かれている上体の前傾[度]。</summary>
+        public bool RunningThrowLeanForTest(out float deg)
+        {
+            deg = 0f;
+            var a = _rt.Active && _root != null ? FielderActor(_rt.Who) : null;
+            return a?.Animator != null && TrunkLean(a, out deg, out _);
+        }
 
         /// <summary>【テスト用】このプレーの走りながら投げる予定（捕る・投げる時刻）。</summary>
         public bool RunningThrowPlanForTest(out FieldPosition who, out float tCatch, out float tRelease)
