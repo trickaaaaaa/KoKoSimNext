@@ -4940,7 +4940,7 @@ screens:
     size: {w: 1280, h: 720}
     steps:
       - new_game: {seed: 1}
-      - advance_weeks: 11
+      - advance_weeks: 13
       - advance_to_match_day: ""
       - play_tournament: ""
       - call: EventService.Clear()
