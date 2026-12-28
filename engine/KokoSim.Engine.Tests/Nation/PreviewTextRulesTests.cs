@@ -172,13 +172,14 @@ public sealed class PreviewTextRulesTests
     }
 
     /// <summary>
-    /// 並ぶ4校の材料の一文は、話の種類（学年・投手・打撃と足・守り）が分かれる（以前は「エースが一人で投げ抜いた」が3校並んだ）。
+    /// 並ぶ4校の材料の一文は、話の種類（学年・投手・打撃と足・守り）が分かれ、同じ数字の話は2校に出ない（以前は「エースが
+    /// 一人で投げ抜いた」が3校、「チーム打率」が2校並んだ）。1校の詳細も一覧と同じ文になる。
     /// 成績は実際に試合をさせて作る（学校ごとに当てはまる材料が違う）。
     /// </summary>
     [Fact]
     public void TheFourSchools_TalkAboutDifferentThings()
     {
-        var (same3, tournaments) = (0, 0);
+        var (same3, tournaments, written) = (0, 0, 0);
         for (var salt = 0; salt < 4; salt++)
         {
             var field = Field(49, pref: -1, salt);
@@ -194,14 +195,21 @@ public sealed class PreviewTextRulesTests
             var books = new Dictionary<int, StatBook>();
             for (var year = 1; year <= 6; year++, tournaments++)
             {
-                var p = TournamentPreviewBuilder.Build("甲子園", field, 1, "", year, (s, _) => teams[s.Id],
-                    id => books.TryGetValue(id, out var b) ? b : books[id] = Played(field.First(s => s.Id == id)), PreviewStage.SummerKoshien, Marked);
-                var notes = p.Contenders.Select(c => Parts(c.Blurb).FirstOrDefault(x => x.StartsWith("school.note."))).Where(x => x is not null)
-                    .Select(x => PreviewWriter.NoteKind(x!.Substring(0, x.IndexOf('#')))).ToList();
-                Assert.True(notes.Count >= 3, "前提: 材料がある");
-                if (notes.GroupBy(x => x).Max(g => g.Count()) >= 3) same3++;
+                StatBook Book(int id) => books.TryGetValue(id, out var b) ? b : books[id] = Played(field.First(s => s.Id == id));
+                var p = TournamentPreviewBuilder.Build("甲子園", field, 1, "", year, (s, _) => teams[s.Id], Book, PreviewStage.SummerKoshien, Marked);
+                var keys = p.Contenders.Select(c => Parts(c.Blurb).FirstOrDefault(x => x.StartsWith("school.note."))).Where(x => x is not null)
+                    .Select(x => x!.Substring(0, x.IndexOf('#'))).ToList();
+                var topics = keys.Select(PreviewWriter.NoteTopic).ToList();
+                Assert.True(topics.Count == topics.Distinct().Count(), $"{year}年目: 同じ話が2校に出た: {string.Join("、", topics)}");
+                written += keys.Count;
+                if (keys.Count > 0 && keys.Select(PreviewWriter.NoteKind).GroupBy(x => x).Max(g => g.Count()) >= 3) same3++;
+
+                foreach (var c in p.Contenders)
+                    Assert.StartsWith(c.Blurb, TournamentPreviewBuilder.BuildRosterFor(field.First(s => s.Id == c.SchoolId), field, 1, year,
+                        (s, _) => teams[s.Id], PreviewStage.SummerKoshien, Marked, statsForSchool: Book).TeamBlurb);
             }
         }
+        Assert.True(written >= tournaments * 3, $"材料の一文が {tournaments} 大会で {written} 校にしか出ていない");
         Assert.True(same3 * 5 <= tournaments, $"{tournaments} 大会のうち {same3} 大会で、4校中3校以上が同じ種類の話");
     }
 

@@ -187,9 +187,12 @@ internal static class PreviewWriter
     /// 3軸の形と食い違う材料（「課題は打線」の学校の本塁打数など）と、注目選手・校風の締めと重なる材料は使わない。
     /// 当てはまる材料が無ければ空文字。
     /// </summary>
+    /// <param name="used">先に組んだ学校が使った話（並ぶ4校を順に組むとき、同じ入れ物を渡す）。ここに無い話を先に選び、
+    /// 選んだ話を書き足す＝2校が続けて「チーム打率」にならない（#3427）。null＝ほかの学校を気にしない。</param>
     public static string SchoolNote(
         School school, TeamRating rating, Match.Game.Team team, Pick pick, StatBook? book,
-        PreviewStage stage, int number, int yearIndex, PreviewPhrases phrases, string? periodName = null)
+        PreviewStage stage, int number, int yearIndex, PreviewPhrases phrases, string? periodName = null,
+        ISet<string>? used = null)
     {
         var profile = Profile(rating);
         var members = Members(team);
@@ -285,6 +288,14 @@ internal static class PreviewWriter
         }
 
         if (cands.Count == 0) return "";
+        // 並ぶ学校がまだ書いていない種類 → 種類は同じでも別の数字 → どちらも無ければ材料を書かない（締めの文になる）
+        if (used is not null)
+        {
+            var fresh = cands.Where(x => !used.Contains("kind" + NoteKind(x.Key))).ToList();
+            if (fresh.Count == 0) fresh = cands.Where(x => !used.Contains(NoteTopic(x.Key))).ToList();
+            if (fresh.Count == 0) return "";
+            cands = fresh;
+        }
         // 話の種類（学年／投手／打撃と足／守り）を番号ごとに1つずつずらして選ぶ＝並ぶ4校が、そろって「エースが一人で投げた」に
         // ならない（#3427）。その種類の材料が無い学校は、当てはまる学校の少ない種類から順に送る（投手の話はほとんどの学校にある＝最後）
         var first = (int)((Salt("school.note", yearIndex, stage) + (ulong)number) % 4);
@@ -292,10 +303,20 @@ internal static class PreviewWriter
         var kind = best < 0 ? first : NoteKindFallback[best];
         var same = cands.Where(x => NoteKind(x.Key) == kind).ToList();
         var (key, fill) = same[(int)(Salt("school.note|" + number, yearIndex, stage) % (ulong)same.Count)];
+        if (used is not null)
+        {
+            used.Add("kind" + kind);
+            used.Add(NoteTopic(key));
+        }
         return Fill(Pick1(phrases.Pool(key), number - 1, Salt(key, yearIndex, stage)), fill);
     }
 
     private static readonly int[] NoteKindFallback = { 3, 0, 2, 1 };
+
+    /// <summary>材料の一文が使う数字。強い言い方・球質タイプごとの言い回しは同じ話として扱う（「チーム打率.367」と「.397」）。</summary>
+    internal static string NoteTopic(string key)
+        => key.StartsWith("school.note.ace.kmh.", System.StringComparison.Ordinal) ? "school.note.ace.kmh"
+            : key.EndsWith(".strong", System.StringComparison.Ordinal) ? key.Substring(0, key.Length - ".strong".Length) : key;
 
     /// <summary>材料の一文が何の話か（0=学年 1=投手 2=打撃と足 3=守り）。</summary>
     internal static int NoteKind(string key) => key switch

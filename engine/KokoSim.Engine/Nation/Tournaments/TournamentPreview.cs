@@ -172,6 +172,7 @@ public static class TournamentPreviewBuilder
         // 寸評に挟む材料の一文（issue #2099）もチームから組むので、寸評より先に組む。
         var slots = PreviewWriter.Slots(ranked, marks);   // ◎○▲ が先＝並ぶ4校・4人の文が重ならない番号（#3427）
         var built = new Dictionary<int, (Match.Game.Team Team, Stats.StatBook? Book, PreviewWriter.Pick Pick, string Note)>();
+        var usedNotes = new HashSet<string>();   // 並ぶ4校の材料の話を分ける（#3427）
         for (var i = 0; i < ranked.Count; i++)
         {
             var s = ranked[i];
@@ -180,7 +181,7 @@ public static class TournamentPreviewBuilder
             var team = teamProvider is not null ? teamProvider(s, yearIndex)
                 : StrengthTeamFactory.ForSchool(s, yearIndex);
             var book = statsForSchool?.Invoke(s.Id);
-            var (pick, note) = PickAndNote(s, ratings[s.Id], team, book, slots[s.Id] + 1, stage, yearIndex, ph, periodForSchool?.Invoke(s.Id));
+            var (pick, note) = PickAndNote(s, ratings[s.Id], team, book, slots[s.Id] + 1, stage, yearIndex, ph, periodForSchool?.Invoke(s.Id), usedNotes);
             built[s.Id] = (team, book, pick, note);
         }
         // 寸評は出場校全体で一度に組む（同じ大会の中で同じ文を2校に出さない・issue #784）
@@ -259,7 +260,16 @@ public static class TournamentPreviewBuilder
             : StrengthTeamFactory.ForSchool(school, yearIndex);
         // 展望の一覧（Build）と同じ帳簿・同じ選び方＝一覧と1校詳細で注目選手も材料の一文も食い違わない
         var book = statsForSchool?.Invoke(school.Id);
-        var (pick, note) = PickAndNote(school, rating, team, book, slots[school.Id] + 1, stage, yearIndex, ph, periodForSchool?.Invoke(school.Id));
+        // 格付け校は、一覧で前に並ぶ学校が使った話も同じ順に数える（一覧と同じ文にする・#3427）
+        HashSet<string>? usedNotes = null;
+        if (mark != ContenderMark.None)
+        {
+            usedNotes = new HashSet<string>();
+            foreach (var s in ranked.Take(seed - 1).Where(s => marks[s.Id] != ContenderMark.None))
+                PickAndNote(s, ratings[s.Id], teamProvider is not null ? teamProvider(s, yearIndex) : StrengthTeamFactory.ForSchool(s, yearIndex),
+                    statsForSchool?.Invoke(s.Id), slots[s.Id] + 1, stage, yearIndex, ph, periodForSchool?.Invoke(s.Id), usedNotes);
+        }
+        var (pick, note) = PickAndNote(school, rating, team, book, slots[school.Id] + 1, stage, yearIndex, ph, periodForSchool?.Invoke(school.Id), usedNotes);
 
         // 寸評の通し番号は出場校全体で振るので、1校でも全体を数える（材料が軽いので出場200校でも安い）
         var blurbs = PreviewWriter.SchoolBlurbs(ranked, ratings, marks, stage, yearIndex, ph,
@@ -280,12 +290,12 @@ public static class TournamentPreviewBuilder
     /// </summary>
     private static (PreviewWriter.Pick Pick, string Note) PickAndNote(
         School school, TeamRating rating, Match.Game.Team team, Stats.StatBook? book, int number,
-        PreviewStage stage, int yearIndex, PreviewPhrases phrases, string? periodName)
+        PreviewStage stage, int yearIndex, PreviewPhrases phrases, string? periodName, ISet<string>? usedNotes)
     {
         var useStats = PreviewWriter.UsesStats(stage) && book is not null;
         var pick = PreviewWriter.ChooseNotable(team, pitcherLed: rating.Pitching > rating.Batting,
             useStats ? p => StatsOf(book, p) : null);
-        var note = PreviewWriter.SchoolNote(school, rating, team, pick, useStats ? book : null, stage, number, yearIndex, phrases, periodName);
+        var note = PreviewWriter.SchoolNote(school, rating, team, pick, useStats ? book : null, stage, number, yearIndex, phrases, periodName, usedNotes);
         return (pick, note);
     }
 
