@@ -227,6 +227,16 @@ namespace KokoSim.Unity.Match
         /// <summary>鏡映親ノード（左投手・左打者）の下に居る役者は local の x と yaw の符号が世界と逆（issue #672）。</summary>
         private static float MirrorSign(Actor a) => a != null && a.Mirrored ? -1f : 1f;
 
+        /// <summary>
+        /// その守備位置の野手に流す収録の左右の符号（左投げ＝鏡映で −1）。球が右手側・左手側のどちらかで収録を選ぶときに掛ける
+        /// ＝左投げは右投げの鏡写しになる（issue #2966）。役者がまだ無い組み立ての途中（もたつきのお手玉）でも答える。
+        /// </summary>
+        private float ClipSideSign(FieldPosition pos)
+        {
+            var a = FielderActor(pos);
+            return a != null ? MirrorSign(a) : ThrowsLeftNow(pos) ? -1f : 1f;
+        }
+
         /// <summary>役者のいまの位置をステージ座標で返す（鏡映中は local の x を反転して戻す）。</summary>
         private static Vector3 StagePos(Actor a)
         {
@@ -1315,11 +1325,13 @@ namespace KokoSim.Unity.Match
             // 前へ走り込む: 低く伸ばして捕る収録（落ちてくる球が足元のグラブの先へ落ちる）
             new("AA_Baseball_Defender_Movement_Run_To_Catching_Type02", 0.76f, 0.253f, -0.018f, 0.101f,
                 CatchApproach.Forward, missEndSeconds: 0.90f),
-            // 横（右中間・左中間）: 球の方を見ながら走って伸ばす収録
-            new("AA_Baseball_Defender_Movement_Run_L90_To_Catching_Type01", 0.70f, 1.594f, -0.195f, 0.211f,
-                CatchApproach.Left, missEndSeconds: 0.84f),
+            // 横（右中間・左中間）: 球の方を見ながら走って伸ばす収録。**R90 が左を見る収録**（design-18 §4.5-㉓ の
+            // 実測）なので、球が左手側なら R90。走りの段（LocoLadder の左見・右見）と同じ割り当て（issue #2966。
+            // 旧は逆で、右投げの顔が球から約75°それていた。実試合60試合の実測 75°→23°）
             new("AA_Baseball_Defender_Movement_Run_R90_To_Catching_Type01", 0.84f, 1.483f, -0.360f, 0.253f,
-                CatchApproach.Right, missEndSeconds: 0.98f),
+                CatchApproach.Left, missEndSeconds: 0.98f),
+            new("AA_Baseball_Defender_Movement_Run_L90_To_Catching_Type01", 0.70f, 1.594f, -0.195f, 0.211f,
+                CatchApproach.Right, missEndSeconds: 0.84f),
             // その場（フェンス際で待つ形）: 跳んで伸ばす収録
             new("AA_Baseball_Defender_Catching_Jumping_Catch", 1.08f, 1.665f, -0.058f, 0.185f,
                 CatchApproach.Still, missEndSeconds: 1.30f),
@@ -2488,7 +2500,7 @@ namespace KokoSim.Unity.Match
         /// もたつきのお手玉で流すお手玉の収録（左右）。捕球予定（<see cref="BuildFieldCatchPlan"/>）と同じ
         /// <see cref="SelectFumbleSide"/> で選ぶ＝弾く芝居・起き上がりの尺・グラブの距離がずれない。
         /// </summary>
-        private static int FumbleSideFor(PlaybackPlay play, HandleBobble bobble)
+        private int FumbleSideFor(PlaybackPlay play, HandleBobble bobble)
         {
             foreach (var seg in play.Ball)
                 if (seg is EndpointBallSegment { Kind: BallSegmentKind.Roll or BallSegmentKind.Bounce } eb
@@ -2515,11 +2527,11 @@ namespace KokoSim.Unity.Match
         /// <summary>
         /// お手玉の左右を**打球の到来方向**で決める（監督決定 2026-08-13。乱数を引かない＝決定論）。
         ///
-        /// <para>球がその野手の右手側へ流れていれば <c>Fumble_R</c>、左手側なら <c>Fumble_L</c>。
+        /// <para>球がその野手の右手側へ流れていれば <c>Fumble_R</c>、左手側なら <c>Fumble_L</c>（左投げは鏡写し＝逆）。
         /// 「体の向き」は捕球と同じくグラブが球へ向くよう後から回すので、判定は<b>向きに依らない量</b>
         /// ——球の進行方向と「野手→球」の外積の符号——で採る。</para>
         /// </summary>
-        private static int SelectFumbleSide(PlaybackPlay play, FieldPosition who, float tc, PlaybackBallSegment seg)
+        private int SelectFumbleSide(PlaybackPlay play, FieldPosition who, float tc, PlaybackBallSegment seg)
         {
             var end = seg.At(seg.T1 - seg.T0);
             var back = seg.At(Mathf.Max(0f, (float)(seg.T1 - seg.T0) - 0.1f));
@@ -2529,7 +2541,7 @@ namespace KokoSim.Unity.Match
             if (travel.sqrMagnitude < 1e-8f || toBall.sqrMagnitude < 1e-8f) return 0;
             // 外積 z＞0 … 球は野手から見て**左手側**へ抜けていく（フィールドの (x,z) 系）
             float cross = toBall.x * travel.y - toBall.y * travel.x;
-            return cross > 0f ? 0 : 1;
+            return cross * ClipSideSign(who) > 0f ? 0 : 1;   // 左投げは収録が裏返る（issue #2966）
         }
 
         /// <summary>終点からこれ以上離れていたら「誰も捕っていない」[m]。</summary>
@@ -2784,7 +2796,7 @@ namespace KokoSim.Unity.Match
         /// **球が飛んでくる向き**と比べる: 球へ向かって走る＝前／球と同じ向きへ走る＝背走（頭を越える）／
         /// 横切る＝球が来る側（左右）。
         /// </summary>
-        private static CatchApproach MissApproachAt(PlaybackPlay play, FieldPosition pos, float t,
+        private CatchApproach MissApproachAt(PlaybackPlay play, FieldPosition pos, float t,
             PlaybackBallSegment seg, double tEnd)
         {
             float ta = Mathf.Max(0f, t - LocoSampleDt), tb = t + LocoSampleDt;
@@ -2799,11 +2811,11 @@ namespace KokoSim.Unity.Match
             float ang = Vector2.SignedAngle(v.normalized, fromBall.normalized);
             if (Mathf.Abs(ang) < 45f) return CatchApproach.Forward;
             if (Mathf.Abs(ang) > 135f) return CatchApproach.Back;
-            return ang > 0f ? CatchApproach.Left : CatchApproach.Right;
+            return ang * ClipSideSign(pos) > 0f ? CatchApproach.Left : CatchApproach.Right;   // 左投げは収録が裏返る（issue #2966）
         }
 
         /// <summary>時刻 t での近づき方（球へ向かって走っているか・横か・後ろか）。</summary>
-        private static CatchApproach ApproachAt(PlaybackPlay play, FieldPosition pos, float t, PlaybackBall end)
+        private CatchApproach ApproachAt(PlaybackPlay play, FieldPosition pos, float t, PlaybackBall end)
         {
             float ta = Mathf.Max(0f, t - LocoSampleDt), tb = t + LocoSampleDt;
             var pa = PlaybackEvaluator.FielderAt(play, pos, ta).Pos;
@@ -2817,8 +2829,8 @@ namespace KokoSim.Unity.Match
             float ang = Vector2.SignedAngle(v.normalized, toBall.normalized);
             if (Mathf.Abs(ang) < 45f) return CatchApproach.Forward;
             if (Mathf.Abs(ang) > 135f) return CatchApproach.Back;
-            // Vector2.SignedAngle は反時計回りが正。フィールドの (x,z) では正＝球が左手側
-            return ang > 0f ? CatchApproach.Left : CatchApproach.Right;
+            // Vector2.SignedAngle は反時計回りが正。フィールドの (x,z) では正＝球が左手側。左投げは収録が裏返るので側も返す
+            return ang * ClipSideSign(pos) > 0f ? CatchApproach.Left : CatchApproach.Right;
         }
 
         /// <summary>
@@ -3698,6 +3710,18 @@ namespace KokoSim.Unity.Match
                 r[i] = (e.Pos, e.Kind.ToString(), e.Point, e.BodyShift.magnitude, e.TCatch);
             }
             return r;
+        }
+
+        /// <summary>EditMode テスト用（issue #2966）: その野手の、いま描かれている顔の向きと球の方向との水平のずれ[度]。測れなければ負。</summary>
+        internal float FielderFaceToBallErrForTest(FieldPosition pos)
+        {
+            var a = FielderActor(pos);
+            var head = a?.Animator != null ? a.Animator.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (head == null || _ball == null || _root == null) return -1f;
+            // TransformVector は鏡映親（左投げ）の反転も通る。TransformDirection は回転しか見ないので左投げで逆を向く
+            var face = _root.transform.InverseTransformDirection(head.TransformVector(a.HeadFwdLocal));
+            var to = _root.transform.InverseTransformPoint(_ball.transform.position) - _root.transform.InverseTransformPoint(head.position);
+            return Vector2.Angle(new Vector2(face.x, face.z), new Vector2(to.x, to.z));
         }
 
         /// <summary>EditMode テスト用（issue #2243 の続き）: 捕球の予定ごとの収録名と、捕る直前だけ流すか・その倍率。</summary>
