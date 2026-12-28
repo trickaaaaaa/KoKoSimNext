@@ -44,6 +44,7 @@ namespace KokoSim.Unity.Shell
         /// 全部の YAML を読んで控える。起動時（最初のシーンを読む前）に1回走る。Play に入るたびに読み直す
         /// （ドメインリロードを切った Editor でも、編集した YAML が次の Play に出る）。
         /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         public static void Preload()
         {
             _mainThreadId = Thread.CurrentThread.ManagedThreadId;
