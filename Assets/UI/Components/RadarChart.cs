@@ -35,8 +35,8 @@ namespace KokoSim.Unity.Components
             var rect = ctx.visualElement.contentRect;
             if (rect.width < 4 || rect.height < 4) return;
 
-            var cx = rect.width * 0.5f;
-            var cy = rect.height * 0.5f;
+            var cx = rect.x + rect.width * 0.5f;    // 器に padding があっても中心は contentRect の中央（#3094）
+            var cy = rect.y + rect.height * 0.5f;
             var radius = Mathf.Min(rect.width, rect.height) * radiusFactor;
             var p = ctx.painter2D;
 
@@ -226,8 +226,8 @@ namespace KokoSim.Unity.Components
             var rect = _host.contentRect;
             if (rect.width < 4 || rect.height < 4) return;
 
-            var cx = rect.width * 0.5f;
-            var cy = rect.height * 0.5f;
+            var cx = rect.x + rect.width * 0.5f;    // 器に padding があっても中心は contentRect の中央（#3094）
+            var cy = rect.y + rect.height * 0.5f;
             var radius = Mathf.Min(rect.width, rect.height) * _radiusFactor;
             var n = _axisNodes.Count;
 

@@ -111,7 +111,7 @@ namespace KokoSim.Unity.Scout
         // ── 共通の上部帯（オーナー決定2026-11-09・ワイヤー案A） ──
         /// <summary>「スカウト網 Lv2」。</summary>
         public string NetworkWord = "";
-        /// <summary>「スカウト枠 3人（内定1）」。</summary>
+        /// <summary>「スカウト枠 1／3人」（使った枠の数／枠の数・オーナー決定 2026-12-23・#3094）。</summary>
         public string SlotWord = "";
         /// <summary>「次の節目: 3月 入部確定（あと8週）」。</summary>
         public string MilestoneWord = "";
@@ -184,6 +184,9 @@ namespace KokoSim.Unity.Scout
         }
 
         // ── 上部帯（オーナー決定・ワイヤー案A） ─────────────────────
+        /// <summary>上部帯の「スカウト枠 1／3人」（使った枠＝勧誘対象に指定した人数／枠の数）。</summary>
+        public static string SlotWordFor(int used, int slots) => "スカウト枠 " + used + "／" + slots + "人";
+
         private void BuildTopBand(ScoutView v)
         {
             var level = ScoutService.Level;
@@ -198,7 +201,7 @@ namespace KokoSim.Unity.Scout
             else
             {
                 var used = CurrentList()?.TargetedCount ?? 0;
-                v.SlotWord = "スカウト枠 " + slots + "人（内定" + used + "）";
+                v.SlotWord = SlotWordFor(used, slots);
             }
 
             v.MilestoneWord = "次の節目: " + ConfirmMonthWord() + " 入部確定（あと " + WeeksUntilConfirm() + " 週）";

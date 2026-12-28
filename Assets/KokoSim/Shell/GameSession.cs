@@ -1511,7 +1511,8 @@ namespace KokoSim.Unity.Shell
             if (opponent == null) return null;
             var outcome = ManagerService.Practice.BeginRequest(
                 ManagerService.Manager, NationService.ManagerSchool(), opponent, _practiceWeek,
-                new PlayerMatchResolver(), PracticeMatchRng(opponent.Id, _practiceWeek));
+                new PlayerMatchResolver(), PracticeMatchRng(opponent.Id, _practiceWeek),
+                KokoSim.Unity.Practice.PracticeMatchState.OwnTier(NationService.ManagerSchool()), OpponentRank.Of(opponent));
             // 先攻/後攻は終局後の成績畳み込み（CompletePracticeMatch）でも使うのでここで控える。
             if (outcome.Live is { } live) _practiceManagerIsAway = live.ManagerIsAway;
             return outcome;

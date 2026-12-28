@@ -550,6 +550,16 @@ namespace KokoSim.Unity.Players
     public static class PlayerSelection
     {
         public static int Index;
+
+        /// <summary>
+        /// 名簿が減った後でも使える添字にそろえる（0〜count-1。空は0）。<see cref="Index"/> も書き換える。
+        /// 選手分析の一覧が「どの行も選択色にならない」状態になるのを防ぐ（#3094）。
+        /// </summary>
+        public static int ClampTo(int count)
+        {
+            Index = count <= 0 ? 0 : System.Math.Max(0, System.Math.Min(Index, count - 1));
+            return Index;
+        }
         /// <summary>外から選手を指名して一覧を開いた（通知フィード等・issue #1474）。一覧の初回描画で先頭行に戻さない。</summary>
         public static bool Pinned;
     }

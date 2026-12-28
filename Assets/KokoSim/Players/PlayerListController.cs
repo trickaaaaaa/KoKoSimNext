@@ -30,7 +30,7 @@ namespace KokoSim.Unity.Players
             _detail = GetComponent<PlayerDetailController>();
 
             var sortBtn = _root.Q<Button>("sort-btn");
-            if (sortBtn != null) sortBtn.clicked += () => { _state.CycleSort(); Render(); };
+            if (sortBtn != null) sortBtn.clicked += () => { _state.CycleSort(); Render(); _detail?.RenderForSelection(); };   // 未ホバーなら Render が先頭行を選び直すので詳細も合わせる（#3094）
 
             // 共通トップバーの「今週を進める」を配線（issue #134: 以前は未配線で死にボタンだった）。
             // ScreenRouter が SetActive で付け外しするだけなので、OnDisable で必ず外す（多重登録＝多重進週の防止）。

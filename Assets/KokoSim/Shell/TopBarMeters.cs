@@ -27,7 +27,7 @@ namespace KokoSim.Unity.Shell
             Set(root, "pref", PrefectureNames.JapaneseOf(NationService.PrefectureId));
 
             var m = ManagerService.Manager;
-            Set(root, "funds", "¥" + m.Funds.ToString("0") + "万");
+            Set(root, "funds", "¥" + FundsText.Floor(m.Funds) + "万");
             SetRank(root, "fame", Tiers.FromStrength(m.Fame).ToString());
 
             // チーム総合（ランクのチップ＋数字）。各画面のコントローラも team-rank を埋めるが、値は同じ単一ソース。

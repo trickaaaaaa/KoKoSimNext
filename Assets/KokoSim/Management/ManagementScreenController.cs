@@ -172,7 +172,9 @@ namespace KokoSim.Unity.Management
 
             // 符号は数字側に付ける（「+44」「-60」で桁の右揃えを崩さない）。
             var sign = !signed ? "" : amount < 0 ? "-" : "+";
-            line.Add(UiComponents.NumUnit(sign + System.Math.Abs(amount).ToString("0"), "万", true, "mn-kv__v"));
+            // 部費の残高（符号なし）は切り捨て＝費用と同じ額が見えているのに買えない、をなくす（#3094）。
+            var shown = signed ? System.Math.Abs(amount).ToString("0") : KokoSim.Unity.Shell.FundsText.Floor(amount);
+            line.Add(UiComponents.NumUnit(sign + shown, "万", true, "mn-kv__v"));
 
             if (!string.IsNullOrEmpty(note))
             {
@@ -308,7 +310,7 @@ namespace KokoSim.Unity.Management
             return row;
         }
 
-        // ── 合計（いまの練習効率・週練習時間と、全系統を最大にしたときの上限） ────────
+        // ── 合計（いまの練習効率・1日の練習時間と、全系統を最大にしたときの上限） ────────
         private void RenderFoot(ManagementView v)
         {
             var total = _root.Q<VisualElement>("mn-total");
@@ -316,7 +318,7 @@ namespace KokoSim.Unity.Management
             {
                 total.Clear();
                 total.Add(TotalItem("練習効率", v.CoefNow.ToString("0.00") + "（最大 " + v.CoefMax.ToString("0.00") + "）"));
-                total.Add(TotalItem("週練習", v.MinutesNow + "分（最大 " + v.MinutesMax + "分）"));
+                total.Add(TotalItem("1日の練習", v.MinutesNow + "分（最大 " + v.MinutesMax + "分）"));
             }
 
             var status = _root.Q<Label>("mn-status");

@@ -751,6 +751,48 @@ screens:
       - wait: 5
       - shot: 02-exp-stocked
 
+  # ── #3094 軽いバグ: 練習の能力の面の右端・6角形の中心・選手一覧の並べ替え直後 ──
+  - id: light-bugs-3094
+    name: "練習の「能力」の面の右端がそろう／選手詳細とチーム総合力の6角形が器の中央／並べ替え直後の詳細（issue #3094）"
+    size: {w: 1600, h: 900}
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: TrainingPlan
+      - call: OpenModal(0)
+      - wait: 5
+      - click: tab-abil
+      - wait: 5
+      - shot: 01-ability-face
+      - call: CancelModal()
+      - show: PlayerList
+      - wait: 5
+      - shot: 02-player-radar
+      - scroll_to: radar
+      - wait: 5
+      - shot: 02b-player-radar-scrolled
+      - click: sort-btn
+      - wait: 5
+      - shot: 03-after-sort
+      - show: TeamStrength
+      - wait: 5
+      - shot: 04-team-radar
+      - show: ManagementScreen
+      - wait: 5
+      - shot: 05-management
+      - show: PracticeMatch
+      - wait: 5
+      - shot: 06-practice-match
+      - show: ScoutScreen
+      - wait: 5
+      - shot: 07-scout
+      - show: RecordsScreen
+      - wait: 5
+      - shot: 08-records
+      - show: MemberSetting
+      - wait: 5
+      - shot: 09-member-setting
+
   - id: training-presets-2385
     name: "練習の設定ポップアップのメニューの型が14個・2段（issue #2385）。枠からはみ出さないか・捕手汎用を選ぶと捕手守備になるか"
     size: {w: 1600, h: 900}

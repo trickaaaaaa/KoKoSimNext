@@ -324,14 +324,13 @@ namespace KokoSim.Unity.Member
             return -1;
         }
 
-        // 背番号1〜9のランク：投=投手ランク（投手能力平均）、他=その守備位置の実効守備力ランク（issue #371）。
-        private static string SlotRank(DevelopingPlayer p, int number)
+        // 背番号1〜9のランク：投=投手ランク（PlayerStrengthProfile.PitchingTier＝比較の「投」と同じ）、他=その守備位置の実効守備力ランク（issue #371）。
+        internal static string SlotRank(DevelopingPlayer p, int number)
         {
             if (number == 1)
             {
-                var sum = 0.0;
-                foreach (var k in AbilityKinds.Pitching) sum += p.ShownLevel(k);
-                return Tiers.FromStrength(sum / AbilityKinds.Pitching.Length).ToString();
+                // 比較の「投」と同じ計算（球質タイプの補正を外した投手総合）。別式で平均しない（#3094）。
+                return PlayerStrengthProfile.Compute(p, Coeff).PitchingTier.ToString();
             }
             return Tiers.FromStrength(EffectiveFielding.Rank(p, SlotPosition[number - 1], FieldingCoeffDefault)).ToString();
         }
