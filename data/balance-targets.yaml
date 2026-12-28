@@ -426,9 +426,11 @@ ability_sensitivity:
     # 被打率 一歩目 .301→.275・打球判断 .313→.272、WHIP 打球判断 1.71→1.46。min は実測の約半分。
     fielding_first_step: { defense: { expect: down, min_runs: 0.35 }, metrics: { D10: { expect: down, min: 0.0075 }, H3: { expect: up, min: 0.015 } } }
     fielding_route:      { defense: { expect: down, min_runs: 0.6 }, metrics: { D10: { expect: down, min: 0.02 }, D14: { expect: down, min: 0.12 }, H2: { expect: up, min: 0.2 }, H4: { expect: up, min: 0.25 } } }
-    fielding_transfer:   { defense: { expect: down, min_runs: 0.0 }, metrics: { H6: { expect: down, min: 0.02 }, H5: { expect: up, min: 0.06 }, H1: { expect: up, min: 0.06 } } }
+    fielding_transfer:   { defense: { expect: down, min_runs: 0.0 }, metrics: { H6: { expect: down, min: 0.02 }, H5: { expect: up, min: 0.02 }, H1: { expect: up, min: 0.06 } } }
     # 守備の指標 H1〜H7（#2071 後半・設計書24 §3.3）。500試合×seed42・±20Lv の実測の約半分: 一歩目 H3 +0.129／打球判断 H2 +0.397・H4 +0.504／
     # 握り替え H6 −0.040・H5 +0.118・H1 +0.133。
+    # issue #3288（2026-12-28 オーナー決定）: 握り替えの H5（併殺完成率）の下限 0.06→0.02。main の 1000試合で seed 42 が +0.060・seed 7 が +0.094・
+    # 揺れ 0.013 と余裕が 0σ だった＝内野に触る変更がどれも赤になりうる。決まり（#2229: 2つの seed の小さい方 − 3σ）で置き直した。
     mental:           { offense: { expect: up, min_runs: -0.26 }, defense: { expect: down, min_runs: -0.11 }, metrics: { D15: { expect: down, min: 0.04 } } }   # 打者側は弱い＝はっきり逆向きでないことだけ見る（2026-11-09 #835: 3シード −0.04/+0.10/+0.11・1回の揺れ±0.1 で 0.00 は揺れで割れる）。投手側 0.1→0.05（2026-11-20 #1092: seed 42/7/2024 で 0.09/0.16/0.27＝向きは常に正しく、42だけ揺れの下振れで割れた）。#2229（2026-12-09）で 3σ の余裕に合わせて −0.11 へ
     condition:        { games: 500, offense: { expect: up, min_runs: 1.0 }, defense: { expect: down, min_runs: 1.0 }, metrics: { E1: { expect: up, min: 1.0 }, B13: { expect: up, min: 2.5 } } }
     # 捕手の肩: 0.3→−0.3（2026-12-26 オーナー判断・issue #2702）。効きは20シードの平均で +0.18点あるが、1000試合の揺れ（±0.16）に埋もれる

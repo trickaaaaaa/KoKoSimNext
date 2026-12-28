@@ -182,5 +182,71 @@ namespace KokoSim.EditorTests
                 rig.Dispose();
             }
         }
+
+        /// <summary>
+        /// 捕った低い姿勢のまま投げ、起き上がるのは投げた後（オーナー指摘 2026-12-28）。腰も上体も1コマ（12fps）で跳ばない。
+        /// 直す前は、捕った次の1コマで直立し（腰 +7cm・上体 60度）、投げて止まる所でも腰が1コマで11cm上がっていた。
+        /// </summary>
+        [TestCase(FieldPosition.ThirdBase, false)]
+        [TestCase(FieldPosition.Shortstop, false)]
+        [TestCase(FieldPosition.Shortstop, true)]
+        public void Pose_StaysLowThroughTheThrow_AndRisesGradually(FieldPosition who, bool leftThrower)
+        {
+            var rig = new DuelStageRig();
+            try
+            {
+                if (!rig.Available) Assert.Ignore("DuelStageRig が組めない（素体/クリップ未導入の端末）");
+                rig.EnsureSize(320, 180);
+                for (int i = 0; i < 24; i++) rig.Tick(1f / DuelStageRig.PoseFps);
+                if (leftThrower) rig.SetFielderHandedness(new[] { who });
+
+                int checkedPlays = 0;
+                foreach (var pb in RunningThrowPlays(who, 2))
+                {
+                    rig.BeginFieldPlay(pb, 0f);
+                    Assert.That(rig.RunningThrowPlanForTest(out _, out float tc, out float tr), Is.True, "前提: 走りながら投げる予定が立っていない");
+                    const float dt = 1f / 60f;
+                    float lastHips = float.NaN, lastLean = 0f;
+                    int poses = 0;
+                    bool sawRelease = false;
+                    for (float t = 0f; t < tr + 1.3f; t += dt)
+                    {
+                        rig.SetFieldTime(t);
+                        rig.Tick(dt);
+                        rig.SetFieldTime(t);
+                        rig.Tick(0f);
+                        if (t < tc) continue;
+                        Assert.That(rig.RunningThrowPoseForTest(out _, out float hips, out float leg), Is.True);
+                        Assert.That(rig.RunningThrowLeanForTest(out float lean), Is.True);
+                        if (hips == lastHips && lean == lastLean) continue;
+                        if (!float.IsNaN(lastHips))
+                        {
+                            Assert.That(hips - lastHips, Is.LessThan(0.05f),
+                                $"{who}: 捕って {t - tc:F2}秒後、腰が1コマで {(hips - lastHips) * 100f:F0}cm 上がった（急に起き上がっている）");
+                            Assert.That(lastLean - lean, Is.LessThan(30f),
+                                $"{who}: 捕って {t - tc:F2}秒後、上体が1コマで {lastLean - lean:F0}度 起きた（急に起き上がっている）");
+                        }
+                        if (!sawRelease && t >= tr - 1f / DuelStageRig.PoseFps)
+                        {
+                            sawRelease = true;
+                            Assert.That(hips, Is.LessThan(leg * 0.92f), $"{who}: 投げる所で腰が高い（脚の {hips / leg:F2} 倍）＝低い姿勢のまま投げていない");
+                            Assert.That(lean, Is.GreaterThan(25f), $"{who}: 投げる所で上体が起きている（前傾 {lean:F0}度）");
+                        }
+                        lastHips = hips;
+                        lastLean = lean;
+                        poses++;
+                    }
+                    rig.EndFieldPlay();
+                    Assert.That(sawRelease, Is.True, "前提: 投げる所の姿勢を採れていない");
+                    Assert.That(poses, Is.GreaterThanOrEqualTo(12), $"前提: 捕ってからの姿勢が {poses} コマしか採れない");
+                    checkedPlays++;
+                }
+                Assert.That(checkedPlays, Is.GreaterThanOrEqualTo(1), "確かめた場面が無い");
+            }
+            finally
+            {
+                rig.Dispose();
+            }
+        }
     }
 }
