@@ -34,9 +34,11 @@ namespace KokoSim.EditorTests
         /// 送球の後ろ足は中心から約0.85m下がる＝ずらしを外すと足が最大25cm入って赤になる。
         /// </summary>
         [TestCase("standard_01")]
+        [TestCase("municipal_small_01")]
+        [TestCase("pref_large_01")]
         [TestCase("akita_final")]
         public void WallSideFielders_BonesStayInsideTheFence(string stadiumId)
-            => AssertInside(stadiumId, HomeRunFenceProbe.Kind.AtTheWall, 2, WallSideClearanceM);
+            => AssertInside(stadiumId, HomeRunFenceProbe.Kind.AtTheWall, 6, WallSideClearanceM);
 
         private static void AssertInside(string stadiumId, HomeRunFenceProbe.Kind kind, int perDirection, float clearance)
         {
