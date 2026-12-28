@@ -520,6 +520,20 @@ namespace KokoSim.Unity.Components
             return row;
         }
 
+        // ===== ContenderMark（大会展望の優勝候補・対抗・ダークホースの印・issue #3428） =====
+
+        /// <summary>
+        /// 優勝争いの印のアイコン（◎＝王冠／○＝交差したバット／▲＝馬）。<paramref name="markClass"/> は fav / cont / dark。
+        /// 絵は <c>Assets/UI/Images/marks/</c>（元の SVG は同じ場所の <c>src~</c>）。ランクのレター画像と同じ、つやと縁取りの絵柄。
+        /// </summary>
+        public static VisualElement ContenderMark(string markClass)
+        {
+            var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+            icon.AddToClassList("contender-mark");
+            icon.AddToClassList("contender-mark--" + markClass);
+            return icon;
+        }
+
         // ===== CenturyMark（センバツの21世紀枠の印・issue #1937） =====
 
         /// <summary>

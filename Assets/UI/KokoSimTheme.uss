@@ -282,31 +282,29 @@
 .lg-side { width: var(--col-league-side); flex-shrink: 0; }
 .lg-sec { margin-top: var(--sp-3); }
 
-/* 出場校カード。枠線ではなく面の明度で区切る（UI原則④）。角丸はカードトークンに従う。 */
+/* 試合結果の1行・優勝争いのカード。枠線ではなく面の明度で区切る（UI原則④）。角丸はカードトークンに従う。 */
 .tp-team {
     flex-direction: row; background-color: var(--sf-card); border-width: 0;
     border-radius: var(--radius-card); padding: 12px 14px; margin-bottom: 9px;
 }
-/* 優勝候補だけは左端の太罫（新聞の柱）で示す。全周アンバー枠は面を飾りすぎるのでやめた。 */
+/* 優勝候補・自校の試合だけは左端の太罫（新聞の柱）で示す。全周アンバー枠は面を飾りすぎるのでやめた。 */
 .tp-team--fav { border-left-width: 3px; border-left-color: var(--sky); }
-
-/* 幅は「優勝候補」（4字＋字送り）が収まる実測値。64px だと右へはみ出して寸評に重なる
-   （実機で確認）。flex-shrink:0 が無いと本文側の伸長で潰れてやはり重なる。 */
-/* 幅は一番長い「ダークホース」（6字・--fs-cap＋字間1px）が収まる幅。80px では寸評の行へはみ出していた（issue #2302） */
-.tp-mark { width: 112px; flex-shrink: 0; align-items: center; justify-content: flex-start; }
-.tp-mark__sym { font-size: 34px; }
-.tp-mark__sym--fav { color: var(--sky); }
-.tp-mark__sym--cont { color: var(--color-chalk); }
-.tp-mark__sym--dark { color: var(--color-warn); }
-.tp-mark__label {
-    font-size: var(--fs-cap); letter-spacing: 1px; color: var(--color-muted); margin-top: 2px;
-    white-space: nowrap; -unity-text-align: middle-center;
-}
-
-.tp-body { flex-grow: 1; flex-basis: 0; min-width: 0; }
+.tp-body { flex-grow: 1; }
 .tp-team-sub { flex-direction: row; align-items: center; flex-wrap: wrap; }
 
-.tp-team-sub__rank { margin-left: 8px; }
+/* 優勝争いの4校は横に並べる＝6角形の形を隣どうしで見比べる（issue #3428 案B）。 */
+.tp-teams { flex-direction: row; align-items: stretch; margin-right: -12px; }
+.tp-teams .tp-team {
+    flex-direction: column; flex-grow: 1; flex-basis: 0; min-width: 0;
+    padding: 14px 16px; margin-right: 12px;
+}
+.tp-col__top { flex-direction: row; align-items: center; height: 44px; }
+.tp-col__mark { height: 44px; font-size: 22px; color: var(--color-chalk); margin: 0; padding: 0 0 0 10px; flex-grow: 1; -unity-text-align: middle-left; }
+.tp-col__top .tp-col__rank { margin: 0; }
+.tp-team .tp-col__name { margin: 8px 0 0 0; padding: 0; }
+.tp-col__sub { flex-direction: row; align-items: center; height: 28px; }
+.tp-col__sub .tp-seed { margin: 0 10px 0 0; padding: 0; }
+
 .tp-seed { font-size: var(--fs-label); color: var(--color-muted); margin-left: 8px; }
 /* 試合結果のスコア。校名（明朝）と混ぜず独立 Label にして数字の書体（.f-num＝Noto Sans JP）を当てる。 */
 .tp-mscore {
@@ -316,37 +314,15 @@
 }
 .tp-blurb { font-size: 19px; color: var(--color-chalk); white-space: normal; margin-top: 5px; margin-bottom: 9px; }
 
-/* 戦力の6角形（issue #3428）。軸のラベルは「打撃力 98」と1行にして、図を大きく取る。 */
+/* 戦力の6角形（issue #3428）。数字は出さず、軸の名前だけ。 */
 .tp-radar { flex-shrink: 0; }
-.tp-radar--card { width: 330px; height: 196px; margin-left: 20px; }
-.tp-radar--col { height: 236px; margin-top: 6px; }
-.tp-radar .radar-axis { flex-direction: row; }
+.tp-radar--card { height: 236px; margin-top: 6px; }
+.tp-radar--detail { width: 280px; height: 196px; margin-left: 20px; }
 .tp-radar .radar-axis__l { font-size: 14px; margin: 0; padding: 0; }
-.tp-radar .radar-axis__v { font-size: 18px; margin: 0; padding: 0 0 0 5px; }
+
+/* 右ペインの上: 左＝校名・総合・寸評、右＝6角形。 */
 .tp-ed-top { flex-direction: row; flex-shrink: 0; }
 .tp-ed-top__l { flex-grow: 1; flex-basis: 0; min-width: 0; }
-
-/* 横に4校を並べる形 */
-.tp-cards4 { flex-direction: row; align-items: stretch; margin-right: -12px; }
-.tp-cards4 .tp-team--col { flex-direction: column; flex-grow: 1; flex-basis: 0; min-width: 0; margin-right: 12px; padding: 14px 16px; }
-.tp-col__top { flex-direction: row; align-items: center; height: 36px; }
-.tp-col__top .tp-mark__sym { height: 36px; font-size: 28px; margin: 0; padding: 0; -unity-text-align: middle-left; }
-.tp-col__mark { height: 36px; font-size: var(--fs-label); color: var(--color-muted); margin: 0; padding: 0 0 0 8px; flex-grow: 1; -unity-text-align: middle-left; }
-.tp-col__top .tp-col__rank { margin: 0; }
-.tp-cards4 .tp-col__name { margin: 8px 0 0 0; padding: 0; }
-.tp-col__sub { flex-direction: row; align-items: center; height: 28px; }
-.tp-col__sub .tp-seed { margin: 0 10px 0 0; padding: 0; }
-
-.tp-bars { flex-direction: row; }
-.tp-bar { flex-grow: 1; margin-right: 14px; }
-.tp-bar__top { flex-direction: row; justify-content: space-between; margin-bottom: 3px; }
-.tp-bar__label { font-size: var(--fs-label); color: var(--color-muted); }
-/* 数値は .f-num（Noto Sans JP）を C# 側で付与。桁が揃うよう右寄せにする（UI原則③）。 */
-.tp-bar__val { font-size: var(--fs-num); color: var(--color-chalk); -unity-text-align: middle-right; }
-/* 丸端バー → 角端（design-16 §5）。トラックの枠線も落とし、面の明度差だけで示す。 */
-.tp-track { height: 6px; background-color: var(--sf-inset); border-radius: 0; border-width: 0; }
-.tp-fill { height: 100%; background-color: var(--sky); border-radius: 0; }
-.tp-fill--def { background-color: var(--color-good); }
 
 /* ── 大会展望：追加部品（トークン参照。UI-BUILD-METHOD Step 2「辞書に足してから使う」） ──
    ビュー切替（トーナメント⇄展望）・空状態・注目選手カード・登録メンバー表。 */

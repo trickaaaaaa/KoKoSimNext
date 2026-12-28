@@ -179,8 +179,9 @@ public sealed class TournamentPreviewTests
     [Fact]
     public void NotablePlayer_IsAce_WhenPitchingLeadsTheTeam()
     {
-        // 豪腕商業（AceDependent）は投手力が打力を上回る＝エースが看板になり背番号1で出る。
-        var p = TournamentPreviewBuilder.Build("秋季テスト県大会", Field(), berths: 2, "地区大会");
+        // 打撃より投手が目立つチームは、エースが看板になり背番号1で出る（6角形と同じ値で決める・#3428）。
+        var p = TournamentPreviewBuilder.Build("秋季テスト県大会", Field(), berths: 2, "地区大会",
+            teamProvider: (school, year) => school.Name == "豪腕商業" ? MakeAceTeam() : StrengthTeamFactory.ForSchool(school, year));
         var ace = p.NotablePlayers.FirstOrDefault(n => n.SchoolName == "豪腕商業");
 
         Assert.NotNull(ace);
@@ -230,7 +231,8 @@ public sealed class TournamentPreviewTests
         var pitcher = new Player
         {
             Position = FieldPosition.Pitcher, Name = "エース", UniformNumber = 1, SourceId = 1,
-            Pitching = PitcherAttributes.LeagueAverage,
+            // 打線は平均・エースだけが飛び抜けたチーム（看板はエース＝注目選手になる）
+            Pitching = PitcherAttributes.LeagueAverage with { MaxVelocityKmh = 150, Control = 85, StaminaPitches = 130 },
         };
         order[0] = pitcher;
         return new Team
@@ -460,9 +462,9 @@ public sealed class TournamentPreviewTests
         var power = p.Contenders.First(c => c.Name == "強打学園").Rating;
         var def = p.Contenders.First(c => c.Name == "守勝高校").Rating;
 
-        // 強打待球は打線＞投手陣。守り勝つは守備＞打線。校風が profile を変える。
-        Assert.True(power.Batting > power.Pitching, $"強打の打線({power.Batting})が投手({power.Pitching})より上のはず");
-        Assert.True(def.Defense > def.Batting, $"守勝の守備({def.Defense})が打線({def.Batting})より上のはず");
+        // 6角形と同じ、実際に出る選手からの値（#3428）。校風は選手の作りに出るので、強打の学校のほうが打撃に寄る。
+        Assert.True(power.Measured && def.Measured);
+        Assert.True(power.Batting - power.Defense > def.Batting - def.Defense, $"強打 {power} ／ 守勝 {def}");
     }
 
     [Fact]

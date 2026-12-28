@@ -66,6 +66,17 @@ namespace KokoSim.Unity.Shell
             // 21世紀枠で選ばれた校＝一般選考（＋神宮枠）に居ない出場校。大会展望の印に使う（issue #1937）。
             var generalIds = new HashSet<int>(generalOnly.Select(s => s.Id));
             GameSession.Current.SetSenbatsuCenturyIds(fieldIds.Where(id => !generalIds.Contains(id)));
+            // 出場校が秋の大会で何番目だったかも控える（issue #3428）。21世紀枠は県大会、ほかは地区大会（東京・北海道は県大会が兼ねる）。
+            var placingOf = new List<SchoolPlacing>();
+            foreach (var s in field)
+            {
+                var ids = !generalIds.Contains(s.Id) ? null
+                    : PrefectureNames.RegionOf(s.PrefectureId) == myRegion ? myRegionPlacement
+                    : otherRegions.FirstOrDefault(r => r.Region == PrefectureNames.RegionOf(s.PrefectureId))?.PlacementIds;
+                var placing = generalIds.Contains(s.Id) ? SchoolPlacing.Of(ids, s.Id) : AutumnPlacingOf(s);
+                if (placing != null) placingOf.Add(placing);
+            }
+            GameSession.Current.SetSenbatsuPlacings(placingOf);
 
             // 選出校の地区大会成績を背景で打ち直す（設計書05 §1.5b）。選考発表までに終わっていれば
             // 「選手一人一人の地区大会成績」が実測で埋まる。終わっていなくても進行は止まらない（読み物なので）。
@@ -204,6 +215,16 @@ namespace KokoSim.Unity.Shell
                 if (s != null) list.Add(s);
             }
             return list;
+        }
+
+        /// <summary>その学校が今年の秋の県大会で何番目だったか（自県は自校が戦った大会・他県は背景シム）。まだ無ければ null。</summary>
+        internal static SchoolPlacing AutumnPlacingOf(School school)
+        {
+            if (school.PrefectureId == NationService.PrefectureId)
+                return SchoolPlacing.Of(GameSession.Current.LastAutumnPlacementIds, school.Id);
+            foreach (var r in AutumnBackgroundSim.PrefectureResults)
+                if (r.PrefectureId == school.PrefectureId) return SchoolPlacing.Of(r.PlacementIds, school.Id);
+            return null;
         }
 
         /// <summary>21世紀枠（issue #1866）の候補を全47県の秋の県大会の順位＋参加校数から組む。他46県は背景シム

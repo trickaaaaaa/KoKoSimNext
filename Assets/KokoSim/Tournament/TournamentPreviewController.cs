@@ -523,8 +523,7 @@ namespace KokoSim.Unity.Tournament
             SetText("tp-meta", v.Meta);
             SetText("tp-lead", Kinsoku.Apply(v.Lead));
 
-            _root.Q<VisualElement>("tp-contenders")?.EnableInClassList("tp-cards4", LayoutForCapture == 1);
-            Fill("tp-contenders", v.Contenders, LayoutForCapture == 1 ? BuildColumnCard : BuildCard);
+            Fill("tp-contenders", v.Contenders, BuildCard);
             Fill("tp-notables", v.Notables, BuildNotable);
             RenderEntrants(v.Entrants);
         }
@@ -652,7 +651,7 @@ namespace KokoSim.Unity.Tournament
             return row;
         }
 
-        /// <summary>右ペイン（選んだ1校）。寸評・3軸・成績スコープの切替・ベンチ入り20人の表。</summary>
+        /// <summary>右ペイン（選んだ1校）。寸評・6角形・成績スコープの切替・ベンチ入り20人の表。</summary>
         private void RenderEntrantDetail()
         {
             // 成績スコープの切替（甲子園＝県予選／甲子園・センバツ＝地区大会／センバツ）。既定は
@@ -687,14 +686,14 @@ namespace KokoSim.Unity.Tournament
                 foreach (var m in head.Query<Label>(className: "century-mark").ToList()) m.RemoveFromHierarchy();
                 if (r.IsCentury) head.Add(UiComponents.CenturyMark());
             }
-            SetText("tp-ed-tag", r.Tag + " ／ " + r.StatsCaption);
+            SetText("tp-ed-tag", r.TagLine);
             SetText("tp-ed-blurb", Kinsoku.Apply(r.Sub));
 
             var radar = _root.Q<VisualElement>("tp-ed-radar");
             if (radar != null)
             {
                 radar.Clear();
-                radar.Add(Radar(r.Radar, r.TierLetter, "tp-radar--card"));
+                radar.Add(Radar(r.Radar, r.TierLetter, "tp-radar--detail"));
             }
 
             var tabs = _root.Q<VisualElement>("tp-ed-tabs");
@@ -731,7 +730,7 @@ namespace KokoSim.Unity.Tournament
 
             SetText("td-title", r.SchoolName);
             // 消化試合数は格付けと同じ1行に載せる（新しい欄を作らず、表の数字の分母を先に示す, issue #634）。
-            SetText("td-tag", r.Tag + " ／ " + r.StatsCaption);
+            SetText("td-tag", r.TagLine);
             SetText("td-blurb", Kinsoku.Apply(r.Sub));
 
             var host = _root.Q<VisualElement>("td-roster");
@@ -750,91 +749,29 @@ namespace KokoSim.Unity.Tournament
             foreach (var it in items) host.Add(build(it));
         }
 
+        /// <summary>戦力の6角形（部品辞書のレーダー）。数字は出さず、軸の名前だけ（#3428）。左右の名前は図の角にかからないよう外へ寄せる。</summary>
+        private static VisualElement Radar(System.Collections.Generic.List<KokoSim.Unity.Players.RadarAxis> axes, string grade, string cls)
+        {
+            var host = new VisualElement();
+            host.AddToClassList("tp-radar");
+            host.AddToClassList(cls);
+            new RadarChartView(host, 0.37f, 1.20f, RadarLabelSize.Normal, cls == "tp-radar--card" ? 1.16f : 1.22f).SetData(axes, grade);
+            return host;
+        }
+
+        /// <summary>優勝争いの1校（横に4枚並ぶ・issue #3428 案B）。印と総合 → 校名 → 県名・シード・21世紀枠 → 6角形 → 寸評。</summary>
         private static VisualElement BuildCard(TournamentPreviewState.ContenderRow c)
         {
             var team = new VisualElement();
             team.AddToClassList("tp-team");
             if (c.IsFavorite) team.AddToClassList("tp-team--fav");
 
-            // 格付けマーク（◎○▲ ＋ ラベル）
-            var mark = new VisualElement();
-            mark.AddToClassList("tp-mark");
-            var sym = new Label(c.MarkSym);
-            sym.AddToClassList("tp-mark__sym");
-            sym.AddToClassList("tp-mark__sym--" + c.MarkClass);
-            mark.Add(sym);
-            var mlabel = new Label(c.MarkLabel);
-            mlabel.AddToClassList("tp-mark__label");
-            mark.Add(mlabel);
-            team.Add(mark);
-
-            var body = new VisualElement();
-            body.AddToClassList("tp-body");
-
-            var sub = new VisualElement();
-            sub.AddToClassList("tp-team-sub");
-            // 校名は常に太明朝＝SchoolName 部品（設計書16 §1 のシグネチャ規則）。
-            sub.Add(UiComponents.SchoolName(c.Name));
-            if (c.IsCentury) sub.Add(UiComponents.CenturyMark());   // 21世紀枠の印は校名の右（issue #1937）
-            if (!string.IsNullOrEmpty(c.PrefectureName))
-            {
-                // 他県と当たる大会は校名の右に県名（issue #2302）。シードと同じ控えめな字＝出場校の名簿の「代表」と同じ情報。
-                var pref = new Label(c.PrefectureName);
-                pref.AddToClassList("tp-seed");
-                pref.AddToClassList("tp-team-sub__pref");
-                sub.Add(pref);
-            }
-            var chip = UiComponents.RankChipLegacy(c.TierLetter);
-            chip.text = "総合 " + c.TierLetter;
-            chip.AddToClassList("tp-team-sub__rank");
-            sub.Add(chip);
-            if (!string.IsNullOrEmpty(c.SeedLabel))   // 全校が抽選の大会はシードの欄を出さない（issue #2549）
-            {
-                var seed = new Label(c.SeedLabel);
-                seed.AddToClassList("tp-seed");
-                sub.Add(seed);
-            }
-            body.Add(sub);
-
-            var blurb = new Label(Kinsoku.Apply(c.Blurb));
-            blurb.AddToClassList("tp-blurb");
-            body.Add(blurb);
-
-            team.Add(body);
-            team.Add(Radar(c.Radar, c.TierLetter, "tp-radar--card"));
-            return team;
-        }
-
-        /// <summary>案を見比べるための切り替え（0＝縦に4枚・右に6角形／1＝横に4校）。</summary>
-        internal static int LayoutForCapture;
-        internal static void SetLayoutForCapture(int n) => LayoutForCapture = n;
-        internal void RenderForCapture() => Render();
-
-        private static VisualElement Radar(System.Collections.Generic.List<KokoSim.Unity.Players.RadarAxis> axes, string grade, string cls)
-        {
-            var host = new VisualElement();
-            host.AddToClassList("tp-radar");
-            host.AddToClassList(cls);
-            new RadarChartView(host, 0.37f, 1.20f, RadarLabelSize.Normal, cls == "tp-radar--col" ? 1.34f : 1.40f).SetData(axes, grade);
-            return host;
-        }
-
-        /// <summary>横に4校を並べる形の1枚（印 → 校名 → 6角形 → 寸評）。</summary>
-        private static VisualElement BuildColumnCard(TournamentPreviewState.ContenderRow c)
-        {
-            var team = new VisualElement();
-            team.AddToClassList("tp-team");
-            team.AddToClassList("tp-team--col");
-            if (c.IsFavorite) team.AddToClassList("tp-team--fav");
-
             var top = new VisualElement();
             top.AddToClassList("tp-col__top");
-            var sym = new Label(c.MarkSym);
-            sym.AddToClassList("tp-mark__sym");
-            sym.AddToClassList("tp-mark__sym--" + c.MarkClass);
-            top.Add(sym);
+            top.Add(UiComponents.ContenderMark(c.MarkClass));
             var mlabel = new Label(c.MarkLabel);
             mlabel.AddToClassList("tp-col__mark");
+            mlabel.AddToClassList("f-body-bd");
             top.Add(mlabel);
             var chip = UiComponents.RankChipLegacy(c.TierLetter);
             chip.text = "総合 " + c.TierLetter;
@@ -852,7 +789,7 @@ namespace KokoSim.Unity.Tournament
             if (c.IsCentury) sub.Add(UiComponents.CenturyMark());
             team.Add(sub);
 
-            team.Add(Radar(c.Radar, c.TierLetter, "tp-radar--col"));
+            team.Add(Radar(c.Radar, c.TierLetter, "tp-radar--card"));
 
             var blurb = new Label(Kinsoku.Apply(c.Blurb));
             blurb.AddToClassList("tp-blurb");
@@ -959,34 +896,6 @@ namespace KokoSim.Unity.Tournament
             var l = new Label(text);
             l.AddToClassList(cls);
             return l;
-        }
-
-        private static VisualElement Bar(string label, int value, bool defense)
-        {
-            var bar = new VisualElement();
-            bar.AddToClassList("tp-bar");
-
-            var top = new VisualElement();
-            top.AddToClassList("tp-bar__top");
-            var l = new Label(label);
-            l.AddToClassList("tp-bar__label");
-            var val = new Label(value.ToString());
-            val.AddToClassList("tp-bar__val");
-            val.AddToClassList("f-num");   // 数値はコンデンス書体（UI原則③・設計書16 §2）
-            top.Add(l);
-            top.Add(val);
-            bar.Add(top);
-
-            var track = new VisualElement();
-            track.AddToClassList("tp-track");
-            var fill = new VisualElement();
-            fill.AddToClassList("tp-fill");
-            if (defense) fill.AddToClassList("tp-fill--def");
-            fill.style.width = Length.Percent(Mathf.Clamp(value, 0, 100));
-            track.Add(fill);
-            bar.Add(track);
-
-            return bar;
         }
 
         private void SetText(string name, string text)

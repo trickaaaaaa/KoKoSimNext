@@ -63,7 +63,7 @@ namespace KokoSim.Unity.Shell
             if (field.Count < 2)
             {
                 UnityEngine.Debug.LogWarning(
-                    $"[春季地区大会] {RegionalEntry.RegionDisplayName(myRegion)}大会の出場校が {field.Count} 校＝開催できない。");
+                    $"[春季地区大会] {PrefectureNames.RegionDisplayName(myRegion)}大会の出場校が {field.Count} 校＝開催できない。");
                 return false;
             }
 
@@ -165,7 +165,7 @@ namespace KokoSim.Unity.Shell
         internal static string Title(string region, int yearIndex)
         {
             var year = SeasonClock.SeasonBaseYear + (yearIndex - 1);
-            return year + "年 春季" + RegionalEntry.RegionDisplayName(region) + "大会";
+            return year + "年 春季" + PrefectureNames.RegionDisplayName(region) + "大会";
         }
     }
 }

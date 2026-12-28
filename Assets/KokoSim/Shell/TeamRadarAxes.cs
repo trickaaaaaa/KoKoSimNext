@@ -11,17 +11,24 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public static class TeamRadarAxes
     {
-        public static List<RadarAxis> Of(TeamStrength s) => new List<RadarAxis>
-        {
-            Axis("打撃力", s.Batting), Axis("投手力", s.Pitching), Axis("守備力", s.Defense),
-            Axis("機動力", s.Mobility), Axis("選手層", s.Depth), Axis("精神力", s.Mental),
-        };
+        public static List<RadarAxis> Of(TeamStrength s) => Build(s, numbers: true);
 
-        private static RadarAxis Axis(string label, double value) => new RadarAxis
+        /// <summary>数字を出さない軸（大会展望。強さは形の大きさだけで見せる・オーナー決定 2026-12-28・issue #3428）。</summary>
+        public static List<RadarAxis> WithoutNumbers(TeamStrength s) => Build(s, numbers: false);
+
+        private static List<RadarAxis> Build(TeamStrength s, bool numbers)
         {
-            Label = label,
-            Value01 = (float)Math.Max(0.0, Math.Min(1.0, value / 100.0)),
-            ValueText = Tiers.DisplayPoints(value).ToString(),
-        };
+            RadarAxis Axis(string label, double value) => new RadarAxis
+            {
+                Label = label,
+                Value01 = (float)Math.Max(0.0, Math.Min(1.0, value / 100.0)),
+                ValueText = numbers ? Tiers.DisplayPoints(value).ToString() : "",
+            };
+            return new List<RadarAxis>
+            {
+                Axis("打撃力", s.Batting), Axis("投手力", s.Pitching), Axis("守備力", s.Defense),
+                Axis("機動力", s.Mobility), Axis("選手層", s.Depth), Axis("精神力", s.Mental),
+            };
+        }
     }
 }

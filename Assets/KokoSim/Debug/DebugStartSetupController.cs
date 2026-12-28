@@ -114,7 +114,7 @@ namespace KokoSim.Unity.Debugging
             for (var id = 0; id < PrefectureNames.Japanese.Count; id++)
             {
                 var name = PrefectureNames.JapaneseOf(id);
-                var region = RegionalEntry.RegionDisplayName(PrefectureNames.RegionOf(id));
+                var region = PrefectureNames.RegionDisplayName(PrefectureNames.RegionOf(id));
                 labels.Add(region == name ? name : name + "（" + region + "）");
             }
             _pref.choices = labels;

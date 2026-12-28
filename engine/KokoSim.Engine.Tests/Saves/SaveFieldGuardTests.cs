@@ -185,6 +185,7 @@ public sealed class SaveFieldGuardTests
             new("決勝", 0, "北嶺", "校3", -1, 503, 5, 4, ManagerInvolved: true),
             new("準決勝", 1, "校3", "校7", 503, 507, 11, 1, ManagerInvolved: false, MercyEnded: true),
         },
+        [nameof(SaveState.SenbatsuPlacings)] = () => new List<SchoolPlacing> { new(120, 2, 16) },
         [nameof(SaveState.LastRegionalMatches)] = () => new List<BracketMatch> { new("1回戦", 3, "校1", "校2", 501, 502, 2, 0, false) },
         [nameof(SaveState.BatteryInnings)] = () => new List<BatteryInningsEntry> { new(9, 2, 34.5), new(12, 2, 3.25) },
         [nameof(SaveState.ManagerPostings)] = () => new List<ManagerPosting>
