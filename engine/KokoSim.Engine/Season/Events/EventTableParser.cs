@@ -222,6 +222,10 @@ public static class EventTableParser
 
             if (isItem)
             {
+                // 見出し（variants/outcomes/choices/lines）と同じ深さの "- " は、要素として読まれず黙って壊れる（要素ゼロ・会話が1本につながる）ので例外にする。
+                if (indent > 2 && ((listKind.Length > 0 && variantsKeyIndent >= 0 && indent == variantsKeyIndent)
+                                   || (linesKeyIndent >= 0 && indent == linesKeyIndent)))
+                    throw new FormatException($"{id ?? "(id 前)"}: リストの \"- \" は見出しより深く書く: {line.Trim()}");
                 if (indent <= 2)
                 {
                     FlushEvent();                                   // events: 直下＝イベント1件
@@ -242,7 +246,8 @@ public static class EventTableParser
             }
 
             var colon = body.IndexOf(':');
-            if (colon <= 0) continue;
+            if (colon <= 0)
+                throw new FormatException($"{id ?? "(id 前)"}: コロンの無い行（months の縦並び・say の折り返しは書けない）: {line.Trim()}");
             var key = body.Substring(0, colon).Trim();
             var value = Unquote(body.Substring(colon + 1).Trim());
 
@@ -394,7 +399,8 @@ public static class EventTableParser
     private static IReadOnlyList<int>? ParseMonths(string? id, string value)
     {
         var body = value.Trim().TrimStart('[').TrimEnd(']');
-        if (body.Trim().Length == 0) return null;
+        if (body.Trim().Length == 0)
+            throw new FormatException($"{id}: months が空（`[12, 1, 2]` の形で1行に書く。縦に並べると通年になってしまう）");
         var list = new List<int>();
         foreach (var tok in body.Split(','))
         {

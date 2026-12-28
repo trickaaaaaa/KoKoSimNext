@@ -175,6 +175,18 @@ public sealed class LoadStrictnessTests
         Assert.Throws<FormatException>(() => EventTableParser.Parse(EventHead + "    " + line + "\n    text: a\n"));
     }
 
+    // issue #3042: YAML として正しくても、このパーサが読めない書き方は黙って捨てずに例外にする。
+    [Theory]
+    [InlineData("    months:\n      - 12\n      - 1\n")]                                   // months の縦並び
+    [InlineData("    months:\n")]                                                            // months が空
+    [InlineData("    variants:\n      - lines:\n          - who: coach\n            say: \"x\n              y\"\n")] // say の折り返し
+    [InlineData("    kind: Choice\n    choices:\n    - stance: scold\n      label: a\n")] // choices の "- " が見出しと同じ深さ
+    [InlineData("    variants:\n    - lines:\n        - who: coach\n          say: x\n")]  // variants の "- " が見出しと同じ深さ
+    public void Event_UnreadableYamlShape_Throws(string block)
+    {
+        Assert.Throws<FormatException>(() => EventTableParser.Parse(EventHead + "    text: a\n" + block));
+    }
+
     // リストの後ろに書いたイベント直下のキーは、最後の要素ではなくイベント直下のものとして読む（issue #3021）。
     [Fact]
     public void Event_EffectsAfterOutcomes_BelongToEvent()

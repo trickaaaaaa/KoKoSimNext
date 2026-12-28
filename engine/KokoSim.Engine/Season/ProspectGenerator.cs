@@ -662,7 +662,7 @@ public sealed record RosterCoefficients
 
     // --- 投げ方の癖（issue #1975・2026-12-05 オーナー決定）: 投法の中心のまわりの個人差。σ＝投法による差の1/6、
     //     差の1/3（≒2σ）で打ち切る＝上手と横手の分布は重ならない。エクステンションだけ大きめ（中心は 16.74m のまま）。
-    //     入部時に決まり固定（生成・セーブは PR2）。意味・符号は PitcherAttributes の同名の値。
+    //     入部時に決まり固定（セーブにも載る）。意味・符号は PitcherAttributes の同名の値。
     /// <summary>リリースの高さのずれのσ[m]。</summary>
     public double QuirkReleaseHeightSigmaM { get; init; } = 0.12;
     /// <summary>リリースの高さのずれの打ち切り[m]（±）。</summary>

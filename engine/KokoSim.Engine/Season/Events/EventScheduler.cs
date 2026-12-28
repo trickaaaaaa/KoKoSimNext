@@ -6,6 +6,8 @@ namespace KokoSim.Engine.Season.Events;
 /// <summary>
 /// 1週の発火イベント。<see cref="Script"/> は発火時に確定した会話（issue #609）＝
 /// 提示層は選び直さない（何度開いても同じ文になる）。
+/// ただし選択肢つきイベントは例外で、当事者が決まってから提示側（EventService.BuildChoiceEvent）が
+/// その選手の性格に合う会話を引き直す（issue #1599）。この <see cref="Script"/> は使わない。
 /// </summary>
 public sealed record FiredEvent(GameEvent Event, int Week, EventScript Script);
 

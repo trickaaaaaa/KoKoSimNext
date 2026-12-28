@@ -107,7 +107,7 @@ public sealed class DevelopingPlayer
     /// <summary>
     /// 投げ方の癖（issue #1975）。投法（<see cref="ThrowingStyle"/>）と同じく入部時に決まり固定で、試合投影時
     /// （<see cref="RosterTeamBuilder.ToPlayer"/>）に <see cref="Players.PitcherAttributes"/> の同名の値へそのまま写す。
-    /// 意味・符号は <see cref="Players.PitcherAttributes.SpinTiltQuirkDeg"/> ほか。既定0＝投法の中心どおり（生成・セーブは PR2）。
+    /// 意味・符号は <see cref="Players.PitcherAttributes.SpinTiltQuirkDeg"/> ほか。既定0＝投法の中心どおり。入部時に決まり（ProspectGenerator）、セーブにも載る。
     /// </summary>
     public double SpinTiltQuirkDeg { get; set; }
 
@@ -150,7 +150,7 @@ public sealed class DevelopingPlayer
     /// 鍛える球種（変化球練習＝<see cref="TrainingMenu.BreakingBall"/> の主効果が狙う球種。設計書03 §3.1・issue #2067）。
     /// null＝未指定（既定・旧セーブ相当）＝全球種に均等（今の動きと不変、オーナー決定 2026-12-05）。
     /// <see cref="LearnedPitches"/> に無い球種（未習得・ストレート）を指していても安全に無視され、
-    /// 未指定と同じ動きへ落ちる（<see cref="DevelopmentModel"/>）。UIからの設定・コピーは将来issue（練習画面）。
+    /// 未指定と同じ動きへ落ちる（<see cref="DevelopmentModel"/>）。設定は練習画面のモーダルからできる。計画のコピー（`CopyPlanFrom`）は鍛える球種を写さない。
     /// </summary>
     public PitchType? BreakingBallFocus { get; set; }
 
