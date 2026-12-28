@@ -3029,11 +3029,23 @@ namespace KokoSim.Unity.Match
         {
             if (pt.LocationX is not { } x || pt.LocationY is not { } y) return null;
             var tr = pt.Trajectory;
+            // 球速の差を見た目だけ広げる（issue #3431）。時間と縦変化をここ1か所で置き換える＝
+            // 振りかぶり・リリース・捕手の寄せ・打者のスイングは全部同じ時間を見る。弾道なし（0）は変換しない
+            var flightT = tr?.FlightTimeSeconds ?? 0.0;
+            var ivb = tr?.InducedVerticalBreakM ?? 0.0;
+            if (flightT > 0.0)
+            {
+                var shown = KokoSim.Engine.Match.Timeline.Playback.PitchFlightPath.EmphasizedFlightSeconds(
+                    flightT, DuelTuning.PitchSpeedEmphasisPower, DuelTuning.PitchSpeedReferenceSeconds,
+                    DuelTuning.PitchSpeedSlowKneeSeconds);
+                ivb = KokoSim.Engine.Match.Timeline.Playback.PitchFlightPath.VerticalBreakForDisplayedFlight(ivb, flightT, shown);
+                flightT = shown;
+            }
             return new DuelPitchFlight(
                 (float)x, (float)y,
                 (float)(pt.AimX ?? x), (float)(pt.AimY ?? y),
-                (float)(tr?.FlightTimeSeconds ?? 0.0),         // 0 は rig 側で既定（BallFlightSeconds）へ落ちる
-                (float)(tr?.InducedVerticalBreakM ?? 0.0),
+                (float)flightT,                                // 0 は rig 側で既定（BallFlightSeconds）へ落ちる
+                (float)ivb,
                 (float)(tr?.InducedHorizontalBreakM ?? 0.0),
                 (float)(pt.VelocityKmh ?? 0.0),
                 (float)(tr?.VsFastballVerticalM ?? 0.0),       // 直球との差（変化球の見せ方だけ・issue #2449）

@@ -91,6 +91,35 @@ public static class PitchFlightPath
     }
 
     /// <summary>
+    /// 球速の差を<b>見た目だけ</b>広げた飛翔時間[s]（issue #3431・表示専用）。
+    /// <c>T ≤ slowKnee</c> では <c>Tv = T0·(T/T0)^power</c>、それより遅い球は差をこれ以上広げず
+    /// <c>Tv = T + (slowKnee^power / T0^(power−1) − slowKnee)</c>（実時間＋定数。境目で値も順番もつながる）。
+    /// <c>flightSeconds ≤ 0</c>（弾道なし）は変換しない。
+    /// </summary>
+    /// <param name="flightSeconds">実際の飛翔時間[s]。</param>
+    /// <param name="power">次数（1＝変換なし）。</param>
+    /// <param name="referenceSeconds">基準の飛翔時間[s]（130km/h の直球）。この値は変わらない。</param>
+    /// <param name="slowKneeSeconds">遅い側の境目[s]。これより長い球は実時間＋定数に切り替える。</param>
+    public static double EmphasizedFlightSeconds(
+        double flightSeconds, double power, double referenceSeconds, double slowKneeSeconds)
+    {
+        if (flightSeconds <= 0.0 || referenceSeconds <= 0.0 || power == 1.0) return flightSeconds;
+        double Curve(double t) => referenceSeconds * System.Math.Pow(t / referenceSeconds, power);
+        if (flightSeconds <= slowKneeSeconds) return Curve(flightSeconds);
+        return flightSeconds + (Curve(slowKneeSeconds) - slowKneeSeconds);
+    }
+
+    /// <summary>
+    /// 飛翔時間を <paramref name="flightSeconds"/> → <paramref name="displaySeconds"/> に置き換えるとき、
+    /// 縦の山なりの形（<c>(g/2)·T² − IVB</c>）を保つ誘発縦変化: <c>IVB' = IVB + (g/2)·(Tv² − T²)</c>。
+    /// 横変化は時間に依存しない（<see cref="At"/> の逸れは <c>IHB·u(1−u)</c>）のでそのまま渡す。
+    /// </summary>
+    public static double VerticalBreakForDisplayedFlight(
+        double inducedVerticalBreakM, double flightSeconds, double displaySeconds)
+        => inducedVerticalBreakM
+           + GravityMps2 / 2.0 * (displaySeconds * displaySeconds - flightSeconds * flightSeconds);
+
+    /// <summary>
     /// 判定面（本塁 z=0）より奥へも運ぶ版（Issue #337 系の捕球表現）。捕手のミットは本塁の
     /// 0.5〜0.8m 後ろにあるので、判定面で止めると球はミットの手前で消える。
     ///

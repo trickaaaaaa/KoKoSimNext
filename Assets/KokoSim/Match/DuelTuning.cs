@@ -29,6 +29,14 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public static float BreakEmphasisScale = 1.5f, BreakEmphasisLatePower = 3f;
 
+        /// <summary>
+        /// 球速の差を見た目だけ広げる（issue #3431・<c>PitchFlightPath.EmphasizedFlightSeconds</c>）。
+        /// 飛ぶ時間を <c>T0·(T/T0)^次数</c> に置き換える＝130km/h（基準 0.488 秒）は変わらず、速い球は短く遅い球は長く。
+        /// 境目（100km/h のカーブ 0.636 秒）より遅い球は実時間＋定数で差をそれ以上広げない。次数 1 で無効。
+        /// 表示専用（判定・成績・乱数・指紋に触れない）。**絵で決める値**＝オーナーが見比べ動画で「強め」に決定（2026-12-28）。
+        /// </summary>
+        public static float PitchSpeedEmphasisPower = 2f, PitchSpeedReferenceSeconds = 0.488f, PitchSpeedSlowKneeSeconds = 0.636f;
+
         /// <summary>本塁打の構えへ移るクロスフェードの長さ[s]。**絵で決める値**。</summary>
         public static float HomeRunCrouchFadeSeconds = 0.35f;
 
