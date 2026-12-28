@@ -133,7 +133,6 @@ public sealed class AnalyticsSavesTests
         Assert.Equal(pitches[0].VelocityKmh, loaded.VelocityKmh);
     }
 
-    /// <summary>書けてしまった int.MinValue のセーブも読める。int を超える桁は壊れたセーブとして FormatException 系で落ちる。</summary>
     /// <summary>週が50以上で保存された練習試合の記録は、読み込むと年内の週へ直る。公式戦の記録は変わらない（#3067）。</summary>
     [Fact]
     public void PracticeGameSavedWithAbsoluteWeek_IsFoldedToWeekOfYear()
@@ -149,6 +148,7 @@ public sealed class AnalyticsSavesTests
         Assert.Equal(new[] { 13, 12, 20 }, loaded.Select(g => g.Header.Week).ToArray());
     }
 
+    /// <summary>書けてしまった int.MinValue のセーブも読める。int を超える桁は壊れたセーブとして FormatException 系で落ちる。</summary>
     [Fact]
     public void IntMinValue_InASavedRecord_CanBeLoaded()
     {

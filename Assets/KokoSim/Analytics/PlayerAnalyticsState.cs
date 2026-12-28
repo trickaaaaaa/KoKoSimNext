@@ -419,7 +419,7 @@ namespace KokoSim.Unity.Analytics
             return BuildTournamentOptionsFor(GameSession.Current.Analytics.Games, new[] { playerId });
         }
 
-        /// <summary>いまの部員のだれかが出た（年×大会種別）の一覧。新しい順。［一覧］は部員全員を見るので、選手を問わず挙げる。
+        /// <summary>いまの部員のだれかが出た（年×大会種別）の一覧。新しい順。［一覧］は部員全員を見るので、部員のだれか1人でも出ていれば挙げる。
         /// いまの部員が1人も出ていない昔の大会は挙げない（設計書24 §14.0・#3067）。</summary>
         private static List<PlayerAnalyticsTournamentOption> BuildTeamTournamentOptions()
             => BuildTournamentOptionsFor(GameSession.Current.Analytics.Games, RosterService.Active.Select(p => p.Id).ToHashSet());
