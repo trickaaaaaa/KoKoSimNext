@@ -43,6 +43,7 @@ public sealed record GameEventHeader
     public int SchoolId { get; init; } = MatchRecordBook.ManagerKey;
     /// <summary>年度（YearIndex・1始まり）。</summary>
     public int Year { get; init; }
+    /// <summary>年内の週（0〜49）。通算の週ではない（練習試合も同じ。G12 の期の振り分けが引く）。</summary>
     public int Week { get; init; }
     /// <summary>試合日の月日。0＝無し（練習試合）。</summary>
     public int Month { get; init; }

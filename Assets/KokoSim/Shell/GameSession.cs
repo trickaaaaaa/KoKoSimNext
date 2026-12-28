@@ -1544,7 +1544,7 @@ namespace KokoSim.Unity.Shell
             // 年度は GameClock から引く（Year は大会に入るときしか更新されない）。月日は無し。
             RecordAnalytics(result, new GameEventHeader
             {
-                Year = GameClock.YearIndex, Week = _practiceWeek, RoundName = "練習試合",
+                Year = GameClock.YearIndex, Week = GameClock.Week, RoundName = "練習試合",   // 年内の週（_practiceWeek は種用の通算週）
                 OpponentId = PracticeOpponent?.Id ?? GameEventHeader.UnknownOpponent,
                 OpponentName = PracticeOpponent?.Name ?? "", OpponentTier = PracticeOpponent?.Tier ?? default,
                 ManagerIsAway = managerIsAway,
