@@ -96,6 +96,9 @@ namespace KokoSim.Unity.Match
             Baserunning = ctx.Baserunning with
             {
                 // 暴投・捕逸・振り逃げは確率を上げず、窓の頭で ForceNextForCapture（ForcedOutcome）で強制して出す（issue #3419）。
+                // ただし振り逃げは「3球目が低い球／大きく外れた球」（CanBatteryMiss）でしか成り立たず、DroppedThirdStrike の強制は
+                // このゲートを開けない（暴投の強制だけ開ける）。確率は既定のまま、ゲートだけ全開にして強制が効くようにする。
+                BatteryMissLowY = _set == Set.Battery ? 99.0 : ctx.Baserunning.BatteryMissLowY,
                 // issue #489: 盗塁死（タッチアウト）の絵を必ず出す。バイアスを負へ大きく振って
                 // 必ず刺される側へ倒す（margin→logisticのバイアス項なので確実に振り切る）。
                 StealSuccessBias = -3.0,
