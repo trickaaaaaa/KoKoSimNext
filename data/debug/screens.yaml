@@ -768,6 +768,9 @@ screens:
       - show: PlayerList
       - wait: 5
       - shot: 02-player-radar
+      - scroll_to: radar
+      - wait: 5
+      - shot: 02b-player-radar-scrolled
       - click: sort-btn
       - wait: 5
       - shot: 03-after-sort
