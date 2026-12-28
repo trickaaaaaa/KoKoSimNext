@@ -3464,6 +3464,11 @@ namespace KokoSim.Unity.Match
 
         /// <summary>テスト用: 捕手の構えの横の位置（BasePos.x）。</summary>
         internal float CatcherBaseXForTest => _catcher != null ? _catcher.BasePos.x : 0f;
+        /// <summary>テスト用（issue #3095）: 捕手の体が構えの位置から横へずれている量[m]。</summary>
+        internal float CatcherXFromBaseForTest => _catcher?.Go != null ? _catcher.Go.transform.localPosition.x - _catcher.BasePos.x : 0f;
+        /// <summary>テスト用（issue #3095）: 捕手の素手の位置（腰から・ステージの向き）[m]。</summary>
+        internal Vector3 CatcherBareHandFromHipsForTest => _root.transform.InverseTransformVector(
+            _catcher.Animator.GetBoneTransform(HumanBodyBones.RightHand).position - _catcher.Animator.GetBoneTransform(HumanBodyBones.Hips).position);
 
         /// <summary>この球の残差（実着弾−狙い）[m]。x=左右, y=高さ。<see cref="StanceCatcherToAim"/> が控える。</summary>
         private Vector2 _catcherResidual;
@@ -3492,7 +3497,7 @@ namespace KokoSim.Unity.Match
         /// （<see cref="DuelCalibration.BallInHandOffset"/>）を手ボーンローカルで足す。
         /// 手ボーンローカルで持つので、以後は手がどう動いても球は手の中（掌側）に留まる。
         /// </summary>
-        private void HoldBallInHand()
+        private void HoldBallInHand(bool keepCatcherReturn = false)
         {
             if (_ball == null || _pitcher == null || _pitcher.Animator == null) return;
             var hand = _pitcher.Animator.GetBoneTransform(HumanBodyBones.RightHand);
@@ -3507,7 +3512,9 @@ namespace KokoSim.Unity.Match
             _ballHeld = true;
             _ballInMitt = false;   // 前球がミットの中に残っていても投手の手へ戻す
             _ballT = -1f;
-            _catcherShiftT = -1f;   // 前球の体寄せの戻り残りを持ち越さない（次の球の構えが基準）
+            // 前球の体寄せの戻り残りを持ち越さない（次の球の構えが基準）。同じ打席のカットバックでは戻りの途中のことがある
+            // ＝止めると外れた球の側へ最大20cmずれたまま次のリリースまで固まるので、最後まで戻らせる（issue #3095）
+            if (!keepCatcherReturn) _catcherShiftT = -1f;
             _ball.transform.SetParent(hand, false);
             // 前球がミットの中だと局所縮尺がミット基準に書き換わっている（TryPutBallInMitt）＝手の中は実寸へ戻す（issue #3095）
             _ball.transform.localScale = Vector3.one * BallRealDiameterM;
@@ -4213,7 +4220,7 @@ namespace KokoSim.Unity.Match
                     // 2球目以降も球を握って振りかぶる（設計書18 §4.5-③・issue #3095）。前の球の打球の表示が
                     // 続いていると UpdateBall が手の子の球へ打球の位置を書くので、先に畳む
                     if (_battedT >= 0f || _batted != null) { _battedT = -1f; _batted = null; _battedLeftFrame = false; _trail.Clear(); _trailNow = -1f; }
-                    HoldBallInHand();
+                    HoldBallInHand(keepCatcherReturn: true);
                 }
             }
 

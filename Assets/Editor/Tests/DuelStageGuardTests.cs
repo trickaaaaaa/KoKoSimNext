@@ -102,25 +102,80 @@ namespace KokoSim.EditorTests
             Assert.That(rig.BatterPoseAdvancedForTest, Is.True, "2コマ進んだ Tick で前のコマの書き直しの印が消えた");
         }
 
-        [Test]
-        public void MultiFrameTick_BatterBonesMatchSingleFrameTicks()
+        /// <summary>
+        /// 1回の Tick で2コマ進んで据え置き（振り切り）へ入っても、1コマずつ進めたときと骨の位置が同じ。
+        /// 1コマ目で据え置きへ入り2コマ目で書き直しの印が消えると、補正の無い姿勢で固まる。どちらのコマで入るかは
+        /// 位相しだいなので、頭を1コマずらした2通りを回す。
+        /// </summary>
+        [TestCase(0)]
+        [TestCase(1)]
+        public void MultiFrameTick_EnteringSwingHold_BonesMatchSingleFrameTicks(int leadFrames)
+        {
+            var rig = Rig;
+            var single = BonesAtSwingHold(rig, 1, 0);
+            var multi = BonesAtSwingHold(rig, 2, leadFrames);
+            Assert.That(multi.Length, Is.EqualTo(single.Length));
+            // 先頭は腰。腰からの位置で比べる（足の運びが1コマずれるぶんの平行移動は見ない）。末尾のバットは両手から組むので外す
+            for (int i = 1; i < multi.Length - 1; i++)
+                Assert.That(Vector3.Distance(multi[i] - multi[0], single[i] - single[0]), Is.LessThan(0.01f), $"骨{i}の位置が1コマずつと違う");
+        }
+
+        /// <summary>空振りさせ、振り切りの据え置きへ入った瞬間の打者の骨の位置（ステージ座標）。</summary>
+        private static Vector3[] BonesAtSwingHold(DuelStageRig rig, int framesPerTick, int leadFrames)
         {
             float step = 1f / DuelStageRig.PoseFps;
-            // リグは同時に2つ持てない（片付けで互いの役者が消える）＝順に作って骨の位置だけ持ち越す
+            rig.ResetForNewPlateAppearance();
+            for (int i = 0; i < 24; i++) rig.Tick(step);
+            rig.OnPitchReleased(-1f, DuelPitchOutcome.SwingMiss, new DuelPitchFlight(0f, 0.7f, 0f, 0.7f, 0.5f, 0.3f, 0f));
+            for (int i = 0; i < leadFrames; i++) rig.Tick(step);
+            for (int i = 0; i < 60 && !rig.BatterHolding; i++) rig.Tick(framesPerTick * step);
+            Assert.That(rig.BatterHolding, Is.True, "前提: 振り切りの据え置きに入った");
+            return rig.HbBatterPoseForTest();
+        }
+
+        /// <summary>
+        /// 横へ外れた遅い球のあと、捕手は次のリリースまでに構えの位置へ戻り切る。カットバックで球を投手の手へ戻すときに
+        /// 体寄せの戻りまで打ち切ると、外れた側へ最大20cmずれたまま固まる。
+        /// </summary>
+        [TestCase(0.35f)]
+        [TestCase(-0.35f)]
+        public void CutbackToNextWindup_LetsCatcherFinishReturning(float missX)
+        {
             var rig = Rig;
-            rig.Tick(2f * step + 0.002f);                       // 1回の Tick で2コマ
-            var multi = (Vector3[])rig.HbBatterPoseForTest().Clone();
-            rig.Dispose();
-            var b = new DuelStageRig();
-            _rig = b;   // TearDown が片付ける
-            if (!b.Available) Assert.Ignore("2つ目のリグが組めない");
-            b.EnsureSize(320, 180);
-            for (int i = 0; i < 24; i++) b.Tick(step);
-            b.Tick(step + 0.001f); b.Tick(step + 0.001f);       // 1コマずつ
-            var single = b.HbBatterPoseForTest();
-            Assert.That(multi.Length, Is.EqualTo(single.Length));
-            for (int i = 0; i < multi.Length; i++)
-                Assert.That(Vector3.Distance(multi[i], single[i]), Is.LessThan(0.005f), $"骨{i}の位置が1コマずつと違う");
+            const float dt = 1f / 60f;
+            rig.OnPitchReleased(DuelStageRig.DefaultPitchInterval, DuelPitchOutcome.CalledStrike,
+                new DuelPitchFlight(missX, 0.7f, 0f, 0.7f, 0.66f, 0.3f, 0f));
+            float widest = 0f;
+            for (float t = 0f; t < DuelStageRig.DefaultPitchInterval - 2f * dt; t += dt)
+            {
+                rig.Tick(dt);
+                widest = Mathf.Max(widest, Mathf.Abs(rig.CatcherXFromBaseForTest));
+            }
+            Assert.That(widest, Is.GreaterThan(0.2f), "前提: 捕手が外れた球へ体を寄せた");
+            Assert.That(rig.HasCutToNextWindup, Is.True, "前提: 次の振りかぶりへ入った");
+            Assert.That(rig.PitcherBallHeldForTest, Is.True);
+            Assert.That(Mathf.Abs(rig.CatcherXFromBaseForTest), Is.LessThan(0.01f), "捕手が構えの位置へ戻り切っていない");
+        }
+
+        /// <summary>攻撃伝令の場面の間も、奥の捕手の素手は場面の前と同じ所（腰の後ろ）にある（#2244 の補正が抜けない）。</summary>
+        [TestCase(false, TestName = "OffenseTimeout_CatcherBareHandStaysBehind_RightBatter")]
+        [TestCase(true, TestName = "OffenseTimeout_CatcherBareHandStaysBehind_LeftBatter")]
+        public void OffenseTimeout_CatcherBareHandStaysBehind(bool batterLeft)
+        {
+            var rig = Rig;
+            rig.SetHandedness(batterLeft, false);
+            float step = 1f / DuelStageRig.PoseFps;
+            for (int i = 0; i < 24; i++) rig.Tick(step);
+            var before = rig.CatcherBareHandFromHipsForTest;
+            if (!rig.BeginOffenseTimeoutScene()) Assert.Ignore("攻撃伝令の場面が組めない（収録未導入の端末）");
+            float worst = 0f;
+            for (float t = 0f; t < 40f && !rig.TimeoutSceneDone; t += step)
+            {
+                rig.Tick(step);
+                worst = Mathf.Max(worst, Vector3.Distance(rig.CatcherBareHandFromHipsForTest, before));
+            }
+            Assert.That(rig.TimeoutSceneDone, "場面が終わらない");
+            Assert.That(worst, Is.LessThan(0.05f), $"場面の間に捕手の素手が {worst * 100f:F0}cm 動いた");
         }
 
         // ---- 本塁まわりの地面の絵（【試作】DuelStageRig.GroundDecal.cs） ----
