@@ -16,17 +16,20 @@ public sealed record TacticsCoefficients
     public override int GetHashCode() => GetType().GetHashCode();
 
     // ===== 攻撃サイン判断（StandardTacticsBrain） =====
-    /// <summary>送りバントを考え始めるイニング。</summary>
-    public int SacBuntFromInning { get; init; } = 7;
-    /// <summary>送りバント実行確率（好条件時）。タイブレークでは跳ね上がる（設計書09 §7）。</summary>
-    public double SacBuntProb { get; init; } = 0.55;
+    // 送りバントは1回から考える（issue #3435・オーナー決定 2026-12-29: 1校1試合に犠打 約1.0回。夏の県大会10県の実測で合わせた）。
+    /// <summary>送りバント実行確率（無死）。タイブレークでは跳ね上がる（設計書09 §7）。</summary>
+    public double SacBuntProb { get; init; } = 0.75;
     public double SacBuntTieBreakProb { get; init; } = 0.90;
-    /// <summary>この打者パワー以上なら打たせる。</summary>
-    public int SacBuntMaxPower { get; init; } = 58;
-    public int SacBuntMinSkill { get; init; } = 40;
-    /// <summary>ビハインド許容（−2点まで）とリード許容（+1点まで）。大差ではバントしない。</summary>
-    public int SacBuntMaxBehind { get; init; } = 2;
-    public int SacBuntMaxAhead { get; init; } = 1;
+    /// <summary>1死のとき、上の確率に掛ける倍率（1死からの送りバントはときどき。0＝しない）。</summary>
+    public double SacBuntOneOutFactor { get; init; } = 0.12;
+    /// <summary>
+    /// 打線（いまの9人）の平均パワーを、表示能力でこれだけ超える打者には打たせる。その打線の中で比べる＝学校の強さによらず送る。
+    /// 絶対値で決めていたときは、強豪校は全員が強打者・弱小校は全員がバント下手に当てはまり、どちらもほとんど送らなかった。
+    /// </summary>
+    public double SacBuntMaxAboveLineupMean { get; init; } = 8.0;
+    /// <summary>ビハインド許容（−4点まで）とリード許容（+4点まで）。大差ではバントしない。</summary>
+    public int SacBuntMaxBehind { get; init; } = 4;
+    public int SacBuntMaxAhead { get; init; } = 4;
 
     public int SqueezeFromInning { get; init; } = 8;
     public double SqueezeProb { get; init; } = 0.28;

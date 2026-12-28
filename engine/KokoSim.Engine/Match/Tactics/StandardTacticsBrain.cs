@@ -46,14 +46,12 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
             return OffensiveSign.Squeeze;
         }
 
-        // 送りバント: 無死で走者一塁 or 二塁・接戦・終盤（タイブレークでは価値が跳ね上がる §7）。
-        var buntBase = s.OnThird is null && s.Outs == 0
-                       && (s.OnFirst is not null || s.OnSecond is not null)
-                       && s.ScoreDiff >= -_c.SacBuntMaxBehind && s.ScoreDiff <= _c.SacBuntMaxAhead
-                       && P(s.Batter.Power) <= _c.SacBuntMaxPower && P(s.Batter.Bunt) >= _c.SacBuntMinSkill;
-        if (buntBase && (s.Inning >= _c.SacBuntFromInning || s.TieBreak))
+        // 送りバント: 走者一塁 or 二塁・大差でない・打線で抜けた強打者でない（タイブレークでは価値が跳ね上がる §7）。1死からはときどき。
+        if (IsSacBuntSpot(_c, s.OnFirst is not null, s.OnSecond is not null, s.OnThird is not null,
+                s.Outs, s.ScoreDiff, s.Batter.Power, s.OffenseLineupMeanPower))
         {
             var prob = s.TieBreak ? _c.SacBuntTieBreakProb : _c.SacBuntProb;
+            if (s.Outs == 1) prob *= _c.SacBuntOneOutFactor;
             if (rng.NextDouble() < prob) return OffensiveSign.SacrificeBunt;
         }
 
@@ -82,17 +80,22 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
     };
 
     /// <summary>
-    /// 相手の送りバント好機か（バントシフトの前提。CallOffense の送りバント判定の鏡写し＝点差の窓・打者のバント能力も同じ）。
-    /// 測定（grounder-gap-games）からも同じ判定を呼ぶための純関数（写しを増やさない・issue #2997）。
-    /// 打者の能力は表示値（<see cref="Player.Power"/>・<see cref="Player.Bunt"/>）。
+    /// 送りバントを考える場面か（走者・アウト・点差・打者）。パワーは表示値で、打線の平均との差で見る
+    /// （<see cref="TacticsCoefficients.SacBuntMaxAboveLineupMean"/>。平均が分からない＝0以下なら見ない）。
     /// </summary>
-    public static bool IsBuntThreat(TacticsCoefficients c, AbilityEffectCoefficients effect,
-        bool onFirst, bool onSecond, bool onThird, int outs, int inning, bool tieBreak, int scoreDiff,
-        int batterPower, int batterBunt)
-        => !onThird && outs == 0 && (onFirst || onSecond)
-           && (inning >= c.SacBuntFromInning || tieBreak)
+    public static bool IsSacBuntSpot(TacticsCoefficients c, bool onFirst, bool onSecond, bool onThird, int outs, int scoreDiff,
+        int batterPower, double lineupMeanPower)
+        => !onThird && outs <= 1 && (onFirst || onSecond)
            && scoreDiff >= -c.SacBuntMaxBehind && scoreDiff <= c.SacBuntMaxAhead
-           && effect.Phys(batterPower) <= c.SacBuntMaxPower && effect.Phys(batterBunt) >= c.SacBuntMinSkill;
+           && (lineupMeanPower <= 0.0 || batterPower <= lineupMeanPower + c.SacBuntMaxAboveLineupMean);
+
+    /// <summary>
+    /// 相手の送りバント好機か（バントシフトの前提）。CallOffense と同じ場面の判定のうち、無死だけ＝1死から送ることは少ないので敷かない。
+    /// 測定（grounder-gap-games）からも同じ判定を呼ぶための純関数（写しを増やさない・issue #2997）。
+    /// </summary>
+    public static bool IsBuntThreat(TacticsCoefficients c, bool onFirst, bool onSecond, bool onThird, int outs, int scoreDiff,
+        int batterPower, double lineupMeanPower)
+        => outs == 0 && IsSacBuntSpot(c, onFirst, onSecond, onThird, outs, scoreDiff, batterPower, lineupMeanPower);
 
     /// <summary>
     /// 外野を下げる強打者か。絶対基準（<see cref="TacticsCoefficients.OutfieldDeepMinPower"/>）と、
@@ -106,9 +109,9 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
 
     public DefensiveTactics CallDefense(in TacticsSituation s, IRandomSource rng)
     {
-        // バントシフト: 相手の送りバント好機（CallOffense の送りバント判定の鏡写し＝点差の窓・打者のバント能力も同じ）を読む。
-        var buntThreat = IsBuntThreat(_c, _br.AbilityEffect, s.OnFirst is not null, s.OnSecond is not null, s.OnThird is not null,
-            s.Outs, s.Inning, s.TieBreak, s.ScoreDiff, s.Batter.Power, s.Batter.Bunt);
+        // バントシフト: 相手の送りバント好機（CallOffense と同じ場面の判定・無死だけ）を読む。
+        var buntThreat = IsBuntThreat(_c, s.OnFirst is not null, s.OnSecond is not null, s.OnThird is not null,
+            s.Outs, s.ScoreDiff, s.Batter.Power, s.OffenseLineupMeanPower);
         var buntShift = buntThreat && rng.NextDouble() < _c.BuntShiftProb;
 
         // 内野前進: 三塁走者・2アウト未満・終盤の僅差（守備側リードは最大 InfieldInMaxLead）。
@@ -372,7 +375,7 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
     private int EffectivePower(Player p) => FormModel.EffectiveAbility(P(p.Power), p.Condition, _form.PowerPerStep);
 
     /// <summary>
-    /// 表示Lv→今の物差しのLv（issue #1080）。閾値（<c>coefficients.yaml</c> の <c>sac_bunt_min_skill</c> 等）は今の物差しの
+    /// 表示Lv→今の物差しのLv（issue #1080）。閾値（<c>coefficients.yaml</c> の <c>squeeze_min_bunt</c> 等）は今の物差しの
     /// 数字のまま置いてあるので、能力の絶対値を閾値に当てる所は必ずこれを通す（差・並びだけを見る所は通さなくても同じ）。
     /// </summary>
     private int P(int lv) => _br.AbilityEffect.Phys(lv);

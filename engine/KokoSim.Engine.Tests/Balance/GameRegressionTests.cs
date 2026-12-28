@@ -119,6 +119,8 @@ public sealed class GameRegressionTests
         // バント結果の内訳（issue #1092）: 打球の物理レースで処理点・処理時刻・処理野手を決める
         // ようになったオーナー決定の目安帯（犠打成功・封殺・内野安打）。スクイズ本塁封殺率は
         // ゆるいスモークテスト帯のまま（判定が暴走する重大バグだけを拾う。到達可能性は単体テストで固定済み）。
+        Assert.True(targets.SacrificeHitsPerTeam.Contains(s.SacrificeHitsPerTeam),
+            $"犠打（1チーム1試合） {s.SacrificeHitsPerTeam:F2} が帯外");
         Assert.True(targets.SacrificeBuntSuccessRate.Contains(s.SacrificeBuntSuccessRate),
             $"犠打成功率 {s.SacrificeBuntSuccessRate:P2}（試行 {s.TotalSacrificeBunts}） が帯外");
         Assert.True(targets.BuntForceOutRate.Contains(s.BuntForceOutRate),

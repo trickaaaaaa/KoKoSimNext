@@ -37,7 +37,6 @@ public static class ManagerTraitEffects
                 ManagerTrait.BuntHeavy => b with
                 {
                     SacBuntProb = Clamp01(b.SacBuntProb * ai.BuntHeavyBuntFactor),
-                    SacBuntFromInning = Math.Max(1, b.SacBuntFromInning - ai.BuntHeavyBuntInningEarlier),
                 },
                 ManagerTrait.RunAndGun => b with
                 {

@@ -1417,13 +1417,13 @@ momentum:
 # --- 采配（設計書09: サイン/守備指示/伝令/主将）🟡 判断閾値と効果量 ---
 tactics:
   # 攻撃サイン判断（StandardTacticsBrain＝委任・敵AIの土台）
-  sac_bunt_from_inning: 7
-  sac_bunt_prob: 0.55
+  # 送りバント（issue #3435・オーナー決定 2026-12-29: 1校1試合に犠打 約1.0回。1回から考える・`summer-profile` で合わせた）
+  sac_bunt_prob: 0.75              # 無死
+  sac_bunt_one_out_factor: 0.12    # 1死のとき上の確率に掛ける（1死からはときどき）
   sac_bunt_tie_break_prob: 0.90    # タイブレークでは犠打価値が跳ね上がる（§7）
-  sac_bunt_max_power: 58
-  sac_bunt_min_skill: 40
-  sac_bunt_max_behind: 2
-  sac_bunt_max_ahead: 1
+  sac_bunt_max_above_lineup_mean: 8.0   # 打線の平均パワーをこれだけ超える打者には打たせる（表示能力。打線の中で比べる＝強さによらず送る）
+  sac_bunt_max_behind: 4
+  sac_bunt_max_ahead: 4
   squeeze_from_inning: 8
   squeeze_prob: 0.28
   squeeze_vs_infield_in_factor: 0.6    # 相手の内野が前進のときスクイズ確率に掛ける倍率（設計書12 §5.2・#1491）
@@ -1657,7 +1657,6 @@ enemy_ai:
   # 数%の損（設計書11 §5 の想定）まで戻した。
   small_ball_steal_factor: 1.4
   small_ball_bunt_factor: 1.2
-  small_ball_bunt_inning_earlier: 1
   small_ball_hit_and_run_factor: 1.8
   small_ball_steal_min_success_relax: 0.0 # issue #2158: 旧0.08は損益分岐を割る負のEV許容だった（不変条件違反）
   small_ball_gamble_start_factor: 1.8   # 機動力校はギャンブル始動を多用（G3b）
@@ -1678,7 +1677,6 @@ enemy_ai:
   ace_dependent_defense_timeout_keep_prob: 0.45
   # ④ 監督傾向層（issue #55, 校風と別軸で0〜2個重なる采配の癖）
   bunt_heavy_bunt_factor: 1.5                 # 1) バント多用
-  bunt_heavy_bunt_inning_earlier: 2
   run_and_gun_steal_factor: 1.6              # 2) 盗塁・エンドラン好き
   run_and_gun_hit_and_run_factor: 1.8
   run_and_gun_steal_min_success_relax: 0.0  # 損益分岐を緩めない（issue #2987・校風 #2158 と同じ）。癖は頻度だけで出す

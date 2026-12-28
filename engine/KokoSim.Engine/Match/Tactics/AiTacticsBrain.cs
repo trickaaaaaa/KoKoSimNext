@@ -564,7 +564,6 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
                 DoubleStealMinSuccess = MathUtil.Clamp(b.DoubleStealMinSuccess - ai.SmallBallStealMinSuccessRelax, 0.30, 0.99),
                 GambleStartProb = Clamp01(b.GambleStartProb * ai.SmallBallGambleStartFactor),
                 SacBuntProb = Clamp01(b.SacBuntProb * ai.SmallBallBuntFactor),
-                SacBuntFromInning = System.Math.Max(1, b.SacBuntFromInning - ai.SmallBallBuntInningEarlier),
                 HitAndRunProb = Clamp01(b.HitAndRunProb * ai.SmallBallHitAndRunFactor),
                 PinchRunFromInning = System.Math.Max(1, b.PinchRunFromInning - ai.SmallBallPinchRunInningEarlier),
             },

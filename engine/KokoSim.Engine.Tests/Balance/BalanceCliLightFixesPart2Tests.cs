@@ -21,8 +21,8 @@ public sealed class BalanceCliLightFixesPart2Tests
     [Fact]
     public void GrounderGap_BuntShiftSituation_IsNotCountedAsDoublePlay()
     {
-        // 7回・無死・一塁・攻撃側が1点負け（ScoreDiff=-1）・非力でバントの利く打者
-        Assert.True(StandardTacticsBrain.IsBuntThreat(Tc, Fx, true, false, false, 0, 7, false, -1, batterPower: 30, batterBunt: 80));
+        // 無死・一塁・攻撃側が1点負け（ScoreDiff=-1）・打線の平均より非力な打者
+        Assert.True(StandardTacticsBrain.IsBuntThreat(Tc, true, false, false, 0, -1, batterPower: 30, lineupMeanPower: 40));
         var a = GrounderGapGames.Classify(true, false, false, 0, 7, offenseRunsBefore: 0, defenseRunsBefore: 1,
             GrounderGapGames.BrainKind.Standard, Tc, buntShift: true);
         Assert.Equal(GrounderGapGames.Alignment.BuntShift, a);
@@ -30,7 +30,7 @@ public sealed class BalanceCliLightFixesPart2Tests
         Assert.Equal(GrounderGapGames.Alignment.DoublePlay, GrounderGapGames.Classify(true, false, false, 0, 7, 0, 1,
             GrounderGapGames.BrainKind.None, Tc, buntShift: true));
         // 強打者ならバント好機でなく併殺態勢のまま
-        Assert.False(StandardTacticsBrain.IsBuntThreat(Tc, Fx, true, false, false, 0, 7, false, -1, batterPower: 90, batterBunt: 80));
+        Assert.False(StandardTacticsBrain.IsBuntThreat(Tc, true, false, false, 0, -1, batterPower: 90, lineupMeanPower: 40));
     }
 
     [Fact]

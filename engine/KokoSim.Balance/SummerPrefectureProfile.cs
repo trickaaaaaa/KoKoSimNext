@@ -60,6 +60,7 @@ public static class SummerPrefectureProfile
         public double Average => Rate(Hits, AtBats);
         public double Slugging => Rate(Hits + Doubles + 2 * Triples + 3 * HomeRuns, AtBats);
         public double RunsPerTeam => Rate(Runs, 2 * Games);
+        public double SacrificeHitsPerTeam => Rate(SacrificeHits, 2 * Games);
         public double PlateAppearancesPerTeam => Rate(PlateAppearances, 2 * Games);
         public double ErrorsPerGame => Rate(Errors, Games);
         public double DoublePlaysPerGame => Rate(DoublePlays, Games);
@@ -197,6 +198,8 @@ public static class SummerPrefectureProfile
         Row("三振率", "14.0%", P(a.StrikeOutRate));
         Row("得点/チーム", "5.09", N(a.RunsPerTeam));
         Row("打席/チーム", "35.4", N(a.PlateAppearancesPerTeam, 1));
+        Row("犠打/チーム", "1.87", N(a.SacrificeHitsPerTeam));
+        Row("犠打率", "5.28%", P(Rate(a.SacrificeHits, a.PlateAppearances), 2));
         Row("本塁打率", "", P(Rate(a.HomeRuns, a.PlateAppearances), 2));
         Row("内野安打率（内野が処理したゴロ）", "", P(a.InfieldHitRate));
         Row("失策/試合", "", N(a.ErrorsPerGame));

@@ -315,6 +315,8 @@ public static class GrounderGapGames
         // 打者の能力（バントシフトの判定用）。表の攻撃側は先攻＝遠征校。控えから出た打者も引けるように両方持つ。
         var awayBatters = BattersBySource(away);
         var homeBatters = BattersBySource(home);
+        // 打線の平均パワー（采配は「いまの9人」で見る。ここは先発の9人で近似＝控えが出た後だけわずかにずれる）。
+        double awayMeanPower = away.BattingOrder.Average(b => b.Power), homeMeanPower = home.BattingOrder.Average(b => b.Power);
         p.Games++;
         p.DoublePlays += r.DoublePlayCount;
         p.Runs += r.AwayRuns + r.HomeRuns;
@@ -338,10 +340,9 @@ public static class GrounderGapGames
             if (brain != BrainKind.None && e.BatterSourceId is { } sid
                 && (e.IsTop ? awayBatters : homeBatters).TryGetValue(sid, out var batter))
             {
-                var tieBreak = ctx.TieBreakEnabled && e.Inning >= ctx.TieBreakStartInning;
-                buntShift = StandardTacticsBrain.IsBuntThreat(c, ctx.Baserunning.AbilityEffect,
-                    e.BaseFirstBefore, e.BaseSecondBefore, e.BaseThirdBefore, e.OutsBefore, e.Inning, tieBreak,
-                    e.OffenseRunsBefore - e.DefenseRunsBefore, batter.Power, batter.Bunt);
+                buntShift = StandardTacticsBrain.IsBuntThreat(c,
+                    e.BaseFirstBefore, e.BaseSecondBefore, e.BaseThirdBefore, e.OutsBefore,
+                    e.OffenseRunsBefore - e.DefenseRunsBefore, batter.Power, e.IsTop ? awayMeanPower : homeMeanPower);
             }
             var align = Classify(e.BaseFirstBefore, e.BaseSecondBefore, e.BaseThirdBefore, e.OutsBefore, e.Inning,
                 e.OffenseRunsBefore, e.DefenseRunsBefore, brain, c, buntShift);
