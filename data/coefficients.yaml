@@ -2742,12 +2742,15 @@ roster:
   talent_min: 10.0
   talent_max: 90.0
   # 名声→talentCenterフィードバック（issue #127・#1031・設計書04 §2.1）: 監督の名声が高いほど良い新入生が集まる。
+  # issue #3185: 名声 fame_talent_center_ramp_end（60）未満は talent_center_default(32)→60 の直線（32+名声×28/60）。
+  # 名声0〜32で平らだった区間をなくし、勝てば次の新入生の質が上がる。60以上は下の式のまま（60→60でつなぎ目は連続）。
   # knee（65）以下は恒等＝center=fame（名声のランク≒新入生の中心のランクが一致する）。knee超だけ指数飽和カーブで
   # cap（knee+span=78）へ頭打ち＝「勝つ→怪物→また勝つ」の暴走ループ防止（2026-08-15案Dのオーナー決定）は
   # 上側だけに残す。2026-11-15（issue #1031）改定前は Default(32)基準の指数飽和（span50/tau50）で、
   # 低〜中名声帯の立ち上がりが速すぎ、名声D(50〜59)の学校にAI B校相当（1〜2段強い）の新入生が入っていた。
   # 名声は fame_decay(0.80) で自己制限するので、勝ち続けないと中心も落ちる。
   fame_talent_center_knee: 65.0
+  fame_talent_center_ramp_end: 60.0
   fame_talent_center_span: 13.0
   fame_talent_center_tau: 20.0
   # ティア→能力の圧縮（issue #578・OPEN-QUESTIONS Q24 の確定2）。AI校の「強度→能力中心」だけを寝かせ、
