@@ -69,9 +69,13 @@ public sealed class PracticeMatchScheduler
         return PracticeMatchRejection.None;
     }
 
-    /// <summary>受諾確率（表示用）。</summary>
-    public double AcceptChance(Manager manager, School managerSchool, School opponent)
-        => PracticeMatchModel.AcceptChance(managerSchool.Tier, opponent.Tier, manager.Fame, _c);
+    /// <summary>
+    /// 受諾確率（表示用）。格の差は、渡された <paramref name="managerTier"/>／<paramref name="opponentTier"/>（画面に出しているランク）で決める。
+    /// 省略したら学校に付いた <see cref="School.Tier"/>（#3094: 画面のランクと食い違うので UI は必ず渡す）。
+    /// </summary>
+    public double AcceptChance(Manager manager, School managerSchool, School opponent,
+        Tier? managerTier = null, Tier? opponentTier = null)
+        => PracticeMatchModel.AcceptChance(managerTier ?? managerSchool.Tier, opponentTier ?? opponent.Tier, manager.Fame, _c);
 
     /// <summary>
     /// 練習試合を申し込む。断られた場合は費用も週枠も消費しない。成立した場合のみ
@@ -79,9 +83,9 @@ public sealed class PracticeMatchScheduler
     /// </summary>
     public PracticeMatchOutcome Request(
         Manager manager, School managerSchool, School opponent, int week,
-        IPlayerMatchResolver resolver, IRandomSource rng)
+        IPlayerMatchResolver resolver, IRandomSource rng, Tier? managerTier = null, Tier? opponentTier = null)
     {
-        var rejection = Judge(manager, managerSchool, opponent, week, rng, out var chance);
+        var rejection = Judge(manager, managerSchool, opponent, week, rng, out var chance, managerTier, opponentTier);
         if (rejection != PracticeMatchRejection.None)
             return new PracticeMatchOutcome(false, rejection, chance, null);
 
@@ -97,10 +101,11 @@ public sealed class PracticeMatchScheduler
     /// 可否で弾くときは乱数を引かず、通ったときだけ受諾判定で <b>1回</b> 引く（<see cref="MatchRngAfterAcceptance"/> もこの約束の一部）。
     /// </summary>
     private PracticeMatchRejection Judge(
-        Manager manager, School managerSchool, School opponent, int week, IRandomSource rng, out double chance)
+        Manager manager, School managerSchool, School opponent, int week, IRandomSource rng, out double chance,
+        Tier? managerTier = null, Tier? opponentTier = null)
     {
         var blocked = CanRequest(manager, week);
-        chance = AcceptChance(manager, managerSchool, opponent);
+        chance = AcceptChance(manager, managerSchool, opponent, managerTier, opponentTier);
         if (blocked != PracticeMatchRejection.None) return blocked;
         return PracticeMatchModel.Accepts(chance, rng) ? PracticeMatchRejection.None : PracticeMatchRejection.Declined;
     }
@@ -127,9 +132,10 @@ public sealed class PracticeMatchScheduler
     /// UI はこれで「申し込む」を判定し、成立したときだけスタメン設定画面へ進む。
     /// </summary>
     public PracticeMatchAcceptance TryAccept(
-        Manager manager, School managerSchool, School opponent, int week, IRandomSource rng)
+        Manager manager, School managerSchool, School opponent, int week, IRandomSource rng,
+        Tier? managerTier = null, Tier? opponentTier = null)
     {
-        var rejection = Judge(manager, managerSchool, opponent, week, rng, out var chance);
+        var rejection = Judge(manager, managerSchool, opponent, week, rng, out var chance, managerTier, opponentTier);
         return new PracticeMatchAcceptance(rejection == PracticeMatchRejection.None, rejection, chance);
     }
 
@@ -147,9 +153,9 @@ public sealed class PracticeMatchScheduler
     /// </summary>
     public PracticeMatchLiveOutcome BeginRequest(
         Manager manager, School managerSchool, School opponent, int week,
-        IPlayerMatchResolver resolver, IRandomSource rng)
+        IPlayerMatchResolver resolver, IRandomSource rng, Tier? managerTier = null, Tier? opponentTier = null)
     {
-        var rejection = Judge(manager, managerSchool, opponent, week, rng, out var chance);
+        var rejection = Judge(manager, managerSchool, opponent, week, rng, out var chance, managerTier, opponentTier);
         if (rejection != PracticeMatchRejection.None)
             return new PracticeMatchLiveOutcome(false, rejection, chance, null);
 

@@ -48,8 +48,20 @@ namespace KokoSim.Unity.Analytics
         private int _scope;
         /// <summary>大会別で選んでいる大会と、いま表示している大会。</summary>
         private readonly PlayerAnalyticsTournamentChoice _tourn = new PlayerAnalyticsTournamentChoice();
-        /// <summary>比べる相手（名簿の添字。-1＝まだ選んでいない）。［比較］タブを開いている間に一覧で押すと決まる。</summary>
-        private int _compareIndex = -1;
+        /// <summary>比べる相手の選手 Id（-1＝まだ選んでいない）。［比較］タブを開いている間に一覧で押すと決まる。
+        /// 添字で持つと、部員が入れ替わった後に別の選手との比較になる（#3094）ので Id で持つ。</summary>
+        private int _compareId = -1;
+        /// <summary>比べる相手の、いまの名簿での添字。居なければ -1。</summary>
+        private int _compareIndex
+        {
+            get
+            {
+                if (_compareId < 0) return -1;
+                var r = RosterService.Active;
+                for (var i = 0; i < r.Count; i++) if (r[i].Id == _compareId) return i;
+                return -1;
+            }
+        }
         private PlayerAnalyticsView _compareView;
 
         private readonly PlayerAnalyticsState _state = new PlayerAnalyticsState();
@@ -120,7 +132,7 @@ namespace KokoSim.Unity.Analytics
                 var after = RosterService.Active;
                 for (var i = 0; i < after.Count; i++) if (after[i].Id == shown) { index = i; break; }
                 PlayerSelection.Index = index;
-                _compareIndex = -1;
+                _compareId = -1;
                 KokoSim.Unity.Components.ScoreboardStrip.Fill(_root);
                 TopBarMeters.Fill(_root);
                 BuildRoster();
@@ -217,7 +229,8 @@ namespace KokoSim.Unity.Analytics
                     // ［比較］タブの間は、押した選手が比べる相手になる（1人目は替えない＝issue #1961）。
                     if (_tab == CompareTab)
                     {
-                        _compareIndex = index == PlayerSelection.Index ? -1 : index;
+                        var roster = RosterService.Active;
+                        _compareId = index == PlayerSelection.Index || index >= roster.Count ? -1 : roster[index].Id;
                         RenderCompare();
                         return;
                     }
@@ -276,6 +289,7 @@ namespace KokoSim.Unity.Analytics
         /// <summary>選手・範囲が変わったときだけ集計し直す。</summary>
         private void Render()
         {
+            PlayerSelection.ClampTo(RosterService.Active.Count);   // 部員が減った後でも、出ている選手の行を選択色にする（#3094）
             _list = _tab == ListTab ? _state.BuildList((AnalyticsScopeSelection)_scope, _tourn.Chosen) : null;
             _view = _state.BuildView(PlayerSelection.Index, (AnalyticsScopeSelection)_scope, _tourn.Chosen);
 
@@ -745,11 +759,13 @@ namespace KokoSim.Unity.Analytics
 
         private void RenderCompare()
         {
+            var cmp = _compareIndex;
             for (var i = 0; i < _rosterRows.Count; i++)
-                _rosterRows[i].EnableInClassList("pa-rrow--cmp", _tab == CompareTab && i == _compareIndex);
+                _rosterRows[i].EnableInClassList("pa-rrow--cmp", _tab == CompareTab && i == cmp);
             if (_tab != CompareTab) return;
 
-            var has = _compareIndex >= 0 && _compareIndex < _state.Count && _compareIndex != PlayerSelection.Index;
+
+            var has = cmp >= 0 && cmp != PlayerSelection.Index;
             Show("pa-cmp-empty", !has);
             Show("pa-cmp-body", has);
             if (!has)
@@ -758,7 +774,7 @@ namespace KokoSim.Unity.Analytics
                 return;
             }
 
-            _compareView = _state.BuildView(_compareIndex, (AnalyticsScopeSelection)_scope, _tourn.ForCompare, strictTournament: true);
+            _compareView = _state.BuildView(cmp, (AnalyticsScopeSelection)_scope, _tourn.ForCompare, strictTournament: true);
             var a = _view;
             var b = _compareView;
             CompareRows("pa-cmp-bat", PlayerAnalyticsState.CompareBatting, a.Batter, b.Batter, a.Name, b.Name);

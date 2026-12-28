@@ -340,6 +340,7 @@
     padding: 4px 28px 0 28px;
 }
 .tp-root .tpm-col { flex-grow: 1; flex-basis: 0; min-width: 0; margin-right: 28px; }
+.tp-root .tpm-col--last { margin-right: 0; }
 .tp-root .tpm-list { flex-shrink: 0; }
 
 .tp-root .tpm-group {

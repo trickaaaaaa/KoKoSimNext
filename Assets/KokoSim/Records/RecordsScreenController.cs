@@ -147,7 +147,7 @@ namespace KokoSim.Unity.Records
             SetText("rc-th-sub", has ? rows.Count + "大会" : "");
             FillRows("rc-th-empty", has
                 ? new VisualElement[0]
-                : new[] { UiComponents.EmptyState("まだ大会を終えていない。", "夏と秋の大会が終わるたびに1行ずつ増える。") });
+                : new[] { UiComponents.EmptyState("まだ大会を終えていない。", "大会が終わるたびに1行ずつ増える。") });
         }
 
         /// <summary>
@@ -248,10 +248,27 @@ namespace KokoSim.Unity.Records
                     "夏" + r.SummerAppearances + "回・春" + r.SpringAppearances + "回",
                     r.TotalAppearances > 0),
                 SummaryRow("直近の" + KokoSim.Engine.Season.DisplayNames.Current.Koshien,
-                    string.IsNullOrEmpty(r.SummerAppearanceLabel) ? "―" : r.SummerAppearanceLabel,
-                    !string.IsNullOrEmpty(r.SummerAppearanceLabel)),
+                    LastKoshienValue(r), !string.IsNullOrEmpty(r.SummerAppearanceLabel) || !string.IsNullOrEmpty(r.SpringAppearanceLabel)),
                 SummaryRow(KokoSim.Engine.Season.DisplayNames.Current.Koshien + "成績", r.KoshienWins + "勝 " + r.KoshienLosses + "敗", koGames > 0),
                 SummaryRow("最高成績", BestResultLabel(r.BestResult), r.BestResult != BestResult.None));
+        }
+
+        /// <summary>
+        /// 「直近の甲子園」の値。夏と春のうち新しい出場を、先頭に「夏」「春」を付けて出す（同じ年なら夏が後）。
+        /// どちらも無ければ「―」（#3094: 春だけ出た学校で「―」になっていた）。
+        /// </summary>
+        public static string LastKoshienValue(SchoolRecord r)
+        {
+            var summer = r.SummerAppearanceLabel;
+            var spring = r.SpringAppearanceLabel;
+            var hasS = !string.IsNullOrEmpty(summer);
+            var hasP = !string.IsNullOrEmpty(spring);
+            if (!hasS && !hasP) return "―";
+            if (hasS && !hasP) return "夏 " + summer;
+            if (!hasS) return "春 " + spring;
+            // 夏の甲子園は春（センバツ）より後の開催＝同じ年なら夏が新しい。
+            var springNewer = (r.LastSpringYear ?? int.MinValue) > (r.LastSummerYear ?? int.MinValue);
+            return springNewer ? "春 " + spring : "夏 " + summer;
         }
 
         /// <summary>通算の1行。記録が無い欄は最弱文字で沈める（UI原則⑥「有るものだけが目に入る」）。</summary>

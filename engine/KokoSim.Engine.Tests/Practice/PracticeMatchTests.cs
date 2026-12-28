@@ -49,6 +49,29 @@ public sealed class PracticeMatchTests
         Assert.Equal(C.MinAccept, PracticeMatchModel.AcceptChance(Tier.G, Tier.S, fame: 0, C), 6);
     }
 
+    // 画面に出しているランクを渡すと、学校の抽象 Tier でなくそれで受諾率が決まる（#3094）。
+    [Fact]
+    public void AcceptChance_UsesGivenDisplayedTiers_NotSchoolTier()
+    {
+        var s = new PracticeMatchScheduler(C);
+        var manager = new Manager { Fame = 0 };
+        // 学校の Tier は 自校60/相手40 ＝ 格下。ところが画面のランクは 自校E・相手C ＝ 2段格上。
+        var byDisplayed = s.AcceptChance(manager, School(60), School(40), Tier.E, Tier.C);
+        Assert.Equal(C.BaseAccept - 2 * C.TierGapPenalty, byDisplayed, 6);
+        // 渡さなければ従来どおり School.Tier。
+        Assert.Equal(PracticeMatchModel.AcceptChance(School(60).Tier, School(40).Tier, 0, C),
+            s.AcceptChance(manager, School(60), School(40)), 6);
+        // 同じ表示ランクの相手なら、School.Tier が違っても受諾率は同じ。
+        Assert.Equal(s.AcceptChance(manager, School(60), School(30), Tier.D, Tier.D),
+            s.AcceptChance(manager, School(60), School(90), Tier.D, Tier.D), 9);
+        // 申込時（TryAccept）と開始時（BeginRequest）は同じ表示ランクなら同じ判定になる。
+        var a = s.TryAccept(manager, School(60), School(40), 1, Rng(5), Tier.E, Tier.C);
+        Assert.Equal(byDisplayed, a.AcceptChance, 9);
+        var b = s.BeginRequest(new Manager { Fame = 0, Funds = 99 }, School(60), School(40), 1, new EngineResolver(), Rng(5), Tier.E, Tier.C);
+        Assert.Equal(a.Accepted, b.Started);
+        Assert.Equal(byDisplayed, b.AcceptChance, 9);
+    }
+
     // ── 週1制約・資金 ──
 
     [Fact]

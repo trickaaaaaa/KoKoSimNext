@@ -153,11 +153,11 @@ namespace KokoSim.Unity.Home
             var k = new Label("部費 見込み");
             k.AddToClassList("crn-row__name");
             row.Add(k);
-            row.Add(UiComponents.NumUnit(v.Funds.ToString("0"), "万", false, "crn-row__cost"));
+            row.Add(UiComponents.NumUnit(KokoSim.Unity.Shell.FundsText.Floor(v.Funds), "万", false, "crn-row__cost"));
             var arrow = new Label("→");
             arrow.AddToClassList("crn-arrow");
             row.Add(arrow);
-            var after = UiComponents.NumUnit(v.ProjectedFunds.ToString("0"), "万", true, "crn-row__cost");
+            var after = UiComponents.NumUnit(KokoSim.Unity.Shell.FundsText.Floor(v.ProjectedFunds), "万", true, "crn-row__cost");
             if (v.ProjectedFunds < v.Funds) after.AddToClassList("crn-warn");
             row.Add(after);
             return row;

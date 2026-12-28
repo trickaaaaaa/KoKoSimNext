@@ -84,7 +84,7 @@ namespace KokoSim.Unity.Practice
             var v = new PracticeMatchView
             {
                 WeekLabel = GameClock.CurrentLabel(),
-                OwnLabel = own.Name + "　総合 " + own.Tier + "（" + Tiers.DisplayPoints(own.Strength) + "）",
+                OwnLabel = own.Name + "　総合 " + OwnTier(own) + "（" + Tiers.DisplayPoints(own.Strength) + "）",
                 CostText = "¥" + scheduler.Cost.ToString("0") + "万",
             };
 
@@ -158,7 +158,8 @@ namespace KokoSim.Unity.Practice
             // 観戦しても一括消化しても同じ試合になる契約が保たれる。
             var rng = GameSession.PracticeMatchRng(opponent.Id, week);
 
-            var acceptance = ManagerService.Practice.TryAccept(ManagerService.Manager, own, opponent, week, rng);
+            var acceptance = ManagerService.Practice.TryAccept(
+                ManagerService.Manager, own, opponent, week, rng, OwnTier(own), OpponentRank.Of(opponent));
             _messageIsWarning = !acceptance.Accepted;
             _messageWeek = week;
             switch (acceptance.Rejection)
@@ -196,7 +197,7 @@ namespace KokoSim.Unity.Practice
                 Name = s.Name,
                 Overall = Tiers.DisplayPoints(strength.Overall),
                 TierLetter = Tiers.FromDisplayed(strength.Overall).ToString(),
-                AcceptPercent = Percent(ManagerService.Practice.AcceptChance(ManagerService.Manager, own, s)),
+                AcceptPercent = Percent(ManagerService.Practice.AcceptChance(ManagerService.Manager, own, s, OwnTier(own), OpponentRank.Of(s))),
             };
 
             // 軸順はチーム総合力パネルと同一（並べて比較できる）。
@@ -240,12 +241,15 @@ namespace KokoSim.Unity.Practice
             TierLetter = Tiers.FromDisplayed(Profile(s).Overall).ToString(),
             Overall = Tiers.DisplayPoints(Profile(s).Overall),
             Tradition = TraditionLabel(s.Tradition),
-            AcceptPercent = Percent(scheduler.AcceptChance(manager, own, s)),
+            AcceptPercent = Percent(scheduler.AcceptChance(manager, own, s, OwnTier(own), OpponentRank.Of(s))),
             PrefectureName = prefName,
         };
 
         // 申込先は県内＋（遠征契約中なら）県外の強豪。選択の解決も同じ2つを見る
         // ＝契約を解いた週に選択が残っていても null になって申込ボタンが落ちるだけで壊れない。
+        /// <summary>自校の画面上のランク（点の四捨五入と同じ丸め）。受諾判定・開始時の再判定（GameSession.BeginPracticeMatch）と共通（#3094）。</summary>
+        public static Tier OwnTier(School own) => Tiers.FromDisplayed(own.Strength);
+
         private static School Find(int schoolId)
         {
             foreach (var s in NationService.PrefectureSchools)

@@ -81,7 +81,7 @@ namespace KokoSim.Unity.Management
         /// <summary>いまの練習効率係数と、全系統を最大まで上げたときの値。</summary>
         public double CoefNow;
         public double CoefMax;
-        /// <summary>いまの週練習時間[分]と、全系統を最大まで上げたときの値。</summary>
+        /// <summary>いまの1日の練習時間[分]（練習画面の「1日」と同じ単位・#3094）と、全系統を最大まで上げたときの値。</summary>
         public int MinutesNow;
         public int MinutesMax;
 
@@ -418,7 +418,7 @@ namespace KokoSim.Unity.Management
         {
             var parts = new List<string>();
             if (coefAdd > 0) parts.Add("練習効率 +" + coefAdd.ToString("0.00"));
-            if (minutesAdd > 0) parts.Add("週練習 +" + minutesAdd + "分");
+            if (minutesAdd > 0) parts.Add("1日の練習 +" + minutesAdd + "分");
             if (injuryProb < 1.0) parts.Add("怪我 " + Percent(injuryProb));
             if (injuryRecovery < 1.0) parts.Add("全治 " + Percent(injuryRecovery));
             if (insightProb > 1.0) parts.Add("気づき " + Percent(insightProb));
