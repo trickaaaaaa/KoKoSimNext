@@ -59,10 +59,17 @@ public sealed class CareerTests
     [Fact]
     public void TeacherPhase_HasForcedTransfers()
     {
-        var t = RunCareer(28, 42);
-        var teacherYears = t.Years.Where(y => y.Status == ManagerStatus.Teacher).ToList();
-        // 修行編では強制転任が繰り返される。
-        Assert.True(teacherYears.Count(y => y.Transferred) >= 3);
+        // 修行編でも強制転任は起きる（最低在任5年・上限0.95の #3238 後は1シード1〜4回）。
+        // 1シードの回数は薄いので、12シード合計（実測31）に下限を付け、どのシードも教員の期間がある。
+        var total = 0;
+        for (ulong seed = 1; seed <= 12; seed++)
+        {
+            var t = RunCareer(28, seed);
+            var teacherYears = t.Years.Where(y => y.Status == ManagerStatus.Teacher).ToList();
+            Assert.NotEmpty(teacherYears);
+            total += teacherYears.Count(y => y.Transferred);
+        }
+        Assert.True(total >= 15, $"12シードの強制転任の合計 {total}");
     }
 
     [Fact]
@@ -179,8 +186,9 @@ public sealed class CareerTests
     public void Autumn_ManagerSchool_ReachesSenbatsu_AsProgramGrows()
     {
         // 指導力が育つと監督校が地区を勝ち上がり、翌春センバツに選ばれる年が現れる。
-        // 勝数係数を半分にした（#981）ので育ちが遅く、シード7は20年で届かない。届くシード（12本中5本）を使う。
-        var t = RunWithAutumn(20, 5);
+        // 勝数係数を半分にした（#981）ので育ちが遅く、届かないシードがある。届くシード（#3238 の最低在任5年化後に
+        // 1〜14 を測って10本が届く・シード7はセンバツ4回・神宮3回）を使う。
+        var t = RunWithAutumn(20, 7);
         Assert.True(t.SenbatsuAppearances >= 1, $"センバツ出場が生涯0回: {t.SenbatsuAppearances}");
         // 神宮に出た年はセンバツにも出ている（神宮枠＝神宮優勝校の地区に1枠付く）。神宮に出た年が1年以上あることも確かめる
         // （0年だと下の検査が空回りする）。
