@@ -732,7 +732,7 @@ namespace KokoSim.Unity.Match
                 p => _statsProvider.ConditionOf(OwnSchoolId, p.SourceId, p.ConditionValue, p.Name));
             _subPanel.Bind();
             // 能力ビューア（issue #602/#923）。局面文はポップアップと同じ単一ソースを渡す。
-            _scoutPanel = new MatchScoutPanel(_root, _statsProvider, PauseSituationText);
+            _scoutPanel = new MatchScoutPanel(_root, _statsProvider);
             _scoutPanel.Bind();
             BuildGame();
             // 対決ビューの生成は BuildGame の後（＝両校の配色と進行体が入った後）でなければならない。
@@ -1528,7 +1528,7 @@ namespace KokoSim.Unity.Match
         /// <summary>
         /// タイムのポップアップの ViewModel を組む。値はすべてエンジンの観測（采配窓 <see cref="LiveAtBat"/>・
         /// スナップショット・伝令の残り/枠）と Shell の単一ソース（通算成績・調子の誤認）から引き、ここでは並べるだけ。
-        /// 状況は「いま映している局面」＝解決済みの得点を先に見せない（<see cref="PauseSituationText"/> と同じ導出）。
+        /// 状況は「いま映している局面」＝解決済みの得点を先に見せない。
         /// </summary>
         private TimeoutPopupModel BuildTimeoutModel()
         {
@@ -1630,41 +1630,6 @@ namespace KokoSim.Unity.Match
             return KokoSim.Unity.Match.Telops.MatchTelopRules.FastTimeoutSituation(
                 cur?.Inning ?? 1, cur?.IsTop ?? true, _shownInning, _shownIsTop,
                 _prog?.IsTeamOnOffense(true, ShownOffenseIsTop) ?? true, _postedAwayRuns, _postedHomeRuns);
-        }
-
-        private string PauseSituationText()
-        {
-            if (_fastMode)
-            {
-                var (fi, ft, fa, fh) = FastTimeoutSituationNow();
-                return fi + "回" + (ft ? "表" : "裏") + "　" + _awayDisp + " " + fa + " - " + fh + " " + _homeDisp;
-            }
-            if (_atBat is { } at)
-            {
-                var h = at.Inning + "回" + (at.IsTop ? "表" : "裏");
-                var o = at.Outs == 0 ? "無死" : at.Outs + "死";
-                var r = RunnersText(at.BaseFirst, at.BaseSecond, at.BaseThird);
-                return h + " " + o + " " + r + "　" + _awayDisp + " " + at.AwayScore + " - " + at.HomeScore + " " + _homeDisp;
-            }
-            if (_current == null) return _awayDisp + "　－　" + _homeDisp;
-            var half = _current.Inning + "回" + (_current.IsTop ? "表" : "裏");
-            var outs = _current.OutsBefore == 0 ? "無死" : _current.OutsBefore + "死";
-            var runners = RunnersText(_current.BaseFirstBefore, _current.BaseSecondBefore, _current.BaseThirdBefore);
-            // 打席前スコアへ巻き戻す（LivePlateAppearance のスコアは解決後。BeginScoreCall と同じ導出）。
-            var awayBefore = _current.IsTop ? _current.AwayScore - _current.RunsScored : _current.AwayScore;
-            var homeBefore = _current.IsTop ? _current.HomeScore : _current.HomeScore - _current.RunsScored;
-            return half + " " + outs + " " + runners + "　" + _awayDisp + " " + awayBefore + " - " + homeBefore + " " + _homeDisp;
-        }
-
-        private static string RunnersText(bool first, bool second, bool third)
-        {
-            if (!first && !second && !third) return "走者なし";
-            if (first && second && third) return "満塁";
-            var s = "";
-            if (first) s += "一";
-            if (second) s += (s.Length > 0 ? "・" : "") + "二";
-            if (third) s += (s.Length > 0 ? "・" : "") + "三";
-            return s + "塁";
         }
 
         // 「伝令を送る」（ポップアップ内）: 候補が居れば伝令役の一覧へ入れ替える（issue #716・A案）。候補は控え・退いた選手に

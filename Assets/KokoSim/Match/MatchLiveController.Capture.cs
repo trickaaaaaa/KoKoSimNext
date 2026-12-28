@@ -613,6 +613,9 @@ namespace KokoSim.Unity.Match
 
         public void CloseScoutForCapture() => _scoutPanel?.Close();
 
+        /// <summary>選手能力の校のタブ（0＝自校・1＝相手）を切り替える（issue #3432）。</summary>
+        public void SelectScoutTeamForCapture(int team) => _scoutPanel?.SelectTeamForCapture(team == 0);
+
         public void HoverScoutRowForCapture(int index) => _scoutPanel?.HoverRowForCapture(index);
 
         /// <summary>スクショ用（issue #1729）: 自校の部員を stride 人おきに故障させる（捻挫・軽度／疲労性炎症・中度を交互に）。交代パネルの怪我タグの確認用。</summary>

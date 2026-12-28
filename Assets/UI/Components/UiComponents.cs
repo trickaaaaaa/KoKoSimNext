@@ -38,6 +38,8 @@ namespace KokoSim.Unity.Components
         // --- ランクを持たない軸（球速＝km/h で読む量, issue #736）: チップは出さず、チップ幅の空きだけ残して
         //     バーの左端をほかの行とそろえる。 ---
         public bool KeepChipSlot;        // true かつチップ無しのとき、チップ幅の空き枠を置く
+        // --- バーを出さず、ランクチップの右に数値だけ置く（試合中の選手能力の野手・投手の欄・issue #3432）。HideBar と併用。 ---
+        public bool ValueWithoutBar;
     }
 
     /// <summary>
@@ -940,6 +942,13 @@ namespace KokoSim.Unity.Components
                     val.AddToClassList("f-num");   // 能力内部値は純数値＝コンデンス体（決定2-B・部品駆動の全画面へ一括適用）
                     row.Add(val);
                 }
+            }
+            else if (d.ValueWithoutBar && !string.IsNullOrEmpty(d.Value))
+            {
+                var val = new Label(d.Value);
+                val.AddToClassList("abil-row__value");
+                val.AddToClassList("f-num");
+                row.Add(val);
             }
             else if (!string.IsNullOrEmpty(d.Value) && !string.IsNullOrEmpty(d.Unit))
             {

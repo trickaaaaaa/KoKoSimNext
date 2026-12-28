@@ -20,6 +20,7 @@
 #   sign        : 監督の攻撃中、毎球の采配窓で押す打撃の指示（PitchBattingOverride の名前。例: Bunt）
 #   manager     : away / home（監督が先攻か後攻か。省略＝既定）
 #   player_picks : true＝監督のチームの継投・強制交代を監督が選ぶ（本番と同じ。采配AIの付いた相手校は自動で選ぶ。issue #3305）
+#   manager_school : true＝監督のチームに自校の校IDを持たせる（調子の真値・特殊能力・位置ごとの守備力が実試合と同じに出る。issue #3432）
 #   duel_view   : 3Dの対決・守備ビューを点けるか（既定 true）
 #   view        : board＝盤面だけ / panel＝画面全体 / rig＝3Dの描画先そのまま（既定 board）
 #   size        : {w: 1600, h: 900}（既定）
@@ -1607,6 +1608,44 @@ captures:
     game_scale: true
     attempts: 1
     window_calls: [OpenSubstitutionForCapture, shot, PickSubstitutionCandidateForCapture(0), shot, CancelSubstitutionForCapture, OpenScoutForCapture, shot, HoverScoutRowForCapture(6), shot, CloseScoutForCapture]
+
+  - id: scout-3432-away
+    name: "選手能力（案A）先攻の自校・控え・相手校・投手（issue #3432・1280×720）"
+    scenario: steal-sign-lab
+    manager: away
+    view: panel
+    size: {w: 1280, h: 720}
+    game_scale: true
+    attempts: 1
+    window_calls: [OpenScoutForCapture, shot, HoverScoutRowForCapture(3), shot, HoverScoutRowForCapture(9), shot, SelectScoutTeamForCapture(1), shot, HoverScoutRowForCapture(8), shot, HoverScoutRowForCapture(10), shot, CloseScoutForCapture]
+
+  - id: scout-3432-home
+    name: "選手能力（案A）後攻の自校（守備中・現投手に淡い面）・相手校（1600×900）（issue #3432）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenScoutForCapture, shot, HoverScoutRowForCapture(8), shot, HoverScoutRowForCapture(10), shot, SelectScoutTeamForCapture(1), shot, HoverScoutRowForCapture(4), shot, CloseScoutForCapture]
+
+  - id: scout-3432-fresh
+    name: "選手能力（案A）実ロスターの自校（9つの位置の値）・相手校（1280×720）（issue #3432）"
+    scenario: fresh-start
+    force: Single
+    manager: home
+    manager_school: true
+    view: panel
+    size: {w: 1280, h: 720}
+    game_scale: true
+    attempts: 1
+    window_calls: [OpenScoutForCapture, shot, HoverScoutRowForCapture(5), shot, HoverScoutRowForCapture(9), shot, SelectScoutTeamForCapture(1), shot, CloseScoutForCapture]
+
+  - id: scout-3432-dh
+    name: "選手能力（案A）DH制の自校・指名打者と現投手（issue #3432）"
+    scenario: dh-mound-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenScoutForCapture, shot, HoverScoutRowForCapture(8), shot, HoverScoutRowForCapture(9), shot, CloseScoutForCapture]
 
   - id: overflow-1280-defense-1533
     name: "1280×720 の守備の手札・守備の交代パネル（枠を選んだ比較欄）（issue #1533）"
@@ -3814,3 +3853,15 @@ captures:
     view: rig
     speed: 1
     duel_seconds: 14
+
+  - id: scout-3432-stats-played
+    name: "選手能力（案A）数イニング進めて成績に記録がある状態（issue #3432・1280×720）"
+    scenario: fresh-start
+    force: Single
+    manager: home
+    manager_school: true
+    view: panel
+    size: {w: 1280, h: 720}
+    game_scale: true
+    attempts: 1
+    window_calls: [FreezeLiveForCapture(false), EnterFastModeForCapture, FastTickForCapture(8), ExitFastModeForCapture, wait(4), OpenScoutForCapture, shot, HoverScoutRowForCapture(0), shot, HoverScoutRowForCapture(8), shot, HoverScoutRowForCapture(1), shot, SelectScoutTeamForCapture(1), shot, HoverScoutRowForCapture(8), shot, CloseScoutForCapture]

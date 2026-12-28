@@ -152,6 +152,7 @@ namespace KokoSim.Unity.Debugging
                     MatchLiveController.ForceOverrideForCapture = null;
                     MatchLiveController.GameSeedOverrideForCapture = null;
                     MatchLiveController.ManagerIsAwayOverrideForCapture = null;
+                    MatchLiveController.ManagerSchoolIdForCapture = false;
                     MatchLiveController.AwayNameForCapture = null;
                     MatchLiveController.HomeNameForCapture = null;
                     MatchLiveController.AwayColorIdForCapture = null;
@@ -169,6 +170,7 @@ namespace KokoSim.Unity.Debugging
                 MatchLiveController.ForceOverrideForCapture = _r.Force;
                 MatchLiveController.GameSeedOverrideForCapture = seed;
                 MatchLiveController.ManagerIsAwayOverrideForCapture = _r.ManagerAway;
+                MatchLiveController.ManagerSchoolIdForCapture = _r.ManagerSchool;
                 MatchLiveController.CaptureContextOverride = _r.PlayerPicks ? c => c with { PlayerControlsPitcherChanges = true } : null;
                 MatchLiveController.AwayNameForCapture = _r.AwayName;
                 MatchLiveController.HomeNameForCapture = _r.HomeName;
