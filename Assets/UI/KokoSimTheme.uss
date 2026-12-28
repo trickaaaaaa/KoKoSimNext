@@ -1295,7 +1295,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .xt-list { flex-grow: 1; flex-basis: 0; min-width: 0; background-color: var(--color-panel); border-radius: var(--radius-card); padding: 6px 8px 8px 8px; }
 .xt-th { flex-direction: row; align-items: center; height: 26px; flex-shrink: 0;
     border-bottom-width: 1px; border-bottom-color: var(--color-line); }
-.xt-th__c { font-size: var(--fs-cap); color: var(--color-faint); }
+.xt-th .xt-th__c { font-size: var(--fs-cap); color: var(--color-faint); }
 .xt-rows { flex-grow: 1; }
 
 .xt-row { flex-direction: row; align-items: center; height: 32px; flex-shrink: 0; padding-left: 6px;
