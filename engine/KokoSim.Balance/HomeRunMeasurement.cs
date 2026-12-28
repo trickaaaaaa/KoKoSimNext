@@ -510,7 +510,7 @@ public static class HomeRunMeasurement
     /// 校名語彙（data/school-names.yaml）。校名は独立の抽選列で強さ・校風の生成列に触れない＝無くても同じ全国になるが、
     /// レポートに実ゲームと同じ校名を出すために読む（見つからなければ既定の語彙）。
     /// </summary>
-    private static SchoolNameVocab Vocab()
+    internal static SchoolNameVocab Vocab()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null)
