@@ -950,19 +950,6 @@ screens:
       - hover: .ms-fcard[0]
       - shot: 01-member
 
-  - id: member-popover-close-1267
-    name: "背番号チップのポップオーバーの✕に届く（PR #1394・issue #1267 項目1）"
-    steps:
-      - new_game: {seed: 1}
-      - show: MemberSetting
-      - hover: .ms-fcard[0]
-      - shot: 01-popover-open
-      - leave: .ms-fcard[0]
-      - hover: .field-pop
-      - wait: 300ms
-      - read: .field-pop
-      - shot: 02-still-open-after-leaving-chip
-
   - id: home-feed-1239
     name: "ホームの通知フィードのタグ（枠なし・左バー・発見は空色）（PR #1412・issue #1239）"
     steps:
@@ -998,7 +985,7 @@ screens:
       - shot: 03-new-game-popup-picked
       - click: name-popup-ok
       - wait: 3
-      - read: ngs-name-shown
+      - read: ngs-name
       - read: ngs-summary-text
       - shot: 04-new-game-picked
       - new_game: {seed: 1}
@@ -1016,7 +1003,7 @@ screens:
       - shot: 06-rename-popup-picked
       - click: name-popup-ok
       - wait: 3
-      - read: sr-name-shown
+      - read: sr-name
       - shot: 07-rename-picked
       - set: {BuildPlatform.ForceBrowserInEditor: false}
 
@@ -2157,8 +2144,8 @@ screens:
       - call: EventService.Clear()
       - call: ScoutService.TakeNavigation()
       - read: =ProspectService.Current.Reports.Count
-      - read: =ProspectService.Current.Reports[ProspectService.Current.Reports.Count - 1].Recruited
-      - read: =ProspectService.Current.Reports[ProspectService.Current.Reports.Count - 1].Batting
+      - read: =ProspectService.Current.Reports.0.Recruited
+      - read: =ProspectService.Current.Reports.0.Batting
       - show: ScoutScreen
       - wait: 5
       - click: .seg-tab[4]
@@ -2345,7 +2332,7 @@ screens:
       - wait: 5
       - call: OpenModal(0)
       - wait: 3
-      - click: .tpm-preset-chip[3]
+      - click: .tpm-preset[3]
       - wait: 5
       - shot: 06-preset-defense-before-done
       - click: modal-done
@@ -2354,7 +2341,7 @@ screens:
       # 「決定」以外（×）で閉じたら開いた時点へ戻る（2人目は主砲育成型を押して×＝バランス型のまま）
       - call: OpenModal(1)
       - wait: 3
-      - click: .tpm-preset-chip[5]
+      - click: .tpm-preset[5]
       - wait: 3
       - click: modal-close
       - wait: 5
@@ -2397,7 +2384,7 @@ screens:
       - wait: 5
       - call: OpenModal(0)
       - wait: 3
-      - click: .tpm-preset-chip[3]
+      - click: .tpm-preset[3]
       - wait: 5
       - shot: 06-preset-defense-before-done
       - click: modal-done
@@ -2406,7 +2393,7 @@ screens:
       # 「決定」以外（×）で閉じたら開いた時点へ戻る（2人目は主砲育成型を押して×＝バランス型のまま）
       - call: OpenModal(1)
       - wait: 3
-      - click: .tpm-preset-chip[5]
+      - click: .tpm-preset[5]
       - wait: 3
       - click: modal-close
       - wait: 5
@@ -2768,7 +2755,7 @@ screens:
       - new_game: {seed: 1}
       - transfer: ""
       - call: EventService.Clear()
-      - read: =TopBarMeters.SchoolDisplayName()
+      - read: =NationService.ManagerSchoolDisplayName
       - set: {SaveSlots.Entry: Tab}
       - show: SaveSlots
       - wait: 5
@@ -2776,7 +2763,7 @@ screens:
       - wait: 3000ms
       - shot: 01-ingame-color
       - call: NationService.SetSchoolIdentity("いちき串木野中央高校", 45, null)
-      - read: =TopBarMeters.SchoolDisplayName()
+      - read: =NationService.ManagerSchoolDisplayName
       - show: HomeDashboard
       - show: SaveSlots
       - wait: 5

@@ -46,34 +46,6 @@ namespace KokoSim.EditorTools
         private const string OutDir = "Assets/UI/Fonts/Generated";
 
         /// <summary>
-        /// 書体検証ボード用に、候補フォントすべての SDF アセットを作る（設計書16 F0）。
-        /// 採否が決まったら不採用ぶんを消し、採用ぶんだけを本番の文字セットで作り直す。
-        /// </summary>
-        [MenuItem("KokoSim/Fonts/検証ボード用の SDF を生成")]
-        public static void BuildVerificationSet()
-        {
-            var sources = new[]
-            {
-                // 第一候補
-                "ShipporiMinchoB1-Bold", "ShipporiMinchoB1-ExtraBold",
-                "DotGothic16-Regular",
-                // 代替
-                "ZenOldMincho-Bold",
-                "Murecho-Regular", "Murecho-Medium", "Murecho-SemiBold",
-                "ZenKakuGothicNew-Regular",
-                "BarlowSemiCondensed-Medium", "BarlowSemiCondensed-SemiBold",
-            };
-
-            if (!AssetDatabase.IsValidFolder(OutDir)) AssetDatabase.CreateFolder(FontDir, "Generated");
-
-            var log = new StringBuilder();
-            var chars = VerificationCharacterSet();
-            log.AppendLine("文字セット " + chars.Length + " 字で生成する");
-
-            BuildMany("SDF生成", sources, chars, production: false, log);
-        }
-
-        /// <summary>
         /// 本番用。F0 で確定した6書体（明朝2・ドット1・Noto Sans JP 3）だけを、data/ の語彙を含む全文字セットで焼き直す（設計書16 F0ゲート後）。
         /// 語彙（校名・選手名）を増やしたら必ずこれを回す＝豆腐の再発防止。
         /// </summary>

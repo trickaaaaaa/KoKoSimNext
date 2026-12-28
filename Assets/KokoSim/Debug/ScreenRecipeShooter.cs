@@ -805,7 +805,14 @@ namespace KokoSim.Unity.Debugging
                 if (s.Arg.StartsWith("="))
                 {
                     // =型.メンバー… は static から辿った値（コレクションは件数と先頭の数件）
-                    if (!TryResolve(s.Arg.Substring(1), out var v, out _, out var whyPath)) { _reads.Add(s.Arg + " = (" + whyPath + ")"); yield break; }
+                    // 括弧つき（=型.メソッド(引数…)）は call と同じ引数の解釈で呼んだ戻り値を読む
+                    if (!TryReadPath(s.Arg.Substring(1).Trim(), out var v, out var whyPath))
+                    {
+                        // 途中が null のときだけは「値が null」として成功にする。それ以外（型・メンバーが無い）は失敗
+                        if (whyPath != null && whyPath.EndsWith(" が null")) { _reads.Add(s.Arg + " = null（" + whyPath + "）"); yield break; }
+                        Fail(s, "read を解決できない: " + whyPath);
+                        yield break;
+                    }
                     string shown;
                     if (v is string str) shown = str;
                     else if (v is System.Collections.ICollection col)
@@ -998,6 +1005,35 @@ namespace KokoSim.Unity.Debugging
                     if (!Step(ref target, ref type, parts[i], out why)) return false;
                 }
                 return true;
+            }
+
+            /// <summary>「型.メンバー…」または「型.メンバー….メソッド(引数…)」を辿って値を返す。読めなければ why に理由。</summary>
+            private static bool TryReadPath(string path, out object value, out string why)
+            {
+                value = null; why = null;
+                int open = path.IndexOf('(');
+                if (open < 0) return TryResolve(path, out value, out _, out why);
+                if (!path.EndsWith(")")) { why = "Method(引数…) の形で書く: " + path; return false; }
+                var name = path.Substring(0, open).Trim();
+                var args = SplitArgs(path.Substring(open + 1, path.Length - open - 2));
+                int dot = name.LastIndexOf('.');
+                if (dot <= 0) { why = "型.メソッド(引数…) の形で書く: " + path; return false; }
+                if (!TryResolve(name.Substring(0, dot), out var target, out var type, out why)) return false;
+                var method = name.Substring(dot + 1);
+                var bf = (target == null ? BindingFlags.Static : BindingFlags.Instance) | BindingFlags.Public | BindingFlags.NonPublic;
+                foreach (var mi in type.GetMethods(bf))
+                {
+                    var ps = mi.GetParameters();
+                    if (mi.Name != method || ps.Length != args.Count) continue;
+                    var values = new object[args.Count];
+                    bool ok = true;
+                    for (int i = 0; i < ps.Length && ok; i++) ok = TryConvert(args[i], ps[i].ParameterType, out values[i]);
+                    if (!ok) continue;
+                    value = mi.Invoke(target, values);
+                    return true;
+                }
+                why = $"{type.Name} に {method}（引数{args.Count}個・型が合うもの）が無い";
+                return false;
             }
 
             private static bool Step(ref object target, ref Type type, string member, out string why)
