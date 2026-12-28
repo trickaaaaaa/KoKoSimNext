@@ -260,7 +260,6 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private void GroundBaseUmps()
         {
-            return;
             foreach (var a in _baseUmps)
                 if (a != null && a.Enabled && a.Go != null && a.Go.activeSelf) GroundFix(a);
         }
@@ -406,7 +405,7 @@ namespace KokoSim.Unity.Match
                 if (a == null || a.Go == null || a.IdleClip == null) continue;
                 SetActorClip(a, a.IdleClip, 0f, 0f);
                 a.Speed = 1f;
-                if (false) GroundFix(a);   // 待機へ戻るときも高さを合わせ直す（issue #3326）
+                if (a.Enabled && a.Go.activeSelf) GroundFix(a);   // 待機へ戻るときも高さを合わせ直す（issue #3326）
             }
         }
     }
