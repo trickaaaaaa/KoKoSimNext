@@ -415,6 +415,8 @@ public static partial class AtBatSimulation
         /// <summary>走りながら一塁へ投げた内野ゴロ（<c>FieldingPlay.RunningThrow</c>・issue #3288）の三塁手・遊撃手別の件数。</summary>
         public int RunningThrowsThird { get; init; }
         public int RunningThrowsShort { get; init; }
+        /// <summary>そのうち素手でつかんだ件数（<c>FieldingPlay.BareHand</c>・issue #3291）。</summary>
+        public int BareHands { get; init; }
 
         /// <summary>内野ゴロに占める内野安打の割合。</summary>
         public double InfieldHitShare => Grounders > 0 ? (double)InfieldHits / Grounders : 0;
@@ -449,6 +451,8 @@ public static partial class AtBatSimulation
             sb.AppendLine(c, $"打席あたり内野安打 {InfieldHitPerPa:P2}");
             sb.AppendLine(c, $"走りながら一塁へ投げた（issue #3288）: 三塁手 {RunningThrowsThird} / 遊撃手 {RunningThrowsShort}"
                              + $"（1試合≈76打席で {(PlateAppearances > 0 ? (RunningThrowsThird + RunningThrowsShort) * 76.0 / PlateAppearances : 0):F2} 回）");
+            sb.AppendLine(c, $"  うち素手でつかんだ（issue #3291）: {BareHands}"
+                             + $"（1試合≈76打席で {(PlateAppearances > 0 ? BareHands * 76.0 / PlateAppearances : 0):F2} 回）");
             sb.AppendLine(c, $"平均: 捕球 {MeanFieldSeconds:F3}s → 送球到達 {MeanDefenseSeconds:F3}s / 走者 {MeanRunnerSeconds:F3}s");
             sb.AppendLine(c, $"判定margin 分位点[s]: p10 {MarginQuantile(0.10):F2} / p25 {MarginQuantile(0.25):F2} / "
                              + $"p50 {MarginQuantile(0.50):F2} / p75 {MarginQuantile(0.75):F2} / p90 {MarginQuantile(0.90):F2}");
@@ -481,7 +485,7 @@ public static partial class AtBatSimulation
         // レイアウト: [0..B)=marginビン, [B]=内野ゴロ数, [B+1]=アウト, [B+2]=内野安打, [B+3]=失策,
         //             [B+4]=捕球時刻計[ms], [B+5]=守備所要計[ms], [B+6]=走者所要計[ms]
         const int B = InfieldTiming.BinCount;
-        var width = B + 9;   // [B+7]/[B+8]=走りながら一塁へ投げた三塁手/遊撃手（issue #3288）
+        var width = B + 10;   // [B+7]/[B+8]=走りながら一塁へ投げた三塁手/遊撃手（issue #3288）
         var total = new int[width];
         Parallel.For(0, atBats,
             () => new int[width],
@@ -507,6 +511,7 @@ public static partial class AtBatSimulation
                 local[B + 5] += (int)Math.Round((play.ThrowArriveSeconds ?? 0) * 1000);
                 local[B + 6] += (int)Math.Round(play.BatterToFirstSeconds * 1000);
                 if (play.RunningThrow) local[play.FielderRole == FieldPosition.ThirdBase ? B + 7 : B + 8]++;
+                if (play.BareHand) local[B + 9]++;
                 return local;
             },
             local => { lock (total) { for (var k = 0; k < width; k++) total[k] += local[k]; } });
@@ -523,6 +528,7 @@ public static partial class AtBatSimulation
             RunnerTimeMsSum = total[B + 6],
             RunningThrowsThird = total[B + 7],
             RunningThrowsShort = total[B + 8],
+            BareHands = total[B + 9],
             PlateAppearances = atBats,
         };
     }

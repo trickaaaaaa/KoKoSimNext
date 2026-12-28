@@ -3575,6 +3575,33 @@ captures:
     video: {from: catch-0.8, to: release+1.2, fps: 30}
     probes: [RunningThrowDiag, FielderDiag]
 
+  # ── 止まりかけのゴロを素手でつかんで一塁へ投げる（issue #3291）。走りながら投げる場面のうち、捕る瞬間の球が遅いものだけ。
+  # RunningThrowDiag の catch / release が、つかむ・投げる時刻（engine のまま）
+  - id: bare-hand-3b-3291
+    name: "三塁手が止まりかけのゴロを素手でつかんで一塁へ投げる（issue #3291）"
+    scenario: of-grounder-norunner-lab
+    force: BareHandThird
+    shots: [catch-0.4, catch, catch+0.15, release, release+0.3, release+0.9]
+    video: {from: catch-0.8, to: release+1.2, fps: 30}
+    probes: [RunningThrowDiag, FielderDiag]
+
+  - id: bare-hand-ss-3291
+    name: "遊撃手が止まりかけのゴロを素手でつかんで一塁へ投げる（issue #3291）"
+    scenario: of-grounder-norunner-lab
+    force: BareHandShort
+    shots: [catch-0.4, catch, catch+0.15, release, release+0.3, release+0.9]
+    video: {from: catch-0.8, to: release+1.2, fps: 30}
+    probes: [RunningThrowDiag, FielderDiag]
+
+  - id: bare-hand-ss-left-3291
+    name: "左投げの遊撃手が素手でつかんで一塁へ投げる（鏡映）（issue #3291）"
+    scenario: of-grounder-norunner-lab
+    force: BareHandShort
+    overrides: {DuelTuning.FieldersForceLeftForCapture: true}
+    shots: [catch-0.4, catch, catch+0.15, release, release+0.3, release+0.9]
+    video: {from: catch-0.8, to: release+1.2, fps: 30}
+    probes: [RunningThrowDiag, FielderDiag]
+
   # ── 死球の場面（issue #3306）。当たる高さで腕・背中・足に分かれ、当たってから約3.8秒（一塁へ歩き出すまで）見せる。
   # 強制発動の死球は投球を省いて高さが無いので DuelTuning.HbpPlateYForCapture で決める（球は体の当たる点へ寄せて運ぶ）。
   # probes の hbp は場面の部位・段・時計。動画は 20fps で投球から歩き出しまで（duel_seconds 9）。

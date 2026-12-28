@@ -81,15 +81,19 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private bool RunningThrowSettled(FieldPosition who, float t) => _rt.Active && who == _rt.Who && t >= _rt.TRelease;
 
+        /// <summary>捕ってから先か（球は自分の手の中か、もう投げた）。走りの向きを球で選ばない区間。</summary>
+        private bool RunningThrowInHand(FieldPosition who, float t) => _rt.Active && who == _rt.Who && t >= _rt.TCatch;
+
         /// <summary>捕球の収録の番号（走りから捕る収録）。無ければ -1。</summary>
         private int RunningCatchAnchor() => FieldCatchAnchorIndex(RunningCatchClip);
 
         /// <summary>送球の予定を、捕球の直後から上半身だけで投げる形へ直す（リリースの時刻は動かさない）。</summary>
         private void PlanRunningThrow(FieldThrowAnchor an, float tr, ref float tStart, ref float tFire, ref float rate)
         {
-            tFire = _rt.TCatch + RunningThrowDelaySeconds;
+            float start = _rt.TCatch + RunningThrowDelaySeconds;
+            tFire = _rt.BareHand ? _rt.TCatch : start;   // 素手は、つかんだ瞬間から球が投げる手にある（issue #3291）
             // 窓が収録より短いほど、腕の振りかぶりも速回しで収める（足りない分は頭を捨てる）
-            float window = Mathf.Max(1e-3f, tr - tFire);
+            float window = Mathf.Max(1e-3f, tr - start);
             rate = Mathf.Clamp((an.Release - 0.12f) / window, 1f, RunningThrowMaxRate);
             tStart = tr - an.Release / rate;
         }
@@ -145,8 +149,8 @@ namespace KokoSim.Unity.Match
         /// <summary>上半身の重み（重ね始め→投げた後しばらく→走りへ戻す）。</summary>
         private float RunningThrowWeight(float t)
         {
-            float up = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_rtEvent.TFire,
-                _rtEvent.TFire + RunningThrowBlendInSeconds * RunningThrowK, t));
+            float start = _rt.TCatch + RunningThrowDelaySeconds;
+            float up = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, start + RunningThrowBlendInSeconds * RunningThrowK, t));
             float t1 = _rtEvent.TRelease + RunningThrowFollowSeconds;
             return up * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(t1, t1 + RunningThrowBlendOutSeconds, t)));
         }
@@ -192,8 +196,10 @@ namespace KokoSim.Unity.Match
             if (node != null) node.localScale = Vector3.one;
             try
             {
-                LowerRunningThrowPose(a, t);
+                if (_rt.BareHand) PoseBareHandBody(a, t);
+                else LowerRunningThrowPose(a, t);
                 TwistRunningThrowOverlay(t);
+                if (_rt.BareHand) PoseBareHandArms(a, t);
                 AimRunningThrowHead(a, t);
             }
             finally { if (node != null) node.localScale = mirrored; }
@@ -235,7 +241,6 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private void LowerRunningThrowPose(Actor a, float t)
         {
-            if (t < _rt.TCatch) { _rtCatchHipsY = -1f; return; }
             float rise = Mathf.InverseLerp(_rt.TRelease, _rt.TRelease + RunningThrowRiseSeconds, t);
             if (rise >= 1f) return;
             Transform B(HumanBodyBones b) => a.Animator.GetBoneTransform(b);
@@ -247,7 +252,10 @@ namespace KokoSim.Unity.Match
 
             float leg = Vector3.Distance(lu.position, ll.position) + Vector3.Distance(ll.position, lf.position);
             float y = _root.transform.InverseTransformPoint(hips.position).y - a.GroundY;
-            if (_rtCatchHipsY < 0f) { _rtCatchHipsY = Mathf.Min(y, leg * RunningThrowReleaseHipsRatio); _rtCatchLean = lean; }
+            // 起点は**捕る直前**の姿勢。捕った後の1コマ目で測ると、捕球の収録がもう起き上がり始めていて、その分だけ1コマで跳ねた
+            // （捕った直後に腰が最大6.5cm・上体が40度。135通り中17通り・issue #3291 で見つけた）
+            if (t < _rt.TCatch || _rtCatchHipsY < 0f) { _rtCatchHipsY = Mathf.Min(y, leg * RunningThrowReleaseHipsRatio); _rtCatchLean = lean; }
+            if (t < _rt.TCatch) return;
 
             // 腰: 捕った高さ → 投げる瞬間の低さ → 投げた後に起き上がる。今の姿勢がそれより高い分だけ下げる
             float hold = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_rt.TCatch, _rt.TRelease, t));

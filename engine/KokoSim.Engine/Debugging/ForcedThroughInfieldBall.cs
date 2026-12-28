@@ -138,7 +138,8 @@ public static class ForcedInfieldLineOutBall
 }
 
 /// <summary>
-/// 強制発動「走りながら一塁へ投げるゴロ」（<see cref="ForcedOutcome.RunningThrowThird"/>／<see cref="ForcedOutcome.RunningThrowShort"/>・
+/// 強制発動「走りながら一塁へ投げるゴロ」（<see cref="ForcedOutcome.RunningThrowThird"/>／<see cref="ForcedOutcome.RunningThrowShort"/>、
+/// 素手でつかむ版は <see cref="ForcedOutcome.BareHandThird"/>／<see cref="ForcedOutcome.BareHandShort"/>・
 /// issue #3288 の撮影用）の打球を作る。乱数は本流から引かず、決まった順に候補を試して、その野手が突っ込んで捕り
 /// （<see cref="FieldingPlay.RunningThrow"/>）一塁でアウトにする緩いゴロのうち、前へいちばん大きく出た打球を返す。見つからなければ null。
 /// </summary>
@@ -152,21 +153,25 @@ public static class ForcedRunningThrowGrounder
         {
             ForcedOutcome.RunningThrowThird => (FieldPosition.ThirdBase, new[] { -36.0, -34.0, -38.0, -32.0, -40.0 }),
             ForcedOutcome.RunningThrowShort => (FieldPosition.Shortstop, new[] { -18.0, -16.0, -20.0, -14.0, -22.0 }),
+            ForcedOutcome.BareHandThird => (FieldPosition.ThirdBase, new[] { -36.0, -34.0, -38.0, -32.0, -40.0, -30.0, -28.0 }),
+            ForcedOutcome.BareHandShort => (FieldPosition.Shortstop, new[] { -18.0, -16.0, -20.0, -14.0, -22.0, -12.0, -10.0, -24.0, -26.0 }),
             _ => (default(FieldPosition), (double[]?)null),
         };
         if (bearings is null) return null;
+        // グラブで捕る場面（#3288）と素手でつかむ場面（#3291）は別々に撮る
+        var bareHand = kind is ForcedOutcome.BareHandThird or ForcedOutcome.BareHandShort;
         var probe = coeff with { ErrorBaseProb = 0.0, ThrowErrorBaseProb = 0.0, IrregularBounceProb = 0.0 };
         var start = fielders.First(f => f.Position == who).Location;
         BattedBall? best = null;
         var bestMove = -1.0;
         foreach (var bearing in bearings)
             for (var launch = -8.0; launch <= 0.0; launch += 2.0)
-                for (var exit = 10.0; exit <= 30.0; exit += 1.0)
+                for (var exit = bareHand ? 5.0 : 10.0; exit <= 30.0; exit += bareHand ? 0.5 : 1.0)   // 止まりかけの球は当たりが弱い
                 {
                     var ball = new BattedBall { ExitVelocityMps = exit, LaunchAngleDeg = launch, BearingDeg = bearing };
                     var play = FieldingResolver.ResolveDetailed(
                         ball, field, aero, BatterAttributes.LeagueAverage, fielders, probe, new Xoshiro256Random(1));
-                    if (!play.RunningThrow || play.FielderRole != who || play.Result != BattedBallResult.Out) continue;
+                    if (!play.RunningThrow || play.BareHand != bareHand || play.FielderRole != who || play.Result != BattedBallResult.Out) continue;
                     var move = Math.Sqrt(Math.Pow(play.FieldedX!.Value - start.X, 2) + Math.Pow(play.FieldedZ!.Value - start.Z, 2));
                     // 走る勢いが絵に出るよう、定位置から捕球点まで大きく動く打球を選ぶ（ただし突っ込みすぎて投手の前まで出ない）
                     if (move > 12.0 || move <= bestMove) continue;

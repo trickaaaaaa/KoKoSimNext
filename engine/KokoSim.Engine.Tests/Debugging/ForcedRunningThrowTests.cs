@@ -17,9 +17,11 @@ namespace KokoSim.Engine.Tests.Debugging;
 public sealed class ForcedRunningThrowTests
 {
     [Theory]
-    [InlineData(ForcedOutcome.RunningThrowThird, FieldPosition.ThirdBase)]
-    [InlineData(ForcedOutcome.RunningThrowShort, FieldPosition.Shortstop)]
-    public void RunningThrowGrounder_MarksTheFielderInPlayback(ForcedOutcome force, FieldPosition who)
+    [InlineData(ForcedOutcome.RunningThrowThird, FieldPosition.ThirdBase, false)]
+    [InlineData(ForcedOutcome.RunningThrowShort, FieldPosition.Shortstop, false)]
+    [InlineData(ForcedOutcome.BareHandThird, FieldPosition.ThirdBase, true)]
+    [InlineData(ForcedOutcome.BareHandShort, FieldPosition.Shortstop, true)]
+    public void RunningThrowGrounder_MarksTheFielderInPlayback(ForcedOutcome force, FieldPosition who, bool bareHand)
     {
         Assert.True(DebugScenarioLoader.LoadFromRepoOrEmpty().TryGet("of-grounder-norunner-lab", out var def));
         var built = ScenarioBuilder.Build(def, new GameContext { CaptureTimelines = true }, 1UL);
@@ -33,6 +35,7 @@ public sealed class ForcedRunningThrowTests
         Assert.Equal(who, play!.RunningThrowBy);
         var pb = PlayTimelineAdapter.ToPlaybackPlay(play);
         Assert.Equal(who, pb.RunningThrowBy);
+        Assert.Equal(bareHand, pb.BareHandPickup);   // 素手でつかむ版（issue #3291）とグラブ版は別々に出せる
         var thr = play.Ball.First(b => b.Kind == BallSegmentKind.Throw);
         Assert.Equal("first", thr.ToBase);
         Assert.Equal(who, thr.FromRole);

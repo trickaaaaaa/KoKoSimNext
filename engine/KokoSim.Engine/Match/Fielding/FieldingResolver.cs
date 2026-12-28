@@ -119,6 +119,12 @@ public sealed record FieldingPlay
     /// 判定で決めた値の写し＝乱数は引かない。
     /// </summary>
     public bool RunningThrow { get; init; }
+    /// <summary>
+    /// 素手でつかんで投げる一塁送球（issue #3291）。<see cref="RunningThrow"/> のうち、捕る瞬間の球の速さが
+    /// <see cref="FieldingCoefficients.BareHandMaxBallSpeedMps"/> 未満のとき true（<see cref="FieldingResolver.IsBareHand"/>）。
+    /// 握り替えが <see cref="FieldingCoefficients.BareHandTransferSavingSeconds"/> だけ短い。守備ビューは素手でつかむ絵にする。
+    /// </summary>
+    public bool BareHand { get; init; }
     /// <summary>打者走者の一塁到達時刻[s]。</summary>
     public required double BatterToFirstSeconds { get; init; }
     public bool IsFly { get; init; }
@@ -656,9 +662,12 @@ public static class FieldingResolver
             // 走りながら投げる一塁送球（issue #3288）: 三塁手・遊撃手が突っ込んで捕った場面だけ、上手い選手ほど
             // 捕ってから投げるまでをさらに詰める。送球の飛ぶ時間に渡す handFactor は変えない（送球の速さは同じ）。
             var runningThrow = IsRunningThrow(infielder.Position, advanceM, coeff);
+            // 止まりかけの球は素手でつかむ（issue #3291）: グラブから持ち替えない分だけ早い。失策の起きやすさは変えない。
+            var bareHand = IsBareHand(runningThrow, path.HorizontalSpeedAt(fieldTimeRaw), coeff);
             // 前進捕球（issue #630）の体勢の悪さは握り替えへ乗せる（チャージ量に比例）。
             var transfer = coeff.ThrowTransferSeconds * TransferHandFactor(infielder.Attributes, runningThrow, coeff)
-                           + coeff.ChargeThrowPenaltySeconds * chargeFrac;
+                           + coeff.ChargeThrowPenaltySeconds * chargeFrac
+                           - (bareHand ? coeff.BareHandTransferSavingSeconds : 0.0);
             // もたつき（判定境界の校正項を物理層へ移した項）。**引いた値がそのまま絵の秒**になる
             // ＝送球開始が遅れる形で見える。守備力で伸縮（issue #765: 名手はほぼもたつかず、下手ほど握り損ねる）。
             // 乱数は守備に関係なく必ず1つ引く（不変条件#2）。
@@ -851,6 +860,7 @@ public static class FieldingResolver
                     FirstThrowScatter = firstThrowScatter,
                     FirstThrowSpeedMps = firstThrowSpeed,
                     RunningThrow = runningThrow && !unassistedPutout,
+                    BareHand = bareHand && !unassistedPutout,
                 };
             }
             // お手玉の失策（2026-11-03 監督報告「あれだけファンブルしたら内野安打じゃなくて普通にエラーでは？」）:
@@ -880,6 +890,7 @@ public static class FieldingResolver
                     FirstThrowScatter = firstThrowScatter,
                     FirstThrowSpeedMps = firstThrowSpeed,
                     RunningThrow = runningThrow && !unassistedPutout,
+                    BareHand = bareHand && !unassistedPutout,
                 };
             }
             // 間に合わず内野安打（失策ロールは引かない＝main の校正モデルを保つ）。
@@ -900,6 +911,7 @@ public static class FieldingResolver
                 FirstThrowScatter = firstThrowScatter,
                 FirstThrowSpeedMps = firstThrowSpeed,
                 RunningThrow = runningThrow && !unassistedPutout,
+                BareHand = bareHand && !unassistedPutout,
             };
         }
 
@@ -1088,9 +1100,11 @@ public static class FieldingResolver
             : 0.0;
         var throwAccuracy = (int)Math.Round(infielder.Attributes.ThrowAccuracy - coeff.ChargeThrowAccuracyPenalty * chargeFrac);
         var handFactor = infielder.Attributes.TransferFactor(coeff.InfieldTransferFieldingSlope, coeff.InfieldTransferFactorMin);
-        // 平均の野手（握り替え50）なので走りながら投げる場面でも値は変わらない。式だけ本番の判定と揃える（issue #3288）
-        var transfer = coeff.ThrowTransferSeconds * TransferHandFactor(infielder.Attributes, IsRunningThrow(infielder.Position, advanceM, coeff), coeff)
-                       + coeff.ChargeThrowPenaltySeconds * chargeFrac;
+        // 本番の判定と同じ式（issue #3288・#3291）。平均の野手（握り替え50）なので、値が変わるのは素手でつかむ場面の短縮だけ
+        var runningThrow = IsRunningThrow(infielder.Position, advanceM, coeff);
+        var transfer = coeff.ThrowTransferSeconds * TransferHandFactor(infielder.Attributes, runningThrow, coeff)
+                       + coeff.ChargeThrowPenaltySeconds * chargeFrac
+                       - (IsBareHand(runningThrow, path.HorizontalSpeedAt(fieldTimeRaw), coeff) ? coeff.BareHandTransferSavingSeconds : 0.0);
         var handleJitter = ExpectedHandleJitterSeconds(coeff);
         var throwScatterBias = coeff.ThrowErrorBaseProb > 0.0 ? ThrowScatterCenteredBiasSeconds(throwAccuracy, coeff) : 0.0;
         var throwFlight = FirstBaseThrowFlightSeconds(
@@ -1608,6 +1622,13 @@ public static class FieldingResolver
         => coeff.RunningThrowMinAdvanceM > 0.0
            && position is FieldPosition.ThirdBase or FieldPosition.Shortstop
            && advanceM >= coeff.RunningThrowMinAdvanceM;
+
+    /// <summary>
+    /// 素手でつかむか（issue #3291）。走りながら投げる場面のうち、捕る瞬間の球の水平の速さ[m/s]がしきい値未満のとき。
+    /// 乱数は引かない（幾何だけ）。決めるのはここ1か所＝画面側で別の条件を作らない。
+    /// </summary>
+    internal static bool IsBareHand(bool runningThrow, double ballSpeedMps, FieldingCoefficients coeff)
+        => runningThrow && ballSpeedMps < coeff.BareHandMaxBallSpeedMps;
 
     /// <summary>
     /// 内野ゴロ→一塁の握り替え倍率（捕ってから投げるまでの秒に掛ける）。走りながら投げる場面（issue #3288）で

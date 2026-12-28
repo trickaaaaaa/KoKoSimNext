@@ -1003,6 +1003,8 @@ public static class CoefficientsLoader
         public double RunningThrowMinAdvanceM { get; set; } = D.RunningThrowMinAdvanceM;
         public double RunningThrowTransferFieldingSlope { get; set; } = D.RunningThrowTransferFieldingSlope;
         public double RunningThrowTransferFactorMin { get; set; } = D.RunningThrowTransferFactorMin;
+        public double BareHandMaxBallSpeedMps { get; set; } = D.BareHandMaxBallSpeedMps;
+        public double BareHandTransferSavingSeconds { get; set; } = D.BareHandTransferSavingSeconds;
         public double InfieldHandleJitterFieldingSlope { get; set; } = D.InfieldHandleJitterFieldingSlope;
         public double InfieldHandleJitterFactorMin { get; set; } = D.InfieldHandleJitterFactorMin;
         public double BobbleErrorMinJitterSeconds { get; set; } = D.BobbleErrorMinJitterSeconds;
@@ -1137,6 +1139,8 @@ public static class CoefficientsLoader
             RunningThrowMinAdvanceM = RunningThrowMinAdvanceM,
             RunningThrowTransferFieldingSlope = RunningThrowTransferFieldingSlope,
             RunningThrowTransferFactorMin = RunningThrowTransferFactorMin,
+            BareHandMaxBallSpeedMps = BareHandMaxBallSpeedMps,
+            BareHandTransferSavingSeconds = BareHandTransferSavingSeconds,
             InfieldHandleJitterFieldingSlope = InfieldHandleJitterFieldingSlope,
             InfieldHandleJitterFactorMin = InfieldHandleJitterFactorMin,
             BobbleErrorMinJitterSeconds = BobbleErrorMinJitterSeconds,

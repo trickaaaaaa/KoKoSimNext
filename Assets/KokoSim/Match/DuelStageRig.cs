@@ -1204,6 +1204,11 @@ namespace KokoSim.Unity.Match
             /// （負＝切替なし）。跨ぐコマは切替点で分けて積分する＝境目の誤差を出さない（打者の足上げ→振り出し）。</summary>
             public float SpeedSwitchAt = -1f;
             public float SpeedAfterSwitch = 1f;
+            /// <summary>
+            /// 走りのループが1周したとき、はみ出した分を次の周へ持ち越すか。既定（false）は頭（0）へ戻して捨てる＝1周ごとに
+            /// 位相が最大1コマ（12fps）遅れる。足の着く瞬間を時刻に合わせる野手（素手でつかむ・issue #3291）だけ立てる。
+            /// </summary>
+            public bool LoopCarry;
             public float HoldSeconds;                // 末尾到達時、待機へ戻る前にそのポーズで止める秒数（0=即戻る）
             public float HoldRemaining;               // ↑の残り時間（>0の間はポーズ据え置き＝Graph.Evaluateしない）
             public Material RegionMat;               // 領域塗り分けマテリアル（攻守交代の塗り替え用。一色フォールバック時はnull）
@@ -5829,7 +5834,13 @@ namespace KokoSim.Unity.Match
                     a.HoldSeconds = 0f;
                     return;   // 以降はこのポーズのまま据え置き（Evaluateしない＝ポーズが進まない）
                 }
+                float over = a.LoopCarry && a.Clip == a.IdleClip && !a.HoldAtEnd ? a.Time - end : 0f;
                 FinishOneShot(a);
+                if (over > 0f)
+                {
+                    a.Time = over;
+                    EvaluateGraph(a, over);
+                }
                 return;
             }
             // クロスフェードの重み送り（評価の直前に倒す）。12fpsで3コマしかないので smoothstep で角を取る

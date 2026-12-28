@@ -24,21 +24,25 @@ namespace KokoSim.EditorTests
         private static readonly FieldGeometry Field = new FieldGeometry();
 
         /// <summary>engine で解いた「走りながら一塁へ投げてアウト」の再生データ（三塁手・遊撃手それぞれ）。</summary>
-        private static IEnumerable<PlaybackPlay> RunningThrowPlays(FieldPosition who, int max)
+        /// <param name="bare">素手でつかむ場面（issue #3291）か、グラブで捕る場面か。</param>
+        /// <param name="skill">守備力（高いほど捕ってから投げるまでが短い）。</param>
+        private static IEnumerable<PlaybackPlay> RunningThrowPlays(FieldPosition who, int max, bool bare = false, int skill = 80)
         {
             var effect = new AbilityEffectCoefficients();
             var coeff = new FieldingCoefficients { ErrorBaseProb = 0, ThrowErrorBaseProb = 0, IrregularBounceProb = 0 };
+            // 素手の動きは、設定（いまは8m/s未満）より広い条件の打球で確かめる＝頻度の調整で確かめる場面が減らない
+            if (bare) coeff = coeff with { BareHandMaxBallSpeedMps = 14.0 };
             var fielders = new List<Fielder>();
             foreach (var f in Field.StandardAlignment())
-                fielders.Add(f with { Attributes = new Player { Name = "x", Position = f.Position, Fielding = 80 }.ToFielder(effect) });
+                fielders.Add(f with { Attributes = new Player { Name = "x", Position = f.Position, Fielding = skill }.ToFielder(effect) });
             int found = 0;
-            for (double ev = 10; ev <= 26 && found < max; ev += 1)
+            for (double ev = 6; ev <= 26 && found < max; ev += 1)
             for (double bearing = -40; bearing <= -10 && found < max; bearing += 3)
             {
                 var ball = new BattedBall { ExitVelocityMps = ev, LaunchAngleDeg = -6, BearingDeg = bearing };
                 var play = FieldingResolver.ResolveDetailed(ball, Field, new Aerodynamics(), BatterAttributes.LeagueAverage,
                     fielders, coeff, new Xoshiro256Random(1));
-                if (!play.RunningThrow || play.FielderRole != who || play.Result != BattedBallResult.Out) continue;
+                if (!play.RunningThrow || play.BareHand != bare || play.FielderRole != who || play.Result != BattedBallResult.Out) continue;
                 var tl = TimelineBuilder.BuildBattedBall(play, fielders, Field, null, false, TimelineBuilder.DescribeResult(play));
                 var pb = PlayTimelineAdapter.ToPlaybackPlay(tl);
                 if (pb.RunningThrowBy != who) continue;
@@ -116,10 +120,13 @@ namespace KokoSim.EditorTests
             Assert.That(after, Is.SameAs(plain));
         }
 
-        [TestCase(FieldPosition.ThirdBase, false)]
-        [TestCase(FieldPosition.Shortstop, false)]
-        [TestCase(FieldPosition.Shortstop, true)]
-        public void Pose_FeetAndSinkStayHuman_AroundTheCatch(FieldPosition who, bool leftThrower)
+        [TestCase(FieldPosition.ThirdBase, false, false)]
+        [TestCase(FieldPosition.Shortstop, false, false)]
+        [TestCase(FieldPosition.Shortstop, true, false)]
+        [TestCase(FieldPosition.ThirdBase, false, true)]
+        [TestCase(FieldPosition.Shortstop, false, true)]
+        [TestCase(FieldPosition.Shortstop, true, true)]
+        public void Pose_FeetAndSinkStayHuman_AroundTheCatch(FieldPosition who, bool leftThrower, bool bare)
         {
             var rig = new DuelStageRig();
             try
@@ -131,7 +138,7 @@ namespace KokoSim.EditorTests
                 if (leftThrower) rig.SetFielderHandedness(new[] { who });   // 左投げ（鏡映）でも同じ
 
                 int checkedPlays = 0;
-                foreach (var pb in RunningThrowPlays(who, 2))
+                foreach (var pb in RunningThrowPlays(who, 2, bare))
                 {
                     rig.BeginFieldPlay(pb, 0f);
                     Assert.That(rig.RunningThrowPlanForTest(out var w, out float tc, out float tr), Is.True, "前提: 走りながら投げる予定が立っていない");
@@ -187,10 +194,13 @@ namespace KokoSim.EditorTests
         /// 捕った低い姿勢のまま投げ、起き上がるのは投げた後（オーナー指摘 2026-12-28）。腰も上体も1コマ（12fps）で跳ばない。
         /// 直す前は、捕った次の1コマで直立し（腰 +7cm・上体 60度）、投げて止まる所でも腰が1コマで11cm上がっていた。
         /// </summary>
-        [TestCase(FieldPosition.ThirdBase, false)]
-        [TestCase(FieldPosition.Shortstop, false)]
-        [TestCase(FieldPosition.Shortstop, true)]
-        public void Pose_StaysLowThroughTheThrow_AndRisesGradually(FieldPosition who, bool leftThrower)
+        [TestCase(FieldPosition.ThirdBase, false, false)]
+        [TestCase(FieldPosition.Shortstop, false, false)]
+        [TestCase(FieldPosition.Shortstop, true, false)]
+        [TestCase(FieldPosition.ThirdBase, false, true)]
+        [TestCase(FieldPosition.Shortstop, false, true)]
+        [TestCase(FieldPosition.Shortstop, true, true)]
+        public void Pose_StaysLowThroughTheThrow_AndRisesGradually(FieldPosition who, bool leftThrower, bool bare)
         {
             var rig = new DuelStageRig();
             try
@@ -201,7 +211,7 @@ namespace KokoSim.EditorTests
                 if (leftThrower) rig.SetFielderHandedness(new[] { who });
 
                 int checkedPlays = 0;
-                foreach (var pb in RunningThrowPlays(who, 2))
+                foreach (var pb in RunningThrowPlays(who, 2, bare))
                 {
                     rig.BeginFieldPlay(pb, 0f);
                     Assert.That(rig.RunningThrowPlanForTest(out _, out float tc, out float tr), Is.True, "前提: 走りながら投げる予定が立っていない");
@@ -248,6 +258,185 @@ namespace KokoSim.EditorTests
                     checkedPlays++;
                 }
                 Assert.That(checkedPlays, Is.GreaterThanOrEqualTo(1), "確かめた場面が無い");
+            }
+            finally
+            {
+                rig.Dispose();
+            }
+        }
+
+        /// <summary>素手でつかむ場面の通り道（issue #3291）: 時刻は engine のまま、球が投げる手の側・少し前へ来る所を通る。</summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void BareHandPath_PassesBesideTheBall_OnTheThrowingSide(bool leftThrower)
+        {
+            int n = 0;
+            foreach (var before in RunningThrowPlays(FieldPosition.Shortstop, 4, bare: true))
+            {
+                var after = RunningThrowPath.Apply(before, out var plan, leftThrower);
+                Assert.That(plan.Active && plan.BareHand, Is.True, "素手の印の付いたプレーなのに素手の通り道でない");
+                Assert.That(plan.TCatch, Is.EqualTo((float)CatchRoll(before).T1).Within(1e-4f));
+                Assert.That(plan.TRelease, Is.EqualTo((float)FirstThrow(before).T0).Within(1e-4f));
+                Assert.That(FirstThrow(after).T1, Is.EqualTo(FirstThrow(before).T1).Within(1e-9));
+                var p0 = PlaybackEvaluator.FielderAt(after, FieldPosition.Shortstop, plan.TCatch - 0.05).Pos;
+                var p1 = PlaybackEvaluator.FielderAt(after, FieldPosition.Shortstop, plan.TCatch).Pos;
+                var d = new Vector2((float)(p1.X - p0.X), (float)(p1.Y - p0.Y)).normalized;
+                var toBall = plan.BallAt - new Vector2((float)p1.X, (float)p1.Y);
+                float ahead = Vector2.Dot(toBall, d), right = Vector2.Dot(toBall, new Vector2(d.y, -d.x));
+                Assert.That(ahead, Is.EqualTo(RunningThrowPath.BareHandAheadM).Within(0.05f), "つかむ瞬間、球が体の前に無い");
+                Assert.That(right, Is.EqualTo(leftThrower ? -RunningThrowPath.BareHandSideM : RunningThrowPath.BareHandSideM).Within(0.05f),
+                    "つかむ瞬間、球が投げる手の側に無い");
+                n++;
+            }
+            Assert.That(n, Is.GreaterThanOrEqualTo(2), $"確かめた場面が {n} 件しかない");
+        }
+
+        /// <summary>
+        /// 素手でつかむ動き（issue #3291・オーナーの指摘 2026-12-26）。守備力（捕ってから投げるまでの長さ）・利き手・場面が違っても、
+        /// つかむ瞬間に手が球にあり、踏み込んだ足が体の前で支え、投げるまで球は手を離れない。
+        /// </summary>
+        [TestCase(FieldPosition.ThirdBase, false, 80)]
+        [TestCase(FieldPosition.ThirdBase, false, 45)]
+        [TestCase(FieldPosition.ThirdBase, false, 60)]
+        [TestCase(FieldPosition.Shortstop, false, 55)]
+        [TestCase(FieldPosition.Shortstop, false, 65)]
+        [TestCase(FieldPosition.Shortstop, false, 99)]
+        [TestCase(FieldPosition.Shortstop, true, 80)]
+        [TestCase(FieldPosition.Shortstop, true, 45)]
+        public void BareHand_GrabsWithTheHand_StandingOnTheFrontFoot(FieldPosition who, bool leftThrower, int skill)
+        {
+            var rig = new DuelStageRig();
+            try
+            {
+                if (!rig.Available) Assert.Ignore("DuelStageRig が組めない（素体/クリップ未導入の端末）");
+                rig.EnsureSize(320, 180);
+                for (int i = 0; i < 24; i++) rig.Tick(1f / DuelStageRig.PoseFps);
+                if (leftThrower) rig.SetFielderHandedness(new[] { who });
+                int n = 0;
+                foreach (var pb in RunningThrowPlays(who, 3, bare: true, skill: skill))
+                {
+                    rig.BeginFieldPlay(pb, 0f);
+                    Assert.That(rig.RunningThrowPlanForTest(out _, out float tc, out float tr), Is.True, "前提: 走りながら投げる予定が立っていない");
+                    var com = new List<(float t, float y)>();
+                    void At(float t, float dt) { rig.Tick(dt); rig.SetFieldTime(t); }
+                    // つかむ瞬間・投げる瞬間をちょうど踏む刻みで進める
+                    float t0 = Mathf.Repeat(tc, 1f / 60f);
+                    bool grabbed = false;
+                    for (int i = 0; t0 + i / 60f < tr - 1e-3f; i++)
+                    {
+                        float t = t0 + i / 60f;
+                        At(t, i == 0 ? t0 : 1f / 60f);
+                        if (t < tc - 1e-3f) continue;
+                        Assert.That(rig.BareHandPoseForTest(out float hand, out float knee, out _, out float comY, out float ahead), Is.True);
+                        Assert.That(hand, Is.LessThan(0.03f), $"{who}/{skill}: つかんで {t - tc:F2}秒後、球が手から {hand * 100f:F0}cm 離れている");
+                        if (!grabbed)
+                        {
+                            grabbed = true;
+                            Assert.That(ahead, Is.GreaterThan(0.2f), $"{who}/{skill}: つかむ瞬間、踏み込む足が体の前 {ahead:F2}m（支えていない）");
+                            // グラブの腕は横後ろへ軽く伸ばして垂らす（オーナー指摘 2026-12-28: 肘が折れてグラブが空を向いていた）
+                            Assert.That(rig.BareHandGloveForTest(out float elbow, out float high), Is.True);
+                            Assert.That(elbow, Is.GreaterThan(120f), $"{who}/{skill}: つかむ瞬間、グラブの腕の肘が {elbow:F0}度に折れている");
+                            Assert.That(high, Is.LessThan(-0.05f), $"{who}/{skill}: つかむ瞬間、グラブが肩より {high * 100f:F0}cm 上（下に垂れていない）");
+                        }
+                        if (t - tc < 0.16f)
+                            Assert.That(knee, Is.GreaterThanOrEqualTo(65f), $"{who}/{skill}: つかんで {t - tc:F2}秒後、支える膝が {knee:F0}度まで潰れた");
+                        com.Add((t, comY));
+                        rig.FielderClipForCapture(who, out var clip, out _, out _, out _);
+                        Assert.That(clip, Does.Not.Contain("Back"), $"{who}/{skill}: つかんで {t - tc:F2}秒後、脚が後ろ走り");
+                    }
+                    Assert.That(grabbed, Is.True, "前提: つかむ瞬間を踏んでいない");
+                    foreach (var a in com)
+                        foreach (var b in com)
+                            if (b.t > a.t && b.t - a.t <= 0.161f)
+                                Assert.That(b.y - a.y, Is.LessThanOrEqualTo(0.20f), $"{who}/{skill}: {b.t - a.t:F2}秒で重心が {(b.y - a.y) * 100f:F0}cm 上がった");
+                    // 投げる瞬間は反対の足が前（踏み込んだ足は体の後ろ）。1歩で投げる長さと3歩で投げる長さの境目（守備55〜65）も見る
+                    rig.BareHandPoseForTest(out _, out _, out _, out _, out float back);
+                    Assert.That(back, Is.LessThan(-0.15f), $"{who}/{skill}: 投げる瞬間、つかんだ足が後ろへ抜けていない（{back:F2}m）");
+                    rig.EndFieldPlay();
+                    n++;
+                }
+                Assert.That(n, Is.GreaterThanOrEqualTo(1), "確かめた場面が無い");
+            }
+            finally
+            {
+                rig.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// 投げる瞬間、足は大きく前後に開いて着いている（issue #3291）。つかんでから投げるまでが1歩で足りる長さと3歩になる長さの
+        /// 境目（守備55〜70）を、コマ（12fps）の刻みの始まりもずらして見る。走りの収録が1周するときのはみ出しを捨てたり、
+        /// 歩数を毎コマ選び直したりすると、投げる瞬間に両足がそろう（195通り中24通りで起きた）。
+        /// </summary>
+        [TestCase(FieldPosition.ThirdBase)]
+        [TestCase(FieldPosition.Shortstop)]
+        public void BareHand_FeetLandOnTimeForTheThrow_AtAnyHoldLength(FieldPosition who)
+        {
+            var rig = new DuelStageRig();
+            try
+            {
+                if (!rig.Available) Assert.Ignore("DuelStageRig が組めない（素体/クリップ未導入の端末）");
+                rig.EnsureSize(64, 48);
+                int n = 0;
+                foreach (int skill in new[] { 55, 60, 65, 70 })
+                foreach (var pb in RunningThrowPlays(who, 3, bare: true, skill: skill))
+                foreach (float offset in new[] { 0f, 0.03f, 0.055f })
+                {
+                    rig.Tick(offset);
+                    rig.BeginFieldPlay(pb, 0f);
+                    Assert.That(rig.RunningThrowPlanForTest(out _, out float tc, out float tr), Is.True);
+                    float t0 = Mathf.Repeat(tc, 1f / 30f);
+                    for (int i = 0; t0 + i / 30f < tr - 1e-3f; i++)
+                    {
+                        rig.Tick(i == 0 ? t0 : 1f / 30f);
+                        rig.SetFieldTime(t0 + i / 30f);
+                    }
+                    Assert.That(rig.RunningThrowPoseForTest(out float spread, out _, out _), Is.True);
+                    Assert.That(rig.BareHandPoseForTest(out _, out _, out _, out _, out float back), Is.True);
+                    string at = $"{who}/{skill}・つかんでから投げるまで {tr - tc:F2}秒・刻み {offset:F3}";
+                    Assert.That(back, Is.LessThan(-0.22f), $"{at}: 投げる瞬間、つかんだ足が後ろに無い（{back:F2}m）");
+                    Assert.That(spread, Is.GreaterThan(0.6f), $"{at}: 投げる瞬間、両足がそろっている（脚の {spread:F2} 倍）");
+                    rig.EndFieldPlay();
+                    n++;
+                }
+                Assert.That(n, Is.GreaterThanOrEqualTo(24), $"確かめた場面が {n} 件しかない");
+            }
+            finally
+            {
+                rig.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// 捕ってから投げるまで、脚は前へ走る（issue #3291 で見つけた #3288 の不具合）。球の向きで走りの収録を選んでいたので、
+        /// 自分の手の球を追って「後ろ走り」に替わっていた。守備力が低く、捕ってから投げるまでが長い野手ほど出た。
+        /// </summary>
+        [TestCase(FieldPosition.ThirdBase)]
+        [TestCase(FieldPosition.Shortstop)]
+        public void GloveVersion_LegsNeverRunBackwards_WhileHoldingTheBall(FieldPosition who)
+        {
+            var rig = new DuelStageRig();
+            try
+            {
+                if (!rig.Available) Assert.Ignore("DuelStageRig が組めない（素体/クリップ未導入の端末）");
+                rig.EnsureSize(64, 48);
+                int n = 0;
+                foreach (var pb in RunningThrowPlays(who, 5, bare: false, skill: 40))
+                {
+                    rig.BeginFieldPlay(pb, 0f);
+                    Assert.That(rig.RunningThrowPlanForTest(out _, out float tc, out float tr), Is.True);
+                    for (float t = 0f; t < tr; t += 1f / 30f)
+                    {
+                        rig.Tick(1f / 30f);
+                        rig.SetFieldTime(t);
+                        if (t < tc) continue;
+                        rig.FielderClipForCapture(who, out var clip, out _, out _, out _);
+                        Assert.That(clip, Does.Not.Contain("Back"), $"{who}: 捕って {t - tc:F2}秒後、脚が後ろ走り");
+                    }
+                    rig.EndFieldPlay();
+                    n++;
+                }
+                Assert.That(n, Is.GreaterThanOrEqualTo(3), $"確かめた場面が {n} 件しかない");
             }
             finally
             {
