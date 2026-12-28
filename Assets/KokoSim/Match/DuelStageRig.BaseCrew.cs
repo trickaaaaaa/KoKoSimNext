@@ -78,6 +78,9 @@ namespace KokoSim.Unity.Match
             public bool Fired;
         }
 
+        /// <summary>判定の頭へのクロスフェード秒。短いと最初のコマで腰が一気に落ち、体の高さが10cm超飛ぶ（issue #3326）。</summary>
+        private const float BaseCallFadeSeconds = 0.3f;
+
         private readonly List<BaseCall> _baseCalls = new();
 
         /// <summary>このリグが使う塁審のクリップ名（ビルド同梱の索引が読む）。</summary>
@@ -241,7 +244,7 @@ namespace KokoSim.Unity.Match
                 if (a != null && a.Enabled && clip != null)
                 {
                     float seek = (c.Out ? BaseCallOutOnsetSeconds : BaseCallSafeOnsetSeconds) - BaseCallLeadSeconds;
-                    CrossfadeActorToClip(a, clip, seek + Mathf.Max(0f, t - c.TStart), 0f, 0.1f);   // 終わったら待機（IdleClip）へ戻る
+                    CrossfadeActorToClip(a, clip, seek + Mathf.Max(0f, t - c.TStart), 0f, BaseCallFadeSeconds);   // 終わったら待機（IdleClip）へ戻る
                     a.Speed = 1f;
                     GroundBaseUmps();   // 判定の頭出しでポーズが変わる＝高さを合わせ直す（issue #3326）
                 }
