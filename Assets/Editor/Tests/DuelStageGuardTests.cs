@@ -597,7 +597,7 @@ namespace KokoSim.EditorTests
         /// 0.09 秒を過ぎれば軌道に重なる＝打球の時刻・物理はずらさない。
         /// </summary>
         [TestCase(40f, 8f, 150f)]    // 真後ろへの鋭いライナー
-        [TestCase(38f, 5f, -70f)]    // 三塁側への鋭いライナー
+        [TestCase(38f, 5f, -30f)]    // 三塁側への鋭いライナー（画面に残る向き。-70°は球が画面外へ消えて検査が空振りした）
         public void BattedBall_EasesAwayFromContact_ThenRejoinsTheTrajectory(float exitMps, float launchDeg, float bearingDeg)
         {
             var rig = Rig;
@@ -2320,8 +2320,8 @@ namespace KokoSim.EditorTests
         /// engine の転がる速さのまま残る（捕球点へ補間すると終端速度が0になり、減速しながら止まった点へ寄っていた）。
         /// 実測の表は <c>out/issue1768-sweep.tsv</c> に書く。
         /// </summary>
-        private const int MaxUncaughtSweepCases = 999;     // 実測で固定する（下の run で置き換え）
-        private const int MaxUnmeasuredGloveCases = 999;
+        private const int MaxUncaughtSweepCases = 0;     // 2026-12-28 の実測（117本中すべて捕球を組めた）
+        private const int MaxUnmeasuredGloveCases = 0;   // 同・グラブ誤差が未計測の当たりも0
 
         [Test]
         public void OutfieldCatch_BallStaysOnItsLine_WhileFielderRunsSideways()
