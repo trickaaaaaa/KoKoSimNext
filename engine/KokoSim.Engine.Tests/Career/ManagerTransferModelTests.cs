@@ -47,7 +47,7 @@ public sealed class ManagerTransferModelTests
     [Fact]
     public void Evaluate_Teacher_BelowThreshold_HighTrust_RetainsWithoutTransfer()
     {
-        // 信頼度が十分高いロジスティック中点+3σ相当なら、残留確率は上限(0.8)近傍に張り付く。
+        // 信頼度が十分高いロジスティック中点+3σ相当なら、残留確率は上限(0.95)近傍に張り付く。
         // 最低在任年数は満たしている前提（下限そのものの検証は別テスト）。
         var m = new Manager
         {
@@ -57,7 +57,7 @@ public sealed class ManagerTransferModelTests
         };
         var nation = BuildNation();
 
-        // 上限0.8を下回る一様乱数(0.1)なら必ず残留する。
+        // 上限0.95を下回る一様乱数(0.1)なら必ず残留する。
         var rng = new FixedDoubleRandomSource(0.1);
         var result = ManagerTransferModel.Evaluate(m, currentPrefectureId: 13, nation, rng, C);
 
@@ -108,7 +108,7 @@ public sealed class ManagerTransferModelTests
     public void Evaluate_BelowMinTenure_NeverForcedTransfer_EvenWithZeroTrust()
     {
         // 赴任したて（在任0年）は信頼度が最低でも強制転任の抽選そのものに入らない＝必ず残留。
-        // 「採った1年生が卒業するまでは追い出されない」という下限（ユーザー指摘で追加）。
+        // 「最低在任年数のあいだは追い出されない」という下限（ユーザー指摘で追加・#3238で5年）。
         var m = new Manager { Status = ManagerStatus.Teacher, Trust = 0, YearsAtSchool = 0 };
         var nation = BuildNation();
 
@@ -122,6 +122,36 @@ public sealed class ManagerTransferModelTests
         var almost = new Manager { Status = ManagerStatus.Teacher, Trust = 0, YearsAtSchool = C.MinTenureYears - 1 };
         var stillStayed = ManagerTransferModel.Evaluate(almost, 13, nation, new FixedDoubleRandomSource(0.99), C);
         Assert.Equal(TransferResult.Stayed, stillStayed);
+    }
+
+    [Fact]
+    public void Evaluate_NoDrawThroughFourthYear_DrawFromFifthYearEnd_WithZeroTrust()
+    {
+        // 赴任4年目の年度末（総括後の在任4）までは信頼度0でも抽選なし。5年目の年度末（在任5）から抽選あり。
+        var nation = BuildNation();
+        for (var years = 0; years <= 4; years++)
+        {
+            var m = new Manager { Status = ManagerStatus.Teacher, Trust = 0, YearsAtSchool = years };
+            Assert.Equal(TransferResult.Stayed,
+                ManagerTransferModel.Evaluate(m, 13, nation, new FixedDoubleRandomSource(0.99), C));
+        }
+        var fifth = new Manager { Status = ManagerStatus.Teacher, Trust = 0, YearsAtSchool = 5 };
+        Assert.Equal(TransferEventKind.ForcedTransfer,
+            ManagerTransferModel.Evaluate(fifth, 13, nation, new FixedDoubleRandomSource(0.99), C).Kind);
+    }
+
+    [Fact]
+    public void Evaluate_RetainChanceAtTrust90_IsAbout91Percent()
+    {
+        // 上限0.95 ÷ (1+exp(-(90-60)/10)) ≒ 0.905。乱数0.89は残留、0.92は転任（境界の両側）。
+        var nation = BuildNation();
+        var expected = C.RetainProbability / (1.0 + System.Math.Exp(-(90 - C.RetainTrustThreshold) / C.RetainTrustSpread));
+        Assert.InRange(expected, 0.90, 0.92);
+        var m = () => new Manager { Status = ManagerStatus.Teacher, Trust = 90, YearsAtSchool = C.MinTenureYears };
+        Assert.Equal(TransferResult.Stayed,
+            ManagerTransferModel.Evaluate(m(), 13, nation, new FixedDoubleRandomSource(expected - 0.01), C));
+        Assert.Equal(TransferEventKind.ForcedTransfer,
+            ManagerTransferModel.Evaluate(m(), 13, nation, new FixedDoubleRandomSource(expected + 0.01), C).Kind);
     }
 
     [Fact]

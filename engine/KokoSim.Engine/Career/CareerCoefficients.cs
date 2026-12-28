@@ -35,20 +35,21 @@ public sealed record CareerCoefficients
 
     // --- 強制転任（教員監督, 設計書04 §1.3） ---
     /// <summary>
-    /// 赴任してから強制転任の対象になるまでの最低在任年数。赴任した年に獲った1年生が卒業する
-    /// （3年で卒業）までは追い出されない、という手触りを保証する下限（2026-08-23 ユーザー指摘で追加）。
+    /// 赴任してから強制転任の対象になるまでの最低在任年数。育てたチームをすぐ手放さない、という
+    /// 手触りを保証する下限（2026-08-23 ユーザー指摘で3年として追加→#3238 で5年へ。5年なら赴任後に
+    /// 採った1年生のうち、卒業まで必ず見届けられる代が1つから3つに増える）。
     /// この年数未満は残留ロジスティックの抽選そのものを行わず必ず残留する。フリー化資格
     /// （<see cref="FreeKoshienThreshold"/>/<see cref="FreeFameThreshold"/>）はこの下限の対象外
     /// （実績による解放は早く起きてもプレイヤーに不利益がない）。
     /// </summary>
-    public int MinTenureYears { get; init; } = 3;
+    public int MinTenureYears { get; init; } = 5;
     /// <summary>残留確率ロジスティックの中点となる信頼度（この信頼度で残留確率＝上限の半分）。
     /// TrustReset(50)近傍から到達可能な帯に置き、信頼を積むほど腰を据えられるようにする。</summary>
     public double RetainTrustThreshold { get; init; } = 60;
     /// <summary>残留確率ロジスティックの傾き（信頼度何点で確率が大きく動くか）。</summary>
     public double RetainTrustSpread { get; init; } = 10;
     /// <summary>高信頼時の残留確率の上限。</summary>
-    public double RetainProbability { get; init; } = 0.8;
+    public double RetainProbability { get; init; } = 0.95;
 
     // --- 名声（設計書04 §1.2, 全国区・持ち越し） ---
     // 2026-08-15（案2）: 甲22/勝1.5/減衰0.92 → 甲30/勝4.0/減衰0.80。旧値は時定数 1/(1−0.92)=12.5年で

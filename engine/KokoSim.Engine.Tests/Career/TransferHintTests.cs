@@ -10,20 +10,27 @@ public sealed class TransferHintTests
 {
     private static readonly CareerCoefficients C = new();
 
-    private static Manager Teacher(double trust, int yearsAtSchool = 2) => new()
+    private static Manager Teacher(double trust, int yearsAtSchool = -1) => new()
     {
-        Status = ManagerStatus.Teacher, Trust = trust, YearsAtSchool = yearsAtSchool,
+        Status = ManagerStatus.Teacher, Trust = trust,
+        YearsAtSchool = yearsAtSchool < 0 ? C.MinTenureYears - 1 : yearsAtSchool,   // 既定＝最初の抽選がある年
         KoshienAppearances = 0, Fame = 10,
     };
 
-    [Theory]
-    [InlineData(0, false)]    // 赴任1年目の2月（3月の総括で1年目が終わる）
-    [InlineData(1, false)]    // 2年目
-    [InlineData(2, true)]     // 3年目＝この年度末が最初の抽選（総括で YearsAtSchool が3になる）
-    [InlineData(5, true)]
-    public void TierFor_OnlyInYearsWhereTheDrawHappens(int yearsAtSchool, bool expected)
+    [Fact]
+    public void TierFor_OnlyInYearsWhereTheDrawHappens()
     {
-        Assert.Equal(expected, TransferHint.TierFor(Teacher(60, yearsAtSchool), C) != null);
+        // 赴任N年目の2月の YearsAtSchool は N-1。最低在任年数の最後の年（5年目）の年度末から抽選がある。
+        for (var years = 0; years < C.MinTenureYears + 3; years++)
+            Assert.Equal(years + 1 >= C.MinTenureYears, TransferHint.TierFor(Teacher(60, years), C) != null);
+    }
+
+    [Fact]
+    public void TierFor_DefaultMinTenureIsFiveYears_FirstDrawAtEndOfFifthYear()
+    {
+        Assert.Equal(5, C.MinTenureYears);
+        Assert.Null(TransferHint.TierFor(Teacher(0, 3), C));      // 4年目の年度末まで抽選なし
+        Assert.NotNull(TransferHint.TierFor(Teacher(0, 4), C));   // 5年目の年度末から抽選あり
     }
 
     [Fact]
@@ -101,6 +108,6 @@ public sealed class TransferHintTests
         var m = Teacher(63);
         TransferHint.TierFor(m, C);
         Assert.Equal(63, m.Trust);
-        Assert.Equal(2, m.YearsAtSchool);
+        Assert.Equal(C.MinTenureYears - 1, m.YearsAtSchool);
     }
 }

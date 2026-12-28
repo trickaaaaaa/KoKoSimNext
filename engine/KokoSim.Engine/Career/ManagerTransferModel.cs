@@ -59,7 +59,7 @@ public static class ManagerTransferModel
                 return new TransferResult(TransferEventKind.BecameFreeAgent, candidates, CanStay: true);
             }
 
-            // 最低在任年数（設計書04 §1.3追記）。赴任した年に採った1年生が卒業する（3年）までは
+            // 最低在任年数（設計書04 §1.3追記）。最低在任年数（#3238: 5年）のあいだは
             // 強制転任の抽選そのものを行わない＝必ず残留。CareerEngine.Run と同じ判定式。
             if (manager.YearsAtSchool < c.MinTenureYears) return TransferResult.Stayed;
 
