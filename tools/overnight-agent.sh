@@ -14,6 +14,11 @@
 # 並列モデル:
 #   - ISSUE_WORKERS 本のワーカーが issue を並列に実装する（既定 3）。
 #   - area:unity の issue は 1 ワーカー（worker 0）に集約し直列化する（検証 Editor は 1 台・UI 衝突対策）。
+#   - 手の空いたワーカーは、ほかの終わりを待たずに自分で一覧を取り直し、自分の担当の次の1件を取って続ける
+#     （claim_next・issue #3408）。担当は変えない（2本以上なら worker 0 は unity だけ・残りは engine 系だけ。
+#     相手側は取らない）。選ぶのと着手済みに記録するのは1つのロックの中。着手済み・ほかの割当は取らない。
+#     取れないときは、ほかが作業中の間だけ REWATCH_INTERVAL 秒（既定600）ごとに見直す。全員が手空きで新着が無ければ終わる。
+#     STOP・HALT・MAX_ISSUES では取り直さない。一覧の取得に失敗したら次の見直しでやり直す。
 #   - engine 系はワーカー間に分散。衝突は「マージ直前の rebase＋再テスト」で機械検出し、
 #     コンフリクト時は needs-human 送り（main は壊さない）。ただし試合結果の指紋（determinism-baseline.txt）
 #     だけの衝突は main 側を採って続け、rebase 後のコードで作り直す（rebase_onto_main・issue #1255）。
@@ -1274,7 +1279,56 @@ on_main_stop() {
   exit 143
 }
 
-# ── ワーカー: 自分の割当ファイルを上から直列処理 ──
+# ── 手の空いたワーカーが次の1件を取る（issue #3408） ──
+# 取得は呼び出し側（ロックの外・gh は遅い）、「選ぶ」と「着手済みに記録する」は CTR_LOCK の中で1回にまとめる
+# （engine 側が2本以上で同時に取り直しても、同じ issue を選ばない）。
+# 取らないもの: 着手済み（processed）・割当ファイル（assign-*.txt）に載っている分＝ほかのワーカーの手持ち。
+# 担当は割当と同じ: 2本以上なら worker 0 は area:unity だけ・残りは engine 系だけ（engine の並列を増やさない）。
+# 並びは fetch_issues のまま（ship-blocker → bug → その他 → post-1.0）。
+# 戻り値 0=取った（CLAIM_LINE に「番号<TAB>タイトル<TAB>ISUNITY」）／1=取れなかった（CLAIM_OTHERS_BUSY=1 ならほかが作業中）。
+# 取れなかったときは自分の作業中の印（busy-N）を外す。取った印・外す判定・ほかの確認を同じロックの中で行う。
+REWATCH_INTERVAL="${REWATCH_INTERVAL:-600}"          # 取れる issue が無いとき、ほかが作業中の間に一覧を見直す間隔（秒）
+FETCH_FAIL_MAX="${FETCH_FAIL_MAX:-3}"                # 一覧の取得が続けて失敗して、ほかも手空きなら終わる回数
+claim_next() { # $1=worker番号 $2=取得が成功したか(1/0) $3=issues
+  local w="$1" ok="$2" issues="$3" want f line="" others=0
+  if [ "$ISSUE_WORKERS" -le 1 ]; then want=-1; elif [ "$w" -eq 0 ]; then want=1; else want=0; fi
+  lock "$CTR_LOCK"
+  if [ "$ok" = 1 ] && [ -n "$issues" ]; then
+    line="$(printf '%s\n' "$issues" | awk -F'\t' -v want="$want" '
+      FILENAME != "-" { if (!($1 in skip)) skip[$1]; next }
+      NF && !($1 in skip) && (want < 0 || $3 == want) { print; exit }
+    ' "$PROCESSED" "$LOG_DIR"/assign-*.txt - 2>/dev/null)"
+  fi
+  if [ -n "$line" ]; then
+    echo "${line%%$'\t'*}" >> "$PROCESSED"
+    : > "$LOG_DIR/busy-$w"
+  else
+    rm -f "$LOG_DIR/busy-$w"
+  fi
+  for f in "$LOG_DIR"/busy-*; do
+    [ -e "$f" ] && [ "$f" != "$LOG_DIR/busy-$w" ] && others=1
+  done
+  unlock "$CTR_LOCK"
+  CLAIM_LINE="$line"; CLAIM_OTHERS_BUSY="$others"
+  [ -n "$line" ]
+}
+
+# 見直しの間隔だけ待つ。STOP・HALT・ほかが全員手空きになったら早く返す。
+# sleep は背景に置いて wait する＝kill（on_worker_stop）がすぐ効き、孤児の sleep を残さない
+rewatch_wait() { # $1=worker番号 $2=待つ秒数
+  local waited=0 sp f busy
+  while [ "$waited" -lt "$2" ]; do
+    if [ -f "$REPO_DIR/out/overnight/STOP" ] || [ -f "$HALT" ]; then return; fi
+    busy=0
+    for f in "$LOG_DIR"/busy-*; do [ -e "$f" ] && [ "$f" != "$LOG_DIR/busy-$1" ] && busy=1; done
+    [ "$busy" -eq 0 ] && return
+    sleep 2 & sp=$!
+    wait "$sp"
+    waited=$((waited+2))
+  done
+}
+
+# ── ワーカー: 自分の割当ファイルを上から直列処理し、終えたら次の1件を自分で取る ──
 run_worker() { # $1=worker番号 $2=割当ファイル
   local w="$1" list="$2"
   self_pid   # このワーカー（サブシェル）の PID をロックの持ち主として使う
@@ -1282,11 +1336,34 @@ run_worker() { # $1=worker番号 $2=割当ファイル
   # 追記のみ。ここで空にするとラウンド2以降が前のラウンドの結果を消す（2026-11-24 の夜に SUMMARY が空になった）。
   # 空にするのはラウンドループの前で1回だけ。
   NOTE_TARGET="$LOG_DIR/summary-w$w.md"
-  local num title _u
+  local num title _u issues ok fails=0
   while IFS=$'\t' read -r num title _u; do
     [ -z "$num" ] && continue
     process_issue "$num" "$title"
   done < "$list"
+  # 割当を終えた。ほかの終わりを待たず、一覧を取り直して続ける
+  while :; do
+    if [ -f "$REPO_DIR/out/overnight/STOP" ] || [ -f "$HALT" ]; then break; fi
+    # 上限に達したら取り直さない（取れない issue を選び続けて空回りしない）
+    if [ "$MAX_ISSUES" -gt 0 ] && [ "$(count_now)" -ge "$MAX_ISSUES" ]; then break; fi
+    ok=1; issues="$(fetch_issues 2>/dev/null)" || ok=0   # 失敗を「新着なし」と取り違えない
+    if claim_next "$w" "$ok" "$issues"; then
+      fails=0
+      IFS=$'\t' read -r num title _u <<< "$CLAIM_LINE"
+      echo "--- worker $w: 手が空いたので次の issue #$num を取る ---"
+      process_issue "$num" "$title"
+      continue
+    fi
+    if [ "$ok" = 1 ]; then fails=0; else fails=$((fails+1)); fi
+    if [ "$CLAIM_OTHERS_BUSY" -eq 0 ]; then
+      # 全員が手空き。取得に成功して無ければ終わり。失敗なら、数回やり直してから終わる
+      if [ "$ok" = 1 ] || [ "$fails" -ge "$FETCH_FAIL_MAX" ]; then break; fi
+      sleep 1 & wait $!
+      continue
+    fi
+    rewatch_wait "$w" "$REWATCH_INTERVAL"
+  done
+  rm -f "$LOG_DIR/busy-$w"
 }
 
 # ── SUMMARY 組み立て（ヘッダ＋ワーカー別＋システム＋合計） ──
@@ -1399,6 +1476,9 @@ while :; do
   done
 
   # 並列起動
+  # 作業中の印（busy-N）は先に全員ぶん付ける。後から付けると、先に終わったワーカーが「ほかは手空き」と見て終わる
+  rm -f "$LOG_DIR"/busy-*
+  w=0; while [ "$w" -lt "$ISSUE_WORKERS" ]; do : > "$LOG_DIR/busy-$w"; w=$((w+1)); done
   w=0; pids=""
   while [ "$w" -lt "$ISSUE_WORKERS" ]; do
     run_worker "$w" "$LOG_DIR/assign-$w.txt" &
