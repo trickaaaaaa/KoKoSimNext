@@ -17,7 +17,7 @@
 # 手順:
 #   new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
 #                       新設校で新規ゲーム→ホーム（どれも省略可。seed 既定 1＝毎回同じ部員）。
-#                       レシピの先頭に置かなければ、前のレシピ（同じ Run 内）の状態を引き継ぐ
+#                       進行が要る手順（週送り・大会の消化・boost_roster など）の前に new_game（かデバッグ開始の ds-start）が無いと FAILED（#3080）
 #   advance_weeks: 3    週を送る（ホームの「次の週へ」と同じ経路）。大会に入ったらそこで止める
 #   advance_days: 2     日を送る（大会中）
 #   advance_to_match_day: ""   大会中に自校の次の試合の日まで日を送る
@@ -4934,3 +4934,8 @@ screens:
       - wait: 5
       - read: sss-strong-aim
       - shot: 01-start-strength
+  - id: no-new-game-fails-3080
+    name: "確認用: new_game が無いレシピで週を送ると FAILED になる（わざと失敗させる。issue #3080）"
+    steps:
+      - advance_weeks: 5
+      - shot: 01-never
