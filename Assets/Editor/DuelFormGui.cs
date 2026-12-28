@@ -291,6 +291,30 @@ namespace KokoSim.EditorTools
             }
         }
 
+        // 振りかぶりを流している最中の予約（ボタンを続けて押したら前の予約は捨てる）
+        private static EditorApplication.CallbackFunction _pendingRelease;
+
+        /// <summary>
+        /// 振りかぶりを <see cref="DuelStageRig.WindupSeconds"/> ぶん実時間で流してからリリースを呼ぶ。
+        /// 試合では足上げがリリースの約0.26秒前から始まる＝リリース直前に振りかぶりを呼ぶと足上げが
+        /// リリースの後へ詰め込まれ、本番の約2倍の速さで見える（#3080）。
+        /// </summary>
+        private static void WindupThenRelease(DuelStageRig rig, System.Action release)
+        {
+            if (_pendingRelease != null) EditorApplication.update -= _pendingRelease;
+            rig.OnPitchWindup();
+            double start = EditorApplication.timeSinceStartup;
+            _pendingRelease = null;
+            _pendingRelease = () =>
+            {
+                if (EditorApplication.timeSinceStartup - start < DuelStageRig.WindupSeconds) return;
+                EditorApplication.update -= _pendingRelease;
+                _pendingRelease = null;
+                if (rig != null && rig.Available) release();
+            };
+            EditorApplication.update += _pendingRelease;
+        }
+
         /// <summary>結果分岐を流すボタン列（構えのループだけでは膝・スイング中の握りが見えないため）。</summary>
         public static void DrawSwingButtons(DuelStageRig rig)
         {
@@ -299,20 +323,13 @@ namespace KokoSim.EditorTools
             {
                 if (GUILayout.Button("構えへ戻す")) rig.OnPitchWindup();
                 if (GUILayout.Button("空振り"))
-                {
-                    rig.OnPitchWindup();
-                    rig.OnPitchReleased(0f, DuelPitchOutcome.SwingMiss);
-                }
+                    WindupThenRelease(rig, () => rig.OnPitchReleased(0f, DuelPitchOutcome.SwingMiss));
                 if (GUILayout.Button("フライ"))
-                {
-                    rig.OnPitchWindup();
-                    rig.OnPitchReleased(0f, DuelPitchOutcome.InPlayContact, null, SampleBatted("センターフライ"));
-                }
+                    WindupThenRelease(rig, () =>
+                        rig.OnPitchReleased(0f, DuelPitchOutcome.InPlayContact, null, SampleBatted("センターフライ")));
                 if (GUILayout.Button("ゴロ"))
-                {
-                    rig.OnPitchWindup();
-                    rig.OnPitchReleased(0f, DuelPitchOutcome.InPlayContact, null, SampleBatted("ゴロ"));
-                }
+                    WindupThenRelease(rig, () =>
+                        rig.OnPitchReleased(0f, DuelPitchOutcome.InPlayContact, null, SampleBatted("ゴロ")));
             }
         }
 

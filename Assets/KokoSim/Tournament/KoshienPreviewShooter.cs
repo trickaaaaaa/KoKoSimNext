@@ -220,7 +220,9 @@ namespace KokoSim.Unity.Tournament
 
         private static void Click(VisualElement e)
         {
-            using (var ev = PointerDownEvent.GetPooled())
+            // Button の clicked は押す＋離すで走る＝PointerDown だけでは切り替わらない（#3080）。
+            // 合成の PointerUp は pointer capture が無く届かないので、Button へは NavigationSubmitEvent を送る。
+            using (var ev = NavigationSubmitEvent.GetPooled())
             {
                 ev.target = e;
                 e.SendEvent(ev);

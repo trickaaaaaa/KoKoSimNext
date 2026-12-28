@@ -74,7 +74,10 @@ namespace KokoSim.UnityEditorTools
                     Debug.LogError("[#607Probe] TryBeginDuelThrow が false（投げ手が捕手でない等）");
                     return;
                 }
-                for (float t = fireAt; t <= tRelease; t += step) { rig.Tick(step); rig.StepDuelThrow(t); }
+                // 守備ビューへ渡すのは実ゲームと同じ DuelThrowHandoffAt（捕手はリリースより前・#3080）
+                float handoffAt = float.IsFinite(rig.DuelThrowHandoffAt) ? Mathf.Min(tRelease, rig.DuelThrowHandoffAt) : tRelease;
+                float tHand = fireAt;
+                for (float t = fireAt; t < handoffAt; t += step) { rig.Tick(step); rig.StepDuelThrow(t); tHand = t + step; }
                 float throwClear = rig.CatcherFootClearanceForCapture();
                 float throwBaseY = rig.CatcherBaseYForCapture;
                 log.Append("送球中\t").Append(throwClear.ToString("F4")).Append('\t')
@@ -83,8 +86,8 @@ namespace KokoSim.UnityEditorTools
 
                 // ③ リリースで守備ビューへ引き渡し、プレーを終わりまで流して畳む
                 rig.EndDuelThrow();
-                rig.BeginFieldPlay(play, tRelease);
-                for (float t = tRelease; t <= (float)play.Dur; t += step) { rig.Tick(step); rig.SetFieldTime(t); }
+                rig.BeginFieldPlay(play, Mathf.Min(tHand, tRelease));
+                for (float t = Mathf.Min(tHand, tRelease); t <= (float)play.Dur; t += step) { rig.Tick(step); rig.SetFieldTime(t); }
                 rig.EndFieldPlay();
 
                 // ④ 対決ビューへ戻したあとの構え（ここが「以降ずっと」の観測点）

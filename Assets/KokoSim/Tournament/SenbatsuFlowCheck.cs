@@ -48,11 +48,20 @@ namespace KokoSim.Unity.Tournament
 
             GameClock.Advance(cal.AutumnTournamentStartWeek - GameClock.Week);   // 秋季県大会の開幕週まで進める
             Check("秋季県大会に入った", GameSession.Current.InTournament);
-            Check("種別が秋季県大会", GameSession.Current.Kind == TournamentKind.Autumn);
+            // 秋の開幕週の種別は県で違う＝地区予選のある県（神奈川など）は秋季地区予選から、無い県はいきなり秋季県大会
+            // （DistrictPlanProvider.AutumnDistrictsOf。設計書05 §1.5・§1.5b）。
+            var districted = DistrictPlanProvider.AutumnDistrictsOf(NationService.PrefectureId) > 0;
+            var openingKind = districted ? TournamentKind.AutumnDistrict : TournamentKind.Autumn;
+            Check("種別が" + (districted ? "秋季地区予選" : "秋季県大会"),
+                GameSession.Current.Kind == openingKind, "kind=" + GameSession.Current.Kind);
             GameSession.Current.ConsumeBanner();
 
             EventService.Clear();
+            _seenKinds.Clear();
             yield return StartCoroutine(PlayChainToCompletion());
+            if (districted)
+                Check("地区予選を消化した後に秋季県大会へ入った", _seenKinds.Contains(TournamentKind.Autumn),
+                    "seen=" + string.Join(",", _seenKinds));
 
             Note("週: " + GameClock.Week + "（秋季大会後の連鎖が済んだ時点） mode=" + GameSession.Current.Mode
                 + " inTournament=" + GameSession.Current.InTournament
@@ -191,12 +200,20 @@ namespace KokoSim.Unity.Tournament
         /// 対話中の大会があれば決着まで消化し、結果を閉じる（連鎖で次の大会へ入ればそれも消化する）。
         /// 秋季県大会→地区大会→神宮大会の連鎖を1本のループで追う。
         /// </summary>
+        /// <summary>連鎖の途中で入った大会の種別（地区予選→県大会の順に入ったかの確認用）。</summary>
+        private readonly System.Collections.Generic.HashSet<TournamentKind> _seenKinds
+            = new System.Collections.Generic.HashSet<TournamentKind>();
+
         private IEnumerator PlayChainToCompletion()
         {
             var guard = 0;
             while (guard++ < 10)
             {
-                if (GameSession.Current.InTournament) LogPreview();
+                if (GameSession.Current.InTournament)
+                {
+                    _seenKinds.Add(GameSession.Current.Kind);
+                    LogPreview();
+                }
                 // 秋季県大会は夏の分割地区(SummerRegions)と違い県全体が1本の裏ブラケット（神奈川で212校規模）。
                 // 背景解決はフレーム毎にスロットルされるため、自校の1ラウンド進行に複数フレームかかることがある
                 // （実測: コルーチンでは60回試行してラウンド2までしか進まないが、フレーム制約のない直接呼び出しでは

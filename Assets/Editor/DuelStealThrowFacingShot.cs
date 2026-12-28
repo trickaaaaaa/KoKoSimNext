@@ -26,10 +26,8 @@ namespace KokoSim.UnityEditorTools
         private const int W = 560;
         private const int H = 560;
         private const int Cols = 4;
-        private const int Frames = 8;
 
-        // DuelThrowFacingShot と同じ理由（頭出し窓がリリース位置より長くないと切り替わりが写らない）。
-        private const float LeadSeconds = 0.9f;
+        // リリースの何秒後まで撮るか（流し始めは TryBeginDuelThrow の fireAt）。
         private const float TailSeconds = 0.25f;
         private const float FrameHeightM = 3.2f;
 
@@ -57,40 +55,46 @@ namespace KokoSim.UnityEditorTools
                         return;
                     }
                     rig.EnsureSize(W, H);
-                    // ⚠ 実ゲームは対決ビューが送球の頭（＝リリース）を見せ終えてから守備ビューへ切る
-                    // （MatchLiveController.FieldCutMomentOf と同じ規約。issue #511）。t0=0 から
-                    // 通しで再生すると回頭の時間が十分あって誤差が隠れる＝実際のカット点で撮る。
-                    float cut = plan[0].TRelease;
-                    rig.BeginFieldPlay(play, cut);
+                    float step = 1f / DuelStageRig.PoseFps;
+                    for (int i = 0; i < 24; i++) rig.Tick(step);   // 盗塁前の構え
 
-                    var shots = new List<KeyValuePair<float, int>>();
-                    for (int k = 0; k < plan.Count; k++)
+                    // 実ゲーム（MatchLiveController.EnterStealPlay → RenderStealFrame → HandOffStealToFieldView）と同じ流れ:
+                    // 対決ビュー据え置きのまま送球クリップを直乗せ（TryBeginDuelThrow → StepDuelThrow）し、
+                    // DuelThrowHandoffAt（捕手はリリースより前）になったら EndDuelThrow して守備ビューへ渡す（#3080）。
+                    var cut = plan[0].TRelease;
+                    bool handedOff = false;
+                    if (!rig.TryBeginDuelThrow(play, out float fireAt))
                     {
-                        // カット以前は対決ビュー側の芝居＝守備ビューには存在しないので下限を張る
-                        float t0 = Mathf.Max(cut, plan[k].TRelease - LeadSeconds);
-                        float t1 = plan[k].TRelease + TailSeconds;
-                        for (int f = 0; f < Frames; f++)
-                            shots.Add(new KeyValuePair<float, int>(t0 + (t1 - t0) * f / (Frames - 1), k));
+                        handedOff = true;
+                        log.AppendLine("# " + label + "\t(TryBeginDuelThrow が false＝即座に守備ビューへ渡る経路)");
+                        fireAt = cut;
+                        rig.BeginFieldPlay(play, cut);
                     }
+                    float handoffRaw = rig.DuelThrowHandoffAt;
+                    float handoff = float.IsFinite(handoffRaw) ? Mathf.Min(cut, handoffRaw) : cut;
+                    log.AppendLine("# " + label + "\tfireAt=" + fireAt.ToString("F3") + "\thandoffAt="
+                        + handoff.ToString("F3") + "\trelease=" + cut.ToString("F3"));
 
-                    var sheets = new Dictionary<int, List<Texture2D>>();
-                    int next = 0;
-                    float poseStep = 1f / DuelStageRig.PoseFps;
-                    for (float t = cut; next < shots.Count && t <= play.Dur + 0.5; t += poseStep)
+                    // 流し始めからリリースの 0.25 秒後までを、ポーズの刻みで重複なく並べる
+                    var frames = new List<Texture2D>();
+                    float tEnd = cut + TailSeconds;
+                    for (float t = fireAt; t <= tEnd + 1e-4f; t += step)
                     {
-                        if (t > cut) rig.Tick(poseStep);
-                        rig.SetFieldTime(t);
-                        while (next < shots.Count && t + 1e-4f >= shots[next].Key)
+                        rig.Tick(step);
+                        if (!handedOff && t >= handoff)
                         {
-                            int k = shots[next].Value;
-                            AimAtThrower(rig, play, plan[k], t);
-                            rig.RenderNow();
-                            if (!sheets.ContainsKey(k)) sheets[k] = new List<Texture2D>();
-                            sheets[k].Add(Grab(rig.Target));
-                            next++;
+                            rig.EndDuelThrow();
+                            rig.BeginFieldPlay(play, Mathf.Min(t, cut));
+                            handedOff = true;
                         }
+                        if (handedOff) rig.SetFieldTime(t); else rig.StepDuelThrow(t);
+                        AimAtThrower(rig, play, plan[0], t);
+                        rig.RenderNow();
+                        frames.Add(Grab(rig.Target));
+                        log.AppendLine(t.ToString("F3") + "\t" + (handedOff ? "field" : "duel"));
                     }
                     rig.ClearPreviewFrame();
+                    var sheets = new Dictionary<int, List<Texture2D>> { { 0, frames } };
 
                     foreach (var kv in sheets)
                     {

@@ -28,7 +28,7 @@ namespace KokoSim.Unity.Match
     {
         private const string Dir = "screenshots";
         private const int W = 960;
-        private const int H = 540;   // 16:9（基準480×270の2倍）＝確定構図の縦横比。
+        private const int H = 540;   // 16:9（基準960×540）＝確定構図の縦横比。
                                      // フォームを寄って判定したい回だけ 1920×1080 へ上げる（構図は画角固定なので変わらない）
 
         /// <summary>出力名の頭。クリップを入れ替えて2本撮るとき起動側が EditorPrefs 経由で変える。</summary>
@@ -137,7 +137,8 @@ namespace KokoSim.Unity.Match
             string run = string.Format("k{0:F1}-{1}-{2}-t{3}-y{4}", k, outName, left ? "L" : "R",
                 float.IsNaN(torsoCloseDeg) ? "def" : torsoCloseDeg.ToString("F0"), yawOffsetDeg.ToString("F0"));
             _rig.OnPitchWindup();
-            for (int i = 0; i < 4; i++) { _rig.Tick(1f / 60f); yield return null; }
+            // 足上げはリリースの約0.26秒前から始まる＝振りかぶりを WindupSeconds ぶん流してからリリースする（#3080）
+            for (int i = 0, n = Mathf.CeilToInt(DuelStageRig.WindupSeconds * 60f); i < n; i++) { _rig.Tick(1f / 60f); yield return null; }
             _rig.OnPitchReleased(0f, OutcomeOf(outName));
 
             var sb = new StringBuilder();
