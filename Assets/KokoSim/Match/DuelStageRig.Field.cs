@@ -6838,6 +6838,9 @@ namespace KokoSim.Unity.Match
                 MeasureThrowFacing(t);   // 描かれている体の向きの実測（issue #505 ②）
             }
             else PoseRunningThrow(t);    // 収録の切り替えで骨が書き直されたコマにも当てる
+            // フェンス際の離しは、体の動きが全部済んだ後にもう一度見る。Tick の側はポーズが進むコマ（1/12秒）だけなので、
+            // その後の収録の切り替え・位置の置き直し・グラブの寄せで、頭や足が最大17cmフェンスへ入っていた
+            KeepOutfieldersInsideFence();
 
             // ボール
             var ball = PlaybackEvaluator.BallAt(_fieldPlay, t);

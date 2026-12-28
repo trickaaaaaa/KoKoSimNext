@@ -13,9 +13,11 @@ namespace KokoSim.Unity.Match
     {
         /// <summary>描いた面を調べる方位の範囲と刻み[度]・高さ[m]。</summary>
         private const int FenceScanDeg = 47;
+        /// <summary>1度を何本に分けて調べるか。1本だと、ちょうど45°のポール（塀より0.2m手前）が44〜45°の塀の面ごと手前に見える。</summary>
+        private const int FenceScanPerDeg = 4;
         public static readonly float[] FenceScanHeights = { 0.4f, 1.0f, 1.6f };
 
-        /// <summary>描いた面 − <see cref="FenceR"/> [m]（[方位+47, 高さ]。面に当たらなければ NaN）。最初に使うときに組む。</summary>
+        /// <summary>描いた面 − <see cref="FenceR"/> [m]（[(方位+47)×4, 高さ]。面に当たらなければ NaN）。最初に使うときに組む。</summary>
         private float[,] _drawnFenceGap;
 
         /// <summary>いまのコマで、フェンスの面に一番近い外野手の骨。</summary>
@@ -83,13 +85,13 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>方位[度]・高さ（<see cref="FenceScanHeights"/> の添字）での 描いた面 − 判定のフェンス[m]。当たらなければ NaN。</summary>
-        public float DrawnFenceGapForCapture(int deg, int height) => DrawnFenceGap()[deg + FenceScanDeg, height];
+        public float DrawnFenceGapForCapture(int deg, int height) => DrawnFenceGap()[(deg + FenceScanDeg) * FenceScanPerDeg, height];
 
         /// <summary>両どなりの方位と全部の高さのうち、一番手前に出ている面のずれ[m]。面が無い所は 0（判定のフェンスで測る）。</summary>
         private float DrawnFenceGapAround(float th)
         {
             var gap = DrawnFenceGap();
-            float at = Mathf.Clamp(th * Mathf.Rad2Deg + FenceScanDeg, 0f, 2f * FenceScanDeg);
+            float at = Mathf.Clamp(th * Mathf.Rad2Deg + FenceScanDeg, 0f, 2f * FenceScanDeg) * FenceScanPerDeg;
             float min = float.PositiveInfinity;
             for (int d = Mathf.FloorToInt(at); d <= Mathf.CeilToInt(at); d++)
                 for (int h = 0; h < FenceScanHeights.Length; h++)
@@ -105,13 +107,13 @@ namespace KokoSim.Unity.Match
         {
             if (_drawnFenceGap != null) return _drawnFenceGap;
             const float window = 8f;
-            int n = 2 * FenceScanDeg + 1, hn = FenceScanHeights.Length;
+            int n = 2 * FenceScanDeg * FenceScanPerDeg + 1, hn = FenceScanHeights.Length;
             var gap = new float[n, hn];
             var fence = new float[n];
             var dir = new Vector3[n];
             for (int d = 0; d < n; d++)
             {
-                float th = (d - FenceScanDeg) * Mathf.Deg2Rad;
+                float th = ((float)d / FenceScanPerDeg - FenceScanDeg) * Mathf.Deg2Rad;
                 fence[d] = FenceR(th);
                 dir[d] = new Vector3(Mathf.Sin(th), 0f, Mathf.Cos(th));
                 for (int h = 0; h < hn; h++) gap[d, h] = float.NaN;
@@ -136,8 +138,8 @@ namespace KokoSim.Unity.Match
                         if (a.z > 0f && b.z > 0f && c.z > 0f)
                         {
                             float ta = Mathf.Atan2(a.x, a.z), tb = Mathf.Atan2(b.x, b.z), tc = Mathf.Atan2(c.x, c.z);
-                            d0 = Mathf.Max(d0, Mathf.CeilToInt(Mathf.Min(ta, Mathf.Min(tb, tc)) * Mathf.Rad2Deg - 0.01f) + FenceScanDeg);
-                            d1 = Mathf.Min(d1, Mathf.FloorToInt(Mathf.Max(ta, Mathf.Max(tb, tc)) * Mathf.Rad2Deg + 0.01f) + FenceScanDeg);
+                            d0 = Mathf.Max(d0, Mathf.CeilToInt((Mathf.Min(ta, Mathf.Min(tb, tc)) * Mathf.Rad2Deg + FenceScanDeg - 0.01f) * FenceScanPerDeg));
+                            d1 = Mathf.Min(d1, Mathf.FloorToInt((Mathf.Max(ta, Mathf.Max(tb, tc)) * Mathf.Rad2Deg + FenceScanDeg + 0.01f) * FenceScanPerDeg));
                         }
                         for (int d = d0; d <= d1; d++)
                             for (int h = 0; h < hn; h++)

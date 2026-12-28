@@ -29,7 +29,9 @@ namespace KokoSim.Unity.Match
         {
             HumanBodyBones.LeftToes, HumanBodyBones.RightToes, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot,
             HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.LeftLowerArm, HumanBodyBones.RightLowerArm,
-            HumanBodyBones.RightMiddleDistal, HumanBodyBones.Head,
+            HumanBodyBones.RightHand, HumanBodyBones.RightMiddleDistal,
+            // 頭の骨は首の付け根にある＝それだけだと、塀を向いてかがんだとき帽子のつばと顔が塀へ入る
+            HumanBodyBones.Head, HumanBodyBones.LeftEye, HumanBodyBones.RightEye,
         };
 
         /// <summary>本塁側へずらしている量[m]。プレーの間は増えるだけ（戻すと体がフェンスへ滑って見える）。</summary>
@@ -45,6 +47,26 @@ namespace KokoSim.Unity.Match
             return Mathf.Abs(th) > Mathf.PI / 4f ? float.PositiveInfinity : FenceR(th) - Mathf.Sqrt(x * x + z * z);
         }
 
+        /// <summary>ファウルポール（±45°に立つ幅約0.4mの板）が塀の面より手前に出ている量[m]。</summary>
+        private const float FoulPoleFrontM = 0.2f;
+        /// <summary>ポールのぶん手前で止める横の範囲[m]（ポールの芯から）。外側へ向けて徐々に塀の面へ戻す。</summary>
+        private const float FoulPoleSideM = 0.45f, FoulPoleSideFadeM = 1.0f;
+
+        /// <summary>
+        /// 体が越えてはいけない面までの距離[m]＝塀と、その手前のポール。ポールの所だけはファウル側も見る
+        /// （外へ離れるにつれ、ずらしが消える距離 <see cref="FenceInsetFadeToM"/> まで延ばす＝境目で体が跳ばない）。
+        /// </summary>
+        private float BodyClearanceAt(float x, float z)
+        {
+            float clear = FenceClearanceAt(x, z);
+            float side = (Mathf.Abs(x) - z) * 0.70710678f;   // ポールの芯からの横のずれ（+＝ファウル側）
+            if (z <= 0f || Mathf.Abs(side) >= FoulPoleSideFadeM) return clear;
+            float away = Mathf.InverseLerp(FoulPoleSideM, FoulPoleSideFadeM, Mathf.Abs(side));
+            if (side <= 0f) return clear - FoulPoleFrontM * (1f - away);
+            float pole = FenceR(Mathf.Sign(x) * Mathf.PI / 4f) - Mathf.Sqrt(x * x + z * z) - FoulPoleFrontM;
+            return pole + FenceInsetFadeToM * away;
+        }
+
         /// <summary>野手を置く直前に、控えたずらしを (x,z) へ足す（<see cref="PlaceFielder"/> からだけ呼ぶ）。</summary>
         private void ApplyFenceInset(Actor a, ref float x, ref float z)
         {
@@ -52,7 +74,7 @@ namespace KokoSim.Unity.Match
             foreach (var kv in _fenceInset)
             {
                 if (!ReferenceEquals(FielderActor(kv.Key), a)) continue;
-                MoveHomeward(ref x, ref z, kv.Value * FenceInsetWeight(FenceClearanceAt(x, z)));
+                MoveHomeward(ref x, ref z, kv.Value * FenceInsetWeight(BodyClearanceAt(x, z)));
                 return;
             }
         }
@@ -68,7 +90,7 @@ namespace KokoSim.Unity.Match
             z -= z / r * m;
         }
 
-        /// <summary>ポーズが進んだコマで、面に近づきすぎた外野手をその場でずらす（<see cref="Tick"/> から）。</summary>
+        /// <summary>面に近づきすぎた外野手をその場でずらす（ポーズが進む <see cref="Tick"/> と、体の動きが全部済む <see cref="SetFieldTime"/> の終わりから）。</summary>
         private void KeepOutfieldersInsideFence()
         {
             if (!FenceKeepOut || _fieldPlay == null) return;
@@ -77,14 +99,14 @@ namespace KokoSim.Unity.Match
                 var a = FielderActor(pos);
                 if (a?.Go == null || a.Animator == null || !a.Go.activeInHierarchy) continue;
                 var at = StagePos(a);
-                if (FenceClearanceAt(at.x, at.z) > 2f) continue;   // 手足の届く距離に無い
+                if (BodyClearanceAt(at.x, at.z) > 2f) continue;   // 手足の届く距離に無い
                 float worst = float.PositiveInfinity;
                 foreach (var b in FenceBones)
                 {
                     var tr = a.Animator.GetBoneTransform(b);
                     if (tr == null) continue;
                     var p = _root.transform.InverseTransformPoint(tr.position);
-                    worst = Mathf.Min(worst, FenceClearanceAt(p.x, p.z));
+                    worst = Mathf.Min(worst, BodyClearanceAt(p.x, p.z));
                 }
                 float push = FenceBoneMarginM - worst;
                 if (push <= 0f || float.IsInfinity(push)) continue;
