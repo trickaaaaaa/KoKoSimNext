@@ -143,21 +143,22 @@ namespace KokoSim.EditorTests
                     {
                         rig.SetFieldTime(t);
                         rig.Tick(dt);
-                        if (t < tc - 0.4f || t > tc + 0.4f) continue;
+                        if (t < tc - 0.8f || t > tc + 0.4f) continue;   // 沈みの起点（高い所）は窓の手前0.4秒まで探す
                         if (!rig.RunningThrowPoseForTest(out float spread, out float hips, out _)) continue;
                         if (hips == lastHips) continue;   // ポーズが進んだコマだけ（12fps）
                         lastHips = hips;
                         samples.Add((t, spread, hips));
                     }
                     rig.EndFieldPlay();
-                    Assert.That(samples.Count, Is.GreaterThanOrEqualTo(6), $"前提: 捕る前後の姿勢が {samples.Count} コマしか採れない");
+                    Assert.That(samples.Count, Is.GreaterThanOrEqualTo(10), $"前提: 捕る前後の姿勢が {samples.Count} コマしか採れない");
 
-                    var maxSpread = samples.Max(s => s.spread);
+                    var maxSpread = samples.Where(s => s.t >= tc - 0.4f).Max(s => s.spread);
                     Assert.That(maxSpread, Is.LessThanOrEqualTo(1.35f),
                         $"{who}: 足の開きが脚の長さの {maxSpread:F2} 倍（1.35倍まで）");
                     // 重心（腰）の沈みは自由落下より遅い: 直前0.4秒のいちばん高い所から、½gt² より速く沈まない
                     for (int j = 0; j < samples.Count; j++)
                     {
+                        if (samples[j].t < tc - 0.4f) continue;
                         int peak = j;
                         for (int i = 0; i < j; i++)
                             if (samples[j].t - samples[i].t <= 0.4f && samples[i].hips > samples[peak].hips) peak = i;
