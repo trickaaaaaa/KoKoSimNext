@@ -16,7 +16,7 @@ namespace KokoSim.Unity.Match
     ///
     /// <b>なぜ専用ハーネスが要るか</b>: 暴投（WildPitchProb）・捕逸（PassedBallProb）・振り逃げ（DropThirdStrikeReachProb）は、
     /// 素の試合を何試合流しても検証に足る回数が出ない。<see cref="MatchLiveController.CaptureContextOverride"/>
-    /// で確率だけを上げた <see cref="GameContext"/> を挿し、盗塁・バントは采配カードを押して起こす。
+    /// で盗塁の成否だけ振った <see cref="GameContext"/> を挿し、暴投・振り逃げは ForceNextForCapture で強制し、盗塁・バントは采配カードを押して起こす。
     /// 係数の差し替えは撮影中のこのプロセスだけ＝本番の乱数順・統計帯には触れない。
     ///
     /// <b>なぜ帯（等間隔の連写）で撮るか</b>: 節目だけ1枚ずつ撮ると「カメラが寄らない」のか
@@ -95,11 +95,7 @@ namespace KokoSim.Unity.Match
         {
             Baserunning = ctx.Baserunning with
             {
-                // 暴投・捕逸は一塁走者を二塁へ進めてしまう＝これも Battery 組でだけ持ち上げる。
-                WildPitchProb = _set == Set.Battery ? 0.10 : ctx.Baserunning.WildPitchProb,
-                PassedBallProb = _set == Set.Battery ? 0.10 : ctx.Baserunning.PassedBallProb,
-                // 振り逃げは打者を一塁へ置く＝どちらの組でも走者を増やす方向なので常に持ち上げてよい。
-                DropThirdStrikeReachProb = 0.60,
+                // 暴投・捕逸・振り逃げは確率を上げず、窓の頭で ForceNextForCapture（ForcedOutcome）で強制して出す（issue #3419）。
                 // issue #489: 盗塁死（タッチアウト）の絵を必ず出す。バイアスを負へ大きく振って
                 // 必ず刺される側へ倒す（margin→logisticのバイアス項なので確実に振り切る）。
                 StealSuccessBias = -3.0,
@@ -174,6 +170,15 @@ namespace KokoSim.Unity.Match
                 if (win && !prevWindow)
                 {
                     windows++;
+                    // 暴投・振り逃げは確率を上げず、まだ撮れていない種類を強制で出す（撮り終えたら素へ戻る）。
+                    // 暴投は走者一塁が前提＝走者がいない窓では振り逃げを先に強制する。
+                    if (_set == Set.Battery)
+                    {
+                        if (!done.Contains("battery-miss") && _ctrl.RunnerOnFirstForCapture)
+                            _ctrl.ForceNextForCapture(KokoSim.Engine.Debugging.ForcedOutcome.WildPitch);
+                        else if (!done.Contains("drop-third"))
+                            _ctrl.ForceNextForCapture(KokoSim.Engine.Debugging.ForcedOutcome.DroppedThirdStrike);
+                    }
                     if (_ctrl.ManagerOnOffenseForCapture)
                     {
                         winOnOffense++;
