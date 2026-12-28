@@ -1,15 +1,16 @@
 // ViewModel層（設計書06 §3.3 練習計画）。UnityEngine 非依存に保つ。
 // 部員一人ひとりに練習計画(TrainingPlan: 複数メニュー×練習時間[分])を割当する名簿型。
-// 練習時間の総量は budget（施設で増える, 現状は TrainingCoefficients.DefaultBudgetMinutes）。
-// プリセット（お任せ6種）・他選手からのコピー・Custom分編集・守備ポジション別割当に対応。
+// 練習時間の総量は budget（施設で増える＝TrainingWeek.Budget）。
+// プリセット（お任せ）・他選手からのコピー・Custom分編集・守備ポジション別割当に対応。
 // 効果プレビューは実選手のクローン（DevelopingPlayer.Clone, Issue #223）で1週ドライラン（非破壊・決定論）。
 //
 // 【エンジン実データ駆動】背番号ランク・総合力グレード(Tiers.FromStrength)・使用率・伸び見込み・
 //   守備適性(Aptitude/守備練習メニュー)・合宿倍率＆週送り(SeasonCalendar)・
 //   個別指導3枠（DevelopingPlayer.IndividualCoaching, Issue #126）: 指名は共有ロスター本体へ書き込み、
 //   分野別指導力（監督メタ, #115）由来の追加倍率が主効果expへ実際に乗る（DevelopmentModel）。
-// 【UIセッション状態（エンジン未実装機能の視覚シェル）】委任トグル・週テンプレ保存/呼出・
-//   学年フィルタ/ソート。これらは成長ロジックに未接続（design-03/04で今後実装予定の枠）。
+// 【UIセッション状態】学年フィルタ/ソート。
+//   委任は DevelopingPlayer.PlanDelegated（委任中はバランス型で練習する）、週テンプレートは
+//   TrainingTemplateService が持ち、どちらもセーブに載る。
 using System.Collections.Generic;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Nation;
@@ -155,7 +156,7 @@ namespace KokoSim.Unity.Training
         // 変化球練習で鍛える球種（issue #2067 案A）。変化球が2つ未満なら空＝選ぶ所を出さない（1つなら均等と同じ量）。
         public List<FocusOption> FocusOptions = new List<FocusOption>();
         public List<MenuSlot> SelectedChips = new List<MenuSlot>();   // 1日の配分の横棒（一覧と同じ順）
-        public List<GainBar> SelectedGrowth = new List<GainBar>();    // この配分で伸びる能力（野手11→投手5）
+        public List<GainBar> SelectedGrowth = new List<GainBar>();    // この配分で伸びる能力
         // 能力の面（issue #1839）: 野手能力｜投手能力＋持ち球｜守備適性の3つ
         public List<AbilityRowInfo> SelFielderAbilities = new List<AbilityRowInfo>();
         public List<AbilityRowInfo> SelPitcherAbilities = new List<AbilityRowInfo>();
@@ -385,8 +386,6 @@ namespace KokoSim.Unity.Training
         public void SetYearFilter(int grade) => _yearFilter = grade;
         public void SetBenchFilter(int mode) => _benchFilter = mode;
 
-        /// <summary>選手のプリセットを設定（統合モーダルから選択）。委任中は無効。
-        /// Custom は現在の解決済み配分を引き継いで手動編集の起点にする。</summary>
         /// <summary>変化球練習で鍛える球種を選ぶ（issue #2067 案A）。null＝均等（未指定）。委任中は変えない。</summary>
         public void SetBreakingBallFocus(int index, PitchType? type)
         {
@@ -394,6 +393,8 @@ namespace KokoSim.Unity.Training
             _roster[index].BreakingBallFocus = type;
         }
 
+        /// <summary>選手のプリセットを設定（統合モーダルから選択）。委任中は無効。
+        /// Custom は現在の解決済み配分を引き継いで手動編集の起点にする。</summary>
         public void SetPreset(int index, TrainingPreset preset)
         {
             if (index < 0 || index >= _roster.Count || IsDelegated(index)) return;
@@ -801,7 +802,7 @@ namespace KokoSim.Unity.Training
             return gains;
         }
 
-        // 取りうる最大の伸びのキャッシュ（±のたびに14回のドライランを回さない）。配分では変わらない入力だけをキーにする。
+        // 取りうる最大の伸びのキャッシュ（±のたびに練習の数だけのドライランを回さない）。配分では変わらない入力だけをキーにする。
         private DevelopingPlayer _maxGainPlayer;
         private string _maxGainKey;
         private double _maxGain;

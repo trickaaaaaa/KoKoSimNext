@@ -745,7 +745,7 @@ namespace KokoSim.Unity.Training
             }
         }
 
-        // この配分で伸びる能力：野手11・投手5。今の能力値とランク＋伸びの棒（スクールカラー・伸びの量に比例）。
+        // この配分で伸びる能力：野手→投手。今の能力値とランク＋伸びの棒（スクールカラー・伸びの量に比例）。
         private void BuildGrowth(TrainingPlanView v)
         {
             var fielder = _root.Q<VisualElement>("tpm-growth-fielder");
@@ -764,7 +764,7 @@ namespace KokoSim.Unity.Training
 
             if (g.Text.Length > 0)
             {
-                // 数値のない能力（弾道＝タイプ・球速＝km/h）：ランク〜棒の列をまとめて文字で出す。
+                // 数値のない能力（球速＝km/h）：ランク〜棒の列をまとめて文字で出す。
                 row.Add(Text(g.Text, "grow__text"));
                 if (g.Grows) row.Add(Text("伸びる", "grow__tag f-body-bd acc-bg"));
                 return row;

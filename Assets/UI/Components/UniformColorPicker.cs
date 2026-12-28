@@ -30,7 +30,7 @@ namespace KokoSim.Unity.Components
             (Slot.Pants, "ズボン", false),
             (Slot.Undershirt, "アンダーシャツ", false),
             (Slot.Socks, "ソックス", false),
-            // 帽子はクラウンとつばで1色。購入素体の帽子が1メッシュで塗り分けられないため（design-18 §3.5.1）
+            // 帽子はこの画面ではクラウンとつばを一緒に動かす（塗り分け自体は可能・#621。design-18 §3.5.1）
             (Slot.Cap, "帽子", false),
             // ヘルメット（打者・走者）は帽子と別に決める。既定は帽子と同色（issue #1620）
             (Slot.Helmet, "ヘルメット", false),
@@ -183,7 +183,7 @@ namespace KokoSim.Unity.Components
                 Slot.Socks => Colors with { Socks = next },
                 Slot.Shoes => Colors with { Shoes = next },
                 Slot.Helmet => Colors with { Helmet = next },
-                // つばはクラウンと1メッシュなので必ず一緒に動かす（別々に持たせても絵に出ない）
+                // つばは画面では帽子と一緒に動かす（塗り分け自体はできる・#621）
                 Slot.Cap => Colors with { CapCrown = next, CapVisor = next },
                 Slot.StripeColor => Colors with { Stripe = Colors.Stripe with { Color = next } },
                 _ => Colors,

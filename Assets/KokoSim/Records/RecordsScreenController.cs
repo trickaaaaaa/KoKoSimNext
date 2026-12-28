@@ -98,7 +98,7 @@ namespace KokoSim.Unity.Records
         // ── 歴代大会結果 ─────────────────────────────────────────
 
         /// <summary>
-        /// 年度別の到達ラウンドと優勝校。新しい年が上（直近ほど話題になる）＝同年は夏が上（秋より後の大会）。
+        /// 年度別の到達ラウンドと優勝校。新しい年が上（直近ほど話題になる）＝同じ年度でも後の大会ほど上（秋が夏より上）。
         /// 積んだ順は古い順なので、ここで反転する。
         /// </summary>
         private void RenderTournamentHistory()
@@ -285,7 +285,7 @@ namespace KokoSim.Unity.Records
         // ── 校歴代 個人記録 ───────────────────────────────────────
 
         /// <summary>
-        /// 部門ごとの上位3件。通算は監督のキャリア通算（練習試合を含む全試合）、シーズンは
+        /// 部門ごとの上位3件。通算は今の赴任先の学校の通算（練習試合を含む全試合。転任で入れ替わる）、シーズンは
         /// 大会別アーカイブを「選手×学年」＝1シーズンへ畳んだもの（<see cref="RecordRoom"/>）。
         /// </summary>
         private void RenderPersonalRecords()
@@ -364,7 +364,7 @@ namespace KokoSim.Unity.Records
 
         /// <summary>
         /// 年度（YearIndex）→ 暦年。engine は暦の起点を持たない（不変条件#3）ので、
-        /// 変換は Unity 側の <see cref="SeasonClock"/> に集約する。大会は4〜12月なので年跨ぎは起きない。
+        /// 変換は Unity 側の <see cref="SeasonClock"/> に集約する。シーズン記録は年度の開始の暦年で出し、翌年3月のセンバツも同じ年度に含める。
         /// </summary>
         private static int CalendarYear(int yearIndex) => SeasonClock.SeasonBaseYear + (yearIndex - 1);
 

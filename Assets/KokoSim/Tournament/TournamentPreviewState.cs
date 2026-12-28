@@ -467,7 +467,7 @@ namespace KokoSim.Unity.Tournament
 
         /// <summary>
         /// 甲子園の出場校名簿（要望「N年ぶりN回目が見れる」）。並びは<b>代表の区画Id順</b>
-        /// ＝北から南へ（実際の出場校一覧と同じ読み順）。同じ区画の中は校IDで安定化する。
+        /// ＝北から南へ（実際の出場校一覧と同じ読み順）。同じ区画の中は校名の順（同名の2校の順は決めていない）。
         ///
         /// <para>「N年ぶりN回目」は engine の <see cref="AppearanceLabel"/> が
         /// 出場を記録した時点で焼いた文言（<see cref="SchoolRecord.SummerAppearanceLabel"/>）。

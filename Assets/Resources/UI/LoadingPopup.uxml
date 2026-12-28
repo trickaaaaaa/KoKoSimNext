@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ロードの汎用ポップアップ（どの画面の上にも同じ見た目で出す待ち表示・部品は1つ）。
-     画面ルートの末尾へ LoadingPopupView が差し込む＝画面ごとの UXML には書かない（実行時に Resources から読むため
+     画面ルートの末尾へ LoadingPopup.Attach が差し込む＝画面ごとの UXML には書かない（実行時に Resources から読むため
      Resources に置いている）。中身は 1段目＝見出し＋明滅する3つの点＋割合／2段目＝一言／3段目＝進捗の棒。
      見出し・一言・割合は呼び出し側（LoadingPopup の窓口）が決める。 -->
 <ui:UXML xmlns:ui="UnityEngine.UIElements">

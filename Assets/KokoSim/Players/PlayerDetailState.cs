@@ -1,6 +1,6 @@
 // ViewModel層（設計書06 §3.3 選手詳細、mock: 野球部監督GM standalone-src 「選手詳細」画面）。
 // UnityEngine 非依存。一覧(PlayerListState)と同じ共有ロスター(RosterService)を参照し、安定 index で1名を開く。
-// 成長履歴・公式戦成績・球種の物理計測値はエンジン未接続のためプレースホルダ（正直に空状態表示）。
+// 成長推移は AbilityHistory、成績は PlayerStatStore の実データ。球種の物理計測値は未接続のため空状態を正直に表示する。
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -108,7 +108,6 @@ namespace KokoSim.Unity.Players
         public string Promise = "";
         public int TopVelocityKmh;
         public string OverallGrade = "D";
-        public int OverallValue;
 
         public List<AbilityBar> PitcherAbilities = new List<AbilityBar>();
         public List<AbilityBar> FielderAbilities = new List<AbilityBar>();
@@ -125,7 +124,6 @@ namespace KokoSim.Unity.Players
         public ScopeStats CareerStatsFull = new ScopeStats();    // 通算（練習試合含む）
         public ScopeStats OfficialStatsFull = new ScopeStats();  // 公式戦通算
         public List<TournamentStatRow> TournamentRows = new List<TournamentStatRow>(); // 大会別（学年×大会）
-        public bool HasAnyStats;   // いずれかのスコープに1試合でも記録があるか
     }
 
     /// <summary>成績1指標（ラベル＋値。値は整形済み文字列）。</summary>
@@ -203,7 +201,6 @@ namespace KokoSim.Unity.Players
             v.Promise = KokoSim.Engine.Season.ScoutPromises.DetailText(p.Promise, p.PromiseStatus);
 
             var overall = (int)System.Math.Round(p.AverageLevel());
-            v.OverallValue = overall;
             v.OverallGrade = Tiers.FromStrength(overall).ToString();
 
             // 最速（球種チャートのストレートに添える, issue #130）。ヘッダーの投法・最速メタ表記は廃止（issue #215）。
@@ -379,10 +376,6 @@ namespace KokoSim.Unity.Players
             BuildScope(v.CareerStatsFull, sourceId > 0 ? store.Career.Get(sourceId) : null);
             BuildScope(v.OfficialStatsFull, sourceId > 0 ? store.Official.Get(sourceId) : null);
             if (sourceId > 0) BuildTournamentRows(v.TournamentRows, store.Archive, sourceId);
-
-            v.HasAnyStats = v.CareerStatsFull.HasBatting || v.CareerStatsFull.HasPitching
-                || v.OfficialStatsFull.HasBatting || v.OfficialStatsFull.HasPitching
-                || v.TournamentRows.Count > 0;
         }
 
         private static void BuildScope(ScopeStats dst, PlayerStats stats)
@@ -456,7 +449,7 @@ namespace KokoSim.Unity.Players
             cells.Add(new StatCell("1試合投球回", p.MaxOutsInGame > 0 ? p.MaxInningsText : "—"));
         }
 
-        // 大会枠の並び順（学年内で夏県→夏甲子園→秋→春の暦順, issue #77）。センバツは1月＝進級前の学年のまま記録される。
+        // 大会枠の並び順（学年内で夏県→夏甲子園→秋→春の暦順, issue #77）。センバツは選考発表が2月1週・開幕が3月19日の週で、進級前の学年のまま記録される。
         private static int SlotOrder(TournamentSlot s) => s switch
         {
             TournamentSlot.SummerPref => 0,
@@ -517,7 +510,7 @@ namespace KokoSim.Unity.Players
         /// （育成でキレを上げてもチャートが動かない）。UI 側で式を再実装しない（不変条件#1, 2026-08-17）。</para></summary>
         public static List<PitchData> BuildPitchData(DevelopingPlayer p)
         {
-            // 能力表（Bar(p, PitchRank/Stuff)）と同じ素のレベルを渡す＝チップと能力表の等級が一致する。
+            // 能力表（Bar(p, PitchRank/Stuff)）と同じ素のレベルを渡す（キレの能力表は土台＋鍛えた分の平均＝ShownLevel なので、球種ごとのチップとは一致しない）。
             // 試合用（RosterTeamBuilder 内部）は怪我補正込みだが、表示は能力表に合わせる。
             return BuildPitchData(RosterTeamBuilder.BuildRepertoire(
                 p, p.Level(AbilityKind.PitchRank), p.Level(AbilityKind.Stuff)), p.Throws);
