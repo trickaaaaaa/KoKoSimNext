@@ -51,6 +51,37 @@
 #   shot: 01-name | {name: 01-name, h: 1400}   いまの画面を撮る（同時に書体監査を summary.json へ）
 
 screens:
+  # ── #3353 USS 読み込み順の入れ替え（tokens→Theme→components）の前後比較: 並べ替えた7画面を同じ手順で撮る ──
+  - id: uss-order-3353
+    name: "USS 読み込み順（#3353）: ホーム・選手・選手分析・記録・キャリア・スカウト・大会展望を撮って main と画素比較する"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - advance_weeks: 3
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-home
+      - show: PlayerList
+      - wait: 10
+      - shot: 02-player-list
+      - show: PlayerAnalytics
+      - wait: 10
+      - shot: 03-player-analytics
+      - show: RecordsScreen
+      - wait: 10
+      - shot: 04-records
+      - show: CareerScreen
+      - wait: 10
+      - shot: 05-career
+      - show: ScoutScreen
+      - wait: 10
+      - shot: 06-scout
+      - advance_weeks: 16
+      - play_tournament: ""
+      - advance_to_kind: SpringDistrict
+      - show: TournamentPreview
+      - wait: 4000ms   # 開幕の暗幕演出が終わるのを待つ（フェード途中を撮ると前後比較がずれる）
+      - shot: 07-tournament-preview
+
   # ── #3012 Shell 軽バグ7件: 通知欄（約束の知らせ・成長文）が載るホームを撮る ──
   - id: home-feed-3012
     name: "ホームの通知欄（#3012・新規ゲーム直後と1週後。前の進行の新聞材料が出ないこと）"

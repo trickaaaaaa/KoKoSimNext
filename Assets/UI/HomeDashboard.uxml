@@ -2,8 +2,8 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Template name="TopBar" src="Components/TopBar.uxml" />
     <Style src="tokens.uss" />
-    <Style src="Components/components.uss" />
     <Style src="KokoSimTheme.uss" />
+    <Style src="Components/components.uss" />
     <Style src="Components/scorebook.uss" />
     <ui:VisualElement class="root sbk hm-root">
 
