@@ -46,7 +46,7 @@ public sealed class BracketLookahead
     internal sealed record CardPlan(CardKind Kind, int MatchDay = 0, IRandomSource[]? Rngs = null);
 
     /// <summary>1ラウンドの計画（カードの添字＝樹形図のスロット）。</summary>
-    internal sealed record RoundPlan(int RoundsRemaining, CardPlan[] Cards);
+    internal sealed record RoundPlan(int RoundsRemaining, CardPlan[] Cards, bool MercyRule);
 
     private readonly MemoizingBackgroundResolver _resolver;
     private readonly int _managerId;
@@ -133,7 +133,7 @@ public sealed class BracketLookahead
                     ledger = replayLedger;
                 }
                 var context = new TournamentMatchContext(
-                    plan.RoundsRemaining, card.MatchDay, ledger, attempt, _aceRestSalt);
+                    plan.RoundsRemaining, card.MatchDay, ledger, attempt, _aceRestSalt, MercyRule: plan.MercyRule);
                 var g = _resolver.Warm(a, b, card.Rngs![attempt], context);
                 games1.Add(g);
                 return g;

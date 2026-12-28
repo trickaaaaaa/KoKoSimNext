@@ -5156,3 +5156,27 @@ screens:
       - wait: 20
       - read: tp-lead
       - shot: {name: 01-preview, h: 2400}
+
+  - id: bracket-mercy-others-3433
+    name: "他校同士の試合もコールドで終わり、トーナメント表の勝った側の点に「コ」が付く（issue #3433）。鳥取＝出場校が少なく全体が入る"
+    steps:
+      - new_game: {seed: 1, prefecture: 30}
+      - call: TutorialService.Progress.Dismiss()
+      - boost_roster: 90
+      - advance_weeks: 16
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - call: GameSession.Current.ConsumeBanner()
+      - call: HomeState.Current.PlayMatch()
+      - call: HomeState.Current.DismissResult()
+      - call: EventService.Clear()
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - call: HomeState.Current.PlayMatch()
+      - call: HomeState.Current.DismissResult()
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - show: TournamentPreview
+      - wait: 20
+      - shot: {name: 01-bracket, h: 2000}

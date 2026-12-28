@@ -232,7 +232,7 @@ public sealed record LivePlayerMatch(
 
 /// <summary>
 /// 大会概要の1試合行。ManagerInvolved で自校ハイライトを表現する。
-/// MercyEnded はコールドゲーム（マーシールール）成立で打ち切られたか（設計書05 §1.3, Q18）。裏試合合成スコアは常にfalse。
+/// MercyEnded はコールドゲーム（マーシールール）成立で打ち切られたか（設計書05 §1.3, Q18）。集計モデルの合成スコアは常にfalse。
 /// WinnerId/LoserId は通算戦績（<see cref="SchoolRecordBook"/>, issue #84）の集計キー。表示名だけでは
 /// 学校を同定できないため、大会終了時にブラケットから戦績を再集計できるよう School.Id を保持する。
 /// </summary>
@@ -884,6 +884,7 @@ public sealed class TournamentRunner : ITournamentRunner
     /// </summary>
     private TournamentMatchContext MatchContextOf(int roundsRemaining, int matchDay, int attempt = 0, int? aceRestRounds = null)
     {
+        var mercy = MercyRuleEnabledFor(roundsRemaining);   // 下の読み替えより先に、実際の残りで決める
         // 出場校決定戦は決勝ではない＝試合の文脈には「決勝でない」残りラウンド（2）を渡す（重圧・球場の段階が予選扱いになる）。
         // 温存判断（残り試合数）は実際の残り1のまま。
         if (_qualifierPlayoff && roundsRemaining == 1)
@@ -891,7 +892,7 @@ public sealed class TournamentRunner : ITournamentRunner
             aceRestRounds ??= roundsRemaining;
             roundsRemaining = 2;
         }
-        return new(roundsRemaining, matchDay, _pitchLedger, attempt, TournamentMatchContext.AceRestSaltOf(_rng), aceRestRounds);
+        return new(roundsRemaining, matchDay, _pitchLedger, attempt, TournamentMatchContext.AceRestSaltOf(_rng), aceRestRounds, mercy);
     }
 
     private int MatchDayOf(int roundsRemaining, int slot)
@@ -1045,7 +1046,7 @@ public sealed class TournamentRunner : ITournamentRunner
                     lastWithGame = rounds.Count;
                 }
             }
-            rounds.Add(new BracketLookahead.RoundPlan(roundsRemaining, cards));
+            rounds.Add(new BracketLookahead.RoundPlan(roundsRemaining, cards, MercyRuleEnabledFor(roundsRemaining)));
             state = next;
         }
         if (lastWithGame < 0) return null;
@@ -1191,10 +1192,10 @@ public sealed class TournamentRunner : ITournamentRunner
             }
 
             // 背景カード（フルシム or 集計モデル）。自校が resolver 無しで関与する場合もここ。
-            var (winner, loser, winScore, loseScore) = ResolveBackgroundCard(a, b, roundsRemaining, i);
+            var (winner, loser, winScore, loseScore, mercyEnded) = ResolveBackgroundCard(a, b, roundsRemaining, i);
             _matches.Add(new BracketMatch(
-                roundName, roundsRemaining, winner.Name, loser.Name, winner.Id, loser.Id, winScore, loseScore, involvesManager));
-            RecordCard(round, i, winner.Id == a.Id, winScore, loseScore);
+                roundName, roundsRemaining, winner.Name, loser.Name, winner.Id, loser.Id, winScore, loseScore, involvesManager, mercyEnded));
+            RecordCard(round, i, winner.Id == a.Id, winScore, loseScore, mercyEnded);
 
             if (involvesManager)
             {
@@ -1204,7 +1205,7 @@ public sealed class TournamentRunner : ITournamentRunner
                     managerWon, opponent.Name, opponent.Tier,
                     managerWon ? winScore : loseScore,
                     managerWon ? loseScore : winScore,
-                    roundName, IsChampion: false, OpponentId: opponent.Id);
+                    roundName, IsChampion: false, MercyEnded: mercyEnded, OpponentId: opponent.Id);
             }
 
             next[i] = winner;
@@ -1246,9 +1247,9 @@ public sealed class TournamentRunner : ITournamentRunner
                 return handle;
             }
 
-            var (winner, loser, winScore, loseScore) = ResolveBackgroundCard(a, b, roundsRemaining, i);
-            _matches.Add(new BracketMatch(roundName, roundsRemaining, winner.Name, loser.Name, winner.Id, loser.Id, winScore, loseScore, false));
-            RecordCard(round, i, winner.Id == a.Id, winScore, loseScore);
+            var (winner, loser, winScore, loseScore, mercyEnded) = ResolveBackgroundCard(a, b, roundsRemaining, i);
+            _matches.Add(new BracketMatch(roundName, roundsRemaining, winner.Name, loser.Name, winner.Id, loser.Id, winScore, loseScore, false, mercyEnded));
+            RecordCard(round, i, winner.Id == a.Id, winScore, loseScore, mercyEnded);
             next[i] = winner;
         }
         throw new InvalidOperationException("このラウンドに自校の試合がありません（不戦勝は AdvanceUntilPlayerMatch で消化済みのはず）。");
@@ -1299,9 +1300,9 @@ public sealed class TournamentRunner : ITournamentRunner
             if (a is null) { p.Next[i] = b; continue; }
             if (b is null) { p.Next[i] = a; continue; }
 
-            var (w, l, ws, ls) = ResolveBackgroundCard(a, b, p.RoundsRemaining, i);
-            _matches.Add(new BracketMatch(p.RoundName, p.RoundsRemaining, w.Name, l.Name, w.Id, l.Id, ws, ls, false));
-            RecordCard(round, i, w.Id == a.Id, ws, ls);
+            var (w, l, ws, ls, mercyEnded) = ResolveBackgroundCard(a, b, p.RoundsRemaining, i);
+            _matches.Add(new BracketMatch(p.RoundName, p.RoundsRemaining, w.Name, l.Name, w.Id, l.Id, ws, ls, false, mercyEnded));
+            RecordCard(round, i, w.Id == a.Id, ws, ls, mercyEnded);
             p.Next[i] = w;
         }
 
@@ -1319,7 +1320,7 @@ public sealed class TournamentRunner : ITournamentRunner
     /// 実スコアを返し（＋全国成績へ畳み込み）、無効なら従来の集計モデル（<see cref="AggregateMatch"/>）を使う。
     /// どちらも本流 _rng を消費せず Fork 隔離ストリームのみ使う（決定論・背景試合の独立性）。
     /// </summary>
-    private (School Winner, School Loser, int WinScore, int LoseScore) ResolveBackgroundCard(
+    private (School Winner, School Loser, int WinScore, int LoseScore, bool MercyEnded) ResolveBackgroundCard(
         School a, School b, int roundsRemaining, int slot)
         => ResolveBackgroundCardCore(a, b, roundsRemaining, MatchDayOf(roundsRemaining, slot), roundsRemaining, slot, null);
 
@@ -1328,7 +1329,7 @@ public sealed class TournamentRunner : ITournamentRunner
     /// <paramref name="streamRounds"/>/<paramref name="streamSlot"/> が Fork ストリームの鍵（カードごとに一意）。
     /// 通常のカードは両者が同じ値＝従来どおり。3位決定戦だけ違う（<see cref="ThirdPlaceStreamRounds"/>）。
     /// </summary>
-    private (School Winner, School Loser, int WinScore, int LoseScore) ResolveBackgroundCardCore(
+    private (School Winner, School Loser, int WinScore, int LoseScore, bool MercyEnded) ResolveBackgroundCardCore(
         School a, School b, int contextRounds, int matchDay, int streamRounds, int streamSlot, int? aceRestRounds)
     {
         if (_backgroundResolver is not null)
@@ -1349,14 +1350,14 @@ public sealed class TournamentRunner : ITournamentRunner
             });
             var winner = awayWon ? a : b;
             var loser = awayWon ? b : a;
-            return (winner, loser, Math.Max(decisive.AwayRuns, decisive.HomeRuns), Math.Min(decisive.AwayRuns, decisive.HomeRuns));
+            return (winner, loser, Math.Max(decisive.AwayRuns, decisive.HomeRuns), Math.Min(decisive.AwayRuns, decisive.HomeRuns), decisive.MercyEnded);
         }
         // 集計モデルも本流を進めず、フルシムと同じカード別の Fork で引く。本流を引くと、自校の試合の前に他校のカードを
         // 解いた分だけ試合 rng がずれ、覗いた天気・球場（PeekNextPlayerMatchRng）と食い違う（issue #2406）。
         var rng = _rng.Fork(BackgroundStream(streamRounds, streamSlot));
         var (w, l, margin) = AggregateMatch.PlayDetailed(a, b, _coeff, rng);
         var (ws, ls) = AggregateScore.Synthesize(margin, rng);
-        return (w, l, ws, ls);
+        return (w, l, ws, ls, false);   // 集計モデルはイニングを持たない＝コールドの区別も無い
     }
 
     // ===== 3位決定戦（issue #1219） =====
@@ -1401,10 +1402,10 @@ public sealed class TournamentRunner : ITournamentRunner
         if (losers.Count != 2) return;
         if (losers.Any(l => l.Id == _managerId)) { _thirdPlacePending = true; return; }
 
-        var (w, l2, ws, ls) = ResolveBackgroundCardCore(
+        var (w, l2, ws, ls, mercyEnded) = ResolveBackgroundCardCore(
             losers[0], losers[1], 2, ThirdPlaceMatchDay, ThirdPlaceStreamRounds, 0, aceRestRounds: 1);
         _matches.Add(new BracketMatch(
-            BracketMatch.ThirdPlaceRoundName, 2, w.Name, l2.Name, w.Id, l2.Id, ws, ls, false));
+            BracketMatch.ThirdPlaceRoundName, 2, w.Name, l2.Name, w.Id, l2.Id, ws, ls, false, mercyEnded));
     }
 
     /// <summary>復元時: 自校が準決勝で負けて3位決定戦が未消化か。<see cref="_matches"/>・<see cref="_cardResults"/> を復元した後に呼ぶ。</summary>
@@ -1427,14 +1428,14 @@ public sealed class TournamentRunner : ITournamentRunner
         if (_playerResolver is null)
         {
             // 詳細シム無し（集計/裏試合 resolver のみ）: 自校戦も背景カードと同じ解決。
-            var (w, l, ws, ls) = ResolveBackgroundCardCore(
+            var (w, l, ws, ls, mercyEnded) = ResolveBackgroundCardCore(
                 mgr, opp, 2, ThirdPlaceMatchDay, ThirdPlaceStreamRounds, 0, aceRestRounds: 1);
-            _matches.Add(new BracketMatch(BracketMatch.ThirdPlaceRoundName, 2, w.Name, l.Name, w.Id, l.Id, ws, ls, true));
+            _matches.Add(new BracketMatch(BracketMatch.ThirdPlaceRoundName, 2, w.Name, l.Name, w.Id, l.Id, ws, ls, true, mercyEnded));
             EndAfterThirdPlace();
             var won = w.Id == _managerId;
             return new PlayerMatchOutcome(
                 won, opp.Name, opp.Tier, won ? ws : ls, won ? ls : ws,
-                BracketMatch.ThirdPlaceRoundName, IsChampion: false, OpponentId: opp.Id);
+                BracketMatch.ThirdPlaceRoundName, IsChampion: false, MercyEnded: mercyEnded, OpponentId: opp.Id);
         }
 
         var first = _playerResolver.Resolve(mgr, opp, _rng.Fork(PlayerMatchStream(ThirdPlaceStreamRounds, 0)),
@@ -1554,7 +1555,8 @@ public sealed class TournamentRunner : ITournamentRunner
     /// 甲子園本大会（<see cref="_isNationalTournament"/>）＋地方大会の決勝（roundsRemaining==1）はOFF、
     /// それ以外の地方大会はON。
     /// </summary>
-    private bool MercyRuleEnabledFor(int roundsRemaining) => !_isNationalTournament && (roundsRemaining != 1 || _qualifierPlayoff);
+    private bool MercyRuleEnabledFor(int roundsRemaining)
+        => TournamentMercyRule.AppliesTo(roundsRemaining, _isNationalTournament, _qualifierPlayoff);
 
     /// <summary>出場校決定戦のラウンド名（決勝と書かない。issue #3000）。</summary>
     public const string QualifierPlayoffRoundName = "出場校決定戦";

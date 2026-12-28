@@ -466,7 +466,7 @@ public sealed class BlockLeagueRunner : ITournamentRunner
     /// </summary>
     private TournamentMatchContext MatchContextOf(int round, int matchDay, int attempt = 0)
         => new(LeagueRoundsRemaining, matchDay, _pitchLedger, attempt, TournamentMatchContext.AceRestSaltOf(_rng),
-            AceRestRoundsRemaining: Math.Max(1, _totalRounds - round));
+            AceRestRoundsRemaining: Math.Max(1, _totalRounds - round), MercyRule: MercyRuleEnabled);
 
     private bool Involves(Card c) => c.A.Id == _managerId || c.B.Id == _managerId;
 
