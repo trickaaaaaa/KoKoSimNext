@@ -84,6 +84,7 @@ internal static class CommandLine
         ["pitch-around"] = a => RunPitchAround(a),
         ["sidearm-profile"] = a => RunSidearmProfile(a),
         ["ai-pitcher-growth"] = a => RunAiPitcherGrowth(a),
+        ["ai-bench-catcher"] = a => RunAiBenchCatcher(a),
         ["calibrate"] = a => RunCalibrate(a),
         ["auto-calibrate"] = a => RunAutoCalibrate(a),
         ["infield-timing"] = a => RunInfieldTiming(a),
@@ -334,6 +335,28 @@ internal static class CommandLine
             }
         }
         var report = AiPitcherGrowthProbe.Report(games, schools, seed);
+        if (reportPath is not null) WriteReportFile(reportPath, report);
+        Console.WriteLine(report);
+        return 0;
+    }
+
+    /// <summary>相手校の控えに捕手がいない学校の割合の計測（issue #3254）。</summary>
+    private static int RunAiBenchCatcher(string[] args)
+    {
+        var schools = 200;
+        var seed = 42UL;
+        string? reportPath = null;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--schools": schools = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
+                case "--report": reportPath = RequireValue(args, ref i); break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        var report = AiBenchCatcherProbe.Report(schools, seed);
         if (reportPath is not null) WriteReportFile(reportPath, report);
         Console.WriteLine(report);
         return 0;
@@ -1606,6 +1629,7 @@ internal static class CommandLine
         Console.WriteLine("                  # 育成の形: 練習の当て方ごとに新入生を育て、能力の相関・尖った型の割合・尖った育て方の強さを出す（設計書25 段階7・#2065）");
         Console.WriteLine("  save-growth     [--years 10,30,50] [--seed S] [--report path]");
         Console.WriteLine("                  # 長年プレイのセーブの大きさ・保存/読込の時間（卒業生を丸ごと持つ旧方式と名前の表の新方式・issue #1414）。セーブの形・保存方式を変えたとき前後を比べる");
+        Console.WriteLine("  ai-bench-catcher [--schools 200] [--seed S] [--report path]  相手校の控えに捕手がいない学校の割合（issue #3254）");
         Console.WriteLine("  ai-pitcher-growth [--games 1000] [--schools 60] [--seed S] [--report path]  AI校の投手の成長が球種表に乗っているかと、自校・格下の勝率（issue #2958）");
         Console.WriteLine("  spring-choice   [--years 5] [--careers 20] [--prefs tottori,gunma,osaka] [--start Weak|Middle|Strong] [--spring-fame-factor F] [--seed S] [--report path]  春季大会に毎年出る/毎年辞退するの比較（issue #1820）");
         Console.WriteLine("  skill-acquisition [--schools 100] [--seed S] [--report path]   特殊能力の後天習得・克服・開示の頻度（#1471）");
