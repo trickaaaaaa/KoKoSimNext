@@ -2377,6 +2377,12 @@ namespace KokoSim.Unity.Match
         internal void SetCutCountdownForTest(float seconds) => _cutCountdown = seconds;
         /// <summary>テスト用（issue #3095）: 球が投手の手に付いているか。</summary>
         internal bool PitcherBallHeldForTest => _ballHeld;
+        /// <summary>テスト用（issue #3095）: 前の打球の表示が続いている状態にする／残っているか。</summary>
+        internal void SetBattedTForTest(float t) => _battedT = t;
+        internal bool BattedActiveForTest => _battedT >= 0f || _batted != null;
+        /// <summary>テスト用（issue #3095）: 球の局所縮尺。</summary>
+        internal float BallLocalScaleForTest => _ball != null ? _ball.transform.localScale.x : -1f;
+        internal float BallRealDiameterForTest => BallRealDiameterM;
         /// <summary>テスト用（issue #3095）: 球審の再生倍率（取得・設定）。</summary>
         internal float UmpireSpeedForTest { get => _umpire != null ? _umpire.Speed : 1f; set { if (_umpire != null) _umpire.Speed = value; } }
         /// <summary>テスト用（issue #3095）: 打者の間引き間隔と積み残しを入れる。</summary>
@@ -3503,6 +3509,8 @@ namespace KokoSim.Unity.Match
             _ballT = -1f;
             _catcherShiftT = -1f;   // 前球の体寄せの戻り残りを持ち越さない（次の球の構えが基準）
             _ball.transform.SetParent(hand, false);
+            // 前球がミットの中だと局所縮尺がミット基準に書き換わっている（TryPutBallInMitt）＝手の中は実寸へ戻す（issue #3095）
+            _ball.transform.localScale = Vector3.one * BallRealDiameterM;
             _ball.transform.localPosition = _ballHeldLocal;
             _ball.SetActive(true);
         }

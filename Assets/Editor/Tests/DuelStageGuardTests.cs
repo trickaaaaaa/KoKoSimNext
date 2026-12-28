@@ -71,6 +71,18 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
+        public void CutbackToNextWindup_FoldsBattedBallAndRestoresBallScale()
+        {
+            var rig = Rig;
+            rig.SetBattedTForTest(0.3f);   // ファウルの直後＝前の打球の表示が続いている
+            rig.SetCutCountdownForTest(0.01f);
+            rig.Tick(0.05f);
+            Assert.That(rig.BattedActiveForTest, Is.False, "打球の表示が畳まれず、手の球へ打球の位置が書かれる");
+            Assert.That(rig.PitcherBallHeldForTest, Is.True);
+            Assert.That(rig.BallLocalScaleForTest, Is.EqualTo(rig.BallRealDiameterForTest).Within(1e-5f), "手の中の球が実寸でない");
+        }
+
+        [Test]
         public void ResetForNewPlateAppearance_ResetsUmpireSpeed()
         {
             var rig = Rig;
@@ -88,6 +100,28 @@ namespace KokoSim.EditorTests
             rig.SetBatterThinningForTest(2f * step, step);
             rig.Tick(2f * step + 0.002f);
             Assert.That(rig.BatterPoseAdvancedForTest, Is.True, "2コマ進んだ Tick で前のコマの書き直しの印が消えた");
+        }
+
+        [Test]
+        public void MultiFrameTick_BatterBonesMatchSingleFrameTicks()
+        {
+            var a = Rig;
+            var b = new DuelStageRig();
+            try
+            {
+                if (!b.Available) Assert.Ignore("2つ目のリグが組めない");
+                b.EnsureSize(320, 180);
+                float step = 1f / DuelStageRig.PoseFps;
+                for (int i = 0; i < 24; i++) b.Tick(step);
+                a.Tick(2f * step + 0.002f);                       // 1回の Tick で2コマ
+                b.Tick(step + 0.001f); b.Tick(step + 0.001f);     // 1コマずつ
+                var pa = a.HbBatterPoseForTest();
+                var pb = b.HbBatterPoseForTest();
+                Assert.That(pa.Length, Is.EqualTo(pb.Length));
+                for (int i = 0; i < pa.Length; i++)
+                    Assert.That(Vector3.Distance(pa[i], pb[i]), Is.LessThan(0.005f), $"骨{i}の位置が1コマずつと違う");
+            }
+            finally { b.Dispose(); }
         }
 
         // ---- 本塁まわりの地面の絵（【試作】DuelStageRig.GroundDecal.cs） ----
