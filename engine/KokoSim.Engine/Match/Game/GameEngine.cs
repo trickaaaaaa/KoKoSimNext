@@ -117,10 +117,16 @@ public sealed record GameResult
     public TacticsTally HomeTactics { get; init; } = new();
 
     /// <summary>
-    /// 試合中に発生した怪我（設計書03 §3.5, 両軍・発生順）。観測データで試合結果には影響しない。
+    /// 試合中に発生した怪我（設計書03 §3.5, 両軍・発生順）。
     /// 自校分は試合後に <see cref="Season.MatchInjuryLedger"/> がロスターへ反映する。
     /// </summary>
     public IReadOnlyList<MatchInjuryEvent> Injuries { get; init; } = Array.Empty<MatchInjuryEvent>();
+
+    /// <summary>
+    /// 怪我・足つりが試合へどう効いたか（残った・代わった・痛みを押した。両軍・起きた順・issue #3305）。
+    /// 観測専用＝決定論digestには含めない（<see cref="GameProgress.Ailments"/>）。
+    /// </summary>
+    public IReadOnlyList<MatchAilmentEvent> Ailments { get; init; } = Array.Empty<MatchAilmentEvent>();
 
     /// <summary>
     /// デバッグの強制発動（設計書17 §6.1, F4）を1回でも使ったか。真の試合は<b>結果が人為的</b>なので、
@@ -171,7 +177,7 @@ public sealed record TacticsTally(
 /// 9イニング標準、同点なら延長（上限あり）、後攻勝ち越しでサヨナラ終了。決定論。
 /// Team.Tactics が null（無指示）の間はサイン・指示の分岐を一切通らず、従来の挙動・統計帯と完全一致する。
 /// </summary>
-public static class GameEngine
+public static partial class GameEngine
 {
     // ── バッチ実行（従来API）。全打席を一括で消化する。統計・バランス・裏試合の監督戦はこれ。 ──
     // 内部は Steps(...) を drain するだけ＝対話進行と単一コードパス（決定論ゲートで前後一致を固定）。
@@ -541,6 +547,7 @@ public static class GameEngine
             AwayTactics = TallyOf(away),
             HomeTactics = TallyOf(home),
             Injuries = p.Injuries,
+            Ailments = p.Ailments,
             // デバッグ注入の痕跡（設計書17 §3.4/§6.1）。どちらかが立った試合は digest・統計集計から外す。
             HasForcedOutcomes = p.ForcedCount > 0,
             ScenarioId = p.Ctx.ScenarioId,
@@ -728,6 +735,14 @@ public static class GameEngine
             return new(GameStepKind.PlateAppearance, inning, isTop, log.Count - 1);
         }
 
+        // 打席の後の継投判断。続けられない選手がいる間は、その交代（次の打席の前）が済んでから判断する（issue #3305）。
+        var reliefWaits = false;
+        void RelieveAfterPa()
+        {
+            if (defense.NextToLeave() is not null) { reliefWaits = true; return; }
+            MaybeChangePitcher(p, defense, offense, ctx, rng, inning, isTop, log.Count, runsThisHalf, outs);
+        }
+
         // 1球ごとの采配窓（設計書15 §2.2）。各投球の「前」に yield する。LogIndex はこの打席が確定したら
         // 載る添字（log.Count）。乱数は消費しないので挟んでも結果は不変。1球ごとの采配窓として使っている（PA単位でしか進まない消費側は読み飛ばす）。
         GameStep Pitch() => new(GameStepKind.Pitch, inning, isTop, log.Count);
@@ -738,9 +753,14 @@ public static class GameEngine
             InitializeHalfInning(p, offense, defense, ctx, rng, inning, isTop, bases, responsible, ref outs);
         ledger.Enter(defense.CurrentPitcher, bases, outs, placed: true);
 
+        // 打席を確定せずに終わった半回（盗塁死など）で起きた怪我を、次の打席の前に反映する（issue #3305）。
+        if (p.UnsettledInjuries.Count > 0) SettleAilments(p, offense, defense, ctx, rng, inning, isTop, outs, bases);
+
         while (outs < 3)
         {
             // 選手交代（設計書09 §6, 攻撃側）: 代走→代打。控え空/無指示なら素通り＝従来と完全一致。
+            ReplaceForcedOut(p, ctx, rng, inning, isTop);   // 怪我・足つりで続けられない選手（issue #3305）
+            if (reliefWaits) { reliefWaits = false; RelieveAfterPa(); }
             MaybeOffenseSubs(p, offense, defense, ctx, rng, inning, isTop, outs, bases);
 
             // 采配窓の観測（設計書15 Phase D-1 のUI採用）: これから投げる1球の局面。乱数は消費しない。
@@ -787,6 +807,7 @@ public static class GameEngine
                 p.LiveAtBat = LiveAtBatOf(offense.PeekBatter(), defense.CurrentPitcher, pendingBalls, pendingStrikes, 1);
             }
             yield return Pitch();
+            EnforceForcedSubs(p, ctx, rng, inning, isTop);   // 人選されないまま進んだ強制交代（issue #3305）
 
             offense.PaStartRuns = offense.Runs;   // 打席中に入った得点を数える起点（issue #2985）
             var batter = offense.PeekBatter();
@@ -834,9 +855,11 @@ public static class GameEngine
             // 試合中の受傷（設計書03 §3.5・issue #29 B）。判定はすべて Fork した専用ストリームなので
             // 本体の乱数順・試合結果は不変。この打席で起きた分をタイムラインのキャプションにも載せる。
             List<MatchInjuryEvent>? paInjuries = null;
-            void Hurt(MatchInjuryEvent? e)
+            // 選手への反映（能力の低下・強制交代）は打席が確定した所でまとめて行う（SettleAilments・issue #3305）。
+            void Hurt(Player victim, MatchInjuryEvent? e)
             {
                 if (e is null) return;
+                p.UnsettledInjuries.Add((victim, p.Injuries.Count));
                 p.Injuries.Add(e);
                 (paInjuries ??= new List<MatchInjuryEvent>()).Add(e);
             }
@@ -1608,7 +1631,7 @@ public static class GameEngine
                     // 全力疾走・スライディング（設計書03 §3.5）: 盗塁企図ごとに走者が受傷しうる。
                     if (bases.First is { } slider)
                     {
-                        Hurt(MatchInjuryModel.Roll(
+                        Hurt(slider, MatchInjuryModel.Roll(
                             InjuryScene.Sliding, ctx.MatchInjury.SlidingProb, slider, offense.Name, isTop,
                             inning, isTop, log.Count, rng, ctx.MatchInjury, ctx.Skills, ctx.InjuryCatalog,
                             sub: session.PitchCount));
@@ -1713,7 +1736,7 @@ public static class GameEngine
                     runnersStartedMask |= 1 << 2;
                     if (bases.Second is { } thirdSlider)
                     {
-                        Hurt(MatchInjuryModel.Roll(
+                        Hurt(thirdSlider, MatchInjuryModel.Roll(
                             InjuryScene.Sliding, ctx.MatchInjury.SlidingProb, thirdSlider, offense.Name, isTop,
                             inning, isTop, log.Count, rng, ctx.MatchInjury, ctx.Skills, ctx.InjuryCatalog,
                             sub: session.PitchCount));
@@ -2310,7 +2333,10 @@ public static class GameEngine
             // 死球（設計書03 §3.5）: 当たり所によっては骨折・打撲。
             if (res.Result == PlateAppearanceResult.HitByPitch)
             {
-                Hurt(MatchInjuryModel.Roll(
+                Hurt(batter, Debugging.ForcedOutcomes.InjuryOf(force) is { } forcedInjury
+                    ? new MatchInjuryEvent(inning, isTop, InjuryScene.HitByPitch, offense.Name, batter.Name, batter.SourceId,
+                        batter.UniformNumber, forcedInjury, isTop)
+                    : MatchInjuryModel.Roll(
                     InjuryScene.HitByPitch, ctx.MatchInjury.HitByPitchProb, batter, offense.Name, isTop,
                     inning, isTop, log.Count, rng, ctx.MatchInjury, ctx.Skills, ctx.InjuryCatalog));
             }
@@ -2319,7 +2345,7 @@ public static class GameEngine
             if (defense.FatiguePitches
                 > defense.EffectiveBaseStamina(currentPitcher) + ctx.MatchInjury.OveruseOverPitches)
             {
-                Hurt(MatchInjuryModel.Roll(
+                Hurt(currentPitcher, MatchInjuryModel.Roll(
                     InjuryScene.Overuse, ctx.MatchInjury.OveruseProb, currentPitcher, defense.Name, !isTop,
                     inning, isTop, log.Count, rng, ctx.MatchInjury, ctx.Skills, ctx.InjuryCatalog));
             }
@@ -2446,7 +2472,8 @@ public static class GameEngine
                     yield return Pa();
                     yield break;
                 }
-                MaybeChangePitcher(p, defense, offense, ctx, rng, inning, isTop, log.Count, runsThisHalf, outs);   // 試合が終わった後には継投判断をしない（issue #1206）
+                SettleAilments(p, offense, defense, ctx, rng, inning, isTop, outs, bases, batter, currentPitcher, res, force);
+                RelieveAfterPa();   // 試合が終わった後には継投判断をしない（issue #1206）
                 yield return Pa();
                 continue;
             }
@@ -2537,7 +2564,8 @@ public static class GameEngine
                     yield return Pa();
                     yield break;
                 }
-                MaybeChangePitcher(p, defense, offense, ctx, rng, inning, isTop, log.Count, runsThisHalf, outs);   // 試合が終わった後には継投判断をしない（issue #1206）
+                SettleAilments(p, offense, defense, ctx, rng, inning, isTop, outs, bases, batter, currentPitcher, res, force);
+                RelieveAfterPa();   // 試合が終わった後には継投判断をしない（issue #1206）
                 yield return Pa();
                 continue;
             }
@@ -2721,7 +2749,7 @@ public static class GameEngine
                 var victim = catcherHurt ? defense.Catcher : leadRunnerBefore;
                 if (victim is not null)
                 {
-                    Hurt(MatchInjuryModel.Roll(
+                    Hurt(victim, MatchInjuryModel.Roll(
                         Players.InjuryScene.HomeCollision, ctx.MatchInjury.HomeCollisionProb, victim,
                         catcherHurt ? defense.Name : offense.Name, catcherHurt ? !isTop : isTop,
                         inning, isTop, log.Count, rng, ctx.MatchInjury, ctx.Skills, ctx.InjuryCatalog));
@@ -2738,7 +2766,7 @@ public static class GameEngine
                 if (fenceDist - fpc.RangeM <= ctx.MatchInjury.FenceCrashMarginM
                     && defense.PlayerAtPosition(role) is { } outfielder)
                 {
-                    Hurt(MatchInjuryModel.Roll(
+                    Hurt(outfielder, MatchInjuryModel.Roll(
                         Players.InjuryScene.FenceCrash, ctx.MatchInjury.FenceCrashProb, outfielder, defense.Name, !isTop,
                         inning, isTop, log.Count, rng, ctx.MatchInjury, ctx.Skills, ctx.InjuryCatalog));
                 }
@@ -2933,7 +2961,8 @@ public static class GameEngine
                 yield return Pa();
                 yield break;
             }
-            MaybeChangePitcher(p, defense, offense, ctx, rng, inning, isTop, log.Count, runsThisHalf, outs);   // 試合が終わった後には継投判断をしない（issue #1206）
+            SettleAilments(p, offense, defense, ctx, rng, inning, isTop, outs, bases, batter, currentPitcher, res, force);
+            RelieveAfterPa();   // 試合が終わった後には継投判断をしない（issue #1206）
             yield return Pa();
         }
 
@@ -3426,8 +3455,13 @@ public static class GameEngine
         GameProgress p, TeamState offense, TeamState defense, GameContext ctx, IRandomSource rng,
         int inning, bool isTop, BaseState bases, Dictionary<Player, Player> responsible, ref int outs)
     {
+        // 前の半回の最後の打席で続けられなくなった選手を、ほかの采配より先に代える（issue #3305）。
+        ReplaceForcedOut(p, ctx, rng, inning, isTop);
+
         // イニング頭は投手が落ち着いて入り直す（動揺はイニングを跨がない）。
         defense.ClearRattled();
+        offense.NoteClock(inning);
+        defense.NoteClock(inning);
 
         // 守備に就く半回の頭の継投（issue #1052・2026-11-17 ユーザー確認）。3アウト直後には継投を判断せず
         // （MaybeChangePitcher の outs>=3 は素通り）、ここ＝最初の打者を迎える前・この半回の乱数を引く前で判断する。
@@ -4105,8 +4139,15 @@ public sealed class GameProgress
     public Player? PaPitcher { get; set; }
     /// <summary>打席の速報記録（打席確定ごとに追記される）。</summary>
     public List<PlayLogEntry> Log { get; } = new();
-    /// <summary>試合中に発生した怪我（設計書03 §3.5）。観測データ＝試合進行・乱数順には影響しない。</summary>
+    /// <summary>試合中に発生した怪我（設計書03 §3.5）。抽選は Fork した専用ストリーム＝乱数順には影響しない。</summary>
     public List<MatchInjuryEvent> Injuries { get; } = new();
+    /// <summary>まだ選手へ反映していない怪我（受傷者と <see cref="Injuries"/> の添字）。打席の確定で空になる。</summary>
+    internal List<(Player Victim, int Index)> UnsettledInjuries { get; } = new();
+    /// <summary>
+    /// 怪我・足つりが試合へどう効いたか（起きた順・issue #3305）。画面は「前に読んだ件数」からの増分を知らせる。
+    /// 交代の下書きを取り消すと再生し直すので、件数が減ることがある。観測専用。
+    /// </summary>
+    public List<MatchAilmentEvent> Ailments { get; } = new();
     /// <summary>未決着で終わった打席の球（issue #1908）。観測専用。</summary>
     public List<UnresolvedPlateAppearance> UnresolvedPlateAppearances { get; } = new();
     /// <summary>盗塁の企図（issue #1908）。観測専用。</summary>

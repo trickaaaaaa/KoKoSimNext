@@ -1785,7 +1785,8 @@ injury:
   play_through_extra_weeks: 1    # 悪化しなくても出場1試合ごとに全治が延びる週（0で従来挙動）
   medical_recovery_factor: 1.0   # 医療施設で短縮（設計書04の備品, 未接続時1.0）
   # --- 試合中の場面駆動の受傷（設計書03 §3.5・設計書12）。傷病の種類は data/injuries.yaml。
-  # 判定は Fork した専用ストリームで引くため、ここを動かしても試合結果・統計帯は動かない（観測データ）。
+  # 判定は Fork した専用ストリームで引く＝怪我が起きない試合は動かない。起きた試合は、中度以上なら強制交代、軽度なら上の
+  # minor_performance_factor で能力が下がる。出せる控えがいなければ moderate／severe の倍率で残る（設計書03 §3.5・#3305）。
   match_hit_by_pitch_prob: 0.010        # 死球1回あたり
   match_home_collision_prob: 0.020      # 本塁クロスプレー憤死1回あたり
   match_home_collision_catcher_share: 0.35  # うち捕手側が負傷する割合（残りは走者）
@@ -1794,6 +1795,26 @@ injury:
   match_sliding_prob: 0.0035            # 盗塁企図1回あたり
   match_overuse_prob: 0.008             # 投球過多の投手が1打席ごとに
   match_overuse_over_pitches: 25        # 投球過多と見なすスタミナ目安球数の超過分[球]
+
+# --- 足つり（設計書03 §3.5・#3305）🟡 夏の暑い試合の後半だけ。32〜34℃の試合で両チーム合わせて3試合に1回くらい ---
+# 確率 ＝ 役割ごとの確率 × 暑さ × 回 × 疲れ × スタミナ × 怪我耐性・体質スキル。天候のない試合・屋内では起きない
+cramp:
+  heat_from_c: 30.0                  # これより暑い試合でだけ起きる[℃]
+  heat_reference_c: 33.0             # 暑さの効きが1.0になる気温[℃]
+  heat_exponent: 0.5                 # 暑さの効きの曲がり（1＝比例）
+  from_inning: 5                     # この回から
+  late_span_innings: 5.0             # 回の効きが1.0になるまでの回数（9回で1.0）
+  max_late_factor: 1.5               # 延長での回の効きの上限
+  pitcher_prob: 0.012                # 投手の打席ごと（33℃・9回・目安ちょうどの球数・平均的な選手）
+  batter_prob: 0.0074                # 打って走った打者
+  fielder_prob: 0.0074               # 打球を処理した野手
+  max_pitch_load: 1.6                # 投手の疲れ（疲労球数÷スタミナ目安）の上限
+  stamina_slope_per_pitch: 0.010     # スタミナ（目安投球数）が基準より1球多いごとに下がる
+  stamina_reference_pitches: 100.0
+  min_stamina_factor: 0.5
+  max_stamina_factor: 1.5
+  forced_out_count: 2                # 同じ選手がこの回数つったら強制交代
+  performance_factor: 0.95           # つった後の走力・球速の倍率
 
 # --- 選手成長イベント（設計書03 §5.5: 覚醒/開眼/スランプ/伸び悩み/イップス）🟡 ---
 # 原則: 上昇はレアな福音、下降は文脈必須（理不尽回避）。覚醒率・恒久ダウン率は設計書07で検証

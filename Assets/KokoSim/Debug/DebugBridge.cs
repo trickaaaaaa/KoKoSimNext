@@ -158,7 +158,9 @@ namespace KokoSim.Unity.Debugging
             {
                 for (var i = 0; i < n; i++)
                 {
-                    if (_prog.AdvancePitch() == AdvancePitchResult.Finished) break;
+                    // 強制交代の人選待ち（球数制限・怪我）も、ここでは選べない＝それ以上進まないので抜ける
+                    if (_prog.AdvancePitch() is AdvancePitchResult.Finished or AdvancePitchResult.AwaitingForcedPitcherChange
+                        or AdvancePitchResult.AwaitingForcedSub) break;
                 }
                 return _ring == null ? DumpState() : DumpTrace(n);
             }

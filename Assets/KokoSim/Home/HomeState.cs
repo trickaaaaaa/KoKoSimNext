@@ -1353,7 +1353,8 @@ namespace KokoSim.Unity.Home
                 {
                     case MatchInjuryOutcomeKind.Occurred:
                         text = n.PlayerName + " が試合中に " + InjuryLabel.Diagnosis(n.Type, n.Site) + "（"
-                               + InjuryLabel.Severity(n.Severity) + "・全治 " + n.WeeksRemaining + " 週）";
+                               + InjuryLabel.Severity(n.Severity) + "・全治 " + n.WeeksRemaining + " 週）"
+                               + (n.PlayedThrough ? "。無理をして出場を続けた" : "");
                         break;
                     case MatchInjuryOutcomeKind.Worsened:
                         text = n.PlayerName + " が押して出場し悪化（" + InjuryLabel.Severity(n.Severity)

@@ -168,6 +168,17 @@ public sealed class RandomTacticsBrain : ITacticsBrain, IPitchTacticsBrain
         return (s.Lineup[Pick(slots, rng)], Pick(s.Reserves, rng));
     }
 
+    /// <summary>強制交代（issue #3305）: 候補から1人をでたらめに選ぶ。不正な手では名簿にいない選手か「選ばない」を返す。</summary>
+    public Player? CallForcedSub(in ForcedSubSituation s, IRandomSource rng)
+    {
+        if (Illegal(rng))
+        {
+            IllegalMovesIssued++;
+            return Chance(rng, 0.5) ? Ghost(rng) : null;
+        }
+        return Pick(s.Candidates, rng);
+    }
+
     public (int SlotA, int SlotB)? CallDefenseSwap(in DefenseSwapSituation s, IRandomSource rng)
     {
         if (!On(RandomMoves.Swap)) return null;

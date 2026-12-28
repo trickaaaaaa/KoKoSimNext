@@ -45,7 +45,11 @@ namespace KokoSim.Unity.Components
             else _host.style.bottom = StyleKeyword.Null;
             _team.text = teamName ?? "";
             _rows.Clear();
-            foreach (var r in card.Rows) _rows.Add(Row(r));
+            foreach (var r in card.Rows)
+            {
+                _rows.Add(Row(r));
+                if (r.Detail.Length > 0) _rows.Add(Text(r.Detail, "sub-telop__detail", "f-body-bd"));
+            }
             _host.style.display = DisplayStyle.Flex;
             _host.BringToFront();
         }

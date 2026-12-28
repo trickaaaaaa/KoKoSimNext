@@ -495,7 +495,7 @@ public sealed class MatchReplayTests
         var coefficients = new HashSet<string>   // 係数のブロック: 記録に持たず、版（MatchReplayVersion）が食い違いを見つける
         {
             "Aerodynamics", "Mound", "StrikeZone", "Pitching", "Batting", "Fielding", "Baserunning", "Fatigue", "PitchRecovery",
-            "Wind", "Form", "Skills", "Pressure", "Momentum", "MatchInjury", "InjuryCatalog", "Tactics", "Personalities",
+            "Wind", "Form", "Skills", "Pressure", "Momentum", "MatchInjury", "Cramp", "InjuryCatalog", "Tactics", "Personalities",
             "Chemistry", "Cohesion", "ReliefBackfill", "MercyRule", "Formations",
         };
         var observed = new HashSet<string>   // 観測・デバッグ用、試合の中で決まる値: 試合の結果を変えない

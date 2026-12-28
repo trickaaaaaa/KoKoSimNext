@@ -175,6 +175,67 @@ namespace KokoSim.EditorTests
             Assert.That(deg, Is.LessThanOrEqualTo(15f), $"歩き出す向きが一塁から {deg:F0} 度ずれている（腰の動き ({walk.x:F2},{walk.z:F2})・位置 ({last.Hips.x:F2},{last.Hips.z:F2})）");
         }
 
+        /// <summary>
+        /// 怪我の帯や交代パネルで次の打席が待たされる間も、打席へ跳び戻らずに一塁へ歩き続ける。その後の次の打者は、ふだんの構えから始まる
+        /// （issue #3305）。
+        /// </summary>
+        [TestCaseSource(nameof(Cases))]
+        public void WhileTheNextPlateAppearanceWaits_TheBatterKeepsWalking(float plateY, bool left)
+        {
+            var rig = Rig;
+            rig.SetHandedness(left, false);
+            for (int i = 0; i < 12; i++) rig.Tick(1f / DuelStageRig.PoseFps);
+            rig.ResetForNewPlateAppearance();
+            var normal = rig.HbBatterPoseForTest();
+
+            Pitch(left, plateY, false);
+            RunToEnd(rig);
+            var from = rig.HbBatterHipsForTest;
+            var prev = from;
+            float jump = 0f;
+            for (int i = 0; i < 60 * 4; i++)
+            {
+                rig.Tick(Dt);
+                var now = rig.HbBatterHipsForTest;
+                jump = Mathf.Max(jump, Horizontal(now - prev));
+                prev = now;
+            }
+            Assert.That(jump, Is.LessThan(0.2f), $"1コマで {jump * 100f:F0}cm 跳んだ");
+            Assert.That(Horizontal(prev - from), Is.GreaterThan(3f), "歩き続けていない");
+            Assert.That(DuelStageRig.HbAngleToFirstForTest(prev - from, from), Is.LessThan(5f), "一塁の方へ歩いていない");
+
+            rig.ResetForNewPlateAppearance();
+            rig.SetHandedness(left, false);
+            var first = rig.HbBatterPoseForTest();
+            for (int i = 0; i < normal.Length; i++)
+                Assert.That(Vector3.Distance(first[i], normal[i]), Is.LessThan(0.025f),
+                    $"次の打者の最初の1コマで、{i} 番目の骨がふだんの構えから {Vector3.Distance(first[i], normal[i]) * 100f:F0}cm ずれている");
+        }
+
+        /// <summary>
+        /// 怪我をした死球は、球の高さでなく怪我の部位に合わせて動き、帯へ移る時（打者が出るのを待ち終わった時）には打者が画面から出切っている（issue #3305）。
+        /// </summary>
+        [TestCase(KokoSim.Engine.Players.InjurySite.Ankle, "Leg", false)] [TestCase(KokoSim.Engine.Players.InjurySite.Ankle, "Leg", true)]
+        [TestCase(KokoSim.Engine.Players.InjurySite.Back, "Back", false)] [TestCase(KokoSim.Engine.Players.InjurySite.Back, "Back", true)]
+        [TestCase(KokoSim.Engine.Players.InjurySite.Hand, "Arm", false)] [TestCase(KokoSim.Engine.Players.InjurySite.Hand, "Arm", true)]
+        public void AnInjuredBatter_HasLeftThePicture_BeforeTheBand(KokoSim.Engine.Players.InjurySite site, string part, bool left)
+        {
+            Rig.SetHitByPitchInjury(site);
+            var rig = Pitch(left, 0.6f, false);
+            Assert.That(rig.HbPartForTest, Is.EqualTo(part));
+            Assert.That(rig.InjuredBatterLeaving, Is.True);
+            for (int i = 0; i < 60 * 12 && rig.InjuredBatterLeaving; i++) rig.Tick(Dt);
+            float since = rig.HbTimeForTest - rig.HbHitTimeForTest;
+            TestContext.WriteLine($"{part} {(left ? "左" : "右")}: 当たってから {since:F1} 秒で画面の外");
+            Assert.That(rig.HbBatterRightEdgeForTest(), Is.LessThan(0f), "帯が出る時に、打者がまだ画面に残っている");
+            Assert.That(since, Is.LessThan(6.5f), "出切るまでが長すぎる");
+
+            rig.ResetForNewPlateAppearance();
+            Pitch(left, 1.25f, false);
+            Assert.That(rig.HbPartForTest, Is.EqualTo("Arm"), "怪我の指定が次の死球に残った");
+            Assert.That(rig.InjuredBatterLeaving, Is.False, "怪我の指定が次の死球に残った");
+        }
+
         // ---- 次の打者 ----
 
         [TestCaseSource(nameof(Cases))]

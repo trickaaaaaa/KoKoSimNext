@@ -15,7 +15,11 @@ public sealed record MatchInjuryOutcome(
     InjuryType Type,
     InjurySite Site,
     InjurySeverity Severity,
-    int WeeksRemaining);
+    int WeeksRemaining)
+{
+    /// <summary>試合中に続けられない怪我をしたのに、控えがいなくて無理をして出場を続けたか（全治が延びている・issue #3305）。</summary>
+    public bool PlayedThrough { get; init; }
+}
 
 /// <summary>試合後の怪我処理の種別。</summary>
 public enum MatchInjuryOutcomeKind
@@ -75,8 +79,11 @@ public static class MatchInjuryLedger
             // 既に同等以上の怪我をしているなら上書きしない（軽い新規で重傷が消えるのを防ぐ）。
             if (dp.Injury >= diagnosis.Severity && dp.Injury != InjurySeverity.None) continue;
             InjuryModel.Apply(dp, diagnosis);
+            // 控えがいなくて痛みを押して残った分（issue #3305）。「怪我を押して出場」と同じ決まり＝必ず延び、悪化することもある。
+            if (e.PlayedThrough) InjuryModel.PlayThrough(dp, rng, c, catalog);
             outcomes.Add(new MatchInjuryOutcome(dp.Id, dp.Name, MatchInjuryOutcomeKind.Occurred,
-                dp.InjuryType, dp.InjurySite, dp.Injury, InjuryModel.WeeksToFullRecovery(dp, c, catalog)));
+                dp.InjuryType, dp.InjurySite, dp.Injury, InjuryModel.WeeksToFullRecovery(dp, c, catalog))
+            { PlayedThrough = e.PlayedThrough });
         }
 
         return outcomes;

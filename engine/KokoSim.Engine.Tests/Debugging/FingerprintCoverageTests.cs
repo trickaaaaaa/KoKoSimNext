@@ -265,7 +265,7 @@ public sealed class FingerprintCoverageTests
         var covered = new HashSet<string>
         {
             "Aerodynamics", "Mound", "StrikeZone", "Field", "Pitching", "Batting", "Fielding", "Baserunning", "Fatigue",
-            "PitchRecovery", "Weather", "Wind", "Form", "Skills", "Pressure", "Momentum", "MatchInjury", "InjuryCatalog",
+            "PitchRecovery", "Weather", "Wind", "Form", "Skills", "Pressure", "Momentum", "MatchInjury", "Cramp", "InjuryCatalog",
             "PressureStageBonus", "RetirementOnLine", "Tactics", "Personalities", "Chemistry", "Cohesion", "ReliefBackfill",
             "RegulationInnings", "MaxInnings", "MercyRuleEnabled", "MercyRule", "TieBreakEnabled", "TieBreakStartInning",
             "WeeklyPitchLimit", "MatchSalt",

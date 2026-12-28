@@ -50,6 +50,7 @@ public static class CoefficientFingerprint
         Append(sb, "pressure", ctx.Pressure);
         Append(sb, "momentum", ctx.Momentum);
         Append(sb, "injury", ctx.MatchInjury);
+        Append(sb, "cramp", ctx.Cramp);
         Append(sb, "tactics", ctx.Tactics);
         Append(sb, "personalities", ctx.Personalities);
         Append(sb, "chemistry", ctx.Chemistry);

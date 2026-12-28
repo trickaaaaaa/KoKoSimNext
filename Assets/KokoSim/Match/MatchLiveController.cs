@@ -166,7 +166,7 @@ namespace KokoSim.Unity.Match
         // その場で開くと画面が止まって預かった球が放されず、ボタンが全部伏せたまま戻らなかった。
         // 1球を見せ終えて次の采配窓が開いたところ（UpdateControlState）でかける＝タイムは投球の合間にかかる。
         private bool _pauseQueued;
-        // 球数制限の強制交代パネル（OpenForcedPitcherChangePanel）が中断メニューを経由せず _paused を
+        // 球数制限・怪我の強制交代パネル（OpenForcedChangePanel）が中断メニューを経由せず _paused を
         // 立てた印。中断メニューの「再開」は押せないので、Update() がパネルの Close を検知して自分で戻す。
         private bool _forcedSubPause;
         // 自動進行を開始したか（OnEnable の一度だけ。スクショ時＝CaptureMode は開始しない）。
@@ -475,6 +475,10 @@ namespace KokoSim.Unity.Match
         [SerializeField] private float subTelopHoldSeconds = 3f;
         private SubTelopView _subTelop;
         private readonly Queue<KokoSim.Engine.Match.Broadcast.TelopCard> _subTelopQueue = new();
+        private int _ailmentCount;   // 知らせ終えた怪我・足つりの件数（MatchProgression.Ailments の先頭から・issue #3305）
+        private bool _waitBatterLeaves;   // 怪我をした打者が画面から出るのを待っている（帯はその後・issue #3305）
+        private float _waitBatterClock;
+        private const float WaitBatterSafetyCapSeconds = 5f;
         private float _subTelopClock;
         private bool _subTelopOn;
         // 伝令の場面（守備＝issue #1174・攻撃＝#1175）。自校の伝令は送った中断で、相手校の伝令（采配AI・issue #1739）は
@@ -891,6 +895,8 @@ namespace KokoSim.Unity.Match
             _subLogCount = 0;
             _timeoutLogCount = 0;
             _subTelopQueue.Clear();
+            _ailmentCount = 0;
+            _waitBatterLeaves = false;
             _subTelopClock = 0f;
             _subTelopOn = false;
             _subTelopFreezeRig = false;
@@ -1141,6 +1147,16 @@ namespace KokoSim.Unity.Match
             if (_subPanel != null && _subPanel.IsOpen) return;   // 交代モーダルを開いている間は待つ
             if (_scoutPanel != null && _scoutPanel.IsOpen) return;   // 能力ビューアも同じ（issue #602）
 
+            // 描き終えた打席で起きた怪我・足つりの帯は、次へ進む前に出す（明けたら EndSubTelop がここを呼び直す・issue #3305）
+            if (!commitTactics && _preStep == null)
+            {
+                // 死球で怪我をした打者は、一塁へ歩いて画面から出てから知らせる（出切ったら Update がここを呼び直す）
+                _waitBatterLeaves = HitByPitchInjury() != null && _duelRig is { InjuredBatterLeaving: true };
+                if (_waitBatterLeaves) { _waitBatterClock = 0f; return; }
+                DrainAilmentEvents();
+                if (_subTelopOn) { _subTelopPumpAfter = true; return; }
+            }
+
             // 振りかぶりで先に解決した球（issue #696）があれば、エンジンは呼ばずにそれを描く
             //（指示はその時点で押し込み済み・消灯済み）。
             if (_preStep is { } pre)
@@ -1195,7 +1211,7 @@ namespace KokoSim.Unity.Match
             var live = _paQueue[_pitchIdx].Live;
             if (live == null || live.StealPlay != null || live.BatteryMissPlay != null
                 || live.SqueezeRundownPlay != null || live.DropThirdStrikePlay != null) return;
-            if (_prog.PendingForcedPitcherChange) return;
+            if (AwaitingForcedChange) return;
             if (_subPanel != null && _subPanel.IsOpen) return;
             if (_scoutPanel != null && _scoutPanel.IsOpen) return;
 
@@ -1239,9 +1255,10 @@ namespace KokoSim.Unity.Match
 
             // 週間球数制限に達した自校投手がいる（MatchProgression.PendingForcedPitcherChange）。
             // 疲労だけでは起きない＝プレイヤーが自分で気づいて代える（要件どおりシステムからは何も言わない）。
-            if (result == AdvancePitchResult.AwaitingForcedPitcherChange)
+            // 怪我・足つりで続けられない自校の選手がいるとき（PendingForcedSub・issue #3305）も同じ扱い。
+            if (result is AdvancePitchResult.AwaitingForcedPitcherChange or AdvancePitchResult.AwaitingForcedSub)
             {
-                OpenForcedPitcherChangePanel();
+                OpenForcedChangePanel();
                 return;
             }
 
@@ -1808,12 +1825,12 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 週間球数制限に達した自校投手がいて、プレイヤーの人選待ちになった
-        /// （<see cref="MatchProgression.PendingForcedPitcherChange"/>）。中断メニューを経由せず、
+        /// 週間球数制限に達した自校投手、または怪我・足つりで続けられない自校の選手がいて、プレイヤーの人選待ちになった
+        /// （<see cref="MatchProgression.PendingForcedPitcherChange"/>・<see cref="MatchProgression.PendingForcedSub"/>）。中断メニューを経由せず、
         /// 交代パネルを直接・強制的に開く。<see cref="MatchSubstitutionPanel.Close"/> 側が
         /// 交代するまで閉じさせないので、これ以降の自動進行は既存の IsOpen ガードで自然に止まる。
         /// </summary>
-        private void OpenForcedPitcherChangePanel()
+        private void OpenForcedChangePanel()
         {
             if (_gameOver || _prog == null || _subPanel == null || _subPanel.IsOpen) return;
             _paused = true;
@@ -2503,6 +2520,8 @@ namespace KokoSim.Unity.Match
         // 高速試合モード中は履歴だけ（止めない）。観測データの表示のみ＝試合結果に影響しない。
         private void DrainSubstitutionEvents()
         {
+            // 怪我・足つりは打席の確定と同時に記録される＝その打席を描いている間は出さない（死球の前に「負傷」と出てしまう）
+            if (_stage != LiveStage.Pitch && _stage != LiveStage.Play) DrainAilmentEvents();
             DrainTimeoutEvents();   // 采配AIの伝令も同じ「直前の進行で増えた分」の取り込み（issue #1739）
             var log = _prog?.Substitutions;
             if (log == null) return;
@@ -2518,6 +2537,39 @@ namespace KokoSim.Unity.Match
             _subLogCount = log.Count;
             if (_fastMode || _gameOver || CaptureMode || _subTelop == null) return;
             foreach (var card in KokoSim.Engine.Match.Broadcast.SubstitutionTelop.Build(fresh)) _subTelopQueue.Enqueue(card);
+            TryBeginSubTelop();
+        }
+
+        /// <summary>いま描く死球で打者がした怪我（していなければ null）。まだ知らせていない記録から、打席に立っている打者のものを探す。</summary>
+        private KokoSim.Engine.Match.Game.MatchAilmentEvent HitByPitchInjury()
+        {
+            var log = _prog?.Ailments;
+            if (log == null || !_paConfirmed || _atBat == null) return null;
+            for (var i = _ailmentCount; i < log.Count; i++)
+                if (log[i].Kind == KokoSim.Engine.Match.Game.MatchAilmentKind.Injury && log[i].IsAway == _atBat.IsTop
+                    && log[i].Player.Name == _atBat.BatterName && log[i].Player.Number == _atBat.BatterNumber) return log[i];
+            return null;
+        }
+
+        /// <summary>どちらかの強制交代（球数制限／怪我・足つり）で、プレイヤーの人選を待っているか。</summary>
+        private bool AwaitingForcedChange => _prog.PendingForcedPitcherChange || _prog.PendingForcedSub != null;
+
+        /// <summary>
+        /// まだ知らせていない怪我・足つり（両校）を、実況履歴の1行と、交代テロップと同じ帯で知らせる（issue #3305・
+        /// オーナー決定 2026-12-28）。高速試合モード中は履歴だけ。観測データの表示のみ＝試合結果に影響しない。
+        /// </summary>
+        private void DrainAilmentEvents()
+        {
+            var log = _prog?.Ailments;
+            if (log == null) return;
+            if (_ailmentCount > log.Count) _ailmentCount = log.Count;   // 交代の下書きの取り消しで短くなることがある
+            if (_ailmentCount == log.Count) return;
+            for (; _ailmentCount < log.Count; _ailmentCount++)
+            {
+                var e = log[_ailmentCount];
+                PushFeedNote(MatchAilmentDisplay.HistoryLine(e), e.PlateAppearance);
+                if (!_fastMode && !_gameOver && !CaptureMode && _subTelop != null) _subTelopQueue.Enqueue(MatchAilmentDisplay.Card(e));
+            }
             TryBeginSubTelop();
         }
 
@@ -2996,6 +3048,8 @@ namespace KokoSim.Unity.Match
                 // 振り逃げ（＝ほぼ空振り三振）のスイングが消えないよう別に渡す
                 bool batterSwung = pt.Kind == KokoSim.Engine.Match.AtBat.PitchKind.SwingingStrike;
                 _duelRig.TimingPitcherKey = DuelTimingPitcherKey();   // 次球の足上げの見込みを投手ごとに（issue #2246）
+                if (outcome == DuelPitchOutcome.HitByPitch && HitByPitchInjury() is { Injury: { } hurt })
+                    _duelRig.SetHitByPitchInjury(hurt.Site);
                 _duelRig.OnPitchReleased(isLast ? -1f : duelPitchIntervalSeconds, outcome,
                     FlightOf(pt), BattedOf(pt, isLast), isBuntAttempt, isCalledStrikeout, batterSwung);
             }
@@ -3553,13 +3607,13 @@ namespace KokoSim.Unity.Match
             RefreshHudVisibility();     // 打球プレー中はマッチアップHUDを引っ込める（下の説明を参照）
             UpdateTacticsAcceptance();  // 采配カードの受付ゲート（issue #493）。投手が次球の振りかぶりへ入ったら締め切る
 
-            // 強制交代パネル（球数制限）が閉じた＝継投が確定した。中断メニューを経由していないので
+            // 強制交代パネル（球数制限・怪我）が閉じた＝交代が確定した。中断メニューを経由していないので
             // 「再開」ボタンを押しようがない＝ここで自分から中断を解いて自動進行へ戻す。
             if (_forcedSubPause && (_subPanel == null || !_subPanel.IsOpen))
             {
                 _forcedSubPause = false;
                 _paused = false;
-                DrainSubstitutionEvents();   // 継投の交代テロップ（issue #920）。出したら明けてから進む
+                DrainSubstitutionEvents();   // 交代テロップ（issue #920）。出したら明けてから進む
                 if (_subTelopOn) _subTelopPumpAfter = true;
                 else AdvanceToNextWindow();
                 return;
@@ -3597,6 +3651,22 @@ namespace KokoSim.Unity.Match
                     : _timeoutSceneClock >= subTelopHoldSeconds;
                 if (done) EndTimeoutScene();
                 return;
+            }
+
+            // 怪我をした打者が画面から出るのを待つ（issue #3305）。高速試合モードへ入ったら待たない。俯瞰に切り替えた等で
+            // リグの時計が進まないときのために、こちらの時計でも上限を置く（無いと自動進行が止まる）
+            if (_waitBatterLeaves)
+            {
+                _waitBatterClock += Time.deltaTime * _speed;
+                if (_fastMode) _waitBatterLeaves = false;
+                else
+                {
+                    if (_waitBatterClock < WaitBatterSafetyCapSeconds && _duelRig is { InjuredBatterLeaving: true }) return;
+                    _duelRig?.StopWaitingForInjuredBatter();
+                    _waitBatterLeaves = false;
+                    AdvanceToNextWindow();
+                    return;
+                }
             }
 
             // 交代テロップ（issue #920）。イニング間画面と同じく進行を止めて待つ。溜まっていれば次の1枚を出す。
@@ -4650,10 +4720,10 @@ namespace KokoSim.Unity.Match
             DrainSubstitutionEvents();   // 高速中の交代は速報の1行だけ（止めない。issue #920）
             if (_prog.IsFinished) { EndGame(_prog.BuildResult()); return; }
             SyncShownHalfToFastMode();
-            // 球数制限で投手交代待ちになった＝早送り中でも必ず一旦止めてプレイヤーに選ばせる。
+            // 球数制限・怪我・2回目の足つりで交代待ちになった＝早送り中でも必ず一旦止めてプレイヤーに選ばせる。
             // 高速試合モードを解いて通常速度へ戻すと、直後の AdvanceToNextWindow が窓を開き直す
             // 過程で AwaitingForcedPitcherChange を検知し、交代パネルが自動的に開く。
-            if (_prog.PendingForcedPitcherChange) { SetFastMode(false); return; }
+            if (AwaitingForcedChange) { SetFastMode(false); return; }
             PostFastModeBoard();
         }
 

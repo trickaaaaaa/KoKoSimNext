@@ -138,9 +138,10 @@ public sealed class InjuryTypeAndMatchTests
     // ===== B. 試合中の発生 =====
 
     [Fact]
-    public void MatchInjury_DoesNotChangeGameResult_AnySeed_AnyCoefficients()
+    public void MatchInjury_DrawIsIsolated_ResultMovesOnlyThroughAbilityAndSubstitution()
     {
-        // Fork 隔離（不変条件#2）: 受傷係数をどれだけ振っても試合本体の乱数順・結果は不変。
+        // Fork 隔離（不変条件#2）: 能力の倍率を 1.0・控えなし（強制交代なし）にすれば、受傷係数をどれだけ振っても
+        // 試合本体の乱数順・結果は不変＝結果が動くのは能力の低下と強制交代を通してだけ（issue #3305）。
         var off = new GameContext { MatchInjury = new MatchInjuryCoefficients(), InjuryCatalog = InjuryCatalog.Empty };
         var on = new GameContext
         {
@@ -148,6 +149,7 @@ public sealed class InjuryTypeAndMatchTests
             {
                 HitByPitchProb = 1.0, HomeCollisionProb = 1.0, FenceCrashProb = 1.0,
                 FenceCrashMarginM = 40.0, SlidingProb = 1.0, OveruseProb = 1.0, OveruseOverPitches = 0.0,
+                MinorPerformanceFactor = 1.0, ModeratePerformanceFactor = 1.0, SeverePerformanceFactor = 1.0,
             },
             InjuryCatalog = InjuryCatalog.Default,
         };

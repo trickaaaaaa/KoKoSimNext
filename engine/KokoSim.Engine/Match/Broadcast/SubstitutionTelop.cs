@@ -11,7 +11,11 @@ namespace KokoSim.Engine.Match.Broadcast;
 /// <param name="Name">入る選手のフルネーム。</param>
 /// <param name="Position">いま就いた守備位置（代打・代走は守備に就いていないので空）。</param>
 /// <param name="OutName">退く選手のフルネーム（誰も退かない守備位置の変更は null）。</param>
-public sealed record TelopRow(string Kind, string Order, int Number, string Name, string Position, string? OutName);
+public sealed record TelopRow(string Kind, string Order, int Number, string Name, string Position, string? OutName)
+{
+    /// <summary>名前の下に出す2行目（怪我の帯の傷病名。空なら出さない）。</summary>
+    public string Detail { get; init; } = "";
+}
 
 /// <summary>交代テロップ1枚（1チームぶん。同じ間合いの交代はまとめて1枚）。</summary>
 public sealed record TelopCard(bool TeamIsAway, IReadOnlyList<TelopRow> Rows);

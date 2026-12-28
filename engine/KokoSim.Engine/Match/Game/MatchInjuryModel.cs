@@ -32,10 +32,18 @@ public sealed record MatchInjuryCoefficients
     /// YAML の injury.resistance_slope から InjuryCoefficients と同じ値を流し込む。
     /// </summary>
     public double ResistanceSlope { get; init; } = 0.010;
+
+    /// <summary>
+    /// 試合中に怪我をした選手の、その後の能力の倍率（issue #3305）。軽度は残れば必ず、中度・重度は出せる控えがいなくて
+    /// 残るときだけ掛かる。「怪我を押して出場」の投影と同じ値＝YAML の injury.*_performance_factor から流し込む。
+    /// </summary>
+    public double MinorPerformanceFactor { get; init; } = 0.95;
+    public double ModeratePerformanceFactor { get; init; } = 0.85;
+    public double SeverePerformanceFactor { get; init; } = 0.70;
 }
 
 /// <summary>
-/// 試合中に発生した怪我1件（観測データ。試合結果・乱数順には影響しない）。
+/// 試合中に発生した怪我1件（抽選の記録。その試合への効き方は <see cref="MatchAilmentEvent"/>）。
 /// <c>IsAway</c>＝受傷者が後攻でなく先攻（Away）側の選手か。学校名は同名校で壊れるので側で自校を判定する（issue #2914）。
 /// 全治週は Season 層（InjuryModel.ToDiagnosis）で確定するのでここには持たない。
 /// </summary>
@@ -54,6 +62,12 @@ public sealed record MatchInjuryEvent(
     public InjurySite Site => Draw.Site;
     public InjurySeverity Severity => Draw.Severity;
 
+    /// <summary>
+    /// 中度以上なのに出せる控えがいなくて、痛みを押して試合に残ったか（issue #3305）。試合後の全治が延びる
+    /// （<see cref="Season.MatchInjuryLedger"/>）。
+    /// </summary>
+    public bool PlayedThrough { get; init; }
+
     /// <summary>タイムライン／通知フィード用の短文（傷病名はカタログ由来＝data 側が単一ソース）。</summary>
     public string Caption(InjuryCatalog catalog)
     {
@@ -66,9 +80,9 @@ public sealed record MatchInjuryEvent(
 /// 試合中の受傷判定（設計書03 §3.5・issue #29 B）。
 /// <para>
 /// 決定論（不変条件#2）: 判定はすべて <see cref="IRandomSource.Fork"/> した専用ストリームで引く。
-/// Fork は親ストリームの状態を進めないため、試合本体の乱数消費順・GameResult は完全に不変
-/// （＝決定論ベースライン・統計帯は動かない）。受傷は当該試合の進行にも影響させず、
-/// 記録だけを残して試合後に Season 層が選手状態へ反映する。
+/// Fork は親ストリームの状態を進めないため、怪我が起きない試合の乱数消費順・GameResult は完全に不変。
+/// 怪我が起きた試合では、打席が確定した所で能力の低下と強制交代へつなぐ（issue #3305・<c>GameEngine.SettleAilments</c>）。
+/// 選手の状態（全治）への反映は、試合後に Season 層が行う。
 /// </para>
 /// </summary>
 public static class MatchInjuryModel
