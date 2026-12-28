@@ -55,29 +55,47 @@ namespace KokoSim.EditorTests
         public void SleeveKeepsItsShape_WhileTheCapIsOff(bool left)
         {
             int n = 0;
-            foreach (var p in Play(Wiping(left), 2.4f))
+            foreach (var p in Play(Wiping(left), 3.5f))
             {
                 if (!p.CapHeld) continue;
                 n++;
-                Assert.That(p.ArmTwistDeg, Is.LessThanOrEqualTo(25f), $"二の腕のねじれ t={p.Time:F2}");
-                Assert.That(p.SleeveGirth, Is.GreaterThanOrEqualTo(0.85f), $"袖の付け根の太さ t={p.Time:F2}");
-                Assert.That(p.CuffTwistDeg, Is.LessThan(90f), $"袖口がつぶれて手首の肌が突き出る t={p.Time:F2}");
+                foreach (var (name, arm) in new[] { ("投げる腕", p.Throwing), ("グラブの腕", p.Glove) })
+                {
+                    Assert.That(arm.TwistDeg, Is.LessThanOrEqualTo(25f), $"{name}: 二の腕のねじれ t={p.Time:F2}");
+                    Assert.That(arm.SleeveGirth, Is.GreaterThanOrEqualTo(0.85f), $"{name}: 袖の付け根の太さ t={p.Time:F2}");
+                    Assert.That(arm.CuffTwistDeg, Is.LessThan(90f), $"{name}: 袖口がつぶれて手首の肌が突き出る t={p.Time:F2}");
+                }
             }
-            Assert.That(n, Is.GreaterThan(12), "前提: 帽子を脱いでいる間を測っている");
+            Assert.That(n, Is.GreaterThan(24), "前提: 帽子を脱いでいる間を測っている");
         }
 
+        /// <summary>帽子を脱いだまま、投げる腕の袖 → グラブの腕の袖の順にぬぐう（オーナー指示 2026-12-29）。</summary>
         [TestCase(false)]
         [TestCase(true)]
-        public void ForearmWipesTheForehead(bool left)
+        public void BothSleevesWipeTheForehead_InOrder(bool left)
         {
-            int n = 0;
-            foreach (var p in Play(Wiping(left), 1.4f))
+            int first = 0, second = 0;
+            foreach (var p in Play(Wiping(left), 2.6f))
             {
-                if (p.Time < 0.76f || p.Time > 1.27f) continue;
-                n++;
-                Assert.That(p.ForearmToForeheadM, Is.InRange(0.02f, 0.06f), $"前腕の芯と額の距離 t={p.Time:F2}");
+                bool a = p.Time >= 0.76f && p.Time <= 1.27f, b = p.Time >= 1.76f && p.Time <= 2.27f;
+                if (!a && !b) continue;
+                if (a) first++; else second++;
+                Assert.That(p.CapHeld, Is.True, $"帽子は脱いだまま t={p.Time:F2}");
+                var (arm, other) = a ? (p.Throwing, p.Glove) : (p.Glove, p.Throwing);
+                Assert.That(arm.ToForeheadM, Is.InRange(0.02f, 0.06f), $"ぬぐう前腕の芯と額の距離 t={p.Time:F2}");
+                Assert.That(other.ToForeheadM, Is.GreaterThan(0.2f), $"もう片方の腕は顔から離れている t={p.Time:F2}");
+                Assert.That(arm.ShoulderUpM - other.ShoulderUpM, Is.GreaterThan(0.02f), $"腕を上げるぶん肩も上がる t={p.Time:F2}");
             }
-            Assert.That(n, Is.GreaterThanOrEqualTo(5));
+            Assert.That(first, Is.GreaterThanOrEqualTo(5)); Assert.That(second, Is.GreaterThanOrEqualTo(5));
+        }
+
+        /// <summary>帽子を持ち替えずに横へ下ろすので、上がってくるグラブとぶつからない。</summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GloveDoesNotHitTheCap(bool left)
+        {
+            foreach (var p in Play(Wiping(left), 2.9f))
+                if (p.CapHeld) Assert.That(p.GloveToCapM, Is.GreaterThan(0.25f), $"グラブの手と帽子の中心の距離 t={p.Time:F2}");
         }
 
         /// <summary>帽子は手から離れて見えず、かぶり直したら元の場所に戻る。脱いでいる間は頭上の渦巻きを消す。</summary>
@@ -86,7 +104,7 @@ namespace KokoSim.EditorTests
         public void CapStaysInTheHand_AndReturnsToTheHead(bool left)
         {
             var rig = Wiping(left); bool held = false, back = false; float far = 0f, last = 1f;
-            for (float t = 0f; t < 2.4f; t += Pose)
+            for (float t = 0f; t < 3.5f; t += Pose)
             {
                 rig.Tick(Pose); var p = rig.MeasureWipe();
                 if (p.CapHeld)
@@ -110,16 +128,16 @@ namespace KokoSim.EditorTests
         [TestCase(true)]
         public void HandStaysBesideTheFace_WhenTakingTheCap(bool left)
         {
-            foreach (var p in Play(Wiping(left), 2.1f))
-                if (p.Time >= 0.33f && p.Time <= 1.95f)
+            foreach (var p in Play(Wiping(left), 3.2f))
+                if (p.Time >= 0.33f && p.Time <= 3.07f)
                     Assert.That(p.HandFromFaceM, Is.GreaterThan(0.08f), $"手が顔に重なる t={p.Time:F2}");
         }
 
         // ---- 長さ ----
 
         /// <summary>1球目までの間は、ぬぐう打席だけ延びる（いつもは1.8秒）。2倍速では半分になる。</summary>
-        [TestCase(1f, true, 3.55f)]
-        [TestCase(2f, true, 1.775f)]
+        [TestCase(1f, true, 4.65f)]
+        [TestCase(2f, true, 2.325f)]
         [TestCase(1f, false, 1.8f)]
         [TestCase(2f, false, 0.9f)]
         public void FirstPitchWaitsOnlyWhileWiping(float speed, bool rattled, float expected)
@@ -171,7 +189,7 @@ namespace KokoSim.EditorTests
         [Test]
         public void CutInTheMiddle_PutsTheCapAndThePitcherBack(
             [Values("動揺が解けた（伝令・継投・高速試合モード）", "左右の入れ替え", "打席の仕切り直し", "振りかぶり")] string cut,
-            [Values(0.2f, 1.0f, 1.6f, 2.8f)] float at)
+            [Values(0.2f, 1.0f, 2.0f, 2.6f, 3.9f)] float at)
         {
             var rig = Wiping(false); Play(rig, at);
             Assert.That(rig.PitcherWiping, Is.True, "前提: ぬぐう途中");
@@ -190,7 +208,7 @@ namespace KokoSim.EditorTests
             // リグは同時に1つしか作れない（新しいほうが前の舞台を片付ける）ので、順に録って比べる
             List<(float ClipTime, Vector3 Hips, Quaternion[] Bones)> Delivery(DuelStageRig rig)
             {
-                for (int i = 0; i < 60; i++) rig.Tick(Pose);
+                for (int i = 0; i < 72; i++) rig.Tick(Pose);
                 Assert.That(rig.PitcherWiping, Is.False, "前提: ぬぐい終わった");
                 rig.OnPitchWindup(0.45f); var l = new List<(float, Vector3, Quaternion[])>();
                 for (float t = 0f; t < DuelStageRig.WindupSeconds; t += Pose) { rig.Tick(Pose); l.Add(rig.PitcherPoseForTest()); }

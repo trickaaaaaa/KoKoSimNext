@@ -560,7 +560,7 @@ captures:
     game_scale: true
     overrides: {MatchLiveController.PitcherLeftForceForCapture: true}
     duel_from: launch
-    duel_seconds: 4.0
+    duel_seconds: 5.0
     video: {from: start, to: end, fps: 48}
 
   - id: rattled-wipe-2x-3312
