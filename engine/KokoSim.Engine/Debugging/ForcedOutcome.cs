@@ -189,6 +189,13 @@ public enum ForcedOutcome
     /// 走者が盗塁した球が暴投になる（issue #2421 の撮影用）。盗塁の企図と <see cref="WildPitch"/> を同じ球に重ねる。
     /// </summary>
     StealWildPitch,
+    /// <summary>
+    /// 打席の初球を「三塁手がボテボテのゴロへ突っ込んで捕り、走りながら一塁へ投げてアウト」にする（issue #3288 の撮影用）。
+    /// 打球は決まった順で探す（乱数を引かない）。印 <c>FieldingPlay.RunningThrow</c> が付かなかった打席は撮り直す。
+    /// </summary>
+    RunningThrowThird,
+    /// <summary><see cref="RunningThrowThird"/> の遊撃手版（issue #3288）。</summary>
+    RunningThrowShort,
 }
 
 /// <summary>強制発動の分類と、打席結果への写像。</summary>

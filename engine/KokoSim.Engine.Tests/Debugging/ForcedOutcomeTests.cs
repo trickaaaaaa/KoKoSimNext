@@ -89,6 +89,8 @@ public sealed class ForcedOutcomeTests
         [ForcedOutcome.LongOutfieldFumble] = "ForcedFieldingErrorTests",
         [ForcedOutcome.LateRelayToFirst] = "LateRelayScenarioTests",
         [ForcedOutcome.StealWildPitch] = "ForcedOutcomeTests.StealWildPitch_IsAWildPitchOnTheStealingPitch",
+        [ForcedOutcome.RunningThrowThird] = "ForcedRunningThrowTests",
+        [ForcedOutcome.RunningThrowShort] = "ForcedRunningThrowTests",
     };
 
     /// <summary>全種別が、打席結果を固定する種別（このテストが見る）か、個別テストの表に載っているか。</summary>

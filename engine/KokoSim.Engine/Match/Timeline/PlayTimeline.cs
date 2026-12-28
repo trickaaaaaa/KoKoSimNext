@@ -147,6 +147,9 @@ public enum MoveProfile
     /// <summary>加速→等速→長めの減速で終点（フェンス際）に止まる（issue #1084: フェンス際で届かない処理野手が
     /// 壁を探して減速する。台形より減速の肩が長い）。</summary>
     WallSeek,
+    /// <summary>等速（区間の中で速さを変えない）。守備ビューが細かく刻んだ通り道（走りながら投げる・issue #3288）を
+    /// 区間ごとの加減速なしでつなぐ。engine の判定は使わない＝表示専用。</summary>
+    Linear,
 }
 
 /// <summary>守備陣形ルール表の役割（設計書01 §2⑥）。</summary>
@@ -333,6 +336,13 @@ public sealed record PlayTimeline
     /// 捕ってから握り損ね、拾い直して投げたが一塁に間に合わなかった失策。3Dはこのときだけお手玉の芝居を出す。
     /// </summary>
     public bool BobbleError { get; init; }
+
+    /// <summary>
+    /// 走りながら一塁へ投げる野手（<c>FieldingPlay.RunningThrow</c> の写し・表示専用・issue #3288）。三塁手・遊撃手が
+    /// ボテボテのゴロへ突っ込んで捕り、その野手から一塁への送球を積んだときだけ非null。3D の守備ビューはこの野手だけ、
+    /// 走る勢いのまま捕って走りながら投げる絵にする（捕る・投げる・着く時刻は変えない）。
+    /// </summary>
+    public FieldPosition? RunningThrowBy { get; init; }
 
     /// <summary>
     /// 打球がフェンスに当たった時刻と点（<c>FieldingPlay.Carom</c> の写し・表示専用・issue #2395）。当たっていなければ null。

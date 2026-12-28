@@ -18,6 +18,21 @@ namespace KokoSim.Engine.Match.Timeline.Playback;
 /// </summary>
 public static class PlayTimelineAdapter
 {
+    /// <summary>
+    /// 走りながら投げる野手（issue #3288）。判定の印（<see cref="PlayTimeline.RunningThrowBy"/>）を、最初の送球がその野手から
+    /// 一塁への送球として残っているときだけ写す（後段で送球が二塁・本塁へ置き換わったプレーに絵を当てない）。
+    /// </summary>
+    private static FieldPosition? RunningThrowOf(PlayTimeline t)
+    {
+        if (t.RunningThrowBy is not { } who) return null;
+        foreach (var b in t.Ball)
+        {
+            if (b.Kind != BallSegmentKind.Throw) continue;
+            return b.FromRole == who && b.ToBase == "first" ? who : null;
+        }
+        return null;
+    }
+
     public static PlaybackPlay ToPlaybackPlay(PlayTimeline t)
     {
         if (t is null) throw new ArgumentNullException(nameof(t));
@@ -77,6 +92,7 @@ public static class PlayTimelineAdapter
             OutfieldFumbleAt = t.OutfieldFumbleAt,
             InfieldFumbleAt = t.InfieldFumbleAt,
             BobbleError = t.BobbleError,
+            RunningThrowBy = RunningThrowOf(t),
             FenceHitAt = t.FenceHitAt,
             FenceHitPoint = t.FenceHitPoint is { } fenceHit ? new PlaybackVec(fenceHit.X, fenceHit.Z) : null,
             HomeRun = t.HomeRunStyle,

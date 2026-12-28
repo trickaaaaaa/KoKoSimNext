@@ -1172,6 +1172,7 @@ public static class GameEngine
                                or Debugging.ForcedOutcome.WildThrowHome or Debugging.ForcedOutcome.WildThrowThird
                                or Debugging.ForcedOutcome.WildPivotDoublePlay or Debugging.ForcedOutcome.WildReturnThrow
                                or Debugging.ForcedOutcome.LateRelayToFirst
+                               or Debugging.ForcedOutcome.RunningThrowThird or Debugging.ForcedOutcome.RunningThrowShort
                                or Debugging.ForcedOutcome.OutfieldFumble or Debugging.ForcedOutcome.LongOutfieldFumble
                     ? built with { ForcedFirstPitch = force }
                     : built;
