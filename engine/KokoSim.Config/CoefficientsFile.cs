@@ -3573,6 +3573,7 @@ public static class CoefficientsLoader
         public double TalentMax { get; set; } = D.TalentMax;
         // 名声→talentCenterフィードバック（Issue #127・#1031で写像を再校正）
         public double FameTalentCenterKnee { get; set; } = D.FameTalentCenterKnee;
+        public double FameTalentCenterRampEnd { get; set; } = D.FameTalentCenterRampEnd;
         public double FameTalentCenterSpan { get; set; } = D.FameTalentCenterSpan;
         public double FameTalentCenterTau { get; set; } = D.FameTalentCenterTau;
         // ティア→能力の圧縮（issue #578・Q24 確定2）
@@ -4081,6 +4082,7 @@ public static class CoefficientsLoader
             TalentMin = TalentMin,
             TalentMax = TalentMax,
             FameTalentCenterKnee = FameTalentCenterKnee,
+            FameTalentCenterRampEnd = FameTalentCenterRampEnd,
             FameTalentCenterSpan = FameTalentCenterSpan,
             FameTalentCenterTau = FameTalentCenterTau,
             TierCompressionPivot = TierCompressionPivot,

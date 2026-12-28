@@ -45,6 +45,7 @@ namespace KokoSim.EditorTests
         }
 
         [TestCase(0.0)]
+        [TestCase(20.0)]
         [TestCase(50.0)]
         public void Level3Contract_AddsTheQualityBonusOnce(double fame)
         {

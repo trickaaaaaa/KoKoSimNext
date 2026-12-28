@@ -1,3 +1,4 @@
+using System;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Season;
 using Xunit;
@@ -13,34 +14,52 @@ public sealed class FameTalentCenterTests
     private static readonly RosterCoefficients C = new();
 
     [Fact]
-    public void TalentCenter_IsIdentity_BelowKnee()
+    public void TalentCenter_IsIdentity_BetweenRampEndAndKnee()
     {
-        // issue #1031: knee以下は恒等（center=fame）＝名声のランクと中心値のランクが厳密に一致する。
-        // Fame=0（または未注入）が TalentCenterDefault と一致するという旧要件は、実際には名声未注入(null)の
-        // 別経路でしか使われない一致だったので撤回した（SeasonEngine は Fame=null のときこの関数を呼ばない）。
-        foreach (var fame in new double[] { C.TalentCenterDefault, 40, 50, 55, 60, C.FameTalentCenterKnee })
+        // 名声60〜knee(65)は恒等（center=fame）。60未満は直線（issue #3185）。
+        foreach (var fame in new double[] { 60, 62, C.FameTalentCenterKnee })
             Assert.Equal(fame, C.TalentCenterFromFame(fame), 9);
     }
 
-    [Fact]
-    public void TalentCenter_HasFloorAtDefault_ForLowFame()
+    [Theory]
+    [InlineData(0, 32.0)]
+    [InlineData(10, 36.6666667)]
+    [InlineData(20, 41.3333333)]
+    [InlineData(30, 46.0)]
+    [InlineData(40, 50.6666667)]
+    [InlineData(50, 55.3333333)]
+    [InlineData(60, 60.0)]
+    public void TalentCenter_IsLinearBelowRampEnd(double fame, double expected)
     {
-        // issue #1043: 名声0〜Default は中心 Default(32)＝F相当。新規ゲームの初期名声10でも中心10にならない。
-        foreach (var fame in new double[] { 0, 10, 20, 31.9, -5 })
-            Assert.Equal(C.TalentCenterDefault, C.TalentCenterFromFame(fame), 9);
-        Assert.Equal(Tier.F, Tiers.FromStrength(C.TalentCenterFromFame(10)));
-        Assert.InRange(C.TalentCenterFromFame(55), 50.0, 59.999);
+        // issue #3185 の表。名声0〜60で 32→60 へまっすぐ上がる。
+        Assert.Equal(expected, C.TalentCenterFromFame(fame), 6);
     }
 
     [Fact]
-    public void TalentCenter_IncreasesMonotonically_WithFame()
+    public void TalentCenter_FloorAtDefault_ForZeroOrNegativeFame()
     {
+        // issue #1043: 名声0（や負）は中心 Default(32)＝F相当。
+        foreach (var fame in new double[] { 0, -5 })
+            Assert.Equal(C.TalentCenterDefault, C.TalentCenterFromFame(fame), 9);
+        Assert.Equal(Tier.F, Tiers.FromStrength(C.TalentCenterFromFame(10)));
+    }
+
+    [Fact]
+    public void TalentCenter_IsContinuousAtRampEnd()
+    {
+        var below = C.TalentCenterFromFame(C.FameTalentCenterRampEnd - 1e-9);
+        var at = C.TalentCenterFromFame(C.FameTalentCenterRampEnd);
+        Assert.InRange(Math.Abs(at - below), 0.0, 1e-6);
+    }
+
+    [Fact]
+    public void TalentCenter_IncreasesStrictly_WithFame_FromZero()
+    {
+        // issue #3185: 名声0から平らな区間が無い＝名声が上がると質は必ず上がる。
         var prev = C.TalentCenterFromFame(0);
-        foreach (var fame in new double[] { 10, 25, 50, 75, 100 })
+        for (var fame = 0.5; fame <= 100; fame += 0.5)
         {
             var cur = C.TalentCenterFromFame(fame);
-            // 下限(Default)の区間は平らなので、下限を超えた名声から狭義に増えることを見る
-            if (fame <= C.TalentCenterDefault) { Assert.True(cur >= prev); prev = cur; continue; }
             Assert.True(cur > prev, $"Fame={fame} でtalentCenterが増えていない（{prev}→{cur}）");
             prev = cur;
         }
@@ -63,10 +82,12 @@ public sealed class FameTalentCenterTests
     {
         // issue #1031 の完了条件: 名声の各ランクの中央の値の中心値が、同じランクの範囲に入る。
         // knee(65)以下は恒等なので自明に一致するが、ランク境界をまたぐ値でも明示的に固定する。
-        Assert.Equal(Tier.F, Tiers.FromStrength(C.TalentCenterFromFame(20)));   // 下限(32)でF（issue #1043。素のままならG）
-        Assert.Equal(Tier.F, Tiers.FromStrength(C.TalentCenterFromFame(35)));   // F: 30-39
-        Assert.Equal(Tier.E, Tiers.FromStrength(C.TalentCenterFromFame(45)));   // E: 40-49
-        Assert.Equal(Tier.D, Tiers.FromStrength(C.TalentCenterFromFame(55)));   // D: 50-59（issue本文の例示）
+        // issue #3185: 名声60未満は 32+名声×28/60 の直線＝名声20で41.3(E)・35で48.3(E)・45で53(D)
+        Assert.Equal(Tier.F, Tiers.FromStrength(C.TalentCenterFromFame(0)));    // 下限(32)でF（issue #1043）
+        Assert.Equal(Tier.E, Tiers.FromStrength(C.TalentCenterFromFame(20)));
+        Assert.Equal(Tier.E, Tiers.FromStrength(C.TalentCenterFromFame(35)));
+        Assert.Equal(Tier.D, Tiers.FromStrength(C.TalentCenterFromFame(45)));
+        Assert.Equal(Tier.D, Tiers.FromStrength(C.TalentCenterFromFame(55)));   // D: 50-59（質は57.7でD）
         Assert.Equal(Tier.C, Tiers.FromStrength(C.TalentCenterFromFame(60)));   // C: 60-69
     }
 
