@@ -141,7 +141,7 @@
                             </ui:VisualElement>
                             <ui:VisualElement class="ss-cr">
                                 <ui:Label class="ss-cr__k" text="手の形" />
-                                <ui:Label class="ss-cr__v" text="Handcraft（MIT・© 2026 Kevin Ngo）" />
+                                <ui:Label class="ss-cr__v" text="Handcraft（MIT・(c) 2026 Kevin Ngo）" />
                             </ui:VisualElement>
                             <ui:VisualElement class="ss-cr">
                                 <ui:Label class="ss-cr__k" text="フォント" />

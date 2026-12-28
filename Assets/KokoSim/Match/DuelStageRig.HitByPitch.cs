@@ -599,6 +599,17 @@ namespace KokoSim.Unity.Match
             return Vector3.Distance(fist, a + ab * t);
         }
 
+        /// <summary>打者の主な骨の位置（ステージローカル）。次の打者の最初の1コマが、ふだんの構えと同じかを比べる。</summary>
+        internal Vector3[] HbBatterPoseForTest()
+        {
+            var bones = new[] { HumanBodyBones.Hips, HumanBodyBones.Chest, HumanBodyBones.Head, HumanBodyBones.LeftHand, HumanBodyBones.RightHand,
+                HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot };
+            var r = new Vector3[bones.Length + 1];
+            for (int i = 0; i < bones.Length; i++) r[i] = _root.transform.InverseTransformPoint(_batter.Animator.GetBoneTransform(bones[i]).position);
+            r[bones.Length] = _root.transform.InverseTransformPoint(_bat.transform.position);
+            return r;
+        }
+
         internal bool HbBallHeldForTest => _ballHeld;
         internal float PitcherTimeForTest => _pitcher != null ? _pitcher.Time : -1f;
         internal float PitcherSpeedForTest => _pitcher != null ? _pitcher.Speed : -1f;

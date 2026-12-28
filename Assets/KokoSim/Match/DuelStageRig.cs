@@ -2455,6 +2455,9 @@ namespace KokoSim.Unity.Match
         public void ResetForNewPlateAppearance()
         {
             if (!Available) return;
+            // 死球の場面の後始末は**打者を構えへ戻す前**（issue #3306）。場面が残ったままだと FixBatterPose が補正を飛ばし、
+            // 同じ打席に続けて入る次の打者が、最初の1コマだけ体がねじれて足の交差した姿勢で映った
+            HbStop();
             ResetBatterToStance();
             // 前の打席最後の投球の狙い寄り・残差の体寄せ（issue #396 ①②）を引きずらない＝
             // 較正の固定位置へ戻してから待機クリップへ（順序が逆だと RewindActor が古い BasePos へ戻す）
@@ -2464,7 +2467,6 @@ namespace KokoSim.Unity.Match
             if (_catcher != null && _catcher.IdleClip != null) SetActorClip(_catcher, _catcher.IdleClip, 0f, _catcher.IdleEndAt);
             _umpireCallCountdown = -1f;
             ResetPitcherSweat();   // 前の球の汗を持ち越さない（issue #1178）
-            HbStop();   // 死球の場面の後始末（球・バット・投手の打ち切り。issue #3306）
             PendingResultHoldSeconds = 0f;   // 打席をまたいで前の球の据え置き延長を引き継がない（issue #533）
             _catchCountdown = -1f;
             _catchIndex = -1;
@@ -7281,10 +7283,6 @@ namespace KokoSim.Unity.Match
                 // 打者が入れ替わった（代打）＝前の打者の姿勢とバットの向きを持ち越さず構えから（issue #802）。
                 // 打席の頭では直前の ResetForNewPlateAppearance と同じことをもう一度するだけ。
                 ResetBatterToStance();
-                // 左右が替わると骨のワールド位置だけが鏡映で入れ替わる。ResetBatterToStance は待機クリップが無いとき・
-                // バント構えへの移行を残すときに AlignBat を呼ばないので、バットが替わる前の場所に1コマ浮いて残った（issue #3306）。
-                // 骨から毎コマ組み直す純関数なので、いつ呼んでも二度当てにならない
-                if (_batter != null && !_standingPreview) AlignBat();
             }
             if (_pitcherMirror != null && _pitcherLeft != pitcherLeft)
             {

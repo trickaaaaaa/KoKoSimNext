@@ -44,10 +44,11 @@ namespace KokoSim.EditorTests
             new object[] { 0.30f, false }, new object[] { 0.30f, true },
         };
 
-        private DuelStageRig Pitch(bool batterLeft, float plateY, bool record)
+        private DuelStageRig Pitch(bool batterLeft, float plateY, bool record, bool pitcherLeft = false, bool bunting = false)
         {
             var rig = Rig;
-            rig.SetHandedness(batterLeft, false);
+            rig.SetHandedness(batterLeft, pitcherLeft);
+            if (bunting) rig.PrepareBatterBunt(true);
             for (int i = 0; i < 12; i++) rig.Tick(1f / DuelStageRig.PoseFps);
             if (!rig.HbAssetsAvailableForTest) Assert.Ignore("死球の収録（Type03/04・球審のタイム）が無い端末");
             rig.OnPitchWindup(0.45f);
@@ -189,6 +190,77 @@ namespace KokoSim.EditorTests
             Assert.That(rig.PitcherTimeForTest, Is.LessThan(0.2f), "投手がセットに戻っていない");
             Assert.That(rig.HbBallHeldForTest, Is.True, "球が投手の手に無い");
             Assert.That(rig.PendingResultHoldSeconds, Is.EqualTo(0f), "据え置きが次の打席へ残った");
+        }
+
+        /// <summary>
+        /// 仕切り直した**その瞬間**（Tick の前＝実際に映る最初の1コマ）から、ふだんの構えと同じ姿勢。前の打者と同じ打席に入るときは
+        /// 左右の切り替えで構えを組み直さないので、死球の場面を畳む順番を間違えると、体がねじれて足の交差した1コマが映る（issue #3306）。
+        /// </summary>
+        [TestCaseSource(nameof(Cases))]
+        public void NextBatter_OnTheSameSide_StandsNormally_FromTheVeryFirstFrame(float plateY, bool left)
+        {
+            var rig = Rig;
+            rig.SetHandedness(left, false);
+            for (int i = 0; i < 12; i++) rig.Tick(1f / DuelStageRig.PoseFps);
+            rig.ResetForNewPlateAppearance();
+            var normal = rig.HbBatterPoseForTest();
+            Pitch(left, plateY, false);
+            RunToEnd(rig);
+            rig.ResetForNewPlateAppearance();
+            rig.SetHandedness(left, false);
+            var first = rig.HbBatterPoseForTest();
+            for (int i = 0; i < normal.Length; i++)
+                Assert.That(Vector3.Distance(first[i], normal[i]), Is.LessThan(0.01f),
+                    $"次の打者の最初の1コマで、{i} 番目の骨がふだんの構えから {Vector3.Distance(first[i], normal[i]) * 100f:F0}cm ずれている");
+        }
+
+        /// <summary>左投げの投手・バントの構えで当たったときも、球が体に届き、場面が終わって次の打者へきれいに移る。</summary>
+        [TestCase(0.85f, false, true, false)] [TestCase(0.85f, true, true, false)] [TestCase(0.30f, true, true, false)]
+        [TestCase(1.25f, false, false, true)] [TestCase(0.85f, true, false, true)] [TestCase(0.30f, false, false, true)]
+        public void LeftPitcher_AndBuntStance_PlayTheWholeScene(float plateY, bool left, bool pitcherLeft, bool bunting)
+        {
+            var rig = Pitch(left, plateY, true, pitcherLeft, bunting);
+            float atHit = float.NaN; int prev = -1;
+            RunToEnd(rig, r =>
+            {
+                if (prev == 1 && r.HbStageForTest == 2) atHit = r.HbBallToBodySurfaceForTest();
+                prev = r.HbStageForTest;
+            });
+            Assert.That(atHit, Is.Not.NaN, "当たらない");
+            Assert.That(Mathf.Abs(atHit), Is.LessThan(0.08f), $"当たる瞬間の球と体の表面の距離が {atHit * 100f:F1}cm");
+            var s = rig.HbSamplesForTest;
+            Assert.That(s.Count, Is.GreaterThan(20));
+            var last = s[s.Count - 1];
+            int k = s.Count - 1;
+            while (k > 0 && s[k].Since > last.Since - 0.4f) k--;
+            float deg = DuelStageRig.HbAngleToFirstForTest(last.Hips - s[k].Hips, last.Hips);
+            Assert.That(deg, Is.LessThanOrEqualTo(20f), $"歩き出す向きが一塁から {deg:F0} 度ずれている");
+            rig.ResetBatterBuntForPlateAppearanceHead();
+            rig.ResetForNewPlateAppearance();
+            Assert.That(rig.HbBatToHandForTest(), Is.LessThan(0.06f), "次の打者の最初の1コマでバットが手に無い");
+            Assert.That(rig.HbBallHeldForTest, Is.True, "球が投手の手に無い");
+        }
+
+        /// <summary>場面の途中・終わりからサヨナラの場面や守備のタイムへ移っても、死球の場面が残らず、戻った後の打席が普通に始まる。</summary>
+        [TestCase(0.3f, 0)] [TestCase(1.0f, 0)] [TestCase(3.0f, 0)] [TestCase(4.5f, 0)]
+        [TestCase(1.0f, 1)] [TestCase(4.5f, 1)] [TestCase(1.0f, 2)] [TestCase(4.5f, 2)]
+        public void SwitchingToAnotherScene_LeavesNothingBehind(float after, int scene)
+        {
+            var rig = Pitch(false, 0.85f, false);
+            for (float t = 0f; t < after; t += Dt) rig.Tick(Dt);
+            bool began = scene == 0 ? rig.BeginWalkoffWithoutPlay(6, new[] { true, true, true }, true)
+                : scene == 1 ? rig.BeginTimeoutScene(true) : rig.BeginOffenseTimeoutScene();
+            if (!began) Assert.Ignore("この場面が組めない（収録未導入の端末）");
+            Assert.That(rig.HbActiveForTest, Is.False, "死球の場面が残っている");
+            for (int i = 0; i < 120; i++) rig.Tick(Dt);
+            if (scene == 0) rig.EndWalkoffScene(); else rig.EndTimeoutScene();
+            rig.ResetForNewPlateAppearance();
+            rig.SetHandedness(true, false);
+            rig.SetHandedness(false, false);
+            Assert.That(rig.BatActiveForTest, Is.True, "バットが見えない");
+            Assert.That(rig.HbBatToHandForTest(), Is.LessThan(0.06f), "バットが手に無い");
+            Assert.That(rig.HbBallHeldForTest, Is.True, "球が投手の手に無い");
+            Assert.That(rig.PitcherTimeForTest, Is.LessThan(0.2f), "投手がセットに戻っていない");
         }
 
         [Test]
