@@ -262,8 +262,9 @@ public sealed record FieldingCoefficients
     /// 素手でつかむ球の速さの上限[m/s]（issue #3291）。走りながら投げる場面（<see cref="RunningThrowMinAdvanceM"/>）のうち、
     /// 捕る瞬間の球の水平の速さがこれ<b>未満</b>のときだけ、グラブを使わず投げる手で直接つかんで一塁へ投げる
     /// （オーナー承認 2026-12-26）。0以下＝無効。data/coefficients.yaml と同値。
+    /// 8m/s で約11試合に1回（実試合1000試合）。はじめの14m/sでは約3試合に1回と多すぎた（オーナー決定 2026-12-28）。
     /// </summary>
-    public double BareHandMaxBallSpeedMps { get; init; } = 14.0;
+    public double BareHandMaxBallSpeedMps { get; init; } = 8.0;
 
     /// <summary>素手でつかんだとき、捕ってから投げるまでが同じ選手のグラブ版より短くなる秒（issue #3291）。
     /// グラブから投げる手へ持ち替えない分。守備力には依らない。data/coefficients.yaml と同値。</summary>

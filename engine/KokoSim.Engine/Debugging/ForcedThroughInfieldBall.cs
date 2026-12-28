@@ -153,8 +153,8 @@ public static class ForcedRunningThrowGrounder
         {
             ForcedOutcome.RunningThrowThird => (FieldPosition.ThirdBase, new[] { -36.0, -34.0, -38.0, -32.0, -40.0 }),
             ForcedOutcome.RunningThrowShort => (FieldPosition.Shortstop, new[] { -18.0, -16.0, -20.0, -14.0, -22.0 }),
-            ForcedOutcome.BareHandThird => (FieldPosition.ThirdBase, new[] { -36.0, -34.0, -38.0, -32.0, -40.0 }),
-            ForcedOutcome.BareHandShort => (FieldPosition.Shortstop, new[] { -18.0, -16.0, -20.0, -14.0, -22.0 }),
+            ForcedOutcome.BareHandThird => (FieldPosition.ThirdBase, new[] { -36.0, -34.0, -38.0, -32.0, -40.0, -30.0, -28.0 }),
+            ForcedOutcome.BareHandShort => (FieldPosition.Shortstop, new[] { -18.0, -16.0, -20.0, -14.0, -22.0, -12.0, -10.0, -24.0, -26.0 }),
             _ => (default(FieldPosition), (double[]?)null),
         };
         if (bearings is null) return null;
@@ -166,7 +166,7 @@ public static class ForcedRunningThrowGrounder
         var bestMove = -1.0;
         foreach (var bearing in bearings)
             for (var launch = -8.0; launch <= 0.0; launch += 2.0)
-                for (var exit = 10.0; exit <= 30.0; exit += 1.0)
+                for (var exit = bareHand ? 5.0 : 10.0; exit <= 30.0; exit += bareHand ? 0.5 : 1.0)   // 止まりかけの球は当たりが弱い
                 {
                     var ball = new BattedBall { ExitVelocityMps = exit, LaunchAngleDeg = launch, BearingDeg = bearing };
                     var play = FieldingResolver.ResolveDetailed(
