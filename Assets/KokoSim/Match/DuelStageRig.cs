@@ -249,7 +249,7 @@ namespace KokoSim.Unity.Match
         // 腰だけ抑えると足が残って上体がのけぞる（実測: 50%で頭が約11cm逆へ）
         public float HipHold;
 
-        private const int CurrentVersion = 28;
+        private const int CurrentVersion = 29;
 
         public static DuelCalibration Default => new DuelCalibration
         {
@@ -414,8 +414,8 @@ namespace KokoSim.Unity.Match
             // ゾーンは既定で出す。色は壁（0.12,0.20,0.16）の上で沈まない白寄り
             ZoneShow = 1f,
             ZoneColor = new Color(0.95f, 0.96f, 1f),
-            ZoneLineAlpha = 0.22f,
-            ZoneFillAlpha = 0.05f,
+            ZoneLineAlpha = 0.06f,   // 0.22→0.06 はオーナー決定（2026-12-26・#2659。ColorMask RGB で線が明るくなる分を今の見た目へ寄せる）
+            ZoneFillAlpha = 0.01f,
             ZoneLineM = 0.012f,
             BattedShow = 1f,
             // 尾は「接触から俯瞰へ渡るまで」（接触=リリース+0.45s / 切替=+1.0s＝約0.55s）の中で
@@ -426,15 +426,15 @@ namespace KokoSim.Unity.Match
             BattedTrailWidthM = 0.045f,
             BattedTrailColor = Color.white,
             // 0.45→0.25 は監督決定（2026-12-05・残像を弱める。今のまま／弱める／なしの比較撮影で「弱める」）
-            BattedTrailAlpha = 0.25f,
+            BattedTrailAlpha = 0.06f,   // 0.25→0.06（#2659 同上）
             BatTrailShow = 1f,
             // 尾は「1ポーズコマ（12fps＝83ms）を2〜3枚ぶん繋ぐ」長さ。長くすると振り切った後まで
             // 扇が残って円盤に見えるので、コマ間を埋める最小限に留める
             BatTrailSeconds = 0.20f,
             // 打球残像と同じ白寄り。バット色（tan）だと壁の上で沈み、体に貼った板に見える
             BatTrailColor = Color.white,
-            BatTrailFillAlpha = 0.20f,   // 面は薄く（濃いと扇が円盤になる）
-            BatTrailEdgeAlpha = 0.50f,   // 先端の線は濃く＝軌道の形はこっちで読ませる
+            BatTrailFillAlpha = 0.05f,   // 面は薄く（濃いと扇が円盤になる）
+            BatTrailEdgeAlpha = 0.18f,   // 先端の線は濃く＝軌道の形はこっちで読ませる
             BatTrailEdgeWidthM = 0.035f, // 打球残像(0.045)より細い＝バットの方が近くて太く映るため
             BatTrailMinDegPerFrame = 25f,
             BatTrailArcStepDeg = 15f,    // 175°なら12分割。剛体なので追加のポーズ評価は要らない
@@ -648,6 +648,15 @@ namespace KokoSim.Unity.Match
             {
                 // 立ち位置は補正が働く前提で解き直した値＝調整済みJSONの値を残すと、接触の芯が球から約13cm遠いまま
                 c.BatterX = d.BatterX;
+            }
+            if (c.Version < 29)   // v29: 重ね描きが描画先のアルファに書かなくなった＝線が明るく出るので濃さを薄く直した（#2659）
+            {
+                // 保存済みJSONの旧い濃さを残すと、直したあとの絵が明るすぎるまま
+                c.ZoneLineAlpha = d.ZoneLineAlpha;
+                c.ZoneFillAlpha = d.ZoneFillAlpha;
+                c.BattedTrailAlpha = d.BattedTrailAlpha;
+                c.BatTrailFillAlpha = d.BatTrailFillAlpha;
+                c.BatTrailEdgeAlpha = d.BatTrailEdgeAlpha;
             }
             c.Version = CurrentVersion;
             return c;
