@@ -111,6 +111,7 @@ namespace KokoSim.Unity.Shell
             MainThreadDispatcher.Drain();
             BackgroundGameOp.CheckStall();   // 戻らない裏処理の見張り（Q30・ログは1度だけ）
             LoadingJob.Tick();               // 待つしかない操作の手順を1コマ進める（ポップアップを出したまま）
+            if (GameClock.Advancing) return;   // 週送りの途中は画面を切り替えない（下の印が先に立つ・issue #3151）
 
             // 新チーム発足（夏の3年引退の翌週）の主将指名／夏・秋の大会開幕バナー／監督オファー（設計書04 §1.3）は、
             // どの画面で週を進めてもホームで出す（導線を1箇所に集約する, 設計書09 §8 / issue #134）。回送元は

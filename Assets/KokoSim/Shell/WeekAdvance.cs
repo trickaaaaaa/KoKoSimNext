@@ -81,20 +81,20 @@ namespace KokoSim.Unity.Shell
                 LoadingJob.Run("進行中", message, HeavyRoutine(render));
                 return;
             }
-            Step(render);
+            GameClock.RunToEnd(Step(render));
         }
 
         private static System.Collections.IEnumerator HeavyRoutine(System.Action render)
         {
             yield return LoadingJob.WaitBackgroundIdle();
-            Step(render);
+            for (var s = Step(render); s.MoveNext();) yield return s.Current;
         }
 
-        private static void Step(System.Action render)
+        private static System.Collections.IEnumerator Step(System.Action render)
         {
             // 週の中身（練習・怪我・成長・調子・週次イベント・各種フィード）はホームの「今週を進める」と同じ
             // 入口 HomeState.AdvanceWeek を通す（issue #1113）。クロックだけ進めると中身が丸ごと飛ぶ。
-            KokoSim.Unity.Home.HomeState.Current.AdvanceWeek();
+            for (var s = KokoSim.Unity.Home.HomeState.Current.AdvanceWeekSteps(); s.MoveNext();) yield return s.Current;
             // ホームの週送りと同じく、初めて部費で何か買えるようになった週の説明を積む（issue #1496）。
             TutorialService.RaisePurchasesIfAffordable();
             render?.Invoke();

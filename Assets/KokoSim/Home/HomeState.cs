@@ -197,7 +197,11 @@ namespace KokoSim.Unity.Home
         /// 大会開幕週の大会モード遷移は共通クロック <see cref="GameClock"/> の週入りフックへ集約した
         /// （issue #134: どのタブから進めても同じ地点で判定する）。開幕バナーは <see cref="BannerPending"/> を
         /// 見てホームが出す。</summary>
-        public void AdvanceWeek()
+        public void AdvanceWeek() => KokoSim.Unity.Shell.GameClock.RunToEnd(AdvanceWeekSteps());
+
+        /// <summary><see cref="AdvanceWeek"/> の手順版。重い節目の週は、これを <see cref="KokoSim.Unity.Shell.LoadingJob"/> に載せる
+        /// ＝AI校の全校処理を待つ間もコマが回る（issue #3151・<see cref="KokoSim.Unity.Shell.GameClock.AdvanceSteps"/>）。</summary>
+        public System.Collections.IEnumerator AdvanceWeekSteps()
         {
             _feedEpoch++;                               // 前の週の行は欄から落ちる（issue #2508）
             PruneFeed();
@@ -212,7 +216,8 @@ namespace KokoSim.Unity.Home
             RunHiddenGrowthWordWeek();                  // 見えない能力の伸びの言葉（issue #2068）
             RunInsightWeek();                           // 気づき（設計書03 §5.6）
             RunPitcherTalentWeek();                     // 投手の素質の見出し（見立て→外部コーチ・issue #1523）
-            KokoSim.Unity.Shell.GameClock.Advance();    // 共有週を進める（大会入り判定は EnterWeek に集約）
+            // 共有週を進める（大会入り判定は EnterWeek に集約）
+            for (var s = KokoSim.Unity.Shell.GameClock.AdvanceSteps(); s.MoveNext();) yield return s.Current;
             RunFormWeek();                              // 調子の週次の波（設計書02 §3.3）
             RunProspectFeed();                          // 入部予定者の確定/入部（設計書04 §2.1）
             RunSkillYearFeed();                         // 年度替わりの負スキル克服（issue #1471）

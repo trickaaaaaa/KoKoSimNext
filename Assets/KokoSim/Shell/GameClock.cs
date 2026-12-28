@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.Threading.Tasks;
 using KokoSim.Engine.Nation.Roster;
 using KokoSim.Engine.Season;
 
@@ -29,7 +31,47 @@ namespace KokoSim.Unity.Shell
         /// 前進のときは1週ずつ入り直し、通過した週それぞれでシーズン遷移フックを回す
         /// （複数週まとめて進めても引退週を跳び越さない）。
         /// </summary>
-        public static void Advance(int delta = 1)
+        public static void Advance(int delta = 1) => RunToEnd(AdvanceSteps(delta));
+
+        /// <summary>
+        /// <see cref="Advance"/> の手順版（issue #3151）。AI校の全校処理だけを別スレッドに出し、終わるまで <see cref="Task"/> を返す
+        /// ＝<see cref="LoadingJob"/> に載せれば待つ間もコマが回る。順番は一括版と同じ（一括版もこれを最後まで回すだけ）。
+        /// </summary>
+        public static IEnumerator AdvanceSteps(int delta = 1)
+        {
+            Advancing = true;
+            try
+            {
+                for (var s = AdvanceCore(delta); s.MoveNext();) yield return s.Current;
+            }
+            finally { Advancing = false; }
+        }
+
+        /// <summary>
+        /// 週送りの途中か。途中のコマでは新チーム発足などの印がもう立っているので、<see cref="ScreenRouter"/> はこの間
+        /// 画面を切り替えない（半分だけ進んだ週を見せない）。
+        /// </summary>
+        public static bool Advancing { get; private set; }
+
+        /// <summary>手順をその場で最後まで回す（別スレッドの段は終わるまで待つ）。失敗は手順の側が投げ直す。</summary>
+        internal static void RunToEnd(IEnumerator steps)
+        {
+            while (steps.MoveNext())
+                if (steps.Current is Task t) Task.WaitAny(t);
+        }
+
+        /// <summary>
+        /// AI校の全校処理を別スレッドで走らせる1段。裏の全シムを止めてから出す（<see cref="BackgroundSims.EnsureAllCompleted"/>）＝
+        /// 終わるまで、メインスレッドも裏の仕事も AI校の部員に触らない。
+        /// </summary>
+        private static IEnumerator OnWorker(Action work)
+        {
+            var task = LoadingJob.OnWorker(work);
+            yield return task;
+            task.GetAwaiter().GetResult();   // 失敗はここで投げ直す
+        }
+
+        private static IEnumerator AdvanceCore(int delta)
         {
             if (delta >= 0)
             {
@@ -45,7 +87,7 @@ namespace KokoSim.Unity.Shell
                         // AI校の年次進化（issue wire-ai-school-evolve-into-game・設計書05 §2.3）: 終了年度の勝数で
                         // Strength/Fame を動かす。AdvanceAiYear の**前**＝逆算配分の目標を進化後の値にする。
                         NationService.EvolveAiSchools(prevYear);
-                        NationService.AdvanceAiYear(YearIndex);
+                        for (var s = OnWorker(() => NationService.AdvanceAiYear(YearIndex)); s.MoveNext();) yield return s.Current;
                         // 終了した年度ぶんの監督メタ更新（指導力・采配・名声・信頼度・節目イベント, issue #171）。
                         // 通常は3月の総括（EnterWeek の確定週フック・issue #587）で済んでいるので、ここは
                         // 二重適用ガードで no-op になる。3月を跨がずに年度替わりへ来た進行（旧セーブの
@@ -62,13 +104,13 @@ namespace KokoSim.Unity.Shell
                         // 次の大会まで前年度のまま＝上の帯の今季の勝敗・練習試合の相手校の年度・再生データの年度が前年扱いだった。
                         GameSession.Current.Year = YearIndex;
                     }
-                    EnterWeek();
+                    for (var s = EnterWeek(); s.MoveNext();) yield return s.Current;
                 }
                 // オートセーブは廃止（監督決定 2026-08-09）。保存はプレイヤーが手動3枠へ行うものだけにする＝
                 // 週送りはファイル IO を一切起こさない。以前はここでオート枠を上書きしていたが、
                 // 「大会に入った週だけ CanSave が false で黙って書かれない」という穴があり、
                 // オートを当てにすると大会前まで巻き戻る事故になっていた（issue #509 の一部を撤回）。
-                return;
+                yield break;
             }
             Step(delta);   // 巻き戻し（練習画面のプレビュー）は遷移フックを回さない
         }
@@ -147,7 +189,7 @@ namespace KokoSim.Unity.Shell
         /// フラグを見て出す（遷移とUI提示を分離）。非Homeタブからの遷移は BannerPending を見て
         /// <see cref="ScreenRouter"/> がホームへ回送する。
         /// </summary>
-        private static void EnterWeek()
+        private static IEnumerator EnterWeek()
         {
             // 夏の敗退直後に新チームを発足させた年（issue #954・SummerRetirementService）は、第18週の引退は
             // 安全網として素通りする（指名済みの主将を自動選出で上書きせず、指名モーダルを二度開かない）。
@@ -181,7 +223,7 @@ namespace KokoSim.Unity.Shell
                 // AI校の節目成長・秋大会後（issue #843・Phase C）。ロスターを触るので裏の全シムの
                 // 完了を待つ（週18の夏ノードと同じ作法。issue #1226）。
                 BackgroundSims.EnsureAllCompleted();
-                NationService.ApplyAiGrowthNode(AiGrowthNode.Autumn, YearIndex);
+                for (var s = OnWorker(() => NationService.ApplyAiGrowthNode(AiGrowthNode.Autumn, YearIndex)); s.MoveNext();) yield return s.Current;
             }
 
             // スカウトの節目の強制イベント（候補リスト到着・締切前の念押し・issue #1035）。リスト生成の後に判定する。
@@ -245,7 +287,7 @@ namespace KokoSim.Unity.Shell
             if (Calendar.IsWinterGrowthNodeWeek(Week))
             {
                 BackgroundSims.EnsureAllCompleted();
-                NationService.ApplyAiGrowthNode(AiGrowthNode.Winter, YearIndex);
+                for (var s = OnWorker(() => NationService.ApplyAiGrowthNode(AiGrowthNode.Winter, YearIndex)); s.MoveNext();) yield return s.Current;
             }
 
             // 観るだけのセンバツ（自校が選ばれていない年）を1週ぶん進める（AdvanceSpectatedKoshien と同型）。
@@ -270,7 +312,7 @@ namespace KokoSim.Unity.Shell
                 NationService.RetireAiGraduates();
                 // AI校の節目成長・夏大会後（issue #843・Phase C）。引退（代替わり）の直後＝新チームに残る1・2年について、
                 // 翌夏のチームがターゲットに届くよう年間予算を逆算して積み直し、夏の割合ぶんを乗せる（issue #1058）。
-                NationService.ApplyAiGrowthNode(AiGrowthNode.Summer, YearIndex);
+                for (var s = OnWorker(() => NationService.ApplyAiGrowthNode(AiGrowthNode.Summer, YearIndex)); s.MoveNext();) yield return s.Current;
             }
         }
 
