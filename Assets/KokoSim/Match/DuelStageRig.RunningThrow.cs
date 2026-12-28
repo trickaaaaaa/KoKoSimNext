@@ -61,8 +61,11 @@ namespace KokoSim.Unity.Match
         private bool IsRunningThrowEvent(FieldPosition who, float tRelease)
             => _rt.Active && who == _rt.Who && Mathf.Abs(tRelease - _rt.TRelease) < 1e-3f;
 
-        /// <summary>流れ終えた後（立った待機へ戻してよい）か。</summary>
-        private bool RunningThrowSettled(FieldPosition who, float t) => _rt.Active && who == _rt.Who && t >= _rt.TEnd;
+        /// <summary>
+        /// 投げた後（止まったら構えでなく立った待機へ戻す）か。流れ終える前でも、減速して止まりかけた所で待機に切り替わるので
+        /// リリースから見る（流れ終える時刻で見ると、止まりかけの0.25秒だけ構えの待機に入り腰が1コマで20cm落ちた）。
+        /// </summary>
+        private bool RunningThrowSettled(FieldPosition who, float t) => _rt.Active && who == _rt.Who && t >= _rt.TRelease;
 
         /// <summary>捕球の収録の番号（走りから捕る収録）。無ければ -1。</summary>
         private int RunningCatchAnchor() => FieldCatchAnchorIndex(RunningCatchClip);
