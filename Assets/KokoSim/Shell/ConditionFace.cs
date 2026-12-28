@@ -24,9 +24,9 @@ namespace KokoSim.Unity.Shell
 
         private Condition _condition = Condition.Normal;
 
-        // 顔の輪郭リング（design-19 デーゲーム・フルNB）。明地では灰系の「普通」顔が地に溶けるため、
-        // USS 側で `--face-ring: <色>` を与えた画面（.sk-day）だけインク枠を描く。
-        // 既定は無指定＝リングなし＝夜スキンの見た目は不変（scope 保証）。
+        // 顔の輪郭リング。明地では灰系の「普通」顔が地に溶けるため、
+        // USS 側で `--face-ring: <色>` を与えた顔（.cond-face・.mhud-face）だけ枠を描く。
+        // スコアブック（.sbk）の .cond-face では α=0 にして枠を消す（.mhud-face は .sbk の中でも枠が出る）。無指定ならリングなし。
         private static readonly CustomStyleProperty<Color> RingProp = new("--face-ring");
         private Color _ring = new(0f, 0f, 0f, 0f);  // α=0＝リングなし
 

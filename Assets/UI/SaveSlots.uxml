@@ -15,7 +15,7 @@
 
     <ui:VisualElement class="ui-root ss-root sbk">
         <!-- 共通トップバー（タブ帯）。「システム」タブから開いたときだけ出す＝他のタブと同じ見え方にする。
-             タイトル/ホームのメニュー経由では隠す（SaveSlotsController が display を切る）。 -->
+             タイトル経由では隠す（SaveSlotsController が display を切る）。 -->
         <ui:VisualElement name="ss-topbar" style="display: none;">
             <ui:Instance template="TopBar" class="topbar-slot" />
         </ui:VisualElement>
@@ -97,10 +97,6 @@
 
             </ui:VisualElement>
 
-            <!-- クレジット（issue #1179・オーナー決定「入口は設定」／issue #1318 で素材の一覧と全書体を足した）。
-                 先頭の「素材」カードに素材の出所、続けて書体（画面の3書体＋テロップ画像に焼き込んだ2書体）の
-                 ライセンス全文を載せる。場内放送の行は体験版では出さない（コードで隠す）。見た目はスコアブックの
-                 既存部品（card）で組み、説明文は足さない＝ライセンス本文そのものだけを出す。 -->
             <!-- 設定（issue #1315・オーナー決定: 1枚のカードに縦並び）。行は SaveSlotsController.BuildSettingsPage が組む -->
             <ui:VisualElement name="ss-page-settings" class="ss-body ss-settings-page" style="display: none;">
                 <ui:VisualElement class="card ss-set-card">
@@ -108,6 +104,11 @@
                 </ui:VisualElement>
             </ui:VisualElement>
 
+            <!-- クレジット（issue #1179・オーナー決定「入口は設定」／issue #1318 で素材の一覧と全書体を足した）。
+                 先頭の「素材」カードに素材の出所、続けて書体（画面の3書体＋テロップ画像に焼き込んだ2書体）の
+                 ライセンス全文を載せる。場内放送の行は、場内放送が入っていないブラウザ版では出さない
+                 （Windows の体験版では出す・コードで隠す）。見た目はスコアブックの
+                 既存部品（card）で組み、説明文は足さない＝ライセンス本文そのものだけを出す。 -->
             <ui:VisualElement name="ss-page-credits" class="ss-body ss-credits-page" style="display: none;">
                 <ui:ScrollView mode="Vertical" class="scroll ss-credits-scroll">
                     <ui:VisualElement class="card">

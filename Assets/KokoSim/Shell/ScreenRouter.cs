@@ -28,7 +28,7 @@ namespace KokoSim.Unity.Shell
             // 旧「監督」タブ（nav-manager / ManagerScreen）は issue #586 でキャリアへ統合し廃止した。
             // 監督メタ（指導力・采配・育成眼・名声・信頼度）はこの画面が持つ。
             ("nav-career", "CareerScreen"),
-            // 記録タブ（issue #600）。主語は学校＝年度別の大会結果と校歴代の個人記録。
+            // 記録タブ（issue #600）。歴代大会・戦績・通算は監督の歴代、個人記録は今の学校の選手（3タブ）。
             ("nav-records", "RecordsScreen"),
             ("nav-system", "SaveSlots"),
         };
@@ -43,8 +43,8 @@ namespace KokoSim.Unity.Shell
         // （PlayerList と同一 GameObject・同一 UIDocument に同居）。
         // TitleScreen は起動直後の入口（issue #482）。ホームのメニュー「タイトルへ戻る」（issue #509）が
         // 唯一の戻り先として遷移してくるため、ExtraScreens 止まりでよい（タブは持たない）。
-        // SaveSlots はタブ（システム）を持つので Map 側にある。タイトルの「つづきから」（issue #508）と
-        // ホームのメニュー「セーブ」（issue #509）からも同じ画面を開く＝入口3種を SaveSlots.Entry で分岐する
+        // SaveSlots はタブ（システム）を持つので Map 側にある。タイトルの「つづきから」（issue #508）からも
+        // 同じ画面を開く＝入口2つ（タイトル・システムタブ）を SaveSlots.Entry で分岐する
         // （SaveSlotsController 参照）。
         // StartStrengthSelect は体験版だけ、タイトルの「はじめから」の次に出す始めるときの強さの選択画面（issue #2288）。選ぶと PrefectureSelect へ進む。
         // PrefectureSelect はタイトルの「はじめから」から来る日本地図の県選択画面（issue #1410）。選ぶと NewGameSetup へ進む。
@@ -282,8 +282,8 @@ namespace KokoSim.Unity.Shell
                 item.EnableInClassList("nav__item--on", goName == activeTab);   // 現在画面のタブを強調
                 var next = goName; // クロージャ捕捉
                 // 即 Show せず遅延（再入防止）。Update が次フレームで実際の切替を行う。
-                // セーブ画面は入口が3つ（タイトル／ホームのメニュー／このタブ）で見た目と操作が変わるため、
-                // タブから開くときだけここで Tab を立てる（他2つは各呼び出し元が遷移直前に設定する）。
+                // セーブ画面は入口が2つ（タイトル／このタブ）で見た目と操作が変わるため、
+                // タブから開くときだけここで Tab を立てる（タイトルは呼び出し元が遷移直前に設定する）。
                 item.RegisterCallback<ClickEvent>(_ =>
                 {
                     if (next == "SaveSlots") SaveSlots.Entry = SaveSlotsEntry.Tab;

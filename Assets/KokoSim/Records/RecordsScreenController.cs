@@ -16,7 +16,7 @@ namespace KokoSim.Unity.Records
     /// 個人記録を出す。<b>歴代大会は監督の歴代</b>（転任をまたいで積まれる）なので、各行に当時の赴任校を併記する
     /// （issue #1261）。個人記録は今の赴任先の成績だけ（前任校の選手の成績は <c>PlayerStatStore.ClosedSchools</c> へ区切る・#1112）。
     ///
-    /// <para>監督決定のC案＝画面内タブ（<see cref="UiComponents.SegTabs"/>）で［歴代大会］［個人記録］を
+    /// <para>監督決定のC案＝画面内タブ（<see cref="UiComponents.SegTabs"/>）で［歴代大会］［個人記録］［戦績］の3つを
     /// 排他に切り替える。各ページが全幅を使えるので、個人記録は3位まで出す。</para>
     ///
     /// <para>表示専用＝ロジックを持たない（UI-BUILD-METHOD 大原則④）。順位付け・規定打席の判定は
