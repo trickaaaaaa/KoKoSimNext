@@ -272,8 +272,23 @@ namespace KokoSim.Unity.Match
             return (FootClearance(a), a.Go.transform.localPosition);
         }
 
+        /// <summary>テスト用（issue #3325）: 塁審 i のアニメーターと、地面の高さ[m]（靴底を測る基準）。居なければ null。</summary>
+        internal (Animator Animator, float GroundY)? BaseUmpAnimatorForTest(int i)
+        {
+            var a = _baseUmps[i];
+            if (a == null || !a.Enabled || a.Go == null || a.Animator == null) return null;
+            return (a.Animator, _root.transform.position.y + a.GroundY);
+        }
+
+        /// <summary>テスト用（issue #3325）: 球審など役者 who のアニメーターの地面の高さ[m]。</summary>
+        internal float? ActorGroundYForTest(int who)
+        {
+            var a = who == 4 ? _umpire : null;
+            return a == null ? (float?)null : _root.transform.position.y + a.GroundY;
+        }
+
         /// <summary>
-        /// テスト用（issue #3326）: 塁審 i の「足の底」の高さ[m]＝足首・つま先の骨のうち最も低いものの、地面からの高さ。
+        /// テスト用（issue #3325）: 塁審 i の「足の底」の高さ[m]＝足首・つま先の骨のうち最も低いものの、地面からの高さ。
         /// <see cref="FootClearance"/>（足首の骨だけ・GroundFix が打ち消す量そのもの）とは別の式で測る＝
         /// 接地補正が写し取られて常に 0 になる検査にしない。つま先が下を向いて沈む分もここに出る。居なければ null。
         /// </summary>
