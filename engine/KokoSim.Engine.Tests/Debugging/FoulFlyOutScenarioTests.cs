@@ -9,7 +9,7 @@ namespace KokoSim.Engine.Tests.Debugging;
 
 /// <summary>
 /// 捕ったアウトの球がグラブの中に残るかを撮る場面のシナリオ（issue #1081・data/debug/scenarios.yaml の
-/// foul-fly-out-lab / fair-fly-out-lab）が、<b>最初の1打席でその打球を出す</b>こと。
+/// foul-fly-out-lab / fair-fly-out-lab）と、落下点で待って捕るフライの場面（of-fly-wait-lab・design-18 §4.5-㉙）が、<b>最初の1打席でその打球を出す</b>こと。
 /// 係数変更で打球が動いたら、このテストが赤くなる→シードを選び直す。
 /// </summary>
 public sealed class FoulFlyOutScenarioTests
@@ -17,6 +17,7 @@ public sealed class FoulFlyOutScenarioTests
     [Theory]
     [InlineData("foul-fly-out-lab", "サードファウルフライ")]
     [InlineData("fair-fly-out-lab", "ライトフライ")]
+    [InlineData("of-fly-wait-lab", "センターフライ")]
     public void FirstPlateAppearance_IsTheExpectedFlyOut(string id, string expected)
     {
         Assert.True(DebugScenarioLoader.LoadFromRepoOrEmpty().TryGet(id, out var def), $"{id} が無い");

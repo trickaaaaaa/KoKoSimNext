@@ -301,6 +301,11 @@ namespace KokoSim.Unity.Match
             {
                 var e = _catchEvents[i];
                 if (e.BodyShift.sqrMagnitude < 1e-8f) continue;
+                if (e.UnderFly.On)
+                {
+                    if (ReferenceEquals(FielderActor(e.Pos), a)) sum += e.BodyShift * UnderFlyShiftWeight(e, t);
+                    continue;
+                }
                 // 寄せ切るのは捕球の**1コマ前**（ポーズは12fps。瞬間ちょうどで1になる台形だと、絵に出る
                 // 直前のコマで重み0.94＝1.4m寄せる場面で8cm足りない。design-18 §4.5-③ の IK と同じ掟）
                 float full = e.TCatch - 1f / PoseFps;
@@ -602,8 +607,9 @@ namespace KokoSim.Unity.Match
                 if (ThrowClosedYaw(pos, t, out float closedYaw, out float closeRate))
                 {
                     float turnRate = Mathf.Max(st.ThrowYawRate, closeRate);
-                    // フェンス側を向いて捕った外野手は、捕ってから少しの間で振り返る（1コマで回さない・issue #2395）
-                    if (pos == _caromRole)
+                    // フェンス側を向いて捕った外野手は、捕ってから少しの間で振り返る（1コマで回さない・issue #2395）。
+                    // 頭の上で捕った野手が投げる構えへ向き直るのも同じ
+                    if (pos == _caromRole || HoldsUnderFly(pos, t))
                     {
                         if (float.IsNaN(_caromTurnT0))
                         {
@@ -633,6 +639,7 @@ namespace KokoSim.Unity.Match
                 // 走りながら掬った外野手を捕った直後に返す（issue #2243 D）＝捕球の収録の途中なので位相が対応しない
                 // 走りながら投げる野手（issue #3288）も、捕球の収録の途中から走りへ返す
                 st.FadeIntoLadder = st.CatchEvent < _catchEvents.Count && (_catchEvents[st.CatchEvent].RunThrough
+                    || _catchEvents[st.CatchEvent].UnderFly.On
                     || IsRunningCatch(pos, _catchEvents[st.CatchEvent].TCatch));
                 st.CatchEvent = -1;
                 st.Ladder = -1;   // 走り／待機の管理へ戻す
@@ -653,6 +660,9 @@ namespace KokoSim.Unity.Match
             float span = Mathf.Max(1e-4f, tb - ta);
             float vx = (float)(pb.Pos.X - pa.Pos.X) / span;
             float vz = (float)(pb.Pos.Y - pa.Pos.Y) / span;
+            var underFlyV = UnderFlyShiftVelocity(pos, ta, tb);   // 落下点で待つ飛球の寄せは足で運ぶ
+            vx += underFlyV.x;
+            vz += underFlyV.y;
             float speed = Mathf.Sqrt(vx * vx + vz * vz);
             bool moving = speed >= FielderIdleSpeedMps;
             // 鏡映中（左投げ）は収録の左右が世界で裏返る（issue #2591）。収録の選び分け（球が左→左を見る収録）と
@@ -1163,7 +1173,7 @@ namespace KokoSim.Unity.Match
         /// <see cref="Moving"/> は近づき方の判定（<see cref="ApproachAt"/>）からは出ない＝動いたまま捕るゴロの
         /// 収録の選び直し（<see cref="SelectMovingCatch"/>）だけが使う（issue #2243）。
         /// </summary>
-        private enum CatchApproach { Still, Forward, Back, Left, Right, Moving }
+        private enum CatchApproach { Still, Forward, Back, Left, Right, Moving, UnderFly }
 
         /// <summary>
         /// 野手の捕球クリップ1本ぶんのアンカー（実測 2026-08-01・0.02s刻み・
@@ -1271,6 +1281,8 @@ namespace KokoSim.Unity.Match
             // どちらも捕る瞬間まで根が 2.4〜3m/s で進む（前へ走り込む Type02 は 1.4m/s）。近づき方の判定からは選ばれない
             new("AA_Baseball_Defender_Movement_Run_L90_To_Catching_Type02", 0.36f, 0.298f, -0.391f, 0.201f, CatchApproach.Moving),
             new("AA_Baseball_Defender_Movement_Run_R90_To_Catching_Type02", 0.72f, 0.288f, -0.246f, 0.318f, CatchApproach.Moving),
+            // 落下点で待ち、上から降ってくるフライを頭の上で両手で捕る（DuelStageRig.UnderFly.cs）。近づき方の判定からは選ばれない
+            new(UnderFlyClip, UnderFlyMoment, 1.600f, -0.140f, 0.062f, CatchApproach.UnderFly),
         };
 
         /// <summary>
@@ -1529,7 +1541,7 @@ namespace KokoSim.Unity.Match
             {
                 var e = _catchEvents[i];
                 if (e.Pos != holder || Mathf.Abs(e.TCatch - (float)catchAt) > 0.05f) continue;
-                if (e.Kind != FieldCatchKind.Catch || e.RunThrough || e.SkipClip) break;
+                if (e.Kind != FieldCatchKind.Catch || e.RunThrough || e.SkipClip || e.UnderFly.On) break;
                 var an = AnchorOf(e.Kind, e.Anchor);
                 if (an.PostCatchFollowSeconds >= 0f) break;   // 捕った形で打ち切る収録（一塁手・三塁手の受け）
                 var clip = LoadClip(an.Clip);
@@ -1700,6 +1712,8 @@ namespace KokoSim.Unity.Match
             /// 届かないぶんだけ体の側を動かす（issue #782。球は線から外さない）。0 なら寄せない。
             /// </summary>
             public Vector2 BodyShift;
+            /// <summary>落下点で待って頭の上で捕る飛球の予定（DuelStageRig.UnderFly.cs）。</summary>
+            public UnderFlyPlan UnderFly;
             public bool Rolling;      // 転がり（ゴロ）を捕る予定か（実測の仕分け用）
             /// <summary>走りながら掬う外野ゴロ（issue #1079）。捕った形で止めず、収録を最後まで流して勢いのまま前へ出る。</summary>
             public bool RunThrough;
@@ -2145,10 +2159,13 @@ namespace KokoSim.Unity.Match
                 }
                 bool aerialCatch = !isThrow && !missBy.HasValue && eb != null && eb.Kind == BallSegmentKind.Flight
                     && (kind == FieldCatchKind.Catch || kind == FieldCatchKind.Dive || kind == FieldCatchKind.Drop);
+                // 落下点で待って、上から降ってくる球を頭の上で捕る。落とす球も同じ構え（構えで落球が先に分からない）
+                bool underFly = aerialCatch && kind != FieldCatchKind.Dive && PicksUnderFly(app, seg, tLocal);
+                if (underFly) { anchor = FieldCatchAnchorIndex(UnderFlyClip); an = AnchorOf(kind, anchor); }
                 if (aerialCatch)
                 {
-                    double tg = AerialGloveCrossLocalT(seg, an.GloveY, tLocal);
-                    if (kind == FieldCatchKind.Catch || kind == FieldCatchKind.Drop)
+                    double tg = underFly ? UnderFlyCrossLocalT(seg, an.GloveY, tLocal) : AerialGloveCrossLocalT(seg, an.GloveY, tLocal);
+                    if (!underFly && (kind == FieldCatchKind.Catch || kind == FieldCatchKind.Drop))
                     {
                         // 捕る高さ＝その時刻の engine の球の高さ。グラブが下りきれない低さなら、低く捕る収録へ選び直す
                         // （低いライナーを胸の高さの収録で捕ると、球を1m以上持ち上げることになる・issue #1858）
@@ -2253,6 +2270,14 @@ namespace KokoSim.Unity.Match
                             pt = new Vector3(g2.x, an.GloveY, g2.y);
                         }
                     }
+                }
+
+                // 頭の上で待つ飛球は、球の通り道の上の捕球点をそのまま使い、体の側を真下へ寄せる
+                if (underFly)
+                {
+                    pulled = 0f;
+                    pt = new Vector3((float)end.X, an.GloveY, (float)end.Y);
+                    bodyShift = UnderFlyBodyShift(new Vector2(pt.x, pt.z), fp, inDir, an, MirrorSign(FielderActor(who)));
                 }
 
                 // 球の線からの横ずれ（issue #782）。線＝終点へ来る向き（近すぎの枝と同じ取り方）
@@ -2366,6 +2391,12 @@ namespace KokoSim.Unity.Match
                     PulledM = pulled,
                     RewoundS = rewoundS, RewoundM = rewoundM, EndH = endH0, HProf = hProf,
                 });
+                if (underFly)
+                {
+                    var planned = _catchEvents[_catchEvents.Count - 1];
+                    PlanUnderFly(ref planned, play);
+                    _catchEvents[_catchEvents.Count - 1] = planned;
+                }
                 switch (kind)
                 {
                     case FieldCatchKind.Dive: _kindDive++; break;
@@ -2786,6 +2817,11 @@ namespace KokoSim.Unity.Match
             for (int i = 0; i < _catchEvents.Count; i++)
             {
                 var e = _catchEvents[i];
+                if (e.Fired && e.UnderFly.On && !e.UnderFly.Settled && t >= e.UnderFly.SettleAt)
+                {
+                    SettleUnderFly(ref e, t);
+                    _catchEvents[i] = e;
+                }
                 if (e.Fired || t < e.TStart) continue;
                 var a = FielderActor(e.Pos);
                 var anchor = AnchorOf(e.Kind, e.Anchor);
@@ -2827,13 +2863,19 @@ namespace KokoSim.Unity.Match
                     if (e.RunThrough || IsHoldFollow(e)) endAt = clip.length - 1e-3f;
                     float clipRate = e.ClipRate > 0f ? e.ClipRate : 1f;
                     float seek = (t - e.TStart) * clipRate + e.ClipHead;
+                    // 再生の頭で、もう捕る直前の区間に入っている（浅い所からの再生）＝つなぎを挟まず捕る瞬間から逆算する
+                    if (e.UnderFly.On && t >= e.UnderFly.SettleAt)
+                    {
+                        seek = Mathf.Min(clip.length - 1e-3f, UnderFlyMoment - (e.TCatch - t));
+                        e.UnderFly.Settled = true;
+                    }
                     // 走りの段から収録の途中へ入る（動いたまま捕るゴロ・issue #2243）＝位相が対応しないのでクロスフェード。
                     // フェードの間も退場する走りは止めずに、それまでの倍率で足を回す（止めると体だけ 7m/s で流れて足が滑る）
                     float runRate = a.Speed;
                     AnimationClip runFrom = null;
                     if (e.LateClip && !MovingCatchFootSyncOff)
                         runFrom = RunClipForLateCatch(e.Pos, a, t, ref runRate);
-                    if (e.LateClip) CrossfadeActorToClip(a, clip, seek, endAt, MovingCatchFadeNow, 0f, runFrom);
+                    if (e.LateClip) CrossfadeActorToClip(a, clip, seek, endAt, e.UnderFly.On ? UnderFlyFadeSeconds : MovingCatchFadeNow, 0f, runFrom);
                     else SetActorClip(a, clip, seek, endAt);
                     a.Speed = clipRate;                 // 走りの倍率を持ち越さない（動いたまま捕るゴロは捕る瞬間まで足を体へ寄せる倍率）
                     // 走りながら掬う外野手（issue #2243 D の続き）は捕った後も engine が勢いのまま運ぶ＝走りへ返すまで同じ倍率で足を回す
@@ -2866,6 +2908,8 @@ namespace KokoSim.Unity.Match
                             : e.TCatch + (e.RunThrough
                                 ? (RunThroughHandbackOff ? clip.length - anchor.Moment + RunThroughEndHoldSeconds : RunThroughHandbackSeconds)
                                 : CatchTailSeconds(e));
+                        // 頭の上で捕った野手は、胸へ下ろして楽に立つまで流す（送球が来ればそこで替わる）
+                        if (e.UnderFly.On) st.CatchUntil = UnderFlyCatchUntil(e, clip);
                         // 走りながら投げる野手（issue #3288）: 捕った直後に走りへ返す（収録の速さは捕った後も保つ＝足が体の速さに付いていく）
                         if (IsRunningCatch(e.Pos, e.TCatch)) { st.CatchUntil = e.TCatch + RunningCatchTailSeconds; a.SpeedAfterSwitch = clipRate; }
                         st.CatchEvent = i;
@@ -4399,7 +4443,10 @@ namespace KokoSim.Unity.Match
                     // 頭出し。TFire ≥ TStart は上の予定で保証済み＝ここで Max(0,…) を挟まない。
                     // Rate は捕手の握り替え圧縮（issue #485。非捕手・窓が足りる捕手は 1＝従来と恒等）。
                     float head = (t - e.TStart) * e.Rate;
-                    SetActorClip(a, clip, head, e.Anchor.Release + ThrowFollowSeconds);
+                    // 頭の上で捕った球は、手を下ろしながら投げる構えへ移る（切り替えると両手が頭上から胸へ1コマで跳ぶ）
+                    if (HoldsUnderFly(e.From, t))
+                        CrossfadeActorToClip(a, clip, head, e.Anchor.Release + ThrowFollowSeconds, UnderFlyThrowFade(t, e.TRelease), 1f);
+                    else SetActorClip(a, clip, head, e.Anchor.Release + ThrowFollowSeconds);
                     a.Speed = e.Rate;                    // 走りの倍率を持ち越さない（捕手だけ握り替え圧縮の倍率）
                     a.HoldSeconds = ThrowHoldSeconds;    // 投げ終わりの形を見せてから待機へ戻る
                     FielderMotion st;

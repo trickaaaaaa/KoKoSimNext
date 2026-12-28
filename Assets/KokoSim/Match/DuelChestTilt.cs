@@ -8,7 +8,7 @@ namespace KokoSim.Unity.Match
     /// 胸ボーン自体はほとんど傾かず、肩も起きた姿勢の高さから大きく外れる（実測: 背骨は鉛直から39°倒れ、
     /// 土台は0.8°。取り付け時に肩の高さで置いた胸当ては、しゃがむと腹〜ももの上まで下がっていた）。
     /// 起きたままの位置では倒れた上衣の中へ埋まるか、腹の前に浮き、正面から胸に見えなかった。
-    /// 前傾角は腰→首の向きから測る（立てば0°＝取り付け時の位置と同じ）。置き方は
+    /// 前傾角は腰→首の向きから測る（立てば0°＝取り付け時の位置と同じ。真上のフライを見上げてのけぞれば負）。置き方は
     /// 「メッシュの上端を肩の稜線（両上腕の中点）の少し上に合わせ、その点を回転の中心にして倒す」。
     /// ポーズは別の更新で書かれるので、評価の後（LateUpdate・遅い順）に当てる。
     /// </summary>
@@ -29,6 +29,8 @@ namespace KokoSim.Unity.Match
         public Vector3 Offset;
         /// <summary>前傾角の上限[度]。素体の姿勢が崩れた瞬間に胸当てが暴れないようにする。</summary>
         public float MaxDeg = 70f;
+        /// <summary>のけぞる側の上限[度]。追わないと、頭の上で捕るフライで胸当てが上衣の中へ埋まる。</summary>
+        public float MaxBackDeg = 35f;
 
         /// <summary>撮影の実測用: いまの前傾角と、土台の前向きの水平方位[度]。</summary>
         public float LastLeanDeg, LastFwdYawDeg;
@@ -52,7 +54,7 @@ namespace KokoSim.Unity.Match
             if (fwd.sqrMagnitude < 1e-6f) return;
             fwd.Normalize();
 
-            var lean = Mathf.Clamp(Mathf.Atan2(Vector3.Dot(spine, fwd), spine.y) * Mathf.Rad2Deg, 0f, MaxDeg);
+            var lean = Mathf.Clamp(Mathf.Atan2(Vector3.Dot(spine, fwd), spine.y) * Mathf.Rad2Deg, -MaxBackDeg, MaxDeg);
             LastLeanDeg = lean;
             LastFwdYawDeg = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
             var worldRot = Quaternion.LookRotation(fwd, Vector3.up) * Quaternion.Euler(lean, 0f, 0f);
