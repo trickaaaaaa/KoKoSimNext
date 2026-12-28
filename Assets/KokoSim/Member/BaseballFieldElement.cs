@@ -35,8 +35,8 @@ namespace KokoSim.Unity.Member
         private const float HomeYFrac = 0.90f;       // 本塁の縦位置（下寄り）
         // 縦の見切れ条件（中堅=WingFenceM側でなくCenterFenceM=122mが要素上端で切れない）：
         // 必要高さ ≥ CenterFenceM × Sy / HomeYFrac = CenterFenceM × Sx × Aniso / HomeYFrac。
-        // 幅 W に対し Sx = DiamondFraction × W / 38.8 ≈ 0.00722·W。高さは幅の0.8倍（H = 0.8·W）で使う前提だと
-        // 必要高さ ≈ 122 × 0.8 × 0.00722·W / 0.90 ≈ 0.783·W ≤ 0.8·W で収まる（余裕はわずか）。
+        // 幅 W に対し Sx = DiamondFraction × W / 38.8 ≈ 0.00722·W。必要高さ ≈ 122 × 0.8 × 0.00722·W / 0.90 ≈ 0.783·W なので、
+        // 高さを幅の0.8倍（H = 0.8·W）以上にして置けば収まる（余裕はわずか。それより低く置くと中堅側が切れる）。
         // 縦横比か定数（DiamondFraction・Aniso・HomeYFrac）を変えたら、この式で見切れないか再検算すること。
 
         // 球場寸法[m]（標準球場）。検算済み定数 MemberFieldLayout を単一ソースに使う。
