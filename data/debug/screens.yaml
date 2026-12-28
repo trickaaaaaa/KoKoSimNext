@@ -5026,3 +5026,37 @@ screens:
       - click: .seg-tab[2]
       - wait: 8
       - shot: 01-list-by-tournament
+
+  - id: koshien-history-scope-3427
+    name: "夏の県大会・センバツ本戦の大会展望: 甲子園の出場歴がその大会のぶんだけ（夏は夏だけ・センバツは春だけ。初めてなら「初出場。」）（issue #3427）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13}
+      - call: TutorialService.Progress.Dismiss()
+      - call: TournamentEntry.Enter(Summer)
+      - call: HomeState.Current.ConsumeBanner()
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 4000ms
+      - show: TournamentPreview
+      - wait: 20
+      - shot: 00-summer-opened
+      - click: tp-go-preview
+      - wait: 20
+      - read: tp-meta
+      - read: tp-lead
+      - shot: 01-summer-preview
+      - new_game: {seed: 3, prefecture: 13, school: 桜丘, district: 0}
+      - boost_roster: {level: 95, cap: 99}
+      - call: TutorialService.Progress.Dismiss()
+      - call: TournamentEntry.Enter(SenbatsuKoshien)
+      - call: HomeState.Current.ConsumeBanner()
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 4000ms
+      - show: TournamentPreview
+      - wait: 20
+      - click: tp-go-preview
+      - wait: 20
+      - read: tp-meta
+      - read: tp-lead
+      - shot: 02-senbatsu-preview
