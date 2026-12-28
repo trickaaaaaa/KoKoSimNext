@@ -79,7 +79,7 @@ screens:
       - play_tournament: ""
       - advance_to_kind: SpringDistrict
       - show: TournamentPreview
-      - wait: 10
+      - wait: 4000ms   # 開幕の暗幕演出が終わるのを待つ（フェード途中を撮ると前後比較がずれる）
       - shot: 07-tournament-preview
 
   # ── #3012 Shell 軽バグ7件: 通知欄（約束の知らせ・成長文）が載るホームを撮る ──
