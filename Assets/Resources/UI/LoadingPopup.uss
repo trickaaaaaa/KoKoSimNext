@@ -1,6 +1,6 @@
 /* ロードの汎用ポップアップ（LoadingPopup.uxml）。配色は紙色と墨だけ＝スクールカラーを使わない
    （どの画面の上でも同じ見た目）。試合中の画面にも出るので .sbk には頼らず、色はここで閉じる。
-   明滅する点と流れる棒は LoadingPopupView が時刻から毎コマ計算する（USS の transition は使わない）。 */
+   明滅する点と流れる棒は LoadingPopup.Tick が時刻から（33ミリ秒ごとに）計算する（USS の transition は使わない）。 */
 
 .ldp {
     position: absolute;

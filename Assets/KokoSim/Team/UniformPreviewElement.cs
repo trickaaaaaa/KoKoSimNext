@@ -19,9 +19,8 @@ namespace KokoSim.Unity.Squad
     {
         private TeamColors _colors;
 
-        /// <summary>肌・シューズは配色対象外の固定色（DuelStageRig の UniformPalette と揃える）。</summary>
+        /// <summary>肌は配色対象外の固定色（DuelStageRig の UniformPalette と揃える）。</summary>
         private static readonly Color Skin = new(0.85f, 0.68f, 0.55f);
-        private static readonly Color Shoes = new(0.15f, 0.15f, 0.16f);
         private static readonly Color Ink = new(0.075f, 0.082f, 0.071f);
 
         public UniformPreviewElement()
@@ -60,6 +59,8 @@ namespace KokoSim.Unity.Squad
             var under = C(_colors.Undershirt);
             var socks = C(_colors.Socks);
             var cap = C(_colors.CapCrown);
+            var visor = C(_colors.CapVisor);
+            var shoes = C(_colors.Shoes);
 
             // ── 脚（ズボン → ソックス → シューズ）。先に描いて胴で上を隠す ──
             Quad(p, pants, 0.34f, 0.52f, 0.47f, 0.78f);   // 左脚
@@ -71,8 +72,8 @@ namespace KokoSim.Unity.Squad
             }
             Quad(p, socks, 0.355f, 0.78f, 0.465f, 0.90f);
             Quad(p, socks, 0.535f, 0.78f, 0.645f, 0.90f);
-            Quad(p, Shoes, 0.335f, 0.90f, 0.475f, 0.945f);
-            Quad(p, Shoes, 0.525f, 0.90f, 0.665f, 0.945f);
+            Quad(p, shoes, 0.335f, 0.90f, 0.475f, 0.945f);
+            Quad(p, shoes, 0.525f, 0.90f, 0.665f, 0.945f);
 
             // ── 腕（袖＝ユニ上／前腕＝アンダーシャツ） ──
             Quad(p, shirt, 0.20f, 0.28f, 0.32f, 0.44f);
@@ -91,7 +92,7 @@ namespace KokoSim.Unity.Squad
             // ── 頭・帽子 ──
             Quad(p, Skin, 0.415f, 0.115f, 0.585f, 0.245f);
             Quad(p, cap, 0.40f, 0.075f, 0.60f, 0.135f);   // クラウン
-            Quad(p, cap, 0.40f, 0.135f, 0.66f, 0.155f);   // つば（クラウンと同色＝購入素体は1メッシュ）
+            Quad(p, visor, 0.40f, 0.135f, 0.66f, 0.155f);   // つば（TeamColors.CapVisor）
         }
 
         private void Quad(Painter2D p, Color color, float x0, float y0, float x1, float y1)

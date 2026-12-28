@@ -46,7 +46,7 @@ namespace KokoSim.Unity.Players
             _state = new PlayerDetailState();
             _root = GetComponent<UIDocument>().rootVisualElement;
 
-            // 背番号は純数字（index+1）＝コンデンス数字書体（design-16 §2「純数字セルのみ」）。62px の大見出し数字なので f-num-bd。
+            // 背番号は純数字（DevelopingPlayer.UniformNumber）＝コンデンス数字書体（design-16 §2「純数字セルのみ」）。62px の大見出し数字なので f-num-bd。
             _root.Q<Label>("number")?.AddToClassList("f-num-bd");
 
             // レーダーは部品辞書の共通部品（チーム総合力・練習試合・試合開始前と同一の描画）。

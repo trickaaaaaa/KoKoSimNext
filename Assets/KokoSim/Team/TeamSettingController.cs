@@ -85,7 +85,7 @@ namespace KokoSim.Unity.Squad
         // ---- プレビュー ---------------------------------------------------------
 
         /// <summary>
-        /// 実物（対決ビューと同じ <see cref="Match.DuelStageRig"/>）を組み、打者を正面から見る構図にする。
+        /// 実物（対決ビューと同じ <see cref="Match.DuelStageRig"/>）を組み、投手と打者を並べて立たせる構図にする（#1620）。
         /// 組めなければ模式図へ落ちる。<b>rig は画面を離れるときに必ず捨てる</b>＝
         /// HideAndDontSave の残骸がPlay終了・ドメインリロードを跨いで生き残るため。
         /// </summary>
@@ -97,7 +97,7 @@ namespace KokoSim.Unity.Squad
             _rig = new Match.DuelStageRig();
             if (_rig.Available)
             {
-                _rig.PosePreviewStanding();   // 投手だけ直立で残す（配色以外を画から追い出す）
+                _rig.PosePreviewStanding();   // 投手と打者を並べて立たせる（配色以外を画から追い出す・#1620）
                 _rig.FramePreview(PreviewCamPos, PreviewLookAt, PreviewFrameHeightM);
                 _rigView = new Match.DuelViewElement();
                 _rigView.BindRig(_rig);

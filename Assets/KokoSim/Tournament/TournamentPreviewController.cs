@@ -11,7 +11,7 @@ namespace KokoSim.Unity.Tournament
 {
     /// <summary>
     /// 大会画面のコントローラ（設計書06 §3.5b）。UIDocument（TournamentPreview.uxml）に
-    /// 3つのサブビューを持ち、画面内で切り替える（新規シーンGameObjectを作らない）。
+    /// 4つのサブビューを持ち、画面内で切り替える（新規シーンGameObjectを作らない）。
     ///   1. トーナメント: 自校の勝ち上がり＋各回戦の結果（既定）
     ///   2. 大会展望: 優勝争いの構図＋注目選手
     ///   3. 校別詳細: トーナメント表の高校名クリックで開く（ベンチ入りメンバー表＋チーム寸評, issue #189）
@@ -135,7 +135,7 @@ namespace KokoSim.Unity.Tournament
         /// <summary>
         /// 共通トップバー（Components/TopBar.uxml）の動的値を埋める。週は全画面共有の GameClock、
         /// 総合ランクは共有ロスター由来の TeamOverall を単一ソースとして引く（選手/メンバー/練習画面と同じ）。
-        /// 部費・名声・信頼度は現状どの画面も固定表示のため TopBar の既定値をそのまま使う。
+        /// 部費・名声は TopBarMeters.Fill が実際の値を入れる。信頼度は画面から外れている（#1603）。
         /// </summary>
         private void RenderTopBar()
         {

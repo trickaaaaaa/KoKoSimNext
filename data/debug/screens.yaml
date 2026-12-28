@@ -2932,6 +2932,22 @@ screens:
       - wait: 20
       - shot: 03-cap-changed-too
 
+  # 模式図（3D の素体が読めないときの代替）でスパイク・つばの色が絵に出ること（#3060 項目4）。
+  # 素体が読める環境では 3D のプレビューが出る＝模式図を出すには素体を読めない状態にする（TeamSettingController.BuildPreview の分岐。撮るときは一時的にその条件を false にする）
+  - id: team-setting-fallback-3060
+    name: "チーム設定の模式図: スパイクを送ると靴の色が変わる（#3060）"
+    steps:
+      - new_game: {seed: 1}
+      - show: TeamSetting
+      - wait: 40
+      - shot: 01-initial
+      - call: StepForCapture(6, 1)
+      - wait: 20
+      - shot: 02-shoes-changed
+      - call: StepForCapture(6, 1)
+      - wait: 20
+      - shot: 03-shoes-changed-again
+
   - id: new-game-helmet-1620
     name: "新規ゲーム設定: ヘルメットの行を送ると、プレビューの打者のヘルメットだけ変わる（issue #1620）"
     steps:

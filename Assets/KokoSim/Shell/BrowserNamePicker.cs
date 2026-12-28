@@ -16,7 +16,7 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public sealed class BrowserNamePicker
     {
-        /// <summary>Windows 版の候補ボタンの数（ブラウザ版は小窓に全部出す）。</summary>
+        /// <summary>Windows 版の候補ボタンの数（ブラウザ版は小窓に全部出す）。入りきらない候補は NewGameSetupController.FitSuggestions が隠す。</summary>
         public const int CandidateCount = 6;
 
         private const string Empty = "―";
