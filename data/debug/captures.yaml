@@ -3632,3 +3632,22 @@ captures:
     probes: [HbpDiag]
     video: {from: start, to: end, fps: 20}
     overrides: {DuelTuning.HbpPlateYForCapture: 0.3, DuelTuning.BatterForceLeftForCapture: true}
+  # 押し出し・サヨナラ（試合の流れの中で、死球の場面から次の打席・サヨナラの場面へ移るところ）
+  - id: hbp-walk-in-run-3306
+    name: "押し出し死球（5回裏1死満塁・次の打者へ。issue #3306）"
+    scenario: ibb-bases-loaded-lab
+    force: HitByPitch
+    view: rig
+    duel_seconds: 9.0
+    probes: [HbpDiag]
+    video: {from: start, to: end, fps: 20}
+    overrides: {DuelTuning.HbpPlateYForCapture: 0.85}
+  - id: hbp-walkoff-3306
+    name: "サヨナラ死球（9回裏2死満塁・同点。issue #3306）"
+    scenario: game-end-walkoff-walk-lab
+    force: HitByPitch
+    view: rig
+    duel_seconds: 11.0
+    probes: [HbpDiag]
+    video: {from: start, to: end, fps: 20}
+    overrides: {DuelTuning.HbpPlateYForCapture: 0.85}
