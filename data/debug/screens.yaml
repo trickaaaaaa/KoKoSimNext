@@ -4934,8 +4934,3 @@ screens:
       - wait: 5
       - read: sss-strong-aim
       - shot: 01-start-strength
-  - id: no-new-game-fails-3080
-    name: "確認用: new_game が無いレシピで週を送ると FAILED になる（わざと失敗させる。issue #3080）"
-    steps:
-      - advance_weeks: 5
-      - shot: 01-never
