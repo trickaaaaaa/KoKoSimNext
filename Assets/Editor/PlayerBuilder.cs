@@ -277,6 +277,7 @@ namespace KokoSim.EditorTools
             ("Assets/KokoSim/Audio/Vendor/VoiceVox/Resources", "場内放送の声", "Voice/KyushuSora/Announce/"),
             ("Assets/KokoSim/Audio/Vendor/OnJin", "打球・捕球の効果音", "Sfx/OnJin/"),
             ("Assets/KokoSim/Audio/Vendor/Cheer", "歓声", "Sfx/Cheer/"),
+            ("Assets/KokoSim/Audio/Own/Resources", "死球の当たる音", "Sfx/Own/"),
         };
 
         private static string Few(System.Collections.Generic.IReadOnlyList<string> names)
