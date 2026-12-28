@@ -517,26 +517,6 @@ namespace KokoSim.Unity.Match
             return Mathf.Sqrt(best) - HbBallRadiusM;
         }
 
-        /// <summary>点 p から三角形 abc への最近点（Ericson, Real-Time Collision Detection）。</summary>
-        private static Vector3 ClosestOnTriangle(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
-        {
-            var ab = b - a; var ac = c - a; var ap = p - a;
-            float d1 = Vector3.Dot(ab, ap), d2 = Vector3.Dot(ac, ap);
-            if (d1 <= 0f && d2 <= 0f) return a;
-            var bp = p - b; float d3 = Vector3.Dot(ab, bp), d4 = Vector3.Dot(ac, bp);
-            if (d3 >= 0f && d4 <= d3) return b;
-            float vc = d1 * d4 - d3 * d2;
-            if (vc <= 0f && d1 >= 0f && d3 <= 0f) return a + ab * (d1 / (d1 - d3));
-            var cp = p - c; float d5 = Vector3.Dot(ab, cp), d6 = Vector3.Dot(ac, cp);
-            if (d6 >= 0f && d5 <= d6) return c;
-            float vb = d5 * d2 - d1 * d6;
-            if (vb <= 0f && d2 >= 0f && d6 <= 0f) return a + ac * (d2 / (d2 - d6));
-            float va = d3 * d6 - d5 * d4;
-            if (va <= 0f && d4 - d3 >= 0f && d5 - d6 >= 0f) return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
-            float den = 1f / (va + vb + vc);
-            return a + ab * (vb * den) + ac * (vc * den);
-        }
-
         private const float HbBallRadiusM = 0.037f;
 
         /// <summary>歩き出しの向き: 腰の動き（ステージローカル・水平）と、打者から一塁へ向かう向きのなす角[度]。</summary>
