@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Season;
 using Xunit;
 
@@ -75,6 +76,86 @@ public sealed class UniformNumberAssignerTests
             Assert.Equal(i + 1, roster[i].UniformNumber);
         Assert.Equal(0, roster[20].UniformNumber);
         Assert.Equal(0, roster[21].UniformNumber);
+    }
+
+    // 全守備位置の適性を50（中庸）にそろえ、指定位置だけ本職（90）にする。
+    private static void MakeNaturalAt(DevelopingPlayer p, FieldPosition pos)
+    {
+        foreach (var f in new[] { FieldPosition.Catcher, FieldPosition.FirstBase, FieldPosition.SecondBase,
+                     FieldPosition.ThirdBase, FieldPosition.Shortstop, FieldPosition.LeftField,
+                     FieldPosition.CenterField, FieldPosition.RightField })
+            p.SetAptitude(f, 50);
+        p.SetAptitude(pos, 90);
+    }
+
+    [Fact]
+    public void AutoAssign_puts_the_top8_into_the_numbers_that_maximize_fielding()
+    {
+        // 総合順 P00(=1番) / P01..P08 が 2〜9番の8人。P01 は遊撃が本職（既定なら2番＝捕手になる）。
+        var roster = Roster(12);
+        MakeNaturalAt(roster[1], FieldPosition.Shortstop);
+
+        UniformNumberAssigner.AutoAssign(roster);
+
+        Assert.Equal(6, roster[1].UniformNumber);   // 遊撃＝背番号6
+        // 2〜9番に入る顔ぶれは総合の上位8人のまま。
+        var field = roster.Where(p => p.UniformNumber is >= 2 and <= 9).Select(p => p.Name).OrderBy(n => n).ToList();
+        Assert.Equal(Enumerable.Range(1, 8).Select(i => $"P{i:00}"), field);
+        // 10番以降は総合順のまま。
+        Assert.Equal(10, roster[9].UniformNumber);
+        Assert.Equal(11, roster[10].UniformNumber);
+        Assert.True(UniformNumberAssigner.Validate(roster));
+    }
+
+    [Fact]
+    public void AutoAssign_with_equal_aptitudes_keeps_the_overall_order_for_2_to_9()
+    {
+        var roster = Roster(12);
+        UniformNumberAssigner.AutoAssign(roster);
+        for (var i = 1; i <= 8; i++) Assert.Equal(i + 1, roster[i].UniformNumber);
+    }
+
+    [Fact]
+    public void FillVacancies_gives_vacant_field_numbers_to_best_fielder_for_that_position()
+    {
+        var roster = Roster(14);
+        UniformNumberAssigner.AutoAssign(roster);   // 1〜14
+        // 6番（遊撃）と 3番（一塁）が空く。ベンチ外へ戻した2人に加え、控えに遊撃の本職を作る。
+        var bench = Enumerable.Range(0, 3).Select(i => Guy($"B{i}", 40 - i)).ToList();
+        MakeNaturalAt(bench[2], FieldPosition.Shortstop);   // 総合は最下位だが遊撃が本職
+        MakeNaturalAt(bench[0], FieldPosition.FirstBase);
+        foreach (var b in bench) b.SetLevel(AbilityKind.Fielding, 80);   // 守備力は同程度＝適性の差で決まる
+        roster.AddRange(bench);
+        var sixth = roster.First(p => p.UniformNumber == 6);
+        var third = roster.First(p => p.UniformNumber == 3);
+        sixth.UniformNumber = 0; third.UniformNumber = 0;
+        // ベンチ外は sixth/third/B0/B1/B2。sixth/third は適性50なので遊撃・一塁の本職(B2/B0)が勝つ。
+
+        UniformNumberAssigner.FillVacancies(roster);
+
+        Assert.Equal(6, bench[2].UniformNumber);
+        Assert.Equal(3, bench[0].UniformNumber);   // 一塁＝背番号3
+        Assert.True(UniformNumberAssigner.Validate(roster));
+    }
+
+    [Fact]
+    public void FillVacancies_ties_go_to_roster_order_and_leave_assigned_numbers_alone()
+    {
+        var roster = Roster(12);
+        UniformNumberAssigner.AutoAssign(roster);
+        var keepers = roster.Where(p => p.UniformNumber is not (5 or 12)).ToDictionary(p => p, p => p.UniformNumber);
+        var a = Guy("X1", 60); var b = Guy("X2", 60);   // 適性も総合も同じ
+        roster.Add(a); roster.Add(b);
+        roster.First(p => p.UniformNumber == 5).UniformNumber = 0;
+        roster.First(p => p.UniformNumber == 12).UniformNumber = 0;
+        var wasFive = roster.First(p => p.UniformNumber == 0 && p != a && p != b);
+
+        UniformNumberAssigner.FillVacancies(roster);
+
+        // 5番は同点なら元のロスター順で先に居る選手（wasFive）。
+        Assert.Equal(5, wasFive.UniformNumber);
+        foreach (var kv in keepers) Assert.Equal(kv.Value, kv.Key.UniformNumber);
+        Assert.True(UniformNumberAssigner.Validate(roster));
     }
 
     [Fact]

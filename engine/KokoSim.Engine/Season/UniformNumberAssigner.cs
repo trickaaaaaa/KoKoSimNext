@@ -40,6 +40,65 @@ public static class UniformNumberAssigner
         ace.UniformNumber = 1;
         for (var rank = 0; rank < ranked.Count; rank++)
             ranked[rank].UniformNumber = rank + 2 <= BenchSize ? rank + 2 : 0;
+
+        // 2〜9番に入る8人（総合の上位8人）は変えず、その8人の番号を守備適性で並べ替える（issue #3152）。
+        // 8人に満たないときは並べ替えない（欠員の守備位置を割り当てる意味が無い）。
+        if (ranked.Count < FieldSlotCount) return;
+        var best = BestFieldAssignment(ranked.Take(FieldSlotCount).ToList());
+        for (var i = 0; i < FieldSlotCount; i++)
+            ranked[i].UniformNumber = FirstFieldNumber + best[i];
+    }
+
+    // 背番号2〜9＝捕・一・二・三・遊・左・中・右（RosterTeamBuilder の守備スロット順と同じ）。
+    private const int FirstFieldNumber = 2;
+    private const int FieldSlotCount = 8;
+    private static readonly Match.Field.FieldPosition[] FieldSlots =
+    {
+        Match.Field.FieldPosition.Catcher, Match.Field.FieldPosition.FirstBase, Match.Field.FieldPosition.SecondBase,
+        Match.Field.FieldPosition.ThirdBase, Match.Field.FieldPosition.Shortstop, Match.Field.FieldPosition.LeftField,
+        Match.Field.FieldPosition.CenterField, Match.Field.FieldPosition.RightField,
+    };
+    private static readonly Match.Fielding.FieldingCoefficients FieldingDefaults = new();
+
+    /// <summary>
+    /// 野手8人を8つの守備位置へ、実効守備力（<see cref="EffectiveFielding.Raw(DevelopingPlayer, Match.Field.FieldPosition, Match.Fielding.FieldingCoefficients)"/>）の
+    /// 総和が最大になるよう割り当てる。8!=40320通りの全探索。同点は先に見つかった（＝入力順に近い）割当を採る。
+    /// </summary>
+    private static int[] BestFieldAssignment(IReadOnlyList<DevelopingPlayer> fielders)
+    {
+        var n = FieldSlotCount;
+        var weight = new double[n][];
+        for (var i = 0; i < n; i++)
+        {
+            weight[i] = new double[n];
+            for (var j = 0; j < n; j++)
+                weight[i][j] = EffectiveFielding.Raw(fielders[i], FieldSlots[j], FieldingDefaults);
+        }
+
+        var used = new bool[n];
+        var current = new int[n];
+        var best = new int[n];
+        var bestScore = double.NegativeInfinity;
+
+        void Recurse(int i, double score)
+        {
+            if (i == n)
+            {
+                if (score > bestScore) { bestScore = score; Array.Copy(current, best, n); }
+                return;
+            }
+            for (var j = 0; j < n; j++)
+            {
+                if (used[j]) continue;
+                used[j] = true;
+                current[i] = j;
+                Recurse(i + 1, score + weight[i][j]);
+                used[j] = false;
+            }
+        }
+
+        Recurse(0, 0);
+        return best;
     }
 
     private static readonly Nation.TeamStrengthCoefficients StrengthDefaults = new();
@@ -80,16 +139,31 @@ public static class UniformNumberAssigner
         for (var n = 1; n <= BenchSize; n++)
             if (!taken.Contains(n)) vacant.Add(n);
 
-        var benchOut = roster
-            .Select((player, index) => (player, index))
-            .Where(t => t.player.UniformNumber == 0)
-            .OrderByDescending(t => t.player.AverageLevel())
-            .Select(t => t.player)
-            .ToList();
+        // 空いた2〜9番は、その番号の守備位置の実効守備力がいちばん高いベンチ外の選手へ（issue #3152）。
+        // 番号の小さい順に1つずつ選ぶ。同点は元のロスター順。
+        var pool = roster.Where(p => p.UniformNumber == 0).ToList();
+        var rest = new List<int>();
+        foreach (var number in vacant)
+        {
+            var slot = number - FirstFieldNumber;
+            if (slot < 0 || slot >= FieldSlotCount) { rest.Add(number); continue; }
+            if (pool.Count == 0) break;
+            var pick = 0;
+            var pickScore = EffectiveFielding.Raw(pool[0], FieldSlots[slot], FieldingDefaults);
+            for (var i = 1; i < pool.Count; i++)
+            {
+                var score = EffectiveFielding.Raw(pool[i], FieldSlots[slot], FieldingDefaults);
+                if (score > pickScore) { pick = i; pickScore = score; }
+            }
+            pool[pick].UniformNumber = number;
+            pool.RemoveAt(pick);
+        }
 
-        var count = Math.Min(vacant.Count, benchOut.Count);
+        // 残り（1番が埋まらなかった場合・10〜20番）は従来どおり総合の能力順。
+        var remaining = pool.OrderByDescending(p => p.AverageLevel()).ToList();   // 安定ソート＝同点は元のロスター順
+        var count = Math.Min(rest.Count, remaining.Count);
         for (var i = 0; i < count; i++)
-            benchOut[i].UniformNumber = vacant[i];
+            remaining[i].UniformNumber = rest[i];
     }
 
     /// <summary>
