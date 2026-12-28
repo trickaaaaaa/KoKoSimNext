@@ -159,7 +159,7 @@ namespace KokoSim.Unity.Tournament
                 d.Title, d.Field, berths: berths, nextStageName: nextStageName,
                 yearIndex: KokoSim.Unity.Shell.GameSession.Current.Year,
                 teamProvider: TeamFor,
-                statsForSchool: id => BookFor(id, statScope),
+                statsForSchool: id => BlurbBookFor(id, statScope),
                 stage: stage,
                 phrases: KokoSim.Unity.Shell.PreviewPhrasesProvider.Default,
                 strengthCoefficients: KokoSim.Unity.Shell.TeamStrengthCoeff.Default,
@@ -301,7 +301,7 @@ namespace KokoSim.Unity.Tournament
                 teamProvider: TeamFor, stage: stage,
                 phrases: KokoSim.Unity.Shell.PreviewPhrasesProvider.Default,
                 strengthCoefficients: KokoSim.Unity.Shell.TeamStrengthCoeff.Default,
-                statsForSchool: id => BookFor(id, blurbScope),
+                statsForSchool: id => BlurbBookFor(id, blurbScope),
                 springRanks: SpringRanksOf(d.Kind),
                 periodForSchool: SenbatsuPeriodOf(d));
 
@@ -626,6 +626,13 @@ namespace KokoSim.Unity.Tournament
                 _ => lookup.CurrentTournamentBook(schoolId),
             };
         }
+
+        /// <summary>
+        /// 紹介文の材料にする成績。裏で打ち直している途中の学校は null（成績に触れない文になる）＝途中の数字を大会の成績として
+        /// 書かない（issue #3427）。
+        /// </summary>
+        internal static KokoSim.Engine.Stats.StatBook BlurbBookFor(int schoolId, StatScope scope)
+            => KokoSim.Unity.Shell.BackgroundSims.IsReplayingQualifier(schoolId) ? null : BookFor(schoolId, scope);
 
         /// <summary>
         /// 出場校1校のチーム（登録メンバー・注目選手の材料）。相手校は永続ロスター（#80）＝実戦と同一ソース。

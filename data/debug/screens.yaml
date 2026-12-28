@@ -5028,7 +5028,7 @@ screens:
       - shot: 01-list-by-tournament
 
   - id: preview-text-summer-3427
-    name: "夏の県大会の展望の紹介文（issue #3427）: 開幕前の成績行に「未出場」を書かない・甲子園の出場歴は夏だけ・4校と4人の文が重ならない。01=展望 / 02=1校詳細"
+    name: "夏の県大会の展望の文（issue #3427）: 開幕前の成績行に「未出場」を書かない・甲子園の出場歴は夏だけ・4校と4人の文が重ならない。01=展望 / 02=1校詳細"
     steps:
       - new_game: {seed: 1, prefecture: 13}
       - call: TutorialService.Progress.Dismiss()
@@ -5045,7 +5045,7 @@ screens:
       - shot: {name: 01-preview, h: 2400}
 
   - id: preview-text-koshien-3427
-    name: "センバツと夏の甲子園の展望の紹介文（issue #3427）: 秋の成績は学校ごとの大会名（九州大会・21世紀枠は県大会）、出場歴はセンバツ＝春だけ・夏の甲子園＝夏だけ。01=センバツ / 02=21世紀枠の1校 / 03=夏の甲子園 / 04=名簿の1校"
+    name: "センバツと夏の甲子園の展望の文（issue #3427）: 秋の成績は学校ごとの大会名（九州大会・21世紀枠は県大会）、出場歴はセンバツ＝春だけ・夏の甲子園＝夏だけ。01=センバツ / 02=21世紀枠の1校 / 03=夏の甲子園 / 04=名簿の1校"
     steps:
       - show: DebugStartSetup
       - wait: 5
@@ -5075,6 +5075,7 @@ screens:
       - shot: {name: 02-senbatsu-century, h: 2400}
       - advance_to_kind: SummerKoshien
       - call: EventService.Clear()
+      - call: KoshienQualifierStatsSim.EnsureCompleted()
       - show: HomeDashboard
       - wait: 10
       - show: TournamentPreview

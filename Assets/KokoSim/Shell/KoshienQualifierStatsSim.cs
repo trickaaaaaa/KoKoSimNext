@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using KokoSim.Engine.Core;
@@ -38,6 +39,10 @@ namespace KokoSim.Unity.Shell
         private static int _nextJob;         // Interlocked。次に取る校の添字（ワーカーが奪い合う）。
         private static volatile int _total;  // 対象の校数（進捗の母数）。
         private static int _matchesResolved; // Interlocked。解決した累計試合数（定期GCの分母）。
+        private static readonly ReplayingSchools Unfinished = new ReplayingSchools();
+
+        /// <summary>この学校の打ち直しがまだ終わっていないか（＝帳簿は途中の数字・issue #3427）。</summary>
+        public static bool IsReplaying(int schoolId) => Unfinished.Contains(schoolId);
 
         /// <summary>背景の打ち直しがまだ走っているか。</summary>
         public static bool Running
@@ -78,6 +83,7 @@ namespace KokoSim.Unity.Shell
             var brains = new EnemyAiBrainFactory();
 
             _total = pending.Count;
+            Unfinished.Begin(pending.Select(r => r.ChampionId));
             Volatile.Write(ref _done, 0);
             Volatile.Write(ref _nextJob, 0);
             Volatile.Write(ref _matchesResolved, 0);
@@ -114,6 +120,7 @@ namespace KokoSim.Unity.Shell
                 result, NationService.SchoolById, resolver, stats, TournamentEntry.Schedule,
                 QualifierStatsSim.RoundsFor(result.Entrants), yearIndex, rng, afterMatch: PauseGate);
 
+            Unfinished.Finish(result.ChampionId);
             Interlocked.Increment(ref _done);
             BackgroundWork.Sleep(StepSleepMs);
             return true;
@@ -145,6 +152,7 @@ namespace KokoSim.Unity.Shell
             catch (AggregateException e) { UnityEngine.Debug.LogException(e.GetBaseException()); }   // 個々の校の失敗は握り潰す（読み物なので進行は止めない）が、ログは出す（issue #1226）
             _task = null;
             _total = 0;
+            Unfinished.Clear();
             Volatile.Write(ref _done, 0);
         }
     }
