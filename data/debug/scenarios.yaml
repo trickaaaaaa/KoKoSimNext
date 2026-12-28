@@ -551,6 +551,16 @@ scenarios:
     top: true
     outs: 0
     seed: 20262281
+  - id: loaded-fly-out-lab
+    name: 守備検証・満塁でライトフライ（1回表1死満塁・issue #3096 名札の枠）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 1
+    bases: [1, 2, 3]
+    seed: 20261724
+
   # フェアのフライアウト（比較用・issue #1081）。打者走者が一塁へ走るぶん play.Dur が長い。
   - id: fair-fly-out-lab
     name: 守備検証・ライトフライを捕ってアウト（1回表無死）

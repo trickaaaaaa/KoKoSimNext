@@ -81,7 +81,8 @@ namespace KokoSim.Unity.Match
         /// 守備の7人を生成する（2回目以降は何もしない）。
         ///
         /// 打席中は対決構図（望遠2.9°＝本塁で幅7m）の**フレーム外**なので既定で伏せておくが、
-        /// 生成そのものは打球が出る前に済ませる＝打球の瞬間に7体 Instantiate は間に合わない。
+        /// 生成は守備ビューの開始（BeginFieldPlay）の中で行う＝最初の打球の切り替わりのコマで走者・塁審・コーチ込み16体を作る。
+        /// 先出しはしていない（切り替わりのコマの長さは未計測・#3096 項目3）。
         /// </summary>
         public void EnsureFieldCast()
         {
@@ -5614,12 +5615,19 @@ namespace KokoSim.Unity.Match
         /// <summary>本塁からの距離[m]（方位角θ・+Z=センターから+X側が正）。2Dの FencePoint と同式。</summary>
         private float FenceR(float th) => (float)_field.FenceDistance(th);
 
-        /// <summary>焼いたメッシュのままの寸法か（変形が要らない）。</summary>
-        private bool FieldIsBaked =>
+        /// <summary>水平の寸法（左右中のフェンス距離）が焼いたままか。</summary>
+        private bool FieldPlanIsBaked =>
             Mathf.Approximately((float)_field.LeftFenceM, BakedLeftM)
             && Mathf.Approximately((float)_field.RightFenceM, BakedRightM)
-            && Mathf.Approximately((float)_field.CenterFenceM, BakedCenterM)
-            && Mathf.Approximately((float)_field.FenceHeightM, BakedFenceHeightM);
+            && Mathf.Approximately((float)_field.CenterFenceM, BakedCenterM);
+
+        /// <summary>フェンス高が焼いたままか（高さが変わるのは fence_outfield だけ）。</summary>
+        private bool FenceHeightIsBaked =>
+            Mathf.Approximately((float)_field.FenceHeightM, BakedFenceHeightM);
+
+        /// <summary>この部品が変形の複製を要するか（#3096）。水平が焼いたままなら、高さだけ違っても fence_outfield 以外は元のまま。</summary>
+        internal bool PartNeedsWarp(string partName) =>
+            !FieldPlanIsBaked || (!FenceHeightIsBaked && partName == "fence_outfield");
 
         /// <summary>
         /// 焼いた寸法の球場の点を、この試合の球場寸法へ写す（issue #771）。方位ごとのフェンス差
@@ -5652,7 +5660,7 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private Mesh WarpMeshToField(Mesh src, string partName)
         {
-            if (FieldIsBaked) return src;
+            if (!PartNeedsWarp(partName)) return src;
             // 内野だけの部品（塁・マウンド等）は変形しない＝複製もしない
             var b = src.bounds;
             float farX = Mathf.Max(Mathf.Abs(b.min.x), Mathf.Abs(b.max.x));

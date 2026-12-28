@@ -2251,6 +2251,16 @@ captures:
     manager: home
     view: rig
     duel_seconds: 1.5
+  - id: fieldlabels-loaded-fly-3096
+    name: "満塁の外野フライで頭上ラベルが画面に映る役者だけ（甲子園・issue #3096 項目2）"
+    scenario: loaded-fly-out-lab
+    manager: away
+    force: FlyOut
+    view: panel
+    overrides: {MatchLiveController.StadiumIdOverrideForCapture: koshien}
+    shots: [start+0.5, flight_end-0.5, flight_end]
+    probes: [FieldLabels]
+
   - id: crowd-fly-koshien-1844
     name: "観客の丸め方：外野フライ（甲子園・満員）（issue #1844）"
     scenario: fair-fly-out-lab
