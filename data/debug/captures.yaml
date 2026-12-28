@@ -611,7 +611,7 @@ captures:
     timeout_messenger: 0
     video: {from: start, to: end, fps: 24}
   # ── 打席の2球目以降の振りかぶりで球が手にある（issue #3095 ①）。カットバック（DuelHasCutToNextWindup）の1.3秒後がリリース＝
-  #    腕を引いて球が見える所（リリースの0.4〜0.1秒前）を撮る。手が割れるまではグラブと体に隠れて見えない ──
+  #    腕を引いて手の球が見える所・腕を上げた所・放した直後の3枚を撮る。手が割れるまではグラブと体に隠れて見えない ──
   - id: windup-ball-in-hand-3095
     name: "2球目の振りかぶりで投手の手に球がある（issue #3095）"
     scenario: offense-timeout-top-lab
