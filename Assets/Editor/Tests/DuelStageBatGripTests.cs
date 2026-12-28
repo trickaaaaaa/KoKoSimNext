@@ -87,12 +87,13 @@ namespace KokoSim.EditorTests
         public void HandsAreStackedByHandWidth_LowerHandNearerTheKnob(bool batterLeft)
         {
             var frames = Run(batterLeft, true);
-            int n = 0;
+            int n = 0, idx = -1;
             foreach (var f in frames)
             {
+                idx++;
                 if (f.W < 0.99f) continue;
                 n++;
-                Assert.That(f.AlongUp - f.AlongLow, Is.EqualTo(f.WidthWant).Within(0.01f), "両手の間隔が手の幅から外れた（拳に重なる／離れる）");
+                Assert.That(f.AlongUp - f.AlongLow, Is.EqualTo(f.WidthWant).Within(0.01f), $"コマ{idx}/{frames.Count}: 両手の間隔が手の幅から外れた（拳に重なる／離れる）下={f.AlongLow:F3} 上={f.AlongUp:F3}");
                 Assert.That(f.AlongLow, Is.LessThan(f.AlongUp), "下の手（骨の左手）が上の手より先に来ていない");
             }
             Assert.That(n, Is.GreaterThan(30), "握りが効いたコマが足りない（窓が閉じている）");
