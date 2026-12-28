@@ -405,6 +405,9 @@ namespace KokoSim.Unity.Home
                 id, KokoSim.Unity.Shell.ManagerService.Manager.Name, withEffect ? ManagerGrowthText.Effect(delta) : null);
         }
 
+        /// <summary>今週の練習で伸ばせる項目の控え（<see cref="RunGrowthWeek"/> が成長の対象項目を絞るのに読む）。</summary>
+        private HashSet<DevelopingPlayer> _trainableAtPractice = new HashSet<DevelopingPlayer>();
+
         /// <summary>
         /// 選手成長イベント（設計書03 §5.5・issue #611）。engine の <see cref="GrowthEventModel"/> は
         /// Phase 1 からあったが<b>ヘッドレスシム（SeasonEngine）からしか呼ばれておらず</b>、
@@ -416,8 +419,6 @@ namespace KokoSim.Unity.Home
         /// <para>効果の適用は engine が済ませる。ここは提示だけ＝<b>数値は係数と実測から作る</b>
         /// （スランプ週数は適用後の <see cref="DevelopingPlayer.SlumpWeeks"/> をそのまま読む）。</para>
         /// </summary>
-        private HashSet<DevelopingPlayer> _trainableAtPractice = new HashSet<DevelopingPlayer>();
-
         private void RunGrowthWeek()
         {
             var rng = _rng.Fork(WeeklyStream(GrowthStream));
@@ -997,8 +998,8 @@ namespace KokoSim.Unity.Home
             foreach (var n in notices)
             {
                 // タグ語彙は 成長 / 警告 / 発見 / 情報 の4つだけ（FeedItem の定義）。
-                // 「気づき」のような新語を足すと HomeDashboardController.TagTone が拾えず
-                // 既定の灰色に落ちる＝コードは通るのに画面だけ間違う。気づきは「発見」に載せる。
+                // 今の HomeDashboardController.BuildFeed は「警告」かどうかだけを見る（警告＝警告色・それ以外は同じ見た目）。
+                // 新語を足しても色は変わらず札の文字が増えるだけなので、気づきは「発見」に載せる。
                 newItems.Add(new FeedItem
                 {
                     When = "今週",
@@ -1489,12 +1490,13 @@ namespace KokoSim.Unity.Home
         private const int FeedBatchRoutineMax = 6;
         private const int FeedCapacity = 12;
 
+        /// <summary>古い世代（<c>_feedEpoch</c> 違い）の行を捨てる。</summary>
+        private void PruneFeed() => _feed.RemoveAll(f => f.Epoch != _feedEpoch);
+
         /// <summary>
         /// 新しい行を先頭へ積む（バッチ内の並びは保つ）。定常の行（練習の能力+1）は1回につき6件まで・
         /// 枠が溢れたら先に押し出す＝怪我・イベント・気づきなど重要な行が毎週の能力+1に埋もれない。
         /// </summary>
-        private void PruneFeed() => _feed.RemoveAll(f => f.Epoch != _feedEpoch);
-
         private void PushFeed(List<FeedItem> newItems)
         {
             var batch = new List<FeedItem>();
