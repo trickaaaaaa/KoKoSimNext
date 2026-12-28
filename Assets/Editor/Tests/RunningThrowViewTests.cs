@@ -143,6 +143,9 @@ namespace KokoSim.EditorTests
                     {
                         rig.SetFieldTime(t);
                         rig.Tick(dt);
+                        // ポーズが進んだコマは、接地（足で高さを合わせる）が前のポーズのまま＝同じ時刻でもう一度置いてから測る
+                        rig.SetFieldTime(t);
+                        rig.Tick(0f);
                         if (t < tc - 0.8f || t > tc + 0.4f) continue;   // 沈みの起点（高い所）は窓の手前0.4秒まで探す
                         if (!rig.RunningThrowPoseForTest(out float spread, out float hips, out _)) continue;
                         if (hips == lastHips) continue;   // ポーズが進んだコマだけ（12fps）
