@@ -1758,19 +1758,19 @@ namespace KokoSim.EditorTests
             Assert.That(start.HasValue, "塁審が組めていない（検査が空振りしている）");
             float prevY = start.Value.Pos.y;
             var xz0 = new Vector2(start.Value.Pos.x, start.Value.Pos.z);
-            float worst = 0f, maxJump = 0f, maxDrift = 0f;
+            float worst = 0f, maxJump = 0f, maxDrift = 0f, jumpAt = 0f;
             for (float t = 0.05f; t <= 5.5f; t += 1f / 60f)
             {
                 rig.SetFieldTime(t);
                 rig.Tick(1f / 60f);
                 var g = rig.BaseUmpGroundForTest(0).Value;
                 if (g.Clearance < -0.03f || g.Clearance > 0.02f) worst = Mathf.Max(worst, Mathf.Abs(g.Clearance));
-                maxJump = Mathf.Max(maxJump, Mathf.Abs(g.Pos.y - prevY));
+                if (Mathf.Abs(g.Pos.y - prevY) > maxJump) { maxJump = Mathf.Abs(g.Pos.y - prevY); jumpAt = t; }
                 prevY = g.Pos.y;
                 maxDrift = Mathf.Max(maxDrift, (new Vector2(g.Pos.x, g.Pos.z) - xz0).magnitude);
             }
             Assert.That(worst, Is.EqualTo(0f).Within(1e-6f), "低い方の足が地面から -3〜+2cm を外れた（最大 " + worst + "m）");
-            Assert.That(maxJump, Is.LessThan(0.05f), "1コマで体の高さが5cm以上飛んだ");
+            Assert.That(maxJump, Is.LessThan(0.05f), "1コマで体の高さが5cm以上飛んだ（t=" + jumpAt + " 秒）");
             Assert.That(maxDrift, Is.LessThan(0.001f), "塁審の横の位置が動いた");
         }
 
