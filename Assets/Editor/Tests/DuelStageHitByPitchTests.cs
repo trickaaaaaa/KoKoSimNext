@@ -217,5 +217,17 @@ namespace KokoSim.EditorTests
             rig.SetHandedness(false, false);
             Assert.That(rig.HbBatToHandForTest(), Is.LessThan(0.06f), "左右が替わった瞬間にバットが元の場所に残った（左→右）");
         }
+
+        [TestCase(false)] [TestCase(true)]
+        public void ZZ_Experiment(bool left)
+        {
+            var rig = Pitch(left, 0.85f, true);
+            RunToEnd(rig);
+            var sb = new System.Text.StringBuilder();
+            float next = 2.0f;
+            foreach (var q in rig.HbSamplesForTest)
+                if (q.Since >= next) { next += 0.2f; sb.Append($"[{q.Since:F1}s ({q.Hips.x:F2},{q.Hips.z:F2}) go{q.GoYaw:F0}]"); }
+            Assert.Fail($"EXP left={left} {sb}");
+        }
     }
 }
