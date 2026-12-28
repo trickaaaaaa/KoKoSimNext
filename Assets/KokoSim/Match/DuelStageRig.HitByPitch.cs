@@ -194,15 +194,29 @@ namespace KokoSim.Unity.Match
 
         private static float Ssr(float a, float b, float t) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));
 
-        /// <summary>球が当たる体の点（stage-local）。投手側の表面。</summary>
+        /// <summary>
+        /// 球が当たる体の点（stage-local）。投手側の表面。腕・足は骨の線から**骨に直角に**投手側へ半径ぶん出した点
+        /// （斜めに構えた腕へ真っ直ぐ +z へ出すと表面から浮く）。
+        /// </summary>
         private Vector3 HbContact()
         {
             var an = _batter.Animator;
             Vector3 P(HumanBodyBones b) => _root.transform.InverseTransformPoint(an.GetBoneTransform(b).position);
-            if (_hbPart == HbPart.Arm) return Vector3.Lerp(P(HumanBodyBones.LeftUpperArm), P(HumanBodyBones.LeftLowerArm), 0.45f) + new Vector3(0f, 0f, 0.07f);
-            if (_hbPart == HbPart.Leg) return Vector3.Lerp(P(HumanBodyBones.LeftLowerLeg), P(HumanBodyBones.LeftFoot), 0.35f) + new Vector3(0f, 0f, 0.07f);
+            Vector3 OnLimb(HumanBodyBones from, HumanBodyBones to, float t, float reach)
+            {
+                var a = P(from); var axis = P(to) - a;
+                var n = Vector3.ProjectOnPlane(Vector3.forward, axis);
+                n = n.sqrMagnitude < 1e-6f ? Vector3.forward : n.normalized;
+                return a + axis * t + n * reach;
+            }
+            if (_hbPart == HbPart.Arm) return OnLimb(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, 0.45f, HbArmReachM);
+            if (_hbPart == HbPart.Leg) return OnLimb(HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, 0.35f, HbLegReachM);
             return Vector3.Lerp(P(HumanBodyBones.Hips), P(HumanBodyBones.Chest), 0.75f) + new Vector3(0f, 0f, 0.13f);
         }
+
+        // 骨の線から球の中心までの距離[m]＝腕・足の半径＋球の半径−へこみ
+        private const float HbArmReachM = 0.07f;
+        private const float HbLegReachM = 0.08f;
 
         // ── 毎コマ: 骨を動かす前 ────────────────────────────────────
 
