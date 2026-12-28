@@ -4934,3 +4934,20 @@ screens:
       - wait: 5
       - read: sss-strong-aim
       - shot: 01-start-strength
+
+  - id: analytics-list-tournament-3067
+    name: "選手分析［一覧］の［大会別］＝いまの部員が出た大会だけが選択肢に並ぶ（issue #3067）"
+    size: {w: 1280, h: 720}
+    steps:
+      - new_game: {seed: 1}
+      - advance_weeks: 11
+      - advance_to_match_day: ""
+      - play_tournament: ""
+      - call: EventService.Clear()
+      - show: PlayerAnalytics
+      - wait: 10
+      - click: .pa-tab[3]
+      - wait: 8
+      - click: .seg-tab[2]
+      - wait: 8
+      - shot: 01-list-by-tournament
