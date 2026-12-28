@@ -3574,3 +3574,61 @@ captures:
     shots: [catch-0.4, catch, catch+0.15, release, release+0.3, release+0.9]
     video: {from: catch-0.8, to: release+1.2, fps: 30}
     probes: [RunningThrowDiag, FielderDiag]
+
+  # ── 死球の場面（issue #3306）。当たる高さで腕・背中・足に分かれ、当たってから約3.8秒（一塁へ歩き出すまで）見せる。
+  # 強制発動の死球は投球を省いて高さが無いので DuelTuning.HbpPlateYForCapture で決める（球は体の当たる点へ寄せて運ぶ）。
+  # probes の hbp は場面の部位・段・時計。動画は 20fps で投球から歩き出しまで（duel_seconds 9）。
+  - id: hbp-arm-right-3306
+    name: "死球・腕・右打者（issue #3306）"
+    scenario: fresh-start
+    force: HitByPitch
+    view: rig
+    duel_seconds: 9.0
+    probes: [HbpDiag]
+    video: {from: start, to: end, fps: 20}
+    overrides: {DuelTuning.HbpPlateYForCapture: 1.25}
+  - id: hbp-arm-left-3306
+    name: "死球・腕・左打者（issue #3306）"
+    scenario: fresh-start
+    force: HitByPitch
+    view: rig
+    duel_seconds: 9.0
+    probes: [HbpDiag]
+    video: {from: start, to: end, fps: 20}
+    overrides: {DuelTuning.HbpPlateYForCapture: 1.25, DuelTuning.BatterForceLeftForCapture: true}
+  - id: hbp-back-right-3306
+    name: "死球・背中・右打者（issue #3306）"
+    scenario: fresh-start
+    force: HitByPitch
+    view: rig
+    duel_seconds: 9.0
+    probes: [HbpDiag]
+    video: {from: start, to: end, fps: 20}
+    overrides: {DuelTuning.HbpPlateYForCapture: 0.85}
+  - id: hbp-back-left-3306
+    name: "死球・背中・左打者（issue #3306）"
+    scenario: fresh-start
+    force: HitByPitch
+    view: rig
+    duel_seconds: 9.0
+    probes: [HbpDiag]
+    video: {from: start, to: end, fps: 20}
+    overrides: {DuelTuning.HbpPlateYForCapture: 0.85, DuelTuning.BatterForceLeftForCapture: true}
+  - id: hbp-leg-right-3306
+    name: "死球・足・右打者（issue #3306）"
+    scenario: fresh-start
+    force: HitByPitch
+    view: rig
+    duel_seconds: 9.0
+    probes: [HbpDiag]
+    video: {from: start, to: end, fps: 20}
+    overrides: {DuelTuning.HbpPlateYForCapture: 0.3}
+  - id: hbp-leg-left-3306
+    name: "死球・足・左打者（issue #3306）"
+    scenario: fresh-start
+    force: HitByPitch
+    view: rig
+    duel_seconds: 9.0
+    probes: [HbpDiag]
+    video: {from: start, to: end, fps: 20}
+    overrides: {DuelTuning.HbpPlateYForCapture: 0.3, DuelTuning.BatterForceLeftForCapture: true}

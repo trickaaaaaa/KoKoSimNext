@@ -18,6 +18,11 @@ namespace KokoSim.Unity.Audio
     {
         private const string SfxDir = "Sfx/OnJin/";
         private const string CheerDir = "Sfx/Cheer/";
+        // 死球の当たった音は自作の合成（tools/audio/synth-hbp-thud.py）＝素材ではないので Git に入れてよい（Assets/KokoSim/Audio/Own/）
+        private const string OwnDir = "Sfx/Own/";
+        // ほかの効果音と並べた音量（捕球音 0.65〜0.8 と同じ聞こえ方。合成はピーク0.9で書き出し済み）
+        private const float HitByPitchBodyVolume = 0.85f;
+        private const float HitByPitchLegVolume = 0.75f;
 
         // 捕球音の段の境目[km/h]。高校生の球速帯（110〜150）を3つに割る
         private const float CatchMidKmh = 120f;
@@ -73,6 +78,12 @@ namespace KokoSim.Unity.Audio
             // 素材は控えめな音量で収録されているので、強い当たりは上限まで出す
             Play(SfxDir + bank, Mathf.Lerp(0.45f, 1.0f, s), Mathf.Lerp(0.92f, 1.03f, s));
         }
+
+        /// <summary>
+        /// 死球が体に当たった鈍い音（issue #3306）。<paramref name="onLeg"/> は足に当たったとき＝少し高く短い音。
+        /// </summary>
+        public static void PlayHitByPitch(bool onLeg)
+            => Play(OwnDir + (onLeg ? "hit_leg" : "hit_body"), onLeg ? HitByPitchLegVolume : HitByPitchBodyVolume, 1f);
 
         /// <summary>
         /// いまの試合が甲子園か（歓声の種類を選ぶ）。試合の頭で MatchLiveController が設定する。
