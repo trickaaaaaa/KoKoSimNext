@@ -5615,7 +5615,6 @@ namespace KokoSim.Unity.Match
         /// <summary>本塁からの距離[m]（方位角θ・+Z=センターから+X側が正）。2Dの FencePoint と同式。</summary>
         private float FenceR(float th) => (float)_field.FenceDistance(th);
 
-
         /// <summary>水平の寸法（左右中のフェンス距離）が焼いたままか。</summary>
         private bool FieldPlanIsBaked =>
             Mathf.Approximately((float)_field.LeftFenceM, BakedLeftM)
