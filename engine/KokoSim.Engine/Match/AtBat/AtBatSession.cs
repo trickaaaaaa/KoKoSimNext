@@ -563,16 +563,19 @@ public sealed class AtBatSession
         var relativeBreakM = PitchDeception.RelativeMagnitudeM(_lastPitchFeatures!.Value);
         // 観測用のスイング確率（設計書17 §4.1）。DecideSwing が内部で使うのと同じ純関数で、乱数を消費しない。
         // CaptureTrace が偽なら1回も呼ばない＝既定パスはゼロコスト。
+        var deceptionBreakM = PitchDeception.BreakM(_lastPitchFeatures!.Value, batting);
+        // 対戦回数の慣れの割引に使う変化量（スローカーブは0・issue #3256）。ほかの球種は deceptionBreakM と同じ値＝今と1ビットも同じ。
+        var familiarityBreakM = ContactModel.FamiliarityBreakM(plan.Type, deceptionBreakM, batting);
         var swingProb = ctx.CaptureTrace
             ? BatterDecision.SwingProbability(
-                inZone, distanceOutsideM, PitchDeception.BreakM(_lastPitchFeatures!.Value, batting), batter, batting,
+                inZone, distanceOutsideM, deceptionBreakM, batter, batting,
                 swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity, relativeBreakM,
-                plan.ArmDeceptionLv, aggressivenessLv, curveballAdjustmentLv)
+                plan.ArmDeceptionLv, aggressivenessLv, curveballAdjustmentLv, familiarityBreakM)
             : 0.0;
         if (!forcedSwing && (forcedTake
-            || !BatterDecision.DecideSwing(inZone, distanceOutsideM, PitchDeception.BreakM(_lastPitchFeatures!.Value, batting), batter, batting, rng,
+            || !BatterDecision.DecideSwing(inZone, distanceOutsideM, deceptionBreakM, batter, batting, rng,
                 swingFactor, zoneEdgeProximity, ctx.FamiliarityPa, _strikes, _balls, ctx.LeftExperienceDeficit, ctx.SidearmUnfamiliarity, relativeBreakM,
-                plan.ArmDeceptionLv, aggressivenessLv, curveballAdjustmentLv)))
+                plan.ArmDeceptionLv, aggressivenessLv, curveballAdjustmentLv, familiarityBreakM)))
         {
             // 球審の判定（issue #2072）: 縁から ±帯の球だけ確率で判定する（捕手のフレーミングが効く）。専用の Fork で引く＝本流の乱数は進めない。
             // 帯の外は inZone のまま。_strikes はまだこの球の前のストライク数（2ストライクとそれ以外で補正を分ける）。

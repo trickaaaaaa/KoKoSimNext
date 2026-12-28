@@ -75,7 +75,8 @@ public static class BatterDecision
         double relativeBreakMagnitudeM = 0.0,
         double armDeceptionLv = 0.0,
         double aggressivenessLv = 0.0,
-        double curveballAdjustmentLv = 0.0)
+        double curveballAdjustmentLv = 0.0,
+        double? familiarityBreakM = null)
     {
         double p;
         if (inZone)
@@ -115,7 +116,8 @@ public static class BatterDecision
             p = coeff.ChaseBase - (batter.Discipline - 50) * coeff.ChaseDisciplineSlope
                 + coeff.ChaseBreakSlope * breakMagnitudeM
                 - coeff.ChaseDistanceSlope * distanceOutsideM
-                - coeff.FamiliarityChasePerPa * ContactModel.FamiliarityEffect(familiarityPa, breakMagnitudeM, coeff)
+                // 割引に使う変化量は呼び出し側が球種で選べる（スローカーブは0・issue #3256 の ContactModel.FamiliarityBreakM）。null＝breakMagnitudeM。
+                - coeff.FamiliarityChasePerPa * ContactModel.FamiliarityEffect(familiarityPa, familiarityBreakM ?? breakMagnitudeM, coeff)
                 // 対左投手経験（issue #1072）: 左腕を見慣れていないほど釣られやすい（見極めの不利）。
                 + coeff.LeftInexperienceChasePerDeficit * leftExperienceDeficit
                 // 横手の見慣れなさ（設計書02 §2.2・issue #1974）: 同じ側の打者×横手投手のときだけ釣られやすい。
@@ -158,9 +160,10 @@ public static class BatterDecision
         double relativeBreakMagnitudeM = 0.0,
         double armDeceptionLv = 0.0,
         double aggressivenessLv = 0.0,
-        double curveballAdjustmentLv = 0.0)
+        double curveballAdjustmentLv = 0.0,
+        double? familiarityBreakM = null)
         => MathUtil.Chance(
             SwingProbability(inZone, distanceOutsideM, breakMagnitudeM, batter, coeff, swingFactor, zoneEdgeProximity,
                 familiarityPa, strikes, balls, leftExperienceDeficit, sidearmUnfamiliarity, relativeBreakMagnitudeM, armDeceptionLv,
-                aggressivenessLv, curveballAdjustmentLv), rng);
+                aggressivenessLv, curveballAdjustmentLv, familiarityBreakM), rng);
 }

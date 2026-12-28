@@ -521,6 +521,10 @@ ability_sensitivity:
     pitcher_pitch_control_changeup: { games: 500, defense: { expect: down, min_runs: 0.35 }, metrics: { F8@G14.Changeup: { expect: up, min: 0.12 }, F16@G14.Changeup: { expect: down, min: 0.045 } } }
     pitcher_pitch_control_shuuto: { games: 500, defense: { expect: down, min_runs: 0.35 }, metrics: { F8@G14.Shuuto: { expect: up, min: 0.12 }, F16@G14.Shuuto: { expect: down, min: 0.045 } } }
     pitcher_pitch_control_sinker: { games: 750, defense: { expect: down, min_runs: 0.35 }, metrics: { F8@G14.Sinker: { expect: up, min: 0.12 }, F16@G14.Sinker: { expect: down, min: 0.045 } } }
+    # スローカーブ・スイーパー（issue #3256）: 同じ測り方。スローカーブはたまに混ぜる球（変化球がそれだけなら全投球の35%）なので、その分だけ動きが小さい。
+    # 1000試合・seed42 の余裕（--margins）: スローカーブ 相手得点 −0.73（2.7σ→3σ に1250試合＝1500）・スイーパー −1.05（4.9σ）。
+    pitcher_pitch_control_slowcurve: { games: 1500, defense: { expect: down, min_runs: 0.35 }, metrics: { F8@G14.SlowCurve: { expect: up, min: 0.12 }, F16@G14.SlowCurve: { expect: down, min: 0.045 } } }
+    pitcher_pitch_control_sweeper: { games: 750, defense: { expect: down, min_runs: 0.35 }, metrics: { F8@G14.Sweeper: { expect: up, min: 0.12 }, F16@G14.Sweeper: { expect: down, min: 0.045 } } }
     # スイングスピード（issue #2044・見えない能力・Lv）: A＝満初速のパワーの項に倍率・B＝速い球だけコンタクトの質を上げる（2026-12-07 オーナー決定）。
     # 20→80 を 2点・1000試合・seed42 で実測: 自軍得点 +2.18（パワー +6.27）・B13 +6.2km/h・B4 +0.172・B13@G17.Fast +9.0・B13@G17.Slow +5.0
     # （パワーは Fast +14.7・Slow +14.7 で同じ＝速い球と遅い球の初速の差でパワーと見分ける）。min は約半分。
