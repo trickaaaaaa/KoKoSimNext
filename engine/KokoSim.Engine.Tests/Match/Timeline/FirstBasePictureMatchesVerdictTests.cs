@@ -123,6 +123,29 @@ public sealed class FirstBasePictureMatchesVerdictTests
             $"勝ち幅が {p90 - p10:F2}s に潰れている＝際どさの濃淡が失われている（案Bの症状）");
     }
 
+    /// <summary>
+    /// アウト側の手組み（issue #3300）: 足の速い打者＋遠い一塁カバーでも、送球は打者の一塁到達より前に着く絵になる。
+    /// 受け手を待つ「間」の上限（走者到達の少し前）が効かないと、送球が打者の後ろへ延びて「アウトなのに打者が先着」になる。
+    /// 共有の50試合ではこの組み合わせが出ない（変異で赤くならなかった）ので、打球を手で組む。
+    /// </summary>
+    [Fact]
+    public void OutPicture_FastBatterFarCover_ThrowStillArrivesBeforeBatter()
+    {
+        var field = new FieldGeometry();
+        var fielders = field.StandardAlignment()
+            .Select(f => f.Position == FieldPosition.FirstBase
+                ? f with { Location = new KokoSim.Engine.Core.Vector3D(f.Location.X, f.Location.Y, f.Location.Z + 25.0) }
+                : f)
+            .ToList();
+        var play = Fielding.FieldingPlayFixtures.InfieldGrounder(
+            FieldPosition.SecondBase, throwArriveSeconds: 2.0, batterToFirstSeconds: 2.6);
+        var tl = TimelineBuilder.BuildBattedBall(play, fielders, field, null, runnersOn: false, TimelineBuilder.DescribeResult(play));
+
+        var leg = tl.Runners.First(r => r.Label == "打");
+        var thr = tl.Ball.Single(b => b.Kind == BallSegmentKind.Throw && b.ToBase == "first");
+        Assert.True(thr.T1 <= leg.T1, $"アウトなのに打者が先に着く絵: 送球 {thr.T1:F2}s / 打者 {leg.T1:F2}s");
+    }
+
     // ---- 補助 ----
 
     private static IEnumerable<PlayLogEntry> Plays()
