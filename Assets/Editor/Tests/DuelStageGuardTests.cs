@@ -56,6 +56,40 @@ namespace KokoSim.EditorTests
             }
         }
 
+        // ---- issue #3095（対決ビューの軽いバグ） ----
+
+        [Test]
+        public void CutbackToNextWindup_HoldsBallInHand()
+        {
+            var rig = Rig;
+            rig.HideBall();   // 前の球が終わって球が手に無い状態
+            Assert.That(rig.BallHeldForTest, Is.False);
+            rig.SetCutCountdownForTest(0.01f);
+            rig.Tick(0.05f);
+            Assert.That(rig.HasCutToNextWindup, Is.True);
+            Assert.That(rig.BallHeldForTest, Is.True, "2球目以降の振りかぶりで手の中に球が無い");
+        }
+
+        [Test]
+        public void ResetForNewPlateAppearance_ResetsUmpireSpeed()
+        {
+            var rig = Rig;
+            rig.UmpireSpeedForTest = 2.1f;
+            rig.ResetForNewPlateAppearance();
+            Assert.That(rig.UmpireSpeedForTest, Is.EqualTo(1f), "球審のコールの倍率が待機へ残る");
+        }
+
+        [Test]
+        public void MultiFrameTick_KeepsPoseAdvancedFromEarlierFrame()
+        {
+            var rig = Rig;
+            float step = 1f / DuelStageRig.PoseFps;
+            // 1コマ目は書き直し・2コマ目は間引きで書き直さない。印が最後のコマで消えると補正が抜ける
+            rig.SetBatterThinningForTest(2f * step, step);
+            rig.Tick(2f * step + 0.002f);
+            Assert.That(rig.BatterPoseAdvancedForTest, Is.True, "2コマ進んだ Tick で前のコマの書き直しの印が消えた");
+        }
+
         // ---- 本塁まわりの地面の絵（【試作】DuelStageRig.GroundDecal.cs） ----
 
         /// <summary>
