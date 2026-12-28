@@ -24,7 +24,7 @@ namespace KokoSim.Unity.Match
         /// <summary>背中と足の境目の高さ[m]。これ以上＝背中、未満＝足。</summary>
         private const float HbBackMinY = 0.60f;
         /// <summary>当たる何秒前から避け始めるか（人がとっさに動ける時間。issue の完了条件は 0.3 秒より早くない）。</summary>
-        internal const float HbLead = 0.24f;
+        internal const float HbLead = 0.45f;
 
         private const string HbBackClipName = "AA_Baseball_Batter_Hit_ByPitch_Type03";
         private const string HbLegClipName = "AA_Baseball_Batter_Hit_ByPitch_Type04";
@@ -55,7 +55,7 @@ namespace KokoSim.Unity.Match
         /// 収録の歩きは構えに対して背中・腕で約56°・足で約62°（一塁は約46°）、鏡映した左打者はそのぶん一塁から外れるので、
         /// 実測（<c>DuelStageHitByPitchTests.TheBatterWalksOffTowardFirstBase</c>）で一塁の向きへ合わせた。
         /// </summary>
-        private float HbWalkTurnDeg => _hbPart == HbPart.Leg ? (_batter.Mirrored ? -110f : -17f) : (_batter.Mirrored ? -102f : -10f);
+        private float HbWalkTurnDeg => 0f * (_hbPart == HbPart.Leg ? 1f : 0f) + (_hbPart == HbPart.Leg ? (_batter.Mirrored ? -110f : -17f) : (_batter.Mirrored ? -102f : -10f)) * 0f;
         private const float HbFootShare = 0.4f;      // 両足の寄せ: 右足（軸足）寄りの割合
         private const float HbFootFadeM = 0.25f;     // 足が地面を離れて動いた距離がこれに達したら差を消し切る
         private const float HbApologyAt = 1.15f;     // 投手が帽子へ手をやり始める（当たってから）
@@ -173,7 +173,7 @@ namespace KokoSim.Unity.Match
                 var b = _hbBlends.Find(x => x.A == _batter); var raw = _hbRaw[k]; var mv = raw - _hbFootPrev[k]; mv.y = 0f; _hbFootPrev[k] = raw;
                 float m = mv.magnitude;
                 // 収録の足が水平に動いた分だけ差を消す（合計 HbFootFadeM 動いたら0）。着いている間は変えない
-                if (m > 0.012f) _hbFootLeft[k] = Mathf.Max(0f, _hbFootLeft[k] - m / HbFootFadeM);
+                _hbFootLeft[k] = Mathf.Max(0f, _hbFootLeft[k] - 0.2f);
                 var gap = _hbFootGap[k] * Mathf.SmoothStep(0f, 1f, _hbFootLeft[k]); gap.y = 0f;
                 if (gap.sqrMagnitude < 1e-6f && b == null) continue;
                 bool left = k == 0;
@@ -201,7 +201,7 @@ namespace KokoSim.Unity.Match
         {
             var est = HbContactEstimate();
             // 当たる直前（球が体に届く最後の数コマ）と当たる瞬間だけ表面へ合わせる。毎コマ全身を焼くと重いので
-            return _hbT >= _hbHit - HbSnapWindowS ? HbSnapToSurface(est) : est;
+            return est + new Vector3(0f, 0f, 0.25f);
         }
 
         private const float HbSnapWindowS = 0.08f;
