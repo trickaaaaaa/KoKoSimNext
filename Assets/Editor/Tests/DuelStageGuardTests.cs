@@ -197,11 +197,11 @@ namespace KokoSim.EditorTests
             Set("BakedFenceHeightM", (float)baseField.FenceHeightM);
 
             Set("_field", new KokoSim.Engine.Match.Field.FieldGeometry { FenceHeightM = baseField.FenceHeightM + 0.8 });
-            Assert.IsFalse(rig.PartNeedsWarp("stand_back"), "高さだけ違うなら外野スタンドは複製しない");
+            Assert.IsFalse(rig.PartNeedsWarp("stand_outfield"), "高さだけ違うなら外野スタンド（ボールを止める面を含む）は複製しない");
             Assert.IsTrue(rig.PartNeedsWarp("fence_outfield"), "フェンス本体は高さを伸ばす");
 
             Set("_field", new KokoSim.Engine.Match.Field.FieldGeometry { CenterFenceM = baseField.CenterFenceM + 3 });
-            Assert.IsTrue(rig.PartNeedsWarp("stand_back"), "水平が違えば従来どおり複製する");
+            Assert.IsTrue(rig.PartNeedsWarp("stand_outfield"), "水平が違えば従来どおり複製する");
 
             Set("_field", baseField);
             Assert.IsFalse(rig.PartNeedsWarp("fence_outfield"), "焼いたままなら何も複製しない");
