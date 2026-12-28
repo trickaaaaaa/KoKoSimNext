@@ -94,7 +94,7 @@ namespace KokoSim.Unity.Shell
         {
             // 週の中身（練習・怪我・成長・調子・週次イベント・各種フィード）はホームの「今週を進める」と同じ
             // 入口 HomeState.AdvanceWeek を通す（issue #1113）。クロックだけ進めると中身が丸ごと飛ぶ。
-            GameClock.Advance();
+            KokoSim.Unity.Home.HomeState.Current.AdvanceWeek();
             // ホームの週送りと同じく、初めて部費で何か買えるようになった週の説明を積む（issue #1496）。
             TutorialService.RaisePurchasesIfAffordable();
             render?.Invoke();
