@@ -74,8 +74,6 @@ namespace KokoSim.Unity.Match
             _hbEnd = flight + (HbClipEnd - HbMoment) / HbAfterSpeed;
             _pitcher.EndAt = _pitcher.Clip.length - 0.02f;
             PendingResultHoldSeconds = _hbEnd - flight;
-            // 足上げ・スイングの予約は、避ける動作と二重にならないよう捨てる
-            _batterPreLoaded = false; _swingCountdown = -1f; _preLoadCountdown = -1f; _batTrailSwing = false;
             return true;
         }
 
@@ -237,6 +235,8 @@ namespace KokoSim.Unity.Match
             if (_hbStage == 0 && t >= _hbHit - HbLead)
             {
                 _hbStage = 1;
+                // 足上げ・スイングの予約は、避け始める時点で捨てる（それまでの足上げの絵は従来どおり。避ける動作と二重にならない）
+                _batterPreLoaded = false; _swingCountdown = -1f; _preLoadCountdown = -1f; _batTrailSwing = false;
                 // 打者は振っている間 x を毎コマ基準へ戻される（#446）。歩き出しの道筋まで戻されるので死球の間は外す
                 _hbRebaseWas = _batter.RebaseXWhileSwinging; _batter.RebaseXWhileSwinging = false;
                 HbFeetBefore();
