@@ -757,6 +757,12 @@ namespace KokoSim.Unity.Match
             internal static readonly Color HairTone = new(0.16f, 0.13f, 0.11f);
 
             public readonly Color Shirt, Pants, Undershirt, Socks, Skin, Shoes, Cap, CapVisor, Helmet, Belt, Hair;
+            /// <summary>
+            /// 審判の革靴の色（issue #3325）。靴の部品は審判の体で使わない領域番号を借りて焼いてある
+            /// （線・ベロ=Socks／ひも=Undershirt／つや=Cap／靴底のふち=CapVisor）。借りた領域の色を
+            /// <see cref="ApplyRegionColors"/> だけがこれで上書きする＝ソックス色・帽子色（ギアが読む）は動かない。null=上書きしない。
+            /// </summary>
+            public readonly Color? ShoeSeam, ShoeLace, ShoeShine, ShoeRim;
             public readonly bool StripeOn;
             public readonly Color StripeColor;
             /// <summary>縞の本数[本/m]。シェーダへはアクターのスケールを掛けて渡す（RegionMaterial）。</summary>
@@ -764,8 +770,10 @@ namespace KokoSim.Unity.Match
 
             public UniformPalette(Color shirt, Color pants, Color undershirt, Color socks, Color cap,
                 bool stripeOn = false, Color stripeColor = default, float stripeFreqPerMeter = 0f,
-                Color? shoes = null, Color? capVisor = null, Color? helmet = null)
+                Color? shoes = null, Color? capVisor = null, Color? helmet = null,
+                Color? shoeSeam = null, Color? shoeLace = null, Color? shoeShine = null, Color? shoeRim = null)
             {
+                ShoeSeam = shoeSeam; ShoeLace = shoeLace; ShoeShine = shoeShine; ShoeRim = shoeRim;
                 Shirt = shirt;
                 Pants = pants;
                 Undershirt = undershirt;
@@ -816,7 +824,11 @@ namespace KokoSim.Unity.Match
             public static UniformPalette Umpire => new(
                 new Color(0.50f, 0.65f, 0.77f), PaletteBlack,
                 SkinTone, new Color(0.14f, 0.16f, 0.22f),
-                new Color(0.14f, 0.16f, 0.22f));
+                new Color(0.14f, 0.16f, 0.22f),
+                // 革靴は全部黒（issue #3325・2026-12-26 オーナー決定）。灰色の値は照明を通して黒革の濃淡に読める明るさ
+                shoes: Gray(0.18f), shoeSeam: Gray(0.07f), shoeLace: Gray(0.33f), shoeShine: Gray(0.225f), shoeRim: Gray(0.30f));
+
+            private static Color Gray(float v) => new(v, v, v);
         }
 
         /// <summary>縦縞の線の太さ[m]（実物のピンストライプは間隔に依らず3mm前後の細線）。</summary>
@@ -5352,6 +5364,11 @@ namespace KokoSim.Unity.Match
             // 髪（issue #916）。頭部だけ肌色とこの色を髪の濃さで混ぜる。髪を焼いていない古い資産・U2素体
             // （球審）の頭は肌の領域のままなので使われない＝黙って従来のスキンヘッドへ戻るだけ
             colors[(int)DuelUniformMeshBuilder.Region.Hair] = pal.Hair;
+            // 審判の革靴（issue #3325）: 借りた領域だけ靴の色へ。ソックス・帽子の領域は審判の体に他の使い道が無い
+            if (pal.ShoeSeam.HasValue) colors[(int)DuelUniformMeshBuilder.Region.Socks] = pal.ShoeSeam.Value;
+            if (pal.ShoeLace.HasValue) colors[(int)DuelUniformMeshBuilder.Region.Undershirt] = pal.ShoeLace.Value;
+            if (pal.ShoeShine.HasValue) colors[(int)DuelUniformMeshBuilder.Region.Cap] = pal.ShoeShine.Value;
+            if (pal.ShoeRim.HasValue) colors[(int)DuelUniformMeshBuilder.Region.CapVisor] = pal.ShoeRim.Value;
             // **ガンマ→リニア変換を自分でやる**。プロジェクトはリニア色空間で、Properties に宣言した
             // Color（_BaseColor・_StripeColor）は SetColor が自動変換してくれるが、_RegionColors は
             // 配列＝Properties に宣言できず SetColorArray が素通しする。素通しすると sRGB値を
@@ -5473,6 +5490,15 @@ namespace KokoSim.Unity.Match
             var rf = animator.GetBoneTransform(HumanBodyBones.RightFoot);
             if (lf != null && rf != null)
                 actor.AnkleOffset = Mathf.Min(lf.position.y, rf.position.y) - go.transform.position.y;
+            // 接地は足首の骨で測る。審判の靴は底が足首より下に張り出す（球審・塁審の着衣メッシュの底の高さ）ので、
+            // 足首の目標高さをその分上げて、靴底のいちばん低い所を地面に着ける（issue #3325）
+            if (umpireBody && !vendorBody)
+            {
+                var umpSmr = go.GetComponentsInChildren<SkinnedMeshRenderer>();
+                foreach (var us in umpSmr)
+                    if (us.name == BodyMeshName && us.sharedMesh != null && us.sharedMesh.bounds.min.z < 0f)
+                        actor.AnkleOffset -= us.sharedMesh.bounds.min.z * scale;
+            }
 
             // 頭蓋の上・前方向をボーンローカルで実測（AttachGear用）。クリップ評価前＝素立ちTポーズは
             // 頭が水平・顔がルート正面と保証される唯一のポーズ。頭ボーンのローカル軸は素体依存で

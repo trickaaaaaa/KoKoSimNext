@@ -106,6 +106,9 @@ namespace KokoSim.Unity.Match
             public bool NoUndershirt;     // true=アンダーシャツ未着用（球審）。半袖から先・首を肌へ分類する。
                                           // 厚みは UndershirtThick=0 と併用して素肌にする
 
+            public bool UmpireShoes;      // true=裾（calf t=StockingStart 付近）より下を切り落とし、黒い革靴と裾の筒を作って足す
+                                          // （球審・塁審の Stout だけ・issue #3325。<see cref="DuelUmpireShoes"/>）
+
             public bool FlatShading;      // true=面法線（比較用）。既定は原本のスムーズ法線を保持
 
             // ── 布の平滑化（純ラプラシアン。当初はTaubin λ|μ）──
@@ -198,6 +201,8 @@ namespace KokoSim.Unity.Match
             // アンダーシャツ未着用
             p.NoUndershirt = true;
             p.UndershirtThick = 0f;
+            // 素足の足は指が5本あって靴下に見える（issue #3325）＝黒い革靴とズボンの裾を作って足す
+            p.UmpireShoes = true;
             return p;
         }
 
@@ -423,6 +428,13 @@ namespace KokoSim.Unity.Match
             result.bindposes = binds;        // 原本のまま＝リターゲット鎖不変
             result.triangles = outTris;
             result.RecalculateBounds();
+            if (p.UmpireShoes)
+            {
+                var names = new string[bones.Length];
+                for (int i = 0; i < bones.Length; i++) names[i] = bones[i].name;
+                var shod = DuelUmpireShoes.Apply(result, names, out _);
+                if (!ReferenceEquals(shod, result)) { Object.DestroyImmediate(result); result = shod; }
+            }
             return result;
         }
 
