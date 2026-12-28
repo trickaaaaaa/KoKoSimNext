@@ -33,7 +33,8 @@ namespace KokoSim.Unity.Tournament
             public string TierLetter;   // S..G（gradeチップ）
             public string SeedLabel;    // 第1シード / ノーシード
             public string Blurb;
-            public int Batting, Pitching, Defense;
+            /// <summary>戦力の6角形（実際に出る選手から・練習試合の相手画面と同じ物差し・issue #3428）。</summary>
+            public List<KokoSim.Unity.Players.RadarAxis> Radar = new List<KokoSim.Unity.Players.RadarAxis>();
         }
 
         public sealed class NotableRow
@@ -75,11 +76,17 @@ namespace KokoSim.Unity.Tournament
             public string Tag;          // 「総合 A ／ 第1シード」
             public string TierLetter;
             public string Sub;          // チーム寸評
-            public string StatsCaption; // 「県予選 6試合」「この秋 7試合」（1試合もしていなければ「県予選 まだ試合なし」）
+/// <summary>
+            /// 直前の大会の結果（「九州大会優勝」・issue #3428）。結果を出さない大会は試合数（「今大会 2試合」）、
+            /// 夏の甲子園（全校が県大会の優勝校）と控えの無い古いセーブは空。
+            /// </summary>
+            public string StatsCaption = "";
+            /// <summary>校名の下の1行（「総合 A ／ 九州大会優勝」）。</summary>
+            public string TagLine => string.IsNullOrEmpty(StatsCaption) ? Tag : Tag + " ／ " + StatsCaption;
             /// <summary>センバツの21世紀枠で選ばれた校か（見出しの校名の右に「21世紀枠」の印・issue #1937）。</summary>
             public bool IsCentury;
-            // 3軸（打力/投手/守備）。甲子園の右ペインは展望カードと同じ物差しをその場で出す。
-            public int Batting, Pitching, Defense;
+            /// <summary>戦力の6角形（展望カードと同じ物差し・issue #3428）。</summary>
+            public List<KokoSim.Unity.Players.RadarAxis> Radar = new List<KokoSim.Unity.Players.RadarAxis>();
             public List<MemberRow> Members;
         }
 
@@ -210,9 +217,7 @@ namespace KokoSim.Unity.Tournament
                         ? (regionalSeeds.TryGetValue(c.SchoolId, out var rs) ? rs : "")
                         : TournamentPreviewBuilder.SeedLabel(c.Seed, d.Field.Count, stage),
                     Blurb = history + c.Blurb,
-                    Batting = c.Rating.Batting,
-                    Pitching = c.Rating.Pitching,
-                    Defense = c.Rating.Defense,
+                    Radar = KokoSim.Unity.Shell.TeamRadarAxes.WithoutNumbers(c.Strength),
                 });
             }
 
@@ -324,11 +329,9 @@ namespace KokoSim.Unity.Tournament
                 TierLetter = excerpt.Tier.ToString(),
                 Tag = "総合 " + excerpt.Tier + (string.IsNullOrEmpty(seedLabel) ? "" : " ／ " + seedLabel),
                 Sub = history + excerpt.TeamBlurb,
-                StatsCaption = GamesCaption(book, scope),
+                StatsCaption = ResultCaption(d.Kind, school) ?? GamesCaption(book, scope),
                 IsCentury = IsCentury(d.Kind, school.Id),
-                Batting = excerpt.Rating.Batting,
-                Pitching = excerpt.Rating.Pitching,
-                Defense = excerpt.Rating.Defense,
+                Radar = KokoSim.Unity.Shell.TeamRadarAxes.WithoutNumbers(excerpt.Strength),
                 Members = new List<MemberRow>(excerpt.Members.Count),
             };
             foreach (var m in excerpt.Members)
@@ -358,7 +361,7 @@ namespace KokoSim.Unity.Tournament
                 return (PreviewStages.LeagueOf(d.Kind), league.AdvancePerBlock, "県大会");
             // 近畿の出場校決定戦（2校の一発勝負）は本番の地区大会と別の文にする（issue #3013）。
             if (KokoSim.Unity.Shell.RegionalEntry.IsPlayoff(d.Kind, d.Field))
-                return (PreviewStage.RegionalPlayoff, 1, "秋季" + KokoSim.Unity.Shell.RegionalEntry.RegionDisplayName(
+                return (PreviewStage.RegionalPlayoff, 1, "秋季" + PrefectureNames.RegionDisplayName(
                     PrefectureNames.RegionOf(KokoSim.Unity.Shell.NationService.PrefectureId)) + "大会");
             return d.Kind switch
             {
@@ -396,7 +399,7 @@ namespace KokoSim.Unity.Tournament
             var region = fmt.Region;
             var calendarYear = KokoSim.Unity.Shell.SeasonClock.SeasonBaseYear + (KokoSim.Unity.Shell.GameClock.YearIndex - 1);
             var berths = System.Math.Max(1, fmt.BerthsFor(PrefectureNames.JisOrder[prefId], calendarYear));
-            return (PreviewStage.Spring, berths, "春季" + KokoSim.Unity.Shell.RegionalEntry.RegionDisplayName(region) + "大会");
+            return (PreviewStage.Spring, berths, "春季" + PrefectureNames.RegionDisplayName(region) + "大会");
         }
 
         /// <summary>
@@ -413,7 +416,7 @@ namespace KokoSim.Unity.Tournament
             if (fmt == null) return (PreviewStage.Autumn, 2, "地区大会");
             if (fmt.SinglePrefecture) return (PreviewStage.Autumn, 1, KokoSim.Engine.Season.DisplayNames.Current.Jingu);
             var berths = System.Math.Max(1, fmt.BerthsFor(PrefectureNames.JisOrder[prefId], calendarYear));
-            return (PreviewStage.Autumn, berths, "秋季" + KokoSim.Unity.Shell.RegionalEntry.RegionDisplayName(fmt.Region) + "大会");
+            return (PreviewStage.Autumn, berths, "秋季" + PrefectureNames.RegionDisplayName(fmt.Region) + "大会");
         }
 
         /// <summary>
@@ -689,6 +692,20 @@ namespace KokoSim.Unity.Tournament
                 row.StrikeOuts = stats.Pitching.StrikeOuts.ToString();
             }
         }
+
+        /// <summary>
+        /// 直前の大会の結果（「九州大会優勝」・issue #3428）。文は engine の <see cref="QualifierResultText"/> が組む。
+        /// null＝結果を出す大会ではない（試合数を出す）。空＝出すものが無い（夏の甲子園は全校が県大会の優勝校・控えの無い古いセーブ）。
+        /// </summary>
+        internal static string ResultCaption(TK kind, School school) => kind switch
+        {
+            TK.SenbatsuKoshien => QualifierResultText.Senbatsu(school.PrefectureId, IsCentury(kind, school.Id),
+                KokoSim.Unity.Shell.GameSession.Current.SenbatsuPlacings.Find(p => p.SchoolId == school.Id)),
+            TK.Jingu => QualifierResultText.Jingu(school.PrefectureId),
+            TK.Regional => QualifierResultText.Prefecture(school.PrefectureId, KokoSim.Unity.Shell.SenbatsuEntry.AutumnPlacingOf(school)),
+            TK.SummerKoshien => "",
+            _ => null,
+        };
 
         /// <summary>その校がそのスコープで消化した試合数（選手ごとの出場試合数の最大＝先発で全試合出た選手の数）。</summary>
         private static string GamesCaption(KokoSim.Engine.Stats.StatBook book, StatScope scope)

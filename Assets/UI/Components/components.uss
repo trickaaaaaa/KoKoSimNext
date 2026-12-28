@@ -39,6 +39,16 @@
 .rank-chip--lg { min-width: 44px; height: 44px; font-size: 28px; padding-left: 12px; padding-right: 12px; }
 .rank-chip--xl { min-width: 60px; height: 60px; font-size: 40px; padding-left: 18px; padding-right: 18px; }
 
+/* ── ContenderMark：大会展望の優勝候補・対抗・ダークホースの印（issue #3428） ── */
+.contender-mark {
+    width: 44px; height: 44px; flex-shrink: 0;
+    background-size: contain; background-repeat: no-repeat;
+    background-position-x: center; background-position-y: center;
+}
+.contender-mark--fav { background-image: url("project:///Assets/UI/Images/marks/mark-fav.png"); }
+.contender-mark--cont { background-image: url("project:///Assets/UI/Images/marks/mark-cont.png"); }
+.contender-mark--dark { background-image: url("project:///Assets/UI/Images/marks/mark-dark.png"); }
+
 /* ── CategoryRankChips：選手のカテゴリ別ランク（打撃力/走力/守備力/投手力, Issue #30/#140） ─
    選手一覧など「行1本にチップ4つ＋ラベル」を並べる画面専用。チップ本体は RankChip/RankChipLegacy を流用。 */
 .cat-rank-chips { flex-direction: row; flex-wrap: wrap; align-items: center; }

@@ -231,10 +231,10 @@ public sealed class SchoolRecordBook
     };
 
     /// <summary>
-    /// 甲子園で「残り <paramref name="roundsRemaining"/> ラウンドのカードに負けた」＝どこまで到達したか。
+    /// 「残り <paramref name="roundsRemaining"/> ラウンドのカードに負けた」＝どこまで到達したか。
     /// 1＝決勝で負けた＝準優勝／2＝準決勝敗退＝ベスト4／3＝準々決勝敗退＝ベスト8／それ以前は出場止まり。
     /// </summary>
-    private static BestResult ReachedBy(int roundsRemaining) => roundsRemaining switch
+    internal static BestResult ReachedBy(int roundsRemaining) => roundsRemaining switch
     {
         1 => BestResult.RunnerUp,
         2 => BestResult.RoundOf4,

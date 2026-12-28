@@ -32,7 +32,7 @@ namespace KokoSim.Engine.Nation.Tournaments;
 public sealed class MemoizingBackgroundResolver : IBackgroundMatchResolver
 {
     private readonly IBackgroundMatchResolver _inner;
-    private readonly ConcurrentDictionary<(int Away, int Home, int RoundsRemaining, int TieReplay), Lazy<Entry>> _cache = new();
+    private readonly ConcurrentDictionary<(int Away, int Home, int RoundsRemaining, int TieReplay, bool MercyRule), Lazy<Entry>> _cache = new();
     private int _computed;
 
     /// <summary>1カードの計算結果と、まだ積んでいない再生データ（積んだら <see cref="Published"/> が1）。</summary>
@@ -87,8 +87,9 @@ public sealed class MemoizingBackgroundResolver : IBackgroundMatchResolver
         // カードはトーナメント内で一意（同一2校はシングルエリミで最大1回対戦）。ラウンド残数も鍵に含めて明示。
         // 引き分け再試合（issue #253）は同一カードを別 rng で複数回解くため、再試合回（TieReplay）も鍵に含める
         // ＝これがないと初戦の引き分けがキャッシュから返り続け、再試合が永久に決着しない。TieReplay=0 は従来の鍵と等価。
+        // コールドの有無も鍵に含める（issue #3433）＝先読みと本解決で食い違ったら、9回まで戦った結果を拾わずに解き直す。
         // ⚠ 鍵は試合の条件（試合日・台帳）を含まない＝条件が違っても黙って同じ結果を返す。先読みは必ず本解決と同じ条件で呼ぶ。
-        var key = (away.Id, home.Id, context?.RoundsRemaining ?? 0, context?.TieReplay ?? 0);
+        var key = (away.Id, home.Id, context?.RoundsRemaining ?? 0, context?.TieReplay ?? 0, context?.MercyRule ?? false);
         var lazy = _cache.GetOrAdd(key, _ => new Lazy<Entry>(() =>
         {
             Interlocked.Increment(ref _computed);

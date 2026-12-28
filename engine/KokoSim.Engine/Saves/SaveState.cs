@@ -340,6 +340,12 @@ public sealed class SaveState
     public List<int> SenbatsuCenturyIds { get; set; } = new();
 
     /// <summary>
+    /// 直近のセンバツの出場校が、秋の大会で何番目だったか（issue #3428・大会展望の「九州大会優勝」）。選考で書き、次の年の選考まで持つ
+    /// （元になる地区大会の順位は、選考発表で消える）。版は上げず追加（旧セーブは空＝結果を出さない）。
+    /// </summary>
+    public List<Nation.Tournaments.SchoolPlacing> SenbatsuPlacings { get; set; } = new();
+
+    /// <summary>
     /// 選考発表済み・開幕週待ちのセンバツ32校の校ID（issue #1864）。選考発表週は読み上げるだけで通常モードへ戻り、
     /// 開幕日（<c>senbatsu_open_month/day</c>＝既定3月19日）が入る暦週になるまでここへ控える。
     /// 空＝控えなし（未発表 or 開幕済み）。版は上げず追加（旧セーブは空＝「控えなし」として読める）。

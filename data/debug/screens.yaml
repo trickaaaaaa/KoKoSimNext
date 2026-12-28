@@ -5091,3 +5091,92 @@ screens:
       - wait: 10
       - read: tp-ed-head
       - shot: {name: 04-summer-koshien-detail, h: 2400}
+
+  - id: preview-radar-koshien-3428
+    name: "センバツと夏の甲子園の展望（issue #3428）: 4校を横に並べた6角形・出場校の右の6角形・センバツは直前の大会の結果（21世紀枠は県大会）・夏の甲子園は結果を出さない"
+    steps:
+      - show: DebugStartSetup
+      - wait: 5
+      - click: .dm-row[2]
+      - wait: 3
+      - click: .sbk-seg__opt[1]
+      - wait: 3
+      - click: .sbk-seg__opt[4]
+      - wait: 3
+      - click: ds-start
+      - wait: 10
+      - wait_idle: ""
+      - wait: 30
+      - advance_to_kind: SenbatsuKoshien
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - show: TournamentPreview
+      - wait: 20
+      - click: tp-go-preview
+      - wait: 20
+      - read: tp-lead
+      - shot: {name: 01-senbatsu, h: 2400}
+      - click: .tp-ec--namebox[0]
+      - wait: 10
+      - read: tp-ed-head
+      - shot: {name: 02-senbatsu-century, h: 2400}
+      - advance_to_kind: SummerKoshien
+      - call: EventService.Clear()
+      - call: KoshienQualifierStatsSim.EnsureCompleted()
+      - show: HomeDashboard
+      - wait: 10
+      - show: TournamentPreview
+      - wait: 20
+      - wait_idle: ""
+      - show: TournamentPreview
+      - wait: 20
+      - click: tp-go-preview
+      - wait: 20
+      - read: tp-lead
+      - shot: {name: 03-summer-koshien, h: 2400}
+      - click: .tp-ec--name[4]
+      - wait: 10
+      - read: tp-ed-head
+      - shot: {name: 04-summer-koshien-detail, h: 2400}
+
+  - id: preview-radar-summer-3428
+    name: "夏の県大会の展望（issue #3428）: 4校を横に並べた6角形・シードの欄"
+    steps:
+      - new_game: {seed: 1, prefecture: 13}
+      - call: TutorialService.Progress.Dismiss()
+      - call: TournamentEntry.Enter(Summer)
+      - call: HomeState.Current.ConsumeBanner()
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 4000ms
+      - show: TournamentPreview
+      - wait: 20
+      - click: tp-go-preview
+      - wait: 20
+      - read: tp-lead
+      - shot: {name: 01-preview, h: 2400}
+
+  - id: bracket-mercy-others-3433
+    name: "他校同士の試合もコールドで終わり、トーナメント表の勝った側の点に「コ」が付く（issue #3433）。鳥取＝出場校が少なく全体が入る"
+    steps:
+      - new_game: {seed: 1, prefecture: 30}
+      - call: TutorialService.Progress.Dismiss()
+      - boost_roster: 90
+      - advance_weeks: 16
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - call: GameSession.Current.ConsumeBanner()
+      - call: HomeState.Current.PlayMatch()
+      - call: HomeState.Current.DismissResult()
+      - call: EventService.Clear()
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - call: HomeState.Current.PlayMatch()
+      - call: HomeState.Current.DismissResult()
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - show: TournamentPreview
+      - wait: 20
+      - shot: {name: 01-bracket, h: 2000}

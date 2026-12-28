@@ -102,6 +102,7 @@ namespace KokoSim.EditorTests
             var field = Field(manager: true, targetId: null);
             GameSession.Current.SetPendingSenbatsuField(field, "");
             GameSession.Current.SetSenbatsuCenturyIds(new[] { NationService.ManagerSchoolId });
+            GameSession.Current.SetSenbatsuPlacings(new[] { new KokoSim.Engine.Nation.Tournaments.SchoolPlacing(NationService.ManagerSchoolId, 3, 40) });
             SenbatsuEntry.Announce();
 
             Transfer(TargetIn(targetPrefectureId));
@@ -109,6 +110,7 @@ namespace KokoSim.EditorTests
             Assert.IsFalse(GameSession.Current.PendingSenbatsuOpeningHasManager, "転任先が前の学校の出場権をもらった");
             var oldSchoolId = GameSession.Current.PendingSenbatsuOpeningFieldIds[0];
             Assert.AreEqual(new[] { oldSchoolId }, GameSession.Current.SenbatsuCenturyIds.ToArray(), "21世紀枠の印は旧校に付く");
+            Assert.AreEqual(oldSchoolId, GameSession.Current.SenbatsuPlacings.Single().SchoolId, "秋の結果も旧校に付く");
             StringAssert.StartsWith("検証", NationService.SchoolById(oldSchoolId).Name);
 
             SenbatsuEntry.OpenIfPending();

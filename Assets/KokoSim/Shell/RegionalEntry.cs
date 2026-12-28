@@ -64,7 +64,7 @@ namespace KokoSim.Unity.Shell
         {
             var eventId = RegionalQualifyScene.EventIdOf(kind);
             if (eventId == null) return;
-            var regionName = RegionDisplayName(region);
+            var regionName = PrefectureNames.RegionDisplayName(region);
             EventService.PushUncapped(eventId, null,
                 PresentedEffect.Good(RegionalQualifyScene.RegionalResultLine(kind, regionName, myRank)),
                 yearIndex, new Dictionary<string, string> { ["region"] = regionName });
@@ -135,7 +135,7 @@ namespace KokoSim.Unity.Shell
             if (field.Count < 2)
             {
                 UnityEngine.Debug.LogWarning(
-                    $"[地区大会] {RegionDisplayName(myRegion)}大会の出場校が {field.Count} 校＝開催できない。"
+                    $"[地区大会] {PrefectureNames.RegionDisplayName(myRegion)}大会の出場校が {field.Count} 校＝開催できない。"
                     + "秋季全国裏試合の結果が揃っていない可能性がある"
                     + $"（他県の消化済み={AutumnBackgroundSim.PrefectureResults.Count} 県）。");
                 return false;
@@ -292,7 +292,7 @@ namespace KokoSim.Unity.Shell
             field.AddRange(ResolvePlayoffWinners(candidates, yearIndex, managerPlayoffWon));
             if (missing.Count > 0)
                 UnityEngine.Debug.LogWarning(
-                    $"[地区大会] {RegionDisplayName(region)}大会の出場枠を埋められない県がある: "
+                    $"[地区大会] {PrefectureNames.RegionDisplayName(region)}大会の出場枠を埋められない県がある: "
                     + string.Join("・", missing) + $"（出場校 {field.Count} 校で開催してしまう）。"
                     + "秋季全国裏試合（AutumnBackgroundSim）が回っていない可能性がある。");
             return field;
@@ -430,24 +430,7 @@ namespace KokoSim.Unity.Shell
         internal static string Title(string region, int yearIndex)
         {
             var year = SeasonClock.SeasonBaseYear + (yearIndex - 1);
-            return year + "年 秋季" + RegionDisplayName(region) + "大会";
+            return year + "年 秋季" + PrefectureNames.RegionDisplayName(region) + "大会";
         }
-
-        /// <summary>地区名（ローマ字）→表示名。<see cref="RegionalFormatSet"/> は表示名を持たないため、
-        /// 実在の地区大会名の慣習（"秋季関東大会"等）に合わせてここで対訳する。</summary>
-        internal static string RegionDisplayName(string regionRomaji) => regionRomaji switch
-        {
-            "hokkaido" => "北海道",
-            "tohoku" => "東北",
-            "kanto" => "関東",
-            "tokyo" => "東京都",
-            "hokushinetsu" => "北信越",
-            "tokai" => "東海",
-            "kinki" => "近畿",
-            "chugoku" => "中国",
-            "shikoku" => "四国",
-            "kyushu" => "九州",
-            _ => regionRomaji,
-        };
     }
 }

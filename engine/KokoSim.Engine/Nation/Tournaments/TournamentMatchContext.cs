@@ -12,10 +12,12 @@ namespace KokoSim.Engine.Nation.Tournaments;
 /// <see cref="AceRestSalt"/> は温存抽選のシードに混ぜる大会ごとの値（0＝従来と同じ）。
 /// <see cref="AceRestRoundsRemaining"/> は温存判断だけが見る「この先に残る試合数」（null＝<see cref="RoundsRemaining"/>）。
 /// リーグ戦は <see cref="RoundsRemaining"/> を意味のない定数にしているので、温存にはリーグの実際の残り節数を渡す。
+/// <see cref="MercyRule"/> はコールドゲームありの試合か（<see cref="TournamentMercyRule"/>）。裏試合の解決器が
+/// <see cref="Match.Game.GameContext.MercyRuleEnabled"/> へ写す＝自校の試合と同じ規則で戦う（issue #3433）。
 /// </summary>
 public sealed record TournamentMatchContext(
     int RoundsRemaining, int MatchDay, TournamentPitchLedger Ledger, int TieReplay = 0, ulong AceRestSalt = 0,
-    int? AceRestRoundsRemaining = null)
+    int? AceRestRoundsRemaining = null, bool MercyRule = false)
 {
     /// <summary>
     /// 投手台帳を引く日（設計書05 §1.3）。引き分け再試合は初戦の翌日の扱い＝初戦の球数が「1日休んだ状態」で効き、

@@ -68,7 +68,7 @@ namespace KokoSim.Unity.Shell
             {
                 // 地区王者として神宮大会へ進むことをマネージャーが会話で知らせる（issue #1846）。これは
                 // 間隔が空くときも控える前に出す（決定とUI提示の分離・RegionalEntry.Start と同じ）。
-                var regionName = RegionalEntry.RegionDisplayName(myRegion);
+                var regionName = PrefectureNames.RegionDisplayName(myRegion);
                 EventService.PushUncapped(RegionalQualifyScene.JinguEventId, null,
                     PresentedEffect.Good(RegionalQualifyScene.JinguResultLine(regionName, DisplayNames.Current.Jingu)),
                     yearIndex, new Dictionary<string, string> { ["region"] = regionName });

@@ -535,7 +535,6 @@
 .advance,
 .cell--head,
 .grade,
-.tp-mark__sym,
 Button.tp-cta,
 .tp-pcard__no,
 .brk-champ__name,

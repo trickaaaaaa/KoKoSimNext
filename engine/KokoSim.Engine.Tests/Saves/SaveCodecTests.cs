@@ -949,6 +949,24 @@ public sealed class SaveCodecTests
         Assert.Equal(new List<int> { 120, -1 }, s.SenbatsuCenturyIds);
     }
 
+    /// <summary>センバツ出場校の秋の順位（issue #3428）は往復し、項目の無い古いセーブは空で読める。</summary>
+    [Fact]
+    public void SenbatsuPlacings_RoundTrip_AndAreOptional()
+    {
+        var state = SaveTestFixtures.BuildRichState();
+        var placings = new List<KokoSim.Engine.Nation.Tournaments.SchoolPlacing> { new(120, 1, 16), new(-1, 6, 60) };
+        state.SenbatsuPlacings = placings;
+        Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var s, out var err), err);
+        Assert.Equal(placings, s.SenbatsuPlacings);
+
+        var json = SaveCodec.Serialize(SaveTestFixtures.BuildRichState());
+        const string key = ",\"senbatsuPlacings\":[]";
+        Assert.Contains(key, json);
+        Assert.True(SaveCodec.TryDeserialize(json.Replace(key, ""), out var old, out err), err);
+        Assert.Empty(old.SenbatsuPlacings);
+        Assert.Equal(1, old.ManagerLastGrownYear);
+    }
+
     [Fact]
     public void SaveWithoutSenbatsuCenturyIds_StillLoads_AsEmpty()
     {
