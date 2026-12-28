@@ -320,8 +320,8 @@ public sealed record FacilityEffects
 
 /// <summary>
 /// 学校の施設保有状態（Issue #128）。系統ID→現在レベルの可変マップ。
-/// 施設は学校資産＝転任で置いていく（設計書04 §4）。現ビルドは単一校キャリアなので
-/// セッション状態として保持し、転任リセットは将来対応（OPEN-QUESTIONS Q6）。
+/// 施設は学校資産＝転任で置いていく（設計書04 §4）。セッション状態として保持し、
+/// 転任すると新しく作り直して学校に置いていく（ManagerService.ResetFacilitiesForTransfer）。
 /// </summary>
 public sealed class FacilitySet
 {

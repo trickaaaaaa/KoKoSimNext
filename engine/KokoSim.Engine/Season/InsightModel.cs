@@ -61,7 +61,7 @@ public sealed record InsightNotice(DevelopingPlayer Player, InsightTopic Topic, 
 /// <summary>気づきの係数（設計書03 §5.6）。🟡頻度・精度カーブは検証で調整。</summary>
 public sealed record InsightCoefficients
 {
-    /// <summary>選手1人あたり週次の基礎発生率（育成眼50時）。「たまに気づく」。</summary>
+    /// <summary>選手1人あたり週次の基礎発生率（育成眼0時。育成眼50なら +50×ProbPerTalentEye で約0.010）。「たまに気づく」。</summary>
     public double BaseWeeklyProb { get; init; } = 0.006;
     /// <summary>育成眼1あたりの頻度増（高いほど気づきが増える）。</summary>
     public double ProbPerTalentEye { get; init; } = 0.00008;
@@ -195,7 +195,8 @@ public static class InsightModel
             return new InsightNotice(p, InsightTopic.HiddenSkill, "", accurate) { HiddenSkill = skill };
         }
 
-        // 話題を選ぶ: 成長中の兆し > 性格 > 伸びしろの高低 > 成長タイプ。
+        // 話題を選ぶ（上から順に確率を引き、最初に当たったものを出す。順番が出やすさになる）:
+        // （正しく気づいたときの隠しスキル）> 成長中の兆し > 性格 > 投手センス > 能力ごとの伸びやすさ > 成長タイプ > 伸びしろの高低。
         if (p.ConditionValue >= c.RecentGrowthConditionMin && rng.NextDouble() < c.RecentGrowthTopicProb)
         {
             return new InsightNotice(p, InsightTopic.RecentGrowth, "", accurate);
@@ -232,7 +233,7 @@ public static class InsightModel
         }
 
         // 能力ごとの伸びやすさの兆し（issue #2066・設計書02 §5.1b）: 相関抽選で実際に伸びやすい方へ振れた能力
-        // （1.0超）のうち最大のものを話題にする。該当（全て1.0ちょうど）が無い選手には引かない＝従来と1ビット一致。
+        // （AbilityGrowthAptitudeNotableMin 以上）のうち最大のものを話題にする。該当が無い選手には引かない＝従来と1ビット一致。
         // 読み違え時は実際とは別の能力を示唆する。
         if (BestAbilityGrowthAptitude(p, c.AbilityGrowthAptitudeNotableMin) is { } bestAbility
             && rng.NextDouble() < c.AbilityGrowthAptitudeTopicProb)
