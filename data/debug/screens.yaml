@@ -4446,7 +4446,7 @@ screens:
       - wait: 5
       - set_text: .pa-pt-v[0] = 999
       - set_text: .pa-pt-v[1] = 100.0%
-      - set_text: .pa-tile--inn = 123 2/3
+      - set_text: .pa-tile__v[18] = 123 2/3   # 打撃14枠＋投手の大4枠のあと＝［投球］2段目の先頭（D3 投球回）
       - wait: 3
       - shot: 01-pitching-extreme
       - read: pa-pit-mid
