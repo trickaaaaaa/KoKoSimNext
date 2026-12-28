@@ -237,7 +237,7 @@ namespace KokoSim.Unity.Match
         /// <summary>耳打ちで伝令の上体を打者へ傾ける角度[度]。</summary>
         public static float OtLeanDeg = 20f;
 
-        /// <summary>打者のうなずきの深さ[度]と回数。</summary>
+        /// <summary>打者のうなずきの深さ[度]（回数は <c>DuelStageRig.OffenseTimeout.cs</c> の <c>OtNodCount</c>）。</summary>
         public static float OtNodDeg = 13f;
 
         /// <summary>
@@ -372,7 +372,7 @@ namespace KokoSim.Unity.Match
         /// ベイクは bindposes/boneWeights を素体からコピーするため、素体と着衣メッシュは必ず同源で組。</summary>
         internal static string BodyFbxOverrideForCapture;
 
-        /// <summary>【開発用】比較シート撮影向けに着衣メッシュ資産を差し替える（null=既定のSlim0）。</summary>
+        /// <summary>【開発用】比較シート撮影向けに着衣メッシュ資産を差し替える（null=既定。選手は Slim1・球審は Stout。Slim0 は「痩せ無し」の比較用）。</summary>
         internal static string UniformMeshOverrideForCapture;
 
 #if UNITY_EDITOR
@@ -451,7 +451,7 @@ namespace KokoSim.Unity.Match
         /// <summary>【実測プローブ用】<see cref="DuelStageRig.BatWrapFrames"/> を差し替える（負＝既定のまま）。</summary>
         internal static float BatWrapFramesOverrideForCapture = -1f;
 
-        /// <summary>【実測プローブ用】上の帯の差し替え（負＝既定）。</summary>
+        /// <summary>【実測プローブ用】<c>DuelStageRig.BatSweepReachM</c>（手が打点へ寄ったら振り下ろしを始める帯）の差し替え（負＝既定）。</summary>
         internal static float SweepReachOverrideForCapture = -1f;
 #endif
     }

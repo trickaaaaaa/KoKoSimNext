@@ -56,7 +56,7 @@ namespace KokoSim.Unity.Match
 
         // ---- 公開getter（較正済み・キャッシュ） --------------------------------
 
-        /// <summary>帽子。原点=クラウン中心、つば+Z前方・俯角25°、クラウン幅0.24m。</summary>
+        /// <summary>帽子。原点=クラウン中心、つば+Z前方・俯角25°、クラウン幅0.22m。</summary>
         public static Mesh Cap() => GetAt(CapPath, CanonicalizeCap);
 
         /// <summary>捕手マスク（ケージ）。原点=中心、幅0.25m、正面+Z・上+Y。</summary>
@@ -291,7 +291,7 @@ namespace KokoSim.Unity.Match
         /// 6面レンダして確認）。ここで装着正位（正面+Z・上+Y）へ回してから、横幅を目標へ合わせ、
         /// 中心を原点へ置く。
         ///
-        /// CanonicalizeShell が向きを「装着側の実測ヨーに任せる」設計なのは、寝た姿勢のままでは
+        /// 向きを「装着側の実測ヨーに任せる」設計（削除済みの旧 CanonicalizeShell）は、寝た姿勢のままでは
         /// 前後も上下も合わないため成立しない。生成物は必ずここを通す。
         /// </summary>
         private static void CanonicalizeMeshy(Mesh mesh, float targetWidth)
