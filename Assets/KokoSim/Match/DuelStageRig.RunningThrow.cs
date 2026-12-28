@@ -241,7 +241,6 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private void LowerRunningThrowPose(Actor a, float t)
         {
-            if (t < _rt.TCatch) { _rtCatchHipsY = -1f; return; }
             float rise = Mathf.InverseLerp(_rt.TRelease, _rt.TRelease + RunningThrowRiseSeconds, t);
             if (rise >= 1f) return;
             Transform B(HumanBodyBones b) => a.Animator.GetBoneTransform(b);
@@ -253,7 +252,10 @@ namespace KokoSim.Unity.Match
 
             float leg = Vector3.Distance(lu.position, ll.position) + Vector3.Distance(ll.position, lf.position);
             float y = _root.transform.InverseTransformPoint(hips.position).y - a.GroundY;
-            if (_rtCatchHipsY < 0f) { _rtCatchHipsY = Mathf.Min(y, leg * RunningThrowReleaseHipsRatio); _rtCatchLean = lean; }
+            // 起点は**捕る直前**の姿勢。捕った後の1コマ目で測ると、捕球の収録がもう起き上がり始めていて、その分だけ1コマで跳ねた
+            // （捕った直後に腰が最大6.5cm・上体が40度。135通り中17通り・issue #3291 で見つけた）
+            if (t < _rt.TCatch || _rtCatchHipsY < 0f) { _rtCatchHipsY = Mathf.Min(y, leg * RunningThrowReleaseHipsRatio); _rtCatchLean = lean; }
+            if (t < _rt.TCatch) return;
 
             // 腰: 捕った高さ → 投げる瞬間の低さ → 投げた後に起き上がる。今の姿勢がそれより高い分だけ下げる
             float hold = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_rt.TCatch, _rt.TRelease, t));

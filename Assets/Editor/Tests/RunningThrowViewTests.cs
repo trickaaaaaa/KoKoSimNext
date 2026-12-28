@@ -30,6 +30,8 @@ namespace KokoSim.EditorTests
         {
             var effect = new AbilityEffectCoefficients();
             var coeff = new FieldingCoefficients { ErrorBaseProb = 0, ThrowErrorBaseProb = 0, IrregularBounceProb = 0 };
+            // 素手の動きは、設定（いまは8m/s未満）より広い条件の打球で確かめる＝頻度の調整で確かめる場面が減らない
+            if (bare) coeff = coeff with { BareHandMaxBallSpeedMps = 14.0 };
             var fielders = new List<Fielder>();
             foreach (var f in Field.StandardAlignment())
                 fielders.Add(f with { Attributes = new Player { Name = "x", Position = f.Position, Fielding = skill }.ToFielder(effect) });
