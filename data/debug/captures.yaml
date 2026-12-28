@@ -3705,3 +3705,11 @@ captures:
     manager: away
     view: rig
     duel_seconds: 4
+  # ── 球速の差を見た目だけ広げる（issue #3431）。盗塁のある場面を対決ビューのまま流し、球の飛ぶ時間の変換後の絵でスイング・捕球・判定が揃うか見る ──
+  - id: pitch-speed-emphasis-3431
+    name: "球速の差の強調：振りかぶり・リリース・捕球・判定が同じ時間で揃う（issue #3431）"
+    scenario: steal-sign-lab
+    manager: home
+    view: rig
+    speed: 1
+    duel_seconds: 14
