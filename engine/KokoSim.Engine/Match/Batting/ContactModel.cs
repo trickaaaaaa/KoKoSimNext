@@ -211,7 +211,7 @@ public static class ContactModel
            + coeff.ContactQualityPerBreakM
                * (PitchDeception.BreakM(features, coeff) * BreakDeceptionFactor(plan.VelocityKmh, coeff) - coeff.ContactQualityBreakRefM)
            + coeff.ContactQualityPerEdge * ((plan.EdgeProximity ?? coeff.ContactQualityEdgeRef) - coeff.ContactQualityEdgeRef)
-           // 手元で落ちる球（issue #3255）: 当たっても球の上を叩く＝打球が弱い。基準を引くので平均は動かない。
+           // 手元で落ちる球（issue #3255）: 当たっても球の上を叩く＝打球が弱い。基準は引かない（落ちない球の打球は1ビットも変わらない）。
            + PitchDeception.LateDropQualityShift(features, coeff);
 
     /// <summary>

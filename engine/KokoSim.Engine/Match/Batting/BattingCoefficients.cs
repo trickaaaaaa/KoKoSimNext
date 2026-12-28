@@ -534,9 +534,10 @@ public sealed record BattingCoefficients
     public double LateDropQualityPerM { get; init; } = -1.3;
     /// <summary>
     /// 手元の落ちの基準[m]（issue #3255）: 空振りで全投球から引く＝リーグ全体の空振り率を今と揃え、手元で落ちる球の差だけを残す
-    /// （#2047 の緩急と同じ作法）。値はスイングあたりの平均の見積もり（実ゲーム: 変化球は8球種から等確率＝フォークは全投球の約5.6%×1球あたり約0.09m）。
+    /// （#2047 の緩急と同じ作法）。値はスイングあたりの平均の実測
+    /// （相手校どうし6,000試合で 0.0032m・#3382 で相手校の持ち球が全員フォークでなくなった後の値）。
     /// </summary>
-    public double LateDropRefM { get; init; } = 0.005;
+    public double LateDropRefM { get; init; } = 0.003;
     /// <summary>手元の落ちの閾[m]（issue #3255）: 本塁での縦の外れ（下向き）から横の外れ（重み付き）を引いた値のうち、これを超えた分だけを数える。</summary>
     public double LateDropThresholdM { get; init; } = 0.30;
     /// <summary>

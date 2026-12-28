@@ -61,6 +61,7 @@ public static class PitchDeception
     /// </summary>
     public static double LateDropWhiffLogit(PitchTrajectoryFeatures f, BattingCoefficients coeff)
         => coeff.LateDropWhiffPerM == 0.0 ? 0.0 : coeff.LateDropWhiffPerM * (LateDropM(f, coeff) - coeff.LateDropRefM);
+
     /// <summary>
     /// 手元で落ちる球の打球の質の上乗せ（issue #3255・負＝弱い打球）: 係数×<see cref="LateDropM"/>。
     /// 基準は引かない＝落ちない球（ストレートなど）の打球は1ビットも変わらない（打球の質は少しの定数でも全打球の初速を動かすため）。
@@ -72,7 +73,6 @@ public static class PitchDeception
         var d = LateDropM(f, coeff);
         return d == 0.0 ? 0.0 : coeff.LateDropQualityPerM * d;
     }
-
 
     /// <summary>
     /// 判定に使う変化量[m]。ストレート＝従来の合成量。変化球＝ストレートの合成量＋
