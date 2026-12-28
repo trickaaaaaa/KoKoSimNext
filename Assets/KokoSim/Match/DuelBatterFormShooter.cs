@@ -95,8 +95,10 @@ namespace KokoSim.Unity.Match
             yield return Shot("3-stance-side", Center(anim), 3.2f, 2.10f, side);
 
             // ② スイング: 空振りを流し、面通過の前後を投手側と真横から
-            _rig.OnPitchWindup();
-            for (int i = 0; i < 4; i++) { _rig.Tick(1f / 60f); yield return null; }
+            // 足上げはリリースの約0.26秒前から始まる＝振りかぶりを WindupSeconds ぶん流してからリリースする。
+            // 到達時間も渡す（渡さないと足上げの始まりが合わず、本番の1.3〜1.5倍で流れる・#3080）
+            _rig.OnPitchWindup(DuelStageRig.BallFlightSeconds);
+            for (int i = 0, n = Mathf.CeilToInt(DuelStageRig.WindupSeconds * 60f); i < n; i++) { _rig.Tick(1f / 60f); yield return null; }
             _rig.OnPitchReleased(0f, DuelPitchOutcome.SwingMiss);
 
             float[] marks = { 0.12f, 0.30f, 0.45f, 0.62f };   // リリースからの秒（面通過=0.45s）

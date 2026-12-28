@@ -24,7 +24,7 @@ namespace KokoSim.Unity.Debugging
     ///
     /// 起動: <c>ScreenCaptureRunner.Run("id", …)</c>（Editor）が <see cref="Arm"/> して Play に入る →
     /// <see cref="AutoSpawn"/> がこのコンポーネントを足す → レシピを順に撮って Play を抜ける。
-    /// レシピごとに新しい進行で始めたいときは手順の先頭に <c>new_game</c> を置く（置かなければ前のレシピの状態を引き継ぐ）。
+    /// レシピごとに新しい進行で始めたいときは手順の先頭に <c>new_game</c> を置く（進行が要る手順＝週送り・大会の消化などは、new_game かデバッグ開始画面の ds-start を押した後でないと失敗にする・#3080）。
     /// 出力: <c>screenshots/&lt;id&gt;/</c> に *.png・summary.json と、成否の目印 DONE / FAILED。全体は screenshots/_screen-run.txt。
     /// 手順が1つでも失敗したら、その先は撮らずに FAILED で止める（失敗したまま撮った絵を正しいと誤読しないため）。
     /// 撮影の間、セーブの置き場所は本物から離す（<see cref="SaveSandbox"/>・レシピごとに作り直す）＝保存・削除する手順を書いてよい。
@@ -131,7 +131,18 @@ namespace KokoSim.Unity.Debugging
             private readonly List<string> _reads = new List<string>();
             private string _dir;
             private bool _failed;
+            // この1回の実行で進行（新規開始・デバッグ開始）を始めたか。HomeState.Current は無ければその場で作るので
+            // null 判定では「始めていない」を捕まえられない（#3080）。
+            private bool _started;
             public bool Ok { get; private set; }
+
+            /// <summary>進行を始めていなければ失敗にして false（週送りなど、進行が要る手順の先頭で呼ぶ）。</summary>
+            private bool RequireStarted(ScreenStep s)
+            {
+                if (_started) return true;
+                Fail(s, "進行が無い（先に new_game）");
+                return false;
+            }
 
             public Run(ScreenRecipe r) { _r = r; }
 
@@ -238,6 +249,7 @@ namespace KokoSim.Unity.Debugging
 
                 while (BackgroundGameOp.Running) yield return null;
                 SaveGameIO.StartNewSchool(school, pref, district, seed);
+                _started = true;
                 HomeState.Reset();
                 HomeState.Current.PushNewTeamStartedFeed();   // 新規開始の最初の通知欄を従来どおりにする（#3007）
                 foreach (var x in ShowAndWait("HomeDashboard", s)) yield return x;
@@ -248,7 +260,7 @@ namespace KokoSim.Unity.Debugging
             private IEnumerator AdvanceWeeks(ScreenStep s)
             {
                 if (!int.TryParse(s.Arg, out var n) || n <= 0) { Fail(s, "週の数を正の整数で"); yield break; }
-                if (HomeState.Current == null) { Fail(s, "進行が無い（先に new_game）"); yield break; }
+                if (!RequireStarted(s)) yield break;
                 int done = 0;
                 for (; done < n; done++)
                 {
@@ -265,7 +277,7 @@ namespace KokoSim.Unity.Debugging
             private IEnumerator AdvanceDays(ScreenStep s)
             {
                 if (!int.TryParse(s.Arg, out var n) || n <= 0) { Fail(s, "日の数を正の整数で"); yield break; }
-                if (HomeState.Current == null) { Fail(s, "進行が無い（先に new_game）"); yield break; }
+                if (!RequireStarted(s)) yield break;
                 for (int i = 0; i < n; i++)
                 {
                     HomeState.Current.AdvanceDay();
@@ -278,7 +290,7 @@ namespace KokoSim.Unity.Debugging
             /// <summary>大会中に、自校の次の試合の日まで日を送る（その日の試合はまだ始めない）。</summary>
             private IEnumerator AdvanceToMatchDay(ScreenStep s)
             {
-                if (HomeState.Current == null) { Fail(s, "進行が無い（先に new_game）"); yield break; }
+                if (!RequireStarted(s)) yield break;
                 if (!GameSession.Current.InTournament) { Fail(s, "大会中でない（advance_weeks で大会の週まで進める）"); yield break; }
                 int days = 0;
                 while (!GameSession.Current.ReachedMatchDay && days < 60)
@@ -299,7 +311,7 @@ namespace KokoSim.Unity.Debugging
             /// </summary>
             private IEnumerator PlayTournament(ScreenStep s)
             {
-                if (HomeState.Current == null) { Fail(s, "進行が無い（先に new_game）"); yield break; }
+                if (!RequireStarted(s)) yield break;
                 if (!GameSession.Current.InTournament) { Fail(s, "大会中でない（advance_weeks で大会の週まで進める）"); yield break; }
                 foreach (var x in PlayWhileInTournament(s)) yield return x;
             }
@@ -310,7 +322,7 @@ namespace KokoSim.Unity.Debugging
             /// </summary>
             private IEnumerator AdvanceToWeek(ScreenStep s)
             {
-                if (HomeState.Current == null) { Fail(s, "進行が無い（先に new_game）"); yield break; }
+                if (!RequireStarted(s)) yield break;
                 int week, year = GameClock.YearIndex;
                 if (s.Map != null)
                 {
@@ -344,7 +356,7 @@ namespace KokoSim.Unity.Debugging
             /// </summary>
             private IEnumerator AdvanceToKind(ScreenStep s)
             {
-                if (HomeState.Current == null) { Fail(s, "進行が無い（先に new_game）"); yield break; }
+                if (!RequireStarted(s)) yield break;
                 if (!Enum.TryParse<KokoSim.Engine.Season.TournamentKind>(s.Arg, out var kind)) { Fail(s, "TournamentKind の名前で（例: Regional）"); yield break; }
                 _stopAtKind = kind;
                 DebugStartFlow.SpringEnters = KokoSim.Engine.Season.TournamentKindNames.IsSpring(kind);
@@ -440,7 +452,7 @@ namespace KokoSim.Unity.Debugging
             /// </summary>
             private IEnumerator Transfer(ScreenStep s)
             {
-                if (HomeState.Current == null) { Fail(s, "進行が無い（先に new_game）"); yield break; }
+                if (!RequireStarted(s)) yield break;
                 while (BackgroundGameOp.Running || NationBackgroundSim.Running) yield return null;
                 int? want = null;
                 if (s.Map != null)
@@ -477,7 +489,7 @@ namespace KokoSim.Unity.Debugging
             /// </summary>
             private IEnumerator TransferOffer(ScreenStep s)
             {
-                if (HomeState.Current == null) { Fail(s, "進行が無い（先に new_game）"); yield break; }
+                if (!RequireStarted(s)) yield break;
                 while (BackgroundGameOp.Running || NationBackgroundSim.Running) yield return null;
                 var picks = new List<KokoSim.Engine.Nation.School>();
                 foreach (var sc in NationService.Nation.Schools)
@@ -509,6 +521,7 @@ namespace KokoSim.Unity.Debugging
             /// <summary>自校の部員の全能力を上げて勝ち進ませる（センバツ・甲子園まで行く分岐を見る用）。値: 95 か {level: 95, cap: 99}。</summary>
             private IEnumerator BoostRoster(ScreenStep s)
             {
+                if (!RequireStarted(s)) yield break;
                 int level, cap = 99;
                 if (s.Map != null)
                 {
@@ -585,6 +598,7 @@ namespace KokoSim.Unity.Debugging
                 if (root == null) yield break;
                 var el = Find(root, s.Arg, out var why);
                 if (el == null) { Fail(s, why); yield break; }
+                bool isDsStart = el.name == "ds-start";   // デバッグ開始の画面から始めるレシピ（century-mark-1937 など）
                 if (submit || el is Button)
                 {
                     using (var e = NavigationSubmitEvent.GetPooled()) { e.target = el; el.SendEvent(e); }
@@ -600,6 +614,7 @@ namespace KokoSim.Unity.Debugging
                     { e.target = el; el.SendEvent(e); }
                     using (var e = ClickEvent.GetPooled()) { e.target = el; el.SendEvent(e); }
                 }
+                if (isDsStart) _started = true;   // 押した後に「始めた」印を付ける
                 // 押した結果の画面遷移（ShowDeferred）と再描画を1巡させる
                 yield return null;
                 yield return null;

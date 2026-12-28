@@ -2494,7 +2494,7 @@ namespace KokoSim.Unity.Match
         // 捕手の捕球・球審のコールも同じ値で逆算する。ボールだけ実速度で飛ばしてアンカーを0.45固定にすると
         // 「速球はミットが閉じてから球が着く」ズレが球速差ぶん出る＝球の速さを絵で見せる目的と噛み合わない。
         // この定数は弾道が無い球（合成列・CaptureTimelines なしの試合）の既定値として残す。
-        private const float BallFlightSeconds = 0.45f;
+        public const float BallFlightSeconds = 0.45f;   // 球の情報を渡さずに流す開発ツールは、この値を OnPitchWindup にも渡す（#3080）
 
         /// <summary>
         /// 打つ球を**判定面より何m投手側で捌くか**（2026-07-31 監督判断）。
