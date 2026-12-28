@@ -47,7 +47,7 @@ namespace KokoSim.Unity.Components
             { PitchType.Cutter,   new Entry(145f, "#c45a9a", "#863565") },
             // issue #3256: 同じ側に曲がる球（カーブ・スライダー）と点の列・名前が重ならないよう、隣の球種との間に置く。
             { PitchType.SlowCurve, new Entry(242f, "#5a6fc4", "#2e3f8a") },   // カーブ(215)とフォーク(270)の間＝より縦に落ちる
-            { PitchType.Sweeper,  new Entry(162f, "#a35cc9", "#6a2f8c") },   // カット(145)とスライダー(180)の間
+            { PitchType.Sweeper,  new Entry(197f, "#a35cc9", "#6a2f8c") },   // スライダー(180)とカーブ(215)の間＝スライダーより浮かず横へ大きい（縦 +4／横 −44cm 対 +8／−27cm）
         };
 
         private static readonly Entry Fallback = new Entry(90f, "#8a8478", "#55524b");

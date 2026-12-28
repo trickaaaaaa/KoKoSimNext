@@ -287,6 +287,13 @@ public static class DeterminismCards
                 },
             };
             for (var k = 0; k < AbilityCatalog.All.Count; k++) p = WithAbility(p, k, VariedShare(i, k));
+            // 球種ごとの制球の行は、掃引のために最後の変化球をその球種へ替える（HiddenTraitCatalog.Throwing）。台帳の順に掛けると
+            // 最後の行の球種（スイーパー）に全員が揃ってしまうので、球種の並びだけ選手ごとの持ち球へ戻す（球の強さ・キレは掛けたまま・issue #3256）。
+            if (p.Pitching is { } pa && pa.EffectiveRepertoire.Count == 3)
+            {
+                var types = VariedRepertoire(i);
+                p = p with { Pitching = pa with { Repertoire = pa.EffectiveRepertoire.Select((s, j) => s with { Type = types[j].Type }).ToArray() } };
+            }
             var pool = isPitcher ? PitcherSkills : FielderSkills;
             var n = isPitcher ? pitchers++ : fielders++;
             for (var s = n; s < pool.Length; s += isPitcher ? 3 : 5) p = p with { Skills = p.Skills.Acquire(pool[s]) };
@@ -303,9 +310,9 @@ public static class DeterminismCards
         PitchType[] breaking =
         {
             PitchType.Slider, PitchType.Curve, PitchType.Fork, PitchType.Changeup, PitchType.Shuuto, PitchType.Sinker,
-            PitchType.Cutter, PitchType.TwoSeam,
+            PitchType.Cutter, PitchType.TwoSeam, PitchType.SlowCurve, PitchType.Sweeper,
         };
-        return new[] { PitchType.Fastball, breaking[i % 8], breaking[(i + 3) % 8] }
+        return new[] { PitchType.Fastball, breaking[i % breaking.Length], breaking[(i + 3) % breaking.Length] }
             .Select(type => new PitchSlot { Type = type, Power = AbilityScale.AverageDisplay, Sharpness = AbilityScale.AverageDisplay })
             .ToArray();
     }
