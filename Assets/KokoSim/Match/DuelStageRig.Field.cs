@@ -2288,9 +2288,10 @@ namespace KokoSim.Unity.Match
                         // 捕球の収録の足を体の速さへ寄せる（issue #2243 の続き）: 捕る直前の区間の engine の野手の速さ÷収録の根の速さ。
                         // 収録の根はどれも 1〜2m/s しか進まない（7m/s で寄る体の 1/4〜1/5）ので、ほぼいつも上限に当たる
                         lateRate = MovingCatchRateFor(play, who, tc, fp, an);
-                        // 走りながら投げる野手（issue #3288）: 速回しすると捕る前の沈みが人の脚で出せる速さ（自由落下）を超える
-                        if (IsRunningCatch(who, tc)) lateRate = Mathf.Min(lateRate, RunningCatchRateMax);
                         lateHead = an.Moment - lateRate * MovingCatchLeadSeconds;
+                        // 走りながら投げる野手（issue #3288）: 収録へ早めに（走りの姿勢のうちに）入る。捕る0.3秒前に沈みかけの形へ
+                        // 切り替えると、捕る前に腰が0.17秒で17cm沈み、自由落下（14cm）より速かった（画面テスト RunningThrowViewTests）
+                        if (IsRunningCatch(who, tc)) lateHead = Mathf.Max(0f, an.Moment - lateRate * RunningCatchLeadSeconds);
                     }
                 }
                 bool ofFumble = kind == FieldCatchKind.Fumble && play.Fumbled && !isThrow && !missBy.HasValue && IsOutfield(who);
