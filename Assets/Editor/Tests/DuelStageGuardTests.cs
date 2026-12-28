@@ -1780,7 +1780,7 @@ namespace KokoSim.EditorTests
             Assert.That(worstSole, Is.EqualTo(0f).Within(1e-6f), "低い方の足の底が待機時から -3〜+2cm を外れた（最大 " + worstSole + "m）");
             Assert.That(worstStartJump, Is.LessThan(0.05f), "判定の始まりで体の高さが1コマ5cm以上飛んだ");
             // 全コマの上限: セーフのしゃがみ込み・立ち上がりはクリップ自身が12fpsの1コマで最大10cm動く（実測）。
-            // 5cm にできるかはオーナー判断待ち（issue #3326）＝ここは「クリップの動き以上に飛ばない」見張り
+            // 途中は収録の動きどおりでよい（2026-12-28 オーナー決定・issue #3326）＝ここは「クリップの動き以上に飛ばない」見張り
             Assert.That(maxJump, Is.LessThan(0.11f), "1コマで体の高さが11cm以上飛んだ");
             Assert.That(maxDrift, Is.LessThan(0.001f), "塁審の横の位置が動いた");
         }
