@@ -27,6 +27,11 @@ namespace KokoSim.Unity.Match
         private const float GripPalmOffM = 0.019f, GripPalmDeepM = 0.014f;
         /// <summary>手の回りのうち前腕のひねりに持たせる割合。</summary>
         private const float GripForeShare = 0.5f;
+        /// <summary>
+        /// 手首に残してよいねじれの上限[度]。超えた分は前腕に持たせる。当たる直前の2コマは手を135〜180度回すので、
+        /// 割合だけで分けると手首が最大134度ねじれ、袖口がつぶれて肌がのぞく。
+        /// </summary>
+        internal const float GripWristTwistMaxDeg = 40f;
         /// <summary>各関節が芯から離れる距離[m]（親指／ほかの4本）。</summary>
         private const float GripThumbRadiusM = 0.027f, GripFingerRadiusM = 0.0245f;
         /// <summary>片手になる手前から重みを絞り始める割合（<see cref="DuelCalibration.BatHandsApartM"/> に対して）。</summary>
@@ -38,6 +43,8 @@ namespace KokoSim.Unity.Match
         private Vector3 _gripBatP; private Quaternion _gripBatR; private bool _gripHave;
         /// <summary>直近の効き具合（0..1）。テスト用。</summary>
         internal float BatGripWeightForTest { get; private set; }
+        /// <summary>直近のコマで手首に残したねじれ[度]（左右の大きいほう）。テスト用。</summary>
+        internal float BatGripWristTwistForTest { get; private set; }
         internal Animator BatterAnimatorForTest => _batter?.Animator;
         internal Transform BatTransformForTest => _bat != null ? _bat.transform : null;
         internal float BatHalfLengthForTest => Mathf.Max(0.1f, _cal.BatLengthM) * 0.5f;
@@ -140,12 +147,14 @@ namespace KokoSim.Unity.Match
                 var on = _gripBatP + axis * (along[s] + shift);
                 var wrist = on + g.Off - g.PalmToWrist;
                 DuelIk.TwoBoneIk(g.Ua, g.La, hd, Vector3.Lerp(g.Pos0, wrist, w), 0f);
-                // 前腕のひねり: 手の回りの半分を前腕に持たせる（手首でねじれて見えない）
+                // 前腕のひねり: 手の回りの半分を前腕に持たせる。手首に残る分が上限を超えるなら、超えた分も前腕へ（手首でねじれて見えない）
                 hd.rotation = g.R;
                 {
                     var fa = (hd.position - g.La.position).normalized; var hb = Vector3.ProjectOnPlane(g.Nr, fa).normalized;
                     float before = Vector3.SignedAngle(Vector3.ProjectOnPlane(g.Rot0 * (Quaternion.Inverse(g.R) * g.Nr), fa), hb, fa); var hp = hd.position;
-                    g.La.rotation = Quaternion.AngleAxis(Mathf.Clamp(before, -90f, 90f) * GripForeShare * w, fa) * g.La.rotation; hd.position = hp; hd.rotation = g.R;
+                    float stay = Mathf.Clamp(before * (1f - GripForeShare), -GripWristTwistMaxDeg, GripWristTwistMaxDeg);
+                    BatGripWristTwistForTest = s == 0 ? Mathf.Abs(stay) : Mathf.Max(BatGripWristTwistForTest, Mathf.Abs(stay));
+                    g.La.rotation = Quaternion.AngleAxis((before - stay) * w, fa) * g.La.rotation; hd.position = hp; hd.rotation = g.R;
                 }
                 // 指を巻き付ける
                 GripShapeHand(an, g.Left, HandShapes.Grip, w, g.NrW); WrapFingers(an, g.Left, axis, g.NrW, g.UpW, w);

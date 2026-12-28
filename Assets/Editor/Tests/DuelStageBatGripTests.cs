@@ -20,6 +20,7 @@ namespace KokoSim.EditorTests
             public float AlongLow, AlongUp, WidthWant;      // グリップエンドからの距離（下の手・上の手）[m]・手の幅[m]
             public float[] JointDist;                        // 人差し指〜小指の先の2関節の、バットの芯からの距離[m]
             public Vector3 LeftFist, RightFist;
+            public float WristTwist;                         // 手首に残したねじれ[度]
         }
 
         private static Vector3 Fist(Animator an, bool left)
@@ -32,7 +33,7 @@ namespace KokoSim.EditorTests
         private static Frame Capture(DuelStageRig rig)
         {
             var an = rig.BatterAnimatorForTest; var bat = rig.BatTransformForTest;
-            var f = new Frame { W = rig.BatGripWeightForTest, BatPos = bat.position, BatRot = bat.rotation, BatAxis = bat.up };
+            var f = new Frame { W = rig.BatGripWeightForTest, WristTwist = rig.BatGripWristTwistForTest, BatPos = bat.position, BatRot = bat.rotation, BatAxis = bat.up };
             float half = rig.BatHalfLengthForTest; var end = bat.position - bat.up * half;
             f.LeftFist = Fist(an, true); f.RightFist = Fist(an, false);
             f.AlongLow = Vector3.Dot(f.LeftFist - end, bat.up); f.AlongUp = Vector3.Dot(f.RightFist - end, bat.up);
@@ -113,6 +114,19 @@ namespace KokoSim.EditorTests
                 Assert.That(f.AlongUp - f.AlongLow, Is.EqualTo(f.WidthWant).Within(0.01f), $"コマ{idx}/{frames.Count}: 両手の間隔が手の幅から外れた（拳に重なる／離れる）下={f.AlongLow:F3} 上={f.AlongUp:F3}");
             }
             Assert.That(n, Is.GreaterThan(30), "握りが効いたコマが足りない（窓が閉じている）");
+        }
+
+        /// <summary>
+        /// 手首に残るねじれが上限を超えない。当たる直前は手を135〜180度回すので、前腕へ渡し切れないと袖口がつぶれて肌がのぞく。
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void WristTwistStaysUnderTheLimit_ThroughTheSwing(bool batterLeft)
+        {
+            float worst = 0f;
+            foreach (var f in Run(batterLeft, true)) if (f.W > 0.001f) worst = Mathf.Max(worst, f.WristTwist);
+            Assert.That(worst, Is.GreaterThan(DuelStageRig.GripWristTwistMaxDeg - 1f), "前提: 上限まで手を回すコマがある（検査が空振りしていない）");
+            Assert.That(worst, Is.LessThan(DuelStageRig.GripWristTwistMaxDeg + 0.5f), "手首のねじれが上限を超えた（袖口がつぶれる）");
         }
 
         [TestCase(false)]
