@@ -1042,7 +1042,9 @@ namespace KokoSim.Unity.Debugging
                 if (int.TryParse(member, out var index))
                 {
                     if (!(target is System.Collections.IList list)) { why = member + " の前がリストでない"; return false; }
-                    if (index < 0 || index >= list.Count) { why = $"添字 {index} が範囲外（{list.Count} 件）"; return false; }
+                    var count = list.Count;
+                    if (index < 0) index += count; // 負の添字は末尾から数える（-1 = 最後）
+                    if (index < 0 || index >= count) { why = $"添字 {member} が範囲外（{count} 件）"; return false; }
                     target = list[index];
                 }
                 else
