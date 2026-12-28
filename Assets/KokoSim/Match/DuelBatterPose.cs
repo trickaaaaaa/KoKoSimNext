@@ -166,7 +166,7 @@ namespace KokoSim.Unity.Match
         /// 回す軸は**指の付け根を貫く線**（人差し指→小指）＝バットが通る向きそのもの。
         /// 内側の符号は骨のローカル軸でなく実測で決める（素体依存。design-18 §3.3）。
         /// </summary>
-        private static void FixFingers(Animator anim, bool left, float curl)
+        internal static void FixFingers(Animator anim, bool left, float curl)
         {
             if (curl <= 0.001f) return;
             var hd = B(anim, left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);

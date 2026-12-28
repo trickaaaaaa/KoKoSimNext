@@ -24,6 +24,8 @@ namespace KokoSim.Unity.Match
             public float TRelease;    // 投げる時刻（送球の区間の始まり＝engine の値）
             public float TEnd;        // 流れて止まる時刻
             public float MovedM;      // 捕ってから投げるまでに進んだ距離[m]
+            public bool BareHand;     // 素手でつかむ（engine の印 PlaybackPlay.BareHandPickup・issue #3291）
+            public Vector2 BallAt;    // 捕る瞬間の球の位置（x=一塁側・y=中堅側）
             public float Hold => TRelease - TCatch;
             public static Plan None => default;
         }
@@ -42,13 +44,18 @@ namespace KokoSim.Unity.Match
         public const float InTurnDeg = 18f;
         /// <summary>捕ってから投げるまでに一塁の向きへ回る割合（残りは投げた後の流れ）。</summary>
         public const float TurnToFirstRatio = 0.7f;
+        /// <summary>素手でつかむとき、体が球の横を通る間隔[m]（投げる手の側へ球を置く・オーナー承認の試作の値）。</summary>
+        public const float BareHandSideM = 0.26f;
+        /// <summary>素手でつかむ瞬間、球が体の前にある距離[m]（同上）。</summary>
+        public const float BareHandAheadM = 0.34f;
         /// <summary>刻み[秒]（守備ビューの描画より細かく）。</summary>
         public const double StepSeconds = 1.0 / 60.0;
 
         /// <summary>
         /// 印の付いたプレーの通り道を作り直す。対象外・必要な区間が無いときはそのまま返す（<paramref name="plan"/>.Active=false）。
+        /// 素手でつかむ場面（issue #3291）は、球が投げる手の横・少し前へ来る所を体が通り抜ける（<paramref name="leftThrower"/>＝左投げは左右が逆）。
         /// </summary>
-        public static PlaybackPlay Apply(PlaybackPlay play, out Plan plan)
+        public static PlaybackPlay Apply(PlaybackPlay play, out Plan plan, bool leftThrower = false)
         {
             plan = Plan.None;
             if (play?.Ball == null || play.RunningThrowBy is not { } who) return play;
@@ -82,6 +89,15 @@ namespace KokoSim.Unity.Match
             var h0 = (p2 - p0) / L;
             float turnAll = Vector2.SignedAngle(h0, (target - p2).normalized);   // 進む向き→一塁（反時計が正）
             var hc = Rot(h0, Mathf.Clamp(turnAll, -1f, 1f) * InTurnDeg);         // 捕る時点の進む向き（一塁側へ膨らむ）
+            var be = roll.At(roll.T1 - roll.T0);
+            var ballAt = new Vector2((float)be.X, (float)be.Y);
+            bool bare = play.BareHandPickup;
+            if (bare)
+            {
+                var handSide = new Vector2(hc.y, -hc.x) * (leftThrower ? -1f : 1f);
+                p2 = ballAt - handSide * BareHandSideM - hc * BareHandAheadM;
+                L = (p2 - p0).magnitude;
+            }
             var p1 = p2 - hc * L * 0.5f;                                          // 2次ベジェの制御点
 
             // 近づく弧を弧長で刻む
@@ -156,7 +172,7 @@ namespace KokoSim.Unity.Match
             plan = new Plan
             {
                 Active = true, Who = who, TCatch = (float)tc, TRelease = (float)tr, TEnd = (float)tEnd,
-                MovedM = (relPos - p2).magnitude,
+                MovedM = (relPos - p2).magnitude, BareHand = bare, BallAt = ballAt,
             };
             return play with { Moves = moves, Ball = ball };
         }

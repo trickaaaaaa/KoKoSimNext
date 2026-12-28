@@ -196,6 +196,11 @@ public enum ForcedOutcome
     RunningThrowThird,
     /// <summary><see cref="RunningThrowThird"/> の遊撃手版（issue #3288）。</summary>
     RunningThrowShort,
+    /// <summary>打席の初球を「三塁手が止まりかけのゴロを素手でつかんで一塁へ投げてアウト」にする（issue #3291 の撮影用）。
+    /// 探し方は <see cref="RunningThrowThird"/> と同じで、素手の印 <c>FieldingPlay.BareHand</c> が付く打球だけを選ぶ。</summary>
+    BareHandThird,
+    /// <summary><see cref="BareHandThird"/> の遊撃手版（issue #3291）。</summary>
+    BareHandShort,
 }
 
 /// <summary>強制発動の分類と、打席結果への写像。</summary>

@@ -81,15 +81,19 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private bool RunningThrowSettled(FieldPosition who, float t) => _rt.Active && who == _rt.Who && t >= _rt.TRelease;
 
+        /// <summary>捕ってから先か（球は自分の手の中か、もう投げた）。走りの向きを球で選ばない区間。</summary>
+        private bool RunningThrowInHand(FieldPosition who, float t) => _rt.Active && who == _rt.Who && t >= _rt.TCatch;
+
         /// <summary>捕球の収録の番号（走りから捕る収録）。無ければ -1。</summary>
         private int RunningCatchAnchor() => FieldCatchAnchorIndex(RunningCatchClip);
 
         /// <summary>送球の予定を、捕球の直後から上半身だけで投げる形へ直す（リリースの時刻は動かさない）。</summary>
         private void PlanRunningThrow(FieldThrowAnchor an, float tr, ref float tStart, ref float tFire, ref float rate)
         {
-            tFire = _rt.TCatch + RunningThrowDelaySeconds;
+            float start = _rt.TCatch + RunningThrowDelaySeconds;
+            tFire = _rt.BareHand ? _rt.TCatch : start;   // 素手は、つかんだ瞬間から球が投げる手にある（issue #3291）
             // 窓が収録より短いほど、腕の振りかぶりも速回しで収める（足りない分は頭を捨てる）
-            float window = Mathf.Max(1e-3f, tr - tFire);
+            float window = Mathf.Max(1e-3f, tr - start);
             rate = Mathf.Clamp((an.Release - 0.12f) / window, 1f, RunningThrowMaxRate);
             tStart = tr - an.Release / rate;
         }
@@ -145,8 +149,8 @@ namespace KokoSim.Unity.Match
         /// <summary>上半身の重み（重ね始め→投げた後しばらく→走りへ戻す）。</summary>
         private float RunningThrowWeight(float t)
         {
-            float up = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_rtEvent.TFire,
-                _rtEvent.TFire + RunningThrowBlendInSeconds * RunningThrowK, t));
+            float start = _rt.TCatch + RunningThrowDelaySeconds;
+            float up = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, start + RunningThrowBlendInSeconds * RunningThrowK, t));
             float t1 = _rtEvent.TRelease + RunningThrowFollowSeconds;
             return up * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(t1, t1 + RunningThrowBlendOutSeconds, t)));
         }
@@ -192,8 +196,10 @@ namespace KokoSim.Unity.Match
             if (node != null) node.localScale = Vector3.one;
             try
             {
-                LowerRunningThrowPose(a, t);
+                if (_rt.BareHand) PoseBareHandBody(a, t);
+                else LowerRunningThrowPose(a, t);
                 TwistRunningThrowOverlay(t);
+                if (_rt.BareHand) PoseBareHandArms(a, t);
                 AimRunningThrowHead(a, t);
             }
             finally { if (node != null) node.localScale = mirrored; }

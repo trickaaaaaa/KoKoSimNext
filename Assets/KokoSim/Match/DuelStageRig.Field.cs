@@ -196,6 +196,15 @@ namespace KokoSim.Unity.Match
             ApplyFielderHandedness();
         }
 
+        /// <summary>その守備位置の野手が左投げか（役者がまだ無くても答える）。</summary>
+        private bool ThrowsLeftNow(FieldPosition pos)
+        {
+#if UNITY_EDITOR
+            if (DuelTuning.FieldersForceLeftForCapture) return true;
+#endif
+            return _fieldLeft.Contains(pos);
+        }
+
         private void ApplyFielderHandedness()
         {
             if (!Available || FieldPlayActive) return;
@@ -204,10 +213,7 @@ namespace KokoSim.Unity.Match
                 var a = kv.Value;
                 if (a == null || a.Go == null) continue;
                 if (!_fieldMirror.TryGetValue(kv.Key, out var node) || node == null) continue;
-                var left = _fieldLeft.Contains(kv.Key);
-#if UNITY_EDITOR
-                if (DuelTuning.FieldersForceLeftForCapture) left = true;
-#endif
+                var left = ThrowsLeftNow(kv.Key);
                 if (a.Mirrored == left) continue;
                 // 裏返すと local の x・向きの意味が逆になる＝ステージ上の立ち位置と向きを控えてから置き直す
                 var pos = StagePos(a);
@@ -660,7 +666,9 @@ namespace KokoSim.Unity.Match
                 side = SideStepBallSideDeg * mir;
                 haveSide = true;
             }
-            else if (moving)
+            // 走りながら投げる野手は、捕った後は前を向いて走る（球は自分の手の中）。球の向きで段を選ぶと、握り替えの長い
+            // 野手ほど投げる直前に背走の収録へ替わり、前へ進みながら脚だけ後ろへ走った（守備60以下の約7割・issue #3291）
+            else if (moving && !RunningThrowInHand(pos, t))
             {
                 var ball = LookTargetOf(_fieldPlay, pos, t);
                 if (ball.HasValue)
@@ -875,6 +883,8 @@ namespace KokoSim.Unity.Match
             }
             // ⚠ Speed は SetActorClip では戻らない。毎コマ入れ直す（差し替えの前後で持ち越さない）
             a.Speed = want < 0 ? 1f : mul;
+            // 素手でつかむ野手（issue #3291）: つかむ瞬間に投げる手の側の足、投げる瞬間に反対の足が着くよう、足の回りを少し変える
+            if (_rt.BareHand && pos == _rt.Who && want > 0) a.Speed *= BareHandGaitRate(a, t, mul);
             // 退場側の速さは入場側の倍率との比で持つので、倍率を決めてから合わせ直す
             if (handbackFrom > 0f) SetFadeFromSpeed(a, handbackFrom);
 
@@ -1691,6 +1701,8 @@ namespace KokoSim.Unity.Match
             /// 球は予定どおりこの野手のグラブへ入る（倒れたまま掴む絵になる）。</para>
             /// </summary>
             public bool SkipClip;
+            /// <summary>素手でつかむ予定か（issue #3291）。収録もグラブの寄せも使わず、走りの段のまま（<see cref="PoseBareHand"/>）。</summary>
+            public bool BareHand;
             /// <summary>外野手のファンブルで弾く瞬間か（issue #2393）。球はグラブから跳ねて落ち、こぼれた球を追うなら走りの段へ返す。</summary>
             public bool OutfieldFumble;
             /// <summary>外野手のファンブルで、こぼれた球を追って動き出す時刻。収録の尻尾をここで切る（0＝その場で掴み直す＝切らない）。</summary>
@@ -2294,11 +2306,22 @@ namespace KokoSim.Unity.Match
                         if (IsRunningCatch(who, tc)) lateHead = Mathf.Max(0f, an.Moment - lateRate * RunningCatchLeadSeconds);
                     }
                 }
+                // 素手でつかむ（issue #3291）: 捕球の収録もグラブの寄せも使わない（走る脚のまま、手は PoseBareHand が地面の球へ運ぶ）
+                bool bareHand = _rt.BareHand && IsRunningCatch(who, tc);
+                if (bareHand)
+                {
+                    pt = new Vector3((float)end.X, (float)end.H, (float)end.Y);
+                    bodyShift = Vector2.zero;
+                    pulled = 0f;
+                    lineOff = 0f;
+                }
                 bool ofFumble = kind == FieldCatchKind.Fumble && play.Fumbled && !isThrow && !missBy.HasValue && IsOutfield(who);
                 if (ofFumble) _outfieldFumbleAt = tc;
                 _catchEvents.Add(new FieldCatchEvent
                 {
                     OutfieldFumble = ofFumble,
+                    BareHand = bareHand,
+                    SkipClip = bareHand,
                     ChaseAt = ofFumble ? FumbleChaseStart(play, who, tc) : 0f,
                     PopS = FumblePopS,
                     BodyShift = bodyShift,
@@ -2759,7 +2782,7 @@ namespace KokoSim.Unity.Match
                     // 飛び込みの尻尾に食い込む回収。**クリップは譲る**（倒れたまま掴む絵）が、
                     // 球はこの予定のものなので狙点とIKはそのまま生かす
                     FielderMotion sk;
-                    if (_loco.TryGetValue(e.Pos, out sk))
+                    if (!e.BareHand && _loco.TryGetValue(e.Pos, out sk))
                     {
                         sk.CatchEvent = i;
                         _loco[e.Pos] = sk;
@@ -4471,7 +4494,7 @@ namespace KokoSim.Unity.Match
                     // 捕球と同時に投げ始める送球（握り替えの窓が短い）は、捕ったコマで球が投げる手へ跳ばないよう
                     // 捕球点から手へ短く運ぶ（issue #2243 F）
                     if (TryExchangeFromCatch(e, t, out var exFrom, out float exW)) h = Vector3.Lerp(exFrom, h, exW);
-                    if (IsRunningThrowEvent(e.From, e.TRelease)) h = RunningThrowBallInHands(e, t, h);
+                    if (IsRunningThrowEvent(e.From, e.TRelease)) h = _rt.BareHand ? ThrowHandNow(e) : RunningThrowBallInHands(e, t, h);
                     e.HandAtRelease = h;
                     _throwEvents[i] = e;
                     _ballHeldNow = true;
@@ -6444,7 +6467,7 @@ namespace KokoSim.Unity.Match
             if (_fieldPlay != null) EndFieldPlay();
             play = StripPostResolutionReturnMoves(play);
             // 走りながら投げる野手（issue #3288）の通り道を作り直す（捕る・投げる・着く時刻は engine のまま）
-            play = RunningThrowPath.Apply(play, out _rt);
+            play = RunningThrowPath.Apply(play, out _rt, play.RunningThrowBy is { } rtWho && ThrowsLeftNow(rtWho));
 #if UNITY_EDITOR
             if (!DuelTuning.BatterOverrunLegOffForCapture)
 #endif
