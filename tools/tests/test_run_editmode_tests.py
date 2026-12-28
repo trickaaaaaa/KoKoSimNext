@@ -113,6 +113,34 @@ class RunTests(unittest.TestCase):
     def test_needs_classes_or_all(self):
         self.assertEqual(self.run_main([]), 2)
         self.assertEqual(self.run_main(["--all", "A"]), 2)
+        self.assertEqual(self.mcp.calls, [])
+
+    def asked(self, *args):
+        """引数ごとに、Unity へ渡した絞り込み（重さの印・クラス）を返す。"""
+        self.assertEqual(self.run_main(list(args), finished(test("A.X"))), 0)
+        sent = self.mcp.calls[0][1]
+        return sent.get("category_names"), sent.get("group_names")
+
+    def test_named_classes_keep_their_heavy_tests(self):
+        # 黙って外すと、重いテストの失敗を名前で確かめ直したときに、走らせないまま「失敗0」になる（issue #3098）
+        self.assertEqual(self.asked("WebDemoBuildTests"), (None, [mod.PREFIX + "WebDemoBuildTests"]))
+
+    def test_all_includes_heavy_tests(self):
+        self.assertEqual(self.asked("--all"), (None, None))
+
+    def test_light_and_heavy_split_the_whole_set(self):
+        self.assertEqual(self.asked("--light"), (["!Heavy"], None))
+        self.assertEqual(self.asked("--heavy"), (["Heavy"], None))
+
+    def test_light_and_heavy_can_narrow_named_classes(self):
+        named = [mod.PREFIX + "WebDemoBuildTests"]
+        self.assertEqual(self.asked("--light", "WebDemoBuildTests"), (["!Heavy"], named))
+        self.assertEqual(self.asked("--heavy", "WebDemoBuildTests"), (["Heavy"], named))
+
+    def test_conflicting_sets_are_refused(self):
+        for args in (["--light", "--heavy"], ["--all", "--light"], ["--all", "--heavy"]):
+            self.assertEqual(self.run_main(args), 2, args)
+            self.assertEqual(self.mcp.calls, [])
 
 
 if __name__ == "__main__":

@@ -2323,7 +2323,6 @@ namespace KokoSim.EditorTests
         /// engine の転がる速さのまま残る（捕球点へ補間すると終端速度が0になり、減速しながら止まった点へ寄っていた）。
         /// 実測の表は <c>out/issue1768-sweep.tsv</c> に書く。
         /// </summary>
-
         [Test]
         public void OutfieldCatch_BallStaysOnItsLine_WhileFielderRunsSideways()
         {
