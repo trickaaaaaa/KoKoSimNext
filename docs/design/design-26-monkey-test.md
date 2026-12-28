@@ -66,6 +66,7 @@ dotnet run --project engine/KokoSim.Balance -c Release -- monkey --replay mk1:ma
 ## 5. 不正な手（M2）
 
 `illegal` ケースは `RandomTacticsBrain` が 30% の確率で不正な手を返す（名簿外の選手・今出ている選手・退いた選手での代打/代走/継投、同じ枠どうし・範囲外の枠の入替、投手・指名打者の位置への DH 解除など）。
+さらに `MatchProgression` へ直接撃った試合（`RunStepwise(pokeIllegalApi: true)`。DH の登板・解除・コンバート継投を含む）の結果も `MatchInvariants.Check` に掛け、崩れは `illegal-effect:poke:<名前>`（観察）で残す（#3321）。
 さらに各打席の後に `MatchProgression` の公開 API へ不正な手を直接撃つ（幽霊で代打・範囲外の枠の割り当て・伝令の呼びすぎなど）。
 
 **不正な手を受けた engine がどう振る舞うべきか（無視する／例外を投げる）は未決＝OPEN-QUESTIONS Q76。実装で決めず、決まるまで「観察」として記録するだけ**（CI は赤にしない）:
