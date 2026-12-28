@@ -55,6 +55,12 @@ namespace KokoSim.Unity.Match
         public static float FieldCatchOpenLeadSeconds = 0.8f;
 
         /// <summary>
+        /// 落下点で待つフライのうち、これより急に落ちてくる球を頭の上で両手で捕る[度]。浅い球（ライナー）は横へ腕を伸ばす収録。
+        /// 40試合の実測（2026-12-28）: 外野手が着いて待つ捕球 917 件の降下角は中央値30度。20度以上 85%・25度以上 65%・30度以上 50%。
+        /// </summary>
+        public static float UnderFlyMinDescentDeg = 20f;
+
+        /// <summary>
         /// 守備カメラの据え位置（stage-local[m]）。本塁後方に**2台**据える（監督決定 2026-08-01・案D）。
         ///
         /// 高さは絵に直結する。低いほど視線が寝て選手を横から見る＝立体が出るが、
@@ -428,6 +434,9 @@ namespace KokoSim.Unity.Match
         /// ＝PR #2266 の版の絵。
         /// </summary>
         public static bool MovingCatchClipPickOffForCapture;
+
+        /// <summary>スクショ用: 真にすると、落下点で待つフライを頭の上で捕る収録を使わない（旧の、横へ腕を伸ばす形）。</summary>
+        public static bool UnderFlyOffForCapture;
 
         /// <summary>スクショ用: 打者を必ず左打席に立たせる（左打者の絵を確かめる用）。</summary>
         public static bool BatterForceLeftForCapture;

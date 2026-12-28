@@ -5659,14 +5659,15 @@ namespace KokoSim.Unity.Match
         /// <param name="fromOverride">退場させるクリップを今のクリップの代わりに指定する（頭から回す。issue #2243＝守備ビューへ
         /// 切り替わった直後で、まだ走りの段が付いていない野手を走りから捕球へ移す）。null＝今のクリップ。</param>
         private static void CrossfadeActorToClip(Actor a, AnimationClip clip, float seekTo, float endAt,
-            float seconds, float fromSpeed = 0f, AnimationClip fromOverride = null, float fromTimeAt = -1f)
+            float seconds, float fromSpeed = 0f, AnimationClip fromOverride = null, float fromTimeAt = -1f, bool sameClip = false)
         {
             if (a == null || clip == null || a.Go == null || !a.Graph.IsValid()) return;
             var fromClip = fromOverride != null ? fromOverride : a.Clip;
             float exitAt = fromTimeAt >= 0f ? fromTimeAt : a.Time;   // 据え置き明けは止めた姿勢の時刻を呼び元が渡す（#2587）
             float fromTime = fromOverride != null || fromClip == null ? 0f : Mathf.Clamp(exitAt, 0f, fromClip.length - 0.001f);
             SetActorClip(a, clip, seekTo, endAt);
-            if (seconds <= 0f || fromClip == null || fromClip == clip) return;
+            // 同じ収録の中の飛びは、呼び元が明示したときだけつなぐ（sameClip）
+            if (seconds <= 0f || fromClip == null || (fromClip == clip && !sameClip)) return;
 
             a.FadeFrom = AnimationClipPlayable.Create(a.Graph, fromClip);
             a.FadeFromClip = fromClip;

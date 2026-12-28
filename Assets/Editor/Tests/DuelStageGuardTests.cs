@@ -2389,9 +2389,16 @@ namespace KokoSim.EditorTests
         [Test]
         public void OutfieldFly_IsNotCaughtWithTheGrounderClip()
         {
-            var diag = FlightCatchClip(82, 3.75, 9.2, 0);
-            Assert.That(diag, Does.Not.Contain("Catching_TypeF"), "飛球をゴロ用の低い収録で捕っている:\n" + diag);
-            Assert.That(diag, Does.Contain("Catching_Type"), "捕球の予定が組めていない:\n" + diag);
+            // 浅い球は頭の上で待つ収録の対象外（UnderFlyCatchTests）。角度の境目を動かしても、ここは浅い球の選び方を見続ける
+            float keep = DuelTuning.UnderFlyMinDescentDeg;
+            try
+            {
+                DuelTuning.UnderFlyMinDescentDeg = 90f;
+                var diag = FlightCatchClip(82, 3.75, 9.2, 0);
+                Assert.That(diag, Does.Not.Contain("Catching_TypeF"), "飛球をゴロ用の低い収録で捕っている:\n" + diag);
+                Assert.That(diag, Does.Contain("Catching_Type"), "捕球の予定が組めていない:\n" + diag);
+            }
+            finally { DuelTuning.UnderFlyMinDescentDeg = keep; }
         }
 
         /// <summary>低く強いライナーは従来どおり低い収録で迎える（issue #1858 を壊さない）。</summary>

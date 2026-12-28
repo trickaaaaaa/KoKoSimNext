@@ -62,6 +62,16 @@ namespace KokoSim.EditorTests
             Assert.That(Vector3.Angle(tilt.transform.up, Vector3.up), Is.EqualTo(45f).Within(1.5f));
         }
 
+        /// <summary>真上のフライを見上げてのけぞる姿勢。胸当てが起きたままだと、後ろへ反った上衣の中へ埋まる。</summary>
+        [Test]
+        public void BackwardLeaningSpine_TiltsBackward()
+        {
+            var tilt = Build(new Vector3(0f, 0.9f + 0.6f * Mathf.Cos(Mathf.Deg2Rad * 18f), -0.6f * Mathf.Sin(Mathf.Deg2Rad * 18f)), 0f);
+            tilt.Apply();
+            Assert.That(Vector3.SignedAngle(Vector3.up, tilt.transform.up, Vector3.right), Is.EqualTo(-18f).Within(1.5f),
+                "のけぞった背骨に胸当てが付いてきていない");
+        }
+
         [Test]
         public void MeshTop_FollowsTheShoulderLine_InAnyPose()
         {

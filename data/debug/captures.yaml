@@ -1205,6 +1205,24 @@ captures:
     video: {from: flight_end-0.6, to: flight_end+0.3, fps: 60}
     probes: [BallHoldDiag, FieldCatchDiag]
 
+  # ── 落下点で待つフライを頭の上で両手で捕る（design-18 §4.5-㉙）。着いてすぐ捕る形と、捕ってすぐ投げる形 ──
+  - id: fly-overhead-wait
+    name: "落下点に入ってすぐ捕るセンターフライ：走りから頭の上の構えへつながる"
+    scenario: of-fly-wait-lab
+    manager: home
+    view: rig
+    shots: [flight_end-0.9, flight_end-0.5, flight_end-0.2, flight_end+0.3, flight_end+0.8]
+    video: {from: flight_end-1.4, to: flight_end+0.8, fps: 30}
+    probes: [UnderFlyDiag, FieldCatchDiag]
+  - id: fly-overhead-throw
+    name: "頭の上で捕ってすぐ投げるライトフライ：手が1コマで跳ばない"
+    scenario: loaded-fly-out-lab
+    manager: home
+    view: rig
+    shots: [flight_end-0.2, flight_end+0.3, flight_end+0.5, flight_end+0.7, release]
+    video: {from: flight_end-1.0, to: release+0.4, fps: 30}
+    probes: [UnderFlyDiag, FieldCatchDiag]
+
   # ── 外野のゴロの捕球の直前に、球が減速して止まった点へ吸い込まれないか（issue #1768）。ゴロの球の寄せを
   # 「engine の転がりに捕球の瞬間の残り差を足す」形にした。BallHoldDiag の毎コマの球高・グラブ距離と、
   # FieldCatchLineDiag の捕球点の横ずれ・手前へ寄せた量・体の寄せで、捕球の0.3秒前から保持までを見る。
