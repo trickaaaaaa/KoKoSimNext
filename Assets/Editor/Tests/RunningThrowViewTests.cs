@@ -166,7 +166,9 @@ namespace KokoSim.EditorTests
                         float span = samples[j].t - samples[peak].t;
                         float free = 0.5f * 9.81f * span * span;
                         Assert.That(drop, Is.LessThanOrEqualTo(free + 0.015f),
-                            $"{who}: t={samples[j].t:F2} で腰が {span:F2}秒に {drop * 100f:F0}cm 沈んだ（自由落下 {free * 100f:F0}cm より速い）");
+                            $"{who}: t={samples[j].t:F2} で腰が {span:F2}秒に {drop * 100f:F0}cm 沈んだ（自由落下 {free * 100f:F0}cm より速い）"
+                            + $"・捕る {tc:F2}s・腰の高さ " + string.Join(" ", samples.Where(s => Mathf.Abs(s.t - samples[j].t) < 0.35f)
+                                .Select(s => $"{s.t:F2}:{s.hips:F3}")));
                     }
                     checkedPlays++;
                 }
