@@ -33,7 +33,9 @@ namespace KokoSim.EditorTests
 
         private static int[] Numbers() => RosterService.Active.Select(p => p.UniformNumber).ToArray();
 
-        public enum Op { Swap, Place, Clear, Auto }
+        public enum Op { Swap, PoolSwap, Place, Clear, Auto }
+
+        private static int IndexOfNumber(int n) => RosterService.Active.Select((p, i) => (p, i)).First(t => t.p.UniformNumber == n).i;
 
         private static int BenchedOutIndex() => RosterService.Active.Select((p, i) => (p, i)).First(t => t.p.UniformNumber == 0).i;
 
@@ -54,6 +56,8 @@ namespace KokoSim.EditorTests
             switch (op)
             {
                 case Op.Swap: state.ClickSlot(1); state.ClickPool(BenchedOutIndex()); break;   // 枠から掴んでベンチ外と入れ替え
+                // 一覧だけで入れ替え（枠を先に押さない）＝ ClickPool のロックだけを見る。Swap は枠を掴む所で止まるので見張れない
+                case Op.PoolSwap: state.ClickPool(IndexOfNumber(1)); state.ClickPool(BenchedOutIndex()); break;
                 case Op.Place: state.ClickSlot(1); state.ClickSlot(2); break;                   // 枠から掴んで別の枠へ置く
                 case Op.Clear: state.ClearSlot(3); break;                                       // 外す
                 case Op.Auto: state.AutoAssign(); break;                                        // 自動で振る

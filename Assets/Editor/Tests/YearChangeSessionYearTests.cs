@@ -35,7 +35,6 @@ namespace KokoSim.EditorTests
 
             // 1年目の公式戦を1つ入れる。年内は「1勝0敗」になる。
             var year = GameClock.YearIndex;
-            GameSession.Current.Year = year;
             GameSession.Current.MatchHistory.Add(new MatchRecord
             {
                 Year = year, Kind = TournamentKind.Summer, RoundName = "1回戦",

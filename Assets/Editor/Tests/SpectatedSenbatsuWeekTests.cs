@@ -83,6 +83,18 @@ namespace KokoSim.EditorTests
             GameClock.Advance(1);
             Assert.IsFalse(GameSession.Current.HasSpectatedSenbatsu);
             Assert.AreEqual(expected, GameSession.Current.PendingSenbatsuChampion, "読み直しても同じ優勝校");
+
+            // 上の比較が乱数の復元漏れを見張れること: 保存した乱数の状態を変えると、優勝校が変わりうる
+            var rng = (ulong[])s.Senbatsu.Runner.RngState.Clone();
+            bool changed = false;
+            for (ulong k = 1; k <= 12 && !changed; k++)
+            {
+                s.Senbatsu.Runner.RngState = new[] { rng[0] ^ (k * 0x9E3779B97F4A7C15UL), rng[1], rng[2], rng[3] };
+                SaveGameIO.Restore(s);
+                GameClock.Advance(1);
+                changed = GameSession.Current.PendingSenbatsuChampion != expected;
+            }
+            Assert.IsTrue(changed, "乱数の状態を変えても優勝校が変わらない＝優勝校の比較では復元漏れに気づけない");
         }
     }
 }
