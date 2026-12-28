@@ -20,7 +20,7 @@ public sealed class LeadRunnerForceOnlyPictureTests
     [Fact]
     public void ForceOnlyPlays_AreDrawnWithoutARelayToFirst_AndCountedOnce()
     {
-        const int games = 80;
+        const int games = 200;   // issue #2576 で出る割合が減ったので 80→200（件数の下限は下げない）
         var counted = new int[games];
         var drawn = new int[games];
         var batterCalledOut = new int[games];

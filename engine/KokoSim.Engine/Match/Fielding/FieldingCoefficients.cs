@@ -133,9 +133,12 @@ public sealed record FieldingCoefficients
     /// <summary>
     /// 打者走者の実戦オフセット[s]（設計書02 §4.1b）。反応＋スイング後の走り出し＋静止からの加速不足を含む。
     /// 「距離÷天井速度」だけでは実戦タイムより速すぎるため、この offset で本塁→一塁を現実値へ合わせる
-    /// （走力50・右打者で約4.2s に校正）。
+    /// （走力50・右打者で約4.38s に校正）。
+    /// issue #2576（2026-12-28・オーナー決定）: 0.45→0.60。内野ゴロの処理時刻を加速込みの到達の式へ揃えて守備が遅くなったぶんを、
+    /// 握り替えを速めず（守備90の捕球→リリースが現実域を割る）走者の側で戻した。高校野球では一塁到達4.3秒未満が俊足の目安なので、
+    /// 走力50で4.2秒は速すぎた。
     /// </summary>
-    public double RunnerReactionSeconds { get; init; } = 0.45;
+    public double RunnerReactionSeconds { get; init; } = 0.60;
 
     /// <summary>左打者の一塁到達短縮[s]（設計書02 §4.1b/§1.1c: 打席が一塁側に近く到達が速い）。</summary>
     public double LeftBatterFirstStepBonusSeconds { get; init; } = 0.13;
@@ -385,8 +388,9 @@ public sealed record FieldingCoefficients
     public double CatchFumbleScatterSigmaM { get; init; } = 2.5;
     /// <summary>弾いて転がった球を地面から拾い上げる間[s]（issue #1685）。拾い直しのロス＝反応遅延
     /// （<see cref="RecoveryReactionSeconds"/>）＋こぼれ幅÷脚力＋これ。外野の拾い上げ（OutfieldPickupSeconds）と同じ
-    /// 0.30秒だが、別の動作なので係数は分ける。お手玉の失策はここで起きる（もたつきの長さでは起こさない）。</summary>
-    public double CatchFumblePickupSeconds { get; init; } = 0.30;
+    /// 0.30秒だったが、別の動作なので係数は分ける。お手玉の失策はここで起きる（もたつきの長さでは起こさない）。
+    /// issue #2576（2026-12-28）: 0.30→0.15。処理時刻を加速込みに揃えて一塁の競り合いが際どくなり、増えたお手玉の失策を戻した。</summary>
+    public double CatchFumblePickupSeconds { get; init; } = 0.15;
 
     /// <summary>内野ゴロの捕球ミス（お手玉・トンネル）の確率に掛ける守備（手さばき）の倍率の傾き（issue #1685）。
     /// 倍率 = max(<see cref="CatchErrorFieldingFactorMin"/>, 1 − (効き後の守備−50)×この値)。守備50で×1.0＝帯不変。

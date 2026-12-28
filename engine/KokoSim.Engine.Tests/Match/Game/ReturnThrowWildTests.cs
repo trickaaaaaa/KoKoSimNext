@@ -181,7 +181,7 @@ public sealed class ReturnThrowWildTests
         // 戻し送球の悪送球を多めにした試合で、チーム計と個人の失策が一致し、試合が最後まで回る。
         var c = new BaserunningCoefficients { DoubledOffThrowErrorBaseProb = 0.6 };
         var wildRuns = 0;
-        for (ulong seed = 1; seed <= 20; seed++)
+        for (ulong seed = 1; seed <= 60; seed++)   // issue #2576 で場面が動いたので 20→60
         {
             var r = AnalyticsObservationTests.Play(seed, ctx => ctx with { Baserunning = c });
             Assert.Equal(r.AwayErrors, r.AwayFielding.Sum(l => l.Errors));

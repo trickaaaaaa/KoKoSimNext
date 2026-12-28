@@ -88,7 +88,7 @@ public sealed class RacePictureMatchesVerdictTests
     [Fact]
     public void RealGames_NoRunnerIsCalledOutBeforeTheBallReachesTheBase()
     {
-        const int games = 300;
+        const int games = 400;   // issue #2576 で併殺が減ったので 300→400（件数の下限は下げない）
         var early = new int[games];
         var counted = new int[games];
         Parallel.For(0, games, i =>

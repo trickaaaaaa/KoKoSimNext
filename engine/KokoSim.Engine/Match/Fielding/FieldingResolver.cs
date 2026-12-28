@@ -1389,7 +1389,7 @@ public static class FieldingResolver
     /// </list>
     /// 誰も間に合わないまま内野内で失速して死ぬ緩いゴロは、打球が最も近くを通った内野手が回収する（内野安打寄り）。
     /// </summary>
-    private static (Fielder Fielder, double Time, Vector3D Point, double AdvanceM) FieldInfieldGrounder(
+    internal static (Fielder Fielder, double Time, Vector3D Point, double AdvanceM) FieldInfieldGrounder(
         IReadOnlyList<Fielder> fielders, BouncePath path, FieldingCoefficients coeff)
     {
         var step = Math.Max(0.005, coeff.InfieldInterceptStepSeconds);
@@ -1503,7 +1503,8 @@ public static class FieldingResolver
                 var f = infield[best];
                 if (!double.IsPositiveInfinity(bodyTime[best]))
                     return (f, bodyTime[best], bodyPoint[best], 0.0);
-                var knockedDownAt = Math.Max(cutTime[best], ReachTime(f, cutPoint[best], coeff) + read);
+                var knockedDownAt = Math.Max(cutTime[best],
+                    FielderReachSeconds(f, cutPoint[best], 0.0, path.HorizontalSpeedAt(cutTime[best]), coeff, read));
                 return (f, knockedDownAt, cutPoint[best], 0.0);
             }
 
@@ -1519,11 +1520,11 @@ public static class FieldingResolver
         {
             // 内野内をグラブの届く高さで通る点が皆無（想定外）→ 従来どおり着地点の最寄り内野手。
             var fallback = NearestInfielder(fielders, path.Landing);
-            return (fallback, ReachTime(fallback, path.Landing, coeff) + read, path.Landing, 0.0);
+            return (fallback, FielderReachSeconds(fallback, path.Landing, 0.0, path.HorizontalSpeedAt(path.HangTimeSeconds), coeff, read), path.Landing, 0.0);
         }
 
         var chosen = infield[best];
-        var reachToZone = ReachTime(chosen, zonePoint[best], coeff) + read;
+        var reachToZone = FielderReachSeconds(chosen, zonePoint[best], 0.0, path.HorizontalSpeedAt(zoneBallTime[best]), coeff, read);
         // 打球到達に間に合う＝待つ余裕がある。緩い打球はその余裕で前へ出る（issue #630）。
         if (reachToZone <= zoneBallTime[best])
         {
@@ -1541,7 +1542,7 @@ public static class FieldingResolver
         var time = reachToZone;
         for (var i = 0; i < CatchUpIterations; i++)
         {
-            var next = ReachTime(chosen, path.PositionAt(time), coeff) + read;
+            var next = FielderReachSeconds(chosen, path.PositionAt(time), 0.0, path.HorizontalSpeedAt(time), coeff, read);
             if (next <= time + CatchUpToleranceSeconds) break;
             time = next;
         }
@@ -1981,9 +1982,9 @@ public static class FieldingResolver
     }
 
     /// <summary>
-    /// 野手が <paramref name="target"/> へ着くまでの時間[s]（反応遅延込み）。空中捕球の着地点判定・内野ゴロの追いかけ・
+    /// 野手が <paramref name="target"/> へ着くまでの時間[s]（反応遅延込み）。空中捕球の着地点判定・
     /// 外野の打球回収（<see cref="ExtraBaseResolver.Retrieve"/>）が共有する1つの式（issue #1802 で2つあった式をまとめた）。
-    /// 内野手・投手・捕手は 距離÷脚力（内野ゴロの到達は <see cref="FielderReachSeconds"/> が別に持つ）。
+    /// 内野手・投手・捕手は 距離÷脚力（内野ゴロの到達・処理時刻は触れる判定も拾う時刻もすべて <see cref="FielderReachSeconds"/>＝issue #2576）。
     /// 外野手の空中捕球（<paramref name="airCatch"/>=true）は <see cref="RunSeconds"/>（加速・背走の割引）。
     /// <para>外野の打球回収（<paramref name="airCatch"/>=false）は加速を掛けない。回収へ加速を入れると二塁打・三塁打が
     /// 跳ねる（実測 200,000打席: 三塁打 1.05%→4.34%・二塁打 4.56→7.02%）。長打の帯は回収の旧式で校正されているので、

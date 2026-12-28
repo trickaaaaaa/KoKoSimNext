@@ -141,11 +141,13 @@ public sealed class InfieldGrounderTimingTests
         // ⚠ issue #1789 で内野の到達に加速を入れ、内野安打の側（もたつき 0.12→0.08・チョッパー待ち・前進/流れながらの
         //    送球の減速を外す）を締めたので、方位−14°・22m/s は平均走者では 0% になった。遊撃の正面寄り（方位−10°）へ
         //    転がる、さらに緩いゴロ（18m/s＝65km/h）が際どい当たりになった（実測 28% / 同じコースの強いゴロ 0%）。
-        var slow = InfieldHitRate(18.0, -10.0, Batter());
+        // ⚠ issue #2576 で処理時刻を加速込みの到達の式へ揃え、打者走者の反応を 0.45→0.60 にしたので、18m/s は 10.5% になった。
+        //    際どい当たりになる 17m/s（61km/h）へ選び直した（実測 41.5% / 同じコースの強いゴロ 0%）。
+        var slow = InfieldHitRate(17.0, -10.0, Batter());
         var routine = InfieldHitRate(32.0, -10.0, Batter());
 
         _out.WriteLine(string.Format(CultureInfo.InvariantCulture,
-            "緩いゴロ(18m/s) 内野安打 {0:P1} / 平凡なゴロ(32m/s) 内野安打 {1:P1}", slow, routine));
+            "緩いゴロ(17m/s) 内野安打 {0:P1} / 平凡なゴロ(32m/s) 内野安打 {1:P1}", slow, routine));
 
         // 実測 2026-08-14: 緩いゴロ 41.0% / 同じコースの強いゴロ 15.5%。
         // 強いゴロが 0 でないのは、深い三遊間はもともと際どい＝守備が乱れれば抜けるから
