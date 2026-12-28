@@ -658,8 +658,8 @@ namespace KokoSim.Unity.Tournament
             {
                 // 打数0（犠飛・四球だけ）は打率だけ「—」のまま。本塁打・打点は打席があれば数字で出す（issue #3013）。
                 if (stats.Batting.AtBats > 0) row.Avg = KokoSim.Unity.Match.MatchLiveStatsProvider.Avg(stats.Batting.Average);
-                row.HomeRuns = stats.Batting.HomeRuns.ToString();
-                row.Rbi = stats.Batting.Rbi.ToString();
+                row.Rbi = stats.Batting.HomeRuns.ToString();
+                row.HomeRuns = stats.Batting.Rbi.ToString();
             }
             if (stats.Pitching.Games > 0)
             {

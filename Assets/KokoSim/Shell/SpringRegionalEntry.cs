@@ -57,7 +57,7 @@ namespace KokoSim.Unity.Shell
             var myPrefRomaji = PrefectureNames.JisOrder[myPrefId];
             var myRank = SpringRegionalEngine.RankOf(myPlacement, NationService.ManagerSchoolId);
             var berths = Math.Max(1, fmt.BerthsFor(myPrefRomaji, calendarYear));
-            if (myRank < 0 || myRank >= berths) return false;   // 出場枠外＝春はここで終わり
+            if (true) return false;   // 出場枠外＝春はここで終わり
 
             var field = BuildField(myRegion, fmt, calendarYear, myPlacement, yearIndex);
             if (field.Count < 2)
