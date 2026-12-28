@@ -35,6 +35,7 @@ namespace KokoSim.Unity.Match
         private const float BandTop = 0.75f;
 
         private GameObject _backdrop;
+        private Material _backdropMat;   // 板が先に消えても素材を消せるようにフィールドで持つ（#3153）
         private Texture2D _backdropTex;
         private string _backdropBuilt;
 
@@ -48,6 +49,7 @@ namespace KokoSim.Unity.Match
                   + "_" + BackdropTurnoutSuffix(CrowdLayersShown);
             if (_backdropBuilt != name)
             {
+                DestroyOwnedMaterial(ref _backdropMat);
                 if (_backdrop != null) Object.DestroyImmediate(_backdrop);
                 _backdrop = null;
                 _backdropBuilt = name;
@@ -88,6 +90,8 @@ namespace KokoSim.Unity.Match
             _backdrop.layer = LayerMask.NameToLayer(LayerName);
             var mat = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             mat.mainTexture = tex;
+            _backdropMat = mat;
+            _materials.Add(mat);   // Dispose でまとめて消す（#3153）。この shader は _Ambient 等を持たず光の調整は空振り＝見た目は変わらない
             var mr = _backdrop.GetComponent<MeshRenderer>();
             mr.sharedMaterial = mat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
