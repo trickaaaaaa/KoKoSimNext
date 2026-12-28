@@ -1763,12 +1763,15 @@ namespace KokoSim.EditorTests
             {
                 rig.SetFieldTime(t);
                 rig.Tick(1f / 60f);
+                if (t < 0.06f) log += $"idleSole={(rig.BaseUmpSoleHeightForTest(0) ?? 0) * 100:F1} ";
                 var g = rig.BaseUmpGroundForTest(0).Value;
                 if (g.Clearance < -0.03f || g.Clearance > 0.02f) worst = Mathf.Max(worst, Mathf.Abs(g.Clearance));
+                if (Mathf.Abs(g.Pos.y - prevY) > 0.02f) log += $"[t={t:F2} dy={(g.Pos.y - prevY) * 100:F1}cm sole={(rig.BaseUmpSoleHeightForTest(0) ?? 0) * 100:F1}] ";
                 if (Mathf.Abs(g.Pos.y - prevY) > maxJump) { maxJump = Mathf.Abs(g.Pos.y - prevY); jumpAt = t; }
                 prevY = g.Pos.y;
                 maxDrift = Mathf.Max(maxDrift, (new Vector2(g.Pos.x, g.Pos.z) - xz0).magnitude);
             }
+            Assert.Fail("DIAG " + log);
             Assert.That(worst, Is.EqualTo(0f).Within(1e-6f), "低い方の足が地面から -3〜+2cm を外れた（最大 " + worst + "m）");
             // 5cm でなく 11cm: ポーズは12fpsで、セーフのしゃがみ込みはクリップ自身が1コマ10cm下がる（実測）。
             // 直す前の頭出しは1コマ12〜14cm飛んだ＝それを見張る

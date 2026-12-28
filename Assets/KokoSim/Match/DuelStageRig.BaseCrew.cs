@@ -272,6 +272,24 @@ namespace KokoSim.Unity.Match
             return (FootClearance(a), a.Go.transform.localPosition);
         }
 
+        /// <summary>
+        /// テスト用（issue #3326）: 塁審 i の「足の底」の高さ[m]＝足首・つま先の骨のうち最も低いものの、地面からの高さ。
+        /// <see cref="FootClearance"/>（足首の骨だけ・GroundFix が打ち消す量そのもの）とは別の式で測る＝
+        /// 接地補正が写し取られて常に 0 になる検査にしない。つま先が下を向いて沈む分もここに出る。居なければ null。
+        /// </summary>
+        internal float? BaseUmpSoleHeightForTest(int i)
+        {
+            var a = _baseUmps[i];
+            if (a == null || !a.Enabled || a.Go == null || a.Animator == null) return null;
+            float low = float.MaxValue;
+            foreach (var b in new[] { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot, HumanBodyBones.LeftToes, HumanBodyBones.RightToes })
+            {
+                var t = a.Animator.GetBoneTransform(b);
+                if (t != null) low = Mathf.Min(low, t.position.y);
+            }
+            return low == float.MaxValue ? (float?)null : low - (_root.transform.position.y + a.GroundY);
+        }
+
         /// <summary>撮影レシピの probes 用（issue #1595）: 塁審3人の再生中のクリップと再生位置、予定した判定の数。</summary>
         public string BaseCrewForCapture
         {
