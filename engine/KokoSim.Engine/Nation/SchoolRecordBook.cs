@@ -74,6 +74,13 @@ public sealed class SchoolRecord
     public BestResult BestResult { get; internal set; } = BestResult.None;
 
     /// <summary>
+    /// 夏の甲子園・センバツそれぞれの最高成績（issue #3427）。<see cref="BestResult"/> は春夏を混ぜた値で、
+    /// 「その大会のぶんだけ」書く展望の文には使えない。古いセーブには無い（None のまま＝書かない）。
+    /// </summary>
+    public BestResult SummerBestResult { get; internal set; } = BestResult.None;
+    public BestResult SpringBestResult { get; internal set; } = BestResult.None;
+
+    /// <summary>
     /// 進行中の大会で <paramref name="schoolId"/> が済ませた試合の勝敗を足した<b>写し</b>（表示専用・issue #2423）。
     /// 累計は大会の終わりに <see cref="SchoolRecordBook.FoldTournament"/> がまとめて積むので、それまでの表示に使う。
     /// 元の記録は変えない＝二重に数えない。数え方は畳み込みと同じ。出場回数・最高成績は畳み込みで確定するまで足さない。
@@ -149,6 +156,7 @@ public sealed class SchoolRecordBook
             r.SummerStreak = r.LastSummerYear is int ps && calendarYear - ps == 1 ? r.SummerStreak + 1 : 1;
             r.SummerAppearances++;
             r.LastSummerYear = calendarYear;
+            if (r.SummerBestResult == BestResult.None) r.SummerBestResult = BestResult.Appearance;
         }
         else
         {
@@ -156,6 +164,7 @@ public sealed class SchoolRecordBook
             r.SpringStreak = r.LastSpringYear is int pp && calendarYear - pp == 1 ? r.SpringStreak + 1 : 1;
             r.SpringAppearances++;
             r.LastSpringYear = calendarYear;
+            if (r.SpringBestResult == BestResult.None) r.SpringBestResult = BestResult.Appearance;
         }
         if (r.BestResult == BestResult.None) r.BestResult = BestResult.Appearance;
     }
@@ -168,10 +177,12 @@ public sealed class SchoolRecordBook
     }
 
     /// <summary>甲子園本戦の最高成績を現状より良ければ更新する。</summary>
-    public void UpdateBestResult(int schoolId, BestResult result)
+    public void UpdateBestResult(int schoolId, BestResult result, KoshienKind? kind = null)
     {
         var r = For(schoolId);
         if (result > r.BestResult) r.BestResult = result;
+        if (kind == KoshienKind.Summer && result > r.SummerBestResult) r.SummerBestResult = result;
+        if (kind == KoshienKind.Spring && result > r.SpringBestResult) r.SpringBestResult = result;
     }
 
     /// <summary>
@@ -201,16 +212,23 @@ public sealed class SchoolRecordBook
             {
                 RecordKoshienMatch(m.WinnerId, m.LoserId);
                 // 負けた校の最高成績はこのカードで確定する（＝そのラウンドまで到達した）。
-                UpdateBestResult(m.LoserId, ReachedBy(m.RoundsRemaining));
+                UpdateBestResult(m.LoserId, ReachedBy(m.RoundsRemaining), KindOf(kind));
             }
             if (m.RoundsRemaining == 1) champion = new TournamentChampion(m.WinnerId, m.WinnerName);
         }
         if (champion is not { } c) return champion;
 
         if (kind == TournamentKind.Summer) RecordKoshienAppearance(c.Id, KoshienKind.Summer, calendarYear);
-        else if (koshien) UpdateBestResult(c.Id, BestResult.Champion);
+        else if (koshien) UpdateBestResult(c.Id, BestResult.Champion, KindOf(kind));
         return champion;
     }
+
+    private static KoshienKind? KindOf(TournamentKind kind) => kind switch
+    {
+        TournamentKind.SummerKoshien => KoshienKind.Summer,
+        TournamentKind.SenbatsuKoshien => KoshienKind.Spring,
+        _ => null,
+    };
 
     /// <summary>
     /// 甲子園で「残り <paramref name="roundsRemaining"/> ラウンドのカードに負けた」＝どこまで到達したか。

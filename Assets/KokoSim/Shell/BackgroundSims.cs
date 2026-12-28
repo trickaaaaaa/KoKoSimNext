@@ -26,6 +26,11 @@ namespace KokoSim.Unity.Shell
         /// <summary>上の全シムのどれかがまだ走っているか（待たずに見るだけ）。</summary>
         public static bool AnyRunning => IsRunning();
 
+        /// <summary>この学校の予選の成績を、まだ打ち直している途中か（帳簿が途中の数字・issue #3427）。</summary>
+        public static bool IsReplayingQualifier(int schoolId) =>
+            KoshienQualifierStatsSim.IsReplaying(schoolId) || SenbatsuQualifierStatsSim.IsReplaying(schoolId)
+            || AutumnQualifierStatsSim.IsReplaying(schoolId);
+
         /// <summary><see cref="EnsureAllCompleted"/> が待つものがまだ走っているか（引数も同じ意味）。<see cref="LoadingJob.WaitBackgroundIdle"/> が
         /// コマをまたいで待つのに使う＝止まってから <see cref="EnsureAllCompleted"/> を呼べば即返る。</summary>
         public static bool IsRunning(bool rostersMayChange = true) =>

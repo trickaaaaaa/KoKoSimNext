@@ -32,7 +32,9 @@ internal static class RecordBookSaves
                 .Add("springStreak", r.SpringStreak)
                 .Add("kw", r.KoshienWins)
                 .Add("kl", r.KoshienLosses)
-                .Add("best", EnumJson.Write(r.BestResult)));
+                .Add("best", EnumJson.Write(r.BestResult))
+                .Add("bestSummer", EnumJson.Write(r.SummerBestResult))
+                .Add("bestSpring", EnumJson.Write(r.SpringBestResult)));
         }
         return arr;
     }
@@ -61,6 +63,9 @@ internal static class RecordBookSaves
             r.KoshienWins = o.Int("kw");
             r.KoshienLosses = o.Int("kl");
             r.BestResult = EnumJson.Read<BestResult>(o.Str("best"));
+            // 春夏別の最高成績（#3427）。キーの無い古いセーブは None＝区別が分からないので書かない
+            if (o.Has("bestSummer")) r.SummerBestResult = EnumJson.Read<BestResult>(o.Str("bestSummer"));
+            if (o.Has("bestSpring")) r.SpringBestResult = EnumJson.Read<BestResult>(o.Str("bestSpring"));
         }
     }
 }

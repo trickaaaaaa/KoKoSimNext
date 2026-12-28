@@ -121,6 +121,19 @@ public sealed class SchoolRecordBookTests
         Assert.Equal("4年連続4回目", restored.For(1).SummerAppearanceLabel);
     }
 
+    /// <summary>春夏別の最高成績（大会展望の「優勝経験」・#3427）は往復で残る。キーの無い古いセーブは「分からない」のまま。</summary>
+    [Fact]
+    public void RecordBookSaves_RoundTrip_KeepsBestResultPerSeason()
+    {
+        var book = new SchoolRecordBook();
+        book.RecordKoshienAppearance(1, KoshienKind.Summer, 2027);
+        book.UpdateBestResult(1, BestResult.Champion, KoshienKind.Summer);
+        book.RecordKoshienAppearance(1, KoshienKind.Spring, 2028);
+        var restored = new SchoolRecordBook();
+        global::KokoSim.Engine.Saves.RecordBookSaves.RestoreInto(restored, (global::KokoSim.Engine.Saves.Json.JsonArray)global::KokoSim.Engine.Saves.Json.JsonValue.Parse(global::KokoSim.Engine.Saves.RecordBookSaves.ToJson(book).ToString()));
+        Assert.Equal((BestResult.Champion, BestResult.Appearance), (restored.For(1).SummerBestResult, restored.For(1).SpringBestResult));
+    }
+
     [Fact]
     public void RecordBookSaves_LegacyWithoutStreakKey_RestoresFromLabel()
     {
@@ -130,6 +143,7 @@ public sealed class SchoolRecordBookTests
         global::KokoSim.Engine.Saves.RecordBookSaves.RestoreInto(book, (global::KokoSim.Engine.Saves.Json.JsonArray)global::KokoSim.Engine.Saves.Json.JsonValue.Parse(json));
         Assert.Equal(2, book.For(1).SummerStreak);
         Assert.Equal(1, book.For(1).SpringStreak);
+        Assert.Equal((BestResult.None, BestResult.None), (book.For(1).SummerBestResult, book.For(1).SpringBestResult));   // 春夏の区別が無いセーブ
         book.RecordKoshienAppearance(1, KoshienKind.Summer, 2029);
         Assert.Equal("3年連続4回目", book.For(1).SummerAppearanceLabel);
     }

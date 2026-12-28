@@ -43,10 +43,12 @@ public sealed class PreviewPhrasesTests
     private static readonly string[] NoteKeys =
     {
         "school.note.veteran", "school.note.young", "school.note.staff.deep", "school.note.staff.ace",
-        "school.note.staff.stat.ace", "school.note.staff.stat.relay", "school.note.ace.kmh", "school.note.ace.era",
+        "school.note.staff.stat.ace", "school.note.staff.stat.relay", "school.note.ace.kmh.fast", "school.note.ace.kmh.control",
+        "school.note.ace.kmh.breaking", "school.note.ace.kmh.balanced", "school.note.ace.era",
         "school.note.ace.k", "school.note.run", "school.note.defense", "school.note.stat.hr", "school.note.stat.avg",
         "school.note.stat.sb", "school.note.stat.runs",
-        "player.note.skill", "player.note.ace.stamina", "player.note.ace.fastball", "player.note.ace.repertoire",
+        "school.note.stat.hr.strong", "school.note.stat.avg.strong", "school.note.stat.sb.strong", "school.note.stat.runs.strong",
+        "player.note.ace.stamina", "player.note.ace.fastball", "player.note.ace.repertoire",
     };
 
     /// <summary>組み立てが参照しうる置き場の全部。</summary>
@@ -54,6 +56,7 @@ public sealed class PreviewPhrasesTests
     {
         foreach (var b in Bands) yield return "school.open." + b;
         foreach (var b in new[] { "fav", "cont", "dark" }) yield return "school.open.league." + b;
+        foreach (var b in new[] { "lower", "bottom" }) yield return "school.open.wide." + b;   // 県の外の大会の下位（#3427）
         foreach (var p in Profiles) yield return "school.body." + p;
         foreach (var s in Styles) { yield return $"school.close.{s}.strong"; yield return $"school.close.{s}.weak"; }
         yield return "player.intro";
@@ -71,6 +74,9 @@ public sealed class PreviewPhrasesTests
         yield return "player.tail.senior2";
         yield return "player.tail.g3spring";
         foreach (var k in NoteKeys) yield return k;
+        // 見える特殊能力は、能力ごとに野球の言葉の一文（#3427）
+        foreach (var sk in PreviewWriter.BatterNoteSkills.Concat(PreviewWriter.AceNoteSkills).Distinct())
+            yield return "player.skill." + sk;
     }
 
     /// <summary>書いた材料の置き場は、組み立てが実際に参照する名前（PreviewWriter の表）と一致する。</summary>
@@ -422,5 +428,5 @@ internal static class PreviewWriterProbe
 
     public static string NotableBlurb(
         School school, List<School> field, int berths, PreviewStage stage, int yearIndex, PreviewPhrases phrases)
-        => TournamentPreviewBuilder.NotableBlurbFor(school, field, stage, yearIndex, phrases);
+        => TournamentPreviewBuilder.NotableBlurbFor(school, field, stage, yearIndex, phrases, berths: berths);
 }

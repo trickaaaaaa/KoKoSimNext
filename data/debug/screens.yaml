@@ -5026,3 +5026,68 @@ screens:
       - click: .seg-tab[2]
       - wait: 8
       - shot: 01-list-by-tournament
+
+  - id: preview-text-summer-3427
+    name: "夏の県大会の展望の文（issue #3427）: 開幕前の成績行に「未出場」を書かない・甲子園の出場歴は夏だけ・4校と4人の文が重ならない。01=展望 / 02=1校詳細"
+    steps:
+      - new_game: {seed: 1, prefecture: 13}
+      - call: TutorialService.Progress.Dismiss()
+      - call: TournamentEntry.Enter(Summer)
+      - call: HomeState.Current.ConsumeBanner()
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 4000ms
+      - show: TournamentPreview
+      - wait: 20
+      - click: tp-go-preview
+      - wait: 20
+      - read: tp-lead
+      - shot: {name: 01-preview, h: 2400}
+
+  - id: preview-text-koshien-3427
+    name: "センバツと夏の甲子園の展望の文（issue #3427）: 秋の成績は学校ごとの大会名（九州大会・21世紀枠は県大会）、出場歴はセンバツ＝春だけ・夏の甲子園＝夏だけ。01=センバツ / 02=21世紀枠の1校 / 03=夏の甲子園 / 04=名簿の1校"
+    steps:
+      - show: DebugStartSetup
+      - wait: 5
+      - click: .dm-row[2]
+      - wait: 3
+      - click: .sbk-seg__opt[1]
+      - wait: 3
+      - click: .sbk-seg__opt[4]
+      - wait: 3
+      - click: ds-start
+      - wait: 10
+      - wait_idle: ""
+      - wait: 30
+      - advance_to_kind: SenbatsuKoshien
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - show: TournamentPreview
+      - wait: 20
+      - click: tp-go-preview
+      - wait: 20
+      - read: tp-lead
+      - shot: {name: 01-senbatsu, h: 2400}
+      - click: .tp-ec--namebox[0]
+      - wait: 10
+      - read: tp-ed-head
+      - shot: {name: 02-senbatsu-century, h: 2400}
+      - advance_to_kind: SummerKoshien
+      - call: EventService.Clear()
+      - call: KoshienQualifierStatsSim.EnsureCompleted()
+      - show: HomeDashboard
+      - wait: 10
+      - show: TournamentPreview
+      - wait: 20
+      - wait_idle: ""
+      - show: TournamentPreview
+      - wait: 20
+      - click: tp-go-preview
+      - wait: 20
+      - read: tp-lead
+      - shot: {name: 03-summer-koshien, h: 2400}
+      - click: .tp-ec--name[4]
+      - wait: 10
+      - read: tp-ed-head
+      - shot: {name: 04-summer-koshien-detail, h: 2400}

@@ -159,12 +159,13 @@ namespace KokoSim.Unity.Tournament
                 d.Title, d.Field, berths: berths, nextStageName: nextStageName,
                 yearIndex: KokoSim.Unity.Shell.GameSession.Current.Year,
                 teamProvider: TeamFor,
-                statsForSchool: id => BookFor(id, statScope),
+                statsForSchool: id => BlurbBookFor(id, statScope),
                 stage: stage,
                 phrases: KokoSim.Unity.Shell.PreviewPhrasesProvider.Default,
                 strengthCoefficients: KokoSim.Unity.Shell.TeamStrengthCoeff.Default,
                 statPeriodLabel: ScopeLabel(statScope),
-                springRanks: SpringRanksOf(d.Kind));
+                springRanks: SpringRanksOf(d.Kind),
+                periodForSchool: SenbatsuPeriodOf(d));
 
             var regionalSeeds = RegionalSeedLabelsOf(d);   // 地区大会は1位校のシード校だけ（issue #2549）
             var v = new View
@@ -191,7 +192,7 @@ namespace KokoSim.Unity.Tournament
             foreach (var c in preview.Contenders)
             {
                 var history = schoolById.ContainsKey(c.SchoolId)
-                    ? KoshienHistoryText(records.For(c.SchoolId))
+                    ? KoshienHistoryText(records.For(c.SchoolId), stage)
                     : "";
                 v.Contenders.Add(new ContenderRow
                 {
@@ -256,6 +257,18 @@ namespace KokoSim.Unity.Tournament
             return TournamentPreviewBuilder.RegionalSeedLabels(plan, d.Field);
         }
 
+        /// <summary>
+        /// センバツだけ、校ID→秋の成績の大会名（「秋の九州大会」・21世紀枠は「秋の県大会」）。一律に「地区大会」と書くと、
+        /// 出ていない学校にも書いてしまう（issue #3427）。
+        /// </summary>
+        private static System.Func<int, string> SenbatsuPeriodOf(KokoSim.Unity.Shell.TournamentDisplay d)
+        {
+            if (d.Kind != TK.SenbatsuKoshien) return null;
+            var prefOf = new Dictionary<int, int>();
+            foreach (var s in d.Field) prefOf[s.Id] = s.PrefectureId;
+            return id => prefOf.TryGetValue(id, out var pref) ? SenbatsuQualifierName.For(pref, IsCentury(d.Kind, id)) : null;
+        }
+
         /// <summary>夏の県大会だけ、シードの根拠になる春の順位を渡す（抽選と同じ序列にする・issue #1816）。</summary>
         private static IReadOnlyDictionary<int, int> SpringRanksOf(TK kind)
             => kind == TK.Summer ? KokoSim.Unity.Shell.SpringSeeding.RanksForSummer() : null;
@@ -288,8 +301,9 @@ namespace KokoSim.Unity.Tournament
                 teamProvider: TeamFor, stage: stage,
                 phrases: KokoSim.Unity.Shell.PreviewPhrasesProvider.Default,
                 strengthCoefficients: KokoSim.Unity.Shell.TeamStrengthCoeff.Default,
-                statsForSchool: id => BookFor(id, blurbScope),
-                springRanks: SpringRanksOf(d.Kind));
+                statsForSchool: id => BlurbBookFor(id, blurbScope),
+                springRanks: SpringRanksOf(d.Kind),
+                periodForSchool: SenbatsuPeriodOf(d));
 
             var regionalSeeds = RegionalSeedLabelsOf(d);
             var seedLabel = regionalSeeds != null
@@ -297,7 +311,7 @@ namespace KokoSim.Unity.Tournament
                 : excerpt.SeedLabel;
 
             // 通算戦績（issue #84）は寸評の頭に付け足す（展望の Contenders 行と同じ扱い）。
-            var history = KoshienHistoryText(session.Records.For(school.Id));
+            var history = KoshienHistoryText(session.Records.For(school.Id), stage);
 
             // 成績（issue #634 / 設計書05 §1.4b）。裏試合フルシム（#43）と代表校の打ち直しが積んだ実測値を
             // (校ID, 選手ID) で引く。帳簿は校ごとに1回だけ引き、行ごとに引き直さない。
@@ -614,6 +628,13 @@ namespace KokoSim.Unity.Tournament
         }
 
         /// <summary>
+        /// 紹介文の材料にする成績。裏で打ち直している途中の学校は null（成績に触れない文になる）＝途中の数字を大会の成績として
+        /// 書かない（issue #3427）。
+        /// </summary>
+        internal static KokoSim.Engine.Stats.StatBook BlurbBookFor(int schoolId, StatScope scope)
+            => KokoSim.Unity.Shell.BackgroundSims.IsReplayingQualifier(schoolId) ? null : BookFor(schoolId, scope);
+
+        /// <summary>
         /// 出場校1校のチーム（登録メンバー・注目選手の材料）。相手校は永続ロスター（#80）＝実戦と同一ソース。
         /// <b>自校だけは実戦と同じ入口（<see cref="KokoSim.Unity.Shell.PlayerMatchResolver.BuildManagerTeam"/>）
         /// から組む</b>——自校ID（-1）を全国ロスターへ渡すと架空の部員が生成され、実在しない選手名の表で
@@ -697,20 +718,9 @@ namespace KokoSim.Unity.Tournament
         /// 優勝候補行の寸評に添える甲子園出場歴（issue #84「甲子園 夏5回・春2回」等）。未出場は空文字。
         /// 最高成績が準優勝以上なら添える。
         /// </summary>
-        private static string KoshienHistoryText(SchoolRecord r)
-        {
-            if (r.TotalAppearances == 0) return "";
-            var parts = new List<string>();
-            if (r.SummerAppearances > 0) parts.Add("夏" + r.SummerAppearances + "回");
-            if (r.SpringAppearances > 0) parts.Add("春" + r.SpringAppearances + "回");
-            var best = r.BestResult switch
-            {
-                BestResult.Champion => "優勝経験／",
-                BestResult.RunnerUp => "準優勝経験／",
-                _ => "",
-            };
-            return KokoSim.Engine.Season.DisplayNames.Current.Koshien + " " + best + string.Join("・", parts) + "。";
-        }
+        private static string KoshienHistoryText(SchoolRecord r, KokoSim.Engine.Nation.Tournaments.PreviewStage stage)
+            => KokoSim.Engine.Nation.Tournaments.KoshienHistoryWriter.Text(
+                r, stage, KokoSim.Engine.Season.DisplayNames.Current.Koshien);
 
         private static string Sym(ContenderMark m) => m switch
         {
