@@ -33,7 +33,7 @@ namespace KokoSim.EditorTests
             var games = new List<GameEventLog>
             {
                 Game(1, TournamentKind.Summer, 10, 11),   // 昔の部員だけ
-                Game(2, TournamentKind.Summer, 10, 12),   // 昔の部員だけ
+                Game(2, TournamentKind.Summer, 10, 14),   // 昔の部員だけ
                 Game(5, TournamentKind.Summer, 12, 99),   // いまの部員（12）が出た
             };
             var opts = PlayerAnalyticsState.BuildTournamentOptionsFor(games, new HashSet<int> { 12, 13 });
