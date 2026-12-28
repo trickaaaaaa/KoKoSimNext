@@ -1002,7 +1002,6 @@ screens:
       - shot: 06-rename-popup-picked
       - click: name-popup-ok
       - wait: 3
-      - read: sr-name
       - shot: 07-rename-picked
       - set: {BuildPlatform.ForceBrowserInEditor: false}
 
