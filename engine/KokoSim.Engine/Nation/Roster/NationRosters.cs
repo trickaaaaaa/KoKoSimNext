@@ -223,20 +223,9 @@ public sealed class NationRosters
     /// 夏・秋・冬で消費済み（issue #843 / #1058。<see cref="AiRosterCycle.BeginYear"/>）。
     /// </summary>
     public void BeginExistingYear(System.Func<int, School?> schoolById, int newYearIndex)
-        => BeginExistingYear(schoolById, newYearIndex, parallel: true);
-
-    /// <summary>
-    /// <see cref="BeginExistingYear(System.Func{int, School?}, int)"/> の並列／逐次の切り替え版（issue #3151）。
-    /// 学校ごとのロスターは互いの状態を読み書きしない（新入生の先読みも (校ID, 年度) の専用シード）ので、
-    /// 学校ごとの処理は順序に依らず同じ結果になる。<paramref name="parallel"/>=false は突き合わせ用の参照実装。
-    /// <paramref name="schoolById"/> は並列区間の前に呼び出しスレッドで順に引く（並列区間では呼ばない）。
-    /// </summary>
-    public void BeginExistingYear(System.Func<int, School?> schoolById, int newYearIndex, bool parallel)
     {
-        var work = new List<(AiSchoolRoster Roster, School School)>();
         foreach (var r in SnapshotRosters())
-            if (schoolById(r.SchoolId) is { } s) work.Add((r, s));
-        ForEachSchool(work, parallel, w => AiRosterCycle.BeginYear(w.Roster, w.School, newYearIndex, _deps));
+            if (schoolById(r.SchoolId) is { } s) AiRosterCycle.BeginYear(r, s, newYearIndex, _deps);
     }
 
     /// <summary>
@@ -245,40 +234,21 @@ public sealed class NationRosters
     /// 夏の節目（3年引退の後）は、まず翌年度（<paramref name="yearIndex"/>+1）の夏に向けた年間予算を
     /// 学校ごとに逆算して積み直す（<see cref="AiRosterCycle.PlanNextYear"/>・issue #1058）。ターゲットを引くので
     /// <paramref name="schoolById"/> が要る（解決できない学校は積み直さず、残っている予算の消費だけ行う）。
-    /// 秋・冬は積んだ予算を消費するだけ。カレンダー節目（メインスレッド）でのみ呼ぶ。
+    /// 秋・冬は積んだ予算を消費するだけ。カレンダー節目でのみ呼ぶ（終わるまで、ほかの誰もロスターに触らないこと）。
     /// </summary>
     public void ApplyGrowthNodeExisting(AiGrowthNode node, System.Func<int, School?> schoolById, int yearIndex)
-        => ApplyGrowthNodeExisting(node, schoolById, yearIndex, parallel: true);
-
-    /// <summary>
-    /// <see cref="ApplyGrowthNodeExisting(AiGrowthNode, System.Func{int, School?}, int)"/> の並列／逐次の切り替え版（issue #3151）。
-    /// 学校ごとの処理は互いに独立（<see cref="BeginExistingYear(System.Func{int, School?}, int, bool)"/> と同じ理由）。
-    /// </summary>
-    public void ApplyGrowthNodeExisting(AiGrowthNode node, System.Func<int, School?> schoolById, int yearIndex, bool parallel)
     {
-        var work = new List<(AiSchoolRoster Roster, School? School)>();
         foreach (var r in SnapshotRosters())
-            work.Add((r, node == AiGrowthNode.Summer ? schoolById(r.SchoolId) : null));
-        ForEachSchool(work, parallel, w =>
         {
-            if (w.School is { } s) AiRosterCycle.PlanNextYear(w.Roster, s, yearIndex, _deps);
-            AiRosterCycle.ApplyGrowthNode(w.Roster, _deps, node);
-        });
+            if (node == AiGrowthNode.Summer && schoolById(r.SchoolId) is { } s) AiRosterCycle.PlanNextYear(r, s, yearIndex, _deps);
+            AiRosterCycle.ApplyGrowthNode(r, _deps, node);
+        }
     }
 
+    // 学校ごとの処理は並列にしない（issue #3151）。Unity の Mono はメモリの確保が1本に並ぶので、本数を増やすほど遅くなる
+    // （実測 2707校・18コア: 1本 9.7ms/校 → 18本 13ms/校）。画面を止めないのは呼ぶ側（GameClock）が別スレッドに出して行う。
     private List<AiSchoolRoster> SnapshotRosters()
     {
         lock (_gate) return new List<AiSchoolRoster>(_rosters.Values);
-    }
-
-    /// <summary>学校ごとの仕事を回す。並列でも各学校は自分のロスターだけを触る（辞書は触らない＝ロック不要）。</summary>
-    private static void ForEachSchool<T>(List<T> work, bool parallel, System.Action<T> body)
-    {
-        if (!parallel || work.Count < 2)
-        {
-            foreach (var w in work) body(w);
-            return;
-        }
-        System.Threading.Tasks.Parallel.ForEach(work, body);
     }
 }

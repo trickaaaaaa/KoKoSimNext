@@ -335,8 +335,12 @@ public static class AiRosterCycle
         var target = GrowthTarget(school, deps);
         double Overall() => ProjectedOverall(roster, school, yearIndex, deps);
 
+        // 能力に乗る量は学年ごとに整数へ丸めてから当たる（BumpTo）＝この組が同じ g は、チームもその総合も同じ。
+        (int, int, int) Levels(double g)
+            => (BumpLevels(gradeFactor(1) * g), BumpLevels(gradeFactor(2) * g), BumpLevels(gradeFactor(3) * g));
+
         // 1段目: 型を無視した一律の成長（打者・投手とも同じ g）＝型の導入前と同じ解。投手能力の成長量はこれで決まる。
-        var gPitch = SolveG(g =>
+        var gPitch = SolveG(Levels, g =>
         {
             foreach (var (p, b) in bases)
                 p.Snapshot = BumpTo(b, gradeFactor(p.Grade) * g, deps.Roster, ignoreBatterArchetype: true);
@@ -352,7 +356,7 @@ public static class AiRosterCycle
         }
 
         // 2段目: 投手能力は1段目の量に固定し、打者能力だけ型ありの成長でチーム総合が目標に届く量を解き直す。
-        var gBat = SolveG(g =>
+        var gBat = SolveG(Levels, g =>
         {
             foreach (var (p, b) in bases)
             {
@@ -366,20 +370,38 @@ public static class AiRosterCycle
     /// <summary>
     /// <see cref="SolveGrowthG"/> の二分探索の本体。<paramref name="apply"/>(g) で成長を当て、<paramref name="overall"/>
     /// でチーム総合を測る。終了時は返り値の g を当てた状態になっている。
+    ///
+    /// <para>測る（チームを組む）のが重さのほとんどなので、<paramref name="levels"/>(g)＝能力に乗る整数の量が同じ g は
+    /// 測り直さず前の値を使う（issue #3151）。二分探索は幅が1点を切ってからも続くので、測る回数はおよそ3分の1になる。
+    /// 返す g は毎回測ったときと1ビットも変わらない。</para>
     /// </summary>
-    private static double SolveG(Action<double> apply, Func<double> overall, double target, bool correction, double maxG = 40.0)
+    internal static double SolveG(Func<double, (int, int, int)> levels, Action<double> apply, Func<double> overall,
+        double target, bool correction, double maxG = 40.0)
     {
+        var measured = new Dictionary<(int, int, int), double>();
+        (int, int, int)? applied = null;
+
+        void Apply(double g)
+        {
+            var key = levels(g);
+            if (applied == key) return;   // もう同じ量が当たっている
+            apply(g);
+            applied = key;
+        }
+
         double OverallAt(double g)
         {
-            apply(g);
-            return overall();
+            var key = levels(g);
+            if (measured.TryGetValue(key, out var known)) return known;
+            Apply(g);
+            return measured[key] = overall();
         }
 
         var overallAtZero = 0.0;
         if (correction)
         {
             overallAtZero = OverallAt(0);
-            if (overallAtZero >= target) return 0;   // 伸ばさずに届いている（g=0 適用済み）
+            if (overallAtZero >= target) { Apply(0); return 0; }   // 伸ばさずに届いている
         }
 
         // Overall は g に対しおおむね単調非減少。g の最大値でも届かなければ上限で打ち切り（強豪はキャップで頭打ち＝許容）。
@@ -387,7 +409,7 @@ public static class AiRosterCycle
         var overallAtHi = OverallAt(hi);
         if (overallAtHi < target)
         {
-            if (!correction) return hi;   // hi 適用済みで確定
+            if (!correction) { Apply(hi); return hi; }
             // 補正で届かない: 5 刻みで総合が最も高い最小の g（同点は小さい g＝余計に伸ばさない）。
             var bestG = 0.0;
             var bestOverall = overallAtZero;
@@ -397,7 +419,7 @@ public static class AiRosterCycle
                 if (o > bestOverall) { bestOverall = o; bestG = gi; }
             }
             if (overallAtHi > bestOverall) bestG = hi;
-            apply(bestG);
+            Apply(bestG);
             return bestG;
         }
 
@@ -409,10 +431,10 @@ public static class AiRosterCycle
         }
         if (correction && lo > 0 && OverallAt(lo) < overallAtZero)
         {
-            apply(0);   // 谷に落ちた＝伸ばさないほうが高い。
+            Apply(0);   // 谷に落ちた＝伸ばさないほうが高い。
             return 0;
         }
-        apply(lo);   // target をわずかに下回る側（オーバーシュートしない）。
+        Apply(lo);   // target をわずかに下回る側（オーバーシュートしない）。
         return lo;
     }
 
@@ -434,13 +456,16 @@ public static class AiRosterCycle
     internal static Player BumpTo(Player b, double amount, RosterCoefficients rc, bool ignoreBatterArchetype = false,
         double? pitchAmount = null)
     {
-        var d = Math.Max(0, (int)Math.Round(amount));
-        var dp = Math.Max(0, (int)Math.Round(pitchAmount ?? amount));
+        var d = BumpLevels(amount);
+        var dp = BumpLevels(pitchAmount ?? amount);
         if (d <= 0 && dp <= 0) return b;
         // スナップショットは表示Lv。成長の式（やわらかい天井・型の上乗せ）は今の物差しで書いてあるので、物理Lvへ戻して
         // 当ててから表示Lvへ下ろす（issue #1080）。天井は +Δ（99→99+Δ）・下限は物理のまま。
         return AbilityScale.InPhysical(b, x => BumpToPhysical(x, d, dp, rc, ignoreBatterArchetype));
     }
+
+    /// <summary>底上げの量を、実際に能力へ乗る整数にする（<see cref="BumpTo"/> の丸めの単一ソース）。</summary>
+    private static int BumpLevels(double amount) => Math.Max(0, (int)Math.Round(amount));
 
     private static Player BumpToPhysical(Player b, int d, int dp, RosterCoefficients rc, bool ignoreBatterArchetype)
     {

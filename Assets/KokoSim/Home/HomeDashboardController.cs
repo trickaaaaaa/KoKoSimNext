@@ -220,7 +220,12 @@ namespace KokoSim.Unity.Home
             // 1コマで数百試合を回すとメモリを使い切る。回し切ったら同じ操作をもう一度走らせる。
             if (KokoSim.Unity.Shell.BackgroundWork.DeferUntilIdle(_advanceOnce)) return;
 
-            if (_state.InTournament ? StepDay() : StepWeek()) return;   // 止まる場面に着いた（その場面の画面は出した）
+            if (_state.InTournament) { if (StepDay()) return; }   // 止まる場面に着いた（その場面の画面は出した）
+            else
+            {
+                _state.AdvanceWeek();
+                if (ShowWeekStop()) return;
+            }
             Render();
         }
 
@@ -245,7 +250,12 @@ namespace KokoSim.Unity.Home
                 if (KokoSim.Unity.Shell.DemoGate.HaltRepeat(step, _state.InTournament, KokoSim.Unity.Shell.DemoGate.StopBeforeAdvance))
                 { Render(); _demoEnd?.Show(); yield break; }
 
-                if (inTournament ? StepDay() : StepWeek()) yield break;   // 止まる場面に着いた（その場面の画面は出した）
+                if (inTournament) { if (StepDay()) yield break; }   // 止まる場面に着いた（その場面の画面は出した）
+                else
+                {
+                    for (var s = _state.AdvanceWeekSteps(); s.MoveNext();) yield return s.Current;
+                    if (ShowWeekStop()) yield break;
+                }
                 if (!untilStop) break;
                 if (_state.InTournament != inTournament || (inTournament && _state.TournamentFinished)) break;
                 yield return null;   // 1歩ごとにコマを返す＝ポップアップの点と棒が動く
@@ -289,10 +299,9 @@ namespace KokoSim.Unity.Home
             ShowMatchDay();
         }
 
-        /// <summary>通常週の1週。止まる場面に着いたらその画面を出して true、何も無ければ false。</summary>
-        private bool StepWeek()
+        /// <summary>通常週を1週進めた後。止まる場面に着いていたらその画面を出して true、何も無ければ false。</summary>
+        private bool ShowWeekStop()
         {
-            _state.AdvanceWeek();
             // 初めて部費で何か買えるようになった週: 部費の説明（issue #1496）。出すのは下の導線のどこかの後（キューに残る）。
             KokoSim.Unity.Shell.TutorialService.RaisePurchasesIfAffordable();
             if (KokoSim.Unity.Shell.NewTeamService.Pending)               // 引退週＝新チーム発足（設計書09 §8）
