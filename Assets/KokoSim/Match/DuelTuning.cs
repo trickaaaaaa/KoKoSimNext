@@ -438,6 +438,9 @@ namespace KokoSim.Unity.Match
         /// <summary>スクショ用: 真にすると、落下点で待つフライを頭の上で捕る収録を使わない（旧の、横へ腕を伸ばす形）。</summary>
         public static bool UnderFlyOffForCapture;
 
+        /// <summary>スクショ用: 真にすると、一塁手の受けを旧の形（ベースをまたいで捕り、投球前の構えへ戻る）にする。</summary>
+        public static bool FirstBaseStretchOffForCapture;
+
         /// <summary>スクショ用: 打者を必ず左打席に立たせる（左打者の絵を確かめる用）。</summary>
         public static bool BatterForceLeftForCapture;
 

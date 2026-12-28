@@ -3253,6 +3253,7 @@ namespace KokoSim.Unity.Match
             if (_prog != null && _shownAnyHalf)
                 _duelRig.SetFieldIdentity(_prog.CurrentDefenseIdentity(_shownIsTop));
             if (endDuelThrow) _duelRig.EndDuelThrow();
+            _duelRig.SetFieldOutsBefore(_shownOuts);
             _duelRig.BeginFieldPlay(play, t);
         }
 
@@ -4273,7 +4274,14 @@ namespace KokoSim.Unity.Match
             SetLampRow(_lampsS, strikes);
         }
 
-        private void SetOuts(int outs) => SetLampRow(_lampsO, outs);
+        private void SetOuts(int outs)
+        {
+            _shownOuts = outs;
+            SetLampRow(_lampsO, outs);
+        }
+
+        /// <summary>掲示板にいま出しているアウト数。</summary>
+        private int _shownOuts;
 
         /// <summary>1行ぶんのランプを左から <paramref name="lit"/> 個だけ点ける（グローは USS が追従する）。</summary>
         private static void SetLampRow(VisualElement[] lamps, int lit)
@@ -4875,6 +4883,7 @@ namespace KokoSim.Unity.Match
             // 頭上フルネームラベル用（issue #393）: 守備位置→選手をプレー開始時点で固定する
             // （交代・投手交代で変わるため、この打球プレーの間はこの対応で通す）。
             if (_prog != null) _duelRig.SetFieldIdentity(_prog.CurrentDefenseIdentity(_current.IsTop));
+            _duelRig.SetFieldOutsBefore(_current.OutsBefore);   // 一塁手が捕った後、3アウト目なら力を抜く
             _duelRig.BeginFieldPlay(_current.Play, t0);
         }
 

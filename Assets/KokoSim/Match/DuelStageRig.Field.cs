@@ -262,6 +262,9 @@ namespace KokoSim.Unity.Match
             var shift = CatchBodyShiftNow(a);
             x += shift.x;
             z += shift.y;
+            var stretch = StretchShiftNow(a);     // 一塁手の受け: 後ろ足をベースに置いたまま伸びる
+            x += stretch.x;
+            z += stretch.y;
             ApplyFenceInset(a, ref x, ref z);   // フェンス際で足が面へ入らないためのずらし（issue #2451）
             // 寄せ・ずらしの合計（stage 座標）。受け入れの posErr が「意図したずらし」を差し引くために持つ
             _lastPlaceShift = new Vector2(x - x0, z - z0);
@@ -301,6 +304,7 @@ namespace KokoSim.Unity.Match
             {
                 var e = _catchEvents[i];
                 if (e.BodyShift.sqrMagnitude < 1e-8f) continue;
+                if (e.StretchLock) continue;   // 一塁手の受けは足の固定が寄せを受け持つ（StretchShiftNow）
                 if (e.UnderFly.On)
                 {
                     if (ReferenceEquals(FielderActor(e.Pos), a)) sum += e.BodyShift * UnderFlyShiftWeight(e, t);
@@ -1714,6 +1718,8 @@ namespace KokoSim.Unity.Match
             public Vector2 BodyShift;
             /// <summary>落下点で待って頭の上で捕る飛球の予定（DuelStageRig.UnderFly.cs）。</summary>
             public UnderFlyPlan UnderFly;
+            /// <summary>一塁手が受ける送球（捕った後の動きを替える）／後ろ足をベースに置いて伸びるか（DuelStageRig.FirstBaseStretch.cs）。</summary>
+            public bool Stretch, StretchLock;
             public bool Rolling;      // 転がり（ゴロ）を捕る予定か（実測の仕分け用）
             /// <summary>走りながら掬う外野ゴロ（issue #1079）。捕った形で止めず、収録を最後まで流して勢いのまま前へ出る。</summary>
             public bool RunThrough;
@@ -1928,6 +1934,7 @@ namespace KokoSim.Unity.Match
 
         private void BuildFieldCatchPlan(PlaybackPlay play)
         {
+            _stretch = default;
             _catchEvents.Clear();
             _outfieldFumbleAt = float.PositiveInfinity;
             _missDiag = null;
@@ -2391,6 +2398,12 @@ namespace KokoSim.Unity.Match
                     PulledM = pulled,
                     RewoundS = rewoundS, RewoundM = rewoundM, EndH = endH0, HProf = hProf,
                 });
+                if (isThrow)
+                {
+                    var received = _catchEvents[_catchEvents.Count - 1];
+                    PlanFirstBaseStretch(ref received, play, eb);
+                    _catchEvents[_catchEvents.Count - 1] = received;
+                }
                 if (underFly)
                 {
                     var planned = _catchEvents[_catchEvents.Count - 1];
@@ -2817,6 +2830,7 @@ namespace KokoSim.Unity.Match
             for (int i = 0; i < _catchEvents.Count; i++)
             {
                 var e = _catchEvents[i];
+                if (e.Fired && e.Stretch) StepStretchAfterCatch(e, t);
                 if (e.Fired && e.UnderFly.On && !e.UnderFly.Settled && t >= e.UnderFly.SettleAt)
                 {
                     SettleUnderFly(ref e, t);
@@ -2910,6 +2924,8 @@ namespace KokoSim.Unity.Match
                                 : CatchTailSeconds(e));
                         // 頭の上で捕った野手は、胸へ下ろして楽に立つまで流す（送球が来ればそこで替わる）
                         if (e.UnderFly.On) st.CatchUntil = UnderFlyCatchUntil(e, clip);
+                        // 送球を受けた一塁手は、プレーの終わりまで投球前の構えへ戻さない（この後は投げも動きもしない場面だけ）
+                        if (e.Stretch) { st.CatchUntil = float.MaxValue; a.HoldSeconds = float.MaxValue; }
                         // 走りながら投げる野手（issue #3288）: 捕った直後に走りへ返す（収録の速さは捕った後も保つ＝足が体の速さに付いていく）
                         if (IsRunningCatch(e.Pos, e.TCatch)) { st.CatchUntil = e.TCatch + RunningCatchTailSeconds; a.SpeedAfterSwitch = clipRate; }
                         st.CatchEvent = i;
@@ -3535,6 +3551,8 @@ namespace KokoSim.Unity.Match
                 if (a == null || a.Animator == null) continue;
 
                 float w = DuelCatcherPose.Weight(t, e.TCatch);
+                // 伸びて捕った一塁手は、すぐグラブを引き寄せる＝捕った点へ手を残さない
+                if (e.StretchLock) w *= 1f - Mathf.InverseLerp(StretchHoldSeconds, StretchHoldSeconds + 0.12f, t - e.TCatch);
                 // 狙う点は「捕球の瞬間に捕球点へ来る位置」へ、体がこの後（捕球まで）進むぶんだけ手前へずらす（issue #1858）。
                 // 骨はこのコマ（12fps）で固まり、体の根だけが60fpsで進む。ずらさずに捕球点へ当てると、
                 // 走りながら捕る野手は捕球の瞬間までに根が進んだぶんだけグラブが捕球点を越え、
@@ -3593,7 +3611,8 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private Vector3 CatchTravelUntilCatch(FieldCatchEvent e, FieldPosition pos, Actor a)
         {
-            if (_fieldPlay == null) return Vector3.zero;
+            // 一塁手の受けは、足を固定して体を置き直す（engine の位置の進みでは決まらない）
+            if (_fieldPlay == null || e.StretchLock) return Vector3.zero;
             var now = PlaybackEvaluator.FielderAt(_fieldPlay, pos, _fieldT).Pos;
             var at = PlaybackEvaluator.FielderAt(_fieldPlay, pos, e.TCatch).Pos;
             var shiftNow = CatchBodyShiftNow(a);
@@ -6875,6 +6894,8 @@ namespace KokoSim.Unity.Match
             // 走者（そのプレーに出る人数だけ）
             for (int i = 0; i < _runnerMotion.Count; i++) StepRunnerMotion(i, t, dt);
 
+            // 一塁手の受け: 体を回す・姿勢が進むぶんの足のずれを、体の側で打ち消す（グラブの寄せより前＝体の位置が決まってから手を球へ）
+            HoldStretchFoot();
             // グラブを球へ寄せるのは**ポーズが進んだ回だけ**。毎フレーム当てると、同じポーズに
             // 二度当たって寄りすぎる（重み<1 は今の手の位置からの補間だから。design-18 §4.5-③）
             if (_poseGen != _fieldPoseGen)

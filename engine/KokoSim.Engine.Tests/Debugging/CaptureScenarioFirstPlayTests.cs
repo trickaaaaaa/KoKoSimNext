@@ -15,7 +15,7 @@ namespace KokoSim.Engine.Tests.Debugging;
 /// <summary>
 /// 撮影用の場面（data/debug/scenarios.yaml）が、<b>最初の1打席で狙いの結果を出す</b>こと（issue #2994）。
 /// 係数や選手の生成が変わって結果がずれたら赤くなる→シードを選び直す。
-/// 見張る場面: home-tag-out-lab・if-grounder-1b-cover-lab・p-fly-lab・p-fly-lab-fast・dropped-third-strike-ai-lab。
+/// 見張る場面: home-tag-out-lab・if-grounder-1b-cover-lab・fb-stretch-lab・fb-stretch-runner-lab・p-fly-lab・p-fly-lab-fast・dropped-third-strike-ai-lab。
 /// </summary>
 public sealed class CaptureScenarioFirstPlayTests
 {
@@ -68,6 +68,20 @@ public sealed class CaptureScenarioFirstPlayTests
         Assert.Equal(FieldPosition.FirstBase, t.FromRole);
         Assert.Equal(FieldPosition.Pitcher, t.ToRole);
         Assert.Contains(tl.Moves, m => m.Role == FieldPosition.Pitcher && m.Task == FielderTask.CoverBase);
+    }
+
+    /// <summary>一塁手が送球を受ける場面（design-18 §4.5-㉚）: 送球が一塁で終わり、二塁走者は三塁に残る。</summary>
+    [Theory]
+    [InlineData("fb-stretch-lab", "ショートゴロ", false)]
+    [InlineData("fb-stretch-runner-lab", "セカンドゴロ", true)]
+    public void FirstBaseStretch_FirstPlateAppearance_EndsWithTheThrowToFirst(string id, string expected, bool runnerOnThird)
+    {
+        var (_, tl) = FirstPlay(Def(id), 1UL);
+        Assert.Contains(expected, tl!.Result);
+        var last = tl.Ball[^1];
+        Assert.Equal(BallSegmentKind.Throw, last.Kind);
+        Assert.Equal(FieldPosition.FirstBase, last.ToRole);
+        Assert.Equal(runnerOnThird, tl.Runners.Any(r => r.Label != "打" && !r.OutAtEnd && r.To.X < -15));
     }
 
     [Theory]
