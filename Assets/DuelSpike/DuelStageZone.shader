@@ -11,6 +11,9 @@ Shader "KokoSim/DuelStageZone"
         Pass
         {
             Blend SrcAlpha OneMinusSrcAlpha
+            // 描画先のアルファには書かない。書くと a²+(1−a) に下がり、画面を重ねるとき後ろの暗い額縁の色が透けて
+            // 線が決めた濃さより暗く出た（#2659。DuelGroundDecal と同じ直し）
+            ColorMask RGB
             Cull Off ZWrite Off ZTest Always
 
             CGPROGRAM
