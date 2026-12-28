@@ -187,5 +187,31 @@ namespace KokoSim.EditorTests
             Assert.That(sawZero && sawOne, Is.True, "バントの構え（重み0）と通常の構え（重み1）の両方を通っていない");
             if (stanceToBunt) Assert.That(mid, Is.GreaterThan(0), "重みが途中の値を取るコマが無い（なめらかにつながっていない）");
         }
+
+        /// <summary>握りの1コマあたりの重さ（issue #3308）。ポーズが進むコマだけ重いので、全コマの平均と進むコマの平均を Console に出し、進むコマは 2ms 未満を要求する。</summary>
+        [Test]
+        public void GripCostPerPoseFrame_IsSmall()
+        {
+            double Time(bool grip, out int ticks)
+            {
+                DuelStageRig.BatGripOff = !grip;
+                var rig = new DuelStageRig();
+                try
+                {
+                    if (!rig.Available) Assert.Ignore("DuelStageRig が組めない");
+                    rig.EnsureSize(320, 180);
+                    for (int i = 0; i < 24; i++) rig.Tick(1f / DuelStageRig.PoseFps);
+                    var sw = System.Diagnostics.Stopwatch.StartNew(); ticks = 0;
+                    for (int k = 0; k < 6; k++) for (int i = 0; i < 60; i++) { rig.Tick(Dt); ticks++; }
+                    return sw.Elapsed.TotalMilliseconds;
+                }
+                finally { rig.Dispose(); DuelStageRig.BatGripOff = false; }
+            }
+            Time(true, out _); Time(false, out _);   // 暖機
+            double on = Time(true, out int n), off = Time(false, out _);
+            double perTick = (on - off) / n, perPose = perTick * (Dt * DuelStageRig.PoseFps > 0 ? 1.0 / (Dt * DuelStageRig.PoseFps) : 1.0);
+            Debug.Log($"[BatGripCost] 全Tick平均 +{perTick:F3}ms／ポーズが進むコマ平均 +{perPose:F3}ms（握りあり {on:F1}ms・なし {off:F1}ms・{n}Tick）");
+            Assert.That(perPose, Is.LessThan(2.0), "握りが1ポーズコマあたり2ms以上かかっている");
+        }
     }
 }
