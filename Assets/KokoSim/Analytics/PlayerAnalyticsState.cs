@@ -438,6 +438,7 @@ namespace KokoSim.Unity.Analytics
                 var h = g.Header;
                 if (h.SchoolId != MatchRecordBook.ManagerKey || h.Kind is not { } kind) continue;
                 if (seen.Contains((h.Year, kind))) continue;
+                if (!players.Any(id => h.OwnGrades.ContainsKey(id))) continue;   // 在籍で先に絞る＝打席の走査を減らす（#2537）
                 if (!PlayerGameLog.Participated(g, MatchRecordBook.ManagerKey, id => players.Contains(id) && h.OwnGrades.ContainsKey(id))) continue;
                 seen.Add((h.Year, kind));
                 list.Add(new PlayerAnalyticsTournamentOption { Year = h.Year, Kind = kind, Label = TournamentLabel(h.Year, kind) });
