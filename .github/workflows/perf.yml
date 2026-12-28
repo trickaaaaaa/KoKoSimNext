@@ -43,6 +43,7 @@ jobs:
         run: >
           dotnet test engine/KokoSim.sln --configuration Release --no-build
           --filter "Category=Perf"
+          --logger "console;verbosity=detailed"
 
   # 赤なら Issue を立てる。同じ題の Issue が開いていればコメントを足すだけ（engine-ci の notify-nightly と同じ作り）
   notify:
@@ -62,7 +63,7 @@ jobs:
           title="毎日の時間計測（perf）が main で赤"
           body="main の毎日の時間計測（Category=Perf）が赤になりました: ${RUN_URL}
           まず手元で単独に回し直してください: dotnet test engine/ -c Release --filter \"Category=Perf\"
-          単独でも上限（15%）を超えるなら観測まわりの本物の悪化、単独で正常ならランナーのゆらぎです（その場合は上限でなく計測を直す。issue #2031）。
+          単独でも上限を超えるなら本物の悪化、単独で正常ならランナーのゆらぎです（その場合は上限でなく計測を直す。issue #2031）。
           engine-ci とは別の workflow なので、夜間エージェントの停止条件にはなりません。"
           num="$(gh issue list --state open --search "in:title \"${title}\"" --json number --jq '.[0].number')"
           if [ -n "$num" ]; then

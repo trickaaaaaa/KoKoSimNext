@@ -65,8 +65,11 @@ public static class TraceCommand
     /// <paramref name="OverheadRatio"/> は観測オン/オフの塊ごとの比の中央値−1（<c>--measure</c> のときだけ。
     /// 塊を交互に回すので、周りの負荷は両側に同じだけ乗る）。<paramref name="TracedMs"/>/<paramref name="UntracedMs"/> は
     /// 計測した塊の合計で、表示用。
+    /// <paramref name="OverheadMicrosPerLine"/> は観測に掛かった時間（オン−オフ）を、その塊で書いた行数で割った値の中央値[µs]。
+    /// 試合の計算の速さに左右されないので、観測が重くなったかはこちらで見る（比は試合の計算が速くなるだけで上がる・issue #3244）。
     /// </summary>
-    public sealed record Summary(int Games, long Lines, double TracedMs, double UntracedMs, double OverheadRatio);
+    public sealed record Summary(int Games, long Lines, double TracedMs, double UntracedMs, double OverheadRatio,
+        double OverheadMicrosPerLine);
 
     /// <summary>計測の塊の試合数。塊が短いほど、周りの負荷の波がオン・オフ両方に同じだけ乗る。</summary>
     internal const int MeasureChunkGames = 5;
@@ -82,7 +85,7 @@ public static class TraceCommand
         {
             var sw = Stopwatch.StartNew();
             PlayAll(o, ctx, brain, sink, 0, o.Games);
-            return new Summary(o.Games, sink.Lines, sw.Elapsed.TotalMilliseconds, 0, 0);
+            return new Summary(o.Games, sink.Lines, sw.Elapsed.TotalMilliseconds, 0, 0, 0);
         }
 
         // 同じ試合（同じ Fork 添字）を塊ごとに観測オフ／オンで1回ずつ回し、塊ごとの比の中央値を採る。
@@ -95,8 +98,10 @@ public static class TraceCommand
         var chunk = System.Math.Min(MeasureChunkGames, System.Math.Max(1, o.Games / 2));
         double onMs = 0, offMs = 0;
         var ratios = new List<double>();
+        var microsPerLine = new List<double>();
         for (var first = 0; first < o.Games; first += chunk)
         {
+            var linesBefore = sink.Lines;
             var n = System.Math.Min(chunk, o.Games - first);
             var onFirst = first / chunk % 2 == 1;
             double off, on;
@@ -113,9 +118,12 @@ public static class TraceCommand
             if (first == 0) continue;
             onMs += on; offMs += off;
             if (off > 0) ratios.Add(on / off);
+            var lines = sink.Lines - linesBefore;
+            if (lines > 0) microsPerLine.Add((on - off) * 1000.0 / lines);
         }
 
-        return new Summary(o.Games, sink.Lines, onMs, offMs, ratios.Count > 0 ? Median(ratios) - 1.0 : double.NaN);
+        return new Summary(o.Games, sink.Lines, onMs, offMs, ratios.Count > 0 ? Median(ratios) - 1.0 : double.NaN,
+            microsPerLine.Count > 0 ? Median(microsPerLine) : double.NaN);
     }
 
     private static double Median(List<double> values)
@@ -236,7 +244,7 @@ public static class TraceCommand
         {
             var overhead = double.IsNaN(s.OverheadRatio)
                 ? "計測不能（2試合以上が要る）"
-                : s.OverheadRatio.ToString("P1", c) + "（塊ごとの比の中央値）";
+                : string.Create(c, $"{s.OverheadRatio:P1}・1行あたり {s.OverheadMicrosPerLine:F1}µs（どちらも塊ごとの中央値）");
             sb.AppendLine(string.Create(c,
                 $"  観測オン {s.TracedMs:F0}ms / オフ {s.UntracedMs:F0}ms（先頭の塊を除く計測分）/ オーバーヘッド {overhead}"));
         }
