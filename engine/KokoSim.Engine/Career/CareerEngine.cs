@@ -132,7 +132,7 @@ public static class CareerEngine
                 // 信頼度リセット・在任年数0・部費の持ち越しは実ゲームと同じ1か所（issue #2980）。
                 ManagerTransferModel.ApplyTransfer(manager, c);
             }
-            // 最低在任年数（設計書04 §1.3追記）。赴任した年に採った1年生が卒業する（3年）までは
+            // 最低在任年数（設計書04 §1.3追記）。最低在任年数（#3238: 5年）のあいだは
             // 強制転任の抽選そのものを行わない＝必ず残留（ManagerTransferModel.Evaluate と同じ判定式）。
             else if (manager.Status == ManagerStatus.Teacher && manager.YearsAtSchool >= c.MinTenureYears)
             {
