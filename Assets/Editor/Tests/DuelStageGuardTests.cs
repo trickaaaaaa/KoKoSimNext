@@ -1763,6 +1763,7 @@ namespace KokoSim.EditorTests
             {
                 rig.SetFieldTime(t);
                 rig.Tick(1f / 60f);
+                if (t > 3.7f && t < 5f && ((int)(t * 60)) % 6 == 0) log += $"\n{t:F2}:{rig.BaseCrewForCapture} y={(rig.BaseUmpGroundForTest(0).Value.Pos.y)*100:F1} ";
                 if (t < 0.06f) log += $"idleSole={(rig.BaseUmpSoleHeightForTest(0) ?? 0) * 100:F1} ";
                 var g = rig.BaseUmpGroundForTest(0).Value;
                 if (g.Clearance < -0.03f || g.Clearance > 0.02f) worst = Mathf.Max(worst, Mathf.Abs(g.Clearance));
