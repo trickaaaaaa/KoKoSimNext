@@ -1763,7 +1763,7 @@ namespace KokoSim.EditorTests
             {
                 rig.SetFieldTime(t);
                 rig.Tick(1f / 60f);
-                if (t > 3.7f && t < 5f && ((int)(t * 60)) % 6 == 0) log += $"\n{t:F2}:{rig.BaseCrewForCapture} y={(rig.BaseUmpGroundForTest(0).Value.Pos.y)*100:F1} ";
+                if (t > 3.7f && ((int)(t * 60)) % 5 == 0) log += $"\n{t:F2}:{rig.BaseCrewForCapture.Substring(rig.BaseCrewForCapture.IndexOf('|') + 2, 40)} y={(rig.BaseUmpGroundForTest(0).Value.Pos.y)*100:F1} ";
                 if (t < 0.06f) log += $"idleSole={(rig.BaseUmpSoleHeightForTest(0) ?? 0) * 100:F1} ";
                 var g = rig.BaseUmpGroundForTest(0).Value;
                 if (g.Clearance < -0.03f || g.Clearance > 0.02f) worst = Mathf.Max(worst, Mathf.Abs(g.Clearance));
@@ -1772,7 +1772,8 @@ namespace KokoSim.EditorTests
                 prevY = g.Pos.y;
                 maxDrift = Mathf.Max(maxDrift, (new Vector2(g.Pos.x, g.Pos.z) - xz0).magnitude);
             }
-            Assert.Fail("DIAG " + log);
+            System.IO.File.AppendAllText("/tmp/umpdiag.txt", (isOut ? "OUT" : "SAFE") + log + "\n");
+            Assert.Fail("DIAG");
             Assert.That(worst, Is.EqualTo(0f).Within(1e-6f), "低い方の足が地面から -3〜+2cm を外れた（最大 " + worst + "m）");
             // 5cm でなく 11cm: ポーズは12fpsで、セーフのしゃがみ込みはクリップ自身が1コマ10cm下がる（実測）。
             // 直す前の頭出しは1コマ12〜14cm飛んだ＝それを見張る
