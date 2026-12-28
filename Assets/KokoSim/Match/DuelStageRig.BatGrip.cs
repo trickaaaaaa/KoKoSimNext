@@ -114,7 +114,8 @@ namespace KokoSim.Unity.Match
                 hd.rotation = Quaternion.Slerp(Quaternion.identity, full, w) * hd.rotation; nr = Vector3.Slerp(nr, nrW, w).normalized;
                 // 2) 手のひらの面がバットの芯から半径ぶん離れるように置く
                 var on = _gripBatP + axis * along[s];
-                var fistWant = on - nrW * GripPalmOffM - upW * GripPalmDeepM;
+                var off = -nrW * GripPalmOffM - upW * GripPalmDeepM;
+                var fistWant = on + (off - axis * Vector3.Dot(off, axis));   // 手首の傾きぶん芯の方向へずれないよう、バットの軸に直交させる
                 var r = hd.rotation; var wrist = fistWant - (HandCenter(hd, mid, FistGripT) - hd.position);
                 DuelIk.TwoBoneIk(ua, la, hd, Vector3.Lerp(pos0, wrist, w), 0f);
                 // 前腕のひねり: 手の回りの半分を前腕に持たせる（手首でねじれて見えない）
