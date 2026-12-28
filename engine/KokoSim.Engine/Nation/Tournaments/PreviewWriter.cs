@@ -39,7 +39,8 @@ internal static class PreviewWriter
     internal static string PeriodPhrase(PreviewStage stage) => stage switch
     {
         PreviewStage.SummerKoshien => "県予選では",
-        PreviewStage.SenbatsuKoshien => "秋の地区大会では",
+        // 地区大会に出ていない学校（21世紀枠）・県大会が地区大会を兼ねる東京・北海道もあるので、大会の呼び名は書かない（#3427）
+        PreviewStage.SenbatsuKoshien => "秋の大会では",
         _ => "この秋は",
     };
 
@@ -148,8 +149,14 @@ internal static class PreviewWriter
     private const double AceKmhNote = 140;
     // 成績（実測 2026-12-06: 上位80校で5試合）: 1校の本塁打・チーム打率・盗塁・1試合あたり失点、エースの投球回の割合・
     // 9アウト以上投げた投手の数・防御率・奪三振。どれも上位2〜3割の学校が当たる線。
-    private const int TeamHomeRunsNote = 3, TeamStealsNote = 8, RelayPitchers = 3, AceStrikeOutsNote = 40;
-    private const double TeamAverageNote = 0.270, RunsAllowedNote = 2.0, AceOutsShare = 0.9, AceEraNote = 1.5;
+    // 書く線と強い言い方の線は分ける（#3427）。出場校の中の順位ではなく、数字そのものの下限で決める
+    // （センバツ出場校の中央が打率.257・失点2.7/試合＝普通以下の数字を褒めない）。本塁打・盗塁・失点は1試合あたり。
+    private const int RelayPitchers = 3, AceStrikeOutsNote = 40;
+    private const double TeamAverageNote = 0.300, TeamAverageStrong = 0.350;
+    private const double HomeRunsPerGameNote = 1.0, HomeRunsPerGameStrong = 1.5;
+    private const double StealsPerGameNote = 3.0, StealsPerGameStrong = 4.0;
+    private const double RunsAllowedNote = 1.5, RunsAllowedStrong = 1.0;
+    private const double AceOutsShare = 0.9, AceEraNote = 1.5;
     private const int AceEraMinOuts = 45, TeamAverageMinAtBats = 60;
 
     /// <summary>
@@ -174,6 +181,7 @@ internal static class PreviewWriter
         else if (starters.Count(p => p.Grade < top) >= YoungStarters) cands.Add(("school.note.young", none));
 
         var ace = Ace(team);
+        var aceName = ("{ace}", AceName(ace, members));
         var stats = UsesStats(stage) ? book : null;
         var period = ("{period}", PeriodPhrase(stage));
 
@@ -184,7 +192,7 @@ internal static class PreviewWriter
             var outs = pitched.Sum(p => p.Pitching.Outs);
             var aceOuts = ace.SourceId is int aid ? stats.Get(aid)?.Pitching.Outs ?? 0 : 0;
             if (outs > 0 && aceOuts >= AceOutsShare * outs && school.Style != SchoolStyle.AceDependent)
-                cands.Add(("school.note.staff.stat.ace", new[] { period }));
+                cands.Add(("school.note.staff.stat.ace", new[] { period, aceName }));
             else if (pitched.Count(p => p.Pitching.Outs >= 9) >= RelayPitchers)
                 cands.Add(("school.note.staff.stat.relay", new[] { period }));
         }
@@ -202,13 +210,13 @@ internal static class PreviewWriter
         {
             var kmh = (int)System.Math.Round(ace.Pitching.MaxVelocityKmh);
             if (kmh >= AceKmhNote)
-                cands.Add(("school.note.ace.kmh", new[] { ("{kmh}", kmh.ToString()), ("{type}", PitcherArchetypes.Label(ArchetypeOf(ace))) }));
+                cands.Add(("school.note.ace.kmh", new[] { ("{kmh}", kmh.ToString()), aceName }));
             if (stats is not null && profile != "hole.pitch" && ace.SourceId is int id && stats.Get(id)?.Pitching is { } ap)
             {
                 if (ap.Outs >= AceEraMinOuts && ap.Era <= AceEraNote)
-                    cands.Add(("school.note.ace.era", new[] { period, ("{era}", ap.EraText) }));
+                    cands.Add(("school.note.ace.era", new[] { period, aceName, ("{era}", ap.EraText) }));
                 else if (ap.StrikeOuts >= AceStrikeOutsNote)
-                    cands.Add(("school.note.ace.k", new[] { period, ("{k}", ap.StrikeOuts.ToString()) }));
+                    cands.Add(("school.note.ace.k", new[] { period, aceName, ("{k}", ap.StrikeOuts.ToString()) }));
             }
         }
 
@@ -237,22 +245,37 @@ internal static class PreviewWriter
             var runs = ps.Sum(p => p.Pitching.Runs);
             if (games > 0)
             {
-                if (hr >= TeamHomeRunsNote && profile != "hole.bat")
-                    cands.Add(("school.note.stat.hr", new[] { period, g, ("{hr}", hr.ToString()) }));
+                if (hr >= HomeRunsPerGameNote * games && profile != "hole.bat")
+                    cands.Add((hr >= HomeRunsPerGameStrong * games ? "school.note.stat.hr.strong" : "school.note.stat.hr",
+                        new[] { period, g, ("{hr}", hr.ToString()) }));
                 if (ab >= TeamAverageMinAtBats && avg >= TeamAverageNote && profile != "hole.bat")
-                    cands.Add(("school.note.stat.avg", new[] { period, ("{avg}", AvgText(avg)) }));
+                    cands.Add((avg >= TeamAverageStrong ? "school.note.stat.avg.strong" : "school.note.stat.avg",
+                        new[] { period, ("{avg}", AvgText(avg)) }));
                 // 機動力・守り勝つの校風は締めが同じことを言う＝盗塁数・失点は書かない
-                if (sb >= TeamStealsNote && school.Style != SchoolStyle.SmallBall)
-                    cands.Add(("school.note.stat.sb", new[] { period, g, ("{sb}", sb.ToString()) }));
+                if (sb >= StealsPerGameNote * games && school.Style != SchoolStyle.SmallBall)
+                    cands.Add((sb >= StealsPerGameStrong * games ? "school.note.stat.sb.strong" : "school.note.stat.sb",
+                        new[] { period, g, ("{sb}", sb.ToString()) }));
                 if (runs <= RunsAllowedNote * games && profile is not ("hole.pitch" or "hole.def")
                     && school.Style != SchoolStyle.DefensiveMinded)
-                    cands.Add(("school.note.stat.runs", new[] { period, g, ("{runs}", runs.ToString()) }));
+                    cands.Add((runs <= RunsAllowedStrong * games ? "school.note.stat.runs.strong" : "school.note.stat.runs",
+                        new[] { period, g, ("{runs}", runs.ToString()) }));
             }
         }
 
         if (cands.Count == 0) return "";
         var (key, fill) = cands[(int)(Salt("school.note|" + seed, yearIndex) % (ulong)cands.Count)];
         return Fill(Pick1(phrases.Pool(key), seed - 1, Salt(key, yearIndex)), fill);
+    }
+
+    /// <summary>
+    /// エースの呼び名（名字）。同じ名字の選手がベンチにもいればフルネーム（氏名の空白は詰める）。#3427
+    /// </summary>
+    internal static string AceName(Player ace, IReadOnlyList<Player> members)
+    {
+        var surname = Season.PlayerNameGenerator.Surname(ace.Name);
+        var clash = members.Any(m => !ReferenceEquals(m, ace) && m.Name != ace.Name
+            && Season.PlayerNameGenerator.Surname(m.Name) == surname);
+        return clash ? ace.Name.Replace("　", "").Replace(" ", "") : surname;
     }
 
     /// <summary>
@@ -472,8 +495,10 @@ internal static class PreviewWriter
         var allowed = pick.Ace ? AceNoteSkills : BatterNoteSkills;
         foreach (var sk in allowed)
         {
-            if (!p.Skills.Visible.Contains(sk) || phrases.SkillName(sk) is not { } name) continue;
-            cands.Add(("player.note.skill", new[] { ("{skill}", name) }));
+            // 「特殊能力」の語も能力名も書かず、能力ごとの野球の言葉の一文を置く（#3427）。文が無ければ書かない
+            var skillKey = "player.skill." + sk;
+            if (!p.Skills.Visible.Contains(sk) || phrases.Pool(skillKey)[0].Length == 0) continue;
+            cands.Add((skillKey, System.Array.Empty<(string, string)>()));
             break;   // 1人に1つ（並びの先頭＝決定論）
         }
         if (pick.Ace)

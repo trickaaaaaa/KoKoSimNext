@@ -199,12 +199,12 @@ public static class TournamentPreviewBuilder
             .OrderBy(c => (int)c.Mark).ThenBy(c => c.Seed).ToList();
 
         var meta = stage == PreviewStage.RegionalPlayoff
-            ? $"出場 {entrants.Count}校 ／ 勝てば{nextStageName}へ ─ 自動生成プレビュー"
+            ? $"出場 {entrants.Count}校 ／ 勝てば{nextStageName}へ"
             : HasNoNextStage(stage, nextStageName)
-            ? $"出場 {entrants.Count}{(stage == PreviewStage.SummerKoshien ? "代表" : "校")} ─ 自動生成プレビュー"
+            ? $"出場 {entrants.Count}{(stage == PreviewStage.SummerKoshien ? "代表" : "校")}"
             : stage.IsLeague()
-                ? $"出場 {entrants.Count}校 ／ 各ブロック上位{berths}校が{nextStageName}へ ─ 自動生成プレビュー"
-                : $"出場 {entrants.Count}校 ／ 上位{berths}校が{nextStageName}へ ─ 自動生成プレビュー";
+                ? $"出場 {entrants.Count}校 ／ 各ブロック上位{berths}校が{nextStageName}へ"
+                : $"出場 {entrants.Count}校 ／ 上位{berths}校が{nextStageName}へ";
         var lead = BuildLead(contenders, entrants.Count, berths, nextStageName, stage);
 
         // 学校は学校IDで引く。校名は生成物で一意の保証が無く、甲子園・センバツには別の県の同名校が並びうる（issue #2489）。
@@ -472,14 +472,15 @@ public static class TournamentPreviewBuilder
         var type = Players.PitcherArchetypes.Label(ArchetypeOf(p));
         var head = $"{type} ／ 最速{(int)System.Math.Round(p.Pitching.MaxVelocityKmh)}km/h ／ {period} ";
         var s = stats?.Pitching;
-        if (s is null || s.Games == 0) return head + "未登板";
+        // 今大会の成績は開幕前は空＝まだ試合が無いだけなので「未登板」と書かない（#3427）
+        if (s is null || s.Games == 0) return period == "今大会" ? $"{type} ／ 最速{(int)System.Math.Round(p.Pitching.MaxVelocityKmh)}km/h" : head + "未登板";
         return head + $"防御率{s.EraText}・{s.StrikeOuts}奪三振";
     }
 
     private static string BatterStatLine(Players.Player p, Stats.PlayerStats? stats, string period)
     {
         var s = stats?.Batting;
-        if (s is null || s.PlateAppearances == 0) return $"{period} 未出場";
+        if (s is null || s.PlateAppearances == 0) return period == "今大会" ? "" : $"{period} 未出場";
         // 打数0（犠飛・四球だけ）は打率が出ない＝「—」。打席があれば本塁打・打点は書く（issue #3013）。
         var avgText = s.AtBats == 0 ? "—" : PreviewWriter.AvgText(s.Average);
         return s.HomeRuns > 0
@@ -528,10 +529,11 @@ public static class TournamentPreviewBuilder
 
         var sb = new System.Text.StringBuilder();
         sb.Append(Opening(stage, entrantCount));
-        if (fav is not null) sb.Append($"そんな中で頭ひとつ抜けるのは{fav.Name}。");
-        if (conts.Count >= 2) sb.Append($"対するは{conts[0].Name}と{conts[1].Name}。");
-        else if (conts.Count == 1) sb.Append($"対抗は{conts[0].Name}。");
-        if (dark is not null) sb.Append($"伏兵・{dark.Name}も不気味だ。");
+        // リーグ戦（総当たり）に優勝は無い＝本命と呼ぶ
+        if (fav is not null) sb.Append(stage.IsLeague() ? $"本命は{fav.Name}。" : $"優勝候補の筆頭は{fav.Name}。");
+        if (conts.Count >= 2) sb.Append($"{conts[0].Name}と{conts[1].Name}が追う。");
+        else if (conts.Count == 1) sb.Append($"{conts[0].Name}が追う。");
+        if (dark is not null) sb.Append($"伏兵には{dark.Name}を挙げたい。");
         sb.Append(Closing(stage, entrantCount, berths, nextStageName));
         return sb.ToString();
     }
@@ -539,12 +541,12 @@ public static class TournamentPreviewBuilder
     /// <summary>リード文の書き出し（大会の舞台で変える）。</summary>
     private static string Opening(PreviewStage stage, int entrantCount) => stage switch
     {
-        PreviewStage.SummerKoshien => $"{entrantCount}代表が出そろった。ここから先は一度負ければ終わりだ。",
+        PreviewStage.SummerKoshien => $"{entrantCount}代表が出そろった。",
         PreviewStage.SummerPrefecture => "三年生にとって最後の夏が来た。",
         PreviewStage.Regional => "秋季県大会を勝ち抜いた顔ぶれが、地区の頂点をかけて集う。",
         PreviewStage.RegionalPlayoff => "秋季県大会を3位で終えた学校が、別の県の学校と一試合だけ戦う。",
         PreviewStage.Jingu => "各地区の王者が集い、秋の日本一をかけて戦う。",
-        PreviewStage.SenbatsuKoshien => $"秋の激闘を経て選ばれた{entrantCount}校が、春の聖地に集った。",
+        PreviewStage.SenbatsuKoshien => $"秋の激闘を経て選ばれた{entrantCount}校が、甲子園に集まった。",
         PreviewStage.DistrictLeague => "新チーム最初の公式戦。地区の各ブロックで総当たりが始まる。",
         PreviewStage.Spring => "冬を越えた各校が、夏へ向けて力を試す春の大会。",
         PreviewStage.SpringRegional => "春季県大会を勝ち抜いた顔ぶれが、地区の頂点をかけて集う。",
@@ -559,7 +561,7 @@ public static class TournamentPreviewBuilder
         => stage == PreviewStage.RegionalPlayoff
             ? $"勝った1校に{nextStageName}への切符が与えられる、{entrantCount}校の一発勝負だ。"
             : HasNoNextStage(stage, nextStageName)
-            ? "頂点に立つのは一校だけ。"
+            ? ""   // 次の大会が無い舞台は締めの文を出さない（#3427）
             : stage.IsLeague()
                 ? $"各ブロックの上位{berths}校に与えられる{nextStageName}への切符を、{entrantCount}校が争う。"
                 : $"上位{berths}校に与えられる{nextStageName}への切符を、{entrantCount}校が争う。";

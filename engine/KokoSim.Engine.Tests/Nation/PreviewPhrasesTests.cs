@@ -46,7 +46,8 @@ public sealed class PreviewPhrasesTests
         "school.note.staff.stat.ace", "school.note.staff.stat.relay", "school.note.ace.kmh", "school.note.ace.era",
         "school.note.ace.k", "school.note.run", "school.note.defense", "school.note.stat.hr", "school.note.stat.avg",
         "school.note.stat.sb", "school.note.stat.runs",
-        "player.note.skill", "player.note.ace.stamina", "player.note.ace.fastball", "player.note.ace.repertoire",
+        "school.note.stat.hr.strong", "school.note.stat.avg.strong", "school.note.stat.sb.strong", "school.note.stat.runs.strong",
+        "player.note.ace.stamina", "player.note.ace.fastball", "player.note.ace.repertoire",
     };
 
     /// <summary>組み立てが参照しうる置き場の全部。</summary>
@@ -71,6 +72,9 @@ public sealed class PreviewPhrasesTests
         yield return "player.tail.senior2";
         yield return "player.tail.g3spring";
         foreach (var k in NoteKeys) yield return k;
+        // 見える特殊能力は、能力ごとに野球の言葉の一文（#3427）
+        foreach (var sk in PreviewWriter.BatterNoteSkills.Concat(PreviewWriter.AceNoteSkills).Distinct())
+            yield return "player.skill." + sk;
     }
 
     /// <summary>書いた材料の置き場は、組み立てが実際に参照する名前（PreviewWriter の表）と一致する。</summary>

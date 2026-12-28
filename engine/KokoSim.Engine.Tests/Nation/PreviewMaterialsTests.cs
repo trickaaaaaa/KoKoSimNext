@@ -282,11 +282,13 @@ public sealed class PreviewMaterialsTests
     /// ＝投手もできると言ってしまう。名前を持たない語彙（Fallback）なら書かない。
     /// </summary>
     [Fact]
-    public void VisibleSkill_IsWrittenByName_OnlyWhenItFitsThePick()
+    public void VisibleSkill_IsWrittenInBaseballWords_NotByName()
     {
         var batter = new Player { Name = "打者", Skills = new SkillSet(new[] { Skill.QuickDelivery, Skill.ClutchHitter }) };
         var note = PreviewWriter.PlayerNote(new PreviewWriter.Pick(batter, "power", 80, 80, false), 1, 1, Phrases);
-        Assert.Contains("チャンス○", note);
+        Assert.Contains("好機に強く", note);
+        Assert.DoesNotContain("チャンス○", note);
+        Assert.DoesNotContain("特殊能力", note);
         Assert.DoesNotContain("クイック", note);
 
         var onlyPitching = batter with { Skills = new SkillSet(new[] { Skill.QuickDelivery }) };
@@ -296,7 +298,80 @@ public sealed class PreviewMaterialsTests
         var ace = new Player { Name = "エース", Skills = new SkillSet(new[] { Skill.QuickDelivery }) };
         var any = Enumerable.Range(1, 40).Select(seed =>
             PreviewWriter.PlayerNote(new PreviewWriter.Pick(ace, "ace.finesse", 70, 70, true), seed, 1, Phrases)).ToList();
-        Assert.Contains(any, n => n.Contains("クイック○"));
+        Assert.Contains(any, n => n.Contains("クイックが速く"));
+        Assert.DoesNotContain(any, n => n.Contains("クイック○") || n.Contains("特殊能力"));
+    }
+
+    /// <summary>エースの名前は名字で書く。同じ名字の選手がベンチにいればフルネーム（#3427）。</summary>
+    [Fact]
+    public void AceName_UsesSurname_AndFullNameWhenTheBenchSharesIt()
+    {
+        var ace = new Player { Name = "佐藤　太郎" };
+        var other = new Player { Name = "鈴木　一郎" };
+        var sameSurname = new Player { Name = "佐藤　次郎" };
+        Assert.Equal("佐藤", PreviewWriter.AceName(ace, new[] { ace, other }));
+        Assert.Equal("佐藤太郎", PreviewWriter.AceName(ace, new[] { ace, sameSurname }));
+    }
+
+    /// <summary>センバツの成績の頭は、地区大会に出ていない学校（21世紀枠）にも嘘にならない（#3427）。</summary>
+    [Fact]
+    public void SenbatsuPeriodPhrase_DoesNotNameTheRegionalTournament()
+    {
+        Assert.DoesNotContain("地区大会", PreviewWriter.PeriodPhrase(PreviewStage.SenbatsuKoshien));
+    }
+
+    /// <summary>甲子園出場歴は、その大会のぶんだけ書く（#3427）。</summary>
+    [Fact]
+    public void KoshienHistory_IsWrittenForThatTournamentOnly()
+    {
+        var book = new SchoolRecordBook();
+        book.RecordKoshienAppearance(1, KoshienKind.Summer, 2020);
+        book.RecordKoshienAppearance(1, KoshienKind.Summer, 2023);
+        book.RecordKoshienAppearance(1, KoshienKind.Spring, 2024);
+        book.RecordKoshienAppearance(2, KoshienKind.Summer, 2024);
+        var r1 = book.For(1);
+        var r2 = book.For(2);
+
+        var spring = KoshienHistoryWriter.Text(r1, PreviewStage.SenbatsuKoshien, "甲子園");
+        Assert.Contains("初出場", spring);
+        Assert.DoesNotContain("夏", spring);
+
+        var summer = KoshienHistoryWriter.Text(r1, PreviewStage.SummerKoshien, "甲子園");
+        Assert.Contains("3年ぶり2回目の出場", summer);
+        Assert.DoesNotContain("春", summer);
+        Assert.Contains("初出場", KoshienHistoryWriter.Text(r2, PreviewStage.SummerKoshien, "甲子園"));
+        Assert.Equal("", KoshienHistoryWriter.Text(r2, PreviewStage.SenbatsuKoshien, "甲子園"));
+
+        var prefecture = KoshienHistoryWriter.Text(r1, PreviewStage.SummerPrefecture, "甲子園");
+        Assert.Contains("夏2回", prefecture);
+        Assert.DoesNotContain("春", prefecture);
+
+        var autumn = KoshienHistoryWriter.Text(r1, PreviewStage.Autumn, "甲子園");
+        Assert.Contains("夏2回", autumn);
+        Assert.Contains("春1回", autumn);
+    }
+
+    /// <summary>最高成績は春夏別に持つ。夏の優勝経験を春の文に書かない（#3427）。</summary>
+    [Fact]
+    public void KoshienHistory_BestResultIsPerSeason()
+    {
+        var book = new SchoolRecordBook();
+        book.RecordKoshienAppearance(1, KoshienKind.Summer, 2020);
+        book.RecordKoshienAppearance(1, KoshienKind.Spring, 2024);
+        book.UpdateBestResult(1, BestResult.Champion, KoshienKind.Summer);
+        var r = book.For(1);
+        Assert.Contains("優勝経験", KoshienHistoryWriter.Text(r, PreviewStage.SummerKoshien, "甲子園"));
+        Assert.DoesNotContain("優勝経験", KoshienHistoryWriter.Text(r, PreviewStage.SenbatsuKoshien, "甲子園"));
+    }
+
+    /// <summary>YAML のどの文にも「特殊能力」と、ゲームの内側の言葉を書かない（#3427）。</summary>
+    [Fact]
+    public void Yaml_HasNoSkillWord_NorInsiderTerms()
+    {
+        foreach (var k in Phrases.Keys)
+        foreach (var line in Phrases.Pool(k))
+            foreach (var w in new[] { "特殊能力", "戦力評価", "戦力値", "堂々の1番手", "格付け", "無印", "3部門", "2部門", "自動生成" })
+                Assert.False(line.Contains(w), $"{k}:「{line}」に {w}");
     }
 
     /// <summary>

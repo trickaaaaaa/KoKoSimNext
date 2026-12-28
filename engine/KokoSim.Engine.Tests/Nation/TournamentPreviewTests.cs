@@ -167,7 +167,7 @@ public sealed class TournamentPreviewTests
             Assert.InRange(n.UniformNumber, 1, 20);
             Assert.InRange(n.Grade, 1, 3);
             Assert.Matches("^[右左]投[右左両]打$", n.HandednessLabel);
-            Assert.False(string.IsNullOrWhiteSpace(n.StatLine));
+            // 開幕前の打者は成績行が空（「未出場」と書かない・#3427）。投手は球質・最速が出る
             Assert.False(string.IsNullOrWhiteSpace(n.Blurb));
             Assert.Contains(n.SchoolName, p.Contenders.Select(c => c.Name));
         }
@@ -274,14 +274,14 @@ public sealed class TournamentPreviewTests
     [Fact]
     public void NotableStatLine_SaysNotPlayedYet_WhenTheSchoolHasNoGames()
     {
-        // 帳簿を渡さない＝開幕前。合成した見込み値で埋め戻さず「まだしていない」と書く。
+        // 帳簿を渡さない＝開幕前。合成した見込み値で埋め戻さず、「未登板」とも書かない。
         var p = TournamentPreviewBuilder.Build("秋季テスト県大会", Field(), berths: 2, "地区大会",
             teamProvider: (school, year) =>
                 school.Name == "豪腕商業" ? MakeAceTeam() : StrengthTeamFactory.ForSchool(school, year));
 
         var ace = p.NotablePlayers.First(n => n.SchoolName == "豪腕商業");
         Assert.Contains("最速", ace.StatLine);          // 能力（真値）は今までどおり出る
-        Assert.Contains("今大会 未登板", ace.StatLine);
+        Assert.DoesNotContain("未登板", ace.StatLine);   // 開幕前はまだ試合が無いだけ（#3427）
         Assert.DoesNotContain("防御率", ace.StatLine);
     }
 
@@ -487,7 +487,8 @@ public sealed class TournamentPreviewTests
             stage: PreviewStage.SummerKoshien);
         Assert.Contains("代表", koshien.Meta);
         Assert.DoesNotContain("上位", koshien.Meta);
-        Assert.Contains("頂点に立つのは一校だけ", koshien.Lead);
+        Assert.DoesNotContain("頂点に立つのは一校だけ", koshien.Lead);   // 次の大会が無い舞台は締めの文を出さない（#3427）
+        Assert.DoesNotContain("自動生成プレビュー", koshien.Meta);
         Assert.DoesNotContain("新チーム始動の秋", koshien.Lead);
 
         var summer = TournamentPreviewBuilder.Build(
@@ -510,7 +511,7 @@ public sealed class TournamentPreviewTests
 
         Assert.DoesNotContain("大学野球部", p.Lead);
         Assert.DoesNotContain("定期戦", p.Lead);
-        Assert.Contains("頂点に立つのは一校だけ", p.Lead);
+        Assert.DoesNotContain("頂点に立つのは一校だけ", p.Lead);
     }
 
     /// <summary>
@@ -527,7 +528,7 @@ public sealed class TournamentPreviewTests
         Assert.DoesNotContain("がへ", p.Meta);
         Assert.DoesNotContain("への切符", p.Lead);
         Assert.DoesNotContain("上位", p.Meta);
-        Assert.Contains("頂点に立つのは一校だけ", p.Lead);
+        Assert.DoesNotContain("頂点に立つのは一校だけ", p.Lead);
     }
 
     /// <summary>春季県大会は春の書き出しで、次の大会（春季地区大会）への枠を書く。</summary>

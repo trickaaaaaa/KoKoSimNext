@@ -191,7 +191,7 @@ namespace KokoSim.Unity.Tournament
             foreach (var c in preview.Contenders)
             {
                 var history = schoolById.ContainsKey(c.SchoolId)
-                    ? KoshienHistoryText(records.For(c.SchoolId))
+                    ? KoshienHistoryText(records.For(c.SchoolId), stage)
                     : "";
                 v.Contenders.Add(new ContenderRow
                 {
@@ -297,7 +297,7 @@ namespace KokoSim.Unity.Tournament
                 : excerpt.SeedLabel;
 
             // 通算戦績（issue #84）は寸評の頭に付け足す（展望の Contenders 行と同じ扱い）。
-            var history = KoshienHistoryText(session.Records.For(school.Id));
+            var history = KoshienHistoryText(session.Records.For(school.Id), stage);
 
             // 成績（issue #634 / 設計書05 §1.4b）。裏試合フルシム（#43）と代表校の打ち直しが積んだ実測値を
             // (校ID, 選手ID) で引く。帳簿は校ごとに1回だけ引き、行ごとに引き直さない。
@@ -697,20 +697,9 @@ namespace KokoSim.Unity.Tournament
         /// 優勝候補行の寸評に添える甲子園出場歴（issue #84「甲子園 夏5回・春2回」等）。未出場は空文字。
         /// 最高成績が準優勝以上なら添える。
         /// </summary>
-        private static string KoshienHistoryText(SchoolRecord r)
-        {
-            if (r.TotalAppearances == 0) return "";
-            var parts = new List<string>();
-            if (r.SummerAppearances > 0) parts.Add("夏" + r.SummerAppearances + "回");
-            if (r.SpringAppearances > 0) parts.Add("春" + r.SpringAppearances + "回");
-            var best = r.BestResult switch
-            {
-                BestResult.Champion => "優勝経験／",
-                BestResult.RunnerUp => "準優勝経験／",
-                _ => "",
-            };
-            return KokoSim.Engine.Season.DisplayNames.Current.Koshien + " " + best + string.Join("・", parts) + "。";
-        }
+        private static string KoshienHistoryText(SchoolRecord r, KokoSim.Engine.Nation.Tournaments.PreviewStage stage)
+            => KokoSim.Engine.Nation.Tournaments.KoshienHistoryWriter.Text(
+                r, stage, KokoSim.Engine.Season.DisplayNames.Current.Koshien);
 
         private static string Sym(ContenderMark m) => m switch
         {
