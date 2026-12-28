@@ -272,6 +272,14 @@ public static class PitchSelection
         }
         if (breaking <= 0) return rep[0];
 
+        // スローカーブ（issue #3256）: 等分に入れず、たまに混ぜる球にする。引くのは下の抽選と同じ1回だけ（乱数の回数を変えない）。
+        // スローカーブを持たない投手・割合0以下はここを通らない＝今と1ビットも同じ。
+        if (IndexOfType(rep, PitchType.SlowCurve) is var slow && slow >= 0
+            && (breaking > 1 ? c.SlowCurveShare : c.SlowCurveOnlyShare) > 0.0)
+        {
+            return ChooseWithSlowCurve(rep, slow, share, breaking, leadFactor, c, rng);
+        }
+
         // 変化球が複数あり、リードが平均から離れているときだけキレ(Rank)の高い側（50未満は低い側）へ
         // 重み付け抽選。ちょうど50・変化球1本以下は従来どおり一様抽選（RNG消費列を変えない＝決定論baseline保持）。
         if (leadFactor != 0.0 && breaking > 1)
@@ -310,20 +318,71 @@ public static class PitchSelection
         return n > 0 ? sum / n : 50.0;
     }
 
+    /// <summary>
+    /// スローカーブを持つ投手の変化球の選び方（issue #3256）。変化球を選んだ球のうち 割合÷(1−ストレートの割合) をスローカーブにし
+    /// （1で止める）、残りはほかの変化球（ほかに無ければストレート）を今と同じ選び方（捕手リードの重み付け／一様）で選ぶ。
+    /// 割合はほかの変化球があれば <see cref="PitchingCoefficients.SlowCurveShare"/>、スローカーブだけなら <see cref="PitchingCoefficients.SlowCurveOnlyShare"/>。
+    /// 乱数は <c>NextDouble</c> 1回だけ。
+    /// </summary>
+    private static PitchSlot ChooseWithSlowCurve(
+        IReadOnlyList<PitchSlot> rep, int slow, double share, int breaking, double leadFactor, PitchingCoefficients c, IRandomSource rng)
+    {
+        var u = rng.NextDouble();
+        var others = breaking - 1;
+        var target = others > 0 ? c.SlowCurveShare : c.SlowCurveOnlyShare;
+        var pSlow = share < 1.0 ? MathUtil.Clamp(target / (1.0 - share), 0.0, 1.0) : 1.0;
+        if (u < pSlow) return rep[slow];
+        if (others <= 0)
+        {
+            for (var i = 0; i < rep.Count; i++)
+            {
+                if (rep[i].Type == PitchType.Fastball) return rep[i];
+            }
+            return rep[slow];
+        }
+        var v = (u - pSlow) / (1.0 - pSlow);   // 残りの区間を [0,1) へ引き伸ばす
+        if (leadFactor != 0.0 && others > 1)
+        {
+            return WeightedBreaking(rep, leadFactor * c.LeadPitchWeightMaxExponent, v, PitchType.SlowCurve);
+        }
+        var pick = Math.Min((int)(v * others), others - 1);
+        for (var i = 0; i < rep.Count; i++)
+        {
+            if (rep[i].Type == PitchType.Fastball || rep[i].Type == PitchType.SlowCurve) continue;
+            if (pick-- == 0) return rep[i];
+        }
+        return rep[slow];
+    }
+
+    private static int IndexOfType(IReadOnlyList<PitchSlot> rep, PitchType type)
+    {
+        for (var i = 0; i < rep.Count; i++)
+        {
+            if (rep[i].Type == type) return i;
+        }
+        return -1;
+    }
+
     /// <summary>変化球群から weight=Rank^exponent の重み付け抽選（exponent=0で一様と等価）。</summary>
     private static PitchSlot ChooseWeightedBreaking(IReadOnlyList<PitchSlot> rep, double exponent, IRandomSource rng)
+        => WeightedBreaking(rep, exponent, rng.NextDouble(), null);
+
+    /// <summary>
+    /// 重み付け抽選の本体。<paramref name="u"/> は [0,1) の一様乱数。<paramref name="skip"/> の球種は候補から外す（null＝外さない）。
+    /// </summary>
+    private static PitchSlot WeightedBreaking(IReadOnlyList<PitchSlot> rep, double exponent, double u, PitchType? skip)
     {
         var total = 0.0;
         for (var i = 0; i < rep.Count; i++)
         {
-            if (rep[i].Type == PitchType.Fastball) continue;
+            if (rep[i].Type == PitchType.Fastball || rep[i].Type == skip) continue;
             total += Math.Pow(rep[i].Rank, exponent);
         }
-        var r = rng.NextDouble() * total;
+        var r = u * total;
         var fallback = rep[0];
         for (var i = 0; i < rep.Count; i++)
         {
-            if (rep[i].Type == PitchType.Fastball) continue;
+            if (rep[i].Type == PitchType.Fastball || rep[i].Type == skip) continue;
             fallback = rep[i];
             var w = Math.Pow(rep[i].Rank, exponent);
             if (r < w) return rep[i];

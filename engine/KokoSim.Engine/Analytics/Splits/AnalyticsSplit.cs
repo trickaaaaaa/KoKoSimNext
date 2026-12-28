@@ -170,7 +170,7 @@ public static class AnalyticsSplits
             (c, p) => SideOf(c.Zone, p.LocationX, p.LocationY, p.BatterSide) == side);
 
     /// <summary>
-    /// G20 変化球の縦／横（縦＝カーブ・フォーク・チェンジアップ・シンカー／横＝ツーシーム・カット・スライダー・シュート・issue #2051）。
+    /// G20 変化球の縦／横（縦＝カーブ・フォーク・チェンジアップ・シンカー・スローカーブ／横＝ツーシーム・カット・スライダー・シュート・スイーパー・issue #2051・#3256）。
     /// ストレートはどちらにも入らない。区分は <see cref="PitchSlot.GroupOf"/>＝縦横の得手（隠し能力）の効きと同じ。
     /// </summary>
     public static AnalyticsSplit OfPitchGroup(PitchGroup group)
@@ -181,6 +181,7 @@ public static class AnalyticsSplits
         PitchType.Fastball => "ストレート", PitchType.TwoSeam => "ツーシーム", PitchType.Cutter => "カットボール",
         PitchType.Slider => "スライダー", PitchType.Curve => "カーブ", PitchType.Fork => "フォーク",
         PitchType.Changeup => "チェンジアップ", PitchType.Shuuto => "シュート", PitchType.Sinker => "シンカー",
+        PitchType.SlowCurve => "スローカーブ", PitchType.Sweeper => "スイーパー",
         _ => t.ToString(),
     };
 

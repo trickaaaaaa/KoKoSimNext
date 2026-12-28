@@ -35,7 +35,8 @@ namespace KokoSim.Unity.Debugging
             {
                 ("3球種・右", Three(Handedness.Right)),
                 ("6球種・右（モック）", Six(Handedness.Right)),
-                ("9球種・左・カットS", All(Handedness.Left)),
+                ("11球種・左・カットS", All(Handedness.Left)),
+                ("カーブ2つ・スライダー2つ・右", Pairs(Handedness.Right)),
                 ("1球種", new List<PitchChartDatum> { D(PitchType.Fastball, "G", Handedness.Right, "121") }),
                 ("遅い右・112", new List<PitchChartDatum> { D(PitchType.Fastball, "S", Handedness.Right, "112"), D(PitchType.Curve, "B", Handedness.Right), D(PitchType.Changeup, "C", Handedness.Right) }),
             };
@@ -92,6 +93,14 @@ namespace KokoSim.Unity.Debugging
             D(PitchType.Fastball, "S", th, "156"), D(PitchType.TwoSeam, "E", th), D(PitchType.Shuuto, "S", th),
             D(PitchType.Sinker, "C", th), D(PitchType.Changeup, "A", th), D(PitchType.Fork, "B", th),
             D(PitchType.Curve, "F", th), D(PitchType.Slider, "D", th), D(PitchType.Cutter, "S", th),
+            D(PitchType.SlowCurve, "A", th), D(PitchType.Sweeper, "B", th),
+        };
+
+        // issue #3256: カーブとスローカーブ、スライダーとスイーパーを両方持つ投手（点と名前が重ならないか）。
+        private static List<PitchChartDatum> Pairs(Handedness th) => new List<PitchChartDatum>
+        {
+            D(PitchType.Fastball, "B", th, "142"), D(PitchType.Curve, "B", th), D(PitchType.SlowCurve, "A", th),
+            D(PitchType.Slider, "S", th), D(PitchType.Sweeper, "A", th),
         };
 
         private static PitchChartDatum D(PitchType t, string rank, Handedness th, string velo = null) => new PitchChartDatum

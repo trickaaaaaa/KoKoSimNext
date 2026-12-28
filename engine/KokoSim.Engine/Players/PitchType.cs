@@ -2,7 +2,10 @@ using System;
 
 namespace KokoSim.Engine.Players;
 
-/// <summary>全9球種（設計書02 §2.1）。物理層では球速比・回転数・回転軸で定義する。</summary>
+/// <summary>
+/// 全11球種（設計書02 §2.1）。物理層では球速比・回転数・回転軸で定義する。<b>新しい球種は末尾に足す</b>
+/// （並びの番号を変えない。セーブは名前で読むが、番号で並べる表もある。issue #3256）。
+/// </summary>
 public enum PitchType
 {
     Fastball,   // ストレート
@@ -14,11 +17,13 @@ public enum PitchType
     Changeup,   // チェンジアップ
     Shuuto,     // シュート
     Sinker,     // シンカー
+    SlowCurve,  // スローカーブ（issue #3256: 混ぜると強く、続けると弱い）
+    Sweeper,    // スイーパー（issue #3256: スライダーより大きく横へ曲がる）
 }
 
 /// <summary>
-/// 変化球の2グループ（issue #2051・2026-12-09 オーナー決定）。縦＝縦に落ちる球（カーブ・フォーク・チェンジアップ・シンカー）／
-/// 横＝横に曲がる球（ツーシーム・カット・スライダー・シュート）。ストレートはどちらにも入れない。打者の苦手（隠し能力）と
+/// 変化球の2グループ（issue #2051・2026-12-09 オーナー決定）。縦＝縦に落ちる球（カーブ・フォーク・チェンジアップ・シンカー・スローカーブ）／
+/// 横＝横に曲がる球（ツーシーム・カット・スライダー・シュート・スイーパー）。ストレートはどちらにも入れない。打者の苦手（隠し能力）と
 /// 分析の切り口 G20 が同じ区分を読む。
 /// </summary>
 public enum PitchGroup { None, Vertical, Horizontal }
@@ -49,7 +54,7 @@ public sealed record PitchSlot
     public static bool IsSpinByPower(PitchType type) => type == PitchType.Fastball;
 
     /// <summary>
-    /// 変化球か（ストレート以外の8球種・ツーシームを含む）。分析の切り口 G16（対変化球）と、変化球だけに効く解決式の項
+    /// 変化球か（ストレート以外の10球種・ツーシームを含む）。分析の切り口 G16（対変化球）と、変化球だけに効く解決式の項
     /// （腕の振り・issue #2062）が同じ定義を読む＝指標と効きの対象がずれない。
     /// </summary>
     public static bool IsBreaking(PitchType type) => type != PitchType.Fastball;
@@ -57,8 +62,8 @@ public sealed record PitchSlot
     /// <summary>球種の変化球グループ（<see cref="PitchGroup"/>）。ストレートは <see cref="PitchGroup.None"/>。</summary>
     public static PitchGroup GroupOf(PitchType type) => type switch
     {
-        PitchType.Curve or PitchType.Fork or PitchType.Changeup or PitchType.Sinker => PitchGroup.Vertical,
-        PitchType.TwoSeam or PitchType.Cutter or PitchType.Slider or PitchType.Shuuto => PitchGroup.Horizontal,
+        PitchType.Curve or PitchType.Fork or PitchType.Changeup or PitchType.Sinker or PitchType.SlowCurve => PitchGroup.Vertical,
+        PitchType.TwoSeam or PitchType.Cutter or PitchType.Slider or PitchType.Shuuto or PitchType.Sweeper => PitchGroup.Horizontal,
         _ => PitchGroup.None,
     };
 

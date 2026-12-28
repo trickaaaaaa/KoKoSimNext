@@ -52,10 +52,13 @@ public static class ContactModel
                 + SaturateMatchup(matchup + WhiffSpreadTerm(features, plan.VelocityKmh, coeff), coeff.WhiffMatchupCap)
                 + coeff.WhiffBreakSlope * effectiveBreak
                 // 慣れ（設計書02 §2.3b）: 同一投手との対戦回数ぶん空振りにくくなる。変化量が大きい球ほど割引。
-                - coeff.FamiliarityWhiffPerPa * FamiliarityEffect(familiarityPa, effectiveBreak, coeff)
+                // 割引を外す球種（スローカーブ・issue #3256）は変化量0として数える（FamiliarityBreakM）。
+                - coeff.FamiliarityWhiffPerPa * FamiliarityEffect(familiarityPa, FamiliarityBreakM(plan.Type, effectiveBreak, coeff), coeff)
                 // 球種の慣れ（設計書02 §2.3b 案A・issue #836）: 同じ球種が連投されるほど空振りにくくなる。
                 // 持ち球が少ない投手ほど自然に強く効く（追加の特徴量なし・慣れの蓄積だけで表現）。
-                - coeff.PitchFamiliarityWhiffPerLevel * PitchFamiliarityEffect(pitchFamiliarityLevel, plan.PitchRank, coeff)
+                // 球種ごとの強さ（issue #3256）: スローカーブだけ倍率を掛ける＝混ぜると強く、続けると弱い。
+                - coeff.PitchFamiliarityWhiffPerLevel * coeff.FamiliarityFor(plan.Type).WhiffScale
+                    * PitchFamiliarityEffect(pitchFamiliarityLevel, plan.PitchRank, coeff)
                 // 対左投手経験（設計書02 §2.3「左のプレミア」・issue #1072）: 左腕を見慣れていないほど空振りが増える。
                 // 呼び出し側（右投手・経験十分）は常に0＝恒等。
                 + coeff.LeftInexperienceWhiffPerDeficit * leftExperienceDeficit
@@ -142,6 +145,13 @@ public static class ContactModel
         var discount = System.Math.Max(0.0, 1.0 - coeff.FamiliarityBreakDiscountPerM * breakMagnitudeM);
         return n * discount;
     }
+
+    /// <summary>
+    /// 対戦回数の慣れ（<see cref="FamiliarityEffect"/>）の割引に使う変化量[m]。割引を外す球種
+    /// （<see cref="PitchFamiliarityTypeCoefficients.IgnoreBreakDiscount"/>＝スローカーブ・issue #3256）は0＝大きく曲がっても慣れられる。ほかはそのまま。
+    /// </summary>
+    public static double FamiliarityBreakM(PitchType type, double breakMagnitudeM, BattingCoefficients coeff)
+        => coeff.FamiliarityFor(type).IgnoreBreakDiscount ? 0.0 : breakMagnitudeM;
 
     /// <summary>
     /// 球種の慣れ（設計書02 §2.3b 案A・issue #836）の効き。見慣れ度（<see cref="PitchFamiliarityTracker.Level"/>）が
@@ -296,7 +306,8 @@ public static class ContactModel
         var quality = MathUtil.Clamp(
             coeff.QualityMean + coeff.QualityContactSlope * (batter.Contact - 50)
                 + PitcherContactQualityBias(plan, features, coeff)
-                + coeff.PitchFamiliarityQualityPerLevel * PitchFamiliarityEffect(pitchFamiliarityLevel, plan.PitchRank, coeff)
+                + coeff.PitchFamiliarityQualityPerLevel * coeff.FamiliarityFor(plan.Type).QualityScale
+                    * PitchFamiliarityEffect(pitchFamiliarityLevel, plan.PitchRank, coeff)
                 // つなぎの打撃（設計書10 §2.1・issue #907）: 走者ありで打球が少し弱くなる。スキルなしは0＝恒等。
                 + skillMods.QualityShift
                 // スイングスピード（issue #2044・効き先B・2026-12-07 オーナー決定）: 速い球だけ、差し込まれずに芯で捉える。

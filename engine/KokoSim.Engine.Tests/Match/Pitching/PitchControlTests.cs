@@ -15,9 +15,9 @@ namespace KokoSim.Engine.Tests.Match.Pitching;
 public sealed class PitchControlTests
 {
     [Fact]
-    public void EightBreakingBalls_HaveARow_FastballDoesNot()
+    public void TenBreakingBalls_HaveARow_FastballDoesNot()
     {
-        Assert.Equal(8, HiddenTraitCatalog.PitchControls.Count);
+        Assert.Equal(10, HiddenTraitCatalog.PitchControls.Count);   // #3256 でスローカーブ・スイーパーを足して8→10
         Assert.Null(HiddenTraitCatalog.PitchControlOf(PitchType.Fastball));
         foreach (var t in System.Enum.GetValues<PitchType>().Where(t => t != PitchType.Fastball))
         {

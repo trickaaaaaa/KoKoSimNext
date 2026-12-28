@@ -133,6 +133,21 @@ public sealed record PitchingCoefficients
     public double StraightShare { get; init; } = 0.55;
 
     /// <summary>
+    /// スローカーブを投げる割合（全投球に占める目安・ほかの変化球も持つ投手・issue #3256）。スローカーブは変化球の等分に入れず、
+    /// 変化球を選んだ球のうち これ÷(1−ストレートの割合) の確率でスローカーブにする。抽選は変化球の1回のまま（乱数の回数を変えない）。
+    /// スローカーブを持たない投手は今のまま。0以下＝ほかの変化球と同じ等分。
+    /// 実測（最速132・能力50・1000試合×2 seed）: 0.15 で失点は等分と同じ（直球＋スライダー＋スローカーブ 4.33/4.48 vs 等分 4.33/4.44）。
+    /// </summary>
+    public double SlowCurveShare { get; init; } = 0.15;
+
+    /// <summary>
+    /// 変化球がスローカーブだけの投手の割合（全投球の目安・issue #3256）。残りはストレート。0以下＝変化球を選んだ球はすべてスローカーブ（等分と同じ）。
+    /// 実測（直球＋スローカーブ・1000試合）: 割合20% 4.97・25% 4.76・30% 4.82・35% 4.49・40% 4.51・45% 4.62 失点＝35%前後がいちばん少ない
+    /// （<see cref="SlowCurveShare"/> の15%だとストレートばかりになり約5.2点）。
+    /// </summary>
+    public double SlowCurveOnlyShare { get; init; } = 0.35;
+
+    /// <summary>
     /// 捕手リード→球威の傾き（設計書01 §2①）。球威 += (Lead−50)×これ。
     /// 参考: 名捕手級リード100(+50)で ≈0.20、平均50で 0。
     /// </summary>
@@ -222,6 +237,8 @@ public sealed record PitchingCoefficients
         new() { Type = PitchType.Changeup, TiltDeg = 59.0,  RpmScale = 0.56, SpeedRatio = 0.85 }, // 弱いバックスピン＋腕側＋緩急（縦+15/横+25cm。浮かない分だけ沈む。issue #1016）
         new() { Type = PitchType.Shuuto,   TiltDeg = 66.0,  RpmScale = 0.94, SpeedRatio = 0.95 }, // 打者の内側へ食い込む（縦+18/横+40cm。issue #1016）
         new() { Type = PitchType.Sinker,   TiltDeg = 56.0,  RpmScale = 0.73, SpeedRatio = 0.90 }, // 弱いバックスピン＋腕側（縦+20/横+30cm。浮かない分だけ沈む。issue #1016）
+        new() { Type = PitchType.SlowCurve, TiltDeg = -150.0, RpmScale = 0.64, SpeedRatio = 0.70 }, // カーブより遅く大きく落ちる（最速132で89km/h・縦−31/横−19cm。issue #3256）
+        new() { Type = PitchType.Sweeper,  TiltDeg = -88.0, RpmScale = 0.95, SpeedRatio = 0.88 }, // スライダーより大きく横へ（最速132で112km/h・縦+4/横−44cm。issue #3256）
     };
 
     /// <summary>球種→回転軸。見つからなければストレート相当（フォールバック、通常は発生しない）。</summary>

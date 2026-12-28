@@ -175,7 +175,7 @@ public static class HiddenTraitCatalog
         0x2057UL, 0.001, c => Math.Log(c.PitcherControlShapeSigmaRatio), c => Math.Log(c.PitcherControlShapeClipRatio));
 
     /// <summary>
-    /// 球種ごとの制球（投手・issue #2058・2026-12-07 オーナー決定）: 変化球8種それぞれが持つ、制球への差分[表示Lv]（平均0・
+    /// 球種ごとの制球（投手・issue #2058・2026-12-07 オーナー決定）: 変化球10種（#3256 で8→10）それぞれが持つ、制球への差分[表示Lv]（平均0・
     /// ＋＝その球種だけ制球がよい）。ストレートは基準0＝行を持たない。その球種の球だけ、σ を出す前の制球（実効・本来の両方）に足す
     /// （<see cref="Match.Pitching.ControlScatter.PitchControl"/>・制球の形 #2057 の比はその後に掛ける）。狙い（配球AI）は変えない。
     /// 変化球練習で鍛える球種に選ぶと副効果で伸びる（キレとは別の係数）。
@@ -184,6 +184,7 @@ public static class HiddenTraitCatalog
     {
         PitchType.TwoSeam, PitchType.Cutter, PitchType.Slider, PitchType.Curve,
         PitchType.Fork, PitchType.Changeup, PitchType.Shuuto, PitchType.Sinker,
+        PitchType.SlowCurve, PitchType.Sweeper,   // issue #3256（末尾に足す＝ほかの行の乱数の塩は変わらない）
     }.Select((t, i) => new HiddenTraitDefinition(
         "pitcher_pitch_control_" + t.ToString().ToLowerInvariant(), $"投手:球種の制球（{PitchTypeJp(t)}）",
         HiddenTraitRole.Pitcher, HiddenTraitKind.Physical, AbilityEntry.None, "Lv差",
@@ -373,7 +374,8 @@ public static class HiddenTraitCatalog
     {
         PitchType.TwoSeam => "ツーシーム", PitchType.Cutter => "カットボール", PitchType.Slider => "スライダー",
         PitchType.Curve => "カーブ", PitchType.Fork => "フォーク", PitchType.Changeup => "チェンジアップ",
-        PitchType.Shuuto => "シュート", PitchType.Sinker => "シンカー", _ => t.ToString(),
+        PitchType.Shuuto => "シュート", PitchType.Sinker => "シンカー",
+        PitchType.SlowCurve => "スローカーブ", PitchType.Sweeper => "スイーパー", _ => t.ToString(),
     };
 
     /// <summary>定義表（第1陣 #2045 から行が入る）。<b>新しい行は末尾に足す</b>。</summary>
@@ -386,10 +388,15 @@ public static class HiddenTraitCatalog
         PitcherArmDeception,
         SpinEfficiency,
         ControlShape,
-    }.Concat(PitchControls).Append(SwingSpeed).Append(Aggressiveness).Append(SpeedChangeResilience).Append(SpeedSpread).Append(PitcherRecovery)
+    }.Concat(PitchControls.Take(OriginalPitchControlCount)).Append(SwingSpeed).Append(Aggressiveness).Append(SpeedChangeResilience).Append(SpeedSpread).Append(PitcherRecovery)
       .Append(FieldingFirstStep).Append(FieldingRoute).Append(FieldingTransfer).Append(BatterCurveballAdjustment)
       .Append(BatterZoneSide).Append(BatterZoneHeight).Append(BatterVerticalBreaking).Append(BatterSameSidePitcher).Append(PitcherPlatoon)
-      .Append(CatcherFraming).ToArray();
+      .Append(CatcherFraming)
+      // スローカーブ・スイーパーの球種の制球（issue #3256）は末尾に置く（途中に入れると台帳の並びがずれ、決定論の varied カードが変わる）。
+      .Concat(PitchControls.Skip(OriginalPitchControlCount)).ToArray();
+
+    /// <summary>#3256 の前からあった球種の制球の行数（8・<see cref="All"/> の途中に並ぶ分）。</summary>
+    private const int OriginalPitchControlCount = 8;
 
     /// <summary>Id で引く。無ければ null。</summary>
     public static HiddenTraitDefinition? Find(string id) => All.FirstOrDefault(d => d.Id == id);

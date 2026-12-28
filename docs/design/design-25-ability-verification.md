@@ -689,7 +689,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 | batter_speed_change（緩急への強さ・#2047） | 同じ打席の前の球との反応球速の差 Δ で崩れる3つの項に、崩れやすさ r＝max(0, 1−k×d) を掛ける（`SpeedChange`）: 空振りの対数オッズ（`ContactModel.WhiffProbability`）・コンタクトの質（`ContactModel.Resolve`）・タイミングのずれ（符号付き・`TimingOffsetMean`）。平均の打者（r＝1）にも効く。d＝効き(Lv)−効き(平均)（入口は打撃） | B13 Exit Velocity ↑、B4 Hard-Hit% ↑、自軍得点 ↑ |
 | pitcher_speed_spread（緩急の幅・#2063） | カーブとチェンジアップの球速比を k×d だけ下げる（下限0.70・上限0.92・`SpeedSpread.RatioOverride`・`PitchSelection.Select`）。実球速と反応球速の両方。ほかの球種・平均の投手は既定の比のまま | E1 Velocity ↓、D9 K% ↑ |
 | pitcher_recovery（連投耐性・#2060） | 登板間の回復（`PitchRecoveryLookup.BuildFor`）で、前の登板からの休養日数に値[日]を足して数える（`PitchRecoveryModel.EffectiveStaminaPitches`）。戻りきっていない分（素の目安−実効の目安）は、初登板の開始時から疲れとして積む（`TeamState.RecoveryDeficitPitches`・試合開始の `BeginWithRecoveryDeficit`・継投の `LoadStintOf`）。大会の外の試合（台帳が無い）・十分に休んだ投手・窓（7日）の外は効かない | 短い休養で登板した試合の開始時のスタミナ ↑（掃引は大会の外＝`inert_exempt`。効きは `PitchRecoveryLookupTests`・`PitchRecoveryWiringTests` で式どおりに固定） |
-| 球種ごとの制球（#2058）: pitcher_pitch_control_twoseam・pitcher_pitch_control_cutter・pitcher_pitch_control_slider・pitcher_pitch_control_curve・pitcher_pitch_control_fork・pitcher_pitch_control_changeup・pitcher_pitch_control_shuuto・pitcher_pitch_control_sinker | その球種の球だけ、σ を出す前の制球（実効・本来の両方）に差分[表示Lv]を足す（`ControlScatter.PitchControl`・`AtBatSession`）。制球の形（#2057）の比はその後に掛ける。狙い（配球AI）は変えない。ストレートは基準0 | F8@G14.〈球種〉ストライク率 ↑、F16@G14.〈球種〉四球率 ↓ |
+| 球種ごとの制球（#2058・#3256）: pitcher_pitch_control_twoseam・pitcher_pitch_control_cutter・pitcher_pitch_control_slider・pitcher_pitch_control_curve・pitcher_pitch_control_fork・pitcher_pitch_control_changeup・pitcher_pitch_control_shuuto・pitcher_pitch_control_sinker・pitcher_pitch_control_slowcurve・pitcher_pitch_control_sweeper | その球種の球だけ、σ を出す前の制球（実効・本来の両方）に差分[表示Lv]を足す（`ControlScatter.PitchControl`・`AtBatSession`）。制球の形（#2057）の比はその後に掛ける。狙い（配球AI）は変えない。ストレートは基準0 | F8@G14.〈球種〉ストライク率 ↑、F16@G14.〈球種〉四球率 ↓ |
 | pitcher_arm_deception（腕の振り・#2062） | 変化球のときだけ、ゾーン外の追いかけ率（`BatterDecision.SwingProbability`）と空振りの対数オッズ（`ContactModel.WhiffProbability`）に足す。変化量（弾道）は変えない | PC7@G16 SwStr%（対変化球）↑、PC3@G16 O-Swing%（対変化球）↑、PC7@G15（対ストレート）不変（yaml の `invariant`・#2119） |
 | batter_curveball_adjustment（変化球対応・#2048） | 腕の振り（#2062）と対＝同じ2経路に符号だけ逆。変化球のときだけ、ゾーン外の追いかけ率（`BatterDecision.SwingProbability`）を下げ、空振りの対数オッズ（`ContactModel.WhiffProbability`）を下げる。変化量（弾道）は変えない。特殊能力「変化球打ち」を置き換えた | C7@G16 SwStr%（対変化球）↓、C4@G16 Contact%（対変化球）↑、C3@G16 O-Swing%（対変化球）↓、C7@G15（対ストレート）不変（yaml の `invariant`） |
 | batter_zone_side・batter_zone_height（コースの得意 内外・高低・#2049） | 到達位置の比（内外＝打者の内角側の縁で＋1・外角側で−1／高低＝上端で＋1・下端で−1・外は±1で打ち切り）×値を、コンタクトの質（品質）に足す（`ContactModel.Resolve`・`ZonePreference.QualityShift`）。打球の強さだけ＝空振り・スイング判断には効かせない。真ん中の球と平均の打者は0 | B13@G19.Inside／Outside（内外）・B13@G18.High／Low（高低）Exit Velocity ↑／↓、同じ切り口の B4 Hard-Hit% |
@@ -809,7 +809,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 - **効く所**: `PitchSelection.Select` が球種を決めた後に `ArmDeception.EffectLv` で `PitchPlan.ArmDeceptionLv` を作る。読むのは
   `BatterDecision.SwingProbability`（ゾーン外の追いかけの項の並び・横手の見慣れなさの隣）と `ContactModel.WhiffProbability`（横手の見慣れなさの隣）だけ。
   変化量（弾道）は変えない。新しい乱数は引かない。
-- **変化球の判定**: `PitchSlot.IsBreaking`＝ストレート以外の8球種（ツーシームを含む）。分析の切り口 G16 も同じ関数を読む＝主指標と効きの対象がずれない。
+- **変化球の判定**: `PitchSlot.IsBreaking`＝ストレート以外の10球種（ツーシームを含む・#3256 で8→10）。分析の切り口 G16 も同じ関数を読む＝主指標と効きの対象がずれない。
 - **途中の値**: `ArmDeceptionLv`＝`effect.Pitching(Lv) − effect.Pitching(平均)`（実効Lv・不変条件1）。ストレート・平均の投手（持っていない投手を含む）は0。
   トレースは入力 `pitcher_arm_deception`（台帳の物差しの Lv）・途中 `arm_deception_lv`。
 - **係数**: 追いかけ率 +0.0045／実効Lv（`arm_deception_chase_per_level`＝選球眼の `chase_discipline_slope` と同じ＝1Lv ずつ打ち消し合う）・
@@ -828,7 +828,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 - **効く所**: 腕の振り（pitcher_arm_deception・#2062）と対＝同じ2経路に符号だけ逆で効く。読むのは
   `BatterDecision.SwingProbability`（ゾーン外の追いかけの項）と `ContactModel.WhiffProbability`（空振りの対数オッズ）だけ。
   変化量（弾道）は変えない。新しい乱数は引かない。特殊能力「変化球打ち」（旧 `Skill.BreakingBallHitter`）を置き換えた。
-- **変化球の判定**: `PitchSlot.IsBreaking`＝ストレート以外の8球種（ツーシームを含む）。腕の振り・分析の切り口 G16 と同じ関数を読む＝
+- **変化球の判定**: `PitchSlot.IsBreaking`＝ストレート以外の10球種（ツーシームを含む・#3256 で8→10）。腕の振り・分析の切り口 G16 と同じ関数を読む＝
   主指標と効きの対象がずれない。
 - **途中の値**: `BatterCurveballAdjustment.EffectLv`＝`effect.Batting(Lv) − effect.Batting(平均)`（実効Lv・不変条件1）。
   ストレート・平均の打者（持っていない打者を含む）は0。トレースは入力 `batter_curveball_adjustment`（台帳の物差しの Lv）・
@@ -987,7 +987,7 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
 
 球種ごとの制球（pitcher_pitch_control_〈球種〉・#2058・2026-12-07 オーナー決定・入口は通さない＝制球の Lv に足す差分）:
 - **持ち方**（B-1）: 定義表 `HiddenTraitCatalog.PitchControls`（投手・物理量・単位は表示Lvの差・1Lv 刻み・Fork 0x20580〜0x20587）。
-  変化球8種が1行ずつ持つ（平均0・＋＝その球種だけ制球がよい）。**ストレートは基準0＝行を持たない**。まだ覚えていない球種の差分も入部時に決まっている。
+  変化球10種が1行ずつ持つ（平均0・＋＝その球種だけ制球がよい。#3256 でスローカーブ・スイーパーの2行を足した）。**ストレートは基準0＝行を持たない**。まだ覚えていない球種の差分も入部時に決まっている。
   画面の制球はそのまま（ストレートの制球）として残し、球種ごとの差は隠す（§4.8 の「見える総合値＋隠れた内訳」）。
 - **生成**: N(0, 8Lv)、±16Lv で打ち切り。`roster: pitcher_pitch_control_sigma_lv`（8）・`_clip_lv`（16）と C#既定。台帳の単位は生成のσ（8Lv）。
 - **効く所**（A-1）: `AtBatSession` で、その球の球種の差分を `ControlScatter.PitchControl` で制球（実効・本来の両方）に足してから
@@ -998,12 +998,14 @@ JSONL では球の行の `in`／`mid` に、袋の名前をそのままキーに
   必要expは「制球の Lv＋差分」の物差し。上限 `hidden_pitch_control_max_lv`（16）。均等（未指定）・ほかのメニューでは伸びない。
   これが**練習で伸びる隠し能力の土台**（`HiddenTraitDefinition.Growth`・`HiddenTraitGrowth`・貯めた exp は `DevelopingPlayer.HiddenExp`＝セーブは `hiddenTraitExp` キー・版数なし）で、
   #2044・#2063・#2047 が同じ形で使う。
-- **トレース**: in `pitcher_pitch_control_〈球種〉`（8つ・台帳の物差し＝σ）、mid `pitch_control_offset_lv`（その球の差分）。
+- **トレース**: in `pitcher_pitch_control_〈球種〉`（10個・#3256 で slowcurve・sweeper を足した・台帳の物差し＝σ）、mid `pitch_control_offset_lv`（その球の差分）。
 - **主指標**: F8@G14.〈球種〉ストライク率 ↑、F16@G14.〈球種〉四球率 ↓（その球種で終わった打席の四球の割合・設計書24 §7 に新設）。
 - **掃引**（`ability-sweep --metrics --steps 2`・1000試合×seed42・−2σ→+2σ＝±16Lv）: 掃引の投手（ストレート・スライダー・フォーク）が持っていない球種は、
   最後の変化球をその球種に替えて測る（`HiddenTraitCatalog.ToAbility`）。8球種とも F8@G14 その球種のストライク率 +0.241〜+0.249（例 スライダー 56%→81%）、
   F16@G14 四球率 −0.094〜−0.104（12.8%→2.9%）、D15 BB/9 約4.3→2.3、PC9 Zone% 46%→55%、相手得点 −0.78〜−1.30（1球種だけで、制球 20→80 の約3割）。
   D15 は一緒に大きく動く＝invariant にはしない（オーナーの「候補」を実測で外した）。
+  スローカーブ・スイーパー（#3256・`--margins`・1000試合×seed42）: 相手得点 −0.73（スローカーブ。たまに混ぜる球＝変化球がそれだけでも全投球の35%なので動きが小さい・2.7σ→`games: 1500`）・
+  −1.05（スイーパー・4.9σ）。主指標の期待はほかの8球種と同じ。
 - **読み取り**（`ability-readability`・500試合・スライダーとカーブ）: F8@G14 を、差1σ（8Lv）の2人で 3.5〜3.9年（その球種の球 344〜382球・エースの1シーズン約98球）、
   ±1σ の2人なら 0.9〜1.0年。F16 は打席が分母で遅い（差1σ 21〜29年・±1σ 5〜7年）。混ざりなし（F16 にほかの球種の制球が 0.2倍）。
   在籍3年の基準は差1σ でわずかに超える＝強く尖った球種（±1σ 以上）だけが在籍中に読める。

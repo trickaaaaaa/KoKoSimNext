@@ -577,6 +577,8 @@ public static class CoefficientsLoader
         public double SpeedSpreadMaxRatio { get; set; } = D.SpeedSpreadMaxRatio;
         // 配球（Phase 簡略）
         public double StraightShare { get; set; } = D.StraightShare;
+        public double SlowCurveShare { get; set; } = D.SlowCurveShare;
+        public double SlowCurveOnlyShare { get; set; } = D.SlowCurveOnlyShare;
         public double CatcherLeadStuffPerPoint { get; set; } = D.CatcherLeadStuffPerPoint;
         public double LeadStraightShareMaxShift { get; set; } = D.LeadStraightShareMaxShift;
         public double LeadPitchWeightMaxExponent { get; set; } = D.LeadPitchWeightMaxExponent;
@@ -634,6 +636,8 @@ public static class CoefficientsLoader
                 SpeedSpreadMinRatio = SpeedSpreadMinRatio,
                 SpeedSpreadMaxRatio = SpeedSpreadMaxRatio,
                 StraightShare = StraightShare,
+                SlowCurveShare = SlowCurveShare,
+                SlowCurveOnlyShare = SlowCurveOnlyShare,
                 CatcherLeadStuffPerPoint = CatcherLeadStuffPerPoint,
                 LeadStraightShareMaxShift = LeadStraightShareMaxShift,
                 LeadPitchWeightMaxExponent = LeadPitchWeightMaxExponent,
@@ -675,7 +679,7 @@ public static class CoefficientsLoader
             SpeedRatio = SpeedRatio,
         };
 
-        private static PitchType ParseType(string s) => s switch
+        internal static PitchType ParseType(string s) => s switch
         {
             "fastball" => PitchType.Fastball,
             "two_seam" => PitchType.TwoSeam,
@@ -686,7 +690,25 @@ public static class CoefficientsLoader
             "changeup" => PitchType.Changeup,
             "shuuto" => PitchType.Shuuto,
             "sinker" => PitchType.Sinker,
+            "slow_curve" => PitchType.SlowCurve,
+            "sweeper" => PitchType.Sweeper,
             _ => throw new InvalidDataException($"未知の球種: '{s}'"),
+        };
+    }
+
+    private sealed class PitchFamiliarityTypeDto
+    {
+        public string Type { get; set; } = "fastball";
+        public double WhiffScale { get; set; } = 1.0;
+        public double QualityScale { get; set; } = 1.0;
+        public bool IgnoreBreakDiscount { get; set; }
+
+        public PitchFamiliarityTypeCoefficients ToModel() => new()
+        {
+            Type = PitchAxisDto.ParseType(Type),
+            WhiffScale = WhiffScale,
+            QualityScale = QualityScale,
+            IgnoreBreakDiscount = IgnoreBreakDiscount,
         };
     }
 
@@ -748,6 +770,7 @@ public static class CoefficientsLoader
         public double PitchFamiliarityRankDiscountPerPoint { get; set; } = D.PitchFamiliarityRankDiscountPerPoint;
         public double PitchFamiliarityWhiffPerLevel { get; set; } = D.PitchFamiliarityWhiffPerLevel;
         public double PitchFamiliarityQualityPerLevel { get; set; } = D.PitchFamiliarityQualityPerLevel;
+        public List<PitchFamiliarityTypeDto>? PitchFamiliarityByType { get; set; }
         public double LeftInexperienceWhiffPerDeficit { get; set; } = D.LeftInexperienceWhiffPerDeficit;
         public double LeftInexperienceChasePerDeficit { get; set; } = D.LeftInexperienceChasePerDeficit;
         public double LeftExperienceFullPa { get; set; } = D.LeftExperienceFullPa;
@@ -886,6 +909,7 @@ public static class CoefficientsLoader
             PitchFamiliarityRankDiscountPerPoint = PitchFamiliarityRankDiscountPerPoint,
             PitchFamiliarityWhiffPerLevel = PitchFamiliarityWhiffPerLevel,
             PitchFamiliarityQualityPerLevel = PitchFamiliarityQualityPerLevel,
+            PitchFamiliarityByType = PitchFamiliarityByType is null ? D.PitchFamiliarityByType : PitchFamiliarityByType.Select(f => f.ToModel()).ToList(),
             LeftInexperienceWhiffPerDeficit = LeftInexperienceWhiffPerDeficit,
             LeftInexperienceChasePerDeficit = LeftInexperienceChasePerDeficit,
             LeftExperienceFullPa = LeftExperienceFullPa,
@@ -3691,6 +3715,8 @@ public static class CoefficientsLoader
         public double PitcherThirdPitchProb { get; set; } = D.PitcherThirdPitchProb;
         public double FielderBreakingProb { get; set; } = D.FielderBreakingProb;
         public double PitchOffsetSd { get; set; } = D.PitchOffsetSd;
+        public double ProspectSlowCurveWeight { get; set; } = D.ProspectSlowCurveWeight;
+        public double ProspectSweeperWeight { get; set; } = D.ProspectSweeperWeight;
         // 守備位置適性の初期分布（設計書01 §1.1, 創発モデル）
         public double AptitudeBaseMean { get; set; } = D.AptitudeBaseMean;
         public double AptitudeBaseSd { get; set; } = D.AptitudeBaseSd;
@@ -4183,6 +4209,8 @@ public static class CoefficientsLoader
             PitcherThirdPitchProb = PitcherThirdPitchProb,
             FielderBreakingProb = FielderBreakingProb,
             PitchOffsetSd = PitchOffsetSd,
+            ProspectSlowCurveWeight = ProspectSlowCurveWeight,
+            ProspectSweeperWeight = ProspectSweeperWeight,
             AptitudeBaseMean = AptitudeBaseMean,
             AptitudeBaseSd = AptitudeBaseSd,
             AptitudeGroupAffinitySd = AptitudeGroupAffinitySd,

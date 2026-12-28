@@ -239,6 +239,23 @@ public sealed class AnalyticsSavesTests
         Assert.Equal(Count(a, PitchKind.Ball), Count(b, PitchKind.CalledStrike));
     }
 
+    /// <summary>
+    /// 球種が9つだった頃（issue #3256 でスローカーブ・スイーパーを末尾に足す前）のセーブも、1球の記録の球種がそのまま読める。
+    /// </summary>
+    [Fact]
+    public void SaveFromBeforeSlowCurveAndSweeper_ReadsThePitchTypes()
+    {
+        var json = SaveCodec.Serialize(new SaveState { Analytics = Store(1) });
+        var now = "\"PitchType\":[\"Fastball\",\"TwoSeam\",\"Cutter\",\"Slider\",\"Curve\",\"Fork\",\"Changeup\",\"Shuuto\",\"Sinker\",\"SlowCurve\",\"Sweeper\"]";
+        Assert.Contains(now, json);
+        var old = json.Replace(now, "\"PitchType\":[\"Fastball\",\"TwoSeam\",\"Cutter\",\"Slider\",\"Curve\",\"Fork\",\"Changeup\",\"Shuuto\",\"Sinker\"]");
+        Assert.True(SaveCodec.TryDeserialize(json, out var a, out var e1), e1);
+        Assert.True(SaveCodec.TryDeserialize(old, out var b, out var e2), e2);
+        PitchType[] Types(SaveState s) => s.Analytics.Games[0].PlateAppearances.SelectMany(p => p.Pitches.Select(x => x.Type)).ToArray();
+        Assert.NotEmpty(Types(a));
+        Assert.Equal(Types(a), Types(b));
+    }
+
     [Fact]
     public void V56Save_WithoutRecords_LoadsEmpty()
     {

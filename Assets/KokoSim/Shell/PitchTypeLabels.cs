@@ -5,7 +5,7 @@ using KokoSim.Engine.Players;
 namespace KokoSim.Unity.Shell
 {
     /// <summary>
-    /// 球種の日本語表示（設計書02 §2.1 の9球種）。表示語彙なので engine には置かず Shell 側に集約する。
+    /// 球種の日本語表示（設計書02 §2.1 の11球種）。表示語彙なので engine には置かず Shell 側に集約する。
     /// </summary>
     public static class PitchTypeLabels
     {
@@ -23,6 +23,8 @@ namespace KokoSim.Unity.Shell
                 case PitchType.Changeup: return "チェンジアップ";
                 case PitchType.Shuuto: return "シュート";
                 case PitchType.Sinker: return "シンカー";
+                case PitchType.SlowCurve: return "スローカーブ";
+                case PitchType.Sweeper: return "スイーパー";
                 default: return t.ToString();
             }
         }
@@ -48,6 +50,8 @@ namespace KokoSim.Unity.Shell
                 case PitchType.Changeup: return "チェ";
                 case PitchType.Shuuto: return "シュ";
                 case PitchType.Sinker: return "シン";
+                case PitchType.SlowCurve: return "スロカ";  // 「スロ」だと スラ と紛れる
+                case PitchType.Sweeper: return "スイパ";    // 「スイ」だと スラ と紛れる
                 default: return Jp(t);
             }
         }

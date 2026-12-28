@@ -875,6 +875,8 @@ public static partial class GameSimulation
         PitchType.Changeup => "チェンジアップ",
         PitchType.Shuuto => "シュート",
         PitchType.Sinker => "シンカー",
+        PitchType.SlowCurve => "スローカーブ",
+        PitchType.Sweeper => "スイーパー",
         _ => t.ToString(),
     };
 }

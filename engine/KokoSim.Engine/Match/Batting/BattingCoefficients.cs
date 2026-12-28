@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using KokoSim.Engine.Players;
+
 namespace KokoSim.Engine.Match.Batting;
 
 /// <summary>
@@ -262,6 +265,29 @@ public sealed record BattingCoefficients
     public double PitchFamiliarityWhiffPerLevel { get; init; } = 0.05;
     /// <summary>見慣れ度の効き1単位あたりの打球品質の加点。</summary>
     public double PitchFamiliarityQualityPerLevel { get; init; } = 0.01;
+    /// <summary>
+    /// 球種ごとの慣れの強さ（issue #3256）。載っている球種だけ、球種の慣れ（見慣れ度）の効きに倍率を掛け、対戦回数の慣れの
+    /// 「変化量が大きいほど慣れられにくい割引」（<see cref="FamiliarityBreakDiscountPerM"/>）を外せる。載っていない球種は今のまま。
+    /// スローカーブだけ載せる＝「混ぜると強く、続けると弱い」（たまに混ぜれば見慣れ度が基準より低く効きが投手有利に、続ければ打者有利に大きく振れる）。
+    /// </summary>
+    public IReadOnlyList<PitchFamiliarityTypeCoefficients> PitchFamiliarityByType { get; init; } = DefaultPitchFamiliarityByType;
+
+    private static readonly PitchFamiliarityTypeCoefficients[] DefaultPitchFamiliarityByType =
+    {
+        new() { Type = PitchType.SlowCurve, WhiffScale = 12.0, QualityScale = 12.0, IgnoreBreakDiscount = true },
+    };
+
+    private static readonly PitchFamiliarityTypeCoefficients NeutralFamiliarity = new() { Type = PitchType.Fastball };
+
+    /// <summary>球種→慣れの強さ。載っていなければ倍率1・割引あり（今のまま）。</summary>
+    public PitchFamiliarityTypeCoefficients FamiliarityFor(PitchType type)
+    {
+        foreach (var f in PitchFamiliarityByType)
+        {
+            if (f.Type == type) return f;
+        }
+        return NeutralFamiliarity;
+    }
 
     // --- 対左投手経験（設計書02 §2.3「左のプレミア」・issue #1072） ---
     // §2.3b の試合内の慣れ（同一投手との対戦回数）とは別レイヤーの恒久寄りの個人差。
@@ -682,4 +708,19 @@ public sealed record BattingCoefficients
         t = t < 0.0 ? 0.0 : t > 1.0 ? 1.0 : t;
         return BearingPullGroundDeg + (BearingPullFlyDeg - BearingPullGroundDeg) * t;
     }
+}
+
+/// <summary>球種ごとの慣れの強さ（<see cref="BattingCoefficients.PitchFamiliarityByType"/>・issue #3256）。</summary>
+public sealed record PitchFamiliarityTypeCoefficients
+{
+    public required PitchType Type { get; init; }
+
+    /// <summary>球種の慣れの空振りの効き（<see cref="BattingCoefficients.PitchFamiliarityWhiffPerLevel"/>×効き）に掛ける倍率。1＝今のまま。</summary>
+    public double WhiffScale { get; init; } = 1.0;
+
+    /// <summary>球種の慣れの打球の質の効き（<see cref="BattingCoefficients.PitchFamiliarityQualityPerLevel"/>×効き）に掛ける倍率。1＝今のまま。</summary>
+    public double QualityScale { get; init; } = 1.0;
+
+    /// <summary>真なら、対戦回数の慣れの割引（変化量が大きいほど慣れられにくい）を掛けない。</summary>
+    public bool IgnoreBreakDiscount { get; init; }
 }

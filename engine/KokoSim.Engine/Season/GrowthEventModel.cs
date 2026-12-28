@@ -586,6 +586,7 @@ public static class GrowthEventModel
     {
         PitchType.TwoSeam, PitchType.Cutter, PitchType.Slider, PitchType.Curve,
         PitchType.Fork, PitchType.Changeup, PitchType.Shuuto, PitchType.Sinker,
+        PitchType.SlowCurve, PitchType.Sweeper,
     };
     private const int PitchOffsetMax = 20;   // ProspectGenerator のオフセットの範囲（±20）と同じ
 
