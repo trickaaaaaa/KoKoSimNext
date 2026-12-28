@@ -1717,6 +1717,74 @@ namespace KokoSim.EditorTests
             Assert.That(calls[0].TStart, Is.GreaterThan(2.0f), "捕球の時刻でなく塁でのアウトの時刻に動くはず");
         }
 
+        // ---- 塁審の判定のあいだ足が地面に着いている（issue #3326） ----
+
+        /// <summary>
+        /// アウト・セーフの判定の全コマで塁審の低い方の足が地面から -3cm〜+2cm に収まり、
+        /// 足の底が待機時から -3〜+2cm・判定の始まりの1コマが5cm未満・横の位置が動かないこと（塁審は rootMotion なし＝腰を落とすと足が浮いた）。
+        /// </summary>
+        [TestCase(true, TestName = "BaseUmpire_FeetStayOnGround_Out")]
+        [TestCase(false, TestName = "BaseUmpire_FeetStayOnGround_Safe")]
+        public void BaseUmpire_FeetStayOnGround_DuringCall(bool isOut)
+        {
+            var rig = Rig;
+            var first = KokoSim.Engine.Match.Field.FieldDiagramGeometry.First;
+            var from = KokoSim.Engine.Match.Field.FieldDiagramGeometry.Second;
+            var kind = isOut ? KokoSim.Engine.Match.Timeline.JudgementKind.Out : KokoSim.Engine.Match.Timeline.JudgementKind.Safe;
+            var play = new KokoSim.Engine.Match.Timeline.Playback.PlaybackPlay
+            {
+                Name = "t", Dur = 14, Result = "x", ResAt = 1,
+                Ball = new KokoSim.Engine.Match.Timeline.Playback.PlaybackBallSegment[0],
+                Runners = new[]
+                {
+                    new KokoSim.Engine.Match.Timeline.Playback.PlaybackRunner
+                    {
+                        Label = "打",
+                        Segs = new[]
+                        {
+                            new KokoSim.Engine.Match.Timeline.Playback.PlaybackRun(1.0, 3.0,
+                                new KokoSim.Engine.Match.Timeline.Playback.PlaybackVec(from.X, from.Y),
+                                new KokoSim.Engine.Match.Timeline.Playback.PlaybackVec(first.X, first.Y)) { OutAtEnd = isOut, CloseCall = !isOut },
+                        },
+                    },
+                },
+                Judgements = new[]
+                {
+                    new KokoSim.Engine.Match.Timeline.Playback.PlaybackJudgement(3.0, kind, !isOut, "打"),
+                },
+            };
+            rig.BeginFieldPlay(play, 0f);
+            var start = rig.BaseUmpGroundForTest(0);
+            Assert.That(start.HasValue, "塁審が組めていない（検査が空振りしている）");
+            float idleSole = rig.BaseUmpSoleHeightForTest(0).Value;
+            float prevY = start.Value.Pos.y;
+            var xz0 = new Vector2(start.Value.Pos.x, start.Value.Pos.z);
+            const float callStart = 2.8f;   // 判定 3.0 秒の 0.2 秒前に動き出す
+            float worstSole = 0f, worstStartJump = 0f, maxJump = 0f, maxDrift = 0f;
+            for (float t = 0.05f; t <= 11f; t += 1f / 60f)
+            {
+                rig.SetFieldTime(t);
+                rig.Tick(1f / 60f);
+                var g = rig.BaseUmpGroundForTest(0).Value;
+                // 接地の検査は GroundFix が使う足首の式でなく、足首＋つま先の骨の最低点（別の式）で測る。
+                // 待機のときの高さとの差＝つま先が下を向いて沈む分も出る
+                float soleDelta = rig.BaseUmpSoleHeightForTest(0).Value - idleSole;
+                if (soleDelta < -0.03f || soleDelta > 0.02f) worstSole = Mathf.Max(worstSole, Mathf.Abs(soleDelta));
+                float jump = Mathf.Abs(g.Pos.y - prevY);
+                maxJump = Mathf.Max(maxJump, jump);
+                // 判定の始まり（動き出した最初の0.1秒＝ポーズの最初のコマ）
+                if (t >= callStart && t < callStart + 0.1f) worstStartJump = Mathf.Max(worstStartJump, jump);
+                prevY = g.Pos.y;
+                maxDrift = Mathf.Max(maxDrift, (new Vector2(g.Pos.x, g.Pos.z) - xz0).magnitude);
+            }
+            Assert.That(worstSole, Is.EqualTo(0f).Within(1e-6f), "低い方の足の底が待機時から -3〜+2cm を外れた（最大 " + worstSole + "m）");
+            Assert.That(worstStartJump, Is.LessThan(0.05f), "判定の始まりで体の高さが1コマ5cm以上飛んだ");
+            // 全コマの上限: セーフのしゃがみ込み・立ち上がりはクリップ自身が12fpsの1コマで最大10cm動く（実測）。
+            // 途中は収録の動きどおりでよい（2026-12-28 オーナー決定・issue #3326）＝ここは「クリップの動き以上に飛ばない」見張り
+            Assert.That(maxJump, Is.LessThan(0.11f), "1コマで体の高さが11cm以上飛んだ");
+            Assert.That(maxDrift, Is.LessThan(0.001f), "塁審の横の位置が動いた");
+        }
+
         // ---- 塁審は帽子だけ（マスク・胸当てが無い。issue #1740） ----
 
         /// <summary>
