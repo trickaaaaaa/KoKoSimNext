@@ -2139,6 +2139,10 @@ screens:
       - call: ScoutService.Visit(1)
       - call: ScoutService.Visit(1)
       - call: ScoutService.Visit(1)
+      # 入部の成否は確率なので、来やすい条件（強豪志向・競合校が弱い・訪問を重ねた）に固定する。
+      # 誰も入部しないと、確かめたい子が一覧に出ないまま DONE になる（下の read の Recruited が True であること）
+      - set: {ScoutService.Current.Candidates.0.Preference: Prestige, ScoutService.Current.Candidates.0.RivalTier: G, ScoutService.Current.Candidates.0.Visits: 9}
+      - set: {ScoutService.Current.Candidates.1.Preference: Prestige, ScoutService.Current.Candidates.1.RivalTier: G, ScoutService.Current.Candidates.1.Visits: 9}
       - call: EventService.Clear()
       - advance_to_week: 47
       - call: EventService.Clear()
