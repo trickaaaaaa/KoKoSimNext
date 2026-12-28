@@ -435,6 +435,7 @@ namespace KokoSim.Unity.Match
             public float Since, ClipTime;
             public Vector3 FootL, FootR, RawL, RawR, Hips, Ball;
             public int Stage;
+            public float GoYaw, HipLineYaw;
         }
 
         private void HbRecord(float since)
@@ -444,6 +445,8 @@ namespace KokoSim.Unity.Match
                 Since = since, ClipTime = _batter.Time, Stage = _hbStage,
                 FootL = HbFoot(0), FootR = HbFoot(1), RawL = _hbRaw[0], RawR = _hbRaw[1],
                 Hips = HbHips(_batter), Ball = _ball != null ? _ball.transform.localPosition : Vector3.zero,
+                GoYaw = _batter.Go.transform.localEulerAngles.y,
+                HipLineYaw = Mathf.Atan2((HbFoot(1) - HbFoot(0)).x, (HbFoot(1) - HbFoot(0)).z) * Mathf.Rad2Deg,
             });
         }
 

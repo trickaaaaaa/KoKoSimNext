@@ -233,7 +233,7 @@ namespace KokoSim.EditorTests
                 var sb = new System.Text.StringBuilder();
                 float next = 0f;
                 foreach (var q in rig.HbSamplesForTest)
-                    if (q.Since >= next) { next += 0.5f; sb.Append($"[{q.Since:F1}s c{q.ClipTime:F1} ({q.Hips.x:F2},{q.Hips.z:F2})]"); }
+                    if (q.Since >= next) { next += 0.5f; sb.Append($"[{q.Since:F1}s ({q.Hips.x:F2},{q.Hips.z:F2}) go{q.GoYaw:F0} ft{q.HipLineYaw:F0}]"); }
                 Assert.Fail($"EXP left={left} turn={turn} {sb}");
             }
             finally { DuelStageRig.HbTurnOverrideForTest = float.NaN; }
