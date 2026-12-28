@@ -100,8 +100,8 @@ namespace KokoSim.Unity.Match
                 PassedBallProb = _set == Set.Battery ? 0.10 : ctx.Baserunning.PassedBallProb,
                 // 振り逃げは打者を一塁へ置く＝どちらの組でも走者を増やす方向なので常に持ち上げてよい。
                 DropThirdStrikeReachProb = 0.60,
-                // issue #489: 盗塁死（タッチアウト）の絵を必ず出す。既定値を大きく下回らせて
-                // 必ず刺される側へ倒す（margin→logisticのバイアス項なので符号反転で確実に振り切る）。
+                // issue #489: 盗塁死（タッチアウト）の絵を必ず出す。バイアスを負へ大きく振って
+                // 必ず刺される側へ倒す（margin→logisticのバイアス項なので確実に振り切る）。
                 StealSuccessBias = -3.0,
             },
         };
