@@ -96,7 +96,7 @@ namespace KokoSim.Unity.Title
 
         private static void OnContinue()
         {
-            SaveSlots.Entry = SaveSlotsEntry.Title;   // ホームのメニューから開いた直後の使い回しを防ぐ（issue #509）
+            SaveSlots.Entry = SaveSlotsEntry.Title;   // システムタブから開いた直後の使い回しを防ぐ（issue #509）
             ScreenRouter.Instance?.ShowDeferred("SaveSlots");
         }
 

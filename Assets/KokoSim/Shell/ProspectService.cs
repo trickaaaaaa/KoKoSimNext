@@ -19,10 +19,6 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public static class ProspectService
     {
-        /// <summary>予定者の生成に使う決定論ストリーム（<see cref="RosterService.YearRolloverStream"/> と同一）。
-        /// 年度替わりでその場生成していた頃と<b>同じ乱数源</b>を使う＝確定を前に倒しても新入生は変わらない。</summary>
-        // （実体は RosterService 側の単一ソースを使う。ここでは別に持たない。）
-
         // 見立て・引き直しの乱数列は YearStreams に一覧がある（定数どうしを年度と重ならない桁で分ける・#3029）。
 
         private static readonly ProspectScoutingCoefficients ScoutCoeff = new ProspectScoutingCoefficients();

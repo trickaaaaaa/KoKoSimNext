@@ -13,7 +13,7 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public sealed class ScreenRouter : MonoBehaviour
     {
-        // ナビ項目 name → 画面 GameObject 名。未マップの項目（キャリア・記録…）はクリックしても無反応。
+        // ナビ項目 name → 画面 GameObject 名。ここに無い項目はクリックしても無反応（キャリア・記録もタブとして対応済み）。
         private static readonly (string Nav, string Go)[] Map =
         {
             ("nav-home", "HomeDashboard"),
@@ -41,8 +41,8 @@ namespace KokoSim.Unity.Shell
         // MatchResult はその出口（ライブ観戦の終局で自動遷移するボックススコア画面。閉じるとホームへ戻る）。
         // PlayerDetail はマスターディテール化（issue #131）で独立画面ではなくなった
         // （PlayerList と同一 GameObject・同一 UIDocument に同居）。
-        // TitleScreen は起動直後の入口（issue #482）。ホームのメニュー「タイトルへ戻る」（issue #509）が
-        // 唯一の戻り先として遷移してくるため、ExtraScreens 止まりでよい（タブは持たない）。
+        // TitleScreen は起動直後の入口（issue #482）。タイトルへ戻る入口（システムタブ・#730 でホームのメニューから移設。issue #509）が
+        // 戻り先として遷移してくるため、ExtraScreens 止まりでよい（タブは持たない）。
         // SaveSlots はタブ（システム）を持つので Map 側にある。タイトルの「つづきから」（issue #508）からも
         // 同じ画面を開く＝入口2つ（タイトル・システムタブ）を SaveSlots.Entry で分岐する
         // （SaveSlotsController 参照）。
@@ -263,7 +263,7 @@ namespace KokoSim.Unity.Shell
             _current = target;
 
             // #208: 背景の全国裏試合の消化ペースを画面ごとに切り替える。ライブ観戦中は停止（2D再生の
-            // 滑らかさを守る）、静止画面（スタメン設定・結果）は全開で集中消化、それ以外は通常レート。
+            // 滑らかさを守る）、静止画面（対戦カードと結果）は全開で集中消化（スタメン設定は通常の速さ）、それ以外は通常レート。
             NationBackgroundSim.SetThrottle(ThrottleFor(target));
 
             if (!_screens.TryGetValue(target, out var go)) return;

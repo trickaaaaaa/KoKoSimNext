@@ -172,7 +172,7 @@ namespace KokoSim.Unity.Shell
         /// <summary>一覧行メタの控え（パス→読んだ時点の更新時刻・サイズと結果）。</summary>
         private static readonly Dictionary<string, ((DateTime, long) Stamp, SaveSlotInfo Info)> InfoCache = new();
 
-        /// <summary>スロットへ現在状態を保存する（今回 UI からは呼ばない。#509 で使う）。</summary>
+        /// <summary>スロットへ現在状態を保存する（同期版。画面は SaveRoutine を使い、これを呼ぶのは Editor の SaveRoundTripProbe だけ）。</summary>
         public static bool Save(string slotId) => SaveGameIO.Save(PathFor(slotId));
 
         /// <summary>スロットから読み込んで全サービスへ復元する。</summary>
