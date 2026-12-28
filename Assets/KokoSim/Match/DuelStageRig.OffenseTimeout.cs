@@ -72,6 +72,7 @@ namespace KokoSim.Unity.Match
             if (run == null || bIdle == null || bStand == null || mIdle == null || LoadClip(OtBatterWalkClipName) == null) return false;
             if (!EnsureMessenger(run)) return false;
             HbStop();   // 死球の場面の途中なら畳む（球・バット・投手の打ち切りを戻してから姿勢を控える。issue #3306）
+            WpStop();   // 汗をぬぐう途中なら畳む（issue #3312）
             Repaint(_messenger, _offenseColors);   // 伝令は攻撃側の選手
 
             _otBatterSnap = Snapshot(_batter);

@@ -43,7 +43,7 @@ namespace KokoSim.Unity.Match
         {
             if (_pitcherRattled == rattled) return;
             _pitcherRattled = rattled;
-            if (!rattled) _sweatT = -1f;
+            if (!rattled) { _sweatT = -1f; WpStop(); }   // 伝令・継投・高速試合モードで解けたら、ぬぐう途中でもやめる（#3312）
         }
 
         /// <summary>撮影・確認用: いま渦巻きを出す状態か。</summary>
@@ -59,7 +59,7 @@ namespace KokoSim.Unity.Match
 
         private void AdvanceRattledFx(float deltaTime)
         {
-            var target = _pitcherRattled ? 1f : 0f;
+            var target = _pitcherRattled && !_wpCapHeld ? 1f : 0f;   // 帽子を脱いでいる間は消す（#3312）
             _swirlAlpha = Mathf.MoveTowards(_swirlAlpha, target, deltaTime / SwirlFadeSeconds);
             if (_swirlAlpha > 0f) _swirlClock += deltaTime;
             if (_sweatT >= 0f)
