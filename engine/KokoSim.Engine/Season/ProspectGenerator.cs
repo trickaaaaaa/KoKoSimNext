@@ -640,7 +640,7 @@ public sealed record RosterCoefficients
     /// <summary>スイーパーの抽選の重み（<see cref="ProspectSlowCurveWeight"/> と同じ）。</summary>
     public double ProspectSweeperWeight { get; init; } = 0.5;
 
-    /// <summary>新入生の変化球の抽選の重み（スローカーブ・スイーパー以外は1）。</summary>
+    /// <summary>新入生の変化球の抽選の重み（スローカーブ・スイーパー以外は1）。相手校の投手の持ち球も同じ重みで引く（issue #3382）。</summary>
     public double ProspectPitchWeight(PitchType t) => t switch
     {
         PitchType.SlowCurve => ProspectSlowCurveWeight,
@@ -1298,12 +1298,7 @@ public static class ProspectGenerator
         p.SetAbilityGrowthAptitude(k, value);
     }
 
-    private static readonly PitchType[] BreakingTypes =
-    {
-        PitchType.TwoSeam, PitchType.Cutter, PitchType.Slider, PitchType.Curve,
-        PitchType.Fork, PitchType.Changeup, PitchType.Shuuto, PitchType.Sinker,
-        PitchType.SlowCurve, PitchType.Sweeper,
-    };
+    private static IReadOnlyList<PitchType> BreakingTypes => PitchSlot.BreakingTypes;
 
     /// <summary>
     /// 変化球レパートリーの習得（#377: 役割の三分岐を連続量へ）。3回の抽選を**必ず**引くので

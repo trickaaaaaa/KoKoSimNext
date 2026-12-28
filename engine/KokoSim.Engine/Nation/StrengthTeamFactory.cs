@@ -333,6 +333,37 @@ public static class StrengthTeamFactory
     private static int Grade(int pitchRank, IRandomSource rng)
         => (int)MathUtil.Clamp(Math.Round(rng.NextGaussian(pitchRank, 8)), 1, AbilityScale.PhysMax100);
 
+    /// <summary>
+    /// 相手校の投手の持ち球（issue #3382）: ストレート＋変化球2種。変化球は自校と同じ一覧（<see cref="PitchSlot.BreakingTypes"/>）から
+    /// 自校の新入生と同じ重み（<see cref="RosterCoefficients.ProspectPitchWeight"/>＝スローカーブ・スイーパーはほかの半分・#3256）で重複なしに、
+    /// 専用 Fork（<paramref name="typeRng"/>）で引く。ランク（<see cref="Grade"/>）は旧来どおり主RNGから
+    /// 同じ順・同じ回数（4回）引く＝主RNGの消費列は変わらず、球種以外の能力は1つも変わらない。
+    /// </summary>
+    internal static IReadOnlyList<PitchSlot> AiRepertoire(
+        int pitchRank, RosterCoefficients rc, IRandomSource rng, IRandomSource typeRng)
+    {
+        var slots = new List<PitchSlot>(1 + AiBreakingPitchCount)
+        {
+            new PitchSlot { Type = PitchType.Fastball, Power = pitchRank, Sharpness = pitchRank },
+        };
+        var pool = new List<PitchType>(PitchSlot.BreakingTypes);
+        for (var i = 0; i < AiBreakingPitchCount; i++)
+        {
+            var power = Grade(pitchRank, rng);
+            var sharpness = Grade(pitchRank, rng);
+            var idx = ProspectGenerator.WeightedIndex(pool, rc, typeRng.NextDouble());
+            slots.Add(new PitchSlot { Type = pool[idx], Power = power, Sharpness = sharpness });
+            pool.RemoveAt(idx);
+        }
+        return slots;
+    }
+
+    /// <summary>相手校の投手が持つ変化球の数（数を変えると強さが動く・issue #3382 では据え置き）。</summary>
+    internal const int AiBreakingPitchCount = 2;
+
+    /// <summary>相手校の持ち球の球種抽選（issue #3382）の Fork ソルト（他ストリームと別の上位ビット・主RNG非消費）。</summary>
+    private const ulong RepertoireSalt = 0x3382_0000_0000_0000UL;
+
     /// <summary>潜在投手能力の Fork salt（性格 salt と衝突しない別ストリーム。issue #209 Phase B）。</summary>
     // 旧 LatentPitchingSalt（#381 で改称）。値を変えると全AI校の非マウンド選手の投手能力が変わるので触らない。
     private const ulong UntrainedPitchingSalt = 0x7A17_0000_0000_0000UL;
@@ -504,13 +535,7 @@ public static class StrengthTeamFactory
                 StaminaPitches = PitcherAttributes.StaminaPitchesFromPhysicalLevel(staminaLevel),
                 PitchRank = pitchRank,
                 Style = throwingStyle,
-                // 集計用の簡易レパートリー: ストレート＋変化球2種（ランクは PitchRank 近傍）。
-                Repertoire = new[]
-                {
-                    new PitchSlot { Type = PitchType.Fastball, Power = pitchRank, Sharpness = pitchRank },
-                    new PitchSlot { Type = PitchType.Slider, Power = Grade(pitchRank, rng), Sharpness = Grade(pitchRank, rng) },
-                    new PitchSlot { Type = PitchType.Fork, Power = Grade(pitchRank, rng), Sharpness = Grade(pitchRank, rng) },
-                },
+                Repertoire = AiRepertoire(pitchRank, rc, rng, rng.Fork(salt ^ RepertoireSalt)),
             };
         }
 
