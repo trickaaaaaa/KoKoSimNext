@@ -50,8 +50,12 @@ namespace KokoSim.Unity.Match
         private float HbDrop => _hbPart == HbPart.Arm ? 1.45f : _hbPart == HbPart.Back ? 2.75f : 2.0f;
         /// <summary>歩きながら一塁へ向き始める収録の時刻[クリップ秒]。</summary>
         private float HbTurnAt => _hbPart == HbPart.Leg ? 4.4f : 3.6f;
-        /// <summary>左打者（鏡映）を歩きながら一塁へ向けるぶんの回転[度]（鏡映の親の中の値）。右打者は収録のまま一塁方向。</summary>
-        private const float HbMirroredTurnDeg = -85f;
+        /// <summary>
+        /// 歩きながら体ごと回して、歩く向きを一塁へ合わせる量[度]（鏡映の親の中の値＝左打者は符号が逆に効く）。
+        /// 収録の歩きは構えに対して背中・腕で約56°・足で約62°（一塁は約46°）、鏡映した左打者はそのぶん一塁から外れるので、
+        /// 実測（<c>DuelStageHitByPitchTests.TheBatterWalksOffTowardFirstBase</c>）で一塁の向きへ合わせた。
+        /// </summary>
+        private float HbWalkTurnDeg => _hbPart == HbPart.Leg ? (_batter.Mirrored ? -110f : -17f) : (_batter.Mirrored ? -102f : -10f);
         private const float HbFootShare = 0.4f;      // 両足の寄せ: 右足（軸足）寄りの割合
         private const float HbFootFadeM = 0.25f;     // 足が地面を離れて動いた距離がこれに達したら差を消し切る
         private const float HbApologyAt = 1.15f;     // 投手が帽子へ手をやり始める（当たってから）
@@ -235,7 +239,7 @@ namespace KokoSim.Unity.Match
             // 歩き出す向きを一塁へ（収録は真横へ歩く。右打者は向きを合わせればそのまま一塁方向・左打者は鏡映なので歩きながら回す）
             if (_hbStage == 2)
             {
-                float want = HbWalkWeight() * (_batter.Mirrored ? HbMirroredTurnDeg : 0f), d = want - _hbTurned;
+                float want = HbWalkWeight() * HbWalkTurnDeg, d = want - _hbTurned;
                 if (Mathf.Abs(d) > 0.01f)
                 {
                     var g = _batter.Go.transform;
