@@ -89,6 +89,8 @@ public sealed class ForcedFieldingErrorTests
                 new GameContext { CaptureTimelines = true }, seed, Top1);
             prog.ForceNext(force);
             Assert.True(prog.Advance());
+            // 初球が死球になった打席は、強制が次の打席へ持ち越される（issue #3434 で死球が増え、このシード群にも出る）。
+            for (var i = 0; i < 3 && prog.PlayLog[^1].Result == KokoSim.Engine.Match.AtBat.PlateAppearanceResult.HitByPitch; i++) Assert.True(prog.Advance());
             var e = prog.BuildResult().Log.Last();
             Assert.Equal(KokoSim.Engine.Match.Fielding.FieldingErrorKind.Fumble, e.ErrorKind);
             var play = prog.Current!.Play!;

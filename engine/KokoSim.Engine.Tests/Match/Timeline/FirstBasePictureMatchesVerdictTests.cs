@@ -150,8 +150,8 @@ public sealed class FirstBasePictureMatchesVerdictTests
 
     private static IEnumerable<PlayLogEntry> Plays()
     {
-        // issue #1802: 外野の判定の見直しで40試合の件数が下限を割ったので 40→50。試合は共有の試合群（issue #2174 案4）。
-        return AllFiftyTimelineGames.Plays(50);
+        // issue #1802: 外野の判定の見直しで40試合の件数が下限を割ったので 40→50。issue #3434 で内野安打が減ったので 50→80。試合は共有の試合群（issue #2174 案4）。
+        return AllFiftyTimelineGames.Plays(80);
     }
 
 

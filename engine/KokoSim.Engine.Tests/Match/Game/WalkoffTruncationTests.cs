@@ -194,8 +194,12 @@ public sealed class WalkoffTruncationTests
         while (prog.Advance()) { }
         var without = prog.BuildResult();
         Assert.True(with.HomeLineScore[0] >= 3);
-        // コールド無効の試合と1回の得点・安打・打点が同じ＝コールドの有無で変わらない。
+        // コールド無効の試合と1回の得点・打席の結果・打点が同じ＝コールドの有無で変わらない。試合全体の打点で比べると、後の回で
+        // コールドが成立したときに違って当然なので、1回裏だけで比べる（issue #3434 でこのシードが後でコールドになった）。
         Assert.Equal(without.HomeLineScore[0], with.HomeLineScore[0]);
-        Assert.Equal(without.HomeBatting.Sum(b => b.Rbi), with.HomeBatting.Sum(b => b.Rbi));
+        static (KokoSim.Engine.Match.AtBat.PlateAppearanceResult, int, int)[] First(GameResult r)
+            => r.Log.Where(e => e.Inning == 1 && !e.IsTop).Select(e => (e.Result, e.RunsScored, e.Rbi)).ToArray();
+        Assert.NotEmpty(First(with));
+        Assert.Equal(First(without), First(with));
     }
 }

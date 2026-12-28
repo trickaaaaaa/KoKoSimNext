@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Nation;
@@ -45,7 +47,11 @@ public sealed class PlayerMatchCalibrationTests
         var nation = new NationCoefficients();
         var roster = BuildRoster(42);
         double[] ladder = { 35, 40, 45, 50, 55, 60, 65 };
-        const int n = 300;
+        // 1段 300→900試合（issue #3434）: 300試合だと1点の標本誤差が±0.03あり、本当のずれが上限の内側でも種次第で 0.12 に届く。
+        // 1段4,200試合で測った本当のずれは、四死球の調整の前 0.067・後 0.071（調整後を300試合ずつ14回測ると、中央 0.082・最大 0.120）。上限は変えない。
+        const int n = 900;
+        // 最初の編成で「投手寄り」の判定が切り替わる選手がいるので、並列に回す前に1度編成して落ち着かせる。
+        RosterTeamBuilder.Build(roster, "自校");
 
         var rates = new double[ladder.Length];
         // issue #1135（通り道のライナー捕球）で RNG 消費列が変わり、root=7 は s=40/45 の2点が逆方向へ振れる外れ値を
@@ -55,16 +61,18 @@ public sealed class PlayerMatchCalibrationTests
         for (var li = 0; li < ladder.Length; li++)
         {
             var wins = 0;
-            for (var i = 0; i < n; i++)
+            var strength = ladder[li];
+            // 乱数は試合ごとに先に分けておく＝何本で並列に回しても結果は同じ。
+            var streams = Enumerable.Range(0, n).Select(i => root.Fork((ulong)(li * 1000 + i))).ToArray();
+            Parallel.For(0, n, i =>
             {
-                var g = root.Fork((ulong)(li * 1000 + i));
+                var g = streams[i];
                 // 自校=後攻(home)固定（未決I）。相手は総合力1スカラーから決定論生成。
-                var away = StrengthTeamFactory.Create(ladder[li], "相手", g);
+                var away = StrengthTeamFactory.Create(strength, "相手", g);
                 var home = RosterTeamBuilder.Build(roster, "自校");
                 var r = GameEngine.Play(away, home, gameCtx, g);
-                if (r.HomeRuns > r.AwayRuns) wins++;
-                else if (r.Tied && g.NextDouble() < 0.5) wins++;
-            }
+                if (r.HomeRuns > r.AwayRuns || (r.Tied && g.NextDouble() < 0.5)) Interlocked.Increment(ref wins);
+            });
             rates[li] = (double)wins / n;
         }
 

@@ -101,6 +101,7 @@ internal static class CommandLine
         ["trace"] = a => RunTrace(a),
         ["trace-diff"] = a => RunTraceDiff(a),
         ["relief-frequency"] = a => RunReliefFrequency(a),
+        ["summer-profile"] = a => RunSummerProfile(a),
         ["hr-measure"] = a => RunHrMeasure(a),
         ["analytics-profile"] = a => RunAnalyticsProfile(a),
         ["home-throws"] = a => RunHomeThrows(a),
@@ -944,6 +945,32 @@ internal static class CommandLine
         return 0;
     }
 
+    /// <summary>夏の県大会10県を実際の地方大会の記録と比べる（issue #3434）。係数・帯は動かさない計測専用コマンド。</summary>
+    private static int RunSummerProfile(string[] args)
+    {
+        IReadOnlyList<ulong> seeds = new[] { 1UL, 2UL, 3UL, 4UL, 5UL };
+        string? reportPath = null;
+        string? coefficientsPath = null;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--seed":
+                case "--seeds":
+                    seeds = RequireValue(args, ref i).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Select(x => ParseULong("--seeds", x)).ToArray();
+                    break;
+                case "--coefficients": coefficientsPath = RequireValue(args, ref i); break;
+                case "--report": reportPath = RequireValue(args, ref i); break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        var text = SummerPrefectureProfile.Report(SummerPrefectureProfile.Run(seeds, coefficientsPath), seeds);
+        Console.Write(text);
+        WriteReport(reportPath, text);
+        return 0;
+    }
+
     /// <summary>入部時点の投手寄り率の実測（issue #1792）。係数・帯は動かさない計測専用コマンド。</summary>
     private static int RunPitcherRoleCalibration(string[] args)
     {
@@ -1602,6 +1629,7 @@ internal static class CommandLine
         Console.WriteLine("  grounder-advance [--games N] [--seed S]   # 走者二塁のゴロ凡打で三塁へ走った割合と憤死率（issue #1418）");
         Console.WriteLine("  home-throws     [--games N] [--seed S] [--report path] [--coefficients path] [--tactics]   # 本塁への送球の実測。--tactics は両チームに StandardTacticsBrain を付与（敬遠/重盗の校正用）");
         Console.WriteLine("  relief-frequency [--games N] [--seed S] [--report path]   # 敵AIの継投の出方（ティア別・理由別・先発の降板回。issue #2370・計測のみ）");
+        Console.WriteLine("  summer-profile  [--seeds 1,2,3,4,5] [--report path] [--coefficients path]   # 夏の県大会10県の四死球率・打率・得点を実際の地方大会と比べる（issue #3434・計測のみ）");
         Console.WriteLine("  pitcher-role-calibration [--cohorts N] [--seed S] [--report path] [--coefficients path]   # 入部時点の投手寄り率の実測（issue #1792・計測のみ）");
         Console.WriteLine("  monkey [--seed S] [--minutes M] [--max-cases N] [--kinds match,illegal,save,nation] [--corpus path] [--report path] [--json path] [--replay mk1:...]   # 乱打して壊れ方を探す（設計書26・issue #2077）");
         Console.WriteLine("  save-json --in path.sav --out path.json   # セーブを人が読める JSON に書き出す（全国ロスターを戻す・issue #2192）");

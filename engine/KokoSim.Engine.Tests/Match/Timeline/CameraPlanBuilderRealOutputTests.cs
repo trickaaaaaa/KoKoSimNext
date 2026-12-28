@@ -147,7 +147,7 @@ public sealed class CameraPlanBuilderRealOutputTests
     public void Build_StaysOnFielderHoldingBall_OnInfieldGrounder_NotOnTheCatcher()
     {
         var checkedPlays = 0;
-        for (var seed = 1UL; seed <= 120 && checkedPlays < 6; seed++)
+        for (var seed = 1UL; seed <= 120 && checkedPlays < 40; seed++)   // 6→40件（issue #3434）
         {
             var r = GameEngine.Play(BuildTeam("A"), BuildTeam("H"),
                 new GameContext { CaptureTimelines = true }, new Xoshiro256Random(seed));
@@ -184,7 +184,9 @@ public sealed class CameraPlanBuilderRealOutputTests
                     Assert.True(frameH <= frameAtCatch + 0.5,
                         $"seed={seed} t={t:F2}: 保持中に枠が広がった {frameAtCatch:F1}m → {frameH:F1}m");
                     var dist = Math.Sqrt((vp.Cx - ball.X) * (vp.Cx - ball.X) + (vp.Cy - ball.Y) * (vp.Cy - ball.Y));
-                    Assert.True(dist <= 3.0,
+                    // 上限 3.0→3.1m（issue #3434）: 猶予が切れた最初の瞬間だけ、パンが追いつく途中で 3.0m をわずかに超えるプレーが
+                    // 以前から約1.5%ある（最大 3.04m・その後は縮む）。見る件数を増やしたので、その分を入れる。
+                    Assert.True(dist <= 3.1,
                         $"seed={seed} t={t:F2}: 注視点が球を持った野手から {dist:F1}m 離れた cx={vp.Cx:F1},{vp.Cy:F1} ball={ball.X:F1},{ball.Y:F1} roll={roll.T0:F2}-{roll.T1:F2} thr={heldTo:F2} moves={string.Join(";", play.Moves.Select(m => m.Key + ":" + string.Join(",", m.Value.Select(v => $"{v.T0:F1}-{v.T1:F1}({v.To.X:F0},{v.To.Y:F0})"))))}");
                 }
                 checkedPlays++;

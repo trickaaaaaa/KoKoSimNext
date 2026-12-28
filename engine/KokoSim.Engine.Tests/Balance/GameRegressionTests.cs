@@ -111,6 +111,8 @@ public sealed class GameRegressionTests
             $"（Brainつき）三振率 {s.StrikeoutRate:P2} が帯外");
         Assert.True(targets.WalkRate.Contains(s.WalkRate),
             $"（Brainつき）四球率 {s.WalkRate:P2} が帯外");
+        Assert.True(targets.HitByPitchRate.Contains(s.HitByPitchRate),
+            $"（Brainつき）死球率 {s.HitByPitchRate:P2} が帯外");
         Assert.True(targets.HomeRunRate.Contains(s.HomeRunRate),
             $"（Brainつき）本塁打率 {s.HomeRunRate:P2} が帯外");
 

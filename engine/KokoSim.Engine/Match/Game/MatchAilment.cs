@@ -147,60 +147,61 @@ public static class MatchCrampModel
 /// </summary>
 internal static class MatchFitness
 {
-    private static int L(int display, double f)
-        => AbilityScale.Disp((int)MathUtil.Clamp(Math.Round(AbilityScale.Phys(display) * f), 1, AbilityScale.PhysMax100));
+    // 物差しのずれ delta は試合の係数束（AbilityEffectCoefficients.DeltaInt）から受け取る＝試合の中のほかの読み手と同じ（issue #1080）。
+    private static int L(int display, double f, int delta)
+        => Math.Max(AbilityScale.DisplayMin, (int)MathUtil.Clamp(Math.Round((display + delta) * f), 1, AbilityScale.PhysMax100) - delta);
 
     private static double Kmh(double kmh, double f)
         => PitcherAttributes.VelocityKmhFromPhysicalLevel(Math.Max(1.0, PitcherAttributes.PhysicalLevelFromVelocityKmhExact(kmh) * f));
 
     /// <summary>怪我: 全能力へ一律に掛ける。1.0 以上なら同じ実体を返す。</summary>
-    public static Player Weaken(Player p, double f)
+    public static Player Weaken(Player p, double f, int delta)
     {
         if (f >= 1.0) return p;
         IReadOnlyList<int>? byPos = p.FieldingByPosition;
         if (byPos is { Count: > 0 } src)
         {
             var copy = new int[src.Count];
-            for (var i = 0; i < copy.Length; i++) copy[i] = L(src[i], f);
+            for (var i = 0; i < copy.Length; i++) copy[i] = L(src[i], f, delta);
             byPos = copy;
         }
         return p with
         {
-            Contact = L(p.Contact, f), Power = L(p.Power, f), Discipline = L(p.Discipline, f), Speed = L(p.Speed, f),
-            ArmStrength = L(p.ArmStrength, f), ThrowAccuracy = L(p.ThrowAccuracy, f), Catching = L(p.Catching, f),
-            Fielding = L(p.Fielding, f), FieldingByPosition = byPos,
-            Bunt = L(p.Bunt, f), Steal = L(p.Steal, f), Baserunning = L(p.Baserunning, f),
-            Pitching = Weaken(p.Pitching, f),
+            Contact = L(p.Contact, f, delta), Power = L(p.Power, f, delta), Discipline = L(p.Discipline, f, delta), Speed = L(p.Speed, f, delta),
+            ArmStrength = L(p.ArmStrength, f, delta), ThrowAccuracy = L(p.ThrowAccuracy, f, delta), Catching = L(p.Catching, f, delta),
+            Fielding = L(p.Fielding, f, delta), FieldingByPosition = byPos,
+            Bunt = L(p.Bunt, f, delta), Steal = L(p.Steal, f, delta), Baserunning = L(p.Baserunning, f, delta),
+            Pitching = Weaken(p.Pitching, f, delta),
         };
     }
 
-    private static PitcherAttributes Weaken(PitcherAttributes a, double f)
+    private static PitcherAttributes Weaken(PitcherAttributes a, double f, int delta)
     {
         IReadOnlyList<PitchSlot>? rep = a.Repertoire;
         if (rep is { Count: > 0 } src)
         {
             var copy = new PitchSlot[src.Count];
-            for (var i = 0; i < copy.Length; i++) copy[i] = src[i] with { Power = L(src[i].Power, f), Sharpness = L(src[i].Sharpness, f) };
+            for (var i = 0; i < copy.Length; i++) copy[i] = src[i] with { Power = L(src[i].Power, f, delta), Sharpness = L(src[i].Sharpness, f, delta) };
             rep = copy;
         }
         return a with
         {
             MaxVelocityKmh = Kmh(a.MaxVelocityKmh, f),
             NativeMaxVelocityKmh = a.NativeMaxVelocityKmh is { } v ? Kmh(v, f) : null,
-            Control = L(a.Control, f),
-            NativeControl = a.NativeControl is { } k ? L(k, f) : null,
+            Control = L(a.Control, f, delta),
+            NativeControl = a.NativeControl is { } k ? L(k, f, delta) : null,
             StaminaPitches = PitcherAttributes.StaminaPitchesFromPhysicalLevel(
                 (int)Math.Max(1, Math.Round(PitcherAttributes.PhysicalLevelFromStaminaPitches(a.StaminaPitches) * f))),
-            PitchRank = L(a.PitchRank, f),
+            PitchRank = L(a.PitchRank, f, delta),
             Repertoire = rep,
         };
     }
 
     /// <summary>足つり: 走力と球速だけに掛ける。1.0 以上なら同じ実体を返す。</summary>
-    public static Player Cramp(Player p, double f)
+    public static Player Cramp(Player p, double f, int delta)
         => f >= 1.0 ? p : p with
         {
-            Speed = L(p.Speed, f),
+            Speed = L(p.Speed, f, delta),
             Pitching = p.Pitching with
             {
                 MaxVelocityKmh = Kmh(p.Pitching.MaxVelocityKmh, f),

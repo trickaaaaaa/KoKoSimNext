@@ -11,6 +11,7 @@ dotnet run --project engine/KokoSim.Balance -c Release -- \
   simulate --at-bats 10000 --seed 42 --report out/report.md   # 打席単位の一括シミュレーション＋統計レポート（--games は --at-bats の別名＝試合数ではない）
 dotnet run --project engine/KokoSim.Balance -c Release -- \
   simulate-games --games 10000 --seed 42 --report out/games.md # フルゲーム単位（試合数）の統計レポート
+  summer-profile --seeds 1,2,3,4,5 --report out/summer-profile.md # 夏の県大会10県の四死球率・打率・得点を実際の地方大会と比べる（issue #3434・約20秒）
 dotnet run --project engine/KokoSim.Balance -c Release -- \
   ability-sweep --games 2000 --report out/ability-sweep.md  # 能力を1つずつ20/80に振り結果が動くか（約8分・issue #840）
 dotnet run --project engine/KokoSim.Balance -c Release -- \

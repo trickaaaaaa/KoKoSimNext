@@ -173,7 +173,7 @@ public sealed class PitcherArchetypeTests
     /// </summary>
     [Theory]
     [InlineData(45, "G")]
-    [InlineData(68, "F")]
+    [InlineData(68, "E")]   // F→E: issue #3434（2026-12-28 オーナー決定。四死球を増やして剛腕だけ損をした分を戻す）
     [InlineData(80, "E")]
     [InlineData(99, "D")]
     public void Flamethrower_Control_IsWildAtEverySchoolLevel(int baseLevel, string rank)
@@ -186,7 +186,7 @@ public sealed class PitcherArchetypeTests
     [Fact]
     public void Flamethrower_Control_DoesNotOverflowThroughAiGrowth()
     {
-        // 強豪校の逆算配分は毎年最大 +40 を積む。地力側に足して 99 で切ってから割合を掛け直すので、制球は 99×0.55 を超えない。
+        // 強豪校の逆算配分は毎年最大 +40 を積む。地力側に足して 99 で切ってから割合を掛け直すので、制球は 99×割合 を超えない。
         var rc = new KokoSim.Engine.Season.RosterCoefficients();
         var p = new Player
         {
@@ -254,7 +254,7 @@ public sealed class PitcherArchetypeTests
             runsAllowed[a] = MeasureArchetype(a, ctx, games: 2400).RunsAllowed;
         var text = string.Join(" / ", runsAllowed.Select(kv => $"{PitcherArchetypes.Label(kv.Key)}{kv.Value:F2}"));
 
-        // 剛腕だけは中立の例外（issue #908・オーナー決定 2026-11-14）: 制球G・F（割合0.55。issue #1988 で 0.58＋キレ+30）では球速もキレもほぼ上限まで
+        // 剛腕だけは中立の例外（issue #908・オーナー決定 2026-11-14）: 制球G・F（割合0.55。issue #1988 で 0.58＋キレ+30・issue #3434 で 0.60＋球速+30）では球速もキレもほぼ上限まで
         // 上げても揃わない＝「平均すると少し弱いが、当たる日は三振の山」。強すぎず・弱すぎずを別に見張る
         // （実測 Lv68: 基準3.50 / 剛腕3.79。issue #976 後: 基準3.39 / 剛腕3.63）。
         var neutral = runsAllowed.Where(kv => kv.Key != PitcherArchetype.Flamethrower).Select(kv => kv.Value).ToList();

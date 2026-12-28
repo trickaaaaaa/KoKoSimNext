@@ -57,7 +57,9 @@ public sealed class SoftGrounderReadTests
     [Fact]
     public void SoftGrounderInTheHole_GetsThroughOnlyWithTheReadDelay()
     {
-        var withRead = new FieldingCoefficients();
+        // 見るのは読みの遅れの効きだけ＝内野手の加速は遅れを決めたときの値（6.0）に固定する（issue #3434 で既定が 7.5 になり、
+        // 加速だけでどこへでも追いつくようになった）。
+        var withRead = new FieldingCoefficients { InfielderAccelMps2 = 6.0 };
         var noRead = withRead with { SoftGrounderReadMaxSeconds = 0.0 };
         var fielders = new FieldGeometry().StandardAlignment()
             .Select(f => f with { Attributes = f.Attributes with { Speed = 30, Fielding = 30 } }).ToList();
