@@ -275,10 +275,30 @@ namespace KokoSim.Unity.Match
             float curl = t < tc - 0.02f ? 0.12f * arm : t < tr ? 0.5f : 0f;
             DuelBatterPose.FixFingers(a.Animator, false, curl);
 
-            // グラブの腕は横の後ろへ逃がす
-            float glove = 0.8f * Ease01(tc - 0.5f, tc - 0.09f, t) * (1f - Ease01(tc + 0.02f, tc + 0.24f, t));
-            if (glove > 0f)
-                DuelIk.TwoBoneIk(gu, gl, gh, Vector3.Lerp(gh.position, gu.position - right * 0.34f - fwd * 0.16f + up * 0.02f, glove), 0f);
+            PoseBareHandGloveArm(a, gu, gl, gh, fwd, right, up, Ease01(tc - 0.5f, tc - 0.09f, t) * (1f - Ease01(tc + 0.02f, tc + 0.24f, t)));
+        }
+
+        /// <summary>
+        /// グラブの腕を横の後ろへ軽く伸ばし、グラブを力を抜いて垂らす。行き先だけでなく<b>肘の向きと手首の向きも決める</b>＝行き先だけだと、肘が下・前腕が真上に折れて
+        /// グラブが空を向いた（オーナー指摘 2026-12-28）。
+        /// </summary>
+        private static void PoseBareHandGloveArm(Actor a, Transform gu, Transform gl, Transform gh, Vector3 fwd, Vector3 right, Vector3 up, float w)
+        {
+            if (w <= 0f) return;
+            Transform mid = a.Animator.GetBoneTransform(HumanBodyBones.LeftMiddleProximal), ip = a.Animator.GetBoneTransform(HumanBodyBones.LeftIndexProximal),
+                lp = a.Animator.GetBoneTransform(HumanBodyBones.LeftLittleProximal);
+            if (mid == null || ip == null || lp == null) return;
+            float len = Vector3.Distance(gu.position, gl.position) + Vector3.Distance(gl.position, gh.position);
+            var dir = (-right * 0.80f - fwd * 0.45f - up * 0.38f).normalized;
+            DuelIk.TwoBoneIk(gu, gl, gh, Vector3.Lerp(gh.position, gu.position + dir * (len * 0.93f), w), 0f, -fwd * 0.8f + up * 0.3f);
+            // 手首: 指は前腕の先へ力を抜いて垂らし、掌（グラブの口）は下・体の側へ向ける
+            var fore = (gh.position - gl.position).normalized;
+            var fingers = (fore - up * 0.5f).normalized;
+            var palm = right * 0.25f + fwd * 0.55f - up * 0.6f;
+            var now = mid.position - gh.position;
+            var palmNow = -Vector3.Cross(now, ip.position - lp.position);   // 左手の掌の向き
+            var q = Quaternion.LookRotation(fingers, palm) * Quaternion.Inverse(Quaternion.LookRotation(now, palmNow));
+            gh.rotation = Quaternion.Slerp(Quaternion.identity, q, w) * gh.rotation;
         }
 
         // ── 実測（撮影・画面テスト用） ───────────────────────────
@@ -305,6 +325,18 @@ namespace KokoSim.Unity.Match
             var fwd = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
             grabFootAheadM = Vector3.Dot(_root.transform.InverseTransformPoint(B(HumanBodyBones.RightFoot).position)
                 - _root.transform.InverseTransformPoint(B(HumanBodyBones.Hips).position), fwd);
+            return true;
+        }
+
+        /// <summary>【テスト用】素手でつかむ野手のグラブの腕。肘の角度[度]（180＝伸び切り）と、グラブが肩より上にある量[m]（下なら負）。</summary>
+        public bool BareHandGloveForTest(out float elbowDeg, out float aboveShoulderM)
+        {
+            elbowDeg = aboveShoulderM = 0f;
+            var a = _rt.Active && _rt.BareHand && _root != null ? FielderActor(_rt.Who) : null;
+            if (a?.Animator == null) return false;
+            Vector3 P(HumanBodyBones b) => a.Animator.GetBoneTransform(b).position;
+            elbowDeg = Vector3.Angle(P(HumanBodyBones.LeftUpperArm) - P(HumanBodyBones.LeftLowerArm), P(HumanBodyBones.LeftHand) - P(HumanBodyBones.LeftLowerArm));
+            aboveShoulderM = DuelCatcherPose.MittCenter(a.Animator).y - P(HumanBodyBones.LeftUpperArm).y;
             return true;
         }
     }

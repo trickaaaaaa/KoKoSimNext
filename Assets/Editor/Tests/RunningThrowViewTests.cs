@@ -331,6 +331,10 @@ namespace KokoSim.EditorTests
                         {
                             grabbed = true;
                             Assert.That(ahead, Is.GreaterThan(0.2f), $"{who}/{skill}: つかむ瞬間、踏み込む足が体の前 {ahead:F2}m（支えていない）");
+                            // グラブの腕は横後ろへ軽く伸ばして垂らす（オーナー指摘 2026-12-28: 肘が折れてグラブが空を向いていた）
+                            Assert.That(rig.BareHandGloveForTest(out float elbow, out float high), Is.True);
+                            Assert.That(elbow, Is.GreaterThan(120f), $"{who}/{skill}: つかむ瞬間、グラブの腕の肘が {elbow:F0}度に折れている");
+                            Assert.That(high, Is.LessThan(-0.05f), $"{who}/{skill}: つかむ瞬間、グラブが肩より {high * 100f:F0}cm 上（下に垂れていない）");
                         }
                         if (t - tc < 0.16f)
                             Assert.That(knee, Is.GreaterThanOrEqualTo(65f), $"{who}/{skill}: つかんで {t - tc:F2}秒後、支える膝が {knee:F0}度まで潰れた");
