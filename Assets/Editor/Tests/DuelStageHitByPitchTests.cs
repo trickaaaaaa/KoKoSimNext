@@ -222,8 +222,7 @@ namespace KokoSim.EditorTests
             Assert.That(rig.HbBatToHandForTest(), Is.LessThan(0.06f), "左右が替わった瞬間にバットが元の場所に残った（左→右）");
         }
     
-        [TestCase(false, 0f)] [TestCase(false, 45f)] [TestCase(false, 90f)]
-        [TestCase(true, 0f)] [TestCase(true, -45f)] [TestCase(true, 45f)] [TestCase(true, -85f)] [TestCase(true, 85f)]
+        [TestCase(false, 0f)] [TestCase(true, 0f)] [TestCase(true, -85f)] [TestCase(false, 45f)]
         public void ZZ_Experiment(bool left, float turn)
         {
             DuelStageRig.HbTurnOverrideForTest = turn;
@@ -231,10 +230,11 @@ namespace KokoSim.EditorTests
             {
                 var rig = Pitch(left, 0.85f, true);
                 RunToEnd(rig);
-                var s = rig.HbSamplesForTest; var last = s[s.Count - 1]; int k = s.Count - 1;
-                while (k > 0 && s[k].Since > last.Since - 0.4f) k--;
-                var w = last.Hips - s[k].Hips;
-                Assert.Fail($"EXP left={left} turn={turn} walk=({w.x:F2},{w.z:F2}) heading={Mathf.Atan2(w.x, w.z) * Mathf.Rad2Deg:F0} hips=({last.Hips.x:F2},{last.Hips.z:F2})");
+                var sb = new System.Text.StringBuilder();
+                float next = 0f;
+                foreach (var q in rig.HbSamplesForTest)
+                    if (q.Since >= next) { next += 0.5f; sb.Append($"[{q.Since:F1}s c{q.ClipTime:F1} ({q.Hips.x:F2},{q.Hips.z:F2})]"); }
+                Assert.Fail($"EXP left={left} turn={turn} {sb}");
             }
             finally { DuelStageRig.HbTurnOverrideForTest = float.NaN; }
         }
