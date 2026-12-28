@@ -1733,7 +1733,7 @@ namespace KokoSim.EditorTests
             var kind = isOut ? KokoSim.Engine.Match.Timeline.JudgementKind.Out : KokoSim.Engine.Match.Timeline.JudgementKind.Safe;
             var play = new KokoSim.Engine.Match.Timeline.Playback.PlaybackPlay
             {
-                Name = "t", Dur = 6, Result = "x", ResAt = 1,
+                Name = "t", Dur = 14, Result = "x", ResAt = 1,
                 Ball = new KokoSim.Engine.Match.Timeline.Playback.PlaybackBallSegment[0],
                 Runners = new[]
                 {
@@ -1759,15 +1759,15 @@ namespace KokoSim.EditorTests
             float prevY = start.Value.Pos.y;
             var xz0 = new Vector2(start.Value.Pos.x, start.Value.Pos.z);
             float worst = 0f, maxJump = 0f, maxDrift = 0f, jumpAt = 0f; string log = "";
-            for (float t = 0.05f; t <= 5.5f; t += 1f / 60f)
+            for (float t = 0.05f; t <= 11f; t += 1f / 60f)
             {
                 rig.SetFieldTime(t);
                 rig.Tick(1f / 60f);
-                if (t > 3.7f && ((int)(t * 60)) % 5 == 0) log += $"\n{t:F2}:{rig.BaseCrewForCapture.Substring(rig.BaseCrewForCapture.IndexOf('|') + 2, 40)} y={(rig.BaseUmpGroundForTest(0).Value.Pos.y)*100:F1} ";
+                if (false) log += $"\n{t:F2}:{rig.BaseCrewForCapture.Substring(rig.BaseCrewForCapture.IndexOf('|') + 2, 40)} y={(rig.BaseUmpGroundForTest(0).Value.Pos.y)*100:F1} ";
                 if (t < 0.06f) log += $"idleSole={(rig.BaseUmpSoleHeightForTest(0) ?? 0) * 100:F1} ";
                 var g = rig.BaseUmpGroundForTest(0).Value;
                 if (g.Clearance < -0.03f || g.Clearance > 0.02f) worst = Mathf.Max(worst, Mathf.Abs(g.Clearance));
-                if (Mathf.Abs(g.Pos.y - prevY) > 0.02f) log += $"[t={t:F2} dy={(g.Pos.y - prevY) * 100:F1}cm sole={(rig.BaseUmpSoleHeightForTest(0) ?? 0) * 100:F1}] ";
+                if (Mathf.Abs(g.Pos.y - prevY) > 0.03f) log += $"[t={t:F2} dy={(g.Pos.y - prevY) * 100:F1}cm sole={(rig.BaseUmpSoleHeightForTest(0) ?? 0) * 100:F1}] ";
                 if (Mathf.Abs(g.Pos.y - prevY) > maxJump) { maxJump = Mathf.Abs(g.Pos.y - prevY); jumpAt = t; }
                 prevY = g.Pos.y;
                 maxDrift = Mathf.Max(maxDrift, (new Vector2(g.Pos.x, g.Pos.z) - xz0).magnitude);
