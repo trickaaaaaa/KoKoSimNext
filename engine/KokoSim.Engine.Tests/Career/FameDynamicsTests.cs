@@ -96,7 +96,7 @@ public sealed class FameDynamicsTests
     public void UpsetLoss_IsNotSoftenedByWins()
     {
         // 取りこぼしは勝ちの加点と相殺せず別枠で引く（相殺すると、合計が正のとき逓減で罰が丸ごと縮む）。
-        // 名声80・4勝・格下に1敗: 取りこぼしなしとの差は 3.5×(1+80/50)=9.1 ちょうど。
+        // 名声80・4勝・取りこぼし1回（基準値 FameUpsetLossPerTier=3.5 を直接渡す。ゲームの1ランク下の負けは別係数で 1.0）: 取りこぼしなしとの差は 3.5×(1+80/50)=9.1 ちょうど。
         var loss = -C.FameUpsetLossPerTier;
         var clean = CareerEngine.NextFame(80, false, false, wins: 4, upsetFameGain: 0, upsetFameLoss: 0, C);
         var slipped = CareerEngine.NextFame(80, false, false, wins: 4, upsetFameGain: 0, upsetFameLoss: loss, C);

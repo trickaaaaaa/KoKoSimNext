@@ -22,6 +22,7 @@ public static class FameUpsetModel
     {
         var gap = TierGap(selfStrength, opponentStrength);
         if (won && gap > 0) return c.FameUpsetWinPerTier * gap;    // 金星：格差ほど大きい
+        if (!won && gap == -1) return -c.FameUpsetLossOneTier;     // 1ランク下：軽い（#3181）
         if (!won && gap < 0) return c.FameUpsetLossPerTier * gap;  // 取りこぼし：gap<0 なので負に働く
         return 0.0;                                                // 順当（同格含む）はほぼ動かさない
     }
