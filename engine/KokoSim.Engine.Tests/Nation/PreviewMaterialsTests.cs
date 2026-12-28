@@ -313,6 +313,49 @@ public sealed class PreviewMaterialsTests
         Assert.Equal("佐藤太郎", PreviewWriter.AceName(ace, new[] { ace, sameSurname }));
     }
 
+    [Fact]
+    public void AceName_UsesFullName_WhenTheBenchHasAPlayerWithTheSameFullName()
+    {
+        var ace = new Player { Name = "佐藤　太郎" };
+        var twin = new Player { Name = "佐藤　太郎" };
+        Assert.Equal("佐藤太郎", PreviewWriter.AceName(ace, new[] { ace, twin }));
+    }
+
+    /// <summary>線に届かない成績では書かない／強い言い方は強い線から（#3427）。</summary>
+    [Fact]
+    public void StatNotes_StrongWording_OnlyAtTheStrongLine()
+    {
+        Assert.Null(PreviewWriter.AverageKey(0.274));
+        Assert.Equal("school.note.stat.avg", PreviewWriter.AverageKey(0.349));
+        Assert.Equal("school.note.stat.avg.strong", PreviewWriter.AverageKey(0.350));
+        Assert.Null(PreviewWriter.HomeRunKey(4, 5));
+        Assert.Equal("school.note.stat.hr", PreviewWriter.HomeRunKey(5, 5));
+        Assert.Equal("school.note.stat.hr", PreviewWriter.HomeRunKey(7, 5));
+        Assert.Equal("school.note.stat.hr.strong", PreviewWriter.HomeRunKey(8, 5));
+        Assert.Null(PreviewWriter.StealKey(14, 5));
+        Assert.Equal("school.note.stat.sb", PreviewWriter.StealKey(15, 5));
+        Assert.Equal("school.note.stat.sb", PreviewWriter.StealKey(19, 5));
+        Assert.Equal("school.note.stat.sb.strong", PreviewWriter.StealKey(20, 5));
+        Assert.Null(PreviewWriter.RunsAllowedKey(8, 5));
+        Assert.Equal("school.note.stat.runs", PreviewWriter.RunsAllowedKey(7, 5));
+        Assert.Equal("school.note.stat.runs", PreviewWriter.RunsAllowedKey(6, 5));
+        Assert.Equal("school.note.stat.runs.strong", PreviewWriter.RunsAllowedKey(5, 5));
+    }
+
+    /// <summary>YAML の文は、どれも文として終わっている（途中で切れた文を出さない・#3427）。</summary>
+    [Fact]
+    public void Yaml_EveryPhraseEndsAsASentence()
+    {
+        var text = File.ReadAllLines(TestData.Find("preview-phrases.yaml"))
+            .Select(l => l.Trim()).Where(l => l.StartsWith("- \"")).ToList();
+        Assert.True(text.Count > 100);
+        foreach (var l in text)
+        {
+            var body = l.Substring(3, l.Length - 4);
+            Assert.True(body.EndsWith("。") || body.EndsWith("」") || body.EndsWith("）") || body.EndsWith("！") || body.EndsWith("？") || body.EndsWith("…") || body.Contains("{"), l);
+        }
+    }
+
     /// <summary>センバツの成績の頭は、地区大会に出ていない学校（21世紀枠）にも嘘にならない（#3427）。</summary>
     [Fact]
     public void SenbatsuPeriodPhrase_DoesNotNameTheRegionalTournament()

@@ -245,19 +245,19 @@ internal static class PreviewWriter
             var runs = ps.Sum(p => p.Pitching.Runs);
             if (games > 0)
             {
-                if (hr >= HomeRunsPerGameNote * games && profile != "hole.bat")
-                    cands.Add((hr >= HomeRunsPerGameStrong * games ? "school.note.stat.hr.strong" : "school.note.stat.hr",
+                if (HomeRunKey(hr, games) is { } hrKey && profile != "hole.bat")
+                    cands.Add((hrKey,
                         new[] { period, g, ("{hr}", hr.ToString()) }));
-                if (ab >= TeamAverageMinAtBats && avg >= TeamAverageNote && profile != "hole.bat")
-                    cands.Add((avg >= TeamAverageStrong ? "school.note.stat.avg.strong" : "school.note.stat.avg",
+                if (ab >= TeamAverageMinAtBats && AverageKey(avg) is { } avgKey && profile != "hole.bat")
+                    cands.Add((avgKey,
                         new[] { period, ("{avg}", AvgText(avg)) }));
                 // 機動力・守り勝つの校風は締めが同じことを言う＝盗塁数・失点は書かない
-                if (sb >= StealsPerGameNote * games && school.Style != SchoolStyle.SmallBall)
-                    cands.Add((sb >= StealsPerGameStrong * games ? "school.note.stat.sb.strong" : "school.note.stat.sb",
+                if (StealKey(sb, games) is { } sbKey && school.Style != SchoolStyle.SmallBall)
+                    cands.Add((sbKey,
                         new[] { period, g, ("{sb}", sb.ToString()) }));
-                if (runs <= RunsAllowedNote * games && profile is not ("hole.pitch" or "hole.def")
+                if (RunsAllowedKey(runs, games) is { } runsKey && profile is not ("hole.pitch" or "hole.def")
                     && school.Style != SchoolStyle.DefensiveMinded)
-                    cands.Add((runs <= RunsAllowedStrong * games ? "school.note.stat.runs.strong" : "school.note.stat.runs",
+                    cands.Add((runsKey,
                         new[] { period, g, ("{runs}", runs.ToString()) }));
             }
         }
@@ -267,13 +267,23 @@ internal static class PreviewWriter
         return Fill(Pick1(phrases.Pool(key), seed - 1, Salt(key, yearIndex)), fill);
     }
 
+    // 成績の置き場の名前。線に届かなければ null、強い言い方の線に届けば ".strong"（#3427）。
+    internal static string? HomeRunKey(int hr, int games)
+        => hr < HomeRunsPerGameNote * games ? null : hr >= HomeRunsPerGameStrong * games ? "school.note.stat.hr.strong" : "school.note.stat.hr";
+    internal static string? AverageKey(double avg)
+        => avg < TeamAverageNote ? null : avg >= TeamAverageStrong ? "school.note.stat.avg.strong" : "school.note.stat.avg";
+    internal static string? StealKey(int sb, int games)
+        => sb < StealsPerGameNote * games ? null : sb >= StealsPerGameStrong * games ? "school.note.stat.sb.strong" : "school.note.stat.sb";
+    internal static string? RunsAllowedKey(int runs, int games)
+        => runs > RunsAllowedNote * games ? null : runs <= RunsAllowedStrong * games ? "school.note.stat.runs.strong" : "school.note.stat.runs";
+
     /// <summary>
     /// エースの呼び名（名字）。同じ名字の選手がベンチにもいればフルネーム（氏名の空白は詰める）。#3427
     /// </summary>
     internal static string AceName(Player ace, IReadOnlyList<Player> members)
     {
         var surname = Season.PlayerNameGenerator.Surname(ace.Name);
-        var clash = members.Any(m => !ReferenceEquals(m, ace) && m.Name != ace.Name
+        var clash = members.Any(m => !ReferenceEquals(m, ace)
             && Season.PlayerNameGenerator.Surname(m.Name) == surname);
         return clash ? ace.Name.Replace("　", "").Replace(" ", "") : surname;
     }

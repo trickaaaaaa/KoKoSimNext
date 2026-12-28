@@ -42,7 +42,7 @@ public sealed class PreviewPhrases
 
     private static IReadOnlyList<string> FallbackPool(string key)
     {
-        if (key.StartsWith("school.open.")) return new[] { "全{field}校中{seed}番目の戦力評価。" };
+        if (key.StartsWith("school.open.")) return new[] { "出場{field}校の一角。" };
         if (key.StartsWith("school.body.")) return new[] { "{strong}が持ち味。" };
         if (key == "player.intro") return new[] { "注目は{grade}年の{name}。" };
         if (key.StartsWith("player.head.")) return new[] { "チームの注目選手。" };
