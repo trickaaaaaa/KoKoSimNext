@@ -14,14 +14,6 @@ namespace KokoSim.Unity.Member
     [RequireComponent(typeof(UIDocument))]
     public sealed class MemberSettingController : MonoBehaviour
     {
-        // 背番号1〜9のカードの中心（球場の絵の設計座標 556×700）。投捕一二三遊左中右の順。
-        // 遊は二塁ベースの左下（三遊間寄り）、二は右下（一二塁間寄り）。外野の3人は扇形の内側。
-        private static readonly Vector2[] CardCenter =
-        {
-            new Vector2(278f, 488f), new Vector2(278f, 640f), new Vector2(452f, 548f),
-            new Vector2(398f, 418f), new Vector2(104f, 548f), new Vector2(158f, 418f),
-            new Vector2(110f, 312f), new Vector2(278f, 252f), new Vector2(446f, 312f),
-        };
         private const float CardW = 168f;
         private const float CardH = 56f;
         private const float PickFrame = 2.5f;   // 選択の枠の太さ（USS の .ms-fcard / .ms-row の border-width と同じ）
@@ -169,8 +161,8 @@ namespace KokoSim.Unity.Member
             if (host == null) return;
             foreach (var child in host.Children())
             {
-                if (!(child.userData is int n) || n < 1 || n > CardCenter.Length) continue;
-                var c = _field.ToLocal(CardCenter[n - 1]);
+                if (!(child.userData is int n) || n < 1 || n > MemberFieldArtElement.CardCenter.Length) continue;
+                var c = _field.ToLocal(MemberFieldArtElement.CardCenter[n - 1]);
                 child.style.left = c.x - CardW * 0.5f;
                 child.style.top = c.y - CardH * 0.5f;
             }

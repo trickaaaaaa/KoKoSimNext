@@ -142,40 +142,83 @@ public sealed class MatchScoutViewTests
     public void Detail_Skills_OnlyForOwnSchool()
     {
         var row = MatchScoutView.Roster(DhOptions())[0];
-        Assert.True(MatchScoutView.Detail(row, own: true, pitcherView: false, null, null, null, null).ShowSkills);
-        Assert.False(MatchScoutView.Detail(row, own: false, pitcherView: false, null, null, null, null).ShowSkills);
-    }
-
-    [Fact]
-    public void Detail_PitchChart_ShownForPitcherView_BothSchools()
-    {
-        var row = MatchScoutView.Roster(DhOptions())[0];
-        foreach (var own in new[] { true, false })
-        {
-            Assert.True(MatchScoutView.Detail(row, own, pitcherView: true, null, null, null, null).ShowPitchChart);
-            Assert.False(MatchScoutView.Detail(row, own, pitcherView: false, null, null, null, null).ShowPitchChart);
-        }
+        Assert.True(MatchScoutView.Detail(row, own: true, null, null, null, null).ShowSkills);
+        Assert.False(MatchScoutView.Detail(row, own: false, null, null, null, null).ShowSkills);
     }
 
     [Fact]
     public void Detail_PositionIsTheRowsInGamePosition()
     {
         var rows = MatchScoutView.Roster(DhOptions());
-        var dh = MatchScoutView.Detail(rows.Single(r => r.Player.Name == "指名打者"), true, false, null, null, null, null);
+        var dh = MatchScoutView.Detail(rows.Single(r => r.Player.Name == "指名打者"), true, null, null, null, null);
         Assert.Equal(FieldPosition.DesignatedHitter, dh.Position);
-        var res = MatchScoutView.Detail(rows.Single(r => r.Player.Name == "控え"), true, false, null, null, null, null);
+        var res = MatchScoutView.Detail(rows.Single(r => r.Player.Name == "控え"), true, null, null, null, null);
         Assert.Null(res.Position);
     }
 
     [Fact]
-    public void Detail_StatLabels_FollowTheView()
+    public void Detail_BuildsBothStatTables_ForAnyPlayer()
+    {
+        foreach (var row in MatchScoutView.Roster(DhOptions()))
+        {
+            var d = MatchScoutView.Detail(row, true, null, null, null, null);
+            Assert.Equal(new[] { "打数", "安打", "本塁打", "打点", "打率" }, d.BattingStats.Select(s => s.Label));
+            Assert.Equal(new[] { "投球回", "球数", "奪三振", "与四死球", "自責点", "防御率" }, d.PitchingStats.Select(s => s.Label));
+            Assert.Equal(new[] { "今日", "通算" }, d.StatScopes);
+            Assert.False(d.HasBatting);
+            Assert.False(d.HasPitching);
+        }
+    }
+
+    [Fact]
+    public void Detail_HasStats_OnlyWhereARecordExists()
     {
         var row = MatchScoutView.Roster(DhOptions())[0];
-        var bat = MatchScoutView.Detail(row, true, pitcherView: false, null, null, null, null);
-        Assert.Equal(new[] { "打数", "安打", "本塁打", "打点", "打率" }, bat.Stats.Select(s => s.Label));
-        var pit = MatchScoutView.Detail(row, true, pitcherView: true, null, null, null, null);
-        Assert.Equal(new[] { "投球回", "球数", "奪三振", "与四死球", "自責点", "防御率" }, pit.Stats.Select(s => s.Label));
-        Assert.Equal(new[] { "今日", "通算" }, bat.StatScopes);
+        var today = new BattingLine(1, FieldPosition.CenterField, "x", PlateAppearances: 1, AtBats: 1, Hits: 0,
+            Doubles: 0, Triples: 0, HomeRuns: 0, Rbi: 0, Walks: 0, StrikeOuts: 0);
+        var d = MatchScoutView.Detail(row, true, today, null, null, null);
+        Assert.True(d.HasBatting);
+        Assert.False(d.HasPitching);
+    }
+
+    // ── 球場の図のカード（issue #3432） ──
+
+    private static readonly int[] Apt = { 61, 52, 48, 70, 33, 80, 45, 51, 90 };
+
+    [Fact]
+    public void FieldCards_Own_AllNinePositionsCarryTheSubstitutionAptitude()
+    {
+        var cards = MatchScoutView.FieldCards(FieldPosition.Shortstop, Apt, fielding: 99);
+        Assert.Equal(MatchScoutView.FieldOrder, cards.Select(c => c.Position));
+        Assert.Equal(Apt, cards.Select(c => c.Value!.Value));          // 選手交代の9値そのまま
+        Assert.Equal(FieldPosition.Shortstop, cards.Single(c => c.IsNow).Position);
+    }
+
+    [Fact]
+    public void FieldCards_Own_ReserveAndDh_HaveNoRedFrame()
+    {
+        Assert.DoesNotContain(MatchScoutView.FieldCards(null, Apt, 50), c => c.IsNow);
+        var dh = MatchScoutView.FieldCards(FieldPosition.DesignatedHitter, Apt, 50);
+        Assert.DoesNotContain(dh, c => c.IsNow);
+        Assert.All(dh, c => Assert.NotNull(c.Value));
+    }
+
+    [Fact]
+    public void FieldCards_Opponent_ShowsOnlyTheCurrentPosition()
+    {
+        var cards = MatchScoutView.FieldCards(FieldPosition.CenterField, null, fielding: 63);
+        var withValue = cards.Where(c => c.Value != null).ToList();
+        Assert.Single(withValue);
+        Assert.Equal(FieldPosition.CenterField, withValue[0].Position);
+        Assert.Equal(63, withValue[0].Value);
+        Assert.True(withValue[0].IsNow);
+    }
+
+    [Fact]
+    public void FieldCards_Opponent_ReserveAndDh_ShowNoValue()
+    {
+        Assert.All(MatchScoutView.FieldCards(null, null, 63), c => Assert.Null(c.Value));
+        Assert.All(MatchScoutView.FieldCards(FieldPosition.DesignatedHitter, null, 63), c => Assert.Null(c.Value));
     }
 
     [Fact]
@@ -320,7 +363,7 @@ public sealed class MatchScoutViewTests
                     var opt = prog.SubstitutionOptions(away);
                     foreach (var r in MatchScoutView.Roster(opt))
                     {
-                        MatchScoutView.Detail(r, away, pitcherView: true, prog.TodayBattingOf(away, r.Player),
+                        MatchScoutView.Detail(r, away, prog.TodayBattingOf(away, r.Player),
                             prog.TodayPitchingOf(away, r.Player), null, null);
                     }
                 }

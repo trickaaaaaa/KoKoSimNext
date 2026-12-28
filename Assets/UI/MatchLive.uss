@@ -351,174 +351,109 @@
 .tmo-back:hover { background-color: var(--sbk-rule-soft); }
 .tmo-ibb__no { margin-right: 16px; }
 
-/* ── 選手能力ビューア（issue #602 → #923・監督決定B案） ──
-   タイムから開く名簿。左＝自校/相手をタブで切り替える一覧（行の右へ能力をランクチップで並べる）、
-   右＝カーソルを当てた1人の詳細（部品 AbilityRow・PitchChartView・StatTable）。
-   器は部品の modal-scrim / modal-card / panel、ヘッダは交代モーダルの msub-* を流用し、
-   ここでは「左右の割り付け」と「行の列合わせ」だけを足す。**読むだけ**の画面なので操作系は
-   タブと閉じるだけ＝CTA 色は持たない（UI原則⑦）。 */
-.mscout-card {
-    width: 94%;
-    height: 94%;
-    padding-left: var(--sp-4);
-    padding-right: var(--sp-4);
-    padding-top: var(--sp-3);
-    padding-bottom: var(--sp-3);
-}
-.mscout-head { flex-direction: row; align-items: center; flex-shrink: 0; margin-bottom: var(--sp-2); }
-.mscout-tabs { margin-left: var(--sp-4); }
+/* ── 選手能力ビューア（issue #3432・案A「1人を大きく」）──────────────────────
+   器・見出し・閉じるは選手交代（MatchSubstitution.uss の sx-*）をそのまま使う（親の scout-modal に sbk sx-scrim）。
+   ここは「左の名簿」と「右の1人」の割り付けだけ。ルールは「.sx-scrim .x」（クラス2つ）で書く。
+   **読むだけ**の画面なので操作系はタブと閉じるだけ＝CTA 色は持たない（UI原則⑦）。 */
 
-/* 一覧（野手11列が入る幅）を伸ばし、詳細欄は残りを取る。あふれは各欄のスクロールに収める。 */
-.mscout-body { flex-direction: row; align-items: stretch; flex-grow: 1; min-height: 0; }
-.mscout-list {
-    flex-grow: 3;
-    flex-basis: 0;
-    min-width: 0;
-    margin-right: var(--sp-4);
-}
-.mscout-list__hd { flex-direction: row; align-items: center; flex-shrink: 0; margin-bottom: var(--sp-1); }
-.mscout-team__name { font-size: var(--fs-body); color: var(--color-chalk); margin: 0 0 0 var(--sp-3); padding: 0; }
-.mscout-scroll { flex-grow: 1; min-height: 0; }
+/* 1人を大きく見せるので、選手交代より一回り広い（1504×824）。 */
+.sx-scrim .sx-card.mscout-card { left: 48px; right: 48px; top: 38px; bottom: 38px; }
+.sx-scrim .mscout-card .sx-body { padding-bottom: 14px; }
 
-/* 詳細欄（右）。 */
-.mscout-detail {
-    flex-grow: 2;
-    flex-basis: 0;
-    min-width: 0;
-    padding: var(--sp-2) var(--sp-3);
-}
-.mscout-detail__head { flex-shrink: 0; margin-bottom: var(--sp-1); }
-.mscout-detail__namerow { flex-direction: row; align-items: center; }
-.mscout-detail__no {
-    font-size: var(--fs-num);
-    color: var(--color-chalk);
-    margin: 0 var(--sp-2) 0 0;
-    padding: 0;
-}
-.mscout-detail__skills { flex-shrink: 0; margin-bottom: var(--sp-1); }
-.mscout-detail__abil { flex-shrink: 0; }
-/* 能力名（「スタミナ」の4文字）が Label の既定余白でランクチップに食い込むのを防ぐ（画面側のリセット）。 */
-.mscout-detail__abil .abil-row__label { margin: 0; padding: 0; }
-/* 持ち球のミニ球種変化チャート（Painter2D 描画のため固定高）。スタメン設定の比較欄と同じ高さ。 */
-.mscout-detail__pitch { height: 150px; flex-shrink: 0; }
-.mscout-detail__stats { flex-shrink: 0; }
-/* 成績表の Label は既定の余白（margin 4/2・padding 4）を持ったまま 22px の行に入ると、ラベル（左上揃え）と
-   値（中央揃え）で縦位置がずれる＝画面側で余白を落として行の中央に揃える。 */
-.mscout-detail__stats .stat-table__lab,
-.mscout-detail__stats .stat-table__scope,
-.mscout-detail__stats .stat-table__val { margin: 0; padding: 0; }
-.mscout-detail__stats .stat-table__lab { -unity-text-align: middle-left; }
-
-/* 区分（打線 / 投手 / 控え）。切替ではないので帯にせず小さく置く（UI原則④）。 */
-.mscout-section {
-    height: 24px;
-    flex-shrink: 0;
-    font-size: var(--fs-cap);
-    color: var(--color-faint);
-    margin: var(--sp-2) 0 0 0;
-    padding: 0;
+/* 左の名簿（幅404）。行高32で20人がスクロールなしで収まる。 */
+.sx-scrim .mscout-list { width: 404px; flex-shrink: 0; min-height: 0; margin-right: 24px; }
+.sx-scrim .mscout-section {
+    height: 28px; flex-shrink: 0;
+    font-size: 14px; color: var(--sbk-sub);
+    margin-top: 6px;
     -unity-text-align: lower-left;
 }
+.sx-scrim .mscout-row {
+    flex-shrink: 0;
+    flex-direction: row; align-items: center;
+    height: 32px;
+    padding: 0 8px 0 4px;
+    border-width: 2px; border-color: rgba(0, 0, 0, 0); border-radius: 6px;
+}
+/* いま出ている選手（次打者・現投手）は淡い面。選んだ行は墨の枠。使えない控えは薄く。 */
+.sx-scrim .mscout-row--now { background-color: var(--sbk-rule-soft); }
+.sx-scrim .mscout-row--shown { border-color: var(--sbk-text); }
+.sx-scrim .mscout-row--used { opacity: 0.45; }
+.sx-scrim .mscout-row__ord { width: 22px; flex-shrink: 0; font-size: 14px; color: var(--sbk-sub); -unity-text-align: middle-center; }
+.sx-scrim .mscout-row__pos { width: 28px; flex-shrink: 0; margin-left: 4px; align-items: center; }
+.sx-scrim .mscout-row__no { margin-left: 8px; }
+.sx-scrim .mscout-row__name { flex-grow: 1; flex-basis: 0; min-width: 0; margin-left: 10px; font-size: 17px; letter-spacing: 1px; color: var(--sbk-text); overflow: hidden; }
+.sx-scrim .mscout-row__grade { width: 34px; flex-shrink: 0; margin-left: 6px; align-items: flex-start; }
 
-/* 行（行高32px基準・UI原則①）。 */
-/* 全行に透明な2pxの枠を持たせる＝詳細に出している行（.mscout-row--shown）だけ枠に色が付いても列がずれない。 */
-.mscout-row {
-    flex-direction: row; align-items: center; height: 32px; flex-shrink: 0;
+/* 右の1人（残り全部）。 */
+.sx-scrim .mscout-detail { flex-grow: 1; flex-basis: 0; min-width: 0; min-height: 0; }
+.sx-scrim .mscout-head { flex-shrink: 0; flex-direction: row; align-items: center; height: 52px; }
+.sx-scrim .mscout-head__name { font-size: 34px; letter-spacing: 3px; color: var(--sbk-text); margin-left: 12px; }
+.sx-scrim .mscout-head .sx-face24 { width: 30px; height: 30px; margin-left: 14px; }
+.sx-scrim .mscout-head .sx-pos24 { margin-left: 14px; }
+.sx-scrim .mscout-head__grade { margin-left: 10px; }
+.sx-scrim .mscout-head .sx-hand { margin-left: 12px; }
+.sx-scrim .mscout-head__skills { margin-left: 16px; flex-direction: row; }
+/* 札の見た目はスタメン設定の比較と同じ（.sbk-cmp-pl .skill-chip）。.sx-card Label が余白を消すのでここで戻す。 */
+.sx-scrim .mscout-head__skills .skill-chip {
+    height: 24px; padding: 0 9px; margin: 0 6px 0 0;
+    font-size: 14px; color: var(--sbk-info);
+    border-color: var(--sbk-card-line-hover); border-radius: 10px;
+}
+.sx-scrim .mscout-cols { flex-grow: 1; flex-basis: 0; min-height: 0; flex-direction: row; margin-top: 10px; }
+.sx-scrim .mscout-pane { flex-direction: column; min-height: 0; min-width: 0; flex-shrink: 0; }
+.sx-scrim .mscout-pane__body { flex-grow: 1; flex-basis: 0; min-height: 0; }
+.sx-scrim .mscout-pane--abil { width: 244px; }
+.sx-scrim .mscout-pane--field { width: 366px; margin-left: 32px; margin-right: 32px; }
+.sx-scrim .mscout-pane--pitch { flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
+/* 能力1行（行高56・ランク38・数字28）。名前を左端、ランクと数字を右端に寄せて縦にそろえる。 */
+.sx-scrim .mscout-pane .abil-row {
+    height: 56px; flex-shrink: 0; margin-bottom: 0;
+    border-bottom-width: 1px; border-bottom-color: var(--sbk-rule-soft);
+}
+.sx-scrim .mscout-pane .abil-row .abil-row__name { flex-grow: 1; flex-basis: 0; width: auto; }
+.sx-scrim .mscout-pane .abil-row .abil-row__label { height: 56px; font-size: 16px; color: var(--sbk-text); }
+.sx-scrim .mscout-pane .abil-row .rank-chip { width: 38px; min-width: 38px; height: 38px; margin-right: 0; }
+.sx-scrim .mscout-pane .abil-row .abil-row__value { width: 54px; height: 56px; font-size: 28px; color: var(--sbk-text); }
+.sx-scrim .mscout-pitch { flex-grow: 1; flex-basis: 0; min-height: 0; max-height: 310px; margin-top: 12px; }
+
+/* 球場の図（メンバー設定と同じ絵 MemberFieldArtElement）。カードは98×38。 */
+.sx-scrim .mscout-field {
+    flex-grow: 1; min-height: 0;
+    border-radius: 14px; overflow: hidden;
+    background-color: var(--sbk-field-deep);
+}
+.sx-scrim .mscout-field .ms-field__art,
+.sx-scrim .mscout-field__slots { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.sx-scrim .mscout-fcard {
+    position: absolute;
+    width: 98px; height: 38px;
+    flex-direction: row; align-items: center;
+    padding: 0 4px;
+    background-color: var(--sbk-patch-bg);
+    border-radius: 7px;
     border-width: 2px; border-color: rgba(0, 0, 0, 0);
 }
-.mscout-row--head { height: 24px; border-bottom-width: 1px; border-bottom-color: var(--color-line-soft); }
-.mscout-row--head .msc__ord,
-.mscout-row--head .msc__pos,
-.mscout-row--head .msc__no,
-.mscout-row--head .msc__name,
-.mscout-row--head .msc__grade,
-.mscout-row--head .msc__hand,
-.mscout-row--head .msc__cell { font-size: var(--fs-cap); color: var(--color-faint); }
-/* いま出ている選手（次打者・現投手）は面で示す。盤面の状態色とは別の「注目」なので線も色も足さない。 */
-.mscout-row--now { background-color: var(--color-panel-deep); }
-/* 詳細欄に出している行（当てた行／既定の1番打者）。選択は墨の枠で示す（UI原則②）。 */
-.mscout-row--shown { border-color: var(--color-line-focus); }
-/* もう使えない控え（出場済み・登板済み＝リエントリー禁止）は沈める。 */
-.mscout-row--used .msc__name,
-.mscout-row--used .msc__pos,
-.mscout-row--used .msc__no,
-.mscout-row--used .msc__grade,
-.mscout-row--used .msc__hand { color: var(--color-faint); }
-.mscout-row--used .msc__abil,
-.mscout-row--used .msc__grade .grade-chip { opacity: 0.45; }
+.sx-scrim .mscout-fcard--empty { width: 42px; padding: 0; justify-content: center; background-color: rgba(251, 250, 246, 0.55); }
+.sx-scrim .mscout-fcard--now { border-color: var(--sbk-red); }
+.sx-scrim .mscout-fcard .rank-chip { min-width: 24px; width: 24px; height: 24px; padding: 0; margin: 0 0 0 4px; flex-shrink: 0; }
+.sx-scrim .mscout-fcard .sx-pos24 { margin: 0; }
+.sx-scrim .mscout-fcard__v { flex-grow: 1; font-size: 18px; color: var(--sbk-text); -unity-text-align: middle-right; }
 
-.msc__ord {
-    width: var(--col-msc-ord);
-    flex-shrink: 0;
-    font-size: var(--fs-cap);
-    color: var(--color-muted);
-    margin: 0; padding: 0;
-    -unity-text-align: middle-right;
-}
-.msc__pos {
-    width: var(--col-msc-pos);
-    flex-shrink: 0;
-    font-size: var(--fs-label);
-    color: var(--color-muted);
-    margin: 0; padding: 0;
-    margin-left: 3px;   /* 打順の「—」とくっついて「一投」の2文字に見えるのを防ぐ（margin:0 より後ろに置く） */
-    -unity-text-align: middle-center;
-}
-.msc__no {
-    width: var(--col-msc-no);
-    flex-shrink: 0;
-    font-size: var(--fs-num);
-    color: var(--color-chalk);
-    margin: 0; padding: 0;
-    -unity-text-align: middle-right;
-}
-/* 人名は明朝（書体3役）。縮むのはここだけ＝能力列が押し出されない。 */
-.msc__name {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-width: 0;
-    font-size: var(--fs-label);
-    color: var(--color-chalk);
-    margin: 0 0 0 var(--sp-2);
-    padding: 0;
-    overflow: hidden;
-}
-.msc__grade {
-    width: var(--col-msc-grade);
-    flex-shrink: 0;
-    align-items: flex-start;
-    justify-content: center;
-    font-size: var(--fs-cap);
-    color: var(--color-muted);
-    margin: 0; padding: 0;
-}
-.msc__hand {
-    width: var(--col-msc-hand);
-    flex-shrink: 0;
-    font-size: var(--fs-cap);
-    color: var(--color-muted);
-    margin: 0; padding: 0;
-}
-
-/* 能力列（タブで野手11項目 / 投手6項目に入れ替わる）。
-   投打（「右投左打」）と先頭のセルが地続きに見えるので、ここで能力の帯を切り離す。 */
-.msc__abil { flex-direction: row; align-items: center; flex-shrink: 0; margin-left: var(--sp-2); }
-.msc__cell {
-    width: var(--col-msc-cell);
-    flex-shrink: 0;
+/* 下段の成績（高さを固定＝行数が変わっても上の線が動かない）。 */
+.sx-scrim .mscout-stats {
+    flex-shrink: 0; height: 102px;
     flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--fs-cap);
-    color: var(--color-muted);
-    margin: 0; padding: 0;
-    -unity-text-align: middle-center;
+    margin-top: 12px; padding-top: 6px;
+    border-top-width: 2px; border-top-color: var(--sbk-text);
 }
-/* 単位つきの物理量（球速）は3桁が入るので広く取る。 */
-.msc__cell--unit { width: var(--col-msc-cell-unit); }
-.msc__unitnum { font-size: var(--fs-cap); color: var(--color-chalk); margin: 0; padding: 0; }
-.msc__unit { font-size: var(--fs-cap); color: var(--color-faint); margin: 0 0 0 2px; padding: 0; }
-.msc__none { font-size: var(--fs-cap); color: var(--color-faint); margin: 0; padding: 0; }
+.sx-scrim .mscout-stats__side { flex-grow: 1; flex-basis: 0; min-width: 0; }
+.sx-scrim .mscout-stats__side--right { margin-left: 44px; }   /* USS に隣接セレクタ（+）は無い */
+.sx-scrim .mscout-stats .stat-table__row { height: 34px; }
+.sx-scrim .mscout-stats .stat-table__row--head { height: 24px; }
+.sx-scrim .mscout-stats .stat-table__lab { width: 44px; font-size: 15px; color: var(--sbk-sub); }
+.sx-scrim .mscout-stats .stat-table__scope { font-size: 14px; letter-spacing: 0; color: var(--sbk-sub); }
+.sx-scrim .mscout-stats .stat-table__val { font-size: 20px; color: var(--sbk-text); }
 
 /* ── 走った！の叫び吹き出し（issue #696）──────────────────────────────────
    置き場は盤面全体に敷いた透明な層。吹き出しは走者の元の塁の側へ置く（2026-10-28 監督決定）。

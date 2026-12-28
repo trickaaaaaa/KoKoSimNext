@@ -30,6 +30,8 @@ namespace KokoSim.Unity.Debugging
         public bool? ManagerAway;
         /// <summary>本番の試合と同じく、監督のチームの交代は監督が選ぶ（採配AIの付いていない側。issue #3305）。</summary>
         public bool PlayerPicks;
+        /// <summary>監督のチームに自校の校IDを持たせる（調子の真値・特殊能力・位置ごとの守備力が実試合と同じに出る。issue #3432）。</summary>
+        public bool ManagerSchool;
         public bool DuelView = true;
         public float Speed = 1f;
         /// <summary>board＝盤面だけ切り抜く / panel＝画面全体 / rig＝3Dリグの描画先そのまま。</summary>
@@ -192,6 +194,7 @@ namespace KokoSim.Unity.Debugging
                     if (m == "home") { r.ManagerAway = false; return true; }
                     return false;
                 case "player_picks": return bool.TryParse(v, out r.PlayerPicks);
+                case "manager_school": return bool.TryParse(v, out r.ManagerSchool);
                 case "duel_view": return bool.TryParse(v, out r.DuelView);
                 case "speed": return TryFloat(v, out r.Speed) && r.Speed > 0;
                 case "duel_seconds": return TryFloat(v, out r.DuelSeconds) && r.DuelSeconds > 0;

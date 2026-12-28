@@ -1,18 +1,30 @@
 using UnityEngine;
 using UnityEngine.UIElements;
 
-namespace KokoSim.Unity.Member
+namespace KokoSim.Unity.Components
 {
     /// <summary>
     /// メンバー設定の球場の絵（背番号1〜9のカードの下地）。556×700 の設計座標で描き、要素の大きさに合わせて
     /// 等倍率で縮める（横は中央・縦は下端そろえ）。カードの置き場所も同じ変換（<see cref="ToLocal"/>）で決める。
     /// メートル座標で描く <see cref="BaseballFieldElement"/>（試合の2D俯瞰は <c>Match2DPlaybackElement</c>）とは別物＝この画面の絵だけを持つ。
     /// 色は scorebook.uss のトークン（--sbk-field-*）から読む。
+    /// メンバー設定と、試合中の選手能力（守備力の図・issue #3432）の2画面が使う部品。
     /// </summary>
     public sealed class MemberFieldArtElement : VisualElement
     {
         public const float DesignW = 556f;
         public const float DesignH = 700f;
+
+        /// <summary>
+        /// 背番号1〜9のカードの中心（設計座標 556×700）。投捕一二三遊左中右の順（<c>MatchScoutView.FieldOrder</c> と同じ）。
+        /// 遊は二塁ベースの左下（三遊間寄り）、二は右下（一二塁間寄り）。外野の3人は扇形の内側。
+        /// </summary>
+        public static readonly Vector2[] CardCenter =
+        {
+            new Vector2(278f, 488f), new Vector2(278f, 640f), new Vector2(452f, 548f),
+            new Vector2(398f, 418f), new Vector2(104f, 548f), new Vector2(158f, 418f),
+            new Vector2(110f, 312f), new Vector2(278f, 252f), new Vector2(446f, 312f),
+        };
 
         private static readonly Vector2 Home = new Vector2(278f, 676f);
         private static readonly Vector2 LeftEnd = new Vector2(-60f, 338f);    // 左のファウルラインの先（本塁から45°）

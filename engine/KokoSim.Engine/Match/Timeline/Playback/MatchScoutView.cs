@@ -34,6 +34,12 @@ public sealed record ScoutRosterRow(
 /// <summary>詳細欄の成績表の1行（指標名・今日・通算）。値は表示用に整形済み（記録が無ければ「—」）。</summary>
 public sealed record ScoutStatRow(string Label, string Today, string Career);
 
+/// <summary>
+/// 球場の図の1枚のカード（issue #3432）。<paramref name="Value"/> が null の位置は「位置のチップだけの半透明カード」。
+/// <paramref name="IsNow"/> は<b>いま試合で就いている位置</b>（赤い枠）。
+/// </summary>
+public sealed record ScoutFieldCard(FieldPosition Position, int? Value, bool IsNow);
+
 /// <summary>能力ビューアの詳細欄（右）の中身。何を出すか／出さないかはここで決まる。</summary>
 public sealed class ScoutDetail
 {
@@ -42,20 +48,23 @@ public sealed class ScoutDetail
     /// <summary>いま試合で就いている位置（控えは null）。<see cref="ScoutRosterRow.Position"/> の写し。</summary>
     public FieldPosition? Position { get; init; }
 
-    /// <summary>投手能力の見方か（false＝野手能力）。能力の行・成績の指標・持ち球チャートがこれで切り替わる。</summary>
-    public bool PitcherView { get; init; }
-
     /// <summary>特殊能力を出すか。自校の選手だけ（相手校は試合中に開示しない＝2026-11-02 監督決定）。</summary>
     public bool ShowSkills { get; init; }
-
-    /// <summary>持ち球チャートを出すか。投手能力の見方のときだけ（両校とも。役割ではゲートしない・#93）。</summary>
-    public bool ShowPitchChart { get; init; }
 
     /// <summary>成績表の列（今日・通算）。</summary>
     public IReadOnlyList<string> StatScopes => MatchScoutView.StatScopes;
 
-    /// <summary>成績表の行（野手の見方＝打撃、投手の見方＝投球）。</summary>
-    public required IReadOnlyList<ScoutStatRow> Stats { get; init; }
+    /// <summary>打撃の成績表の行。</summary>
+    public required IReadOnlyList<ScoutStatRow> BattingStats { get; init; }
+
+    /// <summary>投球の成績表の行。</summary>
+    public required IReadOnlyList<ScoutStatRow> PitchingStats { get; init; }
+
+    /// <summary>打撃の記録（今日か通算）が1つでもあるか。無ければ打撃の表は出さない。</summary>
+    public bool HasBatting { get; init; }
+
+    /// <summary>投球の記録（今日か通算）が1つでもあるか。無ければ投球の表は出さない。</summary>
+    public bool HasPitching { get; init; }
 }
 
 /// <summary>
@@ -63,8 +72,8 @@ public sealed class ScoutDetail
 /// 一覧の並び・<b>表示してよい守備位置</b>・詳細欄に何を出すかを決める。
 ///
 /// <para><b>読むだけ</b>＝<see cref="SubstitutionOptions"/> と成績の観測データを並べ替えるだけで、
-/// 試合の状態を変えず乱数も引かない（不変条件#2）。守備適性（AptitudeStrip）はここに項目を持たない
-/// ＝この画面は守備適性を出してよい判断画面の例外に入っていない（CLAUDE.md・issue #923）。</para>
+/// 試合の状態を変えず乱数も引かない（不変条件#2）。守備力の図（<see cref="FieldCards"/>）は
+/// 自校は9つの位置、相手校は「いま守っている位置」だけを出す（issue #3432・UI原則の例外にこの画面を足した）。</para>
 /// </summary>
 public static class MatchScoutView
 {
@@ -125,12 +134,44 @@ public static class MatchScoutView
         return rows[0];
     }
 
+    /// <summary>球場の図のカードの並び。投捕一二三遊左中右（<c>CardCenter</c> の並びと同じ）。</summary>
+    public static readonly IReadOnlyList<FieldPosition> FieldOrder = new[]
+    {
+        FieldPosition.Pitcher, FieldPosition.Catcher, FieldPosition.FirstBase, FieldPosition.SecondBase,
+        FieldPosition.ThirdBase, FieldPosition.Shortstop, FieldPosition.LeftField, FieldPosition.CenterField,
+        FieldPosition.RightField,
+    };
+
+    /// <summary>
+    /// 球場の図のカード9枚（<see cref="FieldOrder"/> の順）。
+    /// <para><b>自校</b>（<paramref name="ownAptitude"/> が9値で渡る）は9つの位置すべてに値を出す
+    /// ＝選手交代の守備適性（<c>MatchLiveStatsProvider.AptitudeValuesOf</c>）と同じ値。</para>
+    /// <para><b>相手校</b>（<paramref name="ownAptitude"/> が null）は相手の守備力が位置の適性を掛けず地力のまま（#1268）なので、
+    /// <b>いま守っている位置だけ</b> <paramref name="fielding"/> を出し、ほかは値なし。控え・DH はどの位置も値なし。</para>
+    /// いま守っている位置（<paramref name="nowPosition"/>）の赤枠は DH・控えには付かない。
+    /// </summary>
+    public static IReadOnlyList<ScoutFieldCard> FieldCards(FieldPosition? nowPosition, IReadOnlyList<int>? ownAptitude, int fielding)
+    {
+        var cards = new List<ScoutFieldCard>(FieldOrder.Count);
+        for (var i = 0; i < FieldOrder.Count; i++)
+        {
+            var pos = FieldOrder[i];
+            var isNow = nowPosition == pos;
+            int? value = null;
+            if (ownAptitude is not null && ownAptitude.Count == FieldOrder.Count) value = ownAptitude[i];
+            else if (isNow) value = fielding;
+            cards.Add(new ScoutFieldCard(pos, value, isNow));
+        }
+        return cards;
+    }
+
     /// <summary>
     /// 詳細欄の中身。<paramref name="own"/>＝自校の選手か（特殊能力の開示に使う）。
+    /// 野手・投手の見方を切り替えず、打撃と投球の両方を組む（役割でゲートしない・#93）。
     /// 成績は今日（この試合の観測データ）と通算（この試合より前の集計）を並べる。
     /// </summary>
     public static ScoutDetail Detail(
-        ScoutRosterRow row, bool own, bool pitcherView,
+        ScoutRosterRow row, bool own,
         BattingLine? todayBatting, PitchingLine? todayPitching,
         BattingStatLine? careerBatting, PitchingStatLine? careerPitching)
     {
@@ -138,12 +179,12 @@ public static class MatchScoutView
         {
             Player = row.Player,
             Position = row.Position,
-            PitcherView = pitcherView,
             ShowSkills = own,
-            ShowPitchChart = pitcherView,
-            Stats = pitcherView
-                ? PitchingStats(todayPitching, careerPitching)
-                : BattingStats(todayBatting, careerBatting),
+            BattingStats = BattingStats(todayBatting, careerBatting),
+            PitchingStats = PitchingStats(todayPitching, careerPitching),
+            HasBatting = todayBatting is { PlateAppearances: > 0 } || careerBatting is { Games: > 0 },
+            HasPitching = todayPitching is { } t && (t.BattersFaced > 0 || t.Pitches > 0 || t.Outs > 0)
+                          || careerPitching is { Games: > 0 },
         };
     }
 
