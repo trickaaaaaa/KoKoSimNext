@@ -16,7 +16,7 @@ namespace KokoSim.Unity.Match
     ///
     /// <b>なぜ専用ハーネスが要るか</b>: 暴投（WildPitchProb）・捕逸（PassedBallProb）・振り逃げ（DropThirdStrikeReachProb）は、
     /// 素の試合を何試合流しても検証に足る回数が出ない。<see cref="MatchLiveController.CaptureContextOverride"/>
-    /// で確率だけを上げた <see cref="GameContext"/> を挿し、盗塁・バントは采配カードを押して起こす。
+    /// で盗塁の成否だけ振った <see cref="GameContext"/> を挿し、暴投・振り逃げは ForceNextForCapture で強制し、盗塁・バントは采配カードを押して起こす。
     /// 係数の差し替えは撮影中のこのプロセスだけ＝本番の乱数順・統計帯には触れない。
     ///
     /// <b>なぜ帯（等間隔の連写）で撮るか</b>: 節目だけ1枚ずつ撮ると「カメラが寄らない」のか
@@ -95,11 +95,10 @@ namespace KokoSim.Unity.Match
         {
             Baserunning = ctx.Baserunning with
             {
-                // 暴投・捕逸は一塁走者を二塁へ進めてしまう＝これも Battery 組でだけ持ち上げる。
-                WildPitchProb = _set == Set.Battery ? 0.10 : ctx.Baserunning.WildPitchProb,
-                PassedBallProb = _set == Set.Battery ? 0.10 : ctx.Baserunning.PassedBallProb,
-                // 振り逃げは打者を一塁へ置く＝どちらの組でも走者を増やす方向なので常に持ち上げてよい。
-                DropThirdStrikeReachProb = 0.60,
+                // 暴投・捕逸・振り逃げは確率を上げず、窓の頭で ForceNextForCapture（ForcedOutcome）で強制して出す（issue #3419）。
+                // ただし振り逃げは「3球目が低い球／大きく外れた球」（CanBatteryMiss）でしか成り立たず、DroppedThirdStrike の強制は
+                // このゲートを開けない（暴投の強制だけ開ける）。確率は既定のまま、ゲートだけ全開にして強制が効くようにする。
+                BatteryMissLowY = _set == Set.Battery ? 99.0 : ctx.Baserunning.BatteryMissLowY,
                 // issue #489: 盗塁死（タッチアウト）の絵を必ず出す。バイアスを負へ大きく振って
                 // 必ず刺される側へ倒す（margin→logisticのバイアス項なので確実に振り切る）。
                 StealSuccessBias = -3.0,
@@ -166,7 +165,21 @@ namespace KokoSim.Unity.Match
 
                 // 打席数は「打席の頭の窓」で数える（球ごとの窓で数えると MaxPa が球数になる）。
                 bool paHead = _ctrl.AtPaHeadWindowForCapture;
-                if (paHead && !prevPaHead) pa++;
+                if (paHead && !prevPaHead)
+                {
+                    pa++;
+                    // 暴投・振り逃げは確率を上げず、まだ撮れていない種類を強制で出す（撮り終えたら素へ戻る）。
+                    // ForceNext は「次の1打席」への一度きりの予約＝球間の窓ではかけず、打席の頭で1回だけ予約する。
+                    // 暴投は走者一塁が前提、振り逃げは一塁が空いている時だけ成り立つ（走者一塁ではどちらか片方だけ強制する）。
+                    if (_set == Set.Battery)
+                    {
+                        bool first = _ctrl.RunnerOnFirstForCapture;
+                        if (first && !done.Contains("battery-miss"))
+                            _ctrl.ForceNextForCapture(KokoSim.Engine.Debugging.ForcedOutcome.WildPitch);
+                        else if (!first && !done.Contains("drop-third"))
+                            _ctrl.ForceNextForCapture(KokoSim.Engine.Debugging.ForcedOutcome.DroppedThirdStrike);
+                    }
+                }
                 prevPaHead = paHead;
 
                 // ── 采配（窓の頭で1回だけ）───────────────────────────────

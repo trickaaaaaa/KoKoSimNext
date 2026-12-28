@@ -115,18 +115,15 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 稀プレーの確率を「必ず起きる」寄りへ持ち上げた係数。撮影中だけ効く。
+        /// 併殺・死球だけ確率側を持ち上げた係数（暴投・捕逸・振り逃げは強制へ移した）。撮影中だけ効く。
         /// ⚠ <b>撮り終えた種類は素へ戻す</b>。持ち上げっぱなしだと試合そのものが壊れて
-        ///（実測: 振り逃げ 0.50＋暴投/捕逸 0.06 で3回18-0）、弱い側がいつまでも塁に出ず
+        ///（実測: 振り逃げ 0.50＋暴投/捕逸 0.06 で3回18-0。今は暴投・振り逃げは強制へ移した）、弱い側がいつまでも塁に出ず
         /// バント・盗塁・併殺が一度も撮れない。
         /// </summary>
         private static GameContext Boost(GameContext ctx)
         {
             var b = ctx.Baserunning;
-            if (!_already.Contains("wild-pitch"))
-                b = b with { WildPitchProb = 0.06, PassedBallProb = 0.06 };
-            if (!_already.Contains("drop-third"))
-                b = b with { DropThirdStrikeReachProb = 0.50 };
+            // 暴投・捕逸・振り逃げは確率を上げない（NextForced の ForceNextForCapture で強制して出す・issue #3419）。
             // 併殺は確率でなく「守備が幾何で二塁へ投げるか」の境界で決まる（Issue #369）。実測: 素の
             // デモ試合は2試合450打席流して1本も出なかった（弱い守備が常に確実な一塁アウトを取るため）。
             // 転送の見込み下限を下げて＝刺せそうにない相手にも二塁へ投げさせて起こす。
