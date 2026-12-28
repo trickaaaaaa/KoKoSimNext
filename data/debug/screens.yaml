@@ -31,6 +31,7 @@
 #   boost_roster: 95 | {level: 95, cap: 99}     自校の部員の全能力を上げる（勝ち進む分岐を見る用）
 #   transfer: "" | weakest | {school: 123}   監督を転任させる（""＝同じ県でいちばん強い他校・weakest＝いちばん弱い他校）。年度末の判定を待たずに
 #                       打診を開き、ホームの「転任する」と同じ確定処理を通す（記録・配色の持ち越しを見る用）
+#   corrupt_slot: manual2   そのセーブ枠を読めない中身で書きつぶす（壊れた枠の見た目用。撮影の間だけ本物から離れた置き場所）
 #   show: ManagementScreen     画面を開く（GameObject 名＝ScreenRouter の画面名）
 #   click: name | .class[添字]   押す（ClickEvent。Button なら自動で決定キーと同じ NavigationSubmitEvent）
 #   submit: name               決定キーで押す
@@ -2635,6 +2636,20 @@ screens:
       - read: =SaveGameIO.CanSave
       - read: =GameSession.Current.Mode
       - shot: 01-in-tournament
+
+  # ── #3358 壊れたセーブ枠（#575①）：案内文は本文色・「読み込めません」だけ警告色 ──
+  - id: save-corrupt-slot-3358
+    name: "システムタブ: 壊れた枠のカード（案内文は本文色・「読み込めません」だけ警告色。削除の確認も。#575①・#3358）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - corrupt_slot: manual2
+      - set: {SaveSlots.Entry: Tab}
+      - show: SaveSlots
+      - wait: 5
+      - shot: 01-corrupt-card
+      - click: .ssc-btn--trash[1]
+      - shot: 02-corrupt-delete-confirm
 
   # ── セーブ・ロードのリデザイン：縦長のカード3枚（つづきから／セーブデータで共通）＋ロードの汎用ポップアップ ──
   # 手動3へ実際に保存して最後に消す。撮影の間はセーブの置き場所が本物から離れ、手動の枠は写しが置かれる（SaveSandbox・issue #2578）

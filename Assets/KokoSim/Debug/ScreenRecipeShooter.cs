@@ -195,6 +195,7 @@ namespace KokoSim.Unity.Debugging
                     case "boost_roster": return BoostRoster(s);
                     case "transfer": return Transfer(s);
                     case "transfer_offer": return TransferOffer(s);
+                    case "corrupt_slot": return CorruptSlot(s);
                     case "show": return Show(s);
                     case "click": return Press(s, submit: false);
                     case "submit": return Press(s, submit: true);
@@ -491,6 +492,18 @@ namespace KokoSim.Unity.Debugging
                     KokoSim.Engine.Career.TransferEventKind.FreeAgentOffer, cands, CanStay: true));
                 yield return null;
                 _notes.Add($"transfer_offer: {picks.Count}校");
+            }
+
+            /// <summary>
+            /// corrupt_slot: manual2 ＝ そのセーブ枠を、読めない中身で書きつぶす（壊れた枠の見た目を撮る用・#3358）。
+            /// 置き場所は撮影の間だけ本物から離れている（SaveSandbox）ので、本物の枠は壊れない。
+            /// </summary>
+            private IEnumerator CorruptSlot(ScreenStep s)
+            {
+                if (Array.IndexOf(SaveSlots.AllSlotIds, s.Arg) < 0) { Fail(s, "枠の名前は " + string.Join("/", SaveSlots.AllSlotIds)); yield break; }
+                File.WriteAllText(SaveSlots.PathFor(s.Arg), "{ これはセーブではない");
+                _notes.Add($"corrupt_slot: {s.Arg} corrupt={SaveSlots.ReadInfo(s.Arg).Corrupt}");
+                yield return null;
             }
 
             /// <summary>自校の部員の全能力を上げて勝ち進ませる（センバツ・甲子園まで行く分岐を見る用）。値: 95 か {level: 95, cap: 99}。</summary>
