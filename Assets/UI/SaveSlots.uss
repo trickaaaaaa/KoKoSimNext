@@ -163,9 +163,8 @@
     margin-top: var(--sp-1);
     margin-bottom: var(--sp-3);
 }
-/* 詳細ペインの案内文。既定は本文色＝ただの案内（空き枠・セーブ無し）はここに出る。
-   警告色は本当の警告だけに残す（UI原則②）＝読み込み不可・保存できない理由・操作の失敗は
-   --warn を足して赤にする（種別は SaveSlotsController.RenderDetail が知っている。issue #575①）。 */
+/* 詳細ペインの案内文。いまの用途は校名の編集の重複の警告（sr-d-note）だけ。
+   警告色は本当の警告だけに残す（UI原則②）＝--warn を足して赤にする（issue #575①）。 */
 .ss-d__note {
     font-size: var(--fs-label);
     color: var(--color-chalk);

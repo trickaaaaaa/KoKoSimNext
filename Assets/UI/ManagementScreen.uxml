@@ -2,8 +2,8 @@
 <!-- 経営 画面（設計書04 §1.4 資金・§4 合宿 ／ 設計書03 §4 施設・Issue #128）。
      上部は共通トップバー（Components/TopBar.uxml）を単一ソースとして使う。
      上＝部費の年間収支（表示専用。収入と固定支出は年度頭にエンジンが自動処理する）、
-     下＝施設4系統の台帳（行パネル1枚が1系統・右端で1段ずつ買う）。
-     主要CTA（応援団赤）はトップバーの「今週を進める」が持つので、購入は操作系の空の青で出す。 -->
+     下＝施設・練習道具・備品・年契約の4つをタブで切り替える台帳（行パネル1枚が1項目・右端で買う）。
+     主要CTA（応援団赤）はトップバーの「今週を進める」が持つので、購入は部品辞書の ToolButton（白地・空の青の文字）で出す。 -->
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Template name="TopBar" src="Components/TopBar.uxml" />
     <Style src="tokens.uss" />
@@ -25,7 +25,7 @@
           </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- 資金（財布は2つ。部費＝道具・備品・合宿・スカウトの運営費、施設基金＝建物専用の別会計） -->
+        <!-- 資金（財布は部費1つ。施設・道具・備品・合宿・スカウトの支払いは全部ここから出る・issue #1082） -->
         <ui:VisualElement class="card">
           <ui:VisualElement class="card__hd card__hd--tight">
             <ui:Label class="card__hd-title" text="資金" />
