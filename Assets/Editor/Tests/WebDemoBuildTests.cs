@@ -19,13 +19,14 @@ namespace KokoSim.EditorTests
         public void StadiumsToPark_KeepsStandardAndKoshienOnly()
         {
             var parked = WebDemoBuild.StadiumsToPark().Select(Path.GetFileNameWithoutExtension).ToList();
+            // 焼いた球場が1つも無い環境（素材を取っていない clone）は測れない。1つでもあれば残す球場がそろっていること。
+            Assume.That(parked.Count, Is.GreaterThan(0), "外す球場が手元に無い（焼いていない環境）");
             foreach (var m in WebDemoBuild.KeptStadiumModels)
             {
                 var name = DuelStadiumMesh.ResourceNameFor(m);
                 Assert.IsNotNull(Resources.Load<DuelStadiumMesh>(name), $"残す球場 {name} が焼かれていない");
                 CollectionAssert.DoesNotContain(parked, name, $"残す球場 {name} を外している");
             }
-            Assume.That(parked.Count, Is.GreaterThan(0), "外す球場が手元に無い（焼いていない環境）");
             Assert.That(parked.All(n => n.StartsWith(DuelStadiumMesh.ResourceName + "_")), "球場以外を外そうとしている");
         }
 

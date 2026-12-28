@@ -39,6 +39,7 @@ namespace KokoSim.EditorTests
             var field = SpringRegionalEntry.BuildField(myRegion, fmt, calendarYear, myPlacement, yearIndex);
 
             Assert.IsNotEmpty(field, "地区大会の出場校が組めている");
+            Assert.IsTrue(field.Any(s => s.Id != NationService.ManagerSchoolId), "自校以外の出場校が1校以上いる（自校だけだと下の検査が空振りする）");
             foreach (var school in field)
             {
                 if (school.Id == NationService.ManagerSchoolId) continue;   // 自校は県IDがプレイヤーの本拠地のまま

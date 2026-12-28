@@ -13,7 +13,12 @@ namespace KokoSim.EditorTests
     public class WeekAdvanceSideScreenTests
     {
         [SetUp]
-        public void NewGame() => SaveGameIO.ResetForNewGame();
+        public void NewGame()
+        {
+            SaveGameIO.ResetForNewGame();
+            HomeState.Reset();   // 同じ実行で先に走った別のテストの「今週」の行を持ち越さない
+            EventService.Clear();
+        }
 
         [TearDown]
         public void Cleanup()
@@ -28,13 +33,19 @@ namespace KokoSim.EditorTests
         [Test]
         public void FromSideScreen_AdvancesCalendarAndRunsPractice()
         {
-            var week0 = GameClock.Week;
+            var week0 = GameClock.AbsoluteWeekOf(GameClock.YearIndex, GameClock.Week);
             var sum0 = AbilitySum();
 
             // 序盤の数週は練習期間。練習が回れば能力が伸びてフィードに「成長」が積まれる。
-            for (var i = 0; i < 4; i++) WeekAdvance.FromSideScreen(null);
+            // 週ごとにイベントの場面を捨てる（見せていない場面があると次の週へ進まない・issue #1527）。
+            const int weeks = 4;
+            for (var i = 0; i < weeks; i++)
+            {
+                EventService.Clear();
+                WeekAdvance.FromSideScreen(null);
+            }
 
-            Assert.Greater(GameClock.Week, week0, "暦が進む");
+            Assert.AreEqual(week0 + weeks, GameClock.AbsoluteWeekOf(GameClock.YearIndex, GameClock.Week), "暦が週数ぶん進む");
             Assert.Greater(AbilitySum(), sum0, "横の画面から進めても練習が効く（能力の経験値が増える）");
             Assert.IsTrue(HomeState.Current.BuildView().Feed.Any(f => f.When == "今週"), "週のフィードが積まれる");
         }

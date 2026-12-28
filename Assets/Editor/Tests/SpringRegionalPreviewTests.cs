@@ -29,20 +29,15 @@ namespace KokoSim.EditorTests
                 .Take(7).Select(x => x.Id));
             GameSession.Current.SetLastSpringPlacementIdsForTest(placement);
             SpringRegionalEntry.EnterAfterPrefectureTournament(TournamentKind.Spring);
-            // 開幕週まで控える作り（#2300）でも、ここでは開幕まで進めて大会に入れる。OpenIfPending は #2300 で足す口なので、
-            // どちらが先に main へ入っても通るよう反射で呼ぶ（控えが無い＝その場で入った作りなら呼ばない）。
+            // 開幕週まで控える作り（#2300）でも、ここでは開幕まで進めて大会に入れる（控えが無い＝その場で入った作りなら呼ばない）。
             GameClock.Restore(new SaveState
             {
                 Week = TournamentDate.OpeningWeek(TournamentEntry.Schedule, new SeasonCalendar(), TournamentKind.SpringRegional),
                 YearIndex = 1,
             });
-            if (GameSession.Current.Mode != GameMode.Tournament)
-            {
-                var open = typeof(SpringRegionalEntry).GetMethod("OpenIfPending");
-                open?.Invoke(null, null);
-            }
-            Assume.That(GameSession.Current.Mode, Is.EqualTo(GameMode.Tournament), "前提: 春季地区大会に入れた");
-            Assume.That(GameSession.Current.Kind, Is.EqualTo(TournamentKind.SpringRegional));
+            if (GameSession.Current.Mode != GameMode.Tournament) SpringRegionalEntry.OpenIfPending();
+            Assert.That(GameSession.Current.Mode, Is.EqualTo(GameMode.Tournament), "前提: 春季地区大会に入れた");
+            Assert.That(GameSession.Current.Kind, Is.EqualTo(TournamentKind.SpringRegional));
         }
 
         [Test]

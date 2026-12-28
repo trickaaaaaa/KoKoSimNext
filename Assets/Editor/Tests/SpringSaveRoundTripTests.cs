@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using KokoSim.Engine.Saves;
+using KokoSim.Engine.Season;
 using KokoSim.Unity.Shell;
 using NUnit.Framework;
 
@@ -80,6 +81,13 @@ namespace KokoSim.EditorTests
 
             Assert.IsNotNull(GameSession.Current.LastSpringPlacementIds,
                 "ロード後に春季県大会の順位が消えている＝地区大会への連鎖が切れる");
+
+            // 連鎖そのもの: 復元した順位で地区大会の判定を呼ぶと、自校が出場校に入って（即入場か開幕待ちの控えへ）進む。
+            GameClock.Restore(new SaveState { Week = 4, YearIndex = 1 });
+            var entered = SpringRegionalEntry.EnterAfterPrefectureTournament(TournamentKind.Spring);
+            var pending = GameSession.Current.PendingSpringRegionalOpeningFieldIds;
+            var chained = entered || (pending != null && pending.Contains(NationService.ManagerSchoolId));
+            Assert.IsTrue(chained, "復元した春季県大会の順位から春季地区大会へ連鎖し、自校が出場校（または開幕待ちの控え）に入る");
         }
 
         /// <summary>
