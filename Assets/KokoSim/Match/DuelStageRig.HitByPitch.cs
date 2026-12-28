@@ -490,8 +490,8 @@ namespace KokoSim.Unity.Match
         internal (Vector3 Left, Vector3 Right) HbBatterFeetForTest() => (HbFoot(0), HbFoot(1));
 
         /// <summary>
-        /// 球の表面から打者の体の表面までの距離[m]（負＝めり込み）。体は蒸し焼き（BakeMesh）したスキンメッシュの
-        /// 頂点で測る＝骨の筒の近似でなく、絵に出ている体そのもの。球の半径は <see cref="HbBallRadiusM"/>。
+        /// 球の表面から打者の体の表面までの距離[m]（負＝めり込み）。体は CPU スキニング（BakeMesh）した三角形で測る＝
+        /// 骨の筒の近似でなく、絵に出ている体そのもの。頂点だけで測ると、粗いメッシュの面の真ん中が遠く出る。
         /// </summary>
         internal float HbBallToBodySurfaceForTest()
         {
@@ -499,34 +499,45 @@ namespace KokoSim.Unity.Match
             var c = _ball.transform.position;
             float best = float.MaxValue;
             var tmp = new Mesh();
+            var verts = new List<Vector3>(); var tris = new List<int>();
             foreach (var smr in _batter.Go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 if (!smr.gameObject.activeInHierarchy || smr.sharedMesh == null) continue;
                 smr.BakeMesh(tmp);
                 var m = smr.transform.localToWorldMatrix;
-                foreach (var v in tmp.vertices)
+                tmp.GetVertices(verts); tris.Clear(); tmp.GetTriangles(tris, 0);
+                for (int i = 0; i + 2 < tris.Count; i += 3)
                 {
-                    float d = (m.MultiplyPoint3x4(v) - c).sqrMagnitude;
-                    if (d < best) best = d;
+                    var a = m.MultiplyPoint3x4(verts[tris[i]]); var b = m.MultiplyPoint3x4(verts[tris[i + 1]]); var d = m.MultiplyPoint3x4(verts[tris[i + 2]]);
+                    float q = (ClosestOnTriangle(c, a, b, d) - c).sqrMagnitude;
+                    if (q < best) best = q;
                 }
             }
             Object.DestroyImmediate(tmp);
             return Mathf.Sqrt(best) - HbBallRadiusM;
         }
 
-        private const float HbBallRadiusM = 0.037f;
-
-        internal string HbDumpForTest()
+        /// <summary>点 p から三角形 abc への最近点（Ericson, Real-Time Collision Detection）。</summary>
+        private static Vector3 ClosestOnTriangle(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
         {
-            var an = _batter.Animator; string P(HumanBodyBones b) { var v = _root.transform.InverseTransformPoint(an.GetBoneTransform(b).position); return $"({v.x:F2},{v.y:F2},{v.z:F2})"; }
-            var bp = _ball.transform.localPosition;
-            var c = _ball.transform.position; float best = float.MaxValue; Vector3 bv = Vector3.zero; var tmp = new Mesh();
-            foreach (var smr in _batter.Go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-            { if (!smr.gameObject.activeInHierarchy || smr.sharedMesh == null) continue; smr.BakeMesh(tmp); var m = smr.transform.localToWorldMatrix;
-              foreach (var v in tmp.vertices) { var w = m.MultiplyPoint3x4(v); float d = (w - c).sqrMagnitude; if (d < best) { best = d; bv = _root.transform.InverseTransformPoint(w); } } }
-            Object.DestroyImmediate(tmp);
-            return $"part={_hbPart} mirrored={_batter.Mirrored} ball=({bp.x:F2},{bp.y:F2},{bp.z:F2}) hips={P(HumanBodyBones.Hips)} chest={P(HumanBodyBones.Chest)} LUA={P(HumanBodyBones.LeftUpperArm)} LLA={P(HumanBodyBones.LeftLowerArm)} LUL={P(HumanBodyBones.LeftUpperLeg)} LLL={P(HumanBodyBones.LeftLowerLeg)} LF={P(HumanBodyBones.LeftFoot)} RLL={P(HumanBodyBones.RightLowerLeg)} RF={P(HumanBodyBones.RightFoot)} nearestVertex=({bv.x:F2},{bv.y:F2},{bv.z:F2}) dist={Mathf.Sqrt(best):F3}";
+            var ab = b - a; var ac = c - a; var ap = p - a;
+            float d1 = Vector3.Dot(ab, ap), d2 = Vector3.Dot(ac, ap);
+            if (d1 <= 0f && d2 <= 0f) return a;
+            var bp = p - b; float d3 = Vector3.Dot(ab, bp), d4 = Vector3.Dot(ac, bp);
+            if (d3 >= 0f && d4 <= d3) return b;
+            float vc = d1 * d4 - d3 * d2;
+            if (vc <= 0f && d1 >= 0f && d3 <= 0f) return a + ab * (d1 / (d1 - d3));
+            var cp = p - c; float d5 = Vector3.Dot(ab, cp), d6 = Vector3.Dot(ac, cp);
+            if (d6 >= 0f && d5 <= d6) return c;
+            float vb = d5 * d2 - d1 * d6;
+            if (vb <= 0f && d2 >= 0f && d6 <= 0f) return a + ac * (d2 / (d2 - d6));
+            float va = d3 * d6 - d5 * d4;
+            if (va <= 0f && d4 - d3 >= 0f && d5 - d6 >= 0f) return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
+            float den = 1f / (va + vb + vc);
+            return a + ab * (vb * den) + ac * (vc * den);
         }
+
+        private const float HbBallRadiusM = 0.037f;
 
         /// <summary>歩き出しの向き: 腰の動き（ステージローカル・水平）と、打者から一塁へ向かう向きのなす角[度]。</summary>
         internal static float HbAngleToFirstForTest(Vector3 walk, Vector3 batter)

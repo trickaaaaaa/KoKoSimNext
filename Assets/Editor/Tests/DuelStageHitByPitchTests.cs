@@ -151,7 +151,6 @@ namespace KokoSim.EditorTests
                 prevStage = st;
             }
             Assert.That(atHit, Is.Not.NaN, "当たらない");
-            if (Mathf.Abs(atHit) >= 0.05f) Assert.Fail("DUMP " + rig.HbDumpForTest());
             Assert.That(Mathf.Abs(atHit), Is.LessThan(0.05f), $"当たる瞬間の球と体の表面の距離が {atHit * 100f:F1}cm");
             Assert.That(minBefore, Is.GreaterThan(-0.03f), $"球が体を突き抜けた（最も深いところ {minBefore * 100f:F1}cm）");
         }
