@@ -785,7 +785,8 @@ namespace KokoSim.Unity.Home
         {
             if (_dialog != null) _dialog.style.display = DisplayStyle.None;
             // 試合前スタメン設定画面へ遷移（タブ常設ではなく、この試合開始フローからのみ表示）。
-            // 確定（OK）でホームへ戻り、AwaitingMatchStart を見て自校戦を消化する。
+            // 確定（OK）で対戦カード画面（MatchPreview）へ進み、その「試合開始」で MatchStartFlow.Begin が
+            // AwaitingMatchStart を消費して自校戦を始める（ホームは立てるだけで読まない）。
             var router = KokoSim.Unity.Shell.ScreenRouter.Instance;
             if (router != null)
             {
