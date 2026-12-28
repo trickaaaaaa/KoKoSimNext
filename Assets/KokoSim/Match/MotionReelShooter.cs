@@ -24,7 +24,7 @@ namespace KokoSim.Unity.Match
     /// スイングが丸ごと落ちる。毎フレーム輪（<see cref="PreRollFrames"/> コマ）へ入れ続け、種類が判った
     /// 時点で輪の中身を先に書き出す。
     ///
-    /// <b>なぜ確率を持ち上げるか</b>: 暴投 0.0012・捕逸 0.0008・振り逃げ 0.001 は素の試合では
+    /// <b>なぜ確率を持ち上げるか</b>: 暴投・捕逸・振り逃げの確率は素の試合では
     /// 出ない（<see cref="MidPaPlayShooter"/> と同じ理由）。<see cref="MatchLiveController.CaptureContextOverride"/>
     /// で撮影中のこのプロセスだけ差し替える＝本番の乱数順・統計帯には触れない。
     ///
@@ -124,23 +124,23 @@ namespace KokoSim.Unity.Match
         {
             var b = ctx.Baserunning;
             if (!_already.Contains("wild-pitch"))
-                b = b with { WildPitchProb = 0.06, PassedBallProb = 0.06 };     // 既定 0.0012 / 0.0008
+                b = b with { WildPitchProb = 0.06, PassedBallProb = 0.06 };
             if (!_already.Contains("drop-third"))
-                b = b with { DropThirdStrikeReachProb = 0.50 };                 // 既定 0.001
+                b = b with { DropThirdStrikeReachProb = 0.50 };
             // 併殺は確率でなく「守備が幾何で二塁へ投げるか」の境界で決まる（Issue #369）。実測: 素の
             // デモ試合は2試合450打席流して1本も出なかった（弱い守備が常に確実な一塁アウトを取るため）。
             // 転送の見込み下限を下げて＝刺せそうにない相手にも二塁へ投げさせて起こす。
             if (!_already.Contains("double-play"))
                 b = b with
                 {
-                    DoublePlayAttemptMinRelaySuccess = 0.10,   // 既定 0.80
-                    DoublePlayPivotTransferSeconds = 0.45,     // 既定 0.90
-                    DoublePlayRelayBias = -0.35,               // 既定 0.00（負＝打者アウト寄り）
+                    DoublePlayAttemptMinRelaySuccess = 0.10,
+                    DoublePlayPivotTransferSeconds = 0.45,
+                    DoublePlayRelayBias = -0.35,               // 負＝打者アウト寄り
                 };
             ctx = ctx with { Baserunning = b };
             // 死球は「体側ウィンドウへ入った球を避けられる確率」の裏返しなので、回避を下げて起こす。
             if (!_already.Contains("hit-by-pitch"))
-                ctx = ctx with { Pitching = ctx.Pitching with { HbpDodgeProb = 0.10 } };  // 既定 0.85
+                ctx = ctx with { Pitching = ctx.Pitching with { HbpDodgeProb = 0.10 } };
             return ctx;
         }
 

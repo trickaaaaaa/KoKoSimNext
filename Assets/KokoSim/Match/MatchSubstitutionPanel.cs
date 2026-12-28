@@ -95,6 +95,8 @@ namespace KokoSim.Unity.Match
         /// 値は名簿のもの（怪我・スランプの補正を含まない）を出すので、名簿への join は Shell 側
         /// （<see cref="MatchLiveStatsProvider.AptitudeValuesOf"/>）に任せて注入する。null なら帯を出さない。
         /// </param>
+        /// <param name="pitchChart">持ち球のミニ球種チャートのデータを選手から引く（<see cref="MatchLiveStatsProvider.PitchChartOf"/>）。null ならチャートを出さない。</param>
+        /// <param name="conditionOf">調子の顔を選手から引く（試合中の HUD と同じ源の MatchLiveStatsProvider.ConditionOf を選手単位にしたもの）。null なら出さない。</param>
         public MatchSubstitutionPanel(VisualElement root, System.Action onApplied,
             System.Func<int?, IReadOnlyList<int>> aptitudeValues = null,
             System.Func<Player, List<PitchChartDatum>> pitchChart = null,
