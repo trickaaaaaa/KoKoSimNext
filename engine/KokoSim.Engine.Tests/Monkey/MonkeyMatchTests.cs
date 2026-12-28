@@ -94,6 +94,18 @@ public sealed class MonkeyMatchTests
     }
 
     [Fact]
+    public void IllegalCases_PokedMatchResult_IsCheckedByInvariants_AsObservationOnly()
+    {
+        // DH の操作を撃った試合の結果も MatchInvariants に掛かる（#3321）。違反が出ても署名は illegal-effect:poke: の観察で、Bug にはならない。
+        foreach (var seed in new ulong[] { 8, 9, 10, 11, 12, 13 })
+        {
+            var o = MonkeyMatch.Run(new MonkeyCase(MonkeyKind.Illegal, seed));
+            Assert.All(o.Failures.Where(f => f.Signature.StartsWith("illegal-effect:poke:")), f => Assert.Equal(FailureSeverity.Observation, f.Severity));
+            Assert.DoesNotContain(o.Failures, f => f.Severity == FailureSeverity.Bug);
+        }
+    }
+
+    [Fact]
     public void ExceptionInIllegalKind_IsAnObservation_NotABug()
     {
         var e = new InvalidOperationException("boom");
