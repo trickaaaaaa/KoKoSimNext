@@ -1897,6 +1897,7 @@ namespace KokoSim.Unity.Match
         private void FixBatterPose()
         {
             if (_batter == null || _batter.Animator == null) return;
+            if (_hbOn && _hbStage >= 1) return;   // 死球の収録にスイング用の補正（膝・胴・頭・握り）をかけない（issue #3306）
             // 向きは補正より先（骨のワールド位置が動く＝視線の狙いが変わる）。
             // 構えを差し替えていないときは触らない＝従来の絵と1ビットも変えない
             if (_cal.IdleFromOwnClip >= 0.5f) SyncBatterYaw();
@@ -2454,6 +2455,9 @@ namespace KokoSim.Unity.Match
         public void ResetForNewPlateAppearance()
         {
             if (!Available) return;
+            // 死球の場面の後始末は**打者を構えへ戻す前**（issue #3306）。場面が残ったままだと FixBatterPose が補正を飛ばし、
+            // 同じ打席に続けて入る次の打者が、最初の1コマだけ体がねじれて足の交差した姿勢で映った
+            HbStop();
             ResetBatterToStance();
             // 前の打席最後の投球の狙い寄り・残差の体寄せ（issue #396 ①②）を引きずらない＝
             // 較正の固定位置へ戻してから待機クリップへ（順序が逆だと RewindActor が古い BasePos へ戻す）
@@ -3058,7 +3062,14 @@ namespace KokoSim.Unity.Match
                     if (!_batterBunting) SetTakeLoad(flight);
                     break;
                 case DuelPitchOutcome.HitByPitch:
-                    // 足上げの途中（PreLoad）から死球へは姿勢差が大きいのでクロスフェードで繋ぐ
+                    // 当たる約0.24秒前にとっさに避け始め、当たる場所（球の高さ）で動きを変える（issue #3306）
+                    float hbpY = pitch?.PlateY ?? 0.9f;
+#if UNITY_EDITOR
+                    if (DuelTuning.HbpPlateYForCapture >= 0f) hbpY = DuelTuning.HbpPlateYForCapture;   // 撮影用（強制発動の死球は高さが無い）
+#endif
+                    if (HbBegin(flight, hbpY)) break;
+                    // 新しい収録（Type03/04）が無い環境は従来の1本（Type01）へ落とす。足上げの途中（PreLoad）からは
+                    // 姿勢差が大きいのでクロスフェードで繋ぐ
                     if (_batterPreLoaded) CrossfadeActorToClip(_batter, _hbpClip, HbpReact - flight, 4.2f, 0.15f);
                     else SetActorClip(_batter, _hbpClip, HbpReact - flight, 4.2f);
                     _batter.Speed = 1f;   // PreLoad の LoadSpeed を持ち越さない（SetActorClip は倍率を戻さない。issue #1264②）
@@ -3626,6 +3637,7 @@ namespace KokoSim.Unity.Match
         private void UpdateBall(float deltaTime)
         {
             if (_ball == null) return;
+            if (_hbOn && _hbStage >= 2) return;   // 当たった後の球は死球の場面が動かす（issue #3306）
             if (_battedT >= 0f)
             {
                 // 守備ビューへ渡った後（_fieldPlay != null）は SetFieldTime が球の位置・残像を
@@ -4230,6 +4242,7 @@ namespace KokoSim.Unity.Match
             // ボールはフルレート（design-18 §4.5-②「球筋の読みやすさはゲーム性なので量子化しない」）。
             // キャラのコマ打ちループより前に進める＝同フレームのポーズと球位置が同じ時刻を指す
             UpdateBall(deltaTime);
+            HbBefore(deltaTime);   // 死球の場面の切り替え（issue #3306）。骨を動かす前
             StepCatcherAimSlide(deltaTime);   // 捕手の構えの狙いへの寄せ（フルレート・issue #3008）
 
             // 残差の体寄せの時計（球の時計と別。捕球後の戻りは球がミットの中で消えた後まで続く）。
@@ -4279,8 +4292,10 @@ namespace KokoSim.Unity.Match
                 {
                     FixPitcherPoseFixes();
                 }
+                HbAfter(true, deltaTime);   // 死球の場面の骨の補正（issue #3306）。AlignBat の後＝バットも上書きする
                 SampleBatTrail();      // AlignBat の**後**＝組み上がったバットの端点を採る
             }
+            else HbAfter(false, deltaTime);
         }
 
         /// <summary>

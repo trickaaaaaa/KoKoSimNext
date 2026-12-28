@@ -116,6 +116,7 @@ namespace KokoSim.Unity.Match
             var pIdle = LoadClip(TimeoutPitcherIdleClipName);
             if (run == null || walk == null || pIdle == null) return false;
             if (!EnsureMessenger(run)) return false;
+            HbStop();   // 死球の場面の途中なら畳む（投手の打ち切りを戻してから姿勢を控える。issue #3306）
 
             // 投手・捕手は対決の状態を控える（終わったら丸ごと戻す。EndFieldPlay と同じ作法）
             _toPitcherSnap = Snapshot(_pitcher);

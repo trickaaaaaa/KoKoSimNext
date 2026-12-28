@@ -174,6 +174,7 @@ namespace KokoSim.Unity.Match
             if (!EnsureWalkoffPool()) return false;
             EnsureFieldCast();
             if (_fieldCast.Count == 0) return false;
+            HbStop();   // 死球の場面の途中なら畳む（押し出しのサヨナラ死球。issue #3306）
             _woPitcherSnap = Snapshot(_pitcher);
             _woCatcherSnap = Snapshot(_catcher);
             PlaceFieldCastAtDefault();

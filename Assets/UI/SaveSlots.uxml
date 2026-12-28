@@ -141,6 +141,10 @@
                                 <ui:Label class="ss-cr__v" text="「国土数値情報（行政区域データ）」（国土交通省 https://nlftp.mlit.go.jp/ksj/ ・CC BY 4.0）を加工して作成・Natural Earth" />
                             </ui:VisualElement>
                             <ui:VisualElement class="ss-cr">
+                                <ui:Label class="ss-cr__k" text="手の形" />
+                                <ui:Label class="ss-cr__v" text="Handcraft（MIT・(c) 2026 Kevin Ngo）" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="ss-cr">
                                 <ui:Label class="ss-cr__k" text="フォント" />
                                 <ui:Label class="ss-cr__v" text="Noto Sans JP・しっぽり明朝 B1・DotGothic16・Anton・Dela Gothic One（SIL OFL 1.1）" />
                             </ui:VisualElement>
@@ -184,6 +188,14 @@
                         </ui:VisualElement>
                         <ui:VisualElement class="card__body">
                             <ui:Label name="credits-delagothic-body" class="f-body ss-credits-body" text="" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="card">
+                        <ui:VisualElement class="card__hd card__hd--tight">
+                            <ui:Label class="card__hd-title" text="Handcraft" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="card__body">
+                            <ui:Label name="credits-handcraft-body" class="f-body ss-credits-body" text="" />
                         </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:ScrollView>

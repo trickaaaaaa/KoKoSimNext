@@ -427,6 +427,12 @@ namespace KokoSim.Unity.Match
         /// <summary>スクショ用（issue #3288）: 野手を全員左投げにする（左投げの走りながら投げる絵を確かめる用）。次のプレーの前に当たる。</summary>
         public static bool FieldersForceLeftForCapture;
 
+        /// <summary>
+        /// スクショ用（issue #3306）: 死球が当たる高さ[m]を決める（負＝強制しない）。強制発動の死球は投球を省いて高さが無いので、
+        /// 腕（1.05以上）・背中（0.60以上）・足（それ未満）を撮り分けるのに使う。
+        /// </summary>
+        public static float HbpPlateYForCapture = -1f;
+
         /// <summary>スクショ用（issue #1734 の見比べ）: 真にすると打者走者の駆け抜けレッグを補わない（旧挙動）。</summary>
         public static bool BatterOverrunLegOffForCapture;
 
