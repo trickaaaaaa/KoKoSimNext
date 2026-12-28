@@ -89,45 +89,72 @@ namespace KokoSim.Unity.Match
                 float c = (along[0] + along[1]) * 0.5f; float lowest = knob + GripKnobMarginM + width * 0.5f;
                 along[0] = Mathf.Max(lowest, c - width * 0.5f); along[1] = along[0] + width;
             }
+            // 手の向きを先に決める（腕が届くかは手の向きしだい）。届かないときは両手を軸に沿って寄せて間隔を守る
+            var st = new GripSide[2];
             for (int s = 0; s < 2; s++)
             {
                 bool left = s == 0;
-                var hd = left ? lhT : rhT;
-                var mid = an.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
+                var g = new GripSide { Left = left, Hd = left ? lhT : rhT };
+                g.Mid = an.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
                 var idx = an.GetBoneTransform(left ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal);
                 var lit = an.GetBoneTransform(left ? HumanBodyBones.LeftLittleProximal : HumanBodyBones.RightLittleProximal);
-                var ua = an.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
-                var la = an.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
-                if (mid == null || idx == null || lit == null || ua == null || la == null) continue;
-                var fist = HandCenter(hd, mid, FistGripT); var rot0 = hd.rotation; var pos0 = hd.position;
-                Vector3 Up() => (mid.position - hd.position).normalized;
-                Vector3 Lat() => Vector3.ProjectOnPlane(idx.position - lit.position, Up()).normalized;
-                var lat = Lat(); var up = Up(); var nr = Vector3.Cross(up, lat);
+                g.Ua = an.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+                g.La = an.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+                if (g.Mid == null || idx == null || lit == null || g.Ua == null || g.La == null) return;
+                var hd = g.Hd; var mid = g.Mid; var la = g.La;
+                var fist = HandCenter(hd, mid, FistGripT); g.Rot0 = hd.rotation; g.Pos0 = hd.position;
+                var lat = Vector3.ProjectOnPlane(idx.position - lit.position, (mid.position - hd.position).normalized).normalized;
+                var up = (mid.position - hd.position).normalized; var nr = Vector3.Cross(up, lat);
                 bool flip = left != _batter.Mirrored; if (flip) nr = -nr;   // 握る側（右手＝指先×人差し指側）
                 // 1) 手の向き: 指の付け根の並び＝バット、指先＝前腕の延長（手首は少しだけ傾いてよい）
                 var fore = (fist - la.position).normalized; var flatUp = Vector3.ProjectOnPlane(fore, axis).normalized;
-                if (flatUp.sqrMagnitude < 0.5f) continue;
+                if (flatUp.sqrMagnitude < 0.5f) return;
                 float tilt = Mathf.Clamp(Vector3.SignedAngle(flatUp, fore, Vector3.Cross(flatUp, axis)), -GripWristTiltMaxDeg, GripWristTiltMaxDeg);
-                var tq = Quaternion.AngleAxis(tilt, Vector3.Cross(flatUp, axis)); var upW = tq * flatUp; var latW = tq * axis;
-                float chir = flip ? -1f : 1f; var nrW = Vector3.Cross(upW, latW) * chir;
-                var full = Quaternion.LookRotation(upW, latW) * Quaternion.Inverse(Quaternion.LookRotation(up, lat));
-                hd.rotation = Quaternion.Slerp(Quaternion.identity, full, w) * hd.rotation; nr = Vector3.Slerp(nr, nrW, w).normalized;
-                // 2) 手のひらの面がバットの芯から半径ぶん離れるように置く
-                var on = _gripBatP + axis * along[s];
-                var off = -nrW * GripPalmOffM - upW * GripPalmDeepM;
-                var fistWant = on + (off - axis * Vector3.Dot(off, axis));   // 手首の傾きぶん芯の方向へずれないよう、バットの軸に直交させる
-                var r = hd.rotation; var wrist = fistWant - (HandCenter(hd, mid, FistGripT) - hd.position);
-                DuelIk.TwoBoneIk(ua, la, hd, Vector3.Lerp(pos0, wrist, w), 0f);
-                // 前腕のひねり: 手の回りの半分を前腕に持たせる（手首でねじれて見えない）
-                hd.rotation = r;
-                {
-                    var fa = (hd.position - la.position).normalized; var hb = Vector3.ProjectOnPlane(nr, fa).normalized;
-                    float before = Vector3.SignedAngle(Vector3.ProjectOnPlane(rot0 * (Quaternion.Inverse(r) * nr), fa), hb, fa); var hp = hd.position;
-                    la.rotation = Quaternion.AngleAxis(Mathf.Clamp(before, -90f, 90f) * GripForeShare * w, fa) * la.rotation; hd.position = hp; hd.rotation = r;
-                }
-                // 3) 指を巻き付ける
-                GripShapeHand(an, left, HandShapes.Grip, w, nrW); WrapFingers(an, left, axis, nrW, upW, w);
+                var tq = Quaternion.AngleAxis(tilt, Vector3.Cross(flatUp, axis)); g.UpW = tq * flatUp; g.LatW = tq * axis;
+                float chir = flip ? -1f : 1f; g.NrW = Vector3.Cross(g.UpW, g.LatW) * chir;
+                var full = Quaternion.LookRotation(g.UpW, g.LatW) * Quaternion.Inverse(Quaternion.LookRotation(up, lat));
+                hd.rotation = Quaternion.Slerp(Quaternion.identity, full, w) * hd.rotation; g.Nr = Vector3.Slerp(nr, g.NrW, w).normalized;
+                g.R = hd.rotation; g.PalmToWrist = HandCenter(hd, mid, FistGripT) - hd.position;
+                // 手のひらの面がバットの芯から半径ぶん離れる（手首の傾きぶん芯の方向へずれないよう、オフセットをバットの軸に直交させる）
+                var off = -g.NrW * GripPalmOffM - g.UpW * GripPalmDeepM; g.Off = off - axis * Vector3.Dot(off, axis);
+                g.L1 = Vector3.Distance(g.Ua.position, g.La.position); g.L2 = Vector3.Distance(g.La.position, hd.position);
+                st[s] = g;
             }
+            // 腕が届く範囲へ、両手をそろえて軸に沿って寄せる（0に近い寄せ幅から探す）
+            float shift = 0f;
+            for (int i = 0; i <= 24; i++)
+            {
+                float cand = i == 0 ? 0f : ((i & 1) == 1 ? 1 : -1) * ((i + 1) / 2) * 0.005f;
+                if (along[0] + cand < knob + GripKnobMarginM + width * 0.5f - 1e-4f) continue;   // 下の手がグリップエンドへはみ出さない
+                bool ok = true;
+                for (int s = 0; s < 2 && ok; s++)
+                {
+                    var g = st[s]; var tgt = _gripBatP + axis * (along[s] + cand) + g.Off - g.PalmToWrist;
+                    ok = Vector3.Distance(g.Ua.position, tgt) <= (g.L1 + g.L2) * 0.99f;
+                }
+                if (ok) { shift = cand; break; }
+            }
+            for (int s = 0; s < 2; s++)
+            {
+                var g = st[s]; var hd = g.Hd;
+                var on = _gripBatP + axis * (along[s] + shift);
+                var wrist = on + g.Off - g.PalmToWrist;
+                DuelIk.TwoBoneIk(g.Ua, g.La, hd, Vector3.Lerp(g.Pos0, wrist, w), 0f);
+                // 前腕のひねり: 手の回りの半分を前腕に持たせる（手首でねじれて見えない）
+                hd.rotation = g.R;
+                {
+                    var fa = (hd.position - g.La.position).normalized; var hb = Vector3.ProjectOnPlane(g.Nr, fa).normalized;
+                    float before = Vector3.SignedAngle(Vector3.ProjectOnPlane(g.Rot0 * (Quaternion.Inverse(g.R) * g.Nr), fa), hb, fa); var hp = hd.position;
+                    g.La.rotation = Quaternion.AngleAxis(Mathf.Clamp(before, -90f, 90f) * GripForeShare * w, fa) * g.La.rotation; hd.position = hp; hd.rotation = g.R;
+                }
+                // 指を巻き付ける
+                GripShapeHand(an, g.Left, HandShapes.Grip, w, g.NrW); WrapFingers(an, g.Left, axis, g.NrW, g.UpW, w);
+            }
+        }
+
+        private struct GripSide
+        {
+            public bool Left; public Transform Hd, Mid, Ua, La; public Quaternion Rot0, R; public Vector3 Pos0, UpW, LatW, NrW, Nr, PalmToWrist, Off; public float L1, L2;
         }
 
         /// <summary>指の節をバットの表面に沿わせる。節の長さとバットの太さから、各関節が芯から一定の距離に来る角度を解く。</summary>
