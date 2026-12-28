@@ -186,8 +186,16 @@ namespace KokoSim.Unity.Match
             var spine = a.Animator.GetBoneTransform(HumanBodyBones.Spine);
             if (hips == null || spine == null) return;
             if (hips.localPosition == _rtPosedHips && Mathf.Abs(Quaternion.Dot(spine.localRotation, _rtPosedSpine)) > 0.9999999f) return;
-            LowerRunningThrowPose(a, t);
-            TwistRunningThrowOverlay(t);
+            // 左投げ（鏡映）は、鏡を外した空間で骨を回す（負のスケールの下では回す向きが裏返る。EvaluateGraph と同じ扱い）
+            var node = a.Mirrored ? a.MirrorNode : null;
+            var mirrored = node != null ? node.localScale : Vector3.one;
+            if (node != null) node.localScale = Vector3.one;
+            try
+            {
+                LowerRunningThrowPose(a, t);
+                TwistRunningThrowOverlay(t);
+            }
+            finally { if (node != null) node.localScale = mirrored; }
             _rtPosedHips = hips.localPosition;
             _rtPosedSpine = spine.localRotation;
         }
@@ -206,15 +214,16 @@ namespace KokoSim.Unity.Match
             var e = _rtEvent;
             float open = Mathf.Min(0.25f, _rt.Hold * 0.35f);
             float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(e.TRelease - open, e.TRelease, t));
-            // 閉じる向きは投げる腕の反対（左投げ＝鏡映中は符号が逆）
-            float want = e.Yaw + Mathf.Lerp(RunningThrowClosedChestDeg * MirrorSign(a), 0f, k);
-            if (t > e.TRelease) want -= 25f * MirrorSign(a) * Mathf.Clamp01((t - e.TRelease) / 0.2f);   // 振り切った後の流れ
+            // 鏡を外した空間で呼ばれる＝左投げは的の向きだけ左右を返し、閉じる・開くは右投げと同じ式
+            float target = e.Yaw * MirrorSign(a);
+            float want = target + Mathf.Lerp(RunningThrowClosedChestDeg, 0f, k);
+            if (t > e.TRelease) want -= 25f * Mathf.Clamp01((t - e.TRelease) / 0.2f);   // 振り切った後の流れ
             float d = Mathf.Clamp(Mathf.DeltaAngle(chest, want), -RunningThrowMaxTwistDeg, RunningThrowMaxTwistDeg) * w;
             var up = _root.transform.up;
             RotateBone(a, HumanBodyBones.Spine, up, d * 0.4f);
             RotateBone(a, HumanBodyBones.Chest, up, d * 0.6f);
             if (DrawnBodyYaw(a, out _, out float chest2))
-                RotateBone(a, HumanBodyBones.Neck, up, Mathf.Clamp(Mathf.DeltaAngle(chest2, e.Yaw), -60f, 60f) * 0.8f * w);
+                RotateBone(a, HumanBodyBones.Neck, up, Mathf.Clamp(Mathf.DeltaAngle(chest2, target), -60f, 60f) * 0.8f * w);
             _rtDiag = string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "{0:F2} hips={1:F0} chest={2:F0} want={3:F0} d={4:F0} w={5:F2}", t, hips, chest, want, d, w);
         }
@@ -313,7 +322,12 @@ namespace KokoSim.Unity.Match
         {
             deg = 0f;
             var a = _rt.Active && _root != null ? FielderActor(_rt.Who) : null;
-            return a?.Animator != null && TrunkLean(a, out deg, out _);
+            if (a?.Animator == null) return false;
+            var node = a.Mirrored ? a.MirrorNode : null;   // 左投げは鏡を外して測る（骨の向きから腰の前を採るため）
+            var mirrored = node != null ? node.localScale : Vector3.one;
+            if (node != null) node.localScale = Vector3.one;
+            try { return TrunkLean(a, out deg, out _); }
+            finally { if (node != null) node.localScale = mirrored; }
         }
 
         /// <summary>【テスト用】このプレーの走りながら投げる予定（捕る・投げる時刻）。</summary>
