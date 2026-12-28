@@ -218,10 +218,10 @@ namespace KokoSim.EditorTests
             Assert.That(rig.HbBatToHandForTest(), Is.LessThan(0.06f), "左右が替わった瞬間にバットが元の場所に残った（左→右）");
         }
 
-        [TestCase(false, true, false)] [TestCase(false, false, true)] [TestCase(true, true, false)] [TestCase(true, false, true)]
+        [TestCase(false, false, false)] [TestCase(true, false, false)]
         public void ZZ_Experiment(bool left, bool noYaw, bool noRedirect)
         {
-            DuelStageRig.HbDbgNoYaw = noYaw; DuelStageRig.HbDbgNoRedirect = noRedirect;
+            
             try { var rig = Pitch(left, 0.85f, true);
             RunToEnd(rig);
             var sb = new System.Text.StringBuilder();
@@ -229,7 +229,7 @@ namespace KokoSim.EditorTests
             foreach (var q in rig.HbSamplesForTest)
                 if (q.Since >= next) { next += 0.2f; sb.Append($"[{q.Since:F1}s ({q.Hips.x:F2},{q.Hips.z:F2}) go{q.GoYaw:F0}]"); }
             Assert.Fail($"EXP left={left} noYaw={noYaw} noRedirect={noRedirect} {sb}"); }
-            finally { DuelStageRig.HbDbgNoYaw = DuelStageRig.HbDbgNoRedirect = false; }
+            finally { }
         }
     }
 }

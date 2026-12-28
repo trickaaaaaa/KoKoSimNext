@@ -36,8 +36,8 @@ namespace KokoSim.Unity.Match
         private int _hbStage;
         private bool _hbUmp, _hbBatHand, _hbBatDown, _hbHitSoundDone;
         private Vector3 _hbBallP, _hbBallV, _hbBatAxisL, _hbBatP, _hbBatV, _hbBatAxis, _hbHandPrev;
-        private float _hbBatT;
-        private bool _hbBallInit;
+        private float _hbBatT, _hbTurned;
+        private bool _hbBallInit, _hbRebaseWas;
 
         /// <summary>収録の中で当たる時刻[クリップ秒]。</summary>
         private float HbMoment => _hbPart == HbPart.Leg ? 1.10f : 1.20f;
@@ -50,10 +50,8 @@ namespace KokoSim.Unity.Match
         private float HbDrop => _hbPart == HbPart.Arm ? 1.45f : _hbPart == HbPart.Back ? 2.75f : 2.0f;
         /// <summary>歩きながら一塁へ向き始める収録の時刻[クリップ秒]。</summary>
         private float HbTurnAt => _hbPart == HbPart.Leg ? 4.4f : 3.6f;
-        /// <summary>体の向きを一塁へ寄せる速さ[1/秒]（歩き出しの窓の中で効く）。</summary>
-        private const float HbFaceRate = 4f;
-        /// <summary>一塁ベースのステージ座標（x=一塁側・z=マウンド側）。</summary>
-        private static readonly Vector2 HbFirstBase = new((float)KokoSim.Engine.Match.Field.FieldDiagramGeometry.First.X, (float)KokoSim.Engine.Match.Field.FieldDiagramGeometry.First.Y);
+        /// <summary>左打者（鏡映）を歩きながら一塁へ向けるぶんの回転[度]（鏡映の親の中の値）。右打者は収録のまま一塁方向。</summary>
+        private const float HbMirroredTurnDeg = -85f;
         private const float HbFootShare = 0.4f;      // 両足の寄せ: 右足（軸足）寄りの割合
         private const float HbFootFadeM = 0.25f;     // 足が地面を離れて動いた距離がこれに達したら差を消し切る
         private const float HbApologyAt = 1.15f;     // 投手が帽子へ手をやり始める（当たってから）
@@ -68,7 +66,7 @@ namespace KokoSim.Unity.Match
             _hbPart = plateY >= HbArmMinY ? HbPart.Arm : plateY >= HbBackMinY ? HbPart.Back : HbPart.Leg;
             _hbOn = true; _hbT = 0f; _hbHit = flight; _hbStage = 0;
             _hbUmp = _hbBatHand = _hbBatDown = _hbHitSoundDone = false;
-            _hbBatT = 0f;
+            _hbBatT = 0f; _hbTurned = 0f;
             _hbEnd = flight + (HbClipEnd - HbMoment) / HbAfterSpeed;
             _pitcher.EndAt = _pitcher.Clip.length - 0.02f;
             PendingResultHoldSeconds = _hbEnd - flight;
@@ -83,6 +81,7 @@ namespace KokoSim.Unity.Match
             if (!_hbOn) return;
             bool ballMoved = _hbStage >= 2;
             _hbOn = false;
+            if (_hbStage >= 1 && _batter != null) _batter.RebaseXWhileSwinging = _hbRebaseWas;
             _hbBlends.Clear();
             if (_pitcher != null) _pitcher.EndAt = _pitcher.DefaultEndAt;
             if (_bat != null) _bat.SetActive(true);   // 手放したバットは次の AlignBat が手元へ戻す
@@ -161,7 +160,6 @@ namespace KokoSim.Unity.Match
                 _hbFootGap[k] = _hbFootFrom[k] - now; _hbFootPrev[k] = now; _hbRaw[k] = now; _hbFootLeft[k] = 1f;
             }
             if (b != null) { b.T = keep; HbApplyBlend(b); }
-            _hbHipsPrev = HbHips(_batter);
         }
 
         private void HbFeetFix()
@@ -190,39 +188,6 @@ namespace KokoSim.Unity.Match
         /// <summary>歩き出しの効き（0→1）。収録の歩き出しの時刻から1秒かけて立ち上げる。</summary>
         private float HbWalkWeight() => Ssr(HbTurnAt, HbTurnAt + 1.0f, _batter.Time);
 
-        /// <summary>打者が向いている向き（ステージローカル・水平・単位）。左右の太ももの線から採る。</summary>
-        private Vector3 HbFacing()
-        {
-            var an = _batter.Animator;
-            var r = _root.transform.InverseTransformPoint(an.GetBoneTransform(HumanBodyBones.RightUpperLeg).position)
-                  - _root.transform.InverseTransformPoint(an.GetBoneTransform(HumanBodyBones.LeftUpperLeg).position);
-            return new Vector3(-r.z, 0f, r.x).normalized;
-        }
-
-        /// <summary>打者の腰から一塁へ向かう向き（ステージローカル・水平・単位）。</summary>
-        private Vector3 HbToFirst()
-        {
-            var h = HbHips(_batter);
-            return new Vector3(HbFirstBase.x - h.x, 0f, HbFirstBase.y - h.z).normalized;
-        }
-
-        private Vector3 _hbHipsPrev;
-
-        /// <summary>歩いた分の動きを一塁へ向ける（収録の歩きは向きが一塁を指さない）。ポーズを書き直したコマごとに、足を測る前に。</summary>
-        private void HbRedirectWalk()
-        {
-            var now = HbHips(_batter);
-            float w = _hbStage == 2 && !HbDbgNoRedirect ? HbWalkWeight() : 0f;
-            if (w > 0f)
-            {
-                var d = new Vector3(now.x - _hbHipsPrev.x, 0f, now.z - _hbHipsPrev.z);
-                var want = Vector3.Lerp(d, HbToFirst() * d.magnitude, w);
-                _batter.Go.transform.position += _root.transform.TransformVector(want - d);
-                now = HbHips(_batter);
-            }
-            _hbHipsPrev = now;
-        }
-
         private static float Ssr(float a, float b, float t) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));
 
         /// <summary>球が当たる体の点（stage-local）。投手側の表面。</summary>
@@ -246,6 +211,8 @@ namespace KokoSim.Unity.Match
             if (_hbStage == 0 && t >= _hbHit - HbLead)
             {
                 _hbStage = 1;
+                // 打者は振っている間 x を毎コマ基準へ戻される（#446）。歩き出しの道筋まで戻されるので死球の間は外す
+                _hbRebaseWas = _batter.RebaseXWhileSwinging; _batter.RebaseXWhileSwinging = false;
                 HbFeetBefore();
                 HbSwitch(_batter, LoadClip(_hbPart == HbPart.Leg ? HbLegClipName : HbBackClipName),
                     HbStart, (HbMoment - HbStart) / HbLead, _batter.BasePos, 0.14f);
@@ -265,18 +232,16 @@ namespace KokoSim.Unity.Match
                 var clip = LoadClip(UmpireTimeClipName);
                 if (clip != null) HbSwitch(_umpire, clip, 1.0f, 1.35f, _umpire.BasePos, 0.2f);
             }
-            // 歩き出す向きを一塁へ。体の向きを一塁へ寄せ続ける（歩いている間の位置は HbAfter が一塁へ向ける）
+            // 歩き出す向きを一塁へ（収録は真横へ歩く。右打者は向きを合わせればそのまま一塁方向・左打者は鏡映なので歩きながら回す）
             if (_hbStage == 2)
             {
-                float w = HbWalkWeight();
-                if (w > 0f && !HbDbgNoYaw)
+                float want = HbWalkWeight() * (_batter.Mirrored ? HbMirroredTurnDeg : 0f), d = want - _hbTurned;
+                if (Mathf.Abs(d) > 0.01f)
                 {
-                    float alpha = Vector3.SignedAngle(HbFacing(), HbToFirst(), Vector3.up) * w * (1f - Mathf.Exp(-HbFaceRate * dt));
-                    float beta = _batter.Mirrored ? -alpha : alpha;   // 鏡映の親の中ではヨーの向きが逆
                     var g = _batter.Go.transform;
                     var piv = g.parent.InverseTransformPoint(_batter.Animator.GetBoneTransform(HumanBodyBones.Hips).position); piv.y = 0f;
-                    var q = Quaternion.Euler(0f, beta, 0f); var lp = g.localPosition; var off = lp - piv; off.y = 0f; var r = piv + q * off; r.y = lp.y;
-                    g.localPosition = r; g.localRotation = q * g.localRotation;
+                    var q = Quaternion.Euler(0f, d, 0f); var lp = g.localPosition; var off = lp - piv; off.y = 0f; var r = piv + q * off; r.y = lp.y;
+                    g.localPosition = r; g.localRotation = q * g.localRotation; _hbTurned = want;
                 }
             }
             // 次のセットへ飛ばず、立ったまま見守る
@@ -290,7 +255,7 @@ namespace KokoSim.Unity.Match
             if (!_hbOn) return;
             float since = _hbT - _hbHit;
             bool batterPosed = stepped && _batter.PoseAdvanced && _hbStage >= 1;
-            if (batterPosed) { HbRedirectWalk(); GroundFix(_batter); for (int k = 0; k < 2; k++) _hbRaw[k] = HbFoot(k); }
+            if (batterPosed) { GroundFix(_batter); for (int k = 0; k < 2; k++) _hbRaw[k] = HbFoot(k); }
             if (stepped) foreach (var b in _hbBlends) if (b.A.PoseAdvanced) HbApplyBlend(b);
             if (batterPosed) HbFeetFix();
             if (batterPosed && _hbPart == HbPart.Arm && _hbStage == 2) HbHoldArm();
@@ -471,7 +436,6 @@ namespace KokoSim.Unity.Match
 
         internal float HbAlignTurnForTest;
         internal bool HbRecordForTest;
-        internal static bool HbDbgNoYaw, HbDbgNoRedirect;
         internal readonly List<HbSample> HbSamplesForTest = new();
 
         internal struct HbSample
