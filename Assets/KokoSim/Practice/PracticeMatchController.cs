@@ -112,6 +112,7 @@ namespace KokoSim.Unity.Practice
             nameCell.AddToClassList("pm-row__namecell");
             var name = new Label(r.Name);
             name.AddToClassList("pm-row__name");
+            name.AddToClassList("f-display");   // 校名は明朝（書体3役）
             nameCell.Add(name);
             if (!string.IsNullOrEmpty(r.PrefectureName))
             {
