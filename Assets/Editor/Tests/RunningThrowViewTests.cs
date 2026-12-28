@@ -218,6 +218,12 @@ namespace KokoSim.EditorTests
                         if (t < tc) continue;
                         Assert.That(rig.RunningThrowPoseForTest(out _, out float hips, out float leg), Is.True);
                         Assert.That(rig.RunningThrowLeanForTest(out float lean), Is.True);
+                        // 顔は投げる先（一塁）を向く: 球を拾って顔を上げた後、投げて少し流れるまで（オーナー指摘 2026-12-28・左投げで外れていた）
+                        if (t > tc + (tr - tc) * 0.6f && t < tr + 0.4f)
+                        {
+                            Assert.That(rig.RunningThrowFaceErrorForTest(out float off), Is.True);
+                            Assert.That(off, Is.LessThan(20f), $"{who}: 捕って {t - tc:F2}秒後、顔が投げる先から {off:F0}度 外れている");
+                        }
                         if (hips == lastHips && lean == lastLean) continue;
                         if (!float.IsNaN(lastHips))
                         {

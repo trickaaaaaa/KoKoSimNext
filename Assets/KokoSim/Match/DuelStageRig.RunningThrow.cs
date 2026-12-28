@@ -194,6 +194,7 @@ namespace KokoSim.Unity.Match
             {
                 LowerRunningThrowPose(a, t);
                 TwistRunningThrowOverlay(t);
+                AimRunningThrowHead(a, t);
             }
             finally { if (node != null) node.localScale = mirrored; }
             _rtPosedHips = hips.localPosition;
@@ -201,7 +202,7 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 胸の向きを「閉じた構え→的へ開く」に合わせる（脚は走る向きのまま）。顔は的へ。
+        /// 胸の向きを「閉じた構え→的へ開く」に合わせる（脚は走る向きのまま）。顔は <see cref="AimRunningThrowHead"/> が的へ向ける。
         /// 骨が書き直された直後だけ呼ぶ（二度当てると回りすぎる。<see cref="PoseRunningThrow"/>）。
         /// </summary>
         private void TwistRunningThrowOverlay(float t)
@@ -222,8 +223,6 @@ namespace KokoSim.Unity.Match
             var up = _root.transform.up;
             RotateBone(a, HumanBodyBones.Spine, up, d * 0.4f);
             RotateBone(a, HumanBodyBones.Chest, up, d * 0.6f);
-            if (DrawnBodyYaw(a, out _, out float chest2))
-                RotateBone(a, HumanBodyBones.Neck, up, Mathf.Clamp(Mathf.DeltaAngle(chest2, target), -60f, 60f) * 0.8f * w);
             _rtDiag = string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "{0:F2} hips={1:F0} chest={2:F0} want={3:F0} d={4:F0} w={5:F2}", t, hips, chest, want, d, w);
         }
@@ -273,7 +272,66 @@ namespace KokoSim.Unity.Match
             float d = want - lean;
             RotateBone(a, HumanBodyBones.Spine, side, d * 0.5f);
             RotateBone(a, HumanBodyBones.Chest, side, d * 0.5f);
-            RotateBone(a, HumanBodyBones.Neck, side, -Mathf.Max(0f, d) * 0.7f);   // 前傾しても顔は投げる先を見る
+        }
+
+        /// <summary>捕った球から目を離し、投げる先へ顔を上げ切るまでの秒（基準の窓のとき）。</summary>
+        private const float RunningThrowLookUpSeconds = 0.26f;
+        /// <summary>胸の正面から顔が振れる上限[度]（首の回る範囲）。</summary>
+        private const float RunningThrowNeckMaxDeg = 80f;
+
+        /// <summary>顔を投げる先へ向ける重み（捕る瞬間は球＝収録のまま → 投げる先 → 起き上がるにつれ収録へ戻す）。</summary>
+        private float RunningThrowLookWeight(float t)
+        {
+            float up = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_rt.TCatch, _rt.TCatch + RunningThrowLookUpSeconds * RunningThrowK, t));
+            float end = _rt.TRelease + RunningThrowRiseSeconds;
+            return up * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(end - 0.4f, end, t)));
+        }
+
+        /// <summary>
+        /// 顔を、送球が届く先（一塁で受ける高さ）へ向ける。<b>描かれている顔の向きを測って合わせる</b>＝胸のひねりや前傾から
+        /// 首の角度を見積もると、うつむいたり（とくに左投げで）一塁から外れたりした（オーナー指摘 2026-12-28）。
+        /// 鏡を外した空間で、腰・胸を直した後に呼ぶ（<see cref="PoseRunningThrow"/>）。
+        /// </summary>
+        private void AimRunningThrowHead(Actor a, float t)
+        {
+            float w = RunningThrowLookWeight(t);
+            if (w <= 0f || !RunningThrowLook(a, out var head, out var neck, out var face, out var to)) return;
+            // 首の回る範囲に収める（胸の正面＝肩の線×背骨）
+            var ra = a.Animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            var la = a.Animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            var hips = a.Animator.GetBoneTransform(HumanBodyBones.Hips);
+            if (ra != null && la != null && hips != null)
+            {
+                var chest = Vector3.Cross(ra.position - la.position, neck.position - hips.position);
+                if (chest.sqrMagnitude > 1e-8f)
+                    to = Vector3.RotateTowards(chest.normalized, to, RunningThrowNeckMaxDeg * Mathf.Deg2Rad, 0f);
+            }
+            var q = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(face, to), w);
+            neck.rotation = Quaternion.Slerp(Quaternion.identity, q, 0.5f) * neck.rotation;
+            var mid = head.TransformDirection(a.HeadFwdLocal);
+            head.rotation = Quaternion.FromToRotation(mid, q * face) * head.rotation;
+            // 目線を水平に: 顔の向きの軸まわりで、頭の傾きを半分戻す
+            var fwd = head.TransformDirection(a.HeadFwdLocal);
+            var up = Vector3.ProjectOnPlane(_root.transform.up, fwd);
+            var now = Vector3.ProjectOnPlane(head.TransformDirection(a.HeadUpLocal), fwd);
+            if (up.sqrMagnitude > 1e-6f && now.sqrMagnitude > 1e-6f)
+                head.rotation = Quaternion.AngleAxis(Mathf.Clamp(Vector3.SignedAngle(now, up, fwd), -40f, 40f) * 0.5f * w, fwd) * head.rotation;
+        }
+
+        /// <summary>いま描かれている顔の向きと、頭から送球の届く先への向き（ワールド・鏡を外した空間）。</summary>
+        private bool RunningThrowLook(Actor a, out Transform head, out Transform neck, out Vector3 face, out Vector3 to)
+        {
+            head = a.Animator.GetBoneTransform(HumanBodyBones.Head);
+            neck = a.Animator.GetBoneTransform(HumanBodyBones.Neck);
+            face = to = Vector3.forward;
+            if (head == null || neck == null) return false;
+            int i = _throwEvents.FindIndex(e => IsRunningThrowEvent(e.From, e.TRelease));
+            if (i < 0) return false;
+            var end = _throwEvents[i].SegEnd;
+            end.x *= MirrorSign(a);
+            to = (_root.transform.TransformPoint(end) - head.position).normalized;
+            face = head.TransformDirection(a.HeadFwdLocal).normalized;
+            return to.sqrMagnitude > 0.5f && face.sqrMagnitude > 0.5f;
         }
 
         /// <summary>描かれている上体の前傾[度]（腰→首の向きが鉛直から腰の前へ倒れた角）と、それを増やす回転軸（ワールド）。</summary>
@@ -327,6 +385,24 @@ namespace KokoSim.Unity.Match
             var mirrored = node != null ? node.localScale : Vector3.one;
             if (node != null) node.localScale = Vector3.one;
             try { return TrunkLean(a, out deg, out _); }
+            finally { if (node != null) node.localScale = mirrored; }
+        }
+
+        /// <summary>【テスト用】走りながら投げる野手の、いま描かれている顔の向きと投げる先とのずれ[度]。</summary>
+        public bool RunningThrowFaceErrorForTest(out float deg)
+        {
+            deg = 0f;
+            var a = _rt.Active && _root != null ? FielderActor(_rt.Who) : null;
+            if (a?.Animator == null) return false;
+            var node = a.Mirrored ? a.MirrorNode : null;
+            var mirrored = node != null ? node.localScale : Vector3.one;
+            if (node != null) node.localScale = Vector3.one;
+            try
+            {
+                if (!RunningThrowLook(a, out _, out _, out var face, out var to)) return false;
+                deg = Vector3.Angle(face, to);
+                return true;
+            }
             finally { if (node != null) node.localScale = mirrored; }
         }
 
