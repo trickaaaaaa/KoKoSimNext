@@ -151,7 +151,6 @@ namespace KokoSim.EditorTests
                 prevStage = st;
             }
             Assert.That(atHit, Is.Not.NaN, "当たらない");
-            if (Mathf.Abs(atHit) >= 0.05f) Assert.Fail("DUMP " + rig.HbDumpForTest());
             Assert.That(Mathf.Abs(atHit), Is.LessThan(0.05f), $"当たる瞬間の球と体の表面の距離が {atHit * 100f:F1}cm");
             Assert.That(minBefore, Is.GreaterThan(-0.03f), $"球が体を突き抜けた（最も深いところ {minBefore * 100f:F1}cm）");
         }
@@ -171,11 +170,8 @@ namespace KokoSim.EditorTests
             while (k > 0 && s[k].Since > last.Since - 0.4f) k--;
             var walk = last.Hips - s[k].Hips;
             Assert.That(Horizontal(walk), Is.GreaterThan(0.1f), "歩いていない");
-            var tr = new System.Text.StringBuilder();
-            foreach (var q in s) if (Mathf.Abs(q.Since % 0.5f) < 0.045f) tr.Append($"[{q.Since:F1}s clip{q.ClipTime:F1} ({q.Hips.x:F2},{q.Hips.z:F2})]");
-            Assert.Fail($"DUMP align={rig.HbAlignTurnForTest:F0} {tr} walk=({walk.x:F2},{walk.z:F2}) hips=({last.Hips.x:F2},{last.Hips.z:F2}) since={last.Since:F2} clip={last.ClipTime:F2} first=({s[0].Hips.x:F2},{s[0].Hips.z:F2})");
             float deg = DuelStageRig.HbAngleToFirstForTest(walk, last.Hips);
-            Assert.That(deg, Is.LessThanOrEqualTo(15f), $"歩き出す向きが一塁から {deg:F0} 度ずれている");
+            Assert.That(deg, Is.LessThanOrEqualTo(15f), $"歩き出す向きが一塁から {deg:F0} 度ずれている（腰の動き ({walk.x:F2},{walk.z:F2})・位置 ({last.Hips.x:F2},{last.Hips.z:F2})）");
         }
 
         // ---- 次の打者 ----
@@ -220,23 +216,6 @@ namespace KokoSim.EditorTests
             for (int i = 0; i < 12; i++) rig.Tick(1f / DuelStageRig.PoseFps);
             rig.SetHandedness(false, false);
             Assert.That(rig.HbBatToHandForTest(), Is.LessThan(0.06f), "左右が替わった瞬間にバットが元の場所に残った（左→右）");
-        }
-    
-        [TestCase(false, 0f)] [TestCase(true, 0f)] [TestCase(true, -85f)] [TestCase(false, 45f)]
-        public void ZZ_Experiment(bool left, float turn)
-        {
-            DuelStageRig.HbTurnOverrideForTest = turn;
-            try
-            {
-                var rig = Pitch(left, 0.85f, true);
-                RunToEnd(rig);
-                var sb = new System.Text.StringBuilder();
-                float next = 0f;
-                foreach (var q in rig.HbSamplesForTest)
-                    if (q.Since >= next) { next += 0.5f; sb.Append($"[{q.Since:F1}s ({q.Hips.x:F2},{q.Hips.z:F2}) go{q.GoYaw:F0} ft{q.HipLineYaw:F0}]"); }
-                Assert.Fail($"EXP left={left} turn={turn} {sb}");
-            }
-            finally { DuelStageRig.HbTurnOverrideForTest = float.NaN; }
         }
     }
 }
