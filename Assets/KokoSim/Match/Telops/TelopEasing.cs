@@ -65,7 +65,7 @@ namespace KokoSim.Unity.Match.Telops
             return 3 * v * v * a1 + 6 * v * u * (a2 - a1) + 3 * u * u * (1 - a2);
         }
 
-        /// <summary>ホームラン・サヨナラ（大きく出て止めて消える型）の合計秒（再生速度では縮めない）。</summary>
+        /// <summary>ホームラン・サヨナラ（大きく出て止めて消える型）の合計秒。ホームランは実時間で、サヨナラは再生速度で縮めた秒で進める。</summary>
         public const double PopTotalSeconds = 3.2;
         public const double PopInSeconds = 0.36;
         public const double PopHoldUntil = 2.80;

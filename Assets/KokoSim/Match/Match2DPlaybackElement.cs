@@ -10,7 +10,7 @@ namespace KokoSim.Unity.Match
     /// <summary>
     /// 試合2D俯瞰ビューの描画要素（設計書06 §3.4 守備俯瞰）。
     /// docs/design/mock-match-2d-view.html の drawField / drawToken / draw を Painter2D へ移植したもの。
-    /// 座標変換（S=3.35・本塁下中央）、フェンス弧 r=両翼+(中堅-両翼)cos2θ、ダート扇半径30——モックの値のまま。
+    /// 座標変換（S=3.35・本塁下中央）、フェンス弧 r=両翼+(中堅-両翼)cos2θ、内野の土は FieldDiagramGeometry.InfieldDirtRadius（マウンド中心・半径29m の弧）。
     /// 色は「盤面昼光セット」（tokens.uss の --field-*-day / --field-outside）を参照＝「夏の昼間の高校野球」。
     /// フェンス弧の外は暗いUI背景で塗り、フェア芝／ファウル芝を層で分けて「暗い額縁の中の明るい昼の球場」を作る
     /// （BaseballFieldElement と同じ層構成）。スコアボード緑×アンバーのUIテーマ（盤面の外）は不変。

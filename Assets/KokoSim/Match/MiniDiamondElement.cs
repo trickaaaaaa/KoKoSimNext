@@ -17,7 +17,7 @@ namespace KokoSim.Unity.Match
     /// <para>面は掲示板の黒（<c>--sb-face</c>）＋インク枠＝design-19 の黒島語彙で、芝・土・空の
     /// どの背景の上でも沈まない。左上の ScoreBug と対角で対になる（黒島は画面に2つだけ）。
     /// 色は「状態コード」（走者＝アンバー）で、UI原則②の本数制限は盤面ビューには適用しない
-    /// （CLAUDE.md「適用範囲の例外（試合盤面）」）。</para>
+    /// （.claude/rules/ui.md「適用範囲の例外（試合盤面）」）。</para>
     ///
     /// <para>球場座標[m]→箱のローカル座標の写像は engine の <see cref="MiniDiamondProjection"/> が
     /// <b>単一ソース</b>で、塁マスも走者ドットも同じ関数を通る＝塁に居る走者は必ず塁マスの上に乗る。

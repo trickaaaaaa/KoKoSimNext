@@ -212,8 +212,8 @@ namespace KokoSim.Unity.Match
         private double _homePrior = 0.5;       // 試合前の後攻の勝率（勝率バーの出発点）
 
         // 3カラム（左=自校 / 右=相手）＋マッチアップHUD。表示専用（数値はエンジン集計 Snapshot から引く）。
-        // 左下コーナーは「上=投手HUD／下=指示パネル」の常設スタック（issue #289）。HUD はスロットの
-        // 中身だけを打席ごとに入れ替え、SignPad は入れ替えない（選択状態・攻守フェーズを保持する）。
+        // HUD は右上=打者／右下=投手の常設コーナー（BuildHudCorners）。スロットの中身だけを打席ごとに入れ替える。
+        // 采配の手札（TacticsCardDeck）は盤面の外の tactics-host に置き、入れ替えない（選択状態・攻守フェーズを保持する）。
         private VisualElement _leftLineup, _rightLineup, _leftPitcher, _rightPitcher, _hudHost, _capHistHost;
         private VisualElement _hudPitcherSlot, _hudBatterSlot;
         // 打者の帯の成績セル。打席の結果が出た時点で書き換える（issue #1743）。通算は試合前までの値のまま持つ
@@ -226,9 +226,9 @@ namespace KokoSim.Unity.Match
         private Label _leftTeam, _rightTeam;
 
         // 1球采配（設計書15 Phase C-3 → issue #289 で SignPad 化）。ITacticsBrain を経由しない
-        // プレイヤーの手動指示。次に解決される打席の最初の1球にだけ効き、Advance() のたび自動で選択解除する
+        // プレイヤーの手動指示。次の1球にだけ効き、Advance() のたび自動で選択解除する
         // （エンジン側の「1球指示は消費後クリア」と表示を一致させる＝実は1球限りだと分かる）。
-        // 攻撃中は打撃指示だけ・守備中は配球指示だけを出す（SetPhase）。定義は BuildSignPad に集約。
+        // 攻撃中は打撃指示だけ・守備中は配球指示だけを出す（SetPhase）。定義は WirePitchTactics に集約。
         private TacticsCardDeck _signPad;   // 采配指示の手札（旧 SignPad の置き換え。API は同型）
         // ①勝負の1手＝次の打席へ押し込んで自動解除される選択。
         private PitchBattingOverride? _pitchBattingChoice;
@@ -4150,17 +4150,15 @@ namespace KokoSim.Unity.Match
         /// 走者の到達アニメが無いので待つ理由がなく、結果テロップと同じ瞬間に出す。
         /// 打球のある経路の掲示時刻（#438「最後の走者が本塁へ帰ってから」）には触らない。
         /// </summary>
-        /// <returns>この掲示で新たに出した得点（＝据え置きを伸ばすかの判断に使う）。</returns>
-        private int PostResolvedScore(int inning, bool isTop)
+        private void PostResolvedScore(int inning, bool isTop)
         {
-            if (_prog == null || _lineScorePosted) return 0;
+            if (_prog == null || _lineScorePosted) return;
             var gained = RunsNotYetPosted(isTop);
             _lineScorePosted = true;
             PostLineScore(inning, isTop, finished: false);
             // 得点コール（issue #60）も出す（監督決定 2026-08-13）。走者の到達アニメが無いので
             // 掲示の瞬間に最終スコアで開く。
             if (gained > 0) { HidePitchCall(); BeginScoreCall(isTop, gained); }
-            return gained;
         }
 
         /// <summary>
@@ -5132,7 +5130,7 @@ namespace KokoSim.Unity.Match
         }
 
         // ── 操作状態（issue #289 で操作列をポップアップへ集約） ──
-        // 残置した操作列（速度・カメラ・対決ビュー）は常時有効＝状態を持たない。
+        // 残置した操作列（速度・場内放送。カメラと対決ビューのボタンは #1193 で撤去）は常時有効＝状態を持たない。
         // 他の背景処理中の守り（issue #278 の名残: 背景スレッドが共有状態を握っている間はエンジンを触る操作を伏せる）は
         // ポップアップ側のボタン活性（UpdatePauseMenu）が引き継ぐ。采配窓を開いた時（OpenWindow/EndGame）に
         // ここが呼ばれるので、開いていれば表示を復帰させる。
@@ -5175,7 +5173,7 @@ namespace KokoSim.Unity.Match
 
         // ══ 3カラム（スタメン列）＋マッチアップHUD＋実況履歴 ══
         // 表示専用。数値はすべてエンジンの Snapshot（成績集計）から引く（UI再計算禁止・不変条件）。
-        // 左列=自校 / 右列=相手校（ミラー）。現打者ハイライトは攻撃側の列を移り、HUDは左=投手/右=打者で固定。
+        // 左列=自校 / 右列=相手校（並びはミラーしない）。現打者ハイライトは攻撃側の列を移り、HUDは右上=打者/右下=投手で固定。
 
         /// <summary>
         /// 守備側の現投手の、画面に出す球数（issue #1689）。engine の球数（確定＋進行中の打席ぶん）から、
@@ -5219,7 +5217,7 @@ namespace KokoSim.Unity.Match
             var offenseIsOwn = offenseIsTop == ownIsAway;   // 攻撃側が自校か
             var order = _atBat?.BatterOrder ?? snap.CurrentBatterOrder;
 
-            // 左右とも同じ並び（打順→守備→名前→背番号→調子→今日）。ミラーはしない。
+            // 左右とも同じ並び（打順→守備→名前→背番号→調子）。ミラーはしない。
             // 校ID＝調子の真値/誤認と通算成績の帰属先（issue #634）。配色と同じ静的経路から来る。
             var ownSchoolId = ownIsAway ? _awaySchoolId : _homeSchoolId;
             var oppSchoolId = ownIsAway ? _homeSchoolId : _awaySchoolId;
@@ -5847,7 +5845,7 @@ namespace KokoSim.Unity.Match
             var n = MakeLabel(digits, "mhud-pc__n", "f-num-bd");
             if (mod != null) n.AddToClassList(mod);
             box.Add(n);
-            // 分母（実効目安投球数）。数字だけの Label なので .f-num の数字セルとして素直に載る（設計書16 §2）。
+            // 分母（週間球数制限の残り＝この試合で投げられる最大球数）。数字だけの Label なので .f-num の数字セルとして素直に載る（設計書16 §2）。
             if (!string.IsNullOrEmpty(denominator)) box.Add(MakeLabel("/ " + denominator, "mhud-pc__d", "f-num"));
             box.Add(MakeLabel("球", "mhud-pc__u"));
             return box;

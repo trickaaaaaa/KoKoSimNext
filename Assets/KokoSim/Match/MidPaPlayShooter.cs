@@ -14,7 +14,7 @@ namespace KokoSim.Unity.Match
     /// <summary>
     /// 【開発用・エディタ限定】夜間ランで撮れなかった「打席途中プレーの絵」の受け入れ（issue #485〜#490）。
     ///
-    /// <b>なぜ専用ハーネスが要るか</b>: 暴投 0.0012・捕逸 0.0008・振り逃げ 0.001 は、
+    /// <b>なぜ専用ハーネスが要るか</b>: 暴投（WildPitchProb）・捕逸（PassedBallProb）・振り逃げ（DropThirdStrikeReachProb）は、
     /// 素の試合を何試合流しても検証に足る回数が出ない。<see cref="MatchLiveController.CaptureContextOverride"/>
     /// で確率だけを上げた <see cref="GameContext"/> を挿し、盗塁・バントは采配カードを押して起こす。
     /// 係数の差し替えは撮影中のこのプロセスだけ＝本番の乱数順・統計帯には触れない。
@@ -96,12 +96,12 @@ namespace KokoSim.Unity.Match
             Baserunning = ctx.Baserunning with
             {
                 // 暴投・捕逸は一塁走者を二塁へ進めてしまう＝これも Battery 組でだけ持ち上げる。
-                WildPitchProb = _set == Set.Battery ? 0.10 : ctx.Baserunning.WildPitchProb,      // 既定 0.0012
-                PassedBallProb = _set == Set.Battery ? 0.10 : ctx.Baserunning.PassedBallProb,    // 既定 0.0008
+                WildPitchProb = _set == Set.Battery ? 0.10 : ctx.Baserunning.WildPitchProb,
+                PassedBallProb = _set == Set.Battery ? 0.10 : ctx.Baserunning.PassedBallProb,
                 // 振り逃げは打者を一塁へ置く＝どちらの組でも走者を増やす方向なので常に持ち上げてよい。
-                DropThirdStrikeReachProb = 0.60,  // 既定 0.001
-                // issue #489: 盗塁死（タッチアウト）の絵を必ず出す。既定 0.38 を大きく下回らせて
-                // 必ず刺される側へ倒す（margin→logisticのバイアス項なので符号反転で確実に振り切る）。
+                DropThirdStrikeReachProb = 0.60,
+                // issue #489: 盗塁死（タッチアウト）の絵を必ず出す。バイアスを負へ大きく振って
+                // 必ず刺される側へ倒す（margin→logisticのバイアス項なので確実に振り切る）。
                 StealSuccessBias = -3.0,
             },
         };
