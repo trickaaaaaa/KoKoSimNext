@@ -2253,8 +2253,8 @@ captures:
     duel_seconds: 1.5
   - id: fieldlabels-loaded-fly-3096
     name: "満塁の外野フライで頭上ラベルが画面に映る役者だけ（甲子園・issue #3096 項目2）"
-    scenario: bases-loaded-9th
-    manager: home
+    scenario: loaded-fly-out-lab
+    manager: away
     force: FlyOut
     view: panel
     overrides: {MatchLiveController.StadiumIdOverrideForCapture: koshien}
