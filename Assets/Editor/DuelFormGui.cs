@@ -302,7 +302,8 @@ namespace KokoSim.EditorTools
         private static void WindupThenRelease(DuelStageRig rig, System.Action release)
         {
             if (_pendingRelease != null) EditorApplication.update -= _pendingRelease;
-            rig.OnPitchWindup();
+            // 到達時間も渡す＝足上げの始まりが、この後のリリース（球の情報なし）の面通過と合う。渡さないと本番の1.3〜1.5倍で流れた
+            rig.OnPitchWindup(DuelStageRig.BallFlightSeconds);
             double start = EditorApplication.timeSinceStartup;
             _pendingRelease = null;
             _pendingRelease = () =>
