@@ -29,16 +29,20 @@ namespace KokoSim.EditorTests
         [Test]
         public void StageRig_OpenAndDispose_LeavesNoMaterials()
         {
-            bool Has(string n) => Resources.FindObjectsOfTypeAll<GameObject>().Any(g => g.name == n);
+            int N(string n) => Resources.FindObjectsOfTypeAll<GameObject>().Count(g => g.name == n);
             int Count() => Resources.FindObjectsOfTypeAll<Material>().Length;
             // 初回はシェーダ等の共有物が増えるので、1回開閉してから数える
+            int bd0 = N("duel-backdrop"), gd0 = N("duel-ground-decal");
             var w = new DuelStageRig();
             if (!w.Available) Assert.Ignore("rig unavailable");
-            w.EnsureSize(320, 180); w.RenderNow();
-            // 背景板と地面の模様が実際に作られていること（作られないと、このテストは何も見ていない）
-            Assert.That(Has("duel-backdrop"), Is.True, "背景板が作られていない");
-            Assert.That(Has("duel-ground-decal"), Is.True, "地面の模様が作られていない");
-            w.Dispose();
+            try
+            {
+                w.EnsureSize(320, 180); w.RenderNow();
+                // この rig が背景板と地面の模様を実際に作ったこと（ほかの rig の残り物では通らないよう、増えたかで見る）
+                Assert.That(N("duel-backdrop"), Is.EqualTo(bd0 + 1), "背景板が作られていない");
+                Assert.That(N("duel-ground-decal"), Is.EqualTo(gd0 + 1), "地面の模様が作られていない");
+            }
+            finally { w.Dispose(); }
             int before = Count();
             for (int i = 0; i < 3; i++)
             {
