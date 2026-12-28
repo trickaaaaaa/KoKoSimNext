@@ -1,0 +1,180 @@
+using System.Collections.Generic;
+using System.Linq;
+using KokoSim.Engine.Core;
+using KokoSim.Engine.Match.Batting;
+using KokoSim.Engine.Match.Field;
+using KokoSim.Engine.Match.Fielding;
+using KokoSim.Engine.Match.Pitching;
+using KokoSim.Engine.Match.Timeline;
+using KokoSim.Engine.Match.Timeline.Playback;
+using KokoSim.Engine.Players;
+using KokoSim.Unity.Match;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace KokoSim.EditorTests
+{
+    /// <summary>
+    /// 走りながら一塁へ投げる守備ビュー（issue #3288）。engine が印を付けたプレーだけ通り道を作り直し、
+    /// 捕る・投げる・一塁に着く時刻は engine の値のまま・体の位置は飛ばない。姿勢は人の脚で出せる範囲
+    /// （足の開きは脚の長さの1.35倍以下・重心の沈みは自由落下より遅い）。
+    /// </summary>
+    public class RunningThrowViewTests
+    {
+        private static readonly FieldGeometry Field = new FieldGeometry();
+
+        /// <summary>engine で解いた「走りながら一塁へ投げてアウト」の再生データ（三塁手・遊撃手それぞれ）。</summary>
+        private static IEnumerable<PlaybackPlay> RunningThrowPlays(FieldPosition who, int max)
+        {
+            var effect = new AbilityEffectCoefficients();
+            var coeff = new FieldingCoefficients { ErrorBaseProb = 0, ThrowErrorBaseProb = 0, IrregularBounceProb = 0 };
+            var fielders = new List<Fielder>();
+            foreach (var f in Field.StandardAlignment())
+                fielders.Add(f with { Attributes = new Player { Name = "x", Position = f.Position, Fielding = 80 }.ToFielder(effect) });
+            int found = 0;
+            for (double ev = 10; ev <= 26 && found < max; ev += 1)
+            for (double bearing = -40; bearing <= -10 && found < max; bearing += 3)
+            {
+                var ball = new BattedBall { ExitVelocityMps = ev, LaunchAngleDeg = -6, BearingDeg = bearing };
+                var play = FieldingResolver.ResolveDetailed(ball, Field, new Aerodynamics(), BatterAttributes.LeagueAverage,
+                    fielders, coeff, new Xoshiro256Random(1));
+                if (!play.RunningThrow || play.FielderRole != who || play.Result != BattedBallResult.Out) continue;
+                var tl = TimelineBuilder.BuildBattedBall(play, fielders, Field, null, false, TimelineBuilder.DescribeResult(play));
+                var pb = PlayTimelineAdapter.ToPlaybackPlay(tl);
+                if (pb.RunningThrowBy != who) continue;
+                found++;
+                yield return pb;
+            }
+        }
+
+        private static EndpointBallSegment FirstThrow(PlaybackPlay p)
+            => p.Ball.OfType<EndpointBallSegment>().First(b => b.Kind == BallSegmentKind.Throw);
+
+        private static EndpointBallSegment CatchRoll(PlaybackPlay p)
+        {
+            EndpointBallSegment roll = null;
+            foreach (var b in p.Ball.OfType<EndpointBallSegment>())
+            {
+                if (b.Kind == BallSegmentKind.Throw) break;
+                if (b.Kind == BallSegmentKind.Roll || b.Kind == BallSegmentKind.Bounce) roll = b;
+            }
+            return roll;
+        }
+
+        [TestCase(FieldPosition.ThirdBase)]
+        [TestCase(FieldPosition.Shortstop)]
+        public void Path_KeepsEngineTimes_AndBodyDoesNotJump(FieldPosition who)
+        {
+            int n = 0;
+            foreach (var before in RunningThrowPlays(who, 6))
+            {
+                var after = RunningThrowPath.Apply(before, out var plan);
+                Assert.That(plan.Active, Is.True, "印の付いたプレーなのに作り直していない");
+                Assert.That(plan.Who, Is.EqualTo(who));
+                var r0 = CatchRoll(before);
+                var t0 = FirstThrow(before);
+                var t1 = FirstThrow(after);
+                // 捕る・投げる・一塁に着く時刻は engine のまま
+                Assert.That(CatchRoll(after).T1, Is.EqualTo(r0.T1).Within(1e-9));
+                Assert.That(t1.T0, Is.EqualTo(t0.T0).Within(1e-9));
+                Assert.That(t1.T1, Is.EqualTo(t0.T1).Within(1e-9));
+                Assert.That(plan.TCatch, Is.EqualTo((float)r0.T1).Within(1e-4f));
+                Assert.That(plan.TRelease, Is.EqualTo((float)t0.T0).Within(1e-4f));
+                // 捕る瞬間は engine の捕球点にいる
+                var cb = PlaybackEvaluator.FielderAt(before, who, r0.T1).Pos;
+                var ca = PlaybackEvaluator.FielderAt(after, who, r0.T1).Pos;
+                Assert.That(Mathf.Sqrt((float)((cb.X - ca.X) * (cb.X - ca.X) + (cb.Y - ca.Y) * (cb.Y - ca.Y))), Is.LessThan(0.05f),
+                    "捕る瞬間の体が engine の捕球点からずれている");
+                // 投げる位置＝送球の出発点（捕球点から進んだ所）
+                var rel = PlaybackEvaluator.FielderAt(after, who, t0.T0).Pos;
+                var from = t1.At(0);
+                Assert.That(Mathf.Sqrt((float)((rel.X - from.X) * (rel.X - from.X) + (rel.Y - from.Y) * (rel.Y - from.Y))), Is.LessThan(0.05f),
+                    "送球の出発点が絵の投げる位置と違う");
+                Assert.That(plan.MovedM, Is.GreaterThan(0.3f), "捕ってから投げるまでに進んでいない（その場で投げている）");
+                // 体の位置が飛ばない（1/60秒ごとの速さが人の全力疾走を超えない）
+                const double dt = 1.0 / 60.0;
+                var prev = PlaybackEvaluator.FielderAt(after, who, 0).Pos;
+                for (double t = dt; t < plan.TEnd + 0.5; t += dt)
+                {
+                    var p = PlaybackEvaluator.FielderAt(after, who, t).Pos;
+                    double v = System.Math.Sqrt((p.X - prev.X) * (p.X - prev.X) + (p.Y - prev.Y) * (p.Y - prev.Y)) / dt;
+                    Assert.That(v, Is.LessThan(10.5), $"t={t:F2} で体が {v:F1} m/s で動いた（飛んでいる）");
+                    prev = p;
+                }
+                n++;
+            }
+            Assert.That(n, Is.GreaterThanOrEqualTo(2), $"確かめた場面が {n} 件しかない（探す条件が外れている）");
+        }
+
+        [Test]
+        public void Path_NotMarked_IsUnchanged()
+        {
+            var marked = RunningThrowPlays(FieldPosition.Shortstop, 1).First();
+            var plain = marked with { RunningThrowBy = null };
+            var after = RunningThrowPath.Apply(plain, out var plan);
+            Assert.That(plan.Active, Is.False);
+            Assert.That(after, Is.SameAs(plain));
+        }
+
+        [TestCase(FieldPosition.ThirdBase, false)]
+        [TestCase(FieldPosition.Shortstop, false)]
+        [TestCase(FieldPosition.Shortstop, true)]
+        public void Pose_FeetAndSinkStayHuman_AroundTheCatch(FieldPosition who, bool leftThrower)
+        {
+            var rig = new DuelStageRig();
+            try
+            {
+                if (!rig.Available) Assert.Ignore("DuelStageRig が組めない（素体/クリップ未導入の端末）");
+                rig.EnsureSize(320, 180);
+                float step = 1f / DuelStageRig.PoseFps;
+                for (int i = 0; i < 24; i++) rig.Tick(step);
+                if (leftThrower) rig.SetFielderHandedness(new[] { who });   // 左投げ（鏡映）でも同じ
+
+                int checkedPlays = 0;
+                foreach (var pb in RunningThrowPlays(who, 2))
+                {
+                    rig.BeginFieldPlay(pb, 0f);
+                    Assert.That(rig.RunningThrowPlanForTest(out var w, out float tc, out float tr), Is.True, "前提: 走りながら投げる予定が立っていない");
+                    Assert.That(w, Is.EqualTo(who));
+                    var samples = new List<(float t, float spread, float hips)>();
+                    float dt = 1f / 60f;
+                    float lastHips = float.NaN;
+                    for (float t = 0f; t < tc + 0.6f; t += dt)
+                    {
+                        rig.SetFieldTime(t);
+                        rig.Tick(dt);
+                        if (t < tc - 0.4f || t > tc + 0.4f) continue;
+                        if (!rig.RunningThrowPoseForTest(out float spread, out float hips, out _)) continue;
+                        if (hips == lastHips) continue;   // ポーズが進んだコマだけ（12fps）
+                        lastHips = hips;
+                        samples.Add((t, spread, hips));
+                    }
+                    rig.EndFieldPlay();
+                    Assert.That(samples.Count, Is.GreaterThanOrEqualTo(6), $"前提: 捕る前後の姿勢が {samples.Count} コマしか採れない");
+
+                    var maxSpread = samples.Max(s => s.spread);
+                    Assert.That(maxSpread, Is.LessThanOrEqualTo(1.35f),
+                        $"{who}: 足の開きが脚の長さの {maxSpread:F2} 倍（1.35倍まで）");
+                    // 重心（腰）の沈みは自由落下より遅い: 直前0.4秒のいちばん高い所から、½gt² より速く沈まない
+                    for (int j = 0; j < samples.Count; j++)
+                    {
+                        int peak = j;
+                        for (int i = 0; i < j; i++)
+                            if (samples[j].t - samples[i].t <= 0.4f && samples[i].hips > samples[peak].hips) peak = i;
+                        float drop = samples[peak].hips - samples[j].hips;
+                        float span = samples[j].t - samples[peak].t;
+                        float free = 0.5f * 9.81f * span * span;
+                        Assert.That(drop, Is.LessThanOrEqualTo(free + 0.015f),
+                            $"{who}: t={samples[j].t:F2} で腰が {span:F2}秒に {drop * 100f:F0}cm 沈んだ（自由落下 {free * 100f:F0}cm より速い）");
+                    }
+                    checkedPlays++;
+                }
+                Assert.That(checkedPlays, Is.GreaterThanOrEqualTo(1), "確かめた場面が無い");
+            }
+            finally
+            {
+                rig.Dispose();
+            }
+        }
+    }
+}

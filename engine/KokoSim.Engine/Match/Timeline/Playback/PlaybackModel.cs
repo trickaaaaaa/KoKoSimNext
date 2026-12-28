@@ -319,6 +319,8 @@ public static class PlaybackEvaluator
                 var v = 1.0 / (1.0 - a / 2);
                 return u < a ? v * u * u / (2 * a) : v * (u - a / 2);
             }
+            case MoveProfile.Linear:
+                return u;
             case MoveProfile.RunOut:
                 return u * (2 - u);
             case MoveProfile.CruiseOut:
@@ -345,6 +347,7 @@ public static class PlaybackEvaluator
     {
         MoveProfile.RunIn or MoveProfile.CruiseOut => 1.0 / (1.0 - MoveRampFraction / 2),
         MoveProfile.RunOut => 2.0,
+        MoveProfile.Linear => 1.0,
         MoveProfile.WallSeek => 1.0 / (1.0 - MoveRampFraction / 2 - WallSeekDecelFraction / 2),
         _ => 1.0 / (1.0 - MoveRampFraction),
     };

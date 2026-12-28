@@ -424,6 +424,9 @@ namespace KokoSim.Unity.Match
         /// <summary>スクショ用: 打者を必ず左打席に立たせる（左打者の絵を確かめる用）。</summary>
         public static bool BatterForceLeftForCapture;
 
+        /// <summary>スクショ用（issue #3288）: 野手を全員左投げにする（左投げの走りながら投げる絵を確かめる用）。次のプレーの前に当たる。</summary>
+        public static bool FieldersForceLeftForCapture;
+
         /// <summary>スクショ用（issue #1734 の見比べ）: 真にすると打者走者の駆け抜けレッグを補わない（旧挙動）。</summary>
         public static bool BatterOverrunLegOffForCapture;
 

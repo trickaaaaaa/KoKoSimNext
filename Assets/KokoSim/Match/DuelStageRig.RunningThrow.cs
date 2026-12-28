@@ -1,0 +1,248 @@
+using KokoSim.Engine.Match.Field;
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+
+namespace KokoSim.Unity.Match
+{
+    /// <summary>
+    /// 走りながら一塁へ投げる（issue #3288）。ボテボテのゴロに突っ込んだ三塁手・遊撃手が、走る勢いのまま捕り、
+    /// 走りながら投げる。対象は engine が決めた印（<see cref="KokoSim.Engine.Match.Timeline.Playback.PlaybackPlay.RunningThrowBy"/>）
+    /// だけ＝画面側で別の条件を作らない。体の通り道は <see cref="RunningThrowPath"/> が作り直し、ここは芝居を受け持つ:
+    /// <list type="bullet">
+    /// <item>捕球は走りから入る収録（右90°へ走りながら捕る）。捕った後は短く切って走りへ返す</item>
+    /// <item>走る脚の上に、投げる上半身を重ねる（<see cref="AvatarMask"/>）。胸は閉じた向きから一塁へ開く</item>
+    /// <item>球はグラブから投げる手へ短く移す</item>
+    /// <item>投げて流れ終えたら、構えでなく立った待機へゆっくり戻る（試作は構えへ急にしゃがんだ）</item>
+    /// </list>
+    /// 捕る・投げる・一塁に着く時刻は engine の値のまま。
+    /// </summary>
+    public sealed partial class DuelStageRig
+    {
+        /// <summary>このプレーの走りながら投げる予定（対象外は Active=false）。</summary>
+        private RunningThrowPath.Plan _rt;
+
+        private Actor _rtActor;
+        private FieldThrowEvent _rtEvent;
+        private static AvatarMask _rtUpperMask;
+        private string _rtDiag = "";
+
+        /// <summary>捕球に使う収録（走りから右90°へ向き直りながら捕る）。</summary>
+        private const string RunningCatchClip = "AA_Baseball_Defender_Movement_Run_R90_To_Catching_Type02";
+
+        /// <summary>試作の基準の握り替え[s]（守備50の平均に近い）。これより短い窓ほど捕球の尻尾・投げ始めを詰める。</summary>
+        private const float RunningThrowRefHold = 0.79f;
+        /// <summary>投げる上半身を重ね切るまでの秒（基準の窓のとき）。</summary>
+        private const float RunningThrowBlendInSeconds = 0.16f;
+        /// <summary>投げた後、上半身を投げる収録のまま見せる秒（オーナー確認の動画の値 0.28）。</summary>
+        private const float RunningThrowFollowSeconds = 0.28f;
+        /// <summary>上半身を走りへ戻す秒。</summary>
+        private const float RunningThrowBlendOutSeconds = 0.35f;
+        /// <summary>胸を閉じる角[度]（一塁から見て、グラブの側へ）。投げる瞬間に0（的）へ開く。</summary>
+        private const float RunningThrowClosedChestDeg = 70f;
+        /// <summary>胸のひねりの上限[度]（腰に対して）。</summary>
+        private const float RunningThrowMaxTwistDeg = 55f;
+        /// <summary>拾った低い姿勢から起き切らずに投げる前かがみ[度]。</summary>
+        private const float RunningThrowLeanDeg = 14f;
+        /// <summary>腕の振りかぶりを速回しする上限（窓が収録より短いとき）。</summary>
+        private const float RunningThrowMaxRate = 1.6f;
+
+        private float RunningThrowK => Mathf.Clamp01(_rt.Hold / RunningThrowRefHold);
+        /// <summary>捕球の収録を流す秒（捕った後）。これを過ぎたら走りへ返す。</summary>
+        private float RunningCatchTailSeconds => 0.22f * RunningThrowK;
+        /// <summary>捕ってから投げる動作に入るまでの秒。</summary>
+        private float RunningThrowDelaySeconds => 0.18f * RunningThrowK * RunningThrowK;
+
+        private bool IsRunningCatch(FieldPosition who, float tCatch)
+            => _rt.Active && who == _rt.Who && Mathf.Abs(tCatch - _rt.TCatch) < 0.05f;
+
+        private bool IsRunningThrowEvent(FieldPosition who, float tRelease)
+            => _rt.Active && who == _rt.Who && Mathf.Abs(tRelease - _rt.TRelease) < 1e-3f;
+
+        /// <summary>流れ終えた後（立った待機へ戻してよい）か。</summary>
+        private bool RunningThrowSettled(FieldPosition who, float t) => _rt.Active && who == _rt.Who && t >= _rt.TEnd;
+
+        /// <summary>捕球の収録の番号（走りから捕る収録）。無ければ -1。</summary>
+        private int RunningCatchAnchor() => FieldCatchAnchorIndex(RunningCatchClip);
+
+        /// <summary>送球の予定を、捕球の直後から上半身だけで投げる形へ直す（リリースの時刻は動かさない）。</summary>
+        private void PlanRunningThrow(FieldThrowAnchor an, float tr, ref float tStart, ref float tFire, ref float rate)
+        {
+            tFire = _rt.TCatch + RunningThrowDelaySeconds;
+            // 窓が収録より短いほど、腕の振りかぶりも速回しで収める（足りない分は頭を捨てる）
+            float window = Mathf.Max(1e-3f, tr - tFire);
+            rate = Mathf.Clamp((an.Release - 0.12f) / window, 1f, RunningThrowMaxRate);
+            tStart = tr - an.Release / rate;
+        }
+
+        /// <summary>投げる上半身の層を作る（脚は今の走りのまま）。</summary>
+        private void BeginRunningThrowOverlay(FieldThrowEvent e)
+        {
+            EndRunningThrowOverlay();
+            var a = FielderActor(e.From);
+            var clip = LoadClip(e.Anchor.Clip);
+            if (a == null || clip == null || !a.Graph.IsValid()) return;
+            if (_rtUpperMask == null)
+            {
+                _rtUpperMask = new AvatarMask();
+                foreach (AvatarMaskBodyPart p in System.Enum.GetValues(typeof(AvatarMaskBodyPart)))
+                {
+                    if (p == AvatarMaskBodyPart.LastBodyPart) continue;
+                    _rtUpperMask.SetHumanoidBodyPartActive(p, p == AvatarMaskBodyPart.Body || p == AvatarMaskBodyPart.Head
+                        || p == AvatarMaskBodyPart.LeftArm || p == AvatarMaskBodyPart.RightArm
+                        || p == AvatarMaskBodyPart.LeftFingers || p == AvatarMaskBodyPart.RightFingers);
+                }
+            }
+            a.OverLayer = AnimationLayerMixerPlayable.Create(a.Graph, 2);
+            a.OverClip = AnimationClipPlayable.Create(a.Graph, clip);
+            a.OverClip.SetSpeed(0);   // 時刻はこちらで置く（球の時計で駆動）
+            a.Output.SetSourcePlayable(a.OverLayer);
+            a.OverLayer.ConnectInput(0, a.Mixer, 0);
+            a.OverLayer.SetInputWeight(0, 1f);
+            a.OverLayer.ConnectInput(1, a.OverClip, 0);
+            a.OverLayer.SetInputWeight(1, 0f);
+            a.OverLayer.SetLayerMaskFromAvatarMask(1, _rtUpperMask);
+            _rtActor = a;
+            _rtEvent = e;
+        }
+
+        /// <summary>上半身の層を外して、出力を元のミキサーへ戻す（プレーの途中で畳まれても残さない）。</summary>
+        private void EndRunningThrowOverlay()
+        {
+            var a = _rtActor;
+            _rtActor = null;
+            if (a == null) return;
+            if (a.OverLayer.IsValid())
+            {
+                a.OverLayer.DisconnectInput(0);
+                if (a.Output.IsOutputValid()) a.Output.SetSourcePlayable(a.Mixer);
+                a.OverLayer.Destroy();
+            }
+            if (a.OverClip.IsValid()) a.OverClip.Destroy();
+            a.OverLayer = default;
+            a.OverClip = default;
+        }
+
+        /// <summary>上半身の重み（重ね始め→投げた後しばらく→走りへ戻す）。</summary>
+        private float RunningThrowWeight(float t)
+        {
+            float up = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_rtEvent.TFire,
+                _rtEvent.TFire + RunningThrowBlendInSeconds * RunningThrowK, t));
+            float t1 = _rtEvent.TRelease + RunningThrowFollowSeconds;
+            return up * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(t1, t1 + RunningThrowBlendOutSeconds, t)));
+        }
+
+        /// <summary>上半身の収録の時刻と重みを置く（次にポーズを評価する時刻で）。</summary>
+        private void StepRunningThrowOverlay(float t)
+        {
+            var a = _rtActor;
+            if (a == null) return;
+            if (!a.OverLayer.IsValid()) { _rtActor = null; return; }
+            float next = t + 0.5f / PoseFps;   // 骨は次のポーズ（12fps の格子）で評価される＝平均で半コマ先
+            float w = RunningThrowWeight(next);
+            if (next > _rtEvent.TRelease + RunningThrowFollowSeconds && w <= 0f)
+            {
+                EndRunningThrowOverlay();
+                return;
+            }
+            var e = _rtEvent;
+            float clipT = next < e.TRelease
+                ? (next - e.TStart) * e.Rate                                   // 振りかぶりは速回し
+                : e.Anchor.Release + (next - e.TRelease);                      // 投げた後は収録の速さ
+            a.OverClip.SetTime(Mathf.Clamp(clipT, 0f, a.OverClip.GetAnimationClip().length - 0.01f));
+            a.OverLayer.SetInputWeight(1, w);
+        }
+
+        /// <summary>
+        /// 胸の向きを「閉じた構え→的へ開く」に合わせる（脚は走る向きのまま）。顔は的へ。
+        /// ポーズを評価した直後だけ呼ぶ（二度当てると回りすぎる）。
+        /// </summary>
+        private void TwistRunningThrowOverlay(float t)
+        {
+            var a = _rtActor;
+            if (a == null || !a.PoseAdvanced || _root == null) return;
+            float w = RunningThrowWeight(t);
+            if (w <= 0f) return;
+            if (!DrawnBodyYaw(a, out float hips, out float chest)) return;
+            var e = _rtEvent;
+            float open = Mathf.Min(0.25f, _rt.Hold * 0.35f);
+            float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(e.TRelease - open, e.TRelease, t));
+            // 閉じる向きは投げる腕の反対（左投げ＝鏡映中は符号が逆）
+            float want = e.Yaw + Mathf.Lerp(RunningThrowClosedChestDeg * MirrorSign(a), 0f, k);
+            if (t > e.TRelease) want -= 25f * MirrorSign(a) * Mathf.Clamp01((t - e.TRelease) / 0.2f);   // 振り切った後の流れ
+            float d = Mathf.Clamp(Mathf.DeltaAngle(chest, want), -RunningThrowMaxTwistDeg, RunningThrowMaxTwistDeg) * w;
+            var up = _root.transform.up;
+            RotateBone(a, HumanBodyBones.Spine, up, d * 0.4f);
+            RotateBone(a, HumanBodyBones.Chest, up, d * 0.6f);
+            // 拾った低い姿勢から起き切らずに投げる
+            var side = _root.transform.TransformDirection(Quaternion.Euler(0f, hips, 0f) * Vector3.right);
+            RotateBone(a, HumanBodyBones.Spine, side, RunningThrowLeanDeg * w);
+            if (DrawnBodyYaw(a, out _, out float chest2))
+                RotateBone(a, HumanBodyBones.Neck, up, Mathf.Clamp(Mathf.DeltaAngle(chest2, e.Yaw), -60f, 60f) * 0.8f * w);
+            _rtDiag = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "{0:F2} hips={1:F0} chest={2:F0} want={3:F0} d={4:F0} w={5:F2}", t, hips, chest, want, d, w);
+        }
+
+        private static void RotateBone(Actor a, HumanBodyBones b, Vector3 axis, float deg)
+        {
+            var x = a.Animator.GetBoneTransform(b);
+            if (x != null) x.rotation = Quaternion.AngleAxis(deg, axis) * x.rotation;
+        }
+
+        /// <summary>グラブから投げる手へ、球を短く移す（捕って投げ始めるまでの間）。</summary>
+        private Vector3 RunningThrowBallInHands(FieldThrowEvent e, float t, Vector3 hand)
+        {
+            var a = FielderActor(e.From);
+            if (a?.Animator == null || _root == null) return hand;
+            var mitt = _root.transform.InverseTransformPoint(DuelCatcherPose.MittCenter(a.Animator));
+            float span = Mathf.Min(0.16f, 0.4f * Mathf.Max(1e-3f, e.TRelease - e.TFire));
+            return Vector3.Lerp(mitt, hand, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(e.TFire, e.TFire + span, t)));
+        }
+
+        // ── 実測（撮影・画面テスト用） ───────────────────────────
+
+        /// <summary>【撮影用】走りながら投げる予定と上半身の層の状態。対象外は「-」。</summary>
+        public string RunningThrowDiagForCapture() => !_rt.Active ? "-"
+            : string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "{0} catch={1:F2} release={2:F2} end={3:F2} moved={4:F1}m overlay={5} {6} | {7}",
+                _rt.Who, _rt.TCatch, _rt.TRelease, _rt.TEnd, _rt.MovedM, _rtActor != null ? "on" : "off", _rtDiag,
+                RunningThrowPoseForTest(out float spread, out float hipsY, out float legLen)
+                    ? $"spread={spread:F2}leg hipsY={hipsY:F3} leg={legLen:F3}" : "-");
+
+        /// <summary>【テスト用】このプレーの走りながら投げる予定（捕る・投げる時刻）。</summary>
+        public bool RunningThrowPlanForTest(out FieldPosition who, out float tCatch, out float tRelease)
+        {
+            who = _rt.Who; tCatch = _rt.TCatch; tRelease = _rt.TRelease;
+            return _rt.Active;
+        }
+
+        /// <summary>
+        /// 【テスト用】走りながら投げる野手の、いま描かれている姿勢の実測。
+        /// <paramref name="spreadRatio"/>＝足首どうしの前後の間隔（腰の向きに沿った水平距離）÷脚の長さ（股→膝→足首）、
+        /// <paramref name="hipsY"/>＝腰（重心の代わり）の高さ[m・stage-local]。
+        /// </summary>
+        public bool RunningThrowPoseForTest(out float spreadRatio, out float hipsY, out float legLen)
+        {
+            spreadRatio = hipsY = legLen = 0f;
+            if (!_rt.Active || _root == null) return false;
+            var a = FielderActor(_rt.Who);
+            if (a?.Animator == null) return false;
+            var hips = a.Animator.GetBoneTransform(HumanBodyBones.Hips);
+            var lu = a.Animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            var ll = a.Animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            var lf = a.Animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            var rf = a.Animator.GetBoneTransform(HumanBodyBones.RightFoot);
+            if (hips == null || lu == null || ll == null || lf == null || rf == null) return false;
+            legLen = (ll.position - lu.position).magnitude + (lf.position - ll.position).magnitude;
+            if (legLen < 1e-3f) return false;
+            var fwd = _root.transform.InverseTransformDirection(hips.rotation * Vector3.forward);
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 1e-6f) return false;
+            fwd.Normalize();
+            var gap = _root.transform.InverseTransformVector(lf.position - rf.position);
+            spreadRatio = Mathf.Abs(Vector3.Dot(new Vector3(gap.x, 0f, gap.z), fwd)) / legLen;
+            hipsY = _root.transform.InverseTransformPoint(hips.position).y;
+            return true;
+        }
+    }
+}
