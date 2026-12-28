@@ -4946,7 +4946,7 @@ screens:
       - call: EventService.Clear()
       - show: PlayerAnalytics
       - wait: 10
-      - click: .pa-tab[3]
+      - click: .pa-tab[2]
       - wait: 8
       - click: .seg-tab[2]
       - wait: 8
