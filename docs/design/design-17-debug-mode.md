@@ -485,7 +485,7 @@ F4 を最後にするのは、**唯一RNG消費順を変える層**で、他の�
 - [ ] **`CaptureTrace` on/off で `GameResultDigest` が完全一致**（観測は結果を変えない）← 本設計の中核テスト
 - [ ] `determinism-baseline.txt` の全カードが再ベースライン無しで緑
 - [ ] `-c Release --filter "Category=Heavy"` が帯内（`CaptureTrace` off の統計シムが不変であることの確認）
-- [ ] `CaptureTrace` on のオーバーヘッドを実測して記録（目標: 1試合あたり +10% 未満）
+- [ ] `CaptureTrace` on のオーバーヘッドを実測して記録（当初の目標: 1試合あたり +10% 未満。2026-12-29 からは記録1行あたりの時間で見る・issue #3244）
 - [ ] `trace-diff` が「係数を1つ変えたトレース」の最初の食い違い球を正しく指す
 
 **F2**
@@ -573,7 +573,7 @@ return KokoSim.Unity.Debugging.DebugBridge.DumpState();   // JSON が返る
 | `determinism-baseline.txt` | 再ベースライン無しで緑 |
 | `dotnet test --filter "Category!=Heavy"` | 856緑 |
 | `-c Release --filter "Category=Heavy"` | 統計帯すべて緑 |
-| **観測オンのオーバーヘッド** | **5.4〜7.3%**（300試合・`trace --measure` を単独実行。目標 +10% 未満）※ CI の Heavy テスト（`Trace_OverheadDoesNotBlowUp`）は同じ試合を5試合ずつの塊で観測オフ／オンと交互に回し、塊ごとの比の中央値で測る（並列の CPU 取り合いが両側に乗る。issue #969）。負荷を足しても 2〜6%・上限 15% は桁違いの悪化止めで、目標値の判定には使わない |
+| **観測オンのオーバーヘッド** | F1 完了時は試合の計算に対して **5.4〜7.3%**（300試合・`trace --measure` を単独実行）。その後、1行に入力の能力と途中の値を足し（#1982）、試合の計算が3.5倍速くなった（#3122）ので、比は70〜90%になった。**観測そのものは1行 約10µs（1試合 約4〜8ms・M5 Pro）**。比は試合の計算の速さで動くので、番人（`Trace_OverheadDoesNotBlowUp`・毎日1回の `perf.yml`）は**1行あたりの時間**で見る（上限 60µs。CI は 15〜28µs。オーナー決定 2026-12-29・issue #3244）。同じ試合を5試合ずつの塊で観測オフ／オンと交互に回し、塊ごとの値の中央値を採る（CPU の取り合いが両側に乗る。issue #969） |
 | `trace-diff` | 係数（`straight_share` +0.02）を1つ変えたトレースの最初の食い違い球（1回裏 0-0 1球目・通算40球目・`plan.ty` が Fork→Fastball）を正しく指した |
 | F0 Fork注入の Save/Restore | digest 一致。既存セーブ（`RngState=null`）も従来どおり復元 |
 | F2 全シナリオ | 6件すべて宣言どおりの局面（イニング・表裏・アウト・走者・カウント・得点・打順・球数）で起動 |

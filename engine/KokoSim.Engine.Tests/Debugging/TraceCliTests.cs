@@ -17,6 +17,9 @@ namespace KokoSim.Engine.Tests.Debugging;
 [Collection(KokoSim.Engine.Tests.Analytics.PerfCollection.Name)]
 public sealed class TraceCliTests
 {
+    private readonly Xunit.Abstractions.ITestOutputHelper _out;
+    public TraceCliTests(Xunit.Abstractions.ITestOutputHelper o) => _out = o;
+
     private static string TempDir()
     {
         var dir = Path.Combine(Path.GetTempPath(), "kokosim-trace-" + System.Guid.NewGuid().ToString("N"));
@@ -254,28 +257,34 @@ public sealed class TraceCliTests
         finally { Directory.Delete(dir, recursive: true); }
     }
 
+    /// <summary>観測1行あたりの時間の上限[µs]（根拠は <see cref="Trace_OverheadDoesNotBlowUp"/>）。</summary>
+    private const double MaxOverheadMicrosPerLine = 60;
+
     /// <summary>
     /// 観測オンのオーバーヘッドが悪化していないこと（設計書17 §9 F1 DoD）。
     ///
     /// <para><b>測り方</b>: <c>TraceCommand</c> が同じ試合を5試合ずつの塊で観測オフ／オンと交互に回し、
-    /// 塊ごとの比の中央値を採る。xUnit は Heavy コレクションを並列に回し、統計回帰シムと CPU を取り合う。
+    /// 塊ごとの値の中央値を採る。xUnit は Heavy コレクションを並列に回し、統計回帰シムと CPU を取り合う。
     /// 全試合をオフ→オンと通しで回していた旧方式は、オンの計測中だけ周りが重なるとオンだけが何倍も遅く出て
     /// 変更と無関係に赤くなった（issue #969: 531% / 86.9%）。塊を細かく交互にすれば周りの負荷は両側に同じだけ乗り、
     /// 重なった塊の外れ値は中央値が捨てる。</para>
     ///
-    /// <para><b>上限 15% の根拠</b>（issue #969 の実測）: 単独実行の中央値は 2〜7%（設計書17 §9 は 5.4〜7.3%）。
-    /// 10コア機に14本の busy ループを足して 5倍近く遅くしても 2.3〜5.5%（負の値も出る）に収まった。
-    /// 悪化側は、シンクが毎球 fsync する変更で 800% 超（このテストは赤になる）。一方、毎球 Flush(OS書き込みのみ)は
-    /// −3〜19% でゆらぎに埋もれる＝そこまでの微悪化は拾えない。上限は正常のゆらぎ（最大7%台）の約2倍に置いた。
-    /// </para>
+    /// <para><b>ものさし</b>（issue #3244・オーナー決定 2026-12-29）: 観測に掛かった時間を、書き出した<b>1行あたり</b>で見る。
+    /// 以前は試合の計算に対する比（上限 15%）で見ていたが、弾道計算が速くなった（#3122）だけで、観測の重さは変わらないのに
+    /// 比が約20%→約80%へ上がり、毎日赤くなった。</para>
+    ///
+    /// <para><b>上限 60µs の根拠</b>: CI のランナーで4回測って 14.7・17.9・26.1・27.5µs（ランナーの速さで約2倍の幅）、
+    /// 手元（M5 Pro）は約10µs。いちばん遅いランナーの約2倍に置いた。手元で1行の組み立てを2倍・3倍・6倍にすると
+    /// 15・17.5・31.5µs と上がる。1行に書く値を増やすとその分は上がる＝増やして赤くなったら、増えた値が要るかを見てから
+    /// 上限を決め直す。</para>
     ///
     /// <para><b>置き場所</b>（issue #2031）: 時間の計測は、同じランナーで重いテストと重なるだけでぶれる。
     /// Heavy の rest シャードで 4 日に 4 回、変更と無関係に赤くなり、夜間エージェントが「赤い main」で止まった。
     /// そのため Heavy ではなく <c>Category=Perf</c> に置き、engine-ci（PR・push・毎日の全 Heavy）では回さない。
-    /// 上限 15% はゆるめない。別 workflow <c>perf.yml</c> が毎日1回・Perf のテスト（このテストと <c>MetricScaleTimingTests</c> の2本）を単独で回し、赤なら Issue を立てる。2本は同じ <c>[Collection]</c>（<c>PerfCollection</c>）で直列に走る。</para>
+    /// 別 workflow <c>perf.yml</c> が毎日1回・Perf のテスト（このテストと <c>MetricScaleTimingTests</c> の2本）を単独で回し、赤なら Issue を立てる。2本は同じ <c>[Collection]</c>（<c>PerfCollection</c>）で直列に走る。</para>
     ///
-    /// <para>このテストは「観測を足して桁違いに遅くなった」を止める番人で、目標値（+10%未満）の判定は
-    /// 単独計測 <c>trace --games 300 --measure</c> で行う。<b>perf.yml が赤くなったらまず手元で単独に回し直す</b>
+    /// <para>このテストは「観測を足して桁違いに遅くなった」を止める番人。細かい比較は単独計測
+    /// <c>trace --games 300 --measure</c> で行う。<b>perf.yml が赤くなったらまず手元で単独に回し直す</b>
     /// （<c>dotnet test engine/ -c Release --filter "Category=Perf"</c>）:
     /// 単独でも上限を超えるなら本物の悪化、単独で正常ならゆらぎの外れ（その場合は上限でなく計測を直す）。</para>
     /// </summary>
@@ -290,9 +299,11 @@ public sealed class TraceCliTests
             {
                 Games = 200, Seed = 42UL, OutPath = Path.Combine(dir, "m.jsonl"), MeasureOverhead = true,
             });
+            var measured = $"1行あたり {s.OverheadMicrosPerLine:F1}µs（上限 {MaxOverheadMicrosPerLine}µs・塊ごとの中央値。"
+                + $"計測分 on {s.TracedMs:F0}ms / off {s.UntracedMs:F0}ms・比 {s.OverheadRatio:P1}）";
+            _out.WriteLine("TIMING 観測 " + measured);   // 緑の日も perf.yml のログに残す（動きを追えるように）
             Assert.True(s.UntracedMs > 0);
-            Assert.True(s.OverheadRatio < 0.15,
-                $"観測オンのオーバーヘッドが悪化した: {s.OverheadRatio:P1}（塊ごとの比の中央値。計測分 on {s.TracedMs:F0}ms / off {s.UntracedMs:F0}ms）");
+            Assert.True(s.OverheadMicrosPerLine < MaxOverheadMicrosPerLine, "観測が重くなった: " + measured);
         }
         finally { Directory.Delete(dir, recursive: true); }
     }
