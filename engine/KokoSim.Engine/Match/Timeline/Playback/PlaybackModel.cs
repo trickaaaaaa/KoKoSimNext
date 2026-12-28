@@ -222,6 +222,9 @@ public sealed record PlaybackPlay
     public double? InfieldFumbleAt { get; init; }
     /// <summary>お手玉の失策か（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.BobbleError"/> の写し）。</summary>
     public bool BobbleError { get; init; }
+    /// <summary>走りながら一塁へ投げる野手（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.RunningThrowBy"/> の写し・issue #3288）。
+    /// 3D の守備ビューはこの野手だけ、走る勢いのまま捕って走りながら投げる絵にする。null＝対象外。</summary>
+    public FieldPosition? RunningThrowBy { get; init; }
     /// <summary>打球がフェンスに当たった時刻と点（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.FenceHitAt"/> の写し・issue #2395）。</summary>
     public double? FenceHitAt { get; init; }
     public PlaybackVec? FenceHitPoint { get; init; }
@@ -316,6 +319,8 @@ public static class PlaybackEvaluator
                 var v = 1.0 / (1.0 - a / 2);
                 return u < a ? v * u * u / (2 * a) : v * (u - a / 2);
             }
+            case MoveProfile.Linear:
+                return u;
             case MoveProfile.RunOut:
                 return u * (2 - u);
             case MoveProfile.CruiseOut:
@@ -342,6 +347,7 @@ public static class PlaybackEvaluator
     {
         MoveProfile.RunIn or MoveProfile.CruiseOut => 1.0 / (1.0 - MoveRampFraction / 2),
         MoveProfile.RunOut => 2.0,
+        MoveProfile.Linear => 1.0,
         MoveProfile.WallSeek => 1.0 / (1.0 - MoveRampFraction / 2 - WallSeekDecelFraction / 2),
         _ => 1.0 / (1.0 - MoveRampFraction),
     };

@@ -112,6 +112,13 @@ public sealed record FieldingPlay
     /// 表示能力値でなく物理層の時間比較で決める）。
     /// </summary>
     public bool UnassistedPutout { get; init; }
+    /// <summary>
+    /// 走りながら投げる一塁送球（issue #3288）。三塁手・遊撃手が内野ゴロへ突っ込んで捕り（前進量が
+    /// <see cref="FieldingCoefficients.RunningThrowMinAdvanceM"/> 以上）一塁へ投げたとき true。このとき握り替えは専用の倍率
+    /// （<see cref="FieldingResolver.TransferHandFactor"/>）で決まる。守備ビューはこの印のプレーだけ走りながら投げる絵にする。
+    /// 判定で決めた値の写し＝乱数は引かない。
+    /// </summary>
+    public bool RunningThrow { get; init; }
     /// <summary>打者走者の一塁到達時刻[s]。</summary>
     public required double BatterToFirstSeconds { get; init; }
     public bool IsFly { get; init; }
@@ -646,8 +653,11 @@ public static class FieldingResolver
             // 握り替え（トランスファー）を守備力で伸縮（Issue #36）。守備50で×1.0＝現行と恒等。
             // 内野は外野返球より強く効かせる（issue #765: 上手い内野手ほど捕ってから離すまでが速い）。
             var handFactor = infielder.Attributes.TransferFactor(coeff.InfieldTransferFieldingSlope, coeff.InfieldTransferFactorMin);
+            // 走りながら投げる一塁送球（issue #3288）: 三塁手・遊撃手が突っ込んで捕った場面だけ、上手い選手ほど
+            // 捕ってから投げるまでをさらに詰める。送球の飛ぶ時間に渡す handFactor は変えない（送球の速さは同じ）。
+            var runningThrow = IsRunningThrow(infielder.Position, advanceM, coeff);
             // 前進捕球（issue #630）の体勢の悪さは握り替えへ乗せる（チャージ量に比例）。
-            var transfer = coeff.ThrowTransferSeconds * handFactor
+            var transfer = coeff.ThrowTransferSeconds * TransferHandFactor(infielder.Attributes, runningThrow, coeff)
                            + coeff.ChargeThrowPenaltySeconds * chargeFrac;
             // もたつき（判定境界の校正項を物理層へ移した項）。**引いた値がそのまま絵の秒**になる
             // ＝送球開始が遅れる形で見える。守備力で伸縮（issue #765: 名手はほぼもたつかず、下手ほど握り損ねる）。
@@ -840,6 +850,7 @@ public static class FieldingResolver
                     CatchErrorHandlingSeconds = catchErrorHandlingSeconds,
                     FirstThrowScatter = firstThrowScatter,
                     FirstThrowSpeedMps = firstThrowSpeed,
+                    RunningThrow = runningThrow && !unassistedPutout,
                 };
             }
             // お手玉の失策（2026-11-03 監督報告「あれだけファンブルしたら内野安打じゃなくて普通にエラーでは？」）:
@@ -868,6 +879,7 @@ public static class FieldingResolver
                     ErrorAtSeconds = fieldTime,   // 「エラー」は弾いた瞬間（捕球直後）に出す
                     FirstThrowScatter = firstThrowScatter,
                     FirstThrowSpeedMps = firstThrowSpeed,
+                    RunningThrow = runningThrow && !unassistedPutout,
                 };
             }
             // 間に合わず内野安打（失策ロールは引かない＝main の校正モデルを保つ）。
@@ -887,6 +899,7 @@ public static class FieldingResolver
                 JudgementMarginSeconds = judgementMargin,
                 FirstThrowScatter = firstThrowScatter,
                 FirstThrowSpeedMps = firstThrowSpeed,
+                RunningThrow = runningThrow && !unassistedPutout,
             };
         }
 
@@ -1075,7 +1088,9 @@ public static class FieldingResolver
             : 0.0;
         var throwAccuracy = (int)Math.Round(infielder.Attributes.ThrowAccuracy - coeff.ChargeThrowAccuracyPenalty * chargeFrac);
         var handFactor = infielder.Attributes.TransferFactor(coeff.InfieldTransferFieldingSlope, coeff.InfieldTransferFactorMin);
-        var transfer = coeff.ThrowTransferSeconds * handFactor + coeff.ChargeThrowPenaltySeconds * chargeFrac;
+        // 平均の野手（握り替え50）なので走りながら投げる場面でも値は変わらない。式だけ本番の判定と揃える（issue #3288）
+        var transfer = coeff.ThrowTransferSeconds * TransferHandFactor(infielder.Attributes, IsRunningThrow(infielder.Position, advanceM, coeff), coeff)
+                       + coeff.ChargeThrowPenaltySeconds * chargeFrac;
         var handleJitter = ExpectedHandleJitterSeconds(coeff);
         var throwScatterBias = coeff.ThrowErrorBaseProb > 0.0 ? ThrowScatterCenteredBiasSeconds(throwAccuracy, coeff) : 0.0;
         var throwFlight = FirstBaseThrowFlightSeconds(
@@ -1584,6 +1599,25 @@ public static class FieldingResolver
         }
         return (zoneBallTime, zonePoint, 0.0);
     }
+
+    /// <summary>
+    /// 走りながら投げる一塁送球か（issue #3288）。三塁手・遊撃手が内野ゴロへ <see cref="FieldingCoefficients.RunningThrowMinAdvanceM"/>
+    /// 以上突っ込んで捕ったとき。乱数は引かない（幾何だけ）。対象を決めるのはここ1か所＝画面側で別の条件を作らない。
+    /// </summary>
+    internal static bool IsRunningThrow(FieldPosition position, double advanceM, FieldingCoefficients coeff)
+        => coeff.RunningThrowMinAdvanceM > 0.0
+           && position is FieldPosition.ThirdBase or FieldPosition.Shortstop
+           && advanceM >= coeff.RunningThrowMinAdvanceM;
+
+    /// <summary>
+    /// 内野ゴロ→一塁の握り替え倍率（捕ってから投げるまでの秒に掛ける）。走りながら投げる場面（issue #3288）で
+    /// 握り替え（効き後）が50を超える選手だけ専用の傾き・下限を使う。50以下・対象外の場面はふつうの内野の倍率のまま。
+    /// <paramref name="a"/> は <c>ToFielder(effect)</c> を通した後の値（不変条件#1）。
+    /// </summary>
+    internal static double TransferHandFactor(Players.FielderAttributes a, bool runningThrow, FieldingCoefficients coeff)
+        => runningThrow && a.Transfer > 50
+            ? a.TransferFactor(coeff.RunningThrowTransferFieldingSlope, coeff.RunningThrowTransferFactorMin)
+            : a.TransferFactor(coeff.InfieldTransferFieldingSlope, coeff.InfieldTransferFactorMin);
 
     /// <summary>前へ出られる距離の上限[m]。コーナー（投手・一塁手・三塁手）は一塁が近く思い切って
     /// 突っ込める／ミドル（二塁手・遊撃手）は送球が長く体勢を崩せない（issue #630）。</summary>

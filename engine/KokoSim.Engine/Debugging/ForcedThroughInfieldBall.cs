@@ -136,3 +136,43 @@ public static class ForcedInfieldLineOutBall
     private static bool IsInfielder(FieldPosition p) =>
         p is FieldPosition.FirstBase or FieldPosition.SecondBase or FieldPosition.ThirdBase or FieldPosition.Shortstop;
 }
+
+/// <summary>
+/// 強制発動「走りながら一塁へ投げるゴロ」（<see cref="ForcedOutcome.RunningThrowThird"/>／<see cref="ForcedOutcome.RunningThrowShort"/>・
+/// issue #3288 の撮影用）の打球を作る。乱数は本流から引かず、決まった順に候補を試して、その野手が突っ込んで捕り
+/// （<see cref="FieldingPlay.RunningThrow"/>）一塁でアウトにする緩いゴロのうち、前へいちばん大きく出た打球を返す。見つからなければ null。
+/// </summary>
+public static class ForcedRunningThrowGrounder
+{
+    public static BattedBall? For(
+        ForcedOutcome kind, FieldGeometry field, Aerodynamics aero,
+        IReadOnlyList<Fielder> fielders, FieldingCoefficients coeff)
+    {
+        var (who, bearings) = kind switch
+        {
+            ForcedOutcome.RunningThrowThird => (FieldPosition.ThirdBase, new[] { -36.0, -34.0, -38.0, -32.0, -40.0 }),
+            ForcedOutcome.RunningThrowShort => (FieldPosition.Shortstop, new[] { -18.0, -16.0, -20.0, -14.0, -22.0 }),
+            _ => (default(FieldPosition), (double[]?)null),
+        };
+        if (bearings is null) return null;
+        var probe = coeff with { ErrorBaseProb = 0.0, ThrowErrorBaseProb = 0.0, IrregularBounceProb = 0.0 };
+        var start = fielders.First(f => f.Position == who).Location;
+        BattedBall? best = null;
+        var bestMove = -1.0;
+        foreach (var bearing in bearings)
+            for (var launch = -8.0; launch <= 0.0; launch += 2.0)
+                for (var exit = 10.0; exit <= 30.0; exit += 1.0)
+                {
+                    var ball = new BattedBall { ExitVelocityMps = exit, LaunchAngleDeg = launch, BearingDeg = bearing };
+                    var play = FieldingResolver.ResolveDetailed(
+                        ball, field, aero, BatterAttributes.LeagueAverage, fielders, probe, new Xoshiro256Random(1));
+                    if (!play.RunningThrow || play.FielderRole != who || play.Result != BattedBallResult.Out) continue;
+                    var move = Math.Sqrt(Math.Pow(play.FieldedX!.Value - start.X, 2) + Math.Pow(play.FieldedZ!.Value - start.Z, 2));
+                    // 走る勢いが絵に出るよう、定位置から捕球点まで大きく動く打球を選ぶ（ただし突っ込みすぎて投手の前まで出ない）
+                    if (move > 12.0 || move <= bestMove) continue;
+                    bestMove = move;
+                    best = ball;
+                }
+        return best;
+    }
+}

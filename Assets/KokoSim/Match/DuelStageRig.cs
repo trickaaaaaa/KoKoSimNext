@@ -1151,6 +1151,9 @@ namespace KokoSim.Unity.Match
             // クロスフェード（切り口の繋ぎ）。Output直下は常に Mixer で、in1=現行クリップ・in0=退場ポーズ。
             // フェード中でないときは in0 未接続・in1 の重み1＝実質ミキサー無しと同じ絵になる
             public AnimationMixerPlayable Mixer;
+            // 走りながら投げる（issue #3288）: 脚は Mixer のまま、上半身だけ投げる収録を重ねる層。使っていない間は無効値
+            public AnimationLayerMixerPlayable OverLayer;
+            public AnimationClipPlayable OverClip;
             public AnimationClipPlayable FadeFrom;   // 退場側（Pauseして進めない＝ルートモーション寄与ゼロ）
             public AnimationClip FadeFromClip;       // 退場側の素のクリップ参照（SyncBatterYawが家系判定に使う）
             public float FadeRemaining;

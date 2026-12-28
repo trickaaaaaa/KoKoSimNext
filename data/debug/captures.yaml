@@ -3523,3 +3523,31 @@ captures:
     probes: [StandHitDiag]
     shots: [flight_end-0.6, flight_end, end]
     video: {from: flight_end-1.2, to: end, fps: 10}
+
+  # ── 走りながら一塁へ投げる（issue #3288）。ボテボテのゴロに三塁手・遊撃手が突っ込み、走る勢いのまま捕って走りながら投げる。
+  # 捕る・投げる・一塁に着く時刻は engine のまま。RunningThrowDiag に予定（捕る・投げる・止まる時刻・進んだ距離）と
+  # 姿勢の実測（足の開き÷脚の長さ・腰の高さ）が毎コマ出る
+  - id: running-throw-3b-3288
+    name: "三塁手がボテボテのゴロへ突っ込み、走りながら一塁へ投げる（issue #3288）"
+    scenario: of-grounder-norunner-lab
+    force: RunningThrowThird
+    shots: [catch-0.4, catch, catch+0.15, release, release+0.3, release+0.9]
+    video: {from: catch-0.8, to: release+1.2, fps: 30}
+    probes: [RunningThrowDiag, FielderDiag]
+
+  - id: running-throw-ss-3288
+    name: "遊撃手がボテボテのゴロへ突っ込み、走りながら一塁へ投げる（issue #3288）"
+    scenario: of-grounder-norunner-lab
+    force: RunningThrowShort
+    shots: [catch-0.4, catch, catch+0.15, release, release+0.3, release+0.9]
+    video: {from: catch-0.8, to: release+1.2, fps: 30}
+    probes: [RunningThrowDiag, FielderDiag]
+
+  - id: running-throw-ss-left-3288
+    name: "左投げの遊撃手が走りながら一塁へ投げる（鏡映・issue #3288）"
+    scenario: of-grounder-norunner-lab
+    force: RunningThrowShort
+    overrides: {DuelTuning.FieldersForceLeftForCapture: true}
+    shots: [catch-0.4, catch, catch+0.15, release, release+0.3, release+0.9]
+    video: {from: catch-0.8, to: release+1.2, fps: 30}
+    probes: [RunningThrowDiag, FielderDiag]
