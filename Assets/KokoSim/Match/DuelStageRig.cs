@@ -2497,6 +2497,7 @@ namespace KokoSim.Unity.Match
             // 死球の場面の後始末は**打者を構えへ戻す前**（issue #3306）。場面が残ったままだと FixBatterPose が補正を飛ばし、
             // 同じ打席に続けて入る次の打者が、最初の1コマだけ体がねじれて足の交差した姿勢で映った
             HbStop();
+            WpStop();   // 汗をぬぐう途中なら畳む（issue #3312）
             ResetBatterToStance();
             // 前の打席最後の投球の狙い寄り・残差の体寄せ（issue #396 ①②）を引きずらない＝
             // 較正の固定位置へ戻してから待機クリップへ（順序が逆だと RewindActor が古い BasePos へ戻す）
@@ -2911,6 +2912,7 @@ namespace KokoSim.Unity.Match
             bool isCalledStrikeout, bool batterSwung)
         {
             if (!Available || _pitcher == null) return;
+            WpStop();   // 俯瞰から戻った球など、汗をぬぐう途中のまま投げない（issue #3312）
             PldOnReleaseBegin();   // 撮影用（issue #2246）: 次球の予約で上書きされる前に控える
             // 足上げの予約がまだ発火していない（到達の長い球は予約がリリース間際になり、フレームの刻みでリリースが先に来る）。
             // このままだと合わせ直しの相手が無く、構えから打撃クリップの頭を2倍速で振る＝足上げの無いスイングになる。
@@ -4302,6 +4304,7 @@ namespace KokoSim.Unity.Match
             // キャラのコマ打ちループより前に進める＝同フレームのポーズと球位置が同じ時刻を指す
             UpdateBall(deltaTime);
             HbBefore(deltaTime);   // 死球の場面の切り替え（issue #3306）。骨を動かす前
+            WpBefore(deltaTime);   // 動揺した投手の汗ぬぐい（issue #3312）
             StepCatcherAimSlide(deltaTime);   // 捕手の構えの狙いへの寄せ（フルレート・issue #3008）
 
             // 残差の体寄せの時計（球の時計と別。捕球後の戻りは球がミットの中で消えた後まで続く）。
@@ -4352,6 +4355,7 @@ namespace KokoSim.Unity.Match
                 if (_pitcher != null && _pitcher.PoseAdvanced)
                 {
                     FixPitcherPoseFixes();
+                    WpAfter();   // 汗をぬぐう腕・頭・帽子（issue #3312）
                 }
                 HbAfter(true, deltaTime);   // 死球の場面の骨の補正（issue #3306）。AlignBat の後＝バットも上書きする
                 SampleBatTrail();      // AlignBat の**後**＝組み上がったバットの端点を採る
@@ -7356,6 +7360,7 @@ namespace KokoSim.Unity.Match
             }
             if (_pitcherMirror != null && _pitcherLeft != pitcherLeft)
             {
+                WpStop();   // 鏡映を裏返す前に、汗をぬぐう途中の帽子と姿勢を戻す（issue #3312）
                 _pitcherLeft = pitcherLeft;
                 ApplyMirror(_pitcherMirror, _pitcher, pitcherLeft);
                 // 投手が入れ替わった（継投）＝前の投手の投げ終わりを鏡映したまま窓に立たせない（issue #818）。

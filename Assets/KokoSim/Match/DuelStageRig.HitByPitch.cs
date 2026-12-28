@@ -199,19 +199,26 @@ namespace KokoSim.Unity.Match
         /// <summary>収録を差し替え、差し替え前の姿勢から <paramref name="blend"/> 秒で混ぜ込む。</summary>
         private void HbSwitch(Actor a, AnimationClip clip, float seek, float speed, Vector3 basePos, float blend)
         {
-            var b = new HbBlend { A = a, Dur = blend, Bones = new Transform[(int)HumanBodyBones.LastBone], Rot = new Quaternion[(int)HumanBodyBones.LastBone] };
-            for (int i = 0; i < b.Bones.Length; i++)
-            {
-                b.Bones[i] = a.Animator.GetBoneTransform((HumanBodyBones)i);
-                if (b.Bones[i] != null) b.Rot[i] = b.Bones[i].localRotation;
-            }
-            b.HipP = HbHips(a); b.HipR = Quaternion.Inverse(_root.transform.rotation) * b.Bones[0].rotation;
+            var b = HbCapture(a, blend);
             _hbBlends.RemoveAll(x => x.A == a);
             var bp = a.BasePos; a.BasePos = basePos;
             SetActorClip(a, clip, seek, 0f); a.EndAt = clip.length - 0.02f; a.Speed = speed; a.Holding = false; a.HoldRemaining = 0f;
             a.BasePos = bp;
             if (a == _pitcher) GroundFix(a);
             _hbBlends.Add(b); HbApplyBlend(b);
+        }
+
+        /// <summary>いまの姿勢を控える（収録を差し替えた後に <see cref="HbApplyBlend"/> で混ぜ込む）。</summary>
+        private HbBlend HbCapture(Actor a, float seconds)
+        {
+            var b = new HbBlend { A = a, Dur = seconds, Bones = new Transform[(int)HumanBodyBones.LastBone], Rot = new Quaternion[(int)HumanBodyBones.LastBone] };
+            for (int i = 0; i < b.Bones.Length; i++)
+            {
+                b.Bones[i] = a.Animator.GetBoneTransform((HumanBodyBones)i);
+                if (b.Bones[i] != null) b.Rot[i] = b.Bones[i].localRotation;
+            }
+            b.HipP = HbHips(a); b.HipR = Quaternion.Inverse(_root.transform.rotation) * b.Bones[0].rotation;
+            return b;
         }
 
         private void HbApplyBlend(HbBlend b)

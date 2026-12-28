@@ -537,6 +537,57 @@ captures:
     duel_seconds: 5.0
     timeout_at: 1.5
     video: {from: start, to: end, fps: 20}
+  # ── 動揺した投手が打席の頭で汗をぬぐう（issue #3312）。試合の画面が出た瞬間から＝ぬぐってセットに入り、1球目を投げるまで ──
+  # view: board の連番は、1枚撮るごとに試合の時計が2コマ進む。等速で見るには fps の半分で再生する
+  # （fps 48 → 24枚/秒で等速・duel_seconds 6 で試合の12秒ぶん。timeout_at も試合の時計の半分で書く）
+  - id: rattled-wipe-3312
+    name: "動揺した投手が、帽子を取って前腕で額の汗をぬぐってからセットに入る（issue #3312・右投げ）"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: board
+    size: {w: 1280, h: 720}
+    game_scale: true
+    duel_from: launch
+    duel_seconds: 6.0
+    video: {from: start, to: end, fps: 48}
+
+  - id: rattled-wipe-left-3312
+    name: "動揺した左投手の汗ぬぐい（issue #3312・鏡映）"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: board
+    size: {w: 1280, h: 720}
+    game_scale: true
+    overrides: {MatchLiveController.PitcherLeftForceForCapture: true}
+    duel_from: launch
+    duel_seconds: 5.0
+    video: {from: start, to: end, fps: 48}
+
+  - id: rattled-wipe-2x-3312
+    name: "2倍速の汗ぬぐい（issue #3312・動きも2倍の速さ）"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: board
+    size: {w: 1280, h: 720}
+    game_scale: true
+    speed: 2
+    duel_from: launch
+    duel_seconds: 3.0
+    video: {from: start, to: end, fps: 48}
+
+  - id: rattled-wipe-timeout-3312
+    name: "帽子を取っている最中に守備伝令を送ると、帽子をかぶった投手のところへ集まる（issue #3312）"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: board
+    size: {w: 1280, h: 720}
+    game_scale: true
+    timeout_at: 2.35
+    timeout_messenger: recorder
+    duel_from: launch
+    duel_seconds: 9.0
+    video: {from: start, to: end, fps: 24}
+
   # ── 守備伝令の場面（issue #1174）。1球目の途中で伝令を送り、次の球の前にマウンドへ集まる ──
   - id: timeout-scene-1174
     name: "守備伝令の場面（issue #1174）"

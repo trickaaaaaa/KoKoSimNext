@@ -868,6 +868,7 @@ namespace KokoSim.Unity.Match
             _standingDefenseHeld = false;
             _fastModeClock = 0;
             _fastModeFrom = default;
+            _pitcherWipeKey = null;
             _pitchIdx = 0;
             _pitchClock = 0f;
             _pitchCallAt = BoardPitchCallSeconds;
@@ -1375,6 +1376,7 @@ namespace KokoSim.Unity.Match
             // 投球・打球の描画中に交代して窓の対戦と左右が食い違っていれば当て直す（issue #802。窓で止まって
             // いない交代は OnSubstitutionApplied で当て直さない＝動作の途中で鏡映を裏返さないため、ここが受け皿）。
             if (head || DuelHandednessStale()) ApplyDuelHandedness();
+            if (head) PreparePitcherWipe(at);   // 動揺した投手の汗ぬぐい（#3312）。左右を当て直した後に始める
             if (_caption != null && head) _caption.text = at.BatterName + " 打席";
 
             _stage = LiveStage.Window;
@@ -2391,6 +2393,49 @@ namespace KokoSim.Unity.Match
             _pitchFirstPending = false;
             if (safetyNow) ScheduleSafetySquare(0f);
             BeginPitchBall(index);
+        }
+
+        /// <summary>
+        /// 采配窓の間が明けたか。<paramref name="waiting"/>＝放送や汗ぬぐいが終わるのを待っている間は、間を使い切っても明けない
+        /// （待った分は次の球へ持ち越さない）。明けたら <paramref name="carry"/> に余りを返す。
+        /// </summary>
+        internal static bool WindowElapsed(ref float clock, float hold, bool waiting, out float carry)
+        {
+            carry = 0f;
+            if (clock < hold) return false;
+            if (waiting) { clock = hold; return false; }
+            carry = clock - hold;
+            return true;
+        }
+
+        // ── 動揺した投手の汗ぬぐい（issue #3312）──
+        // 動揺は出塁の数で始まる（＝必ず打席の切れ目）ので、動揺した直後も、動揺が続く間の新しい打者も、打席の頭の1か所で拾える。
+
+        private string _pitcherWipeKey;   // 最後にぬぐった打席
+
+        /// <summary>打席の頭でぬぐうか。同じ打席では1回だけ（采配・交代で同じ打席の窓を開け直しても繰り返さない）。</summary>
+        internal static bool ShouldWipe(bool pitcherRattled, bool fastMode, string paKey, string lastWipedKey)
+            => pitcherRattled && !fastMode && paKey != lastWipedKey;
+
+        private void PreparePitcherWipe(LiveAtBat at)
+        {
+            if (_duelRig == null || !_duelOn || _prog == null) return;
+            var snap = _prog.Snapshot();
+            // 代打が出ても同じ打席なので、打者は鍵に入れない
+            var key = $"{at.Inning}-{at.IsTop}-{at.BatterOrder}-{_prog.PlayLog.Count}";
+            if (ShouldWipe((at.IsTop ? snap.Home : snap.Away).PitcherRattled, _fastMode, key, _pitcherWipeKey)
+                && _duelRig.PreparePitcherWipe()) _pitcherWipeKey = key;
+        }
+
+        /// <summary>
+        /// ぬぐってセットに入るまで1球目を待たせる。帯やイニング間の画面が明けて窓の時計が回り始めてから動かす。
+        /// 途中でやめたとき（伝令・継投）はリグが降ろすので、待ちも一緒に消える。俯瞰へ切り替えている間は、リグの時計が止まるので待たない。
+        /// </summary>
+        private bool HoldForPitcherWipe()
+        {
+            if (_duelRig == null || !_duelOn || !_duelRig.PitcherWiping) return false;
+            _duelRig.RunPitcherWipe();
+            return true;
         }
 
         // ── 場内放送（issue #919）──
@@ -3720,11 +3765,10 @@ namespace KokoSim.Unity.Match
                 // 2026-08-05 に顕在化）。いまは専用の game-telop 層（issue #1179）だが、初球待ちはこの値に揃えたまま。
                 if (_gameTelopOn) return;
                 // 打席の頭の場内放送（issue #919）。打者を見る間と並行して流し、終わるまで1球目を待たせる。
-                var announcing = HoldForAnnouncement();
+                // 動揺した投手が汗をぬぐう間も並行して待つ（#3312）。どちらも間（paHeadDwellSeconds）には足さない＝長いほうに揃う。
+                var waiting = HoldForAnnouncement() | HoldForPitcherWipe();
                 _windowClock += Time.deltaTime * _speed;
-                if (_windowClock < _windowHold) return;
-                if (announcing) { _windowClock = _windowHold; return; }   // 待った分を次の球へ持ち越さない
-                _windowCarry = _windowClock - _windowHold;
+                if (!WindowElapsed(ref _windowClock, _windowHold, waiting, out _windowCarry)) return;
                 ThrowFromWindow();
                 return;
             }
@@ -4608,6 +4652,7 @@ namespace KokoSim.Unity.Match
             _fastMode = on;
             RefreshSpeedButtons();   // 球数制限の投手交代などボタン以外から解けた場合も点灯を合わせる（issue #2523）
             _fastModeClock = 0;
+            if (on) _duelRig?.SetPitcherRattled(false);   // 汗をぬぐう途中なら畳む（#3312）。戻ったら観測から当て直す
             if (on) _pauseQueued = false;   // 予約したタイムは高速へ入った時点で捨てる（戻したときに勝手に開くのを防ぐ・issue #2522）
             if (on) _fastModeFrom = _prog?.Position ?? default;
             HoldDefenseStanceForFastMode(on);   // 守備の構えの札を高速中も効かせる（戻すときは窓を開け直す前に外す）
