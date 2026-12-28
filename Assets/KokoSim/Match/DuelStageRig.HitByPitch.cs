@@ -212,7 +212,7 @@ namespace KokoSim.Unity.Match
         private void HbRedirectWalk()
         {
             var now = HbHips(_batter);
-            float w = _hbStage == 2 ? HbWalkWeight() : 0f;
+            float w = _hbStage == 2 && !HbDbgNoRedirect ? HbWalkWeight() : 0f;
             if (w > 0f)
             {
                 var d = new Vector3(now.x - _hbHipsPrev.x, 0f, now.z - _hbHipsPrev.z);
@@ -269,7 +269,7 @@ namespace KokoSim.Unity.Match
             if (_hbStage == 2)
             {
                 float w = HbWalkWeight();
-                if (w > 0f)
+                if (w > 0f && !HbDbgNoYaw)
                 {
                     float alpha = Vector3.SignedAngle(HbFacing(), HbToFirst(), Vector3.up) * w * (1f - Mathf.Exp(-HbFaceRate * dt));
                     float beta = _batter.Mirrored ? -alpha : alpha;   // 鏡映の親の中ではヨーの向きが逆
@@ -471,6 +471,7 @@ namespace KokoSim.Unity.Match
 
         internal float HbAlignTurnForTest;
         internal bool HbRecordForTest;
+        internal static bool HbDbgNoYaw, HbDbgNoRedirect;
         internal readonly List<HbSample> HbSamplesForTest = new();
 
         internal struct HbSample
