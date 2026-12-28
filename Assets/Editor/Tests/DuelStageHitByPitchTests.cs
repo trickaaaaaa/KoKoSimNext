@@ -171,7 +171,9 @@ namespace KokoSim.EditorTests
             while (k > 0 && s[k].Since > last.Since - 0.4f) k--;
             var walk = last.Hips - s[k].Hips;
             Assert.That(Horizontal(walk), Is.GreaterThan(0.1f), "歩いていない");
-            Assert.Fail($"DUMP walk=({walk.x:F2},{walk.z:F2}) hips=({last.Hips.x:F2},{last.Hips.z:F2}) since={last.Since:F2} clip={last.ClipTime:F2} first=({s[0].Hips.x:F2},{s[0].Hips.z:F2})");
+            var tr = new System.Text.StringBuilder();
+            foreach (var q in s) if (Mathf.Abs(q.Since % 0.5f) < 0.045f) tr.Append($"[{q.Since:F1}s clip{q.ClipTime:F1} ({q.Hips.x:F2},{q.Hips.z:F2})]");
+            Assert.Fail($"DUMP align={rig.HbAlignTurnForTest:F0} {tr} walk=({walk.x:F2},{walk.z:F2}) hips=({last.Hips.x:F2},{last.Hips.z:F2}) since={last.Since:F2} clip={last.ClipTime:F2} first=({s[0].Hips.x:F2},{s[0].Hips.z:F2})");
             float deg = DuelStageRig.HbAngleToFirstForTest(walk, last.Hips);
             Assert.That(deg, Is.LessThanOrEqualTo(15f), $"歩き出す向きが一塁から {deg:F0} 度ずれている");
         }
