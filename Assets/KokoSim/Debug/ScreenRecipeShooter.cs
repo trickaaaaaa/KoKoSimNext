@@ -521,6 +521,7 @@ namespace KokoSim.Unity.Debugging
             /// <summary>自校の部員の全能力を上げて勝ち進ませる（センバツ・甲子園まで行く分岐を見る用）。値: 95 か {level: 95, cap: 99}。</summary>
             private IEnumerator BoostRoster(ScreenStep s)
             {
+                if (!RequireStarted(s)) yield break;
                 int level, cap = 99;
                 if (s.Map != null)
                 {
@@ -597,7 +598,7 @@ namespace KokoSim.Unity.Debugging
                 if (root == null) yield break;
                 var el = Find(root, s.Arg, out var why);
                 if (el == null) { Fail(s, why); yield break; }
-                if (el.name == "ds-start") _started = true;   // デバッグ開始の画面から始めるレシピ（century-mark-1937 など）
+                bool isDsStart = el.name == "ds-start";   // デバッグ開始の画面から始めるレシピ（century-mark-1937 など）
                 if (submit || el is Button)
                 {
                     using (var e = NavigationSubmitEvent.GetPooled()) { e.target = el; el.SendEvent(e); }
@@ -613,6 +614,7 @@ namespace KokoSim.Unity.Debugging
                     { e.target = el; el.SendEvent(e); }
                     using (var e = ClickEvent.GetPooled()) { e.target = el; el.SendEvent(e); }
                 }
+                if (isDsStart) _started = true;   // 押した後に「始めた」印を付ける
                 // 押した結果の画面遷移（ShowDeferred）と再描画を1巡させる
                 yield return null;
                 yield return null;
