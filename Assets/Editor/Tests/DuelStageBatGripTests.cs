@@ -54,7 +54,7 @@ namespace KokoSim.EditorTests
         }
 
         /// <summary>1打席ぶんの空振りを振らせて、毎コマの実測を返す。<paramref name="bunt"/> ならバントの構えのまま待つ。</summary>
-        private static List<Frame> Run(bool batterLeft, bool grip, bool bunt = false, bool buntToSwing = false)
+        private static List<Frame> Run(bool batterLeft, bool grip, bool bunt = false, bool buntToSwing = false, bool stanceToBunt = false)
         {
             DuelStageRig.BatGripOff = !grip;
             var rig = new DuelStageRig();
@@ -66,6 +66,13 @@ namespace KokoSim.EditorTests
                 if (bunt || buntToSwing) rig.PrepareBatterBunt(true);
                 for (int i = 0; i < 24; i++) rig.Tick(1f / DuelStageRig.PoseFps);
                 var frames = new List<Frame>();
+                if (stanceToBunt)
+                {
+                    // 通常の構えからバントの構えへ（移行クリップ 1.10秒。重みが 1→0 へなめらかに動く区間）
+                    rig.PrepareBatterBunt(true, 2f);
+                    for (int i = 0; i < 150; i++) { rig.Tick(Dt); if (rig.BatActiveForTest) frames.Add(Capture(rig)); }
+                    return frames;
+                }
                 if (buntToSwing)
                 {
                     // バントの構えから通常の構えへ戻す（重みが 1→0 へ動く区間）。毎コマ記録する
@@ -153,27 +160,32 @@ namespace KokoSim.EditorTests
             }
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void BuntToStanceTransition_GripFadesInSmoothlyAndBatStaysPut(bool batterLeft)
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public void BuntStanceTransitions_GripFadesAndBatStaysPut(bool batterLeft, bool stanceToBunt)
         {
-            var on = Run(batterLeft, true, buntToSwing: true); var off = Run(batterLeft, false, buntToSwing: true);
+            // stanceToBunt: 通常の構え→バントの構え（移行クリップで重みが1→0へなめらかに動く）。
+            // それ以外: バントの構え→通常の構え（切り替えの1コマで重みが変わる。並びとバットの位置だけ見る）
+            var on = Run(batterLeft, true, buntToSwing: !stanceToBunt, stanceToBunt: stanceToBunt);
+            var off = Run(batterLeft, false, buntToSwing: !stanceToBunt, stanceToBunt: stanceToBunt);
             Assert.That(on.Count, Is.EqualTo(off.Count));
-            float prev = -1f, mid = 0; bool sawZero = false, sawOne = false;
+            float prev = -1f; int mid = 0; bool sawZero = false, sawOne = false;
             for (int i = 0; i < on.Count; i++)
             {
                 float w = on[i].W;
                 if (w < 0.001f) sawZero = true;
                 if (w > 0.99f) sawOne = true;
                 if (w > 0.05f && w < 0.95f) mid++;
-                if (prev >= 0f) Assert.That(Mathf.Abs(w - prev), Is.LessThan(0.35f), $"コマ{i}: 握りの重みが飛んだ {prev:F2}→{w:F2}");
+                if (stanceToBunt && prev >= 0f) Assert.That(Mathf.Abs(w - prev), Is.LessThan(0.35f), $"コマ{i}: 握りの重みが飛んだ {prev:F2}→{w:F2}");
                 prev = w;
                 if (w > 0.001f) Assert.That(on[i].AlongLow, Is.LessThan(on[i].AlongUp), $"コマ{i}: 移り変わりで下の手と上の手が逆になった（W={w:F2}）");
                 Assert.That(Vector3.Distance(on[i].BatPos, off[i].BatPos), Is.LessThan(0.001f), $"コマ{i}: 移り変わりでバットの位置が動いた");
                 Assert.That(Quaternion.Angle(on[i].BatRot, off[i].BatRot), Is.LessThan(0.1f), $"コマ{i}: 移り変わりでバットの向きが動いた");
             }
-            Assert.That(sawZero && sawOne, Is.True, "バントの構え（重み0）から通常の構え（重み1）まで通っていない");
-            Assert.That(mid, Is.GreaterThan(0), "重みが途中の値を取るコマが無い（なめらかにつながっていない）");
+            Assert.That(sawZero && sawOne, Is.True, "バントの構え（重み0）と通常の構え（重み1）の両方を通っていない");
+            if (stanceToBunt) Assert.That(mid, Is.GreaterThan(0), "重みが途中の値を取るコマが無い（なめらかにつながっていない）");
         }
     }
 }
