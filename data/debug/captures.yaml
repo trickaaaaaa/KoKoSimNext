@@ -611,6 +611,14 @@ captures:
     timeout_messenger: 0
     video: {from: start, to: end, fps: 24}
   # ── 打席の途中（判定の後〜次の振りかぶりの前）の伝令（issue #2597）。球間で場面へ入り、明けたらセットから投げる ──
+  # ── 打席の2球目以降の振りかぶりで球が手にある（issue #3095 ①）。カットバック直後（DuelHasCutToNextWindup）と少し後を撮る ──
+  - id: windup-ball-in-hand-3095
+    name: "2球目の振りかぶりで投手の手に球がある（issue #3095）"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: panel
+    timeout: 120
+    window_calls: [FreezeLiveForCapture(false), wait_until(PitchGapForCapture), wait_until(DuelHasCutToNextWindupForCapture), shot, wait(0.3), shot, wait(0.3), shot]
   - id: timeout-midpa-2597
     name: "守備伝令・打席の途中の球間に送る（issue #2597）"
     scenario: pitcher-rattled-lab
