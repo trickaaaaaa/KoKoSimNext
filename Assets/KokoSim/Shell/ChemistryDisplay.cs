@@ -8,6 +8,9 @@ using KokoSim.Engine.Season;
 
 namespace KokoSim.Unity.Shell
 {
+    /// <summary>チーム状態（結束の言葉5段）。良い順。</summary>
+    public enum TeamStateLevel { Best, Good, Normal, Bad, Worst }
+
     /// <summary>
     /// 結束を画面に出すための値（設計書23 §4・issue #935）。計算は engine の単一ソース
     /// （<see cref="Cohesion.ForTeam(Team, CohesionCoefficients)"/>）を呼ぶだけで、
@@ -15,9 +18,6 @@ namespace KokoSim.Unity.Shell
     /// バッテリーの相性は画面に出さない（説明なしのランクは何か分からない・issue #1590）。
     /// 言葉の境目は 85／60／40／30。いちばん下の 30 だけ試合の効きの境目（<see cref="CohesionCoefficients.LowThreshold"/>）から引く。
     /// </summary>
-    /// <summary>チーム状態（結束の言葉5段）。良い順。</summary>
-    public enum TeamStateLevel { Best, Good, Normal, Bad, Worst }
-
     public static class ChemistryDisplay
     {
         private static readonly CohesionCoefficients CohesionCoeff = new CohesionCoefficients();

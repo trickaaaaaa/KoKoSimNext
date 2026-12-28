@@ -416,7 +416,7 @@ namespace KokoSim.Unity.Shell
         /// <summary>
         /// イベントの効果を適用し、結果行の1文にして返す（issue #613）。何も起こさないイベントは null。
         ///
-        /// <para><b>適用はここ1箇所</b>。財布（部費・施設基金）を持っているのは Shell なので、
+        /// <para><b>適用はここ1箇所</b>。財布（部費）を持っているのは Shell なので、
         /// engine はデータ定義まで、実際に足し引きするのはここ、と分ける。部費が足りなくても
         /// <b>マイナスにはしない</b>（払えないのに買えた、という状態を作らない）。文は<b>実際に動いた量</b>で
         /// 書く（下限で止まった分は出さない＝「−18万」と言って −5万しか引けていない嘘を作らない）。</para>
@@ -489,10 +489,6 @@ namespace KokoSim.Unity.Shell
         }
 
         /// <summary>
-        /// 選択肢つきイベント（issue #945）を組む。当事者 {player}・相手 {other} を <see cref="EventCast"/> で選び、
-        /// 好転/悪化の乱数と6通りの結果の会話を<b>ここで確定させる</b>（選ぶまでは出さない）。
-        /// </summary>
-        /// <summary>
         /// 選択肢つきイベントを週次抽選を通さずにキューへ積む（撮影ハーネス・デバッグ用。issue #945）。
         /// <paramref name="rollOverride"/> を渡すと好転/悪化の乱数をその値に差し替える
         /// （0＝どの対応でも好転・0.999＝どの対応でも悪化。確率は下限0.10・上限0.90に丸めてあるため）。
@@ -511,6 +507,10 @@ namespace KokoSim.Unity.Shell
             return true;
         }
 
+        /// <summary>
+        /// 選択肢つきイベント（issue #945）を組む。当事者 {player}・相手 {other} を <see cref="EventCast"/> で選び、
+        /// 好転/悪化の乱数と6通りの結果の会話を<b>ここで確定させる</b>（選ぶまでは出さない）。
+        /// </summary>
         private static PresentedEvent BuildChoiceEvent(FiredEvent f, IRandomSource rng)
         {
             KokoSim.Engine.Season.DevelopingPlayer subject, other;
@@ -770,10 +770,6 @@ namespace KokoSim.Unity.Shell
             return new Xoshiro256Random(GameSeed.Master ^ key);
         }
 
-        /// <summary>
-        /// 差し込み語の値。<b>未知の語はここに入れない</b>＝<c>{key}</c> のまま画面に残り、
-        /// data/events.yaml の書き間違いが絵で分かる（<see cref="EventTextFormat"/>）。
-        /// </summary>
         /// <summary>夏冬の合宿のイベント ID（issue #1482）。「合宿をしますか？」を出す2本。</summary>
         internal const string SummerCampEventId = "summer_camp";
         internal const string WinterCampEventId = "winter_camp";
@@ -825,6 +821,10 @@ namespace KokoSim.Unity.Shell
             values["lesson"] = ManagerGrowthText.Lesson(area);
         }
 
+        /// <summary>
+        /// 差し込み語の値。<b>未知の語はここに入れない</b>＝<c>{key}</c> のまま画面に残り、
+        /// data/events.yaml の書き間違いが絵で分かる（<see cref="EventTextFormat"/>）。
+        /// </summary>
         internal static Dictionary<string, string> BuildValues()
         {
             return new Dictionary<string, string>

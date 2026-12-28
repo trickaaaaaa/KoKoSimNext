@@ -1542,7 +1542,7 @@ namespace KokoSim.Unity.Shell
             RecordMatchForManagerGrowth(result, managerIsAway, PracticeOpponent);
             ApplyBatteryInnings(result, managerIsAway, isOfficial: false);
             ApplyLeftExperienceGrowth(result, managerIsAway, isOfficial: false);
-            // 年度は GameClock から引く（Year は大会に入るときしか更新されない）。月日は無し。
+            // 年度は GameClock から引く（Year は年度替わりの4月に GameClock へそろえる・#2496。暦を直接見る方が確実）。月日は無し。
             RecordAnalytics(result, new GameEventHeader
             {
                 Year = GameClock.YearIndex, Week = GameClock.Week, RoundName = "練習試合",   // 年内の週（_practiceWeek は種用の通算週）
@@ -1693,7 +1693,7 @@ namespace KokoSim.Unity.Shell
             var managerId = NationService.ManagerSchoolId;
             var meta = new MatchReplayRecord
             {
-                // 練習試合は暦の年度を使う（Year は大会に入るときしか更新されない＝4月の練習試合が前年度の扱いになり、早く捨てられる）
+                // 練習試合は暦の年度を使う（Year は年度替わりの4月に GameClock へそろえる・#2496。以前は大会に入るときしか更新されず、4月の練習試合が前年度の扱いになり早く捨てられた）
                 Year = kind == null ? GameClock.YearIndex : Year,
                 Kind = kind, Month = month, Day = day, RoundName = roundName ?? "", MatchDay = matchDay,
             };

@@ -341,6 +341,10 @@ namespace KokoSim.Unity.Shell
         /// 使う唯一の場所にする（<see cref="ManagerService.AbsoluteWeek"/> もここを通す）。</summary>
         public static int AbsoluteWeekOf(int yearIndex, int week) => (yearIndex - 1) * Calendar.WeeksPerYear + week;
 
+        /// <summary>センバツの選考発表が済み、自校が選ばれて開幕を待っている間（issue #2502）。<see cref="NextTournament"/> が
+        /// センバツを返すとき、数えているのが選考発表でなく開幕かどうか。</summary>
+        public static bool SenbatsuOpeningPending => GameSession.Current.PendingSenbatsuOpeningHasManager;
+
         /// <summary>
         /// 次の公式戦と開幕までの残り週（残り0＝開催中）。トップバーのカウントダウンの単一ソース。
         /// 自校の出場が決まった大会（センバツ等）も数える。判定は <see cref="SeasonCalendar.NextTournament(int, System.Collections.Generic.IReadOnlyCollection{TournamentKind})"/> にしかない（画面ごとに引き算を書かない）。
@@ -349,10 +353,6 @@ namespace KokoSim.Unity.Shell
         /// の対象外（「決まっていれば残り0＝開催中」という即座連鎖前提のまま・<see cref="GameSession.EnteredUpcomingKinds"/> 参照）
         /// なので、ここで先に開幕週までの残り週を見る。控えが無い（間隔が空かず既に即座連鎖済み）年は通す。</para>
         /// </summary>
-        /// <summary>センバツの選考発表が済み、自校が選ばれて開幕を待っている間（issue #2502）。<see cref="NextTournament"/> が
-        /// センバツを返すとき、数えているのが選考発表でなく開幕かどうか。</summary>
-        public static bool SenbatsuOpeningPending => GameSession.Current.PendingSenbatsuOpeningHasManager;
-
         public static (TournamentKind Kind, int WeeksLeft) NextTournament
         {
             get

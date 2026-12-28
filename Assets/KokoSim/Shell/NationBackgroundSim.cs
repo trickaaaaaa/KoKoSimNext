@@ -12,11 +12,13 @@ using KokoSim.Engine.Stats;
 namespace KokoSim.Unity.Shell
 {
     /// <summary>
-    /// 全国47県の裏試合フルシム（自県以外）を「スライス駆動＋スロットル」でバックグラウンドスレッドで回す
-    /// （設計書05 §1.4 / #43・#208）。1区画（県）ごとに <see cref="NationalTournamentEngine.BeginSummer"/> の
-    /// スライスを1件消化し、各スライスの合間で <see cref="Throttle"/> を見て停止／小休止／即継続を切り替える。
-    /// これで一括バーストの確保嵐（約2.1GB/37秒＝58MB/秒）を刻んで分散させ、Mono の stop-the-world GC が
-    /// メインスレッドを数十秒固める／OOMで落ちる問題を解消する（#208 真因）。
+    /// 全国47県の夏の裏試合（自県以外）を「スライス駆動＋スロットル」でバックグラウンドスレッドで回す
+    /// （設計書05 §1.4・§1.4b / #43・#208）。他県は集計モデル（<see cref="SummerResolution.ChampionsOnly"/>）で
+    /// 優勝校と勝ち上がりだけを決める（1球フルシムではない）。代表校の個人成績は <see cref="KoshienQualifierStatsSim"/> が後から打ち直す。
+    /// 1区画（県）ごとに <see cref="NationalTournamentEngine.BeginSummer"/> の
+    /// スライスを1件消化し、区画の頭で <see cref="Throttle"/> を見て停止／小休止／即継続を切り替える。
+    /// 経緯: フルシムで回していた頃は一括バーストの確保嵐（約2.1GB/37秒＝58MB/秒）が Mono の stop-the-world GC で
+    /// メインスレッドを数十秒固める／OOMで落ちた（#208 真因）。区画ごとの休止と GC はフルシムへ戻すときの注意として残してある。
     ///
     /// エンジンは Unity 非依存＝スレッドで安全に回せる。共有する NationRosters / NationTournamentStats は
     /// スレッド安全化済み（自県はメインスレッドの TournamentRunner が同一 stats へ積む・県キーは disjoint）。
@@ -145,8 +147,9 @@ namespace KokoSim.Unity.Shell
         {
             var rng = new Xoshiro256Random(seed ^ 0x4E37_1000UL);
             var ctx = new GameContext();
-            // 他46〜48県（自校非関与）は優勝校のみ集計モデルで即決する（#試合開始前ロード短縮）。甲子園本戦・全国成績閲覧が
-            // 未実装の現状、他県は優勝校しか消費されないため1球フルシムは不要＝約4000試合の裏 churn（約5分・2GB確保）を消す。
+            // 他46〜48県（自校非関与）は優勝校と勝ち上がりだけを集計モデルで即決する（#試合開始前ロード短縮）。
+            // 甲子園本戦・全国成績閲覧は実装済みだが、他県の個人成績まで1球フルシムすると約4000試合の裏 churn
+            // （約5分・2GB確保）になる＝負荷のため集計で済ませ、個人成績は代表校だけ KoshienQualifierStatsSim が打ち直す。
             // 自県は別途プレフェッチでフルシムする（TournamentEntry 側）。個別県の詳細が要る場面が来たらオンデマンド Full 化する。
             var run = NationalTournamentEngine.BeginSummer(
                 nation, rosters, ctx, coeff, schedule, yearIndex, stats, rng,
@@ -184,7 +187,7 @@ namespace KokoSim.Unity.Shell
         }
 
         /// <summary>
-        /// 1歩＝1区画。ジョブ添字を奪い合いながら1区画をフルシムし、まだ区画が残っていれば true を返す
+        /// 1歩＝1区画。ジョブ添字を奪い合いながら1区画を集計モデルで解決し、まだ区画が残っていれば true を返す
         /// （スレッド版は false まで回し、ブラウザ版はコマごとに少しずつ回す。#1588）。各区画の合間で
         /// スロットルに従い休止する。Paused の間はジョブを取らずスピン待機する
         /// ＝確保が止まりライブ試合の滑らかさを守る。ブースト／通常へ切替で再開する。
@@ -197,8 +200,8 @@ namespace KokoSim.Unity.Shell
             var idx = Interlocked.Increment(ref _nextJob) - 1;
             if (idx >= jobs.Count) return false;   // 全区画消化済み＝このワーカーは終了。
 
-            // 重い処理: 1区画をフルシム。県内の各試合の合間で PauseGate（engine の afterMatch フック経由）が
-            // 走るので、ライブ試合に入った瞬間に県の途中でも即座に手を止められる＝県丸ごと走り切らない。
+            // 1区画を集計モデルで解決する。集計モデル（ChampionsOnly）では試合の合間のフック（afterMatch）が
+            // 呼ばれないので、止まれるのは区画の頭（上の PauseGate）だけ。フルシムに戻すと県内の試合間でも止まれる。
             var result = jobs[idx]();
             // 他県の校別勝数を年間台帳へ（AI校の年次進化の材料。台帳はロックで守られている）。
             // ロード復帰の積み直しでは積まない＝勝数はセーブ（nationYearWins）から復元済みで、
@@ -214,18 +217,19 @@ namespace KokoSim.Unity.Shell
             return true;
         }
 
-        /// <summary>
-        /// スロットルの停止点（#208）。Paused（ライブ観戦中）の間はスピン待機し、それ以外は即座に返る。
-        /// ワーカーループの区画間と、engine の <c>afterMatch</c> 経由で県内の試合間の両方から呼ばれる
-        /// ＝ライブ試合に入った瞬間、県の途中であっても次の1試合を待たずに確保を止められる。
-        /// </summary>
-        // 何試合ごとに GC を挟むか（#208 真因対策）。フルシムは1試合あたり約550KB を churn し、放置すると
-        // Mono(Boehm) がヒープを2GB超まで確保→以後どの GC も巨大ヒープ走査で数十秒 stop-the-world（＝ライブ
-        // 試合のフリーズ・OOM の正体。Boehm はヒープを OS へ返さない）。試合の合間にこまめに GC を挟んで確保
-        // ピークを小さく保てば、後続 GC が軽くなる。48試合 ≒ 26MB ごと（確保ピークを低く＝Boehm 拡張を抑える）。
+        // 何回の停止点ごとに GC を挟むか（#208 真因対策）。いまは集計モデルなので PauseGate は区画ごと
+        // （ワーカーが1区画取るたび）にしか呼ばれず、実質「48区画に1回」＝全国で1回前後。
+        // 由来はフルシム時代の値で、1試合あたり約550KB を churn し、放置すると Mono(Boehm) がヒープを2GB超まで
+        // 確保→以後どの GC も巨大ヒープ走査で数十秒 stop-the-world（＝ライブ試合のフリーズ・OOM の正体。
+        // Boehm はヒープを OS へ返さない）。フルシムへ戻すときは試合ごとに呼ばれ、48試合 ≒ 26MB ごとに回収する。
         // _matchesResolved は原子的に一意なので modulo が同値で1回だけ真になる＝多重 GC しない。
         private const int CollectEveryMatches = 48;
 
+        /// <summary>
+        /// スロットルの停止点（#208）。Paused（ライブ観戦中）の間はスピン待機し、それ以外は即座に返る。
+        /// いま呼ばれるのはワーカーループの区画の頭だけ（集計モデルは engine の <c>afterMatch</c> を呼ばない）。
+        /// フルシムへ戻すと県内の試合間からも呼ばれ、県の途中でも確保を止められる。
+        /// </summary>
         private static void PauseGate()
         {
             var m = Interlocked.Increment(ref _matchesResolved);
