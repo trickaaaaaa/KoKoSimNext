@@ -1250,27 +1250,27 @@ namespace KokoSim.Unity.Match
         private static readonly FieldCatchAnchor[] FieldCatchAnchors =
         {
             // その場で捕る（低め→頭上まで帯を埋める。捕手と同じで**高さの主軸**はここ）
-            new("AA_Baseball_Defender_Catching_TypeF", 0.64f, 0.227f, -0.104f, 0.207f, CatchApproach.Still),
-            new("AA_Baseball_Defender_1st_baseman_Catching", 0.40f, 1.070f, -0.119f, 0.756f, CatchApproach.Still, postCatchFollowSeconds: 0f),
-            new("AA_Baseball_Defender_3rd_baseman_Catching", 0.46f, 1.088f, -0.691f, 0.336f, CatchApproach.Still, postCatchFollowSeconds: 0f),
-            new("AA_Baseball_Defender_Catching_TypeR", 0.42f, 1.235f, -0.010f, 0.766f, CatchApproach.Still),
-            new("AA_Baseball_Defender_Catching_TypeL", 0.48f, 1.262f, -0.666f, 0.416f, CatchApproach.Still),
-            new("AA_Baseball_Defender_Catching_Jumping_Catch", 1.08f, 1.665f, -0.064f, 0.203f, CatchApproach.Still),
-            new("AA_Baseball_Defender_Catching_TypeU", 0.98f, 1.753f, -0.209f, 0.036f, CatchApproach.Still),
+            new("AA_Baseball_Defender_Catching_TypeF", 0.64f, 0.227f, -0.095f, 0.189f, CatchApproach.Still),
+            new("AA_Baseball_Defender_1st_baseman_Catching", 0.40f, 1.070f, -0.108f, 0.690f, CatchApproach.Still, postCatchFollowSeconds: 0f),
+            new("AA_Baseball_Defender_3rd_baseman_Catching", 0.46f, 1.088f, -0.631f, 0.307f, CatchApproach.Still, postCatchFollowSeconds: 0f),
+            new("AA_Baseball_Defender_Catching_TypeR", 0.42f, 1.235f, -0.009f, 0.700f, CatchApproach.Still),
+            new("AA_Baseball_Defender_Catching_TypeL", 0.48f, 1.262f, -0.609f, 0.380f, CatchApproach.Still),
+            new("AA_Baseball_Defender_Catching_Jumping_Catch", 1.08f, 1.665f, -0.058f, 0.185f, CatchApproach.Still),
+            new("AA_Baseball_Defender_Catching_TypeU", 0.98f, 1.753f, -0.191f, 0.033f, CatchApproach.Still),
             // 前へ走り込む
-            new("AA_Baseball_Defender_Movement_Run_To_Catching_Type02", 0.76f, 0.253f, -0.020f, 0.110f, CatchApproach.Forward),
-            new("AA_Baseball_Defender_Movement_Run_To_Catching_Type01", 0.72f, 1.548f, -0.213f, 0.102f, CatchApproach.Forward),
+            new("AA_Baseball_Defender_Movement_Run_To_Catching_Type02", 0.76f, 0.253f, -0.018f, 0.101f, CatchApproach.Forward),
+            new("AA_Baseball_Defender_Movement_Run_To_Catching_Type01", 0.72f, 1.548f, -0.194f, 0.093f, CatchApproach.Forward),
             // 後ろへ下がる（低い球で下がる収録は無いので1本）
-            new("AA_Baseball_Defender_Movement_Run_Back_To_Catching", 1.00f, 1.479f, -0.084f, 0.302f, CatchApproach.Back),
+            new("AA_Baseball_Defender_Movement_Run_Back_To_Catching", 1.00f, 1.479f, -0.076f, 0.276f, CatchApproach.Back),
             // 左右
-            new("AA_Baseball_Defender_Movement_Shuffle_L_Catching", 0.34f, 0.249f, -0.408f, 0.170f, CatchApproach.Left),
-            new("AA_Baseball_Defender_Movement_Run_L90_To_Catching_Type01", 0.70f, 1.594f, -0.213f, 0.231f, CatchApproach.Left),
-            new("AA_Baseball_Defender_Movement_Shuffle_R_Catching", 0.84f, 0.194f, -0.482f, 0.158f, CatchApproach.Right),
-            new("AA_Baseball_Defender_Movement_Run_R90_To_Catching_Type01", 0.84f, 1.483f, -0.394f, 0.277f, CatchApproach.Right),
+            new("AA_Baseball_Defender_Movement_Shuffle_L_Catching", 0.34f, 0.249f, -0.373f, 0.155f, CatchApproach.Left),
+            new("AA_Baseball_Defender_Movement_Run_L90_To_Catching_Type01", 0.70f, 1.594f, -0.195f, 0.211f, CatchApproach.Left),
+            new("AA_Baseball_Defender_Movement_Shuffle_R_Catching", 0.84f, 0.194f, -0.440f, 0.144f, CatchApproach.Right),
+            new("AA_Baseball_Defender_Movement_Run_R90_To_Catching_Type01", 0.84f, 1.483f, -0.360f, 0.253f, CatchApproach.Right),
             // 走りながら低く捕る（動いたまま捕るゴロの選び直し専用・issue #2243。実測 2026-12-11 out/duel-stage/moving-catch.tsv）。
             // どちらも捕る瞬間まで根が 2.4〜3m/s で進む（前へ走り込む Type02 は 1.4m/s）。近づき方の判定からは選ばれない
-            new("AA_Baseball_Defender_Movement_Run_L90_To_Catching_Type02", 0.36f, 0.298f, -0.428f, 0.220f, CatchApproach.Moving),
-            new("AA_Baseball_Defender_Movement_Run_R90_To_Catching_Type02", 0.72f, 0.288f, -0.269f, 0.349f, CatchApproach.Moving),
+            new("AA_Baseball_Defender_Movement_Run_L90_To_Catching_Type02", 0.36f, 0.298f, -0.391f, 0.201f, CatchApproach.Moving),
+            new("AA_Baseball_Defender_Movement_Run_R90_To_Catching_Type02", 0.72f, 0.288f, -0.246f, 0.318f, CatchApproach.Moving),
         };
 
         /// <summary>
@@ -1293,19 +1293,19 @@ namespace KokoSim.Unity.Match
             // 届かなかったときは 1.70s（両足が着いた瞬間）で打ち切る（issue #1075 追記3）。実測（2026-11-17・
             // 足の対地高 1/60s 刻み）: 左足の接地 1.58s／右足 1.73s／腰の沈み切り 1.75s。グラブは 1.33s の
             // 頂点（2.06m）から下がり、1.67〜2.00s で胸へ引き寄せて押さえ込み、2.17s〜 向き直って構える
-            new("AA_Baseball_Defender_Movement_Run_Back_To_Jumping_Catch", 1.36f, 1.581f, -0.252f, 0.287f,
+            new("AA_Baseball_Defender_Movement_Run_Back_To_Jumping_Catch", 1.36f, 1.581f, -0.230f, 0.262f,
                 CatchApproach.Back, missEndSeconds: 1.70f),
             // ── ここから下は「届かない」芝居（DiveMiss）専用（issue #1084）。捕れた側（Dive）では選ばない ──
             // 前へ走り込む: 低く伸ばして捕る収録（落ちてくる球が足元のグラブの先へ落ちる）
-            new("AA_Baseball_Defender_Movement_Run_To_Catching_Type02", 0.76f, 0.253f, -0.020f, 0.110f,
+            new("AA_Baseball_Defender_Movement_Run_To_Catching_Type02", 0.76f, 0.253f, -0.018f, 0.101f,
                 CatchApproach.Forward, missEndSeconds: 0.90f),
             // 横（右中間・左中間）: 球の方を見ながら走って伸ばす収録
-            new("AA_Baseball_Defender_Movement_Run_L90_To_Catching_Type01", 0.70f, 1.594f, -0.213f, 0.231f,
+            new("AA_Baseball_Defender_Movement_Run_L90_To_Catching_Type01", 0.70f, 1.594f, -0.195f, 0.211f,
                 CatchApproach.Left, missEndSeconds: 0.84f),
-            new("AA_Baseball_Defender_Movement_Run_R90_To_Catching_Type01", 0.84f, 1.483f, -0.394f, 0.277f,
+            new("AA_Baseball_Defender_Movement_Run_R90_To_Catching_Type01", 0.84f, 1.483f, -0.360f, 0.253f,
                 CatchApproach.Right, missEndSeconds: 0.98f),
             // その場（フェンス際で待つ形）: 跳んで伸ばす収録
-            new("AA_Baseball_Defender_Catching_Jumping_Catch", 1.08f, 1.665f, -0.064f, 0.203f,
+            new("AA_Baseball_Defender_Catching_Jumping_Catch", 1.08f, 1.665f, -0.058f, 0.185f,
                 CatchApproach.Still, missEndSeconds: 1.30f),
             // 【廃止 issue #674】横っ飛び（Sprint_Diving_Catch 0.80s）とスライディング（Sprint_Sliding_Catch 0.88s）。
             // どちらも体が空中で横に伸びて地面から浮いたように見え、捕ったあとは体を丸めて転がって立ち上がる
@@ -1464,8 +1464,8 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private static readonly FieldCatchAnchor[] FieldFumbleAnchors =
         {
-            new("AA_Baseball_Defender_Movement_Fumble_L", 0.34f, 0.490f, -0.696f, 0.335f, CatchApproach.Left),
-            new("AA_Baseball_Defender_Movement_Fumble_R", 0.84f, 0.304f, -0.454f, 0.306f, CatchApproach.Right),
+            new("AA_Baseball_Defender_Movement_Fumble_L", 0.34f, 0.490f, -0.636f, 0.306f, CatchApproach.Left),
+            new("AA_Baseball_Defender_Movement_Fumble_R", 0.84f, 0.304f, -0.415f, 0.279f, CatchApproach.Right),
         };
 
         /// <summary>
@@ -3822,7 +3822,7 @@ namespace KokoSim.Unity.Match
         // クリップの頭は「T0 − リリースのアンカー」で逆算する。
 
         /// <summary>
-        /// 送球クリップ1本ぶんのアンカー（実測 2026-08-01・0.02s刻み・
+        /// 送球クリップ1本ぶんのアンカー（実測 2026-08-01・手の水平位置は縮尺で割らない世界寸法で 2026-12-28 に測り直し・0.02s刻み・
         /// <c>DuelMotionSpike.RunThrowProbe</c>／<c>out/duel-stage/throw.tsv</c>）。
         ///
         /// <see cref="Release"/> は**利き手の速さのピーク**＝投手の
@@ -3889,22 +3889,22 @@ namespace KokoSim.Unity.Match
         {
             // トス（type02）は塁のすぐ近くで捕ったときだけ（issue #2344）。15m だと遊撃手・二塁手の定位置から二塁（12〜14m）が
             // 全部トスになり、ゆっくりの手の振りで肩どおりの速い球が飛んでいた。実物でトスするのは数歩の近さまで。
-            new("AA_Baseball_Defender_Pass_the_ball_type02", 0.68f, 0.765f, 0.247f, 0.466f, FieldThrowTossMaxDistM),
+            new("AA_Baseball_Defender_Pass_the_ball_type02", 0.68f, 0.765f, 0.225f, 0.425f, FieldThrowTossMaxDistM),
             // 閉じる角度（issue #1095）: type01＝グラブの腕 −34〜−67°（外野4場面の実測 2026-11-17）・
             // type03＝−75〜−98°。トス（type02・FieldThrowTossMaxDistM 以下）は胸を向けて渡す形のままでよい＝0。
             // 内野は実測値（58/85）。外野の返球は実測値では胸の閉じが足りなく見えた（2026-11-17 ユーザー確認）＝
             // 胸が的に対して真横になるまで閉じる（グラブの腕は的の少し先を指す）
-            new("AA_Baseball_Defender_Pass_the_ball_type01", 0.76f, 1.172f, 0.361f, 0.718f, 45f,
+            new("AA_Baseball_Defender_Pass_the_ball_type01", 0.76f, 1.172f, 0.330f, 0.656f, 45f,
                 closedYawDeg: 58f, outfieldClosedYawDeg: 90f),
             // 上手投げの外野は 110° だと収録自体の閉じ（約16°）と重なって胸が的から 126° 外れ、背を向けかけた
             // ＝内野と同じ 85°（2026-11-17 見比べでユーザー選択）
-            new("AA_Baseball_Defender_Pass_the_ball_type03", 1.36f, 1.436f, -0.122f, 0.655f, float.MaxValue,
+            new("AA_Baseball_Defender_Pass_the_ball_type03", 1.36f, 1.436f, -0.112f, 0.599f, float.MaxValue,
                 closedYawDeg: 85f, outfieldClosedYawDeg: 85f, openSeconds: 0.08f, openAtRelease: true),
         };
 
         /// <summary>捕手の送球（盗塁の二塁送球）。しゃがみから立ちながら投げる専用収録。</summary>
         private static readonly FieldThrowAnchor CatcherThrowAnchor =
-            new("AA_Baseball_Catcher_Throwing", 1.16f, 1.390f, 0.336f, 0.380f, float.MaxValue);
+            new("AA_Baseball_Catcher_Throwing", 1.16f, 1.390f, 0.307f, 0.347f, float.MaxValue);
 
         /// <summary>
         /// 捕手の送球を対決ビューで見せるのはこのクリップ内時刻[s]まで（issue #662）。この収録は胸を正面に向けたまま
@@ -4816,11 +4816,11 @@ namespace KokoSim.Unity.Match
         }
 
         private static readonly RunnerArriveAnchor ArriveRunThrough =
-            new("AA_Baseball_Offense_Running_To_Base", 0.68f, 0.405f, 0.582f);
+            new("AA_Baseball_Offense_Running_To_Base", 0.68f, 0.370f, 0.532f);
         private static readonly RunnerArriveAnchor ArriveSlideSafe =
-            new("AA_Baseball_Offense_Base_Sliding_Type01_Succ", 0.62f, 0.602f, 0.447f);
+            new("AA_Baseball_Offense_Base_Sliding_Type01_Succ", 0.62f, 0.550f, 0.409f);
         private static readonly RunnerArriveAnchor ArriveSlideOut =
-            new("AA_Baseball_Offense_Base_Sliding_Type01_Fail", 0.58f, -0.003f, 0.530f);
+            new("AA_Baseball_Offense_Base_Sliding_Type01_Fail", 0.58f, -0.003f, 0.484f);
         /// <summary>
         /// 帰塁する走者（タッチアップ待ち・エンドランの戻り等）が頭から突っ込む到達演技（issue #524）。<c>Sliding_Type02_Succ</c>
         /// （頭から滑る収録）を使うが、全尺は使わず突っ込む区間（clip 0.50s〜1.34s）だけを切り取る＝
@@ -4828,7 +4828,7 @@ namespace KokoSim.Unity.Match
         /// クリップは自動的に途中（伸び切り〜着地〜触る）から始まる（issue #524 実測④）。
         /// </summary>
         private static readonly RunnerArriveAnchor ArriveDiveBack =
-            new("AA_Baseball_Offense_Base_Sliding_Type02_Succ", 1.34f, -0.138f, 0.833f);
+            new("AA_Baseball_Offense_Base_Sliding_Type02_Succ", 1.34f, -0.126f, 0.761f);
 
         /// <summary>
         /// タッチする側（受け手）の演技1本ぶんのアンカー（issue #489）。走者側の
@@ -4862,7 +4862,7 @@ namespace KokoSim.Unity.Match
         /// （本塁は捕手の役でクリップも構図も違う＝必要になったら別のアンカーとして足す）。
         /// </summary>
         private static readonly TagOutAnchor DefenderTagOut =
-            new("AA_Baseball_Defender_Tag_Out", 0.88f, -0.313f, 0.318f);
+            new("AA_Baseball_Defender_Tag_Out", 0.88f, -0.286f, 0.290f);
 
         /// <summary>タッチの形を見せてから待機へ戻るまでの据え置き[s]（捕球の <c>CatchHoldSeconds</c> と同型）。</summary>
         private const float TagHoldSeconds = 0.45f;
