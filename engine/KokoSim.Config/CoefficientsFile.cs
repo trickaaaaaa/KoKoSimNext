@@ -814,6 +814,12 @@ public static class CoefficientsLoader
         public double PitcherGroundballExitPerDeg { get; set; } = D.PitcherGroundballExitPerDeg;
         public double PitcherGroundballExitMaxLaunchDeg { get; set; } = D.PitcherGroundballExitMaxLaunchDeg;
         public double RelativeBreakWeight { get; set; } = D.RelativeBreakWeight;
+        public double LateDropWhiffPerM { get; set; } = D.LateDropWhiffPerM;
+        public double LateDropRefM { get; set; } = D.LateDropRefM;
+        public double LateDropQualityPerM { get; set; } = D.LateDropQualityPerM;
+        public double LateDropThresholdM { get; set; } = D.LateDropThresholdM;
+        public double LateDropHorizontalWeight { get; set; } = D.LateDropHorizontalWeight;
+        public double LateDropFlightTimeWindowS { get; set; } = D.LateDropFlightTimeWindowS;
         public double BearingSigma { get; set; } = D.BearingSigma;
         // ④タイミングのズレ →⑤打球方向（設計書01 §2④⑤, issue #262）
         public double TimingSigma { get; set; } = D.TimingSigma;
@@ -953,6 +959,12 @@ public static class CoefficientsLoader
             PitcherGroundballExitPerDeg = PitcherGroundballExitPerDeg,
             PitcherGroundballExitMaxLaunchDeg = PitcherGroundballExitMaxLaunchDeg,
             RelativeBreakWeight = RelativeBreakWeight,
+            LateDropWhiffPerM = LateDropWhiffPerM,
+            LateDropRefM = LateDropRefM,
+            LateDropQualityPerM = LateDropQualityPerM,
+            LateDropThresholdM = LateDropThresholdM,
+            LateDropHorizontalWeight = LateDropHorizontalWeight,
+            LateDropFlightTimeWindowS = LateDropFlightTimeWindowS,
             BearingSigma = BearingSigma,
             TimingSigma = TimingSigma,
             TimingRefKmh = TimingRefKmh,

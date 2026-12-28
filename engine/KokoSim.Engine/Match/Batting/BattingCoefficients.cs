@@ -521,6 +521,34 @@ public sealed record BattingCoefficients
     /// これ×ストレートからの外れ[m]。空振り・チェイス・打球質・タイミング・慣れの割引がすべてこの判定量を読む。
     /// </summary>
     public double RelativeBreakWeight { get; init; } = 0.16;
+    /// <summary>
+    /// 手元で落ちる球の空振り（issue #3255・<see cref="PitchDeception.LateDropM"/>）: 空振りの対数オッズに
+    /// これ×(手元の落ち[m] − <see cref="LateDropRefM"/>) を足す。手元の落ち＝ストレートに近い速さで、横に逃げずに縦に大きく沈む量
+    /// （球種の名前は読まない・不変条件#1）。0＝無効＝今と1ビットも同じ。
+    /// </summary>
+    public double LateDropWhiffPerM { get; init; } = 9.0;
+    /// <summary>
+    /// 手元で落ちる球の打球の質（issue #3255・<see cref="PitchDeception.LateDropQualityShift"/>）: コンタクトの質に
+    /// これ×手元の落ち[m] を足す（負＝当たっても球の上を叩いて弱い）。基準は引かない＝落ちない球の打球は変わらない。0＝無効。
+    /// </summary>
+    public double LateDropQualityPerM { get; init; } = -1.3;
+    /// <summary>
+    /// 手元の落ちの基準[m]（issue #3255）: 空振りで全投球から引く＝リーグ全体の空振り率を今と揃え、手元で落ちる球の差だけを残す
+    /// （#2047 の緩急と同じ作法）。値はスイングあたりの平均の実測
+    /// （相手校どうし6,000試合で 0.0032m・#3382 で相手校の持ち球が全員フォークでなくなった後の値）。
+    /// </summary>
+    public double LateDropRefM { get; init; } = 0.003;
+    /// <summary>手元の落ちの閾[m]（issue #3255）: 本塁での縦の外れ（下向き）から横の外れ（重み付き）を引いた値のうち、これを超えた分だけを数える。</summary>
+    public double LateDropThresholdM { get; init; } = 0.30;
+    /// <summary>
+    /// 手元の落ちの横の重み（issue #3255）: 縦の外れから引く横の外れの倍率。1より大きい＝横に曲がる球（スライダーなど）は縦にも沈んでいても
+    /// 軌道の早い段階で見分けられる、として手元の落ちに数えない。
+    /// </summary>
+    public double LateDropHorizontalWeight { get; init; } = 1.5;
+    /// <summary>
+    /// 手元の落ちの速さの窓[s]（issue #3255）: ストレートとの飛翔時間の差がこれに達すると0（見分けがつく）。差0以下で満額、その間は直線で減る。
+    /// </summary>
+    public double LateDropFlightTimeWindowS { get; init; } = 0.08;
     /// <summary>方位角の残差（引っ張り/流しを引いた後のばらつき）の標準偏差[deg]。</summary>
     public double BearingSigma { get; init; } = 19.0;
     /// <summary>芯を外すと初速が落ちる度合い（品質1で満初速, 0で係数分だけ残る）。</summary>

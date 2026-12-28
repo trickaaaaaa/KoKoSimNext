@@ -79,7 +79,9 @@ public static class ContactModel
                 // 緩急（issue #2047）: 前の球との球速差が大きいほど空振りが増える。緩急への強さで縮む。打席の頭の1球は0。
                 + SpeedChange.WhiffLogit(batter, plan.SpeedChangeKmh, coeff)
                 // 高めの直球の伸び（issue #2178）: 伸びる球は高めで空振り↑・低めで↓。変化球・高さ0は0。
-                + RideHeightWhiffTerm(features, plan.VelocityKmh, heightInZone, coeff);
+                + RideHeightWhiffTerm(features, plan.VelocityKmh, heightInZone, coeff)
+                // 手元で落ちる球（issue #3255）: ストレートに近い速さで縦に大きく沈む球ほど空振りが増える。基準を引くので平均は動かない。
+                + PitchDeception.LateDropWhiffLogit(features, coeff);
         // 全部の項を足した後の上の頭打ち（issue #2273）: 能力・隠し能力が全部最大に重なった裾だけを潰す。
         z = SoftCapAbove(z, coeff.WhiffLogitCapKnee, coeff.WhiffLogitCapWidth);
         if (!inZone)
@@ -208,7 +210,9 @@ public static class ContactModel
            + coeff.ContactQualityPerControl * (plan.ControlLevel - 50.0)
            + coeff.ContactQualityPerBreakM
                * (PitchDeception.BreakM(features, coeff) * BreakDeceptionFactor(plan.VelocityKmh, coeff) - coeff.ContactQualityBreakRefM)
-           + coeff.ContactQualityPerEdge * ((plan.EdgeProximity ?? coeff.ContactQualityEdgeRef) - coeff.ContactQualityEdgeRef);
+           + coeff.ContactQualityPerEdge * ((plan.EdgeProximity ?? coeff.ContactQualityEdgeRef) - coeff.ContactQualityEdgeRef)
+           // 手元で落ちる球（issue #3255）: 当たっても球の上を叩く＝打球が弱い。基準は引かない（落ちない球の打球は1ビットも変わらない）。
+           + PitchDeception.LateDropQualityShift(features, coeff);
 
     /// <summary>
     /// タイミングのズレの平均（設計書01 §2④, issue #262）。正＝差し込まれ（遅れ）／負＝早い。

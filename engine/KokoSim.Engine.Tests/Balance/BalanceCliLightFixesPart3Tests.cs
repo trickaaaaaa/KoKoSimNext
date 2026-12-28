@@ -153,6 +153,8 @@ public sealed class BalanceCliLightFixesPart3Tests : IDisposable
         {
             var t = l.TrimStart();
             if (t.StartsWith("slugging:", StringComparison.Ordinal)) return "  slugging: { min: 0.90, max: 0.95 }";
+            // 探す帯（三振率）は200打席の小さな標本でも必ず帯の中＝長打率の帯だけで止まる（issue #3255 で 13.5% に下がり先に止まった）
+            if (t.StartsWith("strikeout_rate:", StringComparison.Ordinal)) return l[..(l.Length - t.Length)] + "strikeout_rate: { min: 0.05, max: 0.40 }";
             return l;
         }));
         File.WriteAllText(targets, text);

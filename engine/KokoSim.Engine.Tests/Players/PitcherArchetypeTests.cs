@@ -6,6 +6,7 @@ using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Nation.Roster;
 using KokoSim.Engine.Players;
+using KokoSim.Engine.Season;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Players;
@@ -310,6 +311,8 @@ public sealed class PitcherArchetypeTests
     /// <summary>
     /// ★issue #908: 剛腕は「四球も三振も多い」＝試合が荒れる。精密機械は四球が少ない。
     /// 実測（2026-11-14・Lv68・1200試合）: 基準 K17.8%/BB6.9% ／ 剛腕 K27.1%/BB10.3% ／ 精密機械 K13.2%/BB6.0%。
+    /// 持ち球は実際の投手と同じ一覧・同じ重みの抽選（issue #3255）: 全員を「スライダー＋フォーク」に固定すると、フォークの三振が
+    /// もともと三振の少ない基準の投手にほど大きく乗り、実際の試合には無い条件で差が縮む（固定で4.7pt・抽選で5.4pt）。
     /// </summary>
     [Fact]
     [Trait("Category", "Heavy")]   // 型3種×800試合のフルエンジン実測
@@ -333,8 +336,8 @@ public sealed class PitcherArchetypeTests
             () => (K: 0L, Bb: 0L, Bf: 0L),
             (i, _, local) =>
             {
-                var mine = FixedTeam(L(av), L(ac), L(ast), L(ar), "自");
-                var foe = FixedTeam(baseLv, baseLv, baseLv, baseLv, "敵");
+                var mine = FixedTeam(L(av), L(ac), L(ast), L(ar), "自", repertoire: DrawnRepertoire(L(ar), i));
+                var foe = FixedTeam(baseLv, baseLv, baseLv, baseLv, "敵", repertoire: DrawnRepertoire(baseLv, i + 500_000));
                 var r = GameEngine.Play(foe, mine, ctx, new Xoshiro256Random((ulong)(i * 7919 + 13)));
                 foreach (var line in r.HomePitching) { local.K += line.StrikeOuts; local.Bb += line.Walks; local.Bf += line.BattersFaced; }
                 return local;
@@ -348,8 +351,25 @@ public sealed class PitcherArchetypeTests
         return ((double)k / bf, (double)bb / bf);
     }
 
-    // 能力を指定した投手＋固定打線のチーム（実測の対照条件をそろえるため）。
-    private static Team FixedTeam(int velLv, int ctrlLv, int stamLv, int rankLv, string name, int defenseLv = 55)
+    /// <summary>ストレート＋変化球2つ。球種は実際の投手と同じ一覧・同じ重みで引き、ランクはそろえる（game ごとに決まる）。</summary>
+    private static PitchSlot[] DrawnRepertoire(int rankLv, int game)
+    {
+        var c = new RosterCoefficients();
+        var rng = new Xoshiro256Random((ulong)(game * 104_729 + 7));
+        var pool = new List<PitchType>(PitchSlot.BreakingTypes);
+        var slots = new List<PitchSlot> { PitchSlot.FastballOf(rankLv) };
+        for (var k = 0; k < 2; k++)
+        {
+            var i = ProspectGenerator.WeightedIndex(pool, c, rng.NextDouble());
+            slots.Add(new PitchSlot { Type = pool[i], Power = rankLv, Sharpness = rankLv });
+            pool.RemoveAt(i);
+        }
+        return slots.ToArray();
+    }
+
+    // 能力を指定した投手＋固定打線のチーム（実測の対照条件をそろえるため）。repertoire を渡さなければスライダー＋フォーク。
+    private static Team FixedTeam(
+        int velLv, int ctrlLv, int stamLv, int rankLv, string name, int defenseLv = 55, PitchSlot[]? repertoire = null)
     {
         Player Bat(FieldPosition pos) => new()
         {
@@ -371,7 +391,7 @@ public sealed class PitcherArchetypeTests
                 Control = ctrlLv,
                 StaminaPitches = PitcherAttributes.StaminaPitchesFromLevel(stamLv),
                 PitchRank = rankLv,
-                Repertoire = new[]
+                Repertoire = repertoire ?? new[]
                 {
                     PitchSlot.FastballOf(rankLv),
                     new PitchSlot { Type = PitchType.Slider, Power = rankLv, Sharpness = rankLv },

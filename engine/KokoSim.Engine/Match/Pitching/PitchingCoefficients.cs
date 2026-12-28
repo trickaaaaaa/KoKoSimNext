@@ -233,7 +233,7 @@ public sealed record PitchingCoefficients
         new() { Type = PitchType.Cutter,   TiltDeg = -27.0, RpmScale = 0.48, SpeedRatio = 0.96 }, // 小さく横滑り（縦+20/横−10cm。issue #1016）
         new() { Type = PitchType.Slider,   TiltDeg = -80.0, RpmScale = 0.62, SpeedRatio = 0.90 }, // 横の大きな変化（縦+5/横−30cm。生回転はストレート以上でもジャイロが多く実効は小さい。issue #1016）
         new() { Type = PitchType.Curve,    TiltDeg = -146.0, RpmScale = 0.64, SpeedRatio = 0.80 }, // 縦の大変化＋スライダーと同じ側（縦−30/横−20cm。issue #1016）
-        new() { Type = PitchType.Fork,     TiltDeg = 0.0,   RpmScale = 0.45, SpeedRatio = 0.92 }, // 低回転の縦落ち（issue #911: 弱いバックスピン＋大きく割り引いた実効回転数＝「ホップしない速球」。トップスピンで下に曲げる球ではない。キレが高いほどストレートから離れる＝回転が減る）
+        new() { Type = PitchType.Fork,     TiltDeg = 0.0,   RpmScale = 0.38, SpeedRatio = 0.92 }, // 低回転の縦落ち（issue #911: 弱いバックスピン＝「ホップしない速球」。トップスピンで下に曲げる球ではない。issue #3255: 0.45→0.38＝誘発縦変化 +23→+18cm。キレ80でもトップスピンにならない（1−1.6×(1−0.38)≥0＝カーブのように山なりに描かれない）ところまで。キレが高いほどストレートから離れる＝回転が減る）
         new() { Type = PitchType.Changeup, TiltDeg = 59.0,  RpmScale = 0.56, SpeedRatio = 0.85 }, // 弱いバックスピン＋腕側＋緩急（縦+15/横+25cm。浮かない分だけ沈む。issue #1016）
         new() { Type = PitchType.Shuuto,   TiltDeg = 66.0,  RpmScale = 0.94, SpeedRatio = 0.95 }, // 打者の内側へ食い込む（縦+18/横+40cm。issue #1016）
         new() { Type = PitchType.Sinker,   TiltDeg = 56.0,  RpmScale = 0.73, SpeedRatio = 0.90 }, // 弱いバックスピン＋腕側（縦+20/横+30cm。浮かない分だけ沈む。issue #1016）
