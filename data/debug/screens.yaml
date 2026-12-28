@@ -4917,3 +4917,20 @@ screens:
       - show: PracticeMatch
       - wait: 5
       - shot: 01-empty
+
+  # ── #3066: 練習試合の校名は明朝／体験版の強さ選択の大会名は表示名の表から ──
+  - id: practice-name-serif-3066
+    name: "練習試合の相手校の校名が明朝で、列に重ならない（issue #3066）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - show: PracticeMatch
+      - wait: 5
+      - shot: 01-practice-list
+  - id: start-strength-koshien-3066
+    name: "始めるときの強さの『強豪』の文に表示名の甲子園が入る（issue #3066）"
+    steps:
+      - show: StartStrengthSelect
+      - wait: 5
+      - read: sss-strong-aim
+      - shot: 01-start-strength

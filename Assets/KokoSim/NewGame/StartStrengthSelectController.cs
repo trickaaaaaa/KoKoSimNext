@@ -29,6 +29,9 @@ namespace KokoSim.Unity.NewGame
             _middle = _root.Q<VisualElement>("sss-middle");
             _strong = _root.Q<VisualElement>("sss-strong");
 
+            var strongAim = _root.Q<Label>("sss-strong-aim");
+            if (strongAim != null) strongAim.text = StrongAimText(DisplayNames.Current.Koshien);
+
             if (_back != null) _back.clicked += OnBack;
             _weak?.RegisterCallback<ClickEvent>(OnWeak);
             _middle?.RegisterCallback<ClickEvent>(OnMiddle);
@@ -42,6 +45,9 @@ namespace KokoSim.Unity.NewGame
             _middle?.UnregisterCallback<ClickEvent>(OnMiddle);
             _strong?.UnregisterCallback<ClickEvent>(OnStrong);
         }
+
+        /// <summary>「強豪」のカードの文。大会名は表示名の表から差し込む（実名を UXML に直書きしない・#1319）。</summary>
+        public static string StrongAimText(string koshien) => "上位校とも互角に戦える。\n" + koshien + "も夢ではない！？";
 
         private static void OnWeak(ClickEvent _) => Pick(StartStrength.Weak);
         private static void OnMiddle(ClickEvent _) => Pick(StartStrength.Middle);

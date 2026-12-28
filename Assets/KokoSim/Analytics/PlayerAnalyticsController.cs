@@ -818,7 +818,6 @@ namespace KokoSim.Unity.Analytics
                 if (!dict.TryGetValue(id, out var v)) continue;
                 var tile = new MetricTileView { ShowDenominator = false };
                 tile.SetMetric(Catalog[id], v, _view.Coefficients);
-                Tip(tile, Catalog[id]);
                 tiles.Add(tile);
             }
             Fill(host, tiles.ToArray());
@@ -1029,8 +1028,7 @@ namespace KokoSim.Unity.Analytics
         /// </summary>
         private static void Tip(VisualElement el, MetricDefinition def, bool allPitches = false)
         {
-            if (def.Name.Any(c => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')))
-                HoverTip.Attach(el, allPitches ? def.AllPitchesDescription : def.Description);
+            HoverTip.Attach(el, MetricTips.DescriptionFor(def, allPitches));
         }
 
         /// <summary>高さを均等に分ける行（line＝下に淡い1px線）。</summary>

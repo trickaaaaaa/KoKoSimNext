@@ -5,6 +5,24 @@ using UnityEngine.UIElements;
 namespace KokoSim.Unity.Components
 {
     /// <summary>
+    /// 指標の名前の説明を付けるかの判定（1か所）。英字を含む名前の指標にだけ付け、日本語だけの名前（打数・本塁打・打点・防御率など）には付けない
+    /// （2026-12-02 オーナー指示）。タイルも選手分析の各枠もここを通る。
+    /// </summary>
+    public static class MetricTips
+    {
+        public static bool NameHasLatin(MetricDefinition def)
+        {
+            foreach (var c in def.Name)
+                if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) return true;
+            return false;
+        }
+
+        /// <summary>付ける説明の文字。付けない指標は空。</summary>
+        public static string DescriptionFor(MetricDefinition def, bool allPitches = false) =>
+            !NameHasLatin(def) ? "" : (allPitches ? def.AllPitchesDescription : def.Description) ?? "";
+    }
+
+    /// <summary>
     /// 指標タイル（部品辞書・設計書24 §14・issue #1958）。指標名／値＋分母／チーム内の順位＋全国の分位。
     /// 文字は <see cref="MetricDefinition.Text"/>・<see cref="MetricStanding.TopPercent"/> が決めたものを並べるだけで、
     /// 画面側に式を書かない。名前の説明（<see cref="MetricDefinition.Description"/>）はカーソルを合わせたときだけ出す。
@@ -55,7 +73,7 @@ namespace KokoSim.Unity.Components
         public void SetMetric(MetricDefinition definition, MetricValue value, AnalyticsCoefficients coefficients)
         {
             _name.text = definition.Name;
-            HoverTip.Set(this, definition.Description);
+            HoverTip.Set(this, MetricTips.DescriptionFor(definition));
             _value.text = definition.Text(value);
             _denominator.text = value.Denominator is { } d ? "(" + ((long)System.Math.Round(d)).ToString() + ")" : "";
             _denominator.style.display = value.Denominator is null || !ShowDenominator ? DisplayStyle.None : DisplayStyle.Flex;
