@@ -44,6 +44,9 @@ namespace KokoSim.Unity.Match
         private const float RunningThrowMaxTwistDeg = 55f;
         /// <summary>拾った低い姿勢から起き切らずに投げる前かがみ[度]。</summary>
         private const float RunningThrowLeanDeg = 14f;
+        /// <summary>捕球の収録を速回しする倍率の上限。ふつうの動いたまま捕るゴロの上限（走りの段の上限）のままだと、
+        /// 捕る前に腰が0.17秒で17cm沈み、自由落下（14cm）より速かった（画面テスト RunningThrowViewTests）。</summary>
+        private const float RunningCatchRateMax = 1.15f;
         /// <summary>腕の振りかぶりを速回しする上限（窓が収録より短いとき）。</summary>
         private const float RunningThrowMaxRate = 1.6f;
 

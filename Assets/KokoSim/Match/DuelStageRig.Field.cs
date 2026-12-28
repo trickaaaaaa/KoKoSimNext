@@ -2288,6 +2288,8 @@ namespace KokoSim.Unity.Match
                         // 捕球の収録の足を体の速さへ寄せる（issue #2243 の続き）: 捕る直前の区間の engine の野手の速さ÷収録の根の速さ。
                         // 収録の根はどれも 1〜2m/s しか進まない（7m/s で寄る体の 1/4〜1/5）ので、ほぼいつも上限に当たる
                         lateRate = MovingCatchRateFor(play, who, tc, fp, an);
+                        // 走りながら投げる野手（issue #3288）: 速回しすると捕る前の沈みが人の脚で出せる速さ（自由落下）を超える
+                        if (IsRunningCatch(who, tc)) lateRate = Mathf.Min(lateRate, RunningCatchRateMax);
                         lateHead = an.Moment - lateRate * MovingCatchLeadSeconds;
                     }
                 }
