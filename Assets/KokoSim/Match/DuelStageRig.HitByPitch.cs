@@ -154,7 +154,6 @@ namespace KokoSim.Unity.Match
             var a1 = In(_hbFootFrom[0]) - In(_hbFootFrom[1]); var a0 = In(HbFoot(0)) - In(HbFoot(1)); a1.y = a0.y = 0f;
             float turn = Vector3.SignedAngle(a0, a1, Vector3.up);
             g.localRotation = Quaternion.Euler(0f, turn, 0f) * g.localRotation;
-            HbAlignTurnForTest = turn;
             var r = _hbFootFrom[1] - HbFoot(1); var l = _hbFootFrom[0] - HbFoot(0); r.y = l.y = 0f;
             var shift = Vector3.Lerp(r, l, HbFootShare);
             g.position += _root.transform.TransformVector(shift); GroundFix(_batter);
@@ -461,7 +460,6 @@ namespace KokoSim.Unity.Match
 
         // ── テスト・撮影用の窓 ─────────────────────────────────────
 
-        internal float HbAlignTurnForTest;
         internal bool HbRecordForTest;
         internal readonly List<HbSample> HbSamplesForTest = new();
 
@@ -470,7 +468,6 @@ namespace KokoSim.Unity.Match
             public float Since, ClipTime;
             public Vector3 FootL, FootR, RawL, RawR, Hips, Ball;
             public int Stage;
-            public float GoYaw, HipLineYaw;
         }
 
         private void HbRecord(float since)
@@ -480,8 +477,6 @@ namespace KokoSim.Unity.Match
                 Since = since, ClipTime = _batter.Time, Stage = _hbStage,
                 FootL = HbFoot(0), FootR = HbFoot(1), RawL = _hbRaw[0], RawR = _hbRaw[1],
                 Hips = HbHips(_batter), Ball = _ball != null ? _ball.transform.localPosition : Vector3.zero,
-                GoYaw = _batter.Go.transform.localEulerAngles.y,
-                HipLineYaw = Mathf.Atan2((HbFoot(1) - HbFoot(0)).x, (HbFoot(1) - HbFoot(0)).z) * Mathf.Rad2Deg,
             });
         }
 
