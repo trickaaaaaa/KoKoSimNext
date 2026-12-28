@@ -1498,6 +1498,7 @@ namespace KokoSim.Unity.Match
             GroundFix(_pitcher);
             FixBatterPose();
             AlignBat();
+            ApplyBatGrip(true);
 
             // 装備（design-18 §3.3: 打者=ヘルメット/守備=帽子）。初期ポーズ評価後に
             // 視線ターゲット（投手→本塁、他3者→マウンド）から向きを実測して焼き付ける（AttachGear仕様）。
@@ -2423,6 +2424,7 @@ namespace KokoSim.Unity.Match
                 {
                     FixBatterPose();
                     AlignBat();
+                    ApplyBatGrip(true);
                 }
             }
             _batTrailSwing = false;   // 打席の仕切り直し＝バット軌跡の武装も持ち越さない（issue #444）
@@ -3250,6 +3252,7 @@ namespace KokoSim.Unity.Match
                 if (_standingPreview) return;   // Tick と同じ条件
                 FixBatterPose();
                 AlignBat();
+                ApplyBatGrip(true);
             }
             else if (a == _pitcher)
             {
@@ -4337,6 +4340,7 @@ namespace KokoSim.Unity.Match
                 if (_batter != null && _batter.PoseAdvanced && !_standingPreview)
                     FixBatterPose();   // 収録の破綻を骨へ当て直す（バット整列より前＝詰めた手から軸を採る）
                 AlignBat();            // バットは骨から毎コマ組み直す純関数＝二度当てが無いので常に呼ぶ
+                ApplyBatGrip();        // 両手の握り（#3308）。バットは動かさず手だけ直す
                 if (_catcher != null && _catcher.PoseAdvanced)
                 {
                     FixCatcherPose();      // ミットを実着弾点へ寄せる（5方向クリップの残差を吸収）
@@ -4664,6 +4668,7 @@ namespace KokoSim.Unity.Match
             SeekActor(_batter, clipTime);
             FixBatterPose();
             AlignBat();
+            ApplyBatGrip(true);
         }
 
         /// <summary>投手のAnimator（骨を実測するため）。</summary>
@@ -7788,6 +7793,7 @@ namespace KokoSim.Unity.Match
             a.PoseAdvanced = true;
             FixBatterPose();
             AlignBat();
+            ApplyBatGrip(true);
         }
 
         private const float HipRefSeekSec = 0.85f;
