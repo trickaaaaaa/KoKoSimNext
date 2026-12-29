@@ -48,7 +48,8 @@ namespace KokoSim.Unity.Match
                 if (_swT < 0f || _swW <= 0f)
                 {
                     _swT = 0f; _swSpan = _cutCountdown > 0f ? _cutCountdown : 0f;
-                    StartSway(_swPlan.Draw() ? 0f : float.PositiveInfinity);
+                    bool sway = _swPlan.Draw(); StartSway(sway && !_wpRake ? 0f : float.PositiveInfinity);   // マウンドをならした直後は続けて出さない
+                    _wpRake = false;
                 }
                 else _swT += dt;
                 // 次の球がいつか分からない間（打席の頭・采配を待つ間）は、ときどき出す。遅れて動く腕と頭の余韻が消えてから次を決める

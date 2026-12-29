@@ -1399,7 +1399,8 @@ namespace KokoSim.Unity.Match
             // 投球・打球の描画中に交代して窓の対戦と左右が食い違っていれば当て直す（issue #802。窓で止まって
             // いない交代は OnSubstitutionApplied で当て直さない＝動作の途中で鏡映を裏返さないため、ここが受け皿）。
             if (head || DuelHandednessStale()) ApplyDuelHandedness();
-            if (head) PreparePitcherWipe(at);   // 動揺した投手の汗ぬぐい（#3312）。左右を当て直した後に始める
+            // 動揺した投手の汗ぬぐい（#3312）か、たまにマウンドを足でならす。左右を当て直した後に始める
+            if (head) { PreparePitcherWipe(at); PrepareMoundRake(at); }
             if (_caption != null && head) _caption.text = at.BatterName + " 打席";
 
             _stage = LiveStage.Window;
@@ -2450,8 +2451,20 @@ namespace KokoSim.Unity.Match
                 && _duelRig.PreparePitcherWipe()) _pitcherWipeKey = key;
         }
 
+        private string _moundRakeKey, _moundRakeHalf;   // 最後に抽選した打席と半回
+
+        /// <summary>打席の頭で、たまにマウンドを足でならす。抽選は打席につき1回だけ（同じ打席の窓を開け直しても引き直さない）。</summary>
+        private void PrepareMoundRake(LiveAtBat at)
+        {
+            if (_duelRig == null || !_duelOn || _prog == null || _fastMode) return;
+            string half = $"{at.Inning}-{at.IsTop}", key = $"{half}-{at.BatterOrder}-{_prog.PlayLog.Count}";
+            if (key == _moundRakeKey) return;
+            bool first = half != _moundRakeHalf; _moundRakeKey = key; _moundRakeHalf = half;
+            _duelRig.MaybePrepareMoundRake(first);
+        }
+
         /// <summary>
-        /// ぬぐってセットに入るまで1球目を待たせる。帯やイニング間の画面が明けて窓の時計が回り始めてから動かす。
+        /// ぬぐって（ならして）セットに入るまで1球目を待たせる。帯やイニング間の画面が明けて窓の時計が回り始めてから動かす。
         /// 途中でやめたとき（伝令・継投）はリグが降ろすので、待ちも一緒に消える。俯瞰へ切り替えている間は、リグの時計が止まるので待たない。
         /// </summary>
         private bool HoldForPitcherWipe()
@@ -4681,7 +4694,7 @@ namespace KokoSim.Unity.Match
             _fastMode = on;
             RefreshSpeedButtons();   // 球数制限の投手交代などボタン以外から解けた場合も点灯を合わせる（issue #2523）
             _fastModeClock = 0;
-            if (on) _duelRig?.SetPitcherRattled(false);   // 汗をぬぐう途中なら畳む（#3312）。戻ったら観測から当て直す
+            if (on) { _duelRig?.SetPitcherRattled(false); _duelRig?.StopMoundRake(); }   // 汗をぬぐう・マウンドをならす途中なら畳む（#3312）。戻ったら観測から当て直す
             if (on) _pauseQueued = false;   // 予約したタイムは高速へ入った時点で捨てる（戻したときに勝手に開くのを防ぐ・issue #2522）
             if (on) _fastModeFrom = _prog?.Position ?? default;
             HoldDefenseStanceForFastMode(on);   // 守備の構えの札を高速中も効かせる（戻すときは窓を開け直す前に外す）

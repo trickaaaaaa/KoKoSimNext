@@ -17,7 +17,7 @@ namespace KokoSim.Unity.Match
     /// 投手がどの癖で・どの球の前に「ゆらっ」とするか（表示専用。オーナー決定 2026-12-29「毎球はくどい。たまーにでいい。ランダム性もたせて」）。
     ///
     /// <para>癖の種類と出やすさは投手の名前から決まる＝試合が変わっても、監督が学校を移っても同じ。出るかどうかは1球ごとの抽選で、10球に1回ほど。
-    /// 続けては出さない（<see cref="MinGap"/>）。乱数は試合の種から始める自前の列＝同じ試合を見直すと同じ所で出る。engine の乱数には触らない。</para>
+    /// 続けては出さない（<see cref="MinGap"/>）。打席の頭でマウンドを足でならすかも、同じ列から決める（<see cref="DrawRake"/>）。乱数は試合の種から始める自前の列＝同じ試合を見直すと同じ所で出る。engine の乱数には触らない。</para>
     /// </summary>
     public sealed class PitcherSwayPlan
     {
@@ -62,6 +62,24 @@ namespace KokoSim.Unity.Match
             _since = 0;
             return true;
         }
+
+        /// <summary>マウンドを足でならすのは、一度出たら少なくともこの人数の打者には出さない。</summary>
+        public const int RakeMinGap = 3;
+        private int _sinceRake = RakeMinGap;
+
+        /// <summary>
+        /// 打席の頭で、マウンドを足でならすか。打席につき1回だけ呼ぶ。回の先頭（相手の投手が掘った後）は3人に1人、ほかは12人に1人ほど。
+        /// </summary>
+        public bool DrawRake(bool firstBatterOfHalf)
+        {
+            bool hit = Next() < (firstBatterOfHalf ? 0.36f : 0.09f);
+            if (Kind == PitcherSwayKind.None || !hit || _sinceRake < RakeMinGap) { _sinceRake++; return false; }
+            _sinceRake = 0;
+            return true;
+        }
+
+        /// <summary>何回かくか（2回か3回）。</summary>
+        public int NextStrokes() => Next() < 0.65f ? 2 : 3;
 
         /// <summary>采配を待つ間など、次の球がいつか分からないときの、次に出すまでの秒。</summary>
         public float NextWaitSeconds() => 7f + 11f * Next();
