@@ -97,30 +97,43 @@ namespace KokoSim.EditorTests
             }
         }
 
-        /// <summary>捨てると、解いている途中の地区は次の試合の合間で抜け、残りの地区は始まらない。</summary>
+        /// <summary>
+        /// 捨てると、解いている途中の地区は次の試合の合間で抜け、残りの地区は始まらない。
+        /// <para>かかった時間では見張らない（issue #3462）。通しで回した Unity では、少しずつ進むメモリの掃除（GC）が待つ間に重なると、
+        /// 全体が小刻みに止まり続けて合計1〜2.5秒になる。仕事は数十ミリ秒で抜けていても、待ち時間だけが延びる。
+        /// 捨てた後に進んだ試合と、始まった地区の数で見る。</para>
+        /// </summary>
         [Test]
         public void Cancel_StopsBetweenGames_AndDropsTheRest()
         {
             var started = 0;
             var finished = 0;
+            var gamesAfterCancel = 0;
+            var cancelled = false;
             var entered = new ManualResetEventSlim();
             _lastKey = 3201UL;
             OtherDistrictBackgroundSim.Start(_lastKey, Enumerable.Range(1, 200).Select(d => Job(d, () =>
             {
                 Interlocked.Increment(ref started);
                 entered.Set();
-                for (var game = 0; game < 2000; game++) { Thread.Sleep(1); OtherDistrictBackgroundSim.PauseGate(); }
+                for (var game = 0; game < 2000; game++)
+                {
+                    Thread.Sleep(1);
+                    OtherDistrictBackgroundSim.PauseGate();
+                    if (Volatile.Read(ref cancelled)) Interlocked.Increment(ref gamesAfterCancel);
+                }
                 Interlocked.Increment(ref finished);
                 return Empty();
             })).ToList());
             Assert.IsTrue(entered.Wait(5000));
 
             OtherDistrictBackgroundSim.Cancel();
-            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Volatile.Write(ref cancelled, true);
             BackgroundSims.EnsureAllCompleted();
 
-            Assert.Less(clock.ElapsedMilliseconds, 1500, "解いている途中の地区を最後まで待った");
-            Assert.AreEqual(0, finished);
+            // 捨てる直前に合間を通り過ぎていた1試合ぶんだけは進む（地区ごとに多くて1）。
+            Assert.LessOrEqual(gamesAfterCancel, started, "解いている途中の地区が、次の合間で抜けなかった");
+            Assert.AreEqual(0, finished, "解いている途中の地区を最後まで待った");
             Assert.Less(started, 200, "残りの地区が始まった");
             Assert.IsFalse(OtherDistrictBackgroundSim.IsFor(_lastKey), "捨てた結果が使われる");
             Assert.AreEqual(0, OtherDistrictBackgroundSim.WaitForResults(_lastKey).Count);
