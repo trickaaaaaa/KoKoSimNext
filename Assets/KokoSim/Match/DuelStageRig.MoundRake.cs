@@ -17,37 +17,40 @@ namespace KokoSim.Unity.Match
 
         private const float RkSoftM = 0.035f;                        // 腰を滑らかに沈める幅[m]
 
-        private int _rkStrokes = 2;
+        private const int RkStrokes = 2;                             // かく回数（オーナー決定 2026-12-29。3回も試した）
+        private const float RkPatAt = RkFirst + RkPeriod * RkStrokes, RkHomeAt = RkPatAt + RkPat;
+        /// <summary>横を向き始める秒。</summary>
+        private const float RkTurnAt = RkHomeAt + RkHome + 0.04f;
+
         private float _rkSize = 1f;
 
-        private float RkPatAt => RkFirst + RkPeriod * _rkStrokes;
-        private float RkHomeAt => RkPatAt + RkPat;
-        /// <summary>横を向き始める秒。</summary>
-        private float RkTurnAt => RkHomeAt + RkHome + 0.04f;
-
         /// <summary>マウンドをならす場面に入る。動き出すのは <see cref="RunPitcherWipe"/> から（汗ぬぐいと同じ待たせ方）。</summary>
-        /// <remarks>出すかどうかは <see cref="PitcherSwayPlan.DrawRake"/> の抽選。打席の頭で、左右を当て直した後に1回だけ呼ぶ。</remarks>
-        public bool MaybePrepareMoundRake(bool firstBatterOfHalf)
-            => _swPlan.DrawRake(firstBatterOfHalf) && PrepareMoundRake(_swPlan.NextStrokes(), _swPlan.NextSize());
+        /// <remarks>順番が来ているか（<see cref="PitcherSwayPlan.RakeDue"/>）は打席の頭で、左右を当て直した後に1回だけ見る。</remarks>
+        public bool MaybePrepareMoundRake()
+        {
+            if (!_swPlan.RakeDue || !PrepareMoundRake(_swPlan.NextSize())) return false;
+            _swPlan.Raked();
+            return true;
+        }
 
         /// <summary>ならすのをやめて、いつものセットへ戻す（高速試合モード）。ならしていなければ何もしない。</summary>
         public void StopMoundRake() { if (_wpRake) WpStop(); }
 
-        internal bool PrepareMoundRake(int strokes, float size)
+        internal bool PrepareMoundRake(float size)
         {
             if (!Available || _wpOn || _pitcher == null || _toActive || _otActive || _woActive || _fieldPlay != null) return false;
-            _rkStrokes = strokes; _rkSize = size;
+            _rkSize = size;
             return WpBegin(rake: true);
         }
 
         /// <summary>ならし始めから、セットで約0.4秒止まり終わるまで[秒]。ここまで1球目を待たせる。</summary>
-        internal float MoundRakeSeconds => PitcherWipeTotalSeconds + RkTurnAt - WpTurnAt;
+        internal const float MoundRakeSeconds = PitcherWipeTotalSeconds + RkTurnAt - WpTurnAt;
 
         /// <summary>ならす足の、立っていた所からのずれ（本塁の側へ・投げる側へ・上へ[m]）と、かかとの浮き[度]。</summary>
         private (float Fwd, float Side, float Up, float Heel) RakeFoot(float t)
         {
             float f = 0f, s = 0f, u = 0f, h = 0f;
-            for (int i = 0; i < _rkStrokes; i++)
+            for (int i = 0; i < RkStrokes; i++)
             {
                 float a = RkFirst + RkPeriod * i, front = (RkFrontM - 0.05f * i) * _rkSize, side = -0.05f + 0.07f * i;   // 1かきごとに、少しずつ外へ
                 float swing = Ssr(a, a + RkSwing, t), drag = Ssr(a + RkSwing, a + RkSwing + RkDrag, t);

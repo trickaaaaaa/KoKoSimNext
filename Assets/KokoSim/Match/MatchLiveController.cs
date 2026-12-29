@@ -2451,16 +2451,16 @@ namespace KokoSim.Unity.Match
                 && _duelRig.PreparePitcherWipe()) _pitcherWipeKey = key;
         }
 
-        private string _moundRakeKey, _moundRakeHalf;   // 最後に抽選した打席と半回
+        private string _moundRakeKey;   // 最後に見た打席
 
-        /// <summary>打席の頭で、たまにマウンドを足でならす。抽選は打席につき1回だけ（同じ打席の窓を開け直しても引き直さない）。</summary>
+        /// <summary>打席の頭で、順番が来ていればマウンドを足でならす。見るのは打席につき1回だけ（同じ打席の窓を開け直しても始めない）。</summary>
         private void PrepareMoundRake(LiveAtBat at)
         {
             if (_duelRig == null || !_duelOn || _prog == null || _fastMode) return;
-            string half = $"{at.Inning}-{at.IsTop}", key = $"{half}-{at.BatterOrder}-{_prog.PlayLog.Count}";
+            var key = $"{at.Inning}-{at.IsTop}-{at.BatterOrder}-{_prog.PlayLog.Count}";
             if (key == _moundRakeKey) return;
-            bool first = half != _moundRakeHalf; _moundRakeKey = key; _moundRakeHalf = half;
-            _duelRig.MaybePrepareMoundRake(first);
+            _moundRakeKey = key;
+            _duelRig.MaybePrepareMoundRake();
         }
 
         /// <summary>

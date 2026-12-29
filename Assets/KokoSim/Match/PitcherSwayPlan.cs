@@ -14,17 +14,22 @@ namespace KokoSim.Unity.Match
     }
 
     /// <summary>
-    /// 投手がどの癖で・どの球の前に「ゆらっ」とするか（表示専用。オーナー決定 2026-12-29「毎球はくどい。たまーにでいい。ランダム性もたせて」）。
+    /// 投手がたまに見せるしぐさを、いつ・どちらにするか（表示専用）。投げる前の「ゆらっ」と、打席の頭でマウンドを足でならす動きを**交互に**出す。
+    /// オーナー決定（2026-12-29）:「毎球はくどい。たまーにでいい。ランダム性もたせて」「交互に入れよう」「両方足して回数増やしていいよ」
+    /// ＝それぞれ10球に1回ほど、合わせて5球に1回ほど。
     ///
-    /// <para>癖の種類と出やすさは投手の名前から決まる＝試合が変わっても、監督が学校を移っても同じ。出るかどうかは1球ごとの抽選で、10球に1回ほど。
-    /// 続けては出さない（<see cref="MinGap"/>）。打席の頭でマウンドを足でならすかも、同じ列から決める（<see cref="DrawRake"/>）。乱数は試合の種から始める自前の列＝同じ試合を見直すと同じ所で出る。engine の乱数には触らない。</para>
+    /// <para>ゆらっの種類と出やすさは投手の名前から決まる＝試合が変わっても、監督が学校を移っても同じ。いつ出るかは1球ごとの抽選で、続けては出さない
+    /// （<see cref="MinGap"/>）。ならす番のときに当たったら、次の打席の頭まで取っておく（<see cref="RakeDue"/>）。乱数は試合の種から始める自前の列＝
+    /// 同じ試合を見直すと同じ所で出る。engine の乱数には触らない。</para>
     /// </summary>
     public sealed class PitcherSwayPlan
     {
         /// <summary>一度出たら、少なくともこの球数は出さない。</summary>
-        public const int MinGap = 4;
-        /// <summary>1球ごとの抽選に当たる割合の下限・上限（投手ごと）。続けて出さない分を引いて、実際はおよそ14〜8球に1回になる。</summary>
-        public const float MinRate = 0.10f, MaxRate = 0.20f;
+        public const int MinGap = 2;
+        /// <summary>1球ごとの抽選に当たる割合の下限・上限（投手ごと）。</summary>
+        public const float MinRate = 0.30f, MaxRate = 0.60f;
+        /// <summary>ならす番が来てから、これだけ投げても始められない（打席をまとめて描く経路など）ときは、ゆらっに替える。</summary>
+        public const int RakeGiveUp = 20;
 
         public PitcherSwayKind Kind { get; private set; }
         public float Rate { get; private set; }
@@ -37,10 +42,9 @@ namespace KokoSim.Unity.Match
         /// <summary>いま投げる投手を伝える。同じ投手なら何もしない。乱数の列は試合で1本＝攻守が替わっても続きから引く。</summary>
         public void SetPitcher(string name, ulong gameSeed)
         {
-            if (!_seeded) { _seeded = true; _x = Mix((uint)(gameSeed ^ (gameSeed >> 32)) ^ 0x51ED270Bu); if (_x == 0u) _x = 1u; }
+            if (!_seeded) { _seeded = true; _x = Mix((uint)(gameSeed ^ (gameSeed >> 32)) ^ 0x51ED270Bu); if (_x == 0u) _x = 1u; _rakeNext = (_x & 1u) != 0u; }
             if (name == _name) return;
             _name = name;
-            _since = 0;
             if (string.IsNullOrEmpty(name)) { Kind = PitcherSwayKind.None; Rate = 0f; return; }
             uint h = Hash(name);
             Kind = (PitcherSwayKind)(1 + (int)(h % 3u));
@@ -51,38 +55,31 @@ namespace KokoSim.Unity.Match
         internal void Force(PitcherSwayKind kind) { Kind = kind; Rate = 1f; _name = "\0"; _forced = true; }
         private bool _forced;
 
-        /// <summary>次の球の前に出すか。1球につき1回だけ呼ぶ。</summary>
+        private bool _rakeNext;
+        private int _rakeWaited;
+
+        /// <summary>次の打席の頭で、マウンドを足でならすか。始められたら <see cref="Raked"/> を呼ぶ（汗ぬぐいと重なったら次の打席へ持ち越す）。</summary>
+        public bool RakeDue { get; private set; }
+
+        /// <summary>次の球の前にゆらっとするか。1球につき1回だけ呼ぶ。</summary>
         public bool Draw()
         {
             _since++;
             if (Kind == PitcherSwayKind.None) return false;
             if (_forced) return true;
             bool hit = Next() < Rate;   // 出せない球でも引く＝列が間隔の数え方に左右されない
-            if (!hit || _since <= MinGap) return false;
-            _since = 0;
+            if (RakeDue) { if (++_rakeWaited < RakeGiveUp) return false; }
+            else if (!hit || _since <= MinGap) return false;
+            else if (_rakeNext) { RakeDue = true; _rakeWaited = 0; return false; }
+            _since = 0; _rakeNext = true; RakeDue = false;
             return true;
         }
 
-        /// <summary>マウンドを足でならすのは、一度出たら少なくともこの人数の打者には出さない。</summary>
-        public const int RakeMinGap = 3;
-        private int _sinceRake = RakeMinGap;
+        /// <summary>マウンドをならし始めた。次はゆらっの番。</summary>
+        public void Raked() { _since = 0; _rakeNext = false; RakeDue = false; }
 
-        /// <summary>
-        /// 打席の頭で、マウンドを足でならすか。打席につき1回だけ呼ぶ。回の先頭（相手の投手が掘った後）は3人に1人、ほかは12人に1人ほど。
-        /// </summary>
-        public bool DrawRake(bool firstBatterOfHalf)
-        {
-            bool hit = Next() < (firstBatterOfHalf ? 0.36f : 0.09f);
-            if (Kind == PitcherSwayKind.None || !hit || _sinceRake < RakeMinGap) { _sinceRake++; return false; }
-            _sinceRake = 0;
-            return true;
-        }
-
-        /// <summary>何回かくか（2回か3回）。</summary>
-        public int NextStrokes() => Next() < 0.65f ? 2 : 3;
-
-        /// <summary>采配を待つ間など、次の球がいつか分からないときの、次に出すまでの秒。</summary>
-        public float NextWaitSeconds() => 7f + 11f * Next();
+        /// <summary>采配を待つ間など、次の球がいつか分からないときの、次にゆらっとするまでの秒。</summary>
+        public float NextWaitSeconds() => 14f + 22f * Next();
 
         /// <summary>大きさの倍率・長さの倍率（1回ごとに少し変える）。</summary>
         public float NextSize() => 0.8f + 0.35f * Next();

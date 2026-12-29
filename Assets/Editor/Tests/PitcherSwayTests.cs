@@ -8,32 +8,67 @@ namespace KokoSim.EditorTests
 {
     /// <summary>
     /// 投手が投げる前にたまに見せる「ゆらっ」（design-18 §4.5-㊷）。オーナー決定（2026-12-29）: 毎球はくどい・たまにでいい・不規則に。
+    /// マウンドを足でならす動き（<see cref="MoundRakeTests"/>）と交互に、それぞれ10球に1回ほど。
     /// 足は滑らない・顔は捕手を見たまま・投げ始めの時計は動かない。
     /// </summary>
     public class PitcherSwayTests
     {
         private static string Name(int i) => "投手" + (char)('あ' + i % 40) + (char)('ア' + i / 40);
 
-        /// <summary>その投手が n 球投げる間に、何球おきに出たか。</summary>
-        private static List<int> Gaps(string name, ulong seed, int pitches)
+        private static readonly int[] PaPitches = { 4, 1, 6, 3, 5, 2, 4, 7, 3, 4, 2, 5 };
+
+        /// <summary>打席ごとに球数の違う打者へ投げ続けて、何球目の前にどちらのしぐさが出たか。</summary>
+        private static List<(int At, bool Rake)> Play(PitcherSwayPlan plan, int pitches, int firstPa = 0)
         {
-            var plan = new PitcherSwayPlan(); plan.SetPitcher(name, seed);
-            var gaps = new List<int>(); int since = 0;
-            for (int i = 0; i < pitches; i++) { since++; if (plan.Draw()) { gaps.Add(since); since = 0; } }
-            return gaps;
+            var l = new List<(int, bool)>(); int left = 0, pa = firstPa;
+            for (int i = 0; i < pitches; i++)
+            {
+                if (left == 0) { left = PaPitches[pa++ % PaPitches.Length]; if (plan.RakeDue) { plan.Raked(); l.Add((i, true)); } }
+                left--;
+                if (plan.Draw()) l.Add((i, false));
+            }
+            return l;
         }
+
+        private static List<(int At, bool Rake)> Play(string name, ulong seed, int pitches) { var plan = new PitcherSwayPlan(); plan.SetPitcher(name, seed); return Play(plan, pitches); }
+
+        private static List<int> Gaps(IReadOnlyList<(int At, bool Rake)> l) => l.Skip(1).Select((x, i) => x.At - l[i].At).ToList();
 
         [Test]
         public void ComesOnlyNowAndThen_AtIrregularIntervals()
         {
-            var perPitcher = Enumerable.Range(0, 200).Select(i => Gaps(Name(i), (ulong)(1000 + i), 1500)).ToList();
+            var perPitcher = Enumerable.Range(0, 200).Select(i => Gaps(Play(Name(i), (ulong)(1000 + i), 1500))).ToList();
             foreach (var g in perPitcher)
             {
-                Assert.That(g.Min(), Is.GreaterThan(PitcherSwayPlan.MinGap), "続けて出ている");
-                Assert.That(g.Average(), Is.InRange(6.5, 17.0), "多すぎる・少なすぎる投手がいる");
-                Assert.That(g.Distinct().Count(), Is.GreaterThan(10), "同じ間隔で繰り返している");
+                Assert.That(g.Min(), Is.GreaterThanOrEqualTo(PitcherSwayPlan.MinGap), "続けて出ている");
+                Assert.That(g.Average(), Is.InRange(4.0, 7.0), "多すぎる・少なすぎる投手がいる");
+                Assert.That(g.Distinct().Count(), Is.GreaterThan(7), "同じ間隔で繰り返している");
             }
-            Assert.That(perPitcher.SelectMany(g => g).Average(), Is.InRange(9.0, 12.5), "平均は10球に1回ほど");
+            Assert.That(perPitcher.SelectMany(g => g).Average(), Is.InRange(4.7, 5.7), "2つ合わせて5球に1回ほど");
+        }
+
+        /// <summary>オーナー決定（2026-12-29）:「交互に入れよう」「両方足して回数増やしていいよ」。</summary>
+        [Test]
+        public void SwayAndMoundRake_TakeTurns()
+        {
+            int firstRake = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                var l = Play(Name(i), (ulong)i, 600); if (l[0].Rake) firstRake++;
+                for (int k = 1; k < l.Count; k++) Assert.That(l[k].Rake, Is.Not.EqualTo(l[k - 1].Rake), "同じしぐさが続いた");
+            }
+            Assert.That(firstRake, Is.InRange(30, 70), "試合の最初がいつも同じしぐさ");
+        }
+
+        /// <summary>汗ぬぐいと重なって始められなかった番は、次の打席へ持ち越す。打席の頭が来ない間は、いつまでも止まらずゆらっに替える。</summary>
+        [Test]
+        public void WaitingRake_IsKept_ButDoesNotBlockForever()
+        {
+            var plan = new PitcherSwayPlan(); plan.SetPitcher("山田", 3); int since = 0, n = 0, longest = 0;
+            while (!plan.RakeDue && n++ < 1000) plan.Draw();
+            Assert.That(plan.RakeDue, Is.True); plan.Draw(); Assert.That(plan.RakeDue, Is.True, "ならす番が消えた");
+            for (int i = 0; i < 1000; i++) { since++; if (plan.Draw()) { longest = Mathf.Max(longest, since); since = 0; } }
+            Assert.That(longest, Is.InRange(PitcherSwayPlan.RakeGiveUp, 90), "しぐさが出なくなった");
         }
 
         [Test]
@@ -49,14 +84,14 @@ namespace KokoSim.EditorTests
         [Test]
         public void Sequence_IsReproducible_AndDoesNotRestartWhenSidesChange()
         {
-            Assert.That(Gaps("山田", 5, 300), Is.EqualTo(Gaps("山田", 5, 300)), "同じ試合を見直すと違う所で出る");
-            Assert.That(Gaps("山田", 5, 300), Is.Not.EqualTo(Gaps("山田", 6, 300)), "どの試合でも同じ球で出る");
+            Assert.That(Play("山田", 5, 300), Is.EqualTo(Play("山田", 5, 300)), "同じ試合を見直すと違う所で出る");
+            Assert.That(Play("山田", 5, 300), Is.Not.EqualTo(Play("山田", 6, 300)), "どの試合でも同じ球で出る");
             // 攻守が替わるたびに乱数の列が頭へ戻ると、毎回同じ球で出る
             var plan = new PitcherSwayPlan(); var innings = new List<string>();
             for (int inning = 0; inning < 12; inning++)
             {
                 plan.SetPitcher(inning % 2 == 0 ? "山田" : "佐藤", 5);
-                innings.Add(string.Concat(Enumerable.Range(0, 40).Select(_ => plan.Draw() ? '1' : '0')));
+                innings.Add(string.Join(" ", Play(plan, 40)));
             }
             Assert.That(innings.Distinct().Count(), Is.GreaterThan(8), "回が替わるたびに同じ並びへ戻っている");
         }
@@ -114,7 +149,7 @@ namespace KokoSim.EditorTests
             using var rig = new DuelStageRig();
             if (!rig.Available) Assert.Ignore("DuelStageRig が組めない（素体・収録が無い端末）");
             rig.EnsureSize(64, 48); rig.ForcePitcherSway(kind);
-            const float dt = 1f / 30f; const float seconds = 60f;
+            const float dt = 1f / 30f; const float seconds = 120f;
             var starts = new List<float>(); bool was = false; float worst = 0f, worstAt = 0f; var p = new PitcherSwayPose[3];
             for (int i = 0; i < seconds / dt; i++)
             {
