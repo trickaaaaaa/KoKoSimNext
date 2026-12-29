@@ -510,6 +510,9 @@ public static class CoefficientsLoader
         public double FameWeight { get; set; } = D.FameWeight;
         public double MinAccept { get; set; } = D.MinAccept;
         public double MaxAccept { get; set; } = D.MaxAccept;
+        public int PickCount { get; set; } = D.PickCount;
+        public double PickMinAccept { get; set; } = D.PickMinAccept;
+        public double PickLikelyAccept { get; set; } = D.PickLikelyAccept;
 
         public PracticeMatchCoefficients ToModel() => new()
         {
@@ -519,6 +522,9 @@ public static class CoefficientsLoader
             FameWeight = FameWeight,
             MinAccept = MinAccept,
             MaxAccept = MaxAccept,
+            PickCount = PickCount,
+            PickMinAccept = PickMinAccept,
+            PickLikelyAccept = PickLikelyAccept,
         };
     }
 
