@@ -73,6 +73,29 @@ namespace KokoSim.EditorTests
         public void BlendLength_ShortensOnlyForACatchStillAhead(float gap, float untilCatch, float expected)
             => Assert.That(DuelStageRig.PoseBlendSeconds(gap, untilCatch), Is.EqualTo(expected).Within(1e-4f));
 
+        /// <summary>つなぎの途中でまた切り替わっても、体が行き過ぎない（1コマだけ別の収録が挟まる一塁手で、頭が32cm飛んだ）。</summary>
+        [Test]
+        public void SwitchingAgainWhileBlending_DoesNotOvershoot()
+        {
+            const string walk = "AA_Baseball_Defender_Movement_Walk_R_Loop", shuffle = "AA_Baseball_Defender_Movement_Shuffle_R";
+            _rig = new DuelStageRig();
+            if (!_rig.Available) { _rig.Dispose(); _rig = null; Assert.Ignore("DuelStageRig が組めない（素体/クリップ未導入の端末）"); }
+            _rig.EnsureSize(320, 180); for (int i = 0; i < 24; i++) _rig.Tick(Dt);
+            _rig.BeginFieldPlay(Grounder(3.1f), 0.5f); const FieldPosition who = FieldPosition.SecondBase;
+            float t = 0.5f; Vector3 prev = Vector3.zero; float worst = 0f, crouch = 0f, walking = 0f;
+            for (int i = 0; i < 40; i++, t += Dt)
+            {
+                _rig.Tick(Dt);
+                if (i == 10) _rig.SetFielderClipForTest(who, walk, 0.2f);
+                if (i == 16) _rig.SetFielderClipForTest(who, shuffle, 0.107f);
+                if (i == 17) _rig.SetFielderClipForTest(who, walk, 0.28f);
+                _rig.SetFieldTime(t); var h = _rig.FielderHeadForTest(who);
+                if (i > 0) worst = Mathf.Max(worst, Vector3.Distance(h, prev)); prev = h; if (i == 9) crouch = h.y; if (i == 34) walking = h.y;
+            }
+            Assert.That(walking - crouch, Is.GreaterThan(0.2f), "前提: 構えから歩きへ起き上がっている");
+            Assert.That(worst, Is.LessThan(0.16f));
+        }
+
         /// <summary>構え・走り・捕る・投げるの切り替わりで、頭が1枚で飛ばない（つなぎが無いと30〜47cm飛ぶ。飛びつく収録そのものは1枚で18cm動く）。</summary>
         /// <paramref name="throwAt"/> 2.5 秒は、捕る（2.2秒）と同時に投げる収録へ切り替わる場面。
         /// 時計の刻みがどこに乗っても同じであることを、頭をずらして確かめる。

@@ -53,6 +53,9 @@ namespace KokoSim.Unity.Match
             return _root.transform.InverseTransformPoint(a.Animator.GetBoneTransform(HumanBodyBones.Head).position) - at;
         }
 
+        /// <summary>検査用: 野手の収録を切り替える。</summary>
+        internal void SetFielderClipForTest(FieldPosition pos, string clipName, float seek) => SetActorClip(FielderActor(pos), LoadClip(clipName), seek, 0f);
+
         private void ResetPoseBlend()
         {
             UndoPoseBlend();
@@ -107,7 +110,11 @@ namespace KokoSim.Unity.Match
 
             bool looped = a.Clip == b.Clip && a.Clip != null && a.Clip.isLooping && a.Time < b.Time;
             bool cut = b.Seen && a.FadeRemaining <= 0f && !looped && (a.Clip != b.Clip || Mathf.Abs(a.Time - b.Time) > 0.25f);
-            if (cut && PoseJumped(b, hips, hipsRot) && BodyClearanceAt(stand.x, stand.z) > PoseBlendFenceM)
+            // つなぎの途中でまた切り替わったら、飛びが小さくても必ず取り直す。控えてある差は前の収録を基準にした量で、
+            // 新しい収録へそのまま足すと行き過ぎる（歩き→横歩き→歩き と1コマだけ挟まる一塁手で、頭が32cm飛んだ）
+            bool again = cut && b.Running;
+            if (again) b.Running = false;
+            if (cut && (again || PoseJumped(b, hips, hipsRot)) && BodyClearanceAt(stand.x, stand.z) > PoseBlendFenceM)
             {
                 float gap = headBone == null ? 0f : Vector3.Distance(root.InverseTransformPoint(headBone.position) - stand, b.ShownHead);
                 float untilCatch = float.PositiveInfinity;
