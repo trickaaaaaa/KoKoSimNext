@@ -21,12 +21,14 @@ public static class PlayTimelineAdapter
     /// <summary>
     /// 走りながら投げる野手（issue #3288）。判定の印（<see cref="PlayTimeline.RunningThrowBy"/>）を、最初の送球がその野手から
     /// 一塁への送球として残っているときだけ写す（後段で送球が二塁・本塁へ置き換わったプレーに絵を当てない）。
+    /// 自分で塁を踏んでから投げるプレー（6-6-3 など）も外す＝当てると、塁を踏まずに捕った所から投げる絵になる。
     /// </summary>
     private static FieldPosition? RunningThrowOf(PlayTimeline t)
     {
         if (t.RunningThrowBy is not { } who) return null;
         foreach (var b in t.Ball)
         {
+            if (b.Kind == BallSegmentKind.Carry && b.FromRole == who && b.ToBase is not null) return null;
             if (b.Kind != BallSegmentKind.Throw) continue;
             return b.FromRole == who && b.ToBase == "first" ? who : null;
         }

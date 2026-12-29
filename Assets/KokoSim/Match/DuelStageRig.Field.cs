@@ -276,6 +276,9 @@ namespace KokoSim.Unity.Match
             x += stretch.x;
             z += stretch.y;
             StepPlace(a, ref x, ref z);         // 走り抜けて塁を踏む: 球の少し外野側を通る
+            var step = StepThrowShiftNow(a);      // 二塁を踏みながら投げる遊撃手: 軸足をベースに置いたまま投げる
+            x += step.x;
+            z += step.y;
             ApplyFenceInset(a, ref x, ref z);   // フェンス際で足が面へ入らないためのずらし（issue #2451）
             // 寄せ・ずらしの合計（stage 座標）。受け入れの posErr が「意図したずらし」を差し引くために持つ
             _lastPlaceShift = new Vector2(x - x0, z - z0);
@@ -619,7 +622,8 @@ namespace KokoSim.Unity.Match
             if (t < st.CatchUntil)
             {
                 // 送球の振りかぶりは体を閉じてグラブの腕を的へ向け、リリースに向けて開く（issue #1095）
-                if (ThrowClosedYaw(pos, t, out float closedYaw, out float closeRate))
+                if (StepThrowYaw(pos, t, st.Yaw, out float stepYaw)) st.Yaw = stepYaw;
+                else if (ThrowClosedYaw(pos, t, out float closedYaw, out float closeRate))
                 {
                     float turnRate = Mathf.Max(st.ThrowYawRate, closeRate);
                     // フェンス側を向いて捕った外野手は、捕ってから少しの間で振り返る（1コマで回さない・issue #2395）。
@@ -869,7 +873,7 @@ namespace KokoSim.Unity.Match
             float handbackFrom = 0f;   // 走りへ返すつなぎで退場する捕球の収録を回す速さ（0＝止める）
             // 球が死んだ後は守備位置ごとの「立って待つ」へ替える（issue #978）。止まっている野手だけ
             // 走りながら投げて流れ終えた野手も、構えへしゃがまず立って待つ（issue #3288）
-            var postIdle = postHr || (want < 0 && RunningThrowSettled(pos, t)) ? PostHomeRunIdleClip(pos) : null;
+            var postIdle = postHr || (want < 0 && (RunningThrowSettled(pos, t) || StepThrowSettled(pos, t))) ? PostHomeRunIdleClip(pos) : null;
             var idleClip = postIdle
                 ?? (watchingHr ? HomeRunWatchIdleClip() ?? IdleClipFor(pos) : IdleClipFor(pos));
             if (want != st.Ladder || wantTable != st.LadderTable
@@ -4181,7 +4185,8 @@ namespace KokoSim.Unity.Match
             // 投げ手は engine が知っている（E1）。無ければ始点に一番近い野手へ落とす
             FieldPosition who = seg.FromRole ?? NearestFielder(play, tr, from.X, from.Y);
             float dist = new Vector2((float)(to.X - from.X), (float)(to.Y - from.Y)).magnitude;
-            var an = SelectFieldThrow(who, dist);
+            bool step = IsStepThrowEvent(who, tr);
+            var an = step ? FieldThrowAnchors[StepThrowAnchor] : SelectFieldThrow(who, dist);
 
             // 体の向き＝**的を向ける**。F5（グラブを球へ向ける）とは意味が違う: グラブは球の
             // 位置に居なければならないのに対し、送球は球が的へ飛んでいけばよく、手が的への
@@ -4250,7 +4255,9 @@ namespace KokoSim.Unity.Match
             // 走りながら投げる（issue #3288）: 捕った直後から上半身だけで投げ始める（リリースの時刻は engine のまま）
             if (IsRunningThrowEvent(who, tr)) PlanRunningThrow(an, tr, ref tStart, ref tFire, ref rate);
             // 走り抜けて塁を踏む野手は、踏むまで走る（足を据えて投げる収録を、走っている体に重ねない）
-            if (_step.Active && who == _step.Who && tr > _step.TBag) tFire = Mathf.Max(tFire, _step.TBag);
+            if (!step && _step.Active && who == _step.Who && tr > _step.TBag) tFire = Mathf.Max(tFire, _step.TBag);
+            // 二塁を踏みながら投げる: 収録で軸足が着く瞬間を、踏む時刻に合わせる
+            if (step) { tStart = _stepThrow.TStart; tFire = _stepThrow.TFire; rate = _stepThrow.Rate; }
 
             return new FieldThrowEvent
             {
@@ -4521,7 +4528,7 @@ namespace KokoSim.Unity.Match
                     // 頭の上で捕った球は、手を下ろしながら投げる構えへ移る（切り替えると両手が頭上から胸へ1コマで跳ぶ）
                     if (HoldsUnderFly(e.From, t))
                         CrossfadeActorToClip(a, clip, head, e.Anchor.Release + ThrowFollowSeconds, UnderFlyThrowFade(t, e.TRelease), 1f);
-                    else SetActorClip(a, clip, head, e.Anchor.Release + ThrowFollowSeconds);
+                    else SetActorClip(a, clip, head, e.Anchor.Release + (IsStepThrowEvent(e.From, e.TRelease) ? StepFollowSeconds : ThrowFollowSeconds));
                     a.Speed = e.Rate;                    // 走りの倍率を持ち越さない（捕手だけ握り替え圧縮の倍率）
                     a.HoldSeconds = ThrowHoldSeconds;    // 投げ終わりの形を見せてから待機へ戻る
                     FielderMotion st;
@@ -4529,13 +4536,14 @@ namespace KokoSim.Unity.Match
                     {
                         st.Ladder = int.MinValue;        // 走りの段の管理から外す
                         st.CatchEvent = -1;              // グラブIKを切る（捕球の重みが振りかぶりへ食い込まない）
-                        st.CatchUntil = e.TRelease + ThrowFollowSeconds + ThrowHoldSeconds;
+                        st.CatchUntil = e.TRelease + (IsStepThrowEvent(e.From, e.TRelease) ? StepFollowSeconds : ThrowFollowSeconds + ThrowHoldSeconds);
                         // ⚠ ここで的へ**スナップしない**（issue #505 ②）。旧実装は `st.Yaw = e.Yaw` で、
                         //    捕球の向き（球へ向いている）から 51〜173° を1コマで反転していた＝
                         //    絵では「変な方向を向いていた人が瞬間移動で的を向く」。
                         //    捕球中に開き切れなかった残りだけを、リリースの**1コマ前まで**に回し切る
                         //    （当てたい瞬間に間に合わせる作法は design-18 §4.5-③ の IK と同じ）。
                         st.ThrowYawTo = e.Yaw;
+                        if (IsStepThrowEvent(e.From, e.TRelease)) { _stepThrow.YawAtFire = st.Yaw; a.LoopCarry = false; }   // ここから投げる向きへ回す
                         float rest = Mathf.Abs(Mathf.DeltaAngle(st.Yaw, e.Yaw));
                         float span = Mathf.Max(1f / PoseFps, e.TRelease - 1f / PoseFps - t);
                         st.ThrowYawRate = rest / span;
@@ -4630,6 +4638,7 @@ namespace KokoSim.Unity.Match
                     // 捕球点から手へ短く運ぶ（issue #2243 F）
                     if (TryExchangeFromCatch(e, t, out var exFrom, out float exW)) h = Vector3.Lerp(exFrom, h, exW);
                     if (IsRunningThrowEvent(e.From, e.TRelease)) h = _rt.BareHand ? ThrowHandNow(e) : RunningThrowBallInHands(e, t, h);
+                    if (IsStepThrowEvent(e.From, e.TRelease)) h = StepThrowBallInHands(t, ThrowHandNow(e));
                     e.HandAtRelease = h;
                     _throwEvents[i] = e;
                     _ballHeldNow = true;
@@ -6617,7 +6626,8 @@ namespace KokoSim.Unity.Match
 #endif
                 play = AddBatterOverrunLeg(play);
             // 走りながら投げる野手は持ち替えでもたつかない（握り替えの窓が短い場面だけが対象・issue #3288）
-            _bobble = DuelTuning.HandleBobbleEnabled && !_rt.Active ? HandleBobblePlanner.Plan(play) : HandleBobble.NoneValue;
+            _stepThrow = PlanStepThrow(ref play);
+            _bobble = DuelTuning.HandleBobbleEnabled && !_rt.Active && !_stepThrow.On ? HandleBobblePlanner.Plan(play) : HandleBobble.NoneValue;
             _sideStep = (FieldPosition.Pitcher, -1f, -1f);
             _holdFollow = (FieldPosition.Pitcher, 0f, -1f, -1f);
             if (_bobble.Kind == HandleBobbleKind.Fumble)
@@ -6813,6 +6823,8 @@ namespace KokoSim.Unity.Match
             if (_rt.Active && FielderActor(_rt.Who) is { } rtDone) rtDone.LoopCarry = false;
             if (_step.Active && FielderActor(_step.Who) is { } stepped) stepped.LoopCarry = false;
             _step = default; _rt = RunningThrowPath.Plan.None;
+            _stepThrow = default;
+            _stepThrowWritten = false;
             _bareGaitCycles = -1f;
             _rtCatchHipsY = -1f;
             _bobble = HandleBobble.NoneValue;
@@ -6936,6 +6948,7 @@ namespace KokoSim.Unity.Match
             float dt = t - _fieldT;
             _fieldT = t;
             UndoPoseBlend();   // 前のコマで足したつなぎを外す（下の処理は、つなぎの無い元の姿勢だけを見る）
+            UndoStepThrowPose();
             // サヨナラの場面（issue #1176）: 集まり始める時刻に達したら場面へ。以降は場面の時計で進む（Tick）
             if (_woArmed && !_woActive && t >= _woTGather) BeginArmedWalkoff(t);
             if (_woActive) return;
@@ -6972,6 +6985,7 @@ namespace KokoSim.Unity.Match
             }
             else PoseRunningThrow(t);    // 収録の切り替えで骨が書き直されたコマにも当てる
             PoseStepOnBag(t);    // 走り抜けながらすくい、塁を踏む
+            PoseStepThrow(t);    // 二塁を踏みながら投げる遊撃手（軸足をベースに固定する）
             ApplyPoseBlend(t);   // 収録の切り替わりをつなぐ。フェンスの離しと球はこの後＝描かれている体で見る
             // フェンス際の離しは、体の動きが全部済んだ後にもう一度見る。Tick の側はポーズが進むコマ（1/12秒）だけなので、
             // その後の収録の切り替え・位置の置き直し・グラブの寄せで、頭や足が最大17cmフェンスへ入っていた

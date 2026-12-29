@@ -121,6 +121,8 @@ namespace KokoSim.Unity.Match
                 if (pos is { } p)
                     foreach (var e in _catchEvents)
                         if (e.Pos == p && e.TCatch > t) untilCatch = Mathf.Min(untilCatch, e.TCatch - t);
+                // 二塁を踏みながら投げる野手は、踏む瞬間に足がベースに乗っていること
+                if (_stepThrow.On && pos == _stepThrow.Who && _stepThrow.TStep > t) untilCatch = Mathf.Min(untilCatch, _stepThrow.TStep - t);
                 b.Seconds = PoseBlendSeconds(gap, untilCatch);
                 b.Start = t; b.Running = true;
                 for (int i = 1; i < BlendBones; i++) if (b.Bones[i] != null) b.Offset[i] = Quaternion.Inverse(b.Raw[i]) * b.Shown[i];

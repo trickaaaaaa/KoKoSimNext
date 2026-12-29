@@ -306,7 +306,17 @@ namespace KokoSim.Unity.Match
         private void AimRunningThrowHead(Actor a, float t)
         {
             float w = RunningThrowLookWeight(t);
-            if (w <= 0f || !RunningThrowLook(a, out var head, out var neck, out var face, out var to)) return;
+            if (w <= 0f || !RunningThrowLook(a, out _, out _, out _, out var to)) return;
+            TurnHeadTo(a, to, w);
+        }
+
+        /// <summary>顔を <paramref name="to"/>（ワールドの向き）へ、首の回る範囲で向ける。鏡を外した空間で、腰・胸を直した後に呼ぶ。</summary>
+        private void TurnHeadTo(Actor a, Vector3 to, float w)
+        {
+            var head = a.Animator.GetBoneTransform(HumanBodyBones.Head);
+            var neck = a.Animator.GetBoneTransform(HumanBodyBones.Neck);
+            if (head == null || neck == null) return;
+            var face = head.TransformDirection(a.HeadFwdLocal).normalized;
             // 首の回る範囲に収める（胸の正面＝肩の線×背骨）
             var ra = a.Animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
             var la = a.Animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);

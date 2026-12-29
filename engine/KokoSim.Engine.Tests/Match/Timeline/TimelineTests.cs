@@ -973,6 +973,45 @@ public sealed class TimelineTests
         Assert.Equal("first", throwSeg.ToBase);
     }
 
+    [Theory]
+    [InlineData(FieldPosition.Shortstop)]    // 踏みながら投げる
+    [InlineData(FieldPosition.SecondBase)]   // 止まってから投げる
+    public void SelfForceDoublePlayThrows_SecondBase_ReleasesAtTheJudgedSeconds(FieldPosition who)
+    {
+        // 踏んでから放すまでの絵の秒は、判定と同じ式（SelfForceRelayTransferSeconds）。片方だけ変えると、絵は投げ終えているのに判定は間に合わない。
+        var field = new FieldGeometry();
+        var play = FieldingPlayFixtures.InfieldGrounder(who, fieldedX: who == FieldPosition.Shortstop ? -3.0 : 3.0, fieldedZ: field.SecondBase.Z);
+        var baseTl = TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
+
+        var tl = TimelineBuilder.AppendSelfForceDoublePlayThrows(
+            baseTl, play, field, baseTl.Runners.First(r => r.Label == "打").T1, targetBase: 2);
+
+        var c = new BaserunningCoefficients();
+        var carry = Assert.Single(tl.Ball, b => b.Kind == BallSegmentKind.Carry);
+        var thrown = Assert.Single(tl.Ball, b => b.Kind == BallSegmentKind.Throw);
+        var run = BaserunningModel.SelfForceRunSeconds(3.0, c.SelfForceFielderSprintSpeedMps, c);
+        var skill = new FielderAttributes { Fielding = play.FielderFielding }.TransferFactor(c.TransferFieldingSlope, c.TransferFactorMin);
+        Assert.Equal(BaserunningModel.SelfForceRelayTransferSeconds(who, 2, run, c) * skill, thrown.T0 - carry.T1, 6);
+        Assert.Equal(who == FieldPosition.Shortstop, thrown.T0 - carry.T1 < 0.5);
+    }
+
+    [Fact]
+    public void SelfForceDoublePlayThrows_WithRunningThrowMark_StillStepsOnTheBag()
+    {
+        // 突っ込んで捕った印（走りながら投げる・#3288）が付いた打球でも、自分で二塁を踏む併殺なら、その絵は当てない
+        // （当てると、塁を踏まずに捕った所から一塁へ投げていた。2000試合で22本）。
+        var field = new FieldGeometry();
+        var play = SecondBaseSelfForceGrounder(FieldPosition.Shortstop);
+        var baseTl = TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play)) with { RunningThrowBy = FieldPosition.Shortstop };
+        Assert.Equal(FieldPosition.Shortstop, KokoSim.Engine.Match.Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(baseTl).RunningThrowBy);   // 一塁へ直接投げるなら当てる
+
+        var tl = TimelineBuilder.AppendSelfForceDoublePlayThrows(
+            baseTl, play, field, baseTl.Runners.First(r => r.Label == "打").T1, targetBase: 2);
+        Assert.Null(KokoSim.Engine.Match.Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(tl).RunningThrowBy);
+    }
+
     [Fact]
     public void SelfForceDoublePlayThrows_SecondBase_SecondBaseman_CarriesAndThrowsHimself()
     {
