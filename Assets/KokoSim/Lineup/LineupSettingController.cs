@@ -210,6 +210,20 @@ namespace KokoSim.Unity.Lineup
             host.Clear();
             if (!v.HasStartingPitcher) return;
 
+            var card = StartingPitcherCard(v);
+            var spIdx = v.StartingPitcherIndex;
+            card.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); _state.ClickStartingPitcher(); Render(); });
+            card.RegisterCallback<PointerEnterEvent>(_ => { _state.SetHovered(spIdx); RenderCompareOnly(); });
+            host.Add(card);
+        }
+
+        /// <summary>
+        /// 先発投手カードの見た目。怪我・約束の札が付くときは2段に分ける（上＝名前と成績／下＝学年・投打と札）。
+        /// 札を名前の側だけに置くと、成績との間（約200px）に入りきらず、投打の字に重なる。
+        /// </summary>
+        internal static VisualElement StartingPitcherCard(LineupSettingView v)
+        {
+            var tagged = !v.StartingPitcherInjury.IsEmpty || !v.StartingPitcherPromise.IsEmpty;
             var card = new VisualElement();
             card.AddToClassList("sbk-card");
             card.AddToClassList("lu-sp-card");
@@ -224,9 +238,10 @@ namespace KokoSim.Unity.Lineup
             pos.AddToClassList("lu-c-pos");
             card.Add(pos);
 
-            // 名前のブロック：明朝の名前（20px）の下に学年・投打（14px）。故障中は学年の行に怪我タグ。
+            // 名前のブロック：明朝の名前（20px）の下に学年・投打（14px）。
             var block = new VisualElement();
             block.AddToClassList("lu-c-name");
+            block.EnableInClassList("lu-sp-card__block--tagged", tagged);
             var line = new VisualElement();
             line.AddToClassList("lu-row__name-cell");
             var n = new Label(Nm(v.StartingPitcherName));
@@ -241,13 +256,13 @@ namespace KokoSim.Unity.Lineup
             if (!v.StartingPitcherInjury.IsEmpty)
             {
                 var tag = UiComponents.InjuryTag(v.StartingPitcherInjury, row: true);
-                tag.style.marginLeft = 8;
+                tag.AddToClassList("lu-sp-card__tag");
                 sub.Add(tag);
             }
             if (!v.StartingPitcherPromise.IsEmpty)
             {
                 var tag = UiComponents.PromiseTag(v.StartingPitcherPromise.Label, v.StartingPitcherPromise.Breaks);
-                tag.style.marginLeft = 8;
+                tag.AddToClassList("lu-sp-card__tag");
                 sub.Add(tag);
             }
             block.Add(sub);
@@ -259,13 +274,14 @@ namespace KokoSim.Unity.Lineup
             StatPair(stats, "防", v.StartingPitcherEraText);
             StatPair(stats, "回", v.StartingPitcherInningsText);
             StatPair(stats, "振", v.StartingPitcherStrikeoutsText);
-            card.Add(stats);
+            if (tagged)
+            {
+                line.Add(new VisualElement { style = { flexGrow = 1 } });
+                line.Add(stats);
+            }
+            else card.Add(stats);
             card.Add(Cell("lu-c-cond", Face(v.StartingPitcherCondition, "cond-face--26")));
-
-            var spIdx = v.StartingPitcherIndex;
-            card.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); _state.ClickStartingPitcher(); Render(); });
-            card.RegisterCallback<PointerEnterEvent>(_ => { _state.SetHovered(spIdx); RenderCompareOnly(); });
-            host.Add(card);
+            return card;
         }
 
         private static void StatPair(VisualElement host, string label, string value)

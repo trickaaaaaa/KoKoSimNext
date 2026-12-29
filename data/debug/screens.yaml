@@ -2783,6 +2783,19 @@ screens:
       - wait: 5
       - shot: 01-lineup-injury
 
+  # 先発投手が怪我をしているとき、札が投打の字に重ならない（成績の桁が多い投手＝練習試合を7試合こなした秋）
+  - id: lineup-starter-injury
+    name: "オーダー画面: 怪我をした先発投手の札が、投打の字と成績に重ならない"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - advance_to_week: 31
+      - call: EventService.Clear()
+      - read: "=PracticeMatchSeeds.Play(7)"
+      - call: EventService.Clear()
+      - show: LineupSetting
+      - wait: 8
+      - shot: 01-starter-injury
+
   - id: lineup-two-way-2330
     name: "スタメン設定：DHありで先発投手を選び「指」の行を押すと投手兼DH（大谷ルール・#2330）"
     steps:
