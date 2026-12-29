@@ -290,11 +290,11 @@ namespace KokoSim.Unity.Training
             slot.Add(new DashedFrame { LineColor = EmptySlotDash, LineWidth = 1.5f, Radius = 10f });
             var row = new VisualElement();
             row.AddToClassList("tp-slot__empty");
-            row.Add(Text("空き ― 一覧の", "tp-slot__empty-t"));
+            row.Add(Text("空き ― 一覧の", "tp-slot__empty-t f-minor"));
             var star = new LineIcon(LineIcon.Kind.Star);
             star.AddToClassList("tp-slot__empty-star");
             row.Add(star);
-            row.Add(Text("で指名", "tp-slot__empty-t"));
+            row.Add(Text("で指名", "tp-slot__empty-t f-minor"));
             slot.Add(row);
             return slot;
         }
@@ -706,7 +706,7 @@ namespace KokoSim.Unity.Training
                 _minutes.AddToClassList("f-num-bd");
                 min.Add(_minutes);
                 var unit = new Label("分");
-                unit.AddToClassList("mrow__min-u");
+                unit.AddToClassList("mrow__min-u"); unit.AddToClassList("f-minor");
                 min.Add(unit);
                 Add(min);
 
@@ -774,7 +774,7 @@ namespace KokoSim.Unity.Training
             chip.AddToClassList("tp-chip20");
             chip.AddToClassList("grow__chip");
             row.Add(chip);
-            row.Add(Text(g.Value.ToString(), "grow__val f-num"));
+            row.Add(Text(g.Value.ToString(), "grow__val f-num-bd"));
             var track = new VisualElement();
             track.AddToClassList("grow__track");
             if (g.Grows)

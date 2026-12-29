@@ -408,8 +408,6 @@
     --hm-line:       #ECE8DF;   /* 行の区切り・札の地・切り替えの土台 */
     --hm-tx-1:       #1D1B18;   /* 主文字 */
     --hm-tx-strong:  #3A3631;   /* 案内の1行目・1位の名前 */
-    --hm-tx-label:   #4F4A42;   /* 行の項目名 */
-    --hm-tx-2:       #6F6A60;   /* 補助の文字 */
     --hm-tx-3:       #8C867B;   /* 控えめな数字・2位の名前 */
     --hm-tx-4:       #B5AFA4;   /* 線画アイコン */
     --hm-slot:       #F2EFE8;   /* 個別指導の指名済みの枠 */
@@ -491,7 +489,7 @@
      ② 旧アセットは Static 化時点の667字しか焼かれておらず、data/ が要求する1206字のうち
         758字が欠落＝校名・選手名が豆腐(□)になっていた（design-16 §8） */
 .ui-root {
-    -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Regular.asset?fileID=11400000&guid=5839fd367ddf74b178e747a3a65ccbf9&type=2#NotoSansJP-Regular");
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Medium.asset?fileID=11400000&guid=cbbe2e847b1fb4f839c984a420d81dcb&type=2#NotoSansJP-Medium");
 }
 
 /* ═══ 書体3役＋掲示板（設計書16 F0・2026-07-21 確定）══════════════════════
@@ -650,7 +648,7 @@ Button.tp-cta,
 
 /* ── 本文・UI（サンセリフ）Noto Sans JP（design-22 G0。旧 IBM Plex Sans JP）──────────────────────────── */
 .f-body {
-    -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Regular.asset?fileID=11400000&guid=5839fd367ddf74b178e747a3a65ccbf9&type=2#NotoSansJP-Regular");
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Medium.asset?fileID=11400000&guid=cbbe2e847b1fb4f839c984a420d81dcb&type=2#NotoSansJP-Medium");
 }
 .f-body-md {
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Medium.asset?fileID=11400000&guid=cbbe2e847b1fb4f839c984a420d81dcb&type=2#NotoSansJP-Medium");
@@ -663,9 +661,25 @@ Button.tp-cta,
    数値だけを載せる Label に付ける。Oswald 時代は和文グリフが無かったため、和文と混ぜる行は
    Label を分けていた（sb2-cell__k / __v 方式）。Noto Sans JP では混ぜても化けないが、作法は残している。 */
 .f-num {
-    -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Regular.asset?fileID=11400000&guid=5839fd367ddf74b178e747a3a65ccbf9&type=2#NotoSansJP-Regular");
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Medium.asset?fileID=11400000&guid=cbbe2e847b1fb4f839c984a420d81dcb&type=2#NotoSansJP-Medium");
 }
 .f-num-bd {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
+}
+
+/* ── 脇役（単位・目盛り・時刻・空欄の案内）。標準の太さ＋灰色（issue #3445）──────────
+   文字は3段で組む: 主役＝太字（-bd）・黒／本文＝中太（既定）・黒／脇役＝これ。色は --tx-1 と --tx-2 の2つだけ。 */
+.f-minor {
+    color: var(--tx-2);
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Regular.asset?fileID=11400000&guid=5839fd367ddf74b178e747a3a65ccbf9&type=2#NotoSansJP-Regular");
+}
+
+/* ── 主役のうち、クラスの付け外しで決まるもの（選ばれているタブ・切り替え）とボタン ── */
+.pd2-tab--on,
+.pd2-scope__item--on,
+.lean-row__word--high,
+.tool-btn,
+.pd2-analytics-btn {
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
 }
 

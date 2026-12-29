@@ -52,7 +52,7 @@
 /* ── CategoryRankChips：選手のカテゴリ別ランク（打撃力/走力/守備力/投手力, Issue #30/#140） ─
    選手一覧など「行1本にチップ4つ＋ラベル」を並べる画面専用。チップ本体は RankChip/RankChipLegacy を流用。 */
 .cat-rank-chips { flex-direction: row; flex-wrap: wrap; align-items: center; }
-.cat-rank-chips__label { font-size: var(--fs-cap); color: var(--color-muted); margin-left: var(--sp-2); }
+.cat-rank-chips__label { font-size: var(--fs-cap); color: var(--tx-1); margin-left: var(--sp-2); }
 /* 2段組（選手一覧の行）：上=打撃力・走力／下=守備力・投手力。1段4組では行幅が足りず中途半端に
    折り返すため段を固定する。ラベルは固定幅・右揃えで上下段のチップ列を縦に揃え、ブロック全体は
    セル内で右寄せ（align-items: flex-end）。 */
@@ -60,7 +60,7 @@
 .cat-rank-rows__row { flex-direction: row; align-items: center; margin-top: 1px; margin-bottom: 1px; }
 .cat-rank-rows__label {
     width: 58px; -unity-text-align: middle-right;
-    font-size: var(--fs-cap); color: var(--color-muted); margin-right: var(--sp-1);
+    font-size: var(--fs-cap); color: var(--tx-1); margin-right: var(--sp-1);
 }
 /* コンパクト版（Issue #133・練習計画の行メタ枠）：1字ラベル「打走守投」＋小チップで横幅を詰める。 */
 .cat-rank-chips--compact .cat-rank-chips__label { margin-left: 2px; margin-right: 2px; }
@@ -256,7 +256,7 @@
     padding-top: 0; padding-bottom: 0;
     -unity-text-align: middle-center;
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-2);
     background-color: var(--sf-card);
     border-width: var(--border-w);
     border-color: var(--color-line);
@@ -320,7 +320,7 @@
     padding-left: 0;
     padding-right: 0;
 }
-.abil-row__sub { font-size: var(--fs-cap); color: var(--color-muted); margin-top: 2px; }
+.abil-row__sub { font-size: var(--fs-cap); color: var(--tx-2); margin-top: 2px; }
 .abil-row .rank-chip { margin-right: var(--sp-3); }
 .abil-row__chip-slot { width: 30px; flex-shrink: 0; margin-right: var(--sp-3); }   /* ランク無しの軸（球速, issue #736）でバー位置をそろえる空き */
 .abil-row--lg .abil-row__chip-slot { margin-right: var(--sp-4); }
@@ -357,7 +357,7 @@
     color: var(--ink);
     margin-left: var(--sp-2);
 }
-.abil-row__note--muted { color: var(--color-muted); -unity-font-style: normal; }
+.abil-row__note--muted { color: var(--tx-2); -unity-font-style: normal; }
 
 /* コンパクト（行高32px固定・issue #327②-b）：「この設定で伸びる能力」など14行級の一覧を
    1カラムに一望で収める用。通常行が実測47pxへ膨らむ正体は (a) 19px指定でもフォントのライン高で
@@ -429,7 +429,7 @@
 }
 .seg__cell {
     -unity-text-align: middle-center;
-    color: var(--color-muted);
+    color: var(--tx-2);
     background-color: var(--color-panel-deep);
     font-size: var(--fs-label);
 }
@@ -611,14 +611,14 @@
 /* ラベル幅は**和文4文字**（「スタミナ」＝投手能力表で最長）が入る実測値。文字サイズを
    --fs-cap(17px)→--fs-label(19px) へ拡大した分（横バー撤去, issue #405）、幅も比例して
    68px→76px に広げた（旧: 3文字50.12pt/--fs-cap の実測比＝issue #388）。 */
-.cmp-row__lab { width: 76px; flex-shrink: 0; -unity-text-align: middle-left; font-size: var(--fs-label); color: var(--color-muted); }
+.cmp-row__lab { width: 76px; flex-shrink: 0; -unity-text-align: middle-left; font-size: var(--fs-label); color: var(--tx-1); }
 .cmp-row__side { flex-shrink: 0; flex-direction: row; align-items: center; height: 20px; }
 .cmp-row__side--b { margin-left: var(--sp-3); }
 .cmp-row__val {
     width: var(--col-cmp-val);
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-1);
     -unity-text-align: middle-right;
     margin-right: var(--sp-1);
 }
@@ -674,7 +674,7 @@
 .bench-row:hover { background-color: var(--sakura-tint); }
 
 .bench-row__name { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: var(--fs-label); color: var(--color-chalk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: var(--sp-2); }
-.bench-row__tag { font-size: 14px; color: var(--color-muted); background-color: var(--color-panel-deep); border-radius: var(--radius-chip); padding-left: 5px; padding-right: 5px; margin-right: var(--sp-2); }
+.bench-row__tag { font-size: 14px; color: var(--tx-1); background-color: var(--color-panel-deep); border-radius: var(--radius-chip); padding-left: 5px; padding-right: 5px; margin-right: var(--sp-2); }
 
 /* ── StatBlock：成績2列（通算/今大会）。数値は右揃え・桁揃え（UI原則③） ── */
 /* ── StatTable：比較カードの成績表（issue #388） ──
@@ -692,7 +692,7 @@
     width: 52px;
     flex-shrink: 0;
     font-size: var(--fs-cap);
-    color: var(--color-muted);
+    color: var(--tx-1);
 }
 .stat-table__scope {
     flex-grow: 1;
@@ -700,7 +700,7 @@
     min-width: 0;
     -unity-text-align: middle-right;
     font-size: var(--fs-cap);
-    color: var(--color-muted);
+    color: var(--tx-1);
     letter-spacing: 1px;
 }
 .stat-table__val {
@@ -726,7 +726,7 @@
     width: 76px;
     flex-shrink: 0;
     font-size: 14px;
-    color: var(--color-muted);
+    color: var(--tx-1);
     margin-top: 0;
     margin-bottom: 0;
     padding-top: 0;
@@ -738,9 +738,9 @@
 .apt-strip__lab--b { border-left-width: 3px; border-left-color: var(--cmp-b); padding-left: 5px; }
 /* 9列は等分。チップは盤面版（apt-node）と同寸にして、見比べたときに大きさが変わらないようにする。 */
 .apt-strip__cell { flex-grow: 1; flex-basis: 0; align-items: center; }
-.apt-strip__pos { font-size: 14px; color: var(--color-muted); margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
+.apt-strip__pos { font-size: 14px; color: var(--tx-1); margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
 .apt-strip__cell .rank-chip { min-width: 20px; height: 22px; font-size: var(--fs-cap); }
-.apt-strip__dash { font-size: var(--fs-label); color: var(--color-faint); margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
+.apt-strip__dash { font-size: var(--fs-label); color: var(--tx-2); margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
 
 /* ═══════════════════════════════════════════════════════════════════════
    ライブ観戦（MatchLive）3カラム部品 ─ スタメン列 / 投手行 / マッチアップHUD。
@@ -764,7 +764,7 @@
 /* ── RadarChart：レーダーの軸ラベル（絶対配置の位置は C# RadarChartView が角度から算出）。
    小=カード内の従属レーダー / 大(--lg)=1画面の主役レーダー。数値は1色（chalk）で強調はサイズと太さだけ。 ── */
 .radar-axis { position: absolute; align-items: center; }
-.radar-axis__l { font-size: var(--fs-cap); color: var(--color-muted); }
+.radar-axis__l { font-size: var(--fs-cap); color: var(--tx-1); }
 .radar-axis__v { font-size: var(--fs-num); color: var(--color-chalk); }
 .radar-axis--lg .radar-axis__l {
     font-size: 22px;
@@ -794,7 +794,7 @@
     width: 16px;
     -unity-text-align: middle-center;
     font-size: var(--fs-cap);
-    color: var(--color-muted);
+    color: var(--tx-1);
     flex-shrink: 0;
 }
 .mlineup-row__name {
@@ -825,7 +825,7 @@
     width: 24px;
     -unity-text-align: middle-center;
     font-size: var(--fs-cap);
-    color: var(--color-muted);
+    color: var(--tx-1);
     flex-shrink: 0;
 }
 
@@ -844,7 +844,7 @@
 
 .mlineup-pitcher__tag {
     font-size: 14px;
-    color: var(--color-muted);
+    color: var(--tx-1);
     width: 20px;
     flex-shrink: 0;
 }
@@ -870,7 +870,7 @@
     flex-shrink: 0;
 }
 .mlineup-pitcher__stat .nu-num { font-size: var(--fs-label); color: var(--color-chalk); }
-.mlineup-pitcher__stat .nu-unit { font-size: var(--fs-cap); color: var(--color-muted); }
+.mlineup-pitcher__stat .nu-unit { font-size: var(--fs-cap); color: var(--tx-2); }
 
 /* ═══ MatchupHud（黒半透明の一体帯）─ 対決ビュー上の右上=打者 / 右下=投手 ═══
    中継のテロップ帯。**面を持つのは帯コンテナ1枚だけ**で、中の段・セル・チップは背景を持たない
@@ -1633,7 +1633,7 @@
 }
 .school-name__sub {
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-1);
     margin-left: var(--sp-2);
 }
 /* 対戦カード・展望の主役校など「1画面で1つだけ大きく」出す用途（UI原則②）。 */
@@ -1658,14 +1658,14 @@
 .rule-head__text {
     font-size: var(--fs-label);
     letter-spacing: 3px;
-    color: var(--color-muted);
+    color: var(--tx-1);
 }
 
 /* ═══ NumUnit：数字＋和文単位の混植セル（設計書16 §2・決定2-B）═════════════════
    数字（.nu-num）と和文単位（.nu-unit）を1行に並べる。単位は数字より一段落とした
    ミュートで添える（数字を主役にする＝UI原則③）。色・サイズはセル側の文脈を継承する。 */
 .nu-wrap { flex-direction: row; align-items: center; }
-.nu-unit { color: var(--color-muted); margin-left: 2px; }
+.nu-unit { color: var(--tx-2); margin-left: 2px; }
 
 /* ═══ LineScorePanel：甲子園式ラインスコア（設計書16 §4-2・F2 案A「統合1枚板」）═════════
    本リスタイルの本丸。1枚の黒面に「回別得点＋R/H/E」と「B/S/O ランプ＋塁ダイヤ」を横並びで収める
@@ -2277,8 +2277,8 @@
     padding: 0;
 }
 .lean-row__word--high { -unity-text-align: middle-right; margin-right: var(--sp-2); }
-.lean-row__word--off { color: var(--color-faint); }
-.lean-row__unknown { font-size: var(--fs-cap); color: var(--color-faint); margin: 0; padding: 0; }
+.lean-row__word--off { color: var(--tx-2); }
+.lean-row__unknown { font-size: var(--fs-cap); color: var(--tx-2); margin: 0; padding: 0; }
 .lean-row__pips { flex-direction: row; align-items: center; flex-shrink: 0; margin-right: var(--sp-2); }
 .lean-row__pip {
     width: 12px;
@@ -2319,7 +2319,7 @@
 
 .ucp-th {
     font-size: var(--fs-th);
-    color: var(--color-muted);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
     flex-shrink: 0;
@@ -2353,7 +2353,7 @@
 }
 
 .ucp-cell--name { width: var(--ucp-col-name); }
-.ucp-cell--val { width: var(--ucp-col-val); color: var(--color-muted); }
+.ucp-cell--val { width: var(--ucp-col-val); color: var(--tx-1); }
 
 .ucp-cell--swatch {
     width: var(--ucp-col-swatch);
@@ -2500,8 +2500,8 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     padding-top: var(--sp-4);
     padding-bottom: var(--sp-4);
 }
-.empty-state__text { font-size: var(--fs-label); color: var(--tx-3); margin: 0; padding: 0; }
-.empty-state__note { font-size: var(--fs-cap); color: var(--tx-3); margin: var(--sp-2) 0 0 0; padding: 0; }
+.empty-state__text { font-size: var(--fs-label); color: var(--tx-2); margin: 0; padding: 0; }
+.empty-state__note { font-size: var(--fs-cap); color: var(--tx-2); margin: var(--sp-2) 0 0 0; padding: 0; }
 
 /* ── BurstBalloon：ギザギザの叫び吹き出し（issue #696）─────────────────────────
    試合盤面の一瞬の合図（「走った！」）。形は BurstBalloon.cs が Painter2D で描く＝ここは寸法と色だけ。
@@ -2555,7 +2555,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     border-color: var(--sky);
     white-space: nowrap;
 }
-.skill-chip--more { color: var(--color-muted); border-color: var(--color-line); }
+.skill-chip--more { color: var(--tx-2); border-color: var(--color-line); }
 /* 試合中HUD（黒半透明の帯）では帯の段として置く: 区切りは段間の1px線だけ（.mhud-pas と同じ作法）。 */
 .mhud-skills {
     width: 0;
@@ -2610,16 +2610,16 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
 .gchart__yaxis { width: 34px; flex-shrink: 0; }
 .gchart__y {
     position: absolute; right: 6px;
-    font-size: var(--fs-cap); color: var(--color-faint);
+    font-size: var(--fs-cap); color: var(--tx-2);
     -unity-text-align: middle-right; margin: 0; padding: 0;
 }
 .gchart__plot { flex-grow: 1; color: var(--color-line); }   /* color＝グリッド線の色 */
 .gchart__xaxis { flex-direction: row; margin-left: 34px; margin-top: 4px; flex-shrink: 0; }
-.gchart__x { flex-grow: 1; flex-basis: 0; font-size: var(--fs-cap); color: var(--color-faint); margin: 0; padding: 0 0 0 4px; }
+.gchart__x { flex-grow: 1; flex-basis: 0; font-size: var(--fs-cap); color: var(--tx-2); margin: 0; padding: 0 0 0 4px; }
 .gchart__legend { width: 150px; flex-shrink: 0; margin-left: 12px; justify-content: center; }
 .gchart__lg { flex-direction: row; align-items: center; height: 26px; }
 .gchart__sw { width: 14px; height: 3px; margin-right: 8px; flex-shrink: 0; }
-.gchart__lg-name { flex-grow: 1; font-size: var(--fs-cap); color: var(--color-muted); margin: 0; padding: 0; }
+.gchart__lg-name { flex-grow: 1; font-size: var(--fs-cap); color: var(--tx-1); margin: 0; padding: 0; }
 .gchart__lg-val { font-size: var(--fs-cap); color: var(--color-chalk); -unity-text-align: middle-right; margin: 0; padding: 0; }
 .gchart__sw--batting    { background-color: var(--tm-batting); }
 .gchart__sw--power      { background-color: var(--tm-power); }

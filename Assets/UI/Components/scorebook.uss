@@ -22,7 +22,7 @@
 
     /* 文字 */
     --sbk-text: #1D1B18;           /* 本文 */
-    --sbk-sub: #6F6A60;            /* 補足 */
+    --sbk-sub: #5B5A50;            /* 補足（= --tx-2） */
     --sbk-info: #4F4A42;           /* 学年・投打 */
     --sbk-lose: #7A756C;           /* 負けている数値 */
 
@@ -138,7 +138,7 @@
 }
 
 /* 小見出しラベル（12px・補足色） */
-.sbk-cap { font-size: 14px; color: var(--sbk-sub); }
+.sbk-cap { font-size: 14px; color: var(--tx-1); }
 
 /* ── NumberPatch：背番号布（30×24・数字14px） ── */
 .sbk-patch {
@@ -240,7 +240,7 @@
     padding: 0 12px;
     -unity-text-align: middle-center;
     font-size: 14px;
-    color: var(--sbk-sub);
+    color: var(--tx-2);
     border-radius: var(--sbk-r-chip);
     border-width: var(--sbk-line);
     border-color: rgba(0, 0, 0, 0);
@@ -300,7 +300,7 @@
     /* 文字（--ink は文字色として残す。枠は下で個別に淡色へ） */
     --ink: #1D1B18;
     --tx-1: #1D1B18; --color-chalk: #1D1B18;
-    --tx-2: #6F6A60; --color-muted: #6F6A60; --day-tx-2: #6F6A60;
+    --tx-2: #5B5A50; --color-muted: #5B5A50; --day-tx-2: #5B5A50;   /* 脇役の灰色。切り替えの枠の地 #DED8CB の上でも 4.9:1（#3445） */
     --tx-3: #8A857A; --color-faint: #8A857A; --day-tx-3: #8A857A;
     /* 線 */
     --color-line: #E3DFD5; --color-line-soft: #ECE8DF; --divider: #D9D4C8;
@@ -340,7 +340,7 @@
     letter-spacing: 1.4px;
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/ShipporiMinchoB1-ExtraBold.asset?fileID=11400000&guid=7f2420c220fb74dc88a61dafe12284b0&type=2#ShipporiMinchoB1-ExtraBold");
 }
-.sbk .card__hd-sub, .sbk .plate-header__sub { color: var(--sbk-sub); opacity: 1; }
+.sbk .card__hd-sub, .sbk .plate-header__sub { color: var(--tx-1); opacity: 1; }
 
 /* 小さな器（ボタン・枠・小片）：淡い1px枠 */
 .sbk .tool-btn,
@@ -522,7 +522,7 @@
     border-width: 1px;
     border-color: rgba(0, 0, 0, 0);
     border-radius: var(--sbk-r-chip);
-    color: var(--sbk-sub);
+    color: var(--tx-2);
 }
 .sbk .ms-tab:hover,
 .sbk .seg-tab:hover { color: var(--sbk-text); border-color: rgba(0, 0, 0, 0); }
@@ -539,7 +539,7 @@
 /* 矢印ボタン（配色の選択など）：白地・淡い枠 */
 .sbk Button.ucp-arrow {
     background-color: var(--sbk-card);
-    color: var(--sbk-sub);
+    color: var(--tx-2);
     border-color: var(--sbk-card-line);
     border-radius: var(--sbk-r-chip);
 }
@@ -549,7 +549,7 @@
 .sbk .trow .chip--tag {
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
-    color: var(--sbk-info);
+    color: var(--tx-1);
     padding-left: 0;
     padding-right: 0;
     margin-right: 8px;
@@ -559,7 +559,7 @@
    比較表 CompareTable（オーダー画面・メンバー設定で共有）
    列：能力名64｜自チーム側｜間24｜比較相手。見出し・能力行・守備適性・持ち球チャートで同じ構成。
    ═══════════════════════════════════════════════════════════════════════ */
-.sbk .sbk-cmp-lab { width: 64px; flex-shrink: 0; font-size: 14px; color: var(--sbk-sub); margin: 0; padding: 0; -unity-text-align: middle-left; }
+.sbk .sbk-cmp-lab { width: 64px; flex-shrink: 0; font-size: 14px; color: var(--tx-1); margin: 0; padding: 0; -unity-text-align: middle-left; }
 .sbk .sbk-cmp-col { flex-grow: 1; flex-basis: 0; min-width: 0; }
 .sbk .sbk-cmp-gap { width: 24px; flex-shrink: 0; }
 
@@ -570,15 +570,15 @@
 .sbk .sbk-cmp-pl--none { border-top-color: var(--sbk-rule-soft); }
 .sbk .sbk-cmp-pl__name { font-size: 20px; letter-spacing: 1.6px; color: var(--sbk-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; padding: 0; }
 .sbk .sbk-cmp-pl__meta-row { margin: 4px 0 0 0; }
-.sbk .sbk-cmp-pl__meta { font-size: 14px; color: var(--sbk-info); padding: 0; white-space: nowrap; overflow: hidden; }
+.sbk .sbk-cmp-pl__meta { font-size: 14px; color: var(--tx-1); padding: 0; white-space: nowrap; overflow: hidden; }
 /* 先頭ラベルの左余白（4px）ぶん行ごと左へ寄せる（USS は :first-child 非対応）。 */
 .sbk .sbk-cmp-pl .cat-rank-chips { margin-top: 6px; margin-left: -4px; justify-content: flex-start; }
-.sbk .sbk-cmp-pl .cat-rank-chips__label { font-size: 14px; color: var(--sbk-sub); margin: 0 1px 0 4px; padding: 0; }
+.sbk .sbk-cmp-pl .cat-rank-chips__label { font-size: 14px; color: var(--tx-1); margin: 0 1px 0 4px; padding: 0; }
 .sbk .sbk-cmp-pl .skill-chips { margin-top: 6px; }
 .sbk .sbk-cmp-pl .skill-chip {
     height: 22px;
     font-size: 14px;
-    color: var(--sbk-info);
+    color: var(--tx-1);
     border-color: var(--sbk-card-line-hover);
     border-radius: 10px;
     padding: 0 8px;
@@ -592,8 +592,8 @@
 /* 守備適性（9マス）。共通部品 AptitudeStrip を表の列（能力名64）に合わせて敷き直す。 */
 .sbk .sbk-cmp__apt { margin-top: 12px; padding-top: 10px; border-top-width: 1px; border-top-color: var(--sbk-rule-soft); }
 .sbk .sbk-cmp__apt .apt-strip__lab { width: 64px; color: var(--sbk-text); border-left-width: 0; padding-left: 0; }
-.sbk .sbk-cmp__apt .apt-strip__row--head .apt-strip__lab { color: var(--sbk-sub); }
-.sbk .sbk-cmp__apt .apt-strip__pos { color: var(--sbk-sub); }
+.sbk .sbk-cmp__apt .apt-strip__row--head .apt-strip__lab { color: var(--tx-1); }
+.sbk .sbk-cmp__apt .apt-strip__pos { color: var(--tx-1); }
 .sbk .sbk-cmp__apt .apt-strip__cell .rank-chip { min-width: 22px; height: 22px; padding: 0; }
 
 /* 持ち球チャート（投手能力タブ） */
@@ -622,7 +622,7 @@
     color: var(--sbk-text);
 }
 .sbk .ngs-drop .unity-base-popup-field__arrow,
-.sbk .sbk-field .unity-base-popup-field__arrow { -unity-background-image-tint-color: var(--sbk-sub); }
+.sbk .sbk-field .unity-base-popup-field__arrow { -unity-background-image-tint-color: var(--tx-2); }
 .sbk .sbk-field { margin: 0; }
 /* 部品 SbkFieldSuffix：入力欄の右に固定表示する接尾（校名欄の「高校」）。明朝で校名の一部として読ませる。 */
 .sbk .sbk-field-suffix {
@@ -647,12 +647,12 @@
 
 .sbk .mtile { flex-shrink: 0; width: var(--sbk-tile-w); padding: var(--sp-3) var(--sp-4); background-color: var(--sbk-card); border-width: var(--sbk-line); border-color: var(--sbk-card-line); border-radius: var(--sbk-r-card); }
 .sbk .mtile:hover { border-color: var(--sbk-card-line-hover); }
-.sbk .mtile__name { margin: 0; padding: 0; font-size: var(--fs-label); color: var(--sbk-sub); }
+.sbk .mtile__name { margin: 0; padding: 0; font-size: var(--fs-label); color: var(--tx-1); }
 .sbk .mtile__main { flex-direction: row; align-items: flex-end; margin-top: var(--sp-1); }
 .sbk .mtile__value { margin: 0; padding: 0; font-size: var(--sbk-fs-tile-val); color: var(--sbk-text); }
-.sbk .mtile__den { margin: 0 0 var(--sp-1) var(--sp-2); padding: 0; font-size: var(--fs-cap); color: var(--sbk-mute); }
+.sbk .mtile__den { margin: 0 0 var(--sp-1) var(--sp-2); padding: 0; font-size: var(--fs-cap); color: var(--tx-2); }
 .sbk .mtile__standing { flex-direction: row; align-items: center; margin-top: var(--sp-1); height: 24px; }
 .sbk .mtile__rank { margin: 0; padding: 0; font-size: var(--fs-cap); color: var(--sbk-text); }
-.sbk .mtile__pct { margin: 0 0 0 var(--sp-3); padding: 0; font-size: var(--fs-cap); color: var(--sbk-sub); }
+.sbk .mtile__pct { margin: 0 0 0 var(--sp-3); padding: 0; font-size: var(--fs-cap); color: var(--tx-1); }
 .sbk .mtile--dim .mtile__value { color: var(--sbk-mute-soft); }
-.sbk .mtile--none .mtile__value { color: var(--sbk-mute); }
+.sbk .mtile--none .mtile__value { color: var(--tx-2); }

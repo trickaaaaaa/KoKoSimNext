@@ -1032,8 +1032,8 @@ namespace KokoSim.Unity.Home
             k.AddToClassList("hm-st-k");
             row.Add(k);
 
-            var career = new Label(r.Career); career.AddToClassList("hm-st-c"); row.Add(career);
-            var official = new Label(r.Official); official.AddToClassList("hm-st-c"); official.AddToClassList("hm-st-c--off"); row.Add(official);
+            var career = new Label(r.Career); career.AddToClassList("hm-st-c"); career.AddToClassList("f-num-bd"); row.Add(career);
+            var official = new Label(r.Official); official.AddToClassList("hm-st-c"); official.AddToClassList("f-num-bd"); official.AddToClassList("hm-st-c--off"); row.Add(official);
             if (tournament)
             {
                 var cur = new Label(r.Tournament);
@@ -1061,14 +1061,11 @@ namespace KokoSim.Unity.Home
             pit?.Clear();
             if (!has) return;
 
-            var names = new List<Label>();
             foreach (var r in KokoSim.Unity.Shell.TeamStatsService.Rankings(_rankScope))
             {
                 var host = r.Section == "投手" ? pit : bat;
-                host?.Add(BuildRankRow(r, names));
+                host?.Add(BuildRankRow(r));
             }
-            // 名前の大きさはカード内で全員そろえる（入らない人がいれば全員同じ倍率で縮む・issue #970）。
-            UiComponents.ShrinkGroupToFit(names, _root);
         }
 
         private void BuildScopeSwitch(bool tournament)
@@ -1096,7 +1093,10 @@ namespace KokoSim.Unity.Home
         }
 
         /// <summary>チーム内ランキングの1部門（1位＝記録を明朝で大きく＋名前／2位＝右端に小さく記録と名前）。</summary>
-        private static VisualElement BuildRankRow(KokoSim.Unity.Shell.RankRow r, List<Label> names)
+        /// <summary>順位表の名前。姓と名の間を半角に詰める＝16:10 の画面（横が約80px狭い）でも、縮めずに14pxのまま入る（#3445）。</summary>
+        private static string Nm(string name) => (name ?? "").Replace('　', ' ');
+
+        private static VisualElement BuildRankRow(KokoSim.Unity.Shell.RankRow r)
         {
             var row = new VisualElement();
             row.AddToClassList("hm-rk-row");
@@ -1113,25 +1113,24 @@ namespace KokoSim.Unity.Home
             var e1 = r.Top.Count > 0 ? r.Top[0] : null;
             if (e1 == null || e1.Empty)
             {
-                var none = new Label("—"); none.AddToClassList("hm-rk--none"); first.Add(none);
+                var none = new Label("—"); none.AddToClassList("hm-rk--none"); none.AddToClassList("f-minor"); first.Add(none);
             }
             else
             {
                 var val = UiComponents.SetInnings(new Label(), e1.Value); val.AddToClassList("hm-rk-1__v");
-                var name = new Label(e1.Name); name.AddToClassList("hm-rk-1__n");
-                names.Add(name);
+                var name = new Label(Nm(e1.Name)); name.AddToClassList("hm-rk-1__n");
                 first.Add(val); first.Add(name);
             }
 
             var e2 = r.Top.Count > 1 ? r.Top[1] : null;
             if (e2 == null || e2.Empty)
             {
-                var none = new Label("—"); none.AddToClassList("hm-rk--none"); none.AddToClassList("hm-rk-2__v"); second.Add(none);
+                var none = new Label("—"); none.AddToClassList("hm-rk--none"); none.AddToClassList("f-minor"); none.AddToClassList("hm-rk-2__v"); second.Add(none);
             }
             else
             {
                 var val = UiComponents.SetInnings(new Label(), e2.Value); val.AddToClassList("hm-rk-2__v");
-                var name = new Label(e2.Name); name.AddToClassList("hm-rk-2__n");
+                var name = new Label(Nm(e2.Name)); name.AddToClassList("hm-rk-2__n");
                 second.Add(val); second.Add(name);
             }
 
@@ -1146,9 +1145,9 @@ namespace KokoSim.Unity.Home
             var row = new VisualElement();
             row.AddToClassList("hm-inj");
 
-            var no = new Label(r.Number); no.AddToClassList("hm-inj__no"); row.Add(no);
+            var no = new Label(r.Number); no.AddToClassList("hm-inj__no"); no.AddToClassList("f-num-bd"); row.Add(no);
             var name = new Label(r.Name); name.AddToClassList("hm-inj__n"); row.Add(name);
-            UiComponents.ShrinkToFit(name);   // 傷病名の欄を固定にした残りに入らない名前だけ縮める（issue #970）
+            UiComponents.ShrinkToFit(name, 11f);   // 傷病名の欄を固定にした残りに入らない名前だけ縮める（issue #970）
 
             // 傷病名は data/injuries.yaml 由来（種類なしの旧データは部位・程度だけになる）。
             var diagnosis = string.IsNullOrEmpty(r.Type) ? r.Site : r.Type + "・" + r.Site;
@@ -1179,10 +1178,10 @@ namespace KokoSim.Unity.Home
             var meta = new VisualElement();
             meta.AddToClassList("fd-meta");
             var tag = new Label(f.Tag);
-            tag.AddToClassList("fd-tag");
+            tag.AddToClassList("fd-tag"); tag.AddToClassList("f-body-bd");
             if (warn) tag.AddToClassList("fd-tag--warn");
             var time = new Label(f.When);
-            time.AddToClassList("fd-time");
+            time.AddToClassList("fd-time"); time.AddToClassList("f-minor");
             meta.Add(tag); meta.Add(time);
             body.Add(meta);
 
@@ -1217,7 +1216,7 @@ namespace KokoSim.Unity.Home
                 plus.AddToClassList("gd-plus");
                 slot.Add(plus);
                 var t = new Label("選手を指名");
-                t.AddToClassList("gd-empty-t");
+                t.AddToClassList("gd-empty-t"); t.AddToClassList("f-minor");
                 slot.Add(t);
                 return slot;
             }

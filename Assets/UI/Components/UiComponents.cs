@@ -239,7 +239,7 @@ namespace KokoSim.Unity.Components
                     {
                         var cnt = new Label(s.Count);
                         cnt.AddToClassList("lstack__count");
-                        cnt.AddToClassList("f-num");
+                        cnt.AddToClassList("f-num-bd");
                         txt.Add(cnt);
                     }
                     seg.Add(txt);
@@ -629,7 +629,7 @@ namespace KokoSim.Unity.Components
         /// 入る長さなら USS の大きさのまま（縮めない）。空き幅＝親の内寸から兄弟要素（数値など）の幅と余白を引いた分。
         /// <paramref name="minFontPx"/> より小さくはしない（それでも入らなければ切れる）。
         /// </summary>
-        public static void ShrinkToFit(Label label, float minFontPx = 11f)
+        public static void ShrinkToFit(Label label, float minFontPx = 14f)
         {
             float baseSize = 0f;
             var natural = new NaturalWidth();
@@ -665,96 +665,19 @@ namespace KokoSim.Unity.Components
             EventCallback<GeometryChangedEvent> onParentGeometry = _ => Fit();
             VisualElement hookedParent = null;
             label.RegisterCallback<GeometryChangedEvent>(_ => Fit());
-            label.RegisterCallback<AttachToPanelEvent>(_ =>
+            void Hook()
             {
                 hookedParent?.UnregisterCallback(onParentGeometry);
                 hookedParent = label.parent;
                 hookedParent?.RegisterCallback(onParentGeometry);
-            });
+            }
+            label.RegisterCallback<AttachToPanelEvent>(_ => Hook());
+            if (label.panel != null) Hook();   // もう画面に載っている（AttachToPanel は来ない）
             label.RegisterCallback<DetachFromPanelEvent>(_ =>
             {
                 hookedParent?.UnregisterCallback(onParentGeometry);
                 hookedParent = null;
             });
-        }
-
-        /// <summary>
-        /// <see cref="ShrinkToFit"/> の「全員同じ倍率」版（issue #970）。複数の Label のうち一番入らないものに合わせて、
-        /// 全部を同じ大きさへ縮める（1つだけ小さい字が混ざらない）。全部入るなら USS の大きさのまま。
-        /// 空き幅の出し方は <see cref="ShrinkToFit"/> と同じ。<paramref name="host"/> は再計算を予約する先。
-        /// </summary>
-        public static void ShrinkGroupToFit(IReadOnlyList<Label> labels, VisualElement host, float minFontPx = 11f)
-        {
-            if (labels == null || labels.Count == 0 || host == null) return;
-            var baseSizes = new float[labels.Count];
-            var naturals = new NaturalWidth[labels.Count];
-            for (var i = 0; i < naturals.Length; i++) naturals[i] = new NaturalWidth();
-            var pending = false;
-
-            void Fit()
-            {
-                pending = false;
-                var target = float.MaxValue;
-                for (var i = 0; i < labels.Count; i++)
-                {
-                    var label = labels[i];
-                    var parent = label.parent;
-                    if (parent == null || float.IsNaN(parent.contentRect.width)) return;
-                    if (baseSizes[i] <= 0f)
-                    {
-                        if (label.style.fontSize.keyword != StyleKeyword.Null) return;
-                        baseSizes[i] = label.resolvedStyle.fontSize;
-                        if (baseSizes[i] <= 0f) return;
-                    }
-                    var avail = parent.contentRect.width - label.resolvedStyle.marginLeft - label.resolvedStyle.marginRight;
-                    foreach (var sib in parent.Children())
-                    {
-                        if (sib == label || sib.resolvedStyle.display == DisplayStyle.None) continue;
-                        avail -= sib.layout.width + sib.resolvedStyle.marginLeft + sib.resolvedStyle.marginRight;
-                    }
-                    var need = naturals[i].Of(label, baseSizes[i]);
-                    var fit = need > avail && avail > 0f
-                        ? Mathf.Max(minFontPx, Mathf.Floor(baseSizes[i] * avail / need))
-                        : baseSizes[i];
-                    target = Mathf.Min(target, fit);
-                }
-                for (var i = 0; i < labels.Count; i++)
-                {
-                    var label = labels[i];
-                    var current = label.style.fontSize.keyword == StyleKeyword.Null ? baseSizes[i] : label.style.fontSize.value.value;
-                    var next = Mathf.Min(target, baseSizes[i]);
-                    if (Mathf.Abs(next - current) < 0.5f) continue;
-                    label.style.fontSize = Mathf.Approximately(next, baseSizes[i])
-                        ? new StyleLength(StyleKeyword.Null)
-                        : new StyleLength(next);
-                }
-            }
-
-            void Schedule()
-            {
-                if (pending) return;
-                pending = true;
-                host.schedule.Execute(Fit);
-            }
-
-            foreach (var label in labels)
-            {
-                var l = label;
-                EventCallback<GeometryChangedEvent> onParentGeometry = _ => Schedule();
-                VisualElement hookedParent = null;
-                l.RegisterCallback<GeometryChangedEvent>(_ => Schedule());
-                l.RegisterCallback<AttachToPanelEvent>(_ =>
-                {
-                    hookedParent?.UnregisterCallback(onParentGeometry);
-                    hookedParent = l.parent;
-                    hookedParent?.RegisterCallback(onParentGeometry);
-                });
-                l.RegisterCallback<DetachFromPanelEvent>(_ =>
-                {
-                    hookedParent?.UnregisterCallback(onParentGeometry);
-                    hookedParent = null;
-                });
-            }
         }
 
         // ===== NumUnit（数字＋和文単位の混植セル）=====
@@ -796,7 +719,7 @@ namespace KokoSim.Unity.Components
 
         /// <summary>
         /// 数字＋和文単位を Label 分割して並べる（設計書16 §2・決定2-B「混植セルは Label を分ける」）。
-        /// 数字だけ f-num（bold で f-num-bd）に載せ、単位は f-body のまま。
+        /// 数字だけ f-num（bold で f-num-bd）に載せ、単位は脇役（f-minor）。
         /// 例: NumUnit("2", "年")／NumUnit("45", "名")／NumUnit("15", "週")。
         /// containerClass に既存の列クラス（"cell cell--narrow" 等）を渡してレイアウトを流用する。
         /// </summary>
@@ -815,6 +738,7 @@ namespace KokoSim.Unity.Components
             {
                 var u = new Label(unit);
                 u.AddToClassList("nu-unit");
+                u.AddToClassList("f-minor");   // 単位は脇役（#3445）
                 wrap.Add(u);
             }
             return wrap;
@@ -953,7 +877,7 @@ namespace KokoSim.Unity.Components
                 {
                     var val = new Label(d.Value);
                     val.AddToClassList("abil-row__value");
-                    val.AddToClassList("f-num");   // 能力内部値は純数値＝コンデンス体（決定2-B・部品駆動の全画面へ一括適用）
+                    val.AddToClassList("f-num-bd");   // 能力の数字は主役＝太字（#3445。部品駆動の全画面へ一括適用）
                     row.Add(val);
                 }
             }
@@ -961,7 +885,7 @@ namespace KokoSim.Unity.Components
             {
                 var val = new Label(d.Value);
                 val.AddToClassList("abil-row__value");
-                val.AddToClassList("f-num");
+                val.AddToClassList("f-num-bd");
                 row.Add(val);
             }
             else if (!string.IsNullOrEmpty(d.Value) && !string.IsNullOrEmpty(d.Unit))

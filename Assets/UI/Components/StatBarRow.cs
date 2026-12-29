@@ -32,7 +32,7 @@ namespace KokoSim.Unity.Components
 
             var val = new Label(value.ToString());
             val.AddToClassList("sbk-bar__val");
-            val.AddToClassList(outcome == Outcome.Win ? "f-num-bd" : "f-num");
+            val.AddToClassList(outcome == Outcome.Lose ? "f-num" : "f-num-bd");   // 能力の数字は主役＝太字。負けている側だけ中太（#3445）
             Add(val);
 
             var track = new VisualElement();

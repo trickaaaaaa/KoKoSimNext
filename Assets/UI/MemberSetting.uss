@@ -31,7 +31,7 @@
 .ms-col__head { height: 34px; flex-shrink: 0; flex-direction: row; align-items: center; margin-bottom: 10px; }
 .ms-col__title { flex-grow: 1; font-size: 18px; letter-spacing: 1.4px; color: var(--sbk-text); }
 .ms-col__meta { flex-direction: row; align-items: flex-end; flex-shrink: 0; }
-.ms-col .ms-col__meta-txt { font-size: 14px; color: var(--sbk-sub); padding-bottom: 2px; }
+.ms-col .ms-col__meta-txt { font-size: 14px; color: var(--tx-1); padding-bottom: 2px; }
 .ms-col .ms-col__count { font-size: 16px; color: var(--sbk-text); margin-left: 4px; margin-right: 4px; }
 
 /* ── 1列目：球場の絵とカード（背番号1〜9） ── */
@@ -76,14 +76,14 @@
 .ms-who { flex-grow: 1; flex-basis: 0; min-width: 0; justify-content: center; }
 .ms-who__name { font-size: 16px; letter-spacing: 1px; color: var(--sbk-text); white-space: nowrap; overflow: hidden; }
 .ms-col .ms-who__sub-row { margin-top: 1px; }
-.ms-col .ms-who__sub { font-size: 14px; color: var(--sbk-sub); white-space: nowrap; }
+.ms-col .ms-who__sub { font-size: 14px; color: var(--tx-1); white-space: nowrap; }
 
 /* 背番号の箱（白地・1.5px枠）。行は28×22、球場のカードは26×22。 */
 .sbk .ms-col .num-badge { width: 28px; height: 22px; font-size: 14px; flex-shrink: 0; background-color: var(--sbk-card); }
 .sbk .ms-col .ms-fcard .num-badge { width: 26px; }
-.sbk .ms-col .num-badge--vacant { background-color: rgba(0, 0, 0, 0); color: var(--sbk-mute); border-color: var(--sbk-mute-soft); }
-.ms-col .ms-vacant { font-size: 14px; color: var(--sbk-mute); margin-left: 10px; }
-.ms-fcard .ms-vacant { margin-left: 8px; color: var(--sbk-info); }
+.sbk .ms-col .num-badge--vacant { background-color: rgba(0, 0, 0, 0); color: var(--tx-2); border-color: var(--sbk-mute-soft); }
+.ms-col .ms-vacant { font-size: 14px; color: var(--tx-2); margin-left: 10px; }
+.ms-fcard .ms-vacant { margin-left: 8px; color: var(--tx-1); }
 
 /* 主将の印（直径20px・スクールカラー地に白）。球場のカードでは右上の角にはみ出して置き、紙色の2px縁を付ける。 */
 .ms-cap {
@@ -149,11 +149,11 @@
     padding: 8px;
 }
 .ms-out__scroll { flex-grow: 1; min-height: 0; }
-.ms-out__empty { flex-grow: 1; font-size: 14px; color: var(--sbk-mute); -unity-text-align: middle-center; }
+.ms-out__empty { flex-grow: 1; font-size: 14px; color: var(--tx-2); -unity-text-align: middle-center; }
 .ms-col .ms-out__note {
     flex-shrink: 0;
     font-size: 14px;
-    color: var(--sbk-sub);
+    color: var(--tx-2);
     white-space: normal;
     margin: 8px 4px 4px 4px;
 }
@@ -193,7 +193,7 @@
     -unity-text-align: middle-center;
     height: 30px;
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-2);
     background-color: var(--color-panel-deep);
     border-width: var(--border-w);
     border-color: var(--color-line);

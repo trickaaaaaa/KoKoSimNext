@@ -70,7 +70,7 @@ namespace KokoSim.Unity.Components
             {
                 var l = new Label(t);
                 l.AddToClassList("gchart__x");
-                l.AddToClassList("f-body");
+                l.AddToClassList("f-minor");
                 xAxis.Add(l);
             }
             main.Add(xAxis);
@@ -141,7 +141,7 @@ namespace KokoSim.Unity.Components
 
                 var val = new Label(s.ValueText);
                 val.AddToClassList("gchart__lg-val");
-                val.AddToClassList("f-num");
+                val.AddToClassList("f-num-bd");
                 row.Add(val);
 
                 _legend.Add(row);
@@ -156,7 +156,7 @@ namespace KokoSim.Unity.Components
             {
                 var l = new Label(((int)v).ToString());
                 l.AddToClassList("gchart__y");
-                l.AddToClassList("f-num");
+                l.AddToClassList("f-minor");
                 l.userData = v;
                 _yAxis.Add(l);
                 _yLabels.Add(l);

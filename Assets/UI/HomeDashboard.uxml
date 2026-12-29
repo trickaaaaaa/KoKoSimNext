@@ -92,7 +92,7 @@
             <ui:VisualElement class="hm-card__hd">
               <ui:Label class="hm-card__title" text="チームランク" />
               <ui:VisualElement class="hm-card__hd-right">
-                <ui:Label class="hm-card__aside" text="総合" />
+                <ui:Label class="hm-card__aside f-minor" text="総合" />
                 <ui:VisualElement name="team-strength-chip" class="hm-overall__chip" />
                 <ui:Label name="team-strength-value" class="hm-overall__v" text="—" />
               </ui:VisualElement>
@@ -107,7 +107,7 @@
               <ui:Label class="hm-card__title hm-card__title--sm" text="故障者" />
               <ui:VisualElement class="hm-card__hd-right">
                 <ui:Label name="injury-count" class="hm-count__n" text="0" />
-                <ui:Label class="hm-count__u" text="人" />
+                <ui:Label class="hm-count__u f-minor" text="人" />
               </ui:VisualElement>
             </ui:VisualElement>
             <ui:ScrollView name="injury-scroll" mode="Vertical" class="hm-inj-scroll">
@@ -130,7 +130,7 @@
               <ui:VisualElement class="hm-empty__icon" />
               <ui:VisualElement>
                 <ui:Label class="hm-empty__t1" text="まだ試合の記録がありません" />
-                <ui:Label class="hm-empty__t2" text="練習試合や公式戦を行うと、ここに打率や防御率が出ます" />
+                <ui:Label class="hm-empty__t2 f-minor" text="練習試合や公式戦を行うと、ここに打率や防御率が出ます" />
               </ui:VisualElement>
             </ui:VisualElement>
           </ui:VisualElement>
@@ -163,7 +163,7 @@
               <ui:VisualElement class="hm-empty__icon" />
               <ui:VisualElement>
                 <ui:Label class="hm-empty__t1" text="まだランキングはありません" />
-                <ui:Label class="hm-empty__t2" text="試合を重ねると、打撃・投手の部門ごとにチーム内の上位が出ます" />
+                <ui:Label class="hm-empty__t2 f-minor" text="試合を重ねると、打撃・投手の部門ごとにチーム内の上位が出ます" />
               </ui:VisualElement>
             </ui:VisualElement>
           </ui:VisualElement>
@@ -175,9 +175,9 @@
             <ui:VisualElement class="hm-card__hd">
               <ui:Label class="hm-card__title" text="個別指導" />
               <ui:VisualElement class="hm-card__hd-right">
-                <ui:Label class="hm-card__aside" text="枠" />
+                <ui:Label class="hm-card__aside f-minor" text="枠" />
                 <ui:Label name="guidance-used" class="hm-count__n hm-count__n--sm" text="0" />
-                <ui:Label name="guidance-total" class="hm-card__aside" text="/ 3 使用中" />
+                <ui:Label name="guidance-total" class="hm-card__aside f-minor" text="/ 3 使用中" />
               </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement name="guidance-list" />

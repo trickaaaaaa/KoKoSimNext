@@ -65,6 +65,6 @@
     flex-shrink: 0;
     margin-top: var(--sp-2);
     font-size: var(--fs-cap);
-    color: var(--color-faint);
+    color: var(--tx-2);
     white-space: normal;
 }

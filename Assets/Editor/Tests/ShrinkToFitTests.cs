@@ -53,9 +53,27 @@ namespace KokoSim.EditorTests
         [Test]
         public void ShrinkToFit_SettlesAtOneSize() => AssertSettles(label => UiComponents.ShrinkToFit(label, MinFont));
 
+        /// <summary>
+        /// 画面に載せてから呼んでも、幅が広がったら元の大きさへ戻る。親の幅の見張りが、載せる前に呼んだときしか付かず、
+        /// 開いた直後の狭い幅で縮んだまま残ることがあった（#3445）。
+        /// </summary>
         [Test]
-        public void ShrinkGroupToFit_SettlesAtOneSize()
-            => AssertSettles(label => UiComponents.ShrinkGroupToFit(new List<Label> { label }, _window.rootVisualElement, MinFont));
+        public void AttachedRow_GrowsBack_WhenTheRoomWidens()
+        {
+            var (label, row) = Row("長谷川　龍之介", 40f);
+            // 中身の幅のまま（行が広がっても、名前の要素の幅は変わらない）
+            label.style.flexGrow = 0;
+            label.style.flexBasis = StyleKeyword.Auto;
+            _window.rootVisualElement.Add(row);
+            Layout();
+            UiComponents.ShrinkToFit(label, MinFont);
+            row.style.width = 41f + SiblingWidth;
+            for (var i = 0; i < 6; i++) Layout();
+            Assert.That(label.resolvedStyle.fontSize, Is.EqualTo(MinFont), "前提: 狭い幅では縮む");
+            row.style.width = 200f + SiblingWidth;
+            for (var i = 0; i < 6; i++) Layout();
+            Assert.That(label.resolvedStyle.fontSize, Is.EqualTo(BaseFont), "広がったら元の大きさ");
+        }
 
         private void AssertSettles(System.Action<Label> attach)
         {
