@@ -91,7 +91,7 @@ namespace KokoSim.Unity.Shell
             return GameSession.Current.Stats.Archive.LastUniformNumber(playerId);
         }
 
-        /// <summary>今の在籍者ぜんぶの注目度スナップショット（ドラフト画面・キャリア画面の表示用）。</summary>
+        /// <summary>今の在籍者ぜんぶの注目度スナップショット（ドラフト画面・記録の画面の表示用）。</summary>
         public static IReadOnlyList<DraftEvaluation> Evaluate()
         {
             return DraftEngine.EvaluateRoster(Pool, StatsOf, Coefficients, Strength);

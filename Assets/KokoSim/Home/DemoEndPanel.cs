@@ -1,6 +1,6 @@
 using KokoSim.Engine.Nation;
-using KokoSim.Unity.CareerMeta;
 using KokoSim.Unity.Components;
+using KokoSim.Unity.Records;
 using KokoSim.Unity.Shell;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -12,7 +12,7 @@ namespace KokoSim.Unity.Home
     /// 見出し・2年間の成績・製品版の案内とストアへのボタン・閉じる／タイトルへ を出す。
     /// 閉じるとホームに戻って各タブは見て回れる。週送りを押すと <see cref="DemoGate"/> がまた止めてここを出す。
     ///
-    /// 成績は既にある記録だけから出す（キャリアタブの通算成績と同じ <see cref="SchoolRecord"/>。体験版は
+    /// 成績は既にある記録だけから出す（記録の画面の通算成績と同じ <see cref="SchoolRecord"/>。体験版は
     /// 赴任1校目の2年間なので通算＝2年間）。新しい集計は作らない。
     /// </summary>
     public sealed class DemoEndPanel
@@ -72,7 +72,7 @@ namespace KokoSim.Unity.Home
                 rows.Add(Row(koshien + "出場",
                     Text("夏" + r.SummerAppearances + "回・春" + r.SpringAppearances + "回", r.TotalAppearances > 0)));
                 rows.Add(Row("最高成績",
-                    Text(CareerScreenController.BestResultLabel(r.BestResult), r.BestResult != BestResult.None)));
+                    Text(RecordsState.BestResultLabel(r.BestResult), r.BestResult != BestResult.None)));
 
                 var overall = TeamOverall.Of(RosterService.Active);
                 var team = new VisualElement();
@@ -107,7 +107,7 @@ namespace KokoSim.Unity.Home
             return row;
         }
 
-        /// <summary>値の文字。記録が無い欄は脇役の文字にする（キャリアタブの通算成績と同じ扱い）。</summary>
+        /// <summary>値の文字。記録が無い欄は脇役の文字にする（記録の画面の通算成績と同じ扱い）。</summary>
         private static VisualElement Text(string value, bool has)
         {
             var v = new Label(value);

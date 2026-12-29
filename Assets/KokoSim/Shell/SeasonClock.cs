@@ -98,7 +98,7 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>
         /// 年度＋週 → 暦年（4月始まりの繰り上がり込み）。表示文字列から年を切り出して数え直さないための
-        /// 単一ソース（issue #586: ドラフト指名年・キャリア年表がこの値を数値のまま要る）。
+        /// 単一ソース（issue #586: ドラフト指名年・記録の画面の年がこの値を数値のまま要る）。
         /// </summary>
         public static int CalendarYear(int yearIndex, int week)
             => SeasonBaseYear + (yearIndex - 1) + Calendar.DateOf(week).YearOffset;

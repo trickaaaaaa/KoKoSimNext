@@ -13,7 +13,7 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public sealed class ScreenRouter : MonoBehaviour
     {
-        // ナビ項目 name → 画面 GameObject 名。ここに無い項目はクリックしても無反応（キャリア・記録もタブとして対応済み）。
+        // ナビ項目 name → 画面 GameObject 名。ここに無い項目はクリックしても無反応（記録もタブとして対応済み）。
         private static readonly (string Nav, string Go)[] Map =
         {
             ("nav-home", "HomeDashboard"),
@@ -25,10 +25,8 @@ namespace KokoSim.Unity.Shell
             ("nav-tournament", "TournamentPreview"),
             ("nav-scout", "ScoutScreen"),
             ("nav-management", "ManagementScreen"),
-            // 旧「監督」タブ（nav-manager / ManagerScreen）は issue #586 でキャリアへ統合し廃止した。
-            // 監督メタ（指導力・采配・育成眼・名声・信頼度）はこの画面が持つ。
-            ("nav-career", "CareerScreen"),
-            // 記録タブ（issue #600）。歴代大会・戦績・通算は監督の歴代、個人記録は今の学校の選手（3タブ）。
+            // 記録タブ（issue #600）。旧「監督」タブ（#586）と旧「キャリア」タブ（2026-12-30 オーナー決定）はここへ統合した。
+            // 監督の能力・歩み・戦績は監督の歴代、個人記録は今の学校の選手。
             ("nav-records", "RecordsScreen"),
             ("nav-system", "SaveSlots"),
         };
@@ -79,7 +77,7 @@ namespace KokoSim.Unity.Shell
         // ホーム以外で「今週を進める」を持つ画面。ここで引退週／大会開幕週に入ったら、主将指名モーダル／
         // 開幕バナーの演出をホームで出すため回送する（issue #134: 全タブに advance を配線したので選手/メンバーも含む）。
         private static readonly string[] WeekAdvancers =
-            { "TrainingPlan", "TournamentPreview", "PracticeMatch", "PlayerList", "MemberSetting", "CareerScreen",
+            { "TrainingPlan", "TournamentPreview", "PracticeMatch", "PlayerList", "MemberSetting",
               "RecordsScreen", "ManagementScreen", "TeamSetting", "SaveSlots", "ScoutScreen", "TeamStrength", "PlayerAnalytics" };
 
         /// <summary>プログラム遷移用（試合開始→スタメン設定→ホームなど、ナビを介さない画面切替）。</summary>

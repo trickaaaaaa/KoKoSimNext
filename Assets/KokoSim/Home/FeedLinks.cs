@@ -13,9 +13,8 @@ namespace KokoSim.Unity.Home
         public const string Players = "PlayerList";
         public const string Scout = "ScoutScreen";
         public const string Tournament = "TournamentPreview";
-        public const string Career = "CareerScreen";
+        public const string Management = "ManagementScreen";
         public const string Records = "RecordsScreen";
-        public const int RecordsMatchesPage = KokoSim.Unity.Records.RecordsScreenController.MatchesPage;
 
         /// <summary>押せる行か（飛び先があり、選手の通知ならその選手がまだ部にいる）。</summary>
         public static bool CanOpen(FeedItem f)
@@ -29,7 +28,7 @@ namespace KokoSim.Unity.Home
                 KokoSim.Unity.Players.PlayerSelection.Index = RosterIndexOf(f.PlayerId);
                 KokoSim.Unity.Players.PlayerSelection.Pinned = true;
             }
-            if (f.RecordsPage >= 0) KokoSim.Unity.Records.RecordsScreenController.ReturnPage = f.RecordsPage;
+            KokoSim.Unity.Records.RecordsScreenController.ShowLastMatch = f.LastMatch;
             ScreenRouter.Instance?.ShowDeferred(f.Screen);
         }
 

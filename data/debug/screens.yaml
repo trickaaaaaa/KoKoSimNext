@@ -223,7 +223,7 @@ screens:
 
   # ── #3353 USS 読み込み順の入れ替え（tokens→Theme→components）の前後比較: 並べ替えた7画面を同じ手順で撮る ──
   - id: uss-order-3353
-    name: "USS 読み込み順（#3353）: ホーム・選手・選手分析・記録・キャリア・スカウト・大会展望を撮って main と画素比較する"
+    name: "USS 読み込み順（#3353）: ホーム・選手・選手分析・記録・スカウト・大会展望を撮って main と画素比較する"
     steps:
       - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
       - advance_weeks: 3
@@ -239,9 +239,6 @@ screens:
       - show: RecordsScreen
       - wait: 10
       - shot: 04-records
-      - show: CareerScreen
-      - wait: 10
-      - shot: 05-career
       - show: ScoutScreen
       - wait: 10
       - shot: 06-scout
@@ -340,15 +337,15 @@ screens:
       - read: ngs-district
       - shot: 08-setup-tokyo-west
 
-  # 信頼度を画面から外した後の確認（issue #1603）: トップバー・キャリア・経営の予算の内訳に「信頼度」が出ない。
+  # 信頼度を画面から外した後の確認（issue #1603）: トップバー・記録・経営の予算の内訳に「信頼度」が出ない。
   - id: trust-hidden-1603
-    name: "信頼度が画面に出ない（トップバー・キャリア・経営の内訳・issue #1603）"
+    name: "信頼度が画面に出ない（トップバー・記録・経営の内訳・issue #1603）"
     steps:
       - new_game: {seed: 1}
       - show: HomeDashboard
       - shot: 01-home-topbar
-      - show: CareerScreen
-      - shot: 02-career
+      - show: RecordsScreen
+      - shot: 02-records
       - show: ManagementScreen
       - shot: 03-management-income
 
@@ -873,13 +870,6 @@ screens:
       - shot: 04-last-line
 
   # ── 夜間マージ分の実機確認（2026-11-22・out/overnight/verify-targets-20261122.md）──
-
-  - id: career-cards-1325
-    name: "キャリア画面のカードが潰れない（PR #1385・issue #1325）"
-    steps:
-      - new_game: {seed: 1}
-      - show: CareerScreen
-      - shot: 01-career
 
   - id: management-contract-cancel-1298
     name: "経営タブ・年契約の解約予定の表示（PR #1376・issue #1298）"
@@ -1634,7 +1624,7 @@ screens:
       - shot: 01-home-week42
 
   - id: transfer-records-1261
-    name: "転任で記録・配色が学校に付いて回る（記録画面の赴任校列・配色・PR #1417・issue #1261）"
+    name: "転任で記録・配色が学校に付いて回る（記録の画面の学校の帯・配色・PR #1417・issue #1261）"
     steps:
       - new_game: {seed: 1}
       # 本番の転任は年度末の総括（第46週）にだけ起きる。その週まで1年分の大会を消化してから転任させる
@@ -1652,11 +1642,10 @@ screens:
       - call: EventService.Clear()
       - show: RecordsScreen
       - shot: 03-records-year2
-      - click: .seg-tab[1]
       - shot: 04-personal-records-year2
 
   - id: records-senbatsu-transfer-2929
-    name: "第46週に転任した年の記録画面の校名（歴代大会・戦績。センバツの行だけ新しい学校・夏秋は旧校・issue #2929）"
+    name: "第46週に転任した年の記録画面の校名（歩みの表とその年の試合。センバツだけ新しい学校・夏秋は旧校・issue #2929）"
     steps:
       - new_game: {seed: 1}
       - advance_to_week: 46
@@ -1665,21 +1654,19 @@ screens:
       - call: EventService.Clear()
       - show: RecordsScreen
       - shot: 01-records-after-transfer
-      - click: .seg-tab[2]
       - shot: 02-records-match-history
 
   - id: match-history-1413
-    name: "記録画面の［戦績］タブ・過去の試合の結果画面・閉じると戦績へ戻る・転任後は旧校に残る（issue #1413）"
+    name: "記録の画面のその年の試合・過去の試合の結果画面・閉じると見ていた年へ戻る・転任後は旧校に残る（issue #1413）"
     steps:
       - new_game: {seed: 1}
       - boost_roster: 80
       - advance_to_week: 46
       - call: EventService.Clear()
       - show: RecordsScreen
-      - click: .seg-tab[2]
       - shot: 01-matches-tab
       - read: =GameSession.Current.MatchHistory.Count
-      - click: .rc-mt--open[0]
+      - click: .rc-match--open[0]
       - wait: 5
       - shot: 02-past-match-result
       - click: mr-close
@@ -1688,7 +1675,6 @@ screens:
       - transfer: ""
       - call: EventService.Clear()
       - show: RecordsScreen
-      - click: .seg-tab[2]
       - shot: 04-matches-after-transfer
       - read: =GameSession.Current.MatchHistory.Count
 
@@ -1906,7 +1892,6 @@ screens:
       - read: =RosterService.Graduated.Count
       - read: =RosterService.Graduated.Entries.0.Name
       - show: RecordsScreen
-      - click: .seg-tab[1]
       - shot: 01-personal-records-career
 
   - id: feed-link-1474
@@ -3269,7 +3254,6 @@ screens:
       - advance_to_week: 46
       - call: EventService.Clear()
       - show: RecordsScreen
-      - click: .seg-tab[2]
       - shot: {name: 01-matches-1600, h: 1700}
 
   - id: match-date-column-1707-small
@@ -3282,7 +3266,6 @@ screens:
       - advance_to_week: 46
       - call: EventService.Clear()
       - show: RecordsScreen
-      - click: .seg-tab[2]
       - shot: {name: 01-matches-1280, h: 1700}
 
   - id: match-result-before-talk-1730
@@ -4111,7 +4094,6 @@ screens:
       - call: EventService.Clear()
       - show: RecordsScreen
       - wait: 5
-      - click: .seg-tab[0]
       - wait: 5
       - shot: 01-records-champion-full-name
       - advance_weeks: 40
@@ -4151,9 +4133,8 @@ screens:
       - wait: 3000ms
       - call: EventService.Clear()
       - show: RecordsScreen
-      - click: .seg-tab[2]
       - shot: 02-matches-tab
-      - click: .rc-mt--open[0]
+      - click: .rc-match--open[0]
       - wait: 5
       - shot: 03-match-result
 
@@ -4463,7 +4444,7 @@ screens:
       - shot: 01-compare-pitcher
 
   - id: transfer-champion-2582
-    name: "転任後の［歴代大会］で、前任校で優勝した行の優勝校も前任校名のまま（issue #2582）"
+    name: "転任後の歩みの表で、前任校で優勝した年の内訳も前任校のまま（issue #2582）"
     steps:
       - new_game: {seed: 1}
       - boost_roster: 99
@@ -4942,12 +4923,9 @@ screens:
       - show: ManagementScreen
       - wait: 5
       - shot: 08-ManagementScreen
-      - show: CareerScreen
-      - wait: 5
-      - shot: 09-CareerScreen
       - show: TeamStrength
       - wait: 5
-      - shot: 10-TeamStrength
+      - shot: 09-TeamStrength
       - show: MatchPreview
       - wait: 5
       - shot: 11-MatchPreview
@@ -5529,3 +5507,47 @@ screens:
       - call: SelectTab(Candidates)
       - wait: 5
       - shot: 05-resolved
+
+  # ── 記録の画面（2026-12-30 に作り直し・旧キャリア画面も統合）。始めた直後・転任を挟んだ9年目・17年を超えた23年目 ──
+  - id: records-career
+    name: "記録の画面: 監督の帯・自慢の記録のカード・歩みの表・その年の試合・個人記録"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - call: EventService.Clear()
+      - show: RecordsScreen
+      - wait: 5
+      - shot: 01-new
+      - call: PracticeMatchSeeds.Play(4)
+      - call: RecordsSeeds.Alumni(8)
+      - read: "=RecordsSeeds.Career(9)"
+      - show: HomeDashboard
+      - show: RecordsScreen
+      - wait: 5
+      - shot: 02-9years
+      - click: rc-card-best
+      - click: rc-page-2
+      - wait: 5
+      - shot: 03-best-year-alumni
+      - hover: rc-cell-秋-2031
+      - wait: 5
+      - shot: 04-hover-cell
+      - leave: rc-cell-秋-2031
+      - hover: rc-school-0
+      - wait: 5
+      - shot: 05-hover-school
+      - leave: rc-school-0
+      - hover: rc-koshien
+      - wait: 5
+      - shot: 06-hover-koshien
+  - id: records-long-career
+    name: "記録の画面: 17年を超えると、表を前の年へ動かせる"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - call: EventService.Clear()
+      - read: "=RecordsSeeds.Career(23)"
+      - show: RecordsScreen
+      - wait: 5
+      - shot: 01-23years
+      - click: rc-older
+      - wait: 5
+      - shot: 02-older

@@ -24,8 +24,8 @@ namespace KokoSim.Unity.Home
         public string Screen;
         /// <summary>選手ひとりの通知なら、その選手（<see cref="KokoSim.Engine.Season.DevelopingPlayer.Id"/>）。選手の詳細で開く。-1＝無し。</summary>
         public int PlayerId = -1;
-        /// <summary>記録画面のどのページで開くか（-1＝既定）。試合結果の通知を［戦績］で開く用。</summary>
-        public int RecordsPage = -1;
+        /// <summary>記録の画面を、最後の試合が見えるところで開く（試合結果の通知用）。</summary>
+        public bool LastMatch;
         /// <summary>積んだときの世代（<see cref="HomeState"/> の週送り・日送りごとに進む）。今の世代と違う行は「その週を過ぎた」ので欄から落とす（issue #2508）。</summary>
         public int Epoch;
     }
@@ -317,7 +317,7 @@ namespace KokoSim.Unity.Home
                             ? cut.Name + "は部費が足りず解約になりました"
                             : cut.Name + "は部費が足りず Lv" + cut.ToLevel + " に下がりました",
                         Tag = "警告",
-                        Screen = FeedLinks.Career,
+                        Screen = FeedLinks.Management,
                     });
                 PushFeed(items);
             }
@@ -349,7 +349,7 @@ namespace KokoSim.Unity.Home
                     When = "今週",
                     Text = ManagerGrowthText.Feed(lead, delta),
                     Tag = "成長",
-                    Screen = FeedLinks.Career,
+                    Screen = FeedLinks.Records,
                 },
             });
 
@@ -403,7 +403,7 @@ namespace KokoSim.Unity.Home
                         When = "今週",
                         Text = ManagerGrowthText.Feed(KokoSim.Engine.Career.ManagerGrowthEventType.MentorFarewell, delta),
                         Tag = "成長",
-                        Screen = FeedLinks.Career,
+                        Screen = FeedLinks.Records,
                     },
                 });
             KokoSim.Unity.Shell.EventService.PushUncapped(
@@ -1244,7 +1244,7 @@ namespace KokoSim.Unity.Home
                     When = "本日",
                     Text = o.RoundName + " vs " + o.OpponentName + "　" + o.ManagerScore + "-" + o.OpponentScore + "　" + verb,
                     // 負けは終わった試合＝手を打つ警告ではない。大会の締めの敗退と同じく情報扱い（UI原則②・issue #1607）
-                    Screen = FeedLinks.Records, RecordsPage = FeedLinks.RecordsMatchesPage,
+                    Screen = FeedLinks.Records, LastMatch = true,
                     Tag = "情報",
                 },
             };
