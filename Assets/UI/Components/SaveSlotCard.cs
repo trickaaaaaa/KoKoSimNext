@@ -162,7 +162,7 @@ namespace KokoSim.Unity.Components
             var saved = new VisualElement();
             saved.AddToClassList("ssc__saved");
             saved.Add(new LineIcon(LineIcon.Kind.Clock));
-            saved.Add(Text(d.SavedAt.ToString("yyyy/MM/dd HH:mm"), "ssc__saved-at", "f-num"));
+            saved.Add(Text(d.SavedAt.ToString("yyyy/MM/dd HH:mm"), "ssc__saved-at", "f-minor"));
             saved.Add(Text(DaysAgo(d.SavedAt, now), "ssc__saved-ago", "f-body-bd"));
             body.Add(saved);
             card.Add(body);
@@ -219,22 +219,22 @@ namespace KokoSim.Unity.Components
             if (d.Wins is { } w && d.Losses is { } l)
             {
                 career.Add(Text(w.ToString(), "ssc__num", "f-num-bd"));
-                career.Add(Text("勝", "ssc__unit", "ssc__unit--gap", "f-body"));
+                career.Add(Text("勝", "ssc__unit", "ssc__unit--gap", "f-minor"));
                 career.Add(Text(l.ToString(), "ssc__num", "f-num-bd"));
-                career.Add(Text("敗", "ssc__unit", "f-body"));
+                career.Add(Text("敗", "ssc__unit", "f-minor"));
             }
             else career.Add(None());
 
             var koshien = Stat(stats, KokoSim.Engine.Season.DisplayNames.Current.Koshien + "出場", d.SpringAppearances != null);
             if (d.SpringAppearances is { } sp && d.SummerAppearances is { } su)
             {
-                koshien.Add(Text("春", "ssc__unit", "ssc__unit--pre", "f-body"));
+                koshien.Add(Text("春", "ssc__unit", "ssc__unit--pre", "f-minor"));
                 koshien.Add(Text(sp.ToString(), "ssc__num", "f-num-bd"));
-                koshien.Add(Text("回", "ssc__unit", "f-body"));
-                koshien.Add(Text("／", "ssc__sep", "f-body"));
-                koshien.Add(Text("夏", "ssc__unit", "ssc__unit--pre", "f-body"));
+                koshien.Add(Text("回", "ssc__unit", "f-minor"));
+                koshien.Add(Text("／", "ssc__sep", "f-minor"));
+                koshien.Add(Text("夏", "ssc__unit", "ssc__unit--pre", "f-minor"));
                 koshien.Add(Text(su.ToString(), "ssc__num", "f-num-bd"));
-                koshien.Add(Text("回", "ssc__unit", "f-body"));
+                koshien.Add(Text("回", "ssc__unit", "f-minor"));
             }
             else koshien.Add(None());
             return stats;
@@ -254,7 +254,7 @@ namespace KokoSim.Unity.Components
             return v;
         }
 
-        private static Label None() => Text("—", "ssc__none", "f-body");
+        private static Label None() => Text("—", "ssc__none", "f-minor");
 
         // ── 空いている枠 ──
 
@@ -269,7 +269,7 @@ namespace KokoSim.Unity.Components
             card.Add(Text(d.Number.ToString(), "ssc__wm", "ssc__wm--top", "f-display"));
             card.Add(Text("手動 " + d.Number, "ssc__no", "f-body-bd"));
             card.Add(Text("空き", "ssc__vacant", "f-display"));
-            card.Add(Text("この枠にはまだデータがありません", "ssc__vacant-sub", "f-body"));
+            card.Add(Text("この枠にはまだデータがありません", "ssc__vacant-sub", "f-minor"));
             if (mode == SaveSlotCardMode.InGame)
             {
                 var ops = new VisualElement();

@@ -42,7 +42,7 @@
     border-width: 0;
     border-radius: 7px;
     background-color: rgba(0, 0, 0, 0);
-    color: var(--sbk-sub);
+    color: var(--tx-2);
     font-size: 14px;
 }
 .sbk .ss-tabs .seg-tab--last { margin-right: 0; }
@@ -64,17 +64,17 @@
     border-color: var(--sbk-dash);
     border-radius: 9px;
     background-color: rgba(0, 0, 0, 0);
-    color: var(--sbk-info);
+    color: var(--tx-1);
 }
 .sbk Button.ss-title-btn:hover { border-color: var(--sbk-mute); }
 .ss-title-btn .licon { width: 16px; height: 16px; margin-right: 8px; }
-.ss-title-btn__txt { margin: 0; padding: 0; font-size: 14px; color: var(--sbk-info); }
+.ss-title-btn__txt { margin: 0; padding: 0; font-size: 14px; color: var(--tx-1); }
 
 /* 使用中の枠の数（「2 / 3 枠を使用中」）。ゲーム内は切り替えの右・つづきからは見出しの行の右端 */
 .ss-count { flex-direction: row; align-items: flex-end; flex-shrink: 0; margin-left: 24px; }
 .ss-count Label { margin: 0; padding: 0; }
 .ss-count .ss-count__n { font-size: 16px; color: var(--sbk-text); }
-.ss-count .ss-count__rest { margin-left: 4px; margin-bottom: 1px; font-size: 14px; color: var(--sbk-sub); }
+.ss-count .ss-count__rest { margin-left: 4px; margin-bottom: 1px; font-size: 14px; color: var(--tx-2); }
 
 /* ── ② セーブデータのページ：3枠のカード（部品 SaveSlotCard）を横に3等分・上下中央 ── */
 .ss-saves { flex-grow: 1; min-height: 0; flex-direction: column; }
@@ -159,7 +159,7 @@
 
 .ss-d__sub {
     font-size: var(--fs-cap);
-    color: var(--color-muted);
+    color: var(--tx-1);
     margin-top: var(--sp-1);
     margin-bottom: var(--sp-3);
 }
@@ -184,7 +184,7 @@
 /* ── 削除確認ダイアログ ─────────────────────────────────── */
 /* 器・問い・ボタン列は部品辞書の ConfirmDialog（confirm-card / confirm-q / confirm-btns・components.uss） */
 /* 「タイトルへ戻る」確認の補足（最後の保存から何週か。issue #730 でホームから移設） */
-.ss-confirm__sub { font-size: var(--fs-label); color: var(--color-muted); margin-bottom: var(--sp-4); }
+.ss-confirm__sub { font-size: var(--fs-label); color: var(--tx-1); margin-bottom: var(--sp-4); }
 
 .ss-root .ss-body { flex-grow: 0; }   /* カードは中身の高さで止める */
 
@@ -204,7 +204,7 @@
     padding: 0;
     margin-right: var(--sp-3);
     font-size: var(--fs-body);
-    color: var(--color-muted);
+    color: var(--tx-1);
 }
 .sr-drop { width: var(--w-sr-pref); flex-shrink: 0; margin: 0; }
 /* 県名の文字はラベル「都道府県」と同じ本文サイズ（既定テーマの 13px を上書き）。 */
@@ -232,7 +232,7 @@
     height: 32px;
     flex-shrink: 0;
 }
-.sr-kv__k { margin: 0; padding: 0; font-size: var(--fs-label); color: var(--color-muted); }
+.sr-kv__k { margin: 0; padding: 0; font-size: var(--fs-label); color: var(--tx-1); }
 .sr-kv__v { margin: 0; padding: 0; font-size: var(--fs-body); color: var(--color-chalk); -unity-text-align: middle-right; }
 .sr-input { flex-shrink: 0; margin-top: var(--sp-3); }
 .sr-input .sr-kv__k { margin-bottom: var(--sp-1); }
@@ -271,14 +271,14 @@
     padding: 6px 0;
     flex-shrink: 0;
 }
-.ss-cr__k { width: 300px; flex-shrink: 0; margin: 0; padding: 0; font-size: var(--fs-label); color: var(--color-muted); }
+.ss-cr__k { width: 300px; flex-shrink: 0; margin: 0; padding: 0; font-size: var(--fs-label); color: var(--tx-1); }
 .ss-cr__v { flex-grow: 1; flex-basis: 0; min-width: 0; margin: 0; padding: 0; white-space: normal; font-size: var(--fs-body); color: var(--color-chalk); }
 
 /* 設定（issue #1315）。1枚のカードに「画面・fps・音量」の行を縦に並べる。区分の見出しは行の頭に小さく、
    項目名は左の固定幅・操作は右（クレジットの .ss-cr と同じ組み方）。線は引かず行の高さで揃える。 */
 .ss-root .ss-settings-page { flex-grow: 1; flex-basis: 0; min-height: 0; align-items: flex-start; }
 .ss-set-card { width: 760px; }
-.ss-set__group { margin: var(--sp-3) 0 var(--sp-1) 0; padding: 0; font-size: var(--fs-cap); color: var(--color-muted); }
+.ss-set__group { margin: var(--sp-3) 0 var(--sp-1) 0; padding: 0; font-size: var(--fs-cap); color: var(--tx-1); }
 .ss-set__group--first { margin-top: 0; }
 .ss-set { flex-direction: row; align-items: center; min-height: 44px; flex-shrink: 0; }
 .ss-set__k { width: 200px; flex-shrink: 0; margin: 0; padding: 0; font-size: var(--fs-label); color: var(--color-chalk); }

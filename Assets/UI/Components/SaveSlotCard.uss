@@ -88,12 +88,12 @@
 }
 .ssc__when { flex-direction: row; align-items: flex-end; flex-shrink: 0; }
 .ssc .ssc__week { font-size: 32px; color: var(--sbk-text); }
-.ssc .ssc__year { margin-left: 12px; margin-bottom: 3px; font-size: 15px; color: var(--sbk-info); }
+.ssc .ssc__year { margin-left: 12px; margin-bottom: 3px; font-size: 15px; color: var(--tx-1); }
 .ssc .ssc__phase {
     margin-left: 12px;
     margin-bottom: 6px;
     font-size: 14px;
-    color: var(--sbk-info);
+    color: var(--tx-1);
     background-color: var(--sbk-rule-soft);
     border-radius: 5px;
     padding: 3px 10px;
@@ -110,7 +110,7 @@
     flex-shrink: 0;
 }
 .ssc__stat { flex-direction: column; flex-shrink: 0; }
-.ssc .ssc__stat-k { font-size: 14px; color: var(--sbk-mute); }
+.ssc .ssc__stat-k { font-size: 14px; color: var(--tx-1); }
 .ssc__stat-v {
     margin-top: 8px;
     height: 46px;
@@ -125,19 +125,19 @@
     border-radius: 10px;
     font-size: 28px;
 }
-.ssc .ssc__score { margin-left: 10px; font-size: 26px; color: var(--sbk-info); }
+.ssc .ssc__score { margin-left: 10px; font-size: 26px; color: var(--tx-1); }
 .ssc .ssc__num { font-size: 28px; color: var(--sbk-text); }
-.ssc .ssc__unit { margin: 0 0 4px 3px; font-size: 14px; color: var(--sbk-info); }
+.ssc .ssc__unit { margin: 0 0 4px 3px; font-size: 14px; color: var(--tx-2); }
 .ssc .ssc__unit--gap { margin-right: 6px; }
 .ssc .ssc__unit--pre { margin: 0 3px 4px 0; }
-.ssc .ssc__sep { margin: 0 5px 4px 5px; font-size: 15px; color: var(--sbk-night-sub); }
-.ssc .ssc__none { font-size: 22px; color: var(--sbk-night-sub); }
+.ssc .ssc__sep { margin: 0 5px 4px 5px; font-size: 15px; color: var(--tx-2); }
+.ssc .ssc__none { font-size: 22px; color: var(--tx-2); }
 
 /* 保存日時（中身のいちばん下＝手前に伸びる空き .ssc__fill を置く） */
 .ssc__fill { flex-grow: 1; }
 .ssc__saved { flex-direction: row; align-items: center; flex-shrink: 0; }
-.ssc__saved .licon { width: 15px; height: 15px; color: var(--sbk-mute); }
-.ssc .ssc__saved-at { margin-left: 8px; font-size: 14px; color: var(--sbk-sub); }
+.ssc__saved .licon { width: 15px; height: 15px; color: var(--tx-2); }
+.ssc .ssc__saved-at { margin-left: 8px; font-size: 14px; color: var(--tx-2); }
 .ssc .ssc__saved-ago { margin-left: 8px; font-size: 14px; color: var(--sbk-text); }
 
 /* ── 下の段：ボタン（並びは画面ごと） ── */
@@ -197,8 +197,8 @@
 .ssc--empty { justify-content: center; align-items: center; border-width: 0; }
 .ssc--empty .ssc__no { position: absolute; left: 26px; top: 20px; }
 .ssc .ssc__wm--top { top: 10px; bottom: auto; }
-.ssc .ssc__vacant { font-size: 30px; letter-spacing: 9px; padding-left: 9px; color: var(--sbk-mute); }
-.ssc .ssc__vacant-sub { margin-top: 12px; font-size: 14px; color: var(--sbk-sub); }
+.ssc .ssc__vacant { font-size: 30px; letter-spacing: 9px; padding-left: 9px; color: var(--tx-2); }
+.ssc .ssc__vacant-sub { margin-top: 12px; font-size: 14px; color: var(--tx-2); }
 .ssc--empty .ssc__ops--empty {
     position: absolute;
     left: 26px; right: 26px; bottom: 26px;
@@ -207,7 +207,8 @@
 
 /* 墨の地（つづきから）の上の空き枠 */
 .ssc-on-night .ssc--empty .ssc__no { color: var(--sbk-night-sub); background-color: rgba(255, 255, 255, 0.016); }   /* （白8%） */
+.ssc-on-night .ssc__vacant, .ssc-on-night .ssc__vacant-sub { color: var(--sbk-night-sub); }
 .ssc-on-night .ssc--empty .ssc__wm { color: rgba(255, 255, 255, 0.009); }   /* （白5%） */
 /* 紙色の地（セーブデータ）の上の空き枠 */
-.ssc-on-paper .ssc--empty .ssc__no { color: var(--sbk-sub); background-color: var(--sbk-well); }
+.ssc-on-paper .ssc--empty .ssc__no { color: var(--tx-1); background-color: var(--sbk-well); }
 .ssc-on-paper .ssc--empty .ssc__wm { color: rgba(29, 27, 24, 0.10); }   /* （墨5%） */

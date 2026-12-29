@@ -56,7 +56,7 @@
     border-bottom-width: 1px;
     border-bottom-color: var(--sbk-rule);
 }
-.dm-th__name, .dm-th__num { font-size: var(--fs-cap); color: var(--tx-3); }
+.dm-th__name, .dm-th__num { font-size: var(--fs-cap); color: var(--tx-1); }
 .dm-th__name { flex-grow: 1; flex-basis: 0; min-width: 0; }
 .dm-th__num { -unity-text-align: middle-right; flex-shrink: 0; }
 /* ScrollView のスクロールバーぶん、見出しの右端を空けて列を揃える */
@@ -76,7 +76,7 @@
     -unity-text-align: lower-left;
     padding-bottom: var(--sp-1);
     font-size: var(--fs-cap);
-    color: var(--sbk-sub);
+    color: var(--tx-1);
 }
 
 .dm-row {
@@ -103,7 +103,7 @@
     flex-shrink: 0;
     -unity-text-align: middle-right;
     font-size: var(--fs-label);
-    color: var(--tx-2);
+    color: var(--tx-1);
 }
 
 /* ── 右: 選択中の球場と設定 ─────────────────────────────────── */
@@ -126,7 +126,7 @@
     margin-bottom: var(--sp-3);
 }
 .dm-dim { flex-grow: 1; flex-basis: 0; }
-.dm-dim__lbl { font-size: var(--fs-cap); color: var(--sbk-sub); }
+.dm-dim__lbl { font-size: var(--fs-cap); color: var(--tx-1); }
 .dm-dim__val { font-size: var(--fs-num-lg); color: var(--tx-1); }
 
 .dm-line {
@@ -139,7 +139,7 @@
     width: var(--col-dm-lbl);
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--sbk-sub);
+    color: var(--tx-1);
 }
 .dm-drop { flex-grow: 1; margin: 0; }
 .dm-seed { width: var(--col-dm-seed); flex-shrink: 0; margin: 0; }

@@ -1114,7 +1114,7 @@ namespace KokoSim.Unity.Components
             prev.SetEnabled(canPrev);
             var label = new Label(value);
             label.AddToClassList("stepper__val");
-            label.AddToClassList("f-num");
+            label.AddToClassList("f-num-bd");
             var next = new Button(() => onNext?.Invoke()) { text = "▶" };
             next.AddToClassList("ucp-arrow");
             next.SetEnabled(canNext);
