@@ -7,6 +7,8 @@ namespace KokoSim.Unity.Shell
     /// <summary>チーム成績表の1行（項目名＋3スコープの値）。値は整形済み文字列（未計上は「—」）。</summary>
     public sealed class TeamStatRow
     {
+        /// <summary>「打撃」「投手」。ホームは左右の表に分けて出す。</summary>
+        public string Section = "";
         public string Label = "";
         public string Career = "—";
         public string Official = "—";
@@ -51,7 +53,7 @@ namespace KokoSim.Unity.Shell
 
         // ===== チーム成績（合算） =====
 
-        /// <summary>チーム成績表（打率／本塁打／打点／防御率／WHIP × 通算・公式戦・今大会）。</summary>
+        /// <summary>チーム成績表（打撃: 打率／OPS／本塁打／打点、投手: 防御率／WHIP／奪三振／与四死球 × 通算・公式戦・今大会）。</summary>
         public static List<TeamStatRow> TeamTotals()
         {
             var store = GameSession.Current.Stats;
@@ -60,45 +62,35 @@ namespace KokoSim.Unity.Shell
             var current = Aggregate(store.CurrentTournament);
 
             var rows = new List<TeamStatRow>();
-            rows.Add(Row("打率", career.Avg, official.Avg, current.Avg));
-            rows.Add(Row("本塁打", career.HomeRuns, official.HomeRuns, current.HomeRuns));
-            rows.Add(Row("打点", career.Rbi, official.Rbi, current.Rbi));
-            rows.Add(Row("防御率", career.Era, official.Era, current.Era));
-            rows.Add(Row("WHIP", career.Whip, official.Whip, current.Whip));
+            void Add(string section, string label, System.Func<PlayerStats, string> text)
+                => rows.Add(new TeamStatRow { Section = section, Label = label, Career = text(career), Official = text(official), Tournament = text(current) });
+
+            void Bat(string label, System.Func<BattingStatLine, string> text)
+                => Add("打撃", label, t => t.Batting.AtBats > 0 ? text(t.Batting) : Dash);
+            Bat("打率", b => Avg3(b.Average));
+            Bat("OPS", b => Avg3(b.Ops));
+            Bat("本塁打", b => b.HomeRuns.ToString());
+            Bat("打点", b => b.Rbi.ToString());
+
+            void Pit(string label, System.Func<PitchingStatLine, string> text)
+                => Add("投手", label, t => t.Pitching.Outs > 0 ? text(t.Pitching) : Dash);
+            Pit("防御率", x => x.EraText);
+            Pit("WHIP", x => x.WhipText);
+            Pit("奪三振", x => x.StrikeOuts.ToString());
+            Pit("与四死球", x => (x.Walks + x.HitBatters).ToString());
             return rows;
         }
 
-        private static TeamStatRow Row(string label, string a, string b, string c)
-            => new TeamStatRow { Label = label, Career = a, Official = b, Tournament = c };
-
-        /// <summary>1スコープぶんの合算結果（整形済み）。</summary>
-        private struct TeamTotal
+        /// <summary>1スコープぶんの合算。率は合算した数から engine の式で出す（防御率は自責点ベース・issue #2506）。</summary>
+        private static PlayerStats Aggregate(StatBook book)
         {
-            public string Avg, HomeRuns, Rbi, Era, Whip;
-        }
-
-        private static TeamTotal Aggregate(StatBook book)
-        {
-            int atBats = 0, hits = 0, hr = 0, rbi = 0;
-            var pitchers = new List<PitchingStatLine>();
-
+            var total = new PlayerStats(0);   // 0＝特定の選手でない合算の器
             foreach (var kv in book.Players)
             {
-                var b = kv.Value.Batting;
-                atBats += b.AtBats; hits += b.Hits; hr += b.HomeRuns; rbi += b.Rbi;
-                pitchers.Add(kv.Value.Pitching);
+                total.Batting.Merge(kv.Value.Batting);
+                total.Pitching.Merge(kv.Value.Pitching);
             }
-            // 防御率・WHIP は engine の合算（自責点ベース・issue #2506）から出す
-            var pitching = PitchingStatLine.Combine(pitchers);
-
-            return new TeamTotal
-            {
-                Avg = atBats > 0 ? Avg3((double)hits / atBats) : Dash,
-                HomeRuns = atBats > 0 ? hr.ToString() : Dash,
-                Rbi = atBats > 0 ? rbi.ToString() : Dash,
-                Era = pitching.Outs > 0 ? pitching.EraText : Dash,
-                Whip = pitching.Outs > 0 ? pitching.WhipText : Dash,
-            };
+            return total;
         }
 
         /// <summary>試合の記録が1つでもあるか（通算に打席か投球のある選手がいる）。無ければホームは表の代わりに案内を出す。</summary>
