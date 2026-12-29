@@ -341,12 +341,35 @@ namespace KokoSim.Unity.Match
         // （デバッグ操作で _duelOn が途中で切られた等）向けの保険で、DuelStageRig.BattedMaxSeconds（1.5s）
         // と同じ値を上限にする（あちらより長く待たない＝二重の安全網にしない）。
         private bool _battedHoldActive;
+        private float _battedHoldMin;   // この打球で、球が画面から出ても残す秒数（BattedMinWatchFor）
         private float _battedHoldClock;
         public const float BattedHoldSafetyCapSeconds = 1.5f;   // 実測ツール（FoulReboundProbe）も読む
         // 伝令の3Dの場面（issue #1174/#1175）の打ち切り。通常は15秒前後で終わる＝その倍で切る。
         private const float TimeoutSceneSafetyCapSeconds = 30f;
         /// <summary>「打った瞬間」の本塁打で、対決ビューのまま打者を映して見送る秒数（issue #704。**絵で決める値**）。</summary>
         public static float NoDoubtWatchSeconds = 1.8f;
+
+        /// <summary>
+        /// 打球が画面から出ても、当たってからこの秒数までは対決ビューに残す（issue #3473・見比べた動画でオーナーが選んだ値 2026-12-29）。
+        /// 飛球は当たって約0.1秒で画面の外へ出るので、すぐ切り替えると打者の振り終わり（約0.15秒）が映らなかった。
+        /// </summary>
+        public static float BattedMinWatchSeconds = 0.4f;
+
+        /// <summary>上の秒数で残しても、守備ビューに切り替わってから最初に捕る・弾むまでに、これだけは残す。</summary>
+        private const float FieldLeadBeforeFirstTouchSeconds = 0.5f;
+
+        /// <summary>この打球で対決ビューに残す秒数。すぐ捕る・弾む打球（投手や内野手へのライナーなど）は、そのぶん早く切り替える。</summary>
+        internal static float BattedMinWatchFor(PlaybackPlay play)
+        {
+            if (play == null || play.Ball.Count == 0) return 0f;
+            var contact = play.Ball[0]; var first = contact;
+            if (contact is PitchSegment || (contact is EndpointBallSegment eb && eb.Kind == BallSegmentKind.Pitch))
+            {
+                if (play.Ball.Count < 2) return 0f;
+                first = play.Ball[1];
+            }
+            return Mathf.Clamp((float)(first.T1 - first.T0) - FieldLeadBeforeFirstTouchSeconds, 0f, BattedMinWatchSeconds);
+        }
 
         private bool IsNoDoubtHomeRun => _current?.Play?.HomeRun == KokoSim.Engine.Match.Timeline.HomeRunStyle.NoDoubt;
 
@@ -3786,7 +3809,7 @@ namespace KokoSim.Unity.Match
                     // 守備ビューで見せるファウル（issue #1074）もインプレーと同じく、球が画面から出たら切り替える
                     if (_battedHoldFoul != null)
                     {
-                        if ((_duelRig?.BattedOutOfFrame ?? true) || _battedHoldClock >= BattedHoldSafetyCapSeconds)
+                        if (((_duelRig?.BattedOutOfFrame ?? true) && _battedHoldClock >= _battedHoldMin) || _battedHoldClock >= BattedHoldSafetyCapSeconds)
                         {
                             _battedHoldActive = false;
                             var foul = _battedHoldFoul;
@@ -3806,7 +3829,7 @@ namespace KokoSim.Unity.Match
                         }
                         return;
                     }
-                    if ((_duelRig?.BattedOutOfFrame ?? true) || _battedHoldClock >= BattedHoldSafetyCapSeconds)
+                    if (((_duelRig?.BattedOutOfFrame ?? true) && _battedHoldClock >= _battedHoldMin) || _battedHoldClock >= BattedHoldSafetyCapSeconds)
                     {
                         _battedHoldActive = false;
                         EnterBattedBallOrHold();
@@ -3876,8 +3899,9 @@ namespace KokoSim.Unity.Match
                         // （design-18 §4.5-④・issue #481）。三振・四球等（Play無し）は見せるものが
                         // 無いので即座に結果保持へ入る。
                         // 「打った瞬間」の本塁打は球が画面の外でも据え置く＝打者を映したまま見送る（issue #704）
+                        _battedHoldMin = BattedMinWatchFor(_current.Play);   // 振り終わりが見えるまで残す（issue #3473）
                         if (_current.Play != null && DuelPacingActive
-                            && (IsNoDoubtHomeRun || !(_duelRig?.BattedOutOfFrame ?? true)))
+                            && (IsNoDoubtHomeRun || _battedHoldMin > 0f || !(_duelRig?.BattedOutOfFrame ?? true)))
                         {
                             _battedHoldActive = true;
                             _battedHoldClock = 0f;
@@ -3901,7 +3925,8 @@ namespace KokoSim.Unity.Match
                     {
                         var foul = _pendingFoulFlight;
                         _pendingFoulFlight = null;
-                        if (!_duelRig.BattedOutOfFrame)
+                        _battedHoldMin = BattedMinWatchFor(foul);
+                        if (_battedHoldMin > 0f || !_duelRig.BattedOutOfFrame)
                         {
                             _battedHoldActive = true;
                             _battedHoldClock = 0f;
