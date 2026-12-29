@@ -32,7 +32,7 @@ namespace KokoSim.Unity.Match
         /// <summary>ぬぐい始めから、セットで約0.4秒止まり終わるまで[秒]。ここまで1球目を待たせる。</summary>
         public const float PitcherWipeTotalSeconds = 4.65f;
 
-        private bool _wpOn, _wpRun;
+        private bool _wpOn, _wpRun, _wpRake;           // _wpRake=ぬぐう代わりにマウンドをならす
         private float _wpT;
         private int _wpStage;                          // 0=正面で立つ・ぬぐう ／ 1=横を向く ／ 2=セット
         private HbBlend _wpBlend;
@@ -47,9 +47,15 @@ namespace KokoSim.Unity.Match
         public bool PreparePitcherWipe()
         {
             if (!Available || _wpOn || !_pitcherRattled || _pitcher == null || _toActive || _otActive || _woActive || _fieldPlay != null) return false;
+            return WpFindCap() && WpBegin(rake: false);
+        }
+
+        /// <summary>正面を向いて立つ。この後にぬぐう（マウンドをならす＝<c>DuelStageRig.MoundRake.cs</c>）。</summary>
+        private bool WpBegin(bool rake)
+        {
             var front = LoadClip(PitcherFrontClipName);
-            if (front == null || LoadClip(PitcherTurnClipName) == null || !WpFindCap()) return false;
-            _wpOn = true; _wpRun = false; _wpT = 0f; _wpStage = 0;
+            if (front == null || LoadClip(PitcherTurnClipName) == null) return false;
+            _wpOn = true; _wpRun = false; _wpT = 0f; _wpStage = 0; _wpRake = rake;
             WpSwitch(front, WpFrontClipTime, 0f, WpClipYaw);
             // 球はグラブの中（両手が合わさるセットで手に戻す）
             if (_ball != null && _ballHeld) _ball.SetActive(false);
@@ -99,9 +105,10 @@ namespace KokoSim.Unity.Match
             if (_wpBlend != null && (_wpBlend.T += dt) >= _wpBlend.Dur) _wpBlend = null;
             if (!_wpRun) return;
             _wpT += dt;
-            if (_wpStage == 0 && _wpT >= WpTurnAt) { _wpStage = 1; WpSwitch(LoadClip(PitcherTurnClipName), WpTurnSeek, WpTurnSpeed, WpClipYaw); }
-            if (_wpStage == 1 && _wpT >= WpSetAt) { _wpStage = 2; WpPutCapBack(); WpRollHome(); WpToSet(blend: true); }
-            if (_wpT >= PitcherWipeTotalSeconds) { _wpOn = false; _wpBlend = null; }
+            float late = _wpRake ? RkTurnAt - WpTurnAt : 0f;   // 横を向いてからの段取りは同じ
+            if (_wpStage == 0 && _wpT >= WpTurnAt + late) { _wpStage = 1; WpSwitch(LoadClip(PitcherTurnClipName), WpTurnSeek, WpTurnSpeed, WpClipYaw); }
+            if (_wpStage == 1 && _wpT >= WpSetAt + late) { _wpStage = 2; WpPutCapBack(); WpRollHome(); WpToSet(blend: true); }
+            if (_wpT >= PitcherWipeTotalSeconds + late) { _wpOn = false; _wpBlend = null; }
         }
 
         /// <summary>骨を動かした後（ポーズを書き直したコマだけ）。</summary>
@@ -109,7 +116,8 @@ namespace KokoSim.Unity.Match
         {
             if (!_wpOn) return;
             if (_wpBlend != null) HbApplyBlend(_wpBlend);
-            if (_wpStage < 2) { WpLegs(_wpT); WpPose(_wpT); }   // 足腰が先（腕の行き先は胸と頭から測る）
+            if (_wpRake) { if (_wpStage < 2) PoseMoundRake(_wpT); }
+            else if (_wpStage < 2) { WpLegs(_wpT); WpPose(_wpT); }   // 足腰が先（腕の行き先は胸と頭から測る）
         }
 
         // ── 腕・頭・帽子 ────────────────────────────────────────────

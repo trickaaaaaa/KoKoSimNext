@@ -1399,7 +1399,8 @@ namespace KokoSim.Unity.Match
             // 投球・打球の描画中に交代して窓の対戦と左右が食い違っていれば当て直す（issue #802。窓で止まって
             // いない交代は OnSubstitutionApplied で当て直さない＝動作の途中で鏡映を裏返さないため、ここが受け皿）。
             if (head || DuelHandednessStale()) ApplyDuelHandedness();
-            if (head) PreparePitcherWipe(at);   // 動揺した投手の汗ぬぐい（#3312）。左右を当て直した後に始める
+            // 動揺した投手の汗ぬぐい（#3312）か、たまにマウンドを足でならす。左右を当て直した後に始める
+            if (head) { PreparePitcherWipe(at); PrepareMoundRake(at); }
             if (_caption != null && head) _caption.text = at.BatterName + " 打席";
 
             _stage = LiveStage.Window;
@@ -2450,8 +2451,20 @@ namespace KokoSim.Unity.Match
                 && _duelRig.PreparePitcherWipe()) _pitcherWipeKey = key;
         }
 
+        private string _moundRakeKey;   // 最後に見た打席
+
+        /// <summary>打席の頭で、順番が来ていればマウンドを足でならす。見るのは打席につき1回だけ（同じ打席の窓を開け直しても始めない）。</summary>
+        private void PrepareMoundRake(LiveAtBat at)
+        {
+            if (_duelRig == null || !_duelOn || _prog == null || _fastMode) return;
+            var key = $"{at.Inning}-{at.IsTop}-{at.BatterOrder}-{_prog.PlayLog.Count}";
+            if (key == _moundRakeKey) return;
+            _moundRakeKey = key;
+            _duelRig.MaybePrepareMoundRake();
+        }
+
         /// <summary>
-        /// ぬぐってセットに入るまで1球目を待たせる。帯やイニング間の画面が明けて窓の時計が回り始めてから動かす。
+        /// ぬぐって（ならして）セットに入るまで1球目を待たせる。帯やイニング間の画面が明けて窓の時計が回り始めてから動かす。
         /// 途中でやめたとき（伝令・継投）はリグが降ろすので、待ちも一緒に消える。俯瞰へ切り替えている間は、リグの時計が止まるので待たない。
         /// </summary>
         private bool HoldForPitcherWipe()
@@ -4681,7 +4694,7 @@ namespace KokoSim.Unity.Match
             _fastMode = on;
             RefreshSpeedButtons();   // 球数制限の投手交代などボタン以外から解けた場合も点灯を合わせる（issue #2523）
             _fastModeClock = 0;
-            if (on) _duelRig?.SetPitcherRattled(false);   // 汗をぬぐう途中なら畳む（#3312）。戻ったら観測から当て直す
+            if (on) { _duelRig?.SetPitcherRattled(false); _duelRig?.StopMoundRake(); }   // 汗をぬぐう・マウンドをならす途中なら畳む（#3312）。戻ったら観測から当て直す
             if (on) _pauseQueued = false;   // 予約したタイムは高速へ入った時点で捨てる（戻したときに勝手に開くのを防ぐ・issue #2522）
             if (on) _fastModeFrom = _prog?.Position ?? default;
             HoldDefenseStanceForFastMode(on);   // 守備の構えの札を高速中も効かせる（戻すときは窓を開け直す前に外す）
@@ -5167,6 +5180,7 @@ namespace KokoSim.Unity.Match
             _duelRig.SetHandedness(batterLeft, pitcherLeft);
             _duelRig.SetPitcherSidearm(DuelPitcherSidearm());   // 投法（issue #1974）
             _duelRig.LegLift = DuelBatterLegLift();             // 打者の足の上げ方（design-18 §4.5-㊲）
+            _duelRig.SetPitcherHabit(DuelPitcherName(), gameSeed);   // 投げる前にときどき出る癖（design-18 §4.5-㊷）
             ApplyBatFinish();
             ApplyFielderHandedness();
         }
@@ -5222,6 +5236,9 @@ namespace KokoSim.Unity.Match
                 : ThrowingStyle.Overhand;
             return style == ThrowingStyle.Sidearm;
         }
+
+        /// <summary>いまの投手の名前。左右・投法と同じく采配窓の対戦→確定打席の順に引く。</summary>
+        private string DuelPitcherName() => _atBat is { } at ? at.PitcherName : _current?.PitcherName;
 
         /// <summary>いまの打者の足の上げ方。左右・投法と同じく采配窓の対戦→確定打席の順に引く。対戦が無ければ普通。</summary>
         private KokoSim.Engine.Players.BatterLegLift DuelBatterLegLift()

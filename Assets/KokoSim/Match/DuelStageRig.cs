@@ -4226,6 +4226,7 @@ namespace KokoSim.Unity.Match
             if (_woActive) { TickWalkoffScene(deltaTime); return; }
             AdvanceSetGloveWeight(deltaTime);   // セットで握りを隠す補正の効き（issue #927）
             AdvanceSetHeadWeight(deltaTime);    // セットで待つ間の首の補正の効き（issue #912）
+            AdvancePitcherSway(deltaTime);      // セットで待つ間の「ゆらっ」
             AdvanceCatcherBareHand(deltaTime);  // 捕手の素手を腰の後ろへ回す効き（issue #2244）
             AdvanceRattledFx(deltaTime);        // 動揺の渦巻き・投球前の汗（issue #1178）
 
@@ -4372,6 +4373,7 @@ namespace KokoSim.Unity.Match
                 if (_pitcher != null && _pitcher.PoseAdvanced)
                 {
                     FixPitcherPoseFixes();
+                    PosePitcherSway();   // グラブ・首の補正の後（両手はひとまとまりで動かす）
                     WpAfter();   // 汗をぬぐう腕・頭・帽子（issue #3312）
                     PwAfter();   // 本塁打を振り返る足腰・顔（issue #3471）
                 }

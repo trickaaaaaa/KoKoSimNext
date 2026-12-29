@@ -249,8 +249,11 @@ namespace KokoSim.Unity.Match
         private void RefreshHeldPitcherForSetFixes()
         {
             if (_pitcher == null || !_pitcher.Holding || _pitcher.PoseAdvanced) return;
-            if (Mathf.Approximately(_setHeadW, _setHeadApplied) && Mathf.Approximately(_setGloveW, _setGloveApplied)) return;
+            if (!PitcherSwaying && Mathf.Approximately(_setHeadW, _setHeadApplied) && Mathf.Approximately(_setGloveW, _setGloveApplied)) return;
+            // 同じ時刻の評価し直しでも、収録を巻き戻した直後の1回は体の置き場所が動く（足がプレートの上へ10cmほどずれた）＝置き場所は戻す
+            var body = _pitcher.Go.transform; var pos = body.localPosition; var rot = body.localRotation;
             EvaluateGraph(_pitcher, 0f);
+            body.localPosition = pos; body.localRotation = rot;
             _pitcher.PoseAdvanced = true;
         }
 
