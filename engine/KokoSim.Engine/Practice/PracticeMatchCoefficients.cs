@@ -23,4 +23,15 @@ public sealed record PracticeMatchCoefficients
 
     /// <summary>受諾確率の上限。</summary>
     public double MaxAccept { get; init; } = 0.98;
+
+    // --- 目的ごとの相手選び（PracticeOpponentPicker・設計書06 §3.3c） ---
+
+    /// <summary>1つの目的で並べる学校の数。</summary>
+    public int PickCount { get; init; } = 8;
+
+    /// <summary>「格上に挑む」「県外へ遠征」で先に並べる、受けてくれる見込みの下限。</summary>
+    public double PickMinAccept { get; init; } = 0.20;
+
+    /// <summary>「いい投手と当たる」「強い打線と当たる」で先に並べる、受けてくれる見込みの下限。</summary>
+    public double PickLikelyAccept { get; init; } = 0.40;
 }

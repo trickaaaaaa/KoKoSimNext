@@ -30,6 +30,23 @@ public static class ThirdPlaceRule
 public static class KnockoutPlacement
 {
     /// <summary>
+    /// 順位の並びの何番目か（0＝優勝）を、勝ち残りの呼び名にする（「準優勝」「ベスト8」）。ベスト64 に届かない学校は空。
+    /// 同じ回で負けた学校どうしの並びは強さなどで付けた順なので、呼び名より細かい順位としては読まない。
+    /// </summary>
+    public static string LabelOf(int index) => index switch
+    {
+        < 0 => "",
+        0 => "優勝",
+        1 => "準優勝",
+        < 4 => "ベスト4",
+        < 8 => "ベスト8",
+        < 16 => "ベスト16",
+        < 32 => "ベスト32",
+        < 64 => "ベスト64",
+        _ => "",
+    };
+
+    /// <summary>
     /// 解決済みの全カードから順位を組み立てる。<paramref name="matches"/> は決着済みの大会の
     /// <see cref="TournamentBracketView.Matches"/>（空だと空配列を返す＝呼び出し側で大会未決着を弾く）。
     /// 3位決定戦（<see cref="BracketMatch.IsThirdPlace"/>）があれば、準決勝敗退2校はその勝者が3位・敗者が4位（issue #1219）。

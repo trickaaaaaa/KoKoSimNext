@@ -1,2 +1,2 @@
 /* 窓（エディタ）の既定の文字描画は、焼いた書体を使えない。ゲームの画面と同じ方式で測る */
-.pm-radar Label { -unity-text-generator: standard; }
+.pm-root Label, .pm-root Button { -unity-text-generator: standard; }

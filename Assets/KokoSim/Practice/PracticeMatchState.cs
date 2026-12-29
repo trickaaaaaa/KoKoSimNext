@@ -1,270 +1,297 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Core;
-using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Nation;
+using KokoSim.Engine.Nation.Tournaments;
 using KokoSim.Engine.Practice;
-using KokoSim.Unity.Players;   // AbilityBar / RadarAxis を共用
+using KokoSim.Unity.Match;         // MatchLiveStatsProvider（打率の表記）
+using KokoSim.Unity.MatchResult;   // GameOutcome
+using KokoSim.Unity.Players;       // RadarAxis
 using KokoSim.Unity.Shell;
 
 namespace KokoSim.Unity.Practice
 {
-    /// <summary>申込先一覧の1行（データ濃密テーブル・行高32px）。</summary>
-    public sealed class PracticeOpponentRow
+    /// <summary>目的のタブ1つ。</summary>
+    public sealed class PracticeAimTab
+    {
+        public PracticeAim Aim;
+        public string Label = "";
+    }
+
+    /// <summary>相手校の注目選手1人（最速 137 km/h／通算 .300 1本）。</summary>
+    public sealed class PracticeKeyPlayer
+    {
+        public string Name = "";
+        public int Grade;
+        public string Key = "";
+        public string Number = "";
+        public string Unit = "";
+        /// <summary>数字の代わりに出すランク（まだ打席の記録が無い打者の打撃力）。空＝数字を出す。</summary>
+        public string RankLetter = "";
+    }
+
+    /// <summary>相手校のカード1枚。</summary>
+    public sealed class PracticeCard
     {
         public int SchoolId;
         public string Name = "";
-        public string TierLetter = "D";
-        public int Overall;
-        public string Tradition = "";
-        public int AcceptPercent;
-        /// <summary>県外（遠征先）の相手なら県名。県内は空文字＝校名だけ出す。</summary>
+        /// <summary>県外（遠征先）の相手なら県名。県内は空。</summary>
         public string PrefectureName = "";
-    }
-
-    /// <summary>選択中の相手校の詳細（6角形＋指標＋申込条件）。</summary>
-    public sealed class PracticeOpponentDetail
-    {
-        public string Name = "";
         public string TierLetter = "D";
         public int Overall;
         public int AcceptPercent;
-        public List<AbilityBar> Factors = new List<AbilityBar>();
         public List<RadarAxis> Radar = new List<RadarAxis>();
+        /// <summary>6角形の右に出す2つの力（目的の力を先頭に、残りは高い順）。</summary>
+        public List<(string Label, string Grade)> Highlights = new List<(string Label, string Grade)>();
+        /// <summary>直近の春・夏・秋の県大会の最高成績（「夏の準優勝」。空＝無し）。</summary>
+        public string CupText = "";
+        /// <summary>カップの色（1＝優勝・2＝準優勝・3＝ベスト4・0＝カップなし）。</summary>
+        public int CupRank;
+        /// <summary>前回の対戦（null＝まだ戦っていない）。</summary>
+        public GameOutcome? LastOutcome;
+        public string LastScore = "";
+        public List<PracticeKeyPlayer> KeyPlayers = new List<PracticeKeyPlayer>();
+        /// <summary>今週この学校に断られた。</summary>
+        public bool Refused;
+        public bool CanRequest;
     }
 
     /// <summary>練習試合画面に表示する一式（スナップショット）。</summary>
     public sealed class PracticeMatchView
     {
-        public string WeekLabel = "";
-        public string OwnLabel = "";              // 自校名（総合 X / 値）
+        public List<PracticeAimTab> Tabs = new List<PracticeAimTab>();
+        public PracticeAim Aim;
+        public List<PracticeCard> Cards = new List<PracticeCard>();
+        public string EmptyText = "";
+        /// <summary>自校の6指標（0〜1・軸の順は <see cref="TeamRadarAxes"/>）。カードの6角形に重ねる。</summary>
+        public List<float> OwnValues01 = new List<float>();
+
+        /// <summary>今週まだ試合を組めるか（白球のアイコン）。</summary>
+        public bool WeekOpen;
+        public string WeekText = "";
         public string CostText = "";
-        public List<PracticeOpponentRow> Opponents = new List<PracticeOpponentRow>();
-        /// <summary>県外の相手が並んでいるか（年契約「遠征」を結んだ年だけ true）。</summary>
-        public bool IncludesAwaySchools;
-        public PracticeOpponentDetail Selected;   // null=未選択
-        /// <summary>選択中の学校ID（未選択は int.MinValue）。一覧の選択色は詳細と同じここから決める。</summary>
-        public int SelectedSchoolId = int.MinValue;
-        public bool ActionEnabled;
-        public string ActionLabel = "練習試合を申し込む";
-        public string StatusText = "";            // 申込条件・直近結果のメッセージ
-        public bool StatusIsWarning;
+        public bool FundsShort;
+        /// <summary>今年度の練習試合の勝敗（古い順）。</summary>
+        public List<GameOutcome> Season = new List<GameOutcome>();
     }
 
     /// <summary>
-    /// 練習試合画面の状態（設計書03 §週ターン③ 週末アクション・設計書04 §名声）。
-    /// 申込先は同県内の全高校。相手の6指標は自校と同じ <see cref="TeamStrengthProfile"/> を通して出すので
-    /// レーダーの意味とスケールが自校のチーム総合力パネルと一致する。
-    /// 週1制約・資金・受諾判定はエンジン（<see cref="PracticeMatchScheduler"/>）が持ち、ここは表示と入力の中継だけ。
+    /// 練習試合画面の状態（設計書06 §3.3c・設計書03 §週ターン③・設計書04 §名声）。
+    /// 目的ごとの顔ぶれは <see cref="PracticeOpponentPicker"/>、週1回・部費・受諾はエンジンの
+    /// <see cref="PracticeMatchScheduler"/> が決める。ここは画面に出す形へ直すだけ。
+    /// 相手の6指標とランクは実際に戦うチームから出す（<see cref="OpponentRank"/>・issue #737）。
     /// UnityEngine 非依存（設計書06 §1）。
     /// </summary>
     public sealed class PracticeMatchState
     {
-
-
-        private int _selectedId = int.MinValue;
-        private string _message = "";
-        private bool _messageIsWarning;
-        private int _messageWeek = int.MinValue;   // メッセージを出した週（AbsoluteWeek）。週が変わったら出さない
-
-        /// <summary>行クリックで相手を選ぶ。</summary>
-        public void Select(int schoolId)
+        private static readonly (PracticeAim Aim, string Label, string Empty)[] Aims =
         {
-            _selectedId = schoolId;
-            _message = "";
-            _messageIsWarning = false;
-        }
+            (PracticeAim.EvenMatch, "勝負になる相手", "組める相手がいない"),
+            (PracticeAim.Stronger, "格上に挑む", "格上の学校はない"),
+            (PracticeAim.GoodPitching, "いい投手と当たる", "組める相手がいない"),
+            (PracticeAim.StrongBatting, "強い打線と当たる", "組める相手がいない"),
+            (PracticeAim.Revenge, "前に負けた相手", "負けた相手はいない"),
+            (PracticeAim.Away, "県外へ遠征", "組める相手がいない"),
+        };
+
+        private static readonly PracticeMatchCoefficients Coeff = new PracticeMatchCoefficients();
+
+        public PracticeAim Aim { get; private set; } = PracticeAim.EvenMatch;
+
+        public void SelectAim(PracticeAim aim) => Aim = aim;
+
+        private static bool AwayOpen => ManagerService.ContractEffects.OutOfPrefectureOpponents;
 
         public PracticeMatchView BuildView()
         {
-            var manager = ManagerService.Manager;
+            // 年契約「遠征」（設計書04 §1.4a）を結んでいる年だけ、県外の相手が出る。
+            if (Aim == PracticeAim.Away && !AwayOpen) Aim = PracticeAim.EvenMatch;
+
             var own = NationService.ManagerSchool();
+            var week = ManagerService.AbsoluteWeek;
             var scheduler = ManagerService.Practice;
-
-            var v = new PracticeMatchView
-            {
-                WeekLabel = GameClock.CurrentLabel(),
-                OwnLabel = OwnLabelFor(own),
-                CostText = "¥" + scheduler.Cost.ToString("0") + "万",
-            };
-
-            foreach (var s in NationService.PrefectureSchools) v.Opponents.Add(Row(s, "", manager, own, scheduler));
-
-            // 年契約「遠征」（設計書04 §1.4a）を結んでいる年だけ、県外の相手も申込先に並ぶ。
-            v.IncludesAwaySchools = ManagerService.ContractEffects.OutOfPrefectureOpponents;
-            if (v.IncludesAwaySchools)
-                foreach (var s in NationService.AwaySchools)
-                    v.Opponents.Add(Row(s, NationService.PrefectureName(s.PrefectureId), manager, own, scheduler));
-
-            var selected = Find(_selectedId);
-            if (selected != null)
-            {
-                v.Selected = BuildDetail(selected, own);
-                v.SelectedSchoolId = selected.Id;
-            }
-
-            // 申込条件（エンジンの判定をそのまま文言化する）。
-            var block = scheduler.CanRequest(manager, ManagerService.AbsoluteWeek);
+            var block = scheduler.CanRequest(ManagerService.Manager, week);
             var inTournament = GameSession.Current.InTournament;
 
-            v.ActionEnabled = selected != null && block == PracticeMatchRejection.None && !inTournament;
-            v.ActionLabel = selected == null
-                ? "相手校を選んでください"
-                : "練習試合を申し込む（" + v.CostText + "）";
+            var meetings = OpponentMeetings.Of(GameSession.Current.Analytics);
+            var latest = OpponentMeetings.LatestByOpponent(meetings);
+            var v = new PracticeMatchView
+            {
+                Aim = Aim,
+                EmptyText = Aims.First(a => a.Aim == Aim).Empty,
+                WeekOpen = !inTournament && block != PracticeMatchRejection.AlreadyPlayedThisWeek,
+                CostText = scheduler.Cost.ToString("0"),
+                FundsShort = block == PracticeMatchRejection.InsufficientFunds,
+                OwnValues01 = TeamRadarAxes.Of(TeamStrengthProfile.Compute(RosterService.Active, TeamStrengthCoeff.Default))
+                    .Select(a => a.Value01).ToList(),
+                Season = OpponentMeetings.PracticeOf(meetings, GameClock.YearIndex).Select(OutcomeOf).ToList(),
+            };
+            v.WeekText = inTournament ? "大会期間中" : v.WeekOpen ? "あと1試合" : "試合済み";
+            foreach (var a in Aims)
+                if (a.Aim != PracticeAim.Away || AwayOpen) v.Tabs.Add(new PracticeAimTab { Aim = a.Aim, Label = a.Label });
 
-            if (!string.IsNullOrEmpty(_message) && _messageWeek == ManagerService.AbsoluteWeek)
+            var canRequest = v.WeekOpen && !v.FundsShort;
+            foreach (var c in PracticeOpponentPicker.Pick(Aim, Candidates(own, latest), OwnTier(own), own.Strength, Coeff))
             {
-                v.StatusText = _message;
-                v.StatusIsWarning = _messageIsWarning;
+                var card = Card(Find(c.SchoolId), c, latest);
+                card.Refused = scheduler.WasRefused(c.SchoolId, week);
+                card.CanRequest = canRequest && !card.Refused;
+                v.Cards.Add(card);
             }
-            else if (inTournament)
-            {
-                v.StatusText = "大会期間中は練習試合を組めません。";
-                v.StatusIsWarning = true;
-            }
-            else if (block == PracticeMatchRejection.AlreadyPlayedThisWeek)
-            {
-                v.StatusText = "今週の練習試合は消化済みです（週1回まで）。";
-                v.StatusIsWarning = true;
-            }
-            else if (block == PracticeMatchRejection.InsufficientFunds)
-            {
-                v.StatusText = "資金が足りません（必要 " + v.CostText + "）。";
-                v.StatusIsWarning = true;
-            }
-            else
-            {
-                v.StatusText = "週1回まで";
-            }
-
             return v;
         }
 
         /// <summary>
-        /// 選択中の相手へ申し込む（issue #269）。ここでは<b>受諾判定まで</b>で、成立したら
-        /// 大会戦と同じ試合開始フロー（スタメン設定→対戦カード→ライブ観戦）へ回す。
-        /// 費用と週枠はライブ開始時（<see cref="GameSession.BeginPracticeMatch"/>）に確定する。
-        /// 断られた場合・資金不足・週枠消化済みは従来どおり画面内メッセージだけを更新する。
+        /// 申し込む（issue #269）。ここでは<b>受諾判定まで</b>で、成立したら大会戦と同じ試合開始フロー
+        /// （スタメン設定→対戦カード→ライブ観戦）へ回す。費用と週枠はライブ開始時
+        /// （<see cref="GameSession.BeginPracticeMatch"/>）に確定する。断られたら、その週は同じ学校へ申し込めなくする。
         /// </summary>
-        public void Request()
+        public void Request(int schoolId)
         {
-            var opponent = Find(_selectedId);
-            if (opponent == null) return;
+            var opponent = Find(schoolId);
+            if (opponent == null || GameSession.Current.InTournament) return;
 
             var own = NationService.ManagerSchool();
             var week = ManagerService.AbsoluteWeek;
+            if (ManagerService.Practice.WasRefused(schoolId, week)) return;
             // シードは「相手校ID＋絶対週」から導く決定論（不変条件#2）。同じ週に同じ相手なら同じ試合になる。
             // 開始時（BeginPracticeMatch）も同じ種を作り直して受諾判定を同じ順で再消費するため、
             // 観戦しても一括消化しても同じ試合になる契約が保たれる。
-            var rng = GameSession.PracticeMatchRng(opponent.Id, week);
-
             var acceptance = ManagerService.Practice.TryAccept(
-                ManagerService.Manager, own, opponent, week, rng, OwnTier(own), OpponentRank.Of(opponent));
-            _messageIsWarning = !acceptance.Accepted;
-            _messageWeek = week;
-            switch (acceptance.Rejection)
-            {
-                case PracticeMatchRejection.AlreadyPlayedThisWeek:
-                    _message = "今週の練習試合は消化済みです（週1回まで）。";
-                    return;
-                case PracticeMatchRejection.InsufficientFunds:
-                    _message = "資金が足りません。";
-                    return;
-                case PracticeMatchRejection.Declined:
-                    _message = opponent.Name + " に申込を断られた（受諾見込み "
-                               + Percent(acceptance.AcceptChance) + "％）。名声を上げれば格上とも組める。";
-                    return;
-            }
+                ManagerService.Manager, own, opponent, week, GameSession.PracticeMatchRng(opponent.Id, week),
+                OwnTier(own), OpponentRank.Of(opponent));
+            if (acceptance.Rejection == PracticeMatchRejection.Declined) ManagerService.Practice.MarkRefused(schoolId, week);
+            if (!acceptance.Accepted) return;
 
             // 成立 → 大会戦と同じ導線へ。スタメン設定OK→対戦カード→ホーム経由で MatchLive が始まる。
-            _message = "";
             GameSession.Current.EnterPracticeMatchFlow(opponent, week);
             // 最初の1試合なら、スタメン設定の前にホームで采配の説明を読む（issue #1496・公式戦の開始確認の前と同じ流れ）。
             // 読み終えたらホームがスタメン設定へ進める（TutorialService.TakeLineupAfterNovel）。
-            if (TutorialService.RaiseBeforePracticeMatch())
-            {
-                ScreenRouter.Instance?.ShowDeferred("HomeDashboard");
-                return;
-            }
-            ScreenRouter.Instance?.ShowDeferred("LineupSetting");
+            ScreenRouter.Instance?.ShowDeferred(TutorialService.RaiseBeforePracticeMatch() ? "HomeDashboard" : "LineupSetting");
         }
 
-        private static PracticeOpponentDetail BuildDetail(School s, School own)
+        // ── 材料 ──
+
+        private static List<PracticeCandidate> Candidates(School own, IReadOnlyDictionary<int, OpponentMeeting> latest)
         {
-            var strength = Profile(s);
-            var d = new PracticeOpponentDetail
+            var list = new List<PracticeCandidate>();
+            foreach (var s in NationService.PrefectureSchools) list.Add(Candidate(s, own, latest, away: false));
+            if (AwayOpen)
+                foreach (var s in NationService.AwaySchools) list.Add(Candidate(s, own, latest, away: true));
+            return list;
+        }
+
+        private static PracticeCandidate Candidate(
+            School s, School own, IReadOnlyDictionary<int, OpponentMeeting> latest, bool away)
+        {
+            var st = OpponentRank.ProfileOf(s);
+            return new PracticeCandidate(s.Id, OpponentRank.Of(s), st.Overall, st.Batting, st.Pitching,
+                ManagerService.Practice.AcceptChance(ManagerService.Manager, own, s, OwnTier(own), OpponentRank.Of(s)),
+                latest.TryGetValue(s.Id, out var m) && m.Lost ? m.Sequence : (int?)null, away);
+        }
+
+        private PracticeCard Card(School s, PracticeCandidate c, IReadOnlyDictionary<int, OpponentMeeting> latest)
+        {
+            var strength = OpponentRank.ProfileOf(s);
+            var card = new PracticeCard
             {
+                SchoolId = s.Id,
                 Name = s.Name,
+                PrefectureName = c.IsAway ? NationService.PrefectureName(s.PrefectureId) : "",
+                TierLetter = c.Tier.ToString(),
                 Overall = Tiers.DisplayPoints(strength.Overall),
-                TierLetter = Tiers.FromDisplayed(strength.Overall).ToString(),
-                AcceptPercent = Percent(ManagerService.Practice.AcceptChance(ManagerService.Manager, own, s, OwnTier(own), OpponentRank.Of(s))),
+                AcceptPercent = (int)Math.Round(c.AcceptChance * 100.0),
+                Radar = TeamRadarAxes.Of(strength),
+                Highlights = HighlightsOf(Aim, strength),
+                KeyPlayers = KeyPlayersOf(s),
             };
-
-            // 軸の順・ラベル・丸めは大会展望と同じ表から（並べて比較できる）。
-            d.Radar = TeamRadarAxes.Of(strength);
-            Add(d, d.Radar[0], strength.Batting);
-            Add(d, d.Radar[1], strength.Pitching);
-            Add(d, d.Radar[2], strength.Defense);
-            Add(d, d.Radar[3], strength.Mobility);
-            Add(d, d.Radar[4], strength.Depth);
-            Add(d, d.Radar[5], strength.Mental);
-            return d;
+            if (!c.IsAway) (card.CupText, card.CupRank) = CupOf(s.Id);
+            if (latest.TryGetValue(s.Id, out var m))
+            {
+                card.LastOutcome = OutcomeOf(m);
+                card.LastScore = m.OwnRuns + "-" + m.OpponentRuns;
+            }
+            return card;
         }
 
-        // 相手校の6指標は実際に戦うチームから（issue #737。一覧の格・総合と詳細とホーム・試合前画面で同じ値）。
-        private static TeamStrength Profile(School s) => OpponentRank.ProfileOf(s);
-
-        private static void Add(PracticeOpponentDetail d, RadarAxis axis, double value)
-            => d.Factors.Add(new AbilityBar
-            {
-                Label = axis.Label,
-                Value = Tiers.DisplayPoints(value),
-                Grade = Tiers.FromDisplayed(value).ToString(),
-                Pct = axis.Value01,
-            });
-
-        private static PracticeOpponentRow Row(
-            School s, string prefName, KokoSim.Engine.Career.Manager manager, School own,
-            PracticeMatchScheduler scheduler) => new PracticeOpponentRow
+        /// <summary>6角形の右に出す2つの力。いい投手・強い打線を探しているときは、その力を必ず先頭に出す。</summary>
+        internal static List<(string Label, string Grade)> HighlightsOf(PracticeAim aim, TeamStrength s)
         {
-            SchoolId = s.Id,
-            Name = s.Name,
-            TierLetter = Tiers.FromDisplayed(Profile(s).Overall).ToString(),
-            Overall = Tiers.DisplayPoints(Profile(s).Overall),
-            Tradition = TraditionLabel(s.Tradition),
-            AcceptPercent = Percent(scheduler.AcceptChance(manager, own, s, OwnTier(own), OpponentRank.Of(s))),
-            PrefectureName = prefName,
-        };
+            var values = new[] { s.Batting, s.Pitching, s.Defense, s.Mobility, s.Depth, s.Mental };
+            var labels = TeamRadarAxes.Of(s);
+            var first = aim == PracticeAim.StrongBatting ? 0 : aim == PracticeAim.GoodPitching ? 1 : -1;
+            return Enumerable.Range(0, values.Length)
+                .OrderByDescending(i => i == first).ThenByDescending(i => values[i]).Take(2)
+                .Select(i => (labels[i].Label, Tiers.FromDisplayed(values[i]).ToString())).ToList();
+        }
 
-        // 申込先は県内＋（遠征契約中なら）県外の強豪。選択の解決も同じ2つを見る
-        // ＝契約を解いた週に選択が残っていても null になって申込ボタンが落ちるだけで壊れない。
+        /// <summary>直近の春・夏・秋の県大会でいちばん上の成績。同じ成績なら夏・秋・春の順。</summary>
+        internal static (string Text, int Rank) CupOf(int schoolId)
+        {
+            var g = GameSession.Current;
+            var best = int.MaxValue;
+            var text = "";
+            foreach (var (season, ids) in new[]
+                     { ("夏", g.LastSummerPlacementIds), ("秋", g.LastAutumnPlacementIds), ("春", g.LastSpringPlacementIds) })
+            {
+                if (ids == null) continue;
+                var place = -1;
+                for (var i = 0; i < ids.Count; i++)
+                    if (ids[i] == schoolId) { place = i; break; }
+                var label = KnockoutPlacement.LabelOf(place);
+                if (label == "") continue;
+                // 同じ回で負けた学校どうしの並びは細かい順位ではないので、呼び名の段で比べる
+                var rank = 0;
+                for (var p = place; p > 0; p /= 2) rank++;
+                if (rank >= best) continue;
+                best = rank;
+                text = season + "の" + label;
+            }
+            return (text, best <= 2 ? best + 1 : 0);
+        }
+
+        private static List<PracticeKeyPlayer> KeyPlayersOf(School s)
+        {
+            var key = OpponentKeyPlayers.Of(PlayerMatchResolver.PeekOpponentTeam(s), TeamStrengthCoeff.Default);
+            var batter = new PracticeKeyPlayer { Name = key.Batter.Name, Grade = key.Batter.Grade };
+            var record = NationService.StatsLookup.Career(s.Id, key.Batter.SourceId)?.Batting;
+            if (record != null && record.AtBats > 0)
+            {
+                batter.Key = "通算";
+                batter.Number = MatchLiveStatsProvider.Avg(record.Average);
+                batter.Unit = record.HomeRuns > 0 ? record.HomeRuns + "本" : "";
+            }
+            else
+            {
+                batter.Key = "打撃力";
+                batter.RankLetter = Tiers.FromStrength(key.BatterStrength).ToString();
+            }
+            return new List<PracticeKeyPlayer>
+            {
+                new PracticeKeyPlayer
+                {
+                    Name = key.Pitcher.Name, Grade = key.Pitcher.Grade, Key = "最速",
+                    Number = Math.Round(key.Pitcher.Pitching.MaxVelocityKmh).ToString("0"), Unit = "km/h",
+                },
+                batter,
+            };
+        }
+
+        private static GameOutcome OutcomeOf(OpponentMeeting m)
+            => m.Won ? GameOutcome.Win : m.Lost ? GameOutcome.Loss : GameOutcome.Draw;
+
         /// <summary>自校の画面上のランク（点の四捨五入と同じ丸め）。受諾判定・開始時の再判定（GameSession.BeginPracticeMatch）と共通（#3094）。</summary>
         public static Tier OwnTier(School own) => Tiers.FromDisplayed(own.Strength);
-
-        /// <summary>自校の見出し「校名　総合 X（点）」。ランクと点は同じ丸めで揃える（#3094）。</summary>
-        internal static string OwnLabelFor(School own)
-            => own.Name + "　総合 " + OwnTier(own) + "（" + Tiers.DisplayPoints(own.Strength) + "）";
 
         private static School Find(int schoolId)
         {
             foreach (var s in NationService.PrefectureSchools)
                 if (s.Id == schoolId) return s;
-            if (ManagerService.ContractEffects.OutOfPrefectureOpponents)
+            if (AwayOpen)
                 foreach (var s in NationService.AwaySchools)
                     if (s.Id == schoolId) return s;
             return null;
-        }
-
-        private static int Percent(double p) => (int)Math.Round(p * 100.0);
-
-        private static string TraditionLabel(Tradition t)
-        {
-            switch (t)
-            {
-                case Tradition.Storied: return "名門";
-                case Tradition.Midlevel: return "中堅";
-                default: return "新興";
-            }
         }
     }
 }

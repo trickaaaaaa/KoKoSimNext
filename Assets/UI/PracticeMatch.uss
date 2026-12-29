@@ -1,219 +1,172 @@
-/* ═══════════════════════════════════════════════════════════════════════
-   PracticeMatch.uss — 練習試合画面（設計書03 週ターン / 設計書04 名声）
-   ───────────────────────────────────────────────────────────────────────
-   値は tokens.uss の変数のみを参照する（直書き禁止）。
-   区切りは面の明度差で作り、罫線は表のヘッダー下だけに引く（UI原則④）。
-   アクセント（lamp）は主要CTA1箇所だけに使う（UI原則②/⑦）。
-   ═══════════════════════════════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════════════════════════════
+   PracticeMatch.uss — 練習試合画面（設計書06 §3.3c・2026-12-30 オーナー決定「目的のカード」）の画面固有スタイル。
+   地・カード・黒い帯はホーム・スカウトと同じ（--hm-ground／--hm-card・角丸14）。
+   カードは4列×2段。高さは画面の残りを2等分する（1600×900 で1枚 約379×301）。
+   ═══════════════════════════════════════════════════════════════════ */
 
-.pm-main {
-    flex-grow: 1;
-    padding-left: var(--sp-4);
-    padding-right: var(--sp-4);
-    padding-top: var(--sp-3);
-    padding-bottom: var(--sp-3);
-}
+.sbk.pm-root { background-color: var(--hm-ground); }
+.pm-main Label { margin: 0; padding: 0; }
+.pm-main { flex-grow: 1; min-height: 0; padding: 16px 24px; }
+.pm-spacer { flex-grow: 1; }
 
-/* ── 見出し ─────────────────────────────────────────────── */
-.pm-masthead {
+/* ── 上の帯: 今週の試合・費用・今年度の勝敗 ── */
+.pm-band {
+    flex-direction: row;
+    align-items: center;
     flex-shrink: 0;
-    margin-bottom: var(--sp-3);
+    height: 60px;
+    margin-bottom: 12px;
+    padding: 0 24px;
+    border-radius: 14px;
+    background-color: var(--sbk-ink);
 }
-.pm-mastline {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: var(--sp-1);
-}
-.pm-title {
-    font-size: var(--fs-page);
-    color: var(--color-chalk);
-}
-.pm-mastmeta { flex-direction: row; }
-.pm-kv {
-    flex-direction: row;
-    align-items: center;
-    margin-left: var(--sp-4);
-}
-.pm-kv__k {
-    font-size: var(--fs-cap);
-    color: var(--tx-1);
-    margin-right: var(--sp-2);
-}
-.pm-kv__v {
-    font-size: var(--fs-num);
-    color: var(--color-chalk);
-    -unity-text-align: middle-right;
-}
+.pm-band__title { font-size: 24px; color: var(--color-on-fill); }
+.pm-band__item { flex-direction: row; align-items: center; flex-shrink: 0; margin-left: 36px; }
+.pm-main .pm-band__key { font-size: 17px; color: var(--hm-on-accent-1); margin-right: 8px; }
+.pm-main .pm-band__val { font-size: 19px; color: var(--color-on-fill); margin-left: 8px; }
+.pm-main .pm-band__num { font-size: 26px; color: var(--color-on-fill); margin-left: 6px; }
+.pm-main .pm-band__unit { font-size: 17px; color: var(--color-on-fill); margin-left: 3px; }
+.pm-band__marks { flex-direction: row; align-items: center; flex-shrink: 0; margin-left: 16px; }
+.pm-main .pm-band__marks > Label { margin-left: 4px; }
 
-/* ── 2カラム本体 ─────────────────────────────────────────── */
-.pm-body {
-    flex-direction: row;
-    flex-grow: 1;
-}
-/* カード本体・見出し帯は共通 .card / .card__hd に一本化（design-19）。
-   ここは練習試合固有の「並べ方（左右2カラム）」だけを card--* 修飾子で足す。
-   本文の伸縮（表スクロール充填・CTAの下寄せ）は共通 .card__body--fill を UXML で付与。 */
-.card--list {
+/* ── 目的のタブ ── */
+.pm-tabs { flex-direction: row; flex-shrink: 0; height: 44px; margin-bottom: 12px; }
+.pm-main Button.pm-tab {
     flex-grow: 1;
     flex-basis: 0;
     min-width: 0;
-    margin-right: var(--sp-3);
-}
-.card--detail {
-    width: var(--w-pm-detail);
-    flex-shrink: 0;
-}
-
-/* ── 申込先テーブル（行高32px・数値は右揃え） ───────────────── */
-.pm-thead {
-    flex-direction: row;
-    align-items: center;
-    height: var(--h-thead);
-    flex-shrink: 0;
-    padding-left: var(--sp-1);
-    padding-right: var(--sp-1);
-    border-bottom-width: 1px;
-    border-bottom-color: var(--divider);
-}
-.pm-thead__gutter { width: var(--scrollbar-w); flex-shrink: 0; }
-.pm-th {
-    margin: 0;
+    margin: 0 10px 0 0;
     padding: 0;
-    font-size: var(--fs-th);
-    color: var(--tx-1);
-}
-.pm-th--name { flex-grow: 1; flex-basis: 0; min-width: 0; }
-.pm-th--tier { width: var(--col-pm-tier); flex-shrink: 0; }
-.pm-th--trad { width: var(--col-pm-trad); flex-shrink: 0; padding-left: var(--sp-2); }
-.pm-th--num {
-    width: var(--col-pm-num);
-    flex-shrink: 0;
-    -unity-text-align: middle-right;
-}
-
-.pm-rows { flex-grow: 1; }
-
-.pm-row {
-    flex-direction: row;
-    align-items: center;
-    height: 32px;
-    flex-shrink: 0;
-    padding-left: var(--sp-1);
-    padding-right: var(--sp-1);
-    border-radius: var(--radius-chip);
-}
-.pm-row:hover { background-color: var(--color-row-hover); }
-.pm-row--on {
-    background-color: var(--sf-hover);
-    border-left-width: 2px;
-    border-left-color: var(--line-focus);
-}
-/* 学校の欄。校名＋（遠征先だけ）県名を横に並べる器。列の幅は器が持つ。 */
-.pm-row__namecell {
-    flex-direction: row;
-    align-items: center;
-    flex-grow: 1;
-    flex-basis: 0;
-    min-width: 0;
-}
-.pm-row__name {
-    margin: 0;
-    padding: 0;
-    flex-grow: 1;
-    flex-basis: 0;
-    min-width: 0;
-    font-size: var(--fs-label);
-    color: var(--color-chalk);
-}
-/* 器の中では校名を内容ぶんに留め、県名をすぐ右へ添える（列の右端まで押し出さない）。
-   flex-basis を 0 のままにすると校名の幅が0になり、次の県名ラベルに重なって描画される。 */
-.pm-row__namecell > .pm-row__name {
-    flex-grow: 0;
-    flex-shrink: 1;
-    flex-basis: auto;
-}
-.pm-row__pref {
-    margin-left: var(--sp-1);
-    flex-shrink: 0;
-    font-size: var(--fs-cap);
-    color: var(--tx-1);
-}
-.pm-row__tier {
-    width: var(--col-pm-tier);
-    flex-shrink: 0;
-    flex-direction: row;
-}
-.pm-row__trad {
-    margin: 0;
-    padding: 0 0 0 var(--sp-2);
-    width: var(--col-pm-trad);
-    flex-shrink: 0;
-    font-size: var(--fs-cap);
-    color: var(--tx-1);
-}
-.pm-row__num {
-    margin: 0;
-    padding: 0;
-    width: var(--col-pm-num);
-    flex-shrink: 0;
-    font-size: var(--fs-num);
-    color: var(--color-chalk);
-    -unity-text-align: middle-right;
-}
-.pm-row__num--weak { color: var(--tx-2); }
-
-/* ── 右カラム：6角形と指標 ───────────────────────────────── */
-.pm-radar {
-    height: 190px;
-    flex-shrink: 0;
-    background-color: var(--sf-inset);
-    border-radius: var(--radius-panel);
-}
-.pm-factors {
-    margin-top: var(--sp-3);
-}
-/* 軸の名前と数字は1行に並べる。縦に積むと、この高さでは図に重なる（#3461）。 */
-.pm-radar .radar-axis { flex-direction: row; }
-.pm-radar .radar-axis__v { margin-left: 6px; }
-
-/* ── 申込フッター（主要操作は1つだけ・大きく） ───────────────── */
-.pm-foot {
-    flex-grow: 1;
-    flex-shrink: 0;
-    justify-content: flex-end;
-    margin-top: var(--sp-3);
-}
-.pm-status {
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-    white-space: normal;
-    margin-bottom: var(--sp-2);
-}
-.pm-status--warn { color: var(--color-warn); }
-.pm-cta {
-    height: 52px;
-    flex-shrink: 0;
-    background-color: var(--color-cta);
-    color: var(--color-on-fill);
-    font-size: var(--fs-body);
     border-width: 0;
-    border-radius: var(--radius-panel);
+    border-radius: 10px;
+    font-size: 19px;
+    letter-spacing: 0;
+    color: var(--tx-1);
+    background-color: var(--hm-card);
 }
-.pm-cta:hover { background-color: var(--color-cta-hi); }
-.pm-cta--off {
-    background-color: var(--sf-inset);
-    color: var(--color-faint);
-}
-.pm-cta--off:hover { background-color: var(--sf-inset); }
+.pm-main Button.pm-tab:hover { background-color: var(--hm-slot); }
+.pm-main Button.pm-tab--on,
+.pm-main Button.pm-tab--on:hover { color: var(--color-on-fill); background-color: var(--sbk-ink); }
+.pm-main Button.pm-tab--last { margin-right: 0; }
 
+/* ── 相手校のカード ── */
+.pm-body { flex-grow: 1; flex-basis: 0; min-height: 0; }
 .pm-empty {
-    font-size: var(--fs-label);
-    color: var(--tx-2);
-    -unity-text-align: middle-center;
-    margin-top: var(--sp-4);
-    /* 文字サイズ底上げで1行に収まらなくなったためパネル内で折り返す（はみ出し防止） */
-    white-space: normal;
-    padding-left: var(--sp-3);
-    padding-right: var(--sp-3);
+    flex-grow: 1;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background-color: var(--hm-card);
 }
+.pm-cards { flex-direction: row; flex-grow: 1; flex-basis: 0; min-height: 0; margin-bottom: 12px; }
+.pm-cards--last { margin-bottom: 0; }
+.pm-card {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+    margin-right: 12px;
+    border-radius: 14px;
+    background-color: var(--hm-card);
+    overflow: hidden;
+}
+.pm-card--none { background-color: rgba(0, 0, 0, 0); }
+.pm-card--last { margin-right: 0; }
+
+.pm-card__hd {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: 42px;
+    padding: 0 14px 0 16px;
+    background-color: var(--sbk-ink);
+}
+.pm-fit { flex-direction: row; align-items: center; min-width: 0; overflow: hidden; }
+.pm-card__namecell { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin-right: 8px; }
+.pm-card__name { font-size: 20px; color: var(--color-on-fill); }
+.pm-main .pm-card__pref { font-size: 15px; color: var(--hm-on-accent-1); margin-right: 10px; flex-shrink: 0; }
+.pm-main .pm-card__overall { font-size: 24px; color: var(--color-on-fill); margin-left: 5px; flex-shrink: 0; }
+
+.pm-card__mid { flex-direction: row; flex-grow: 1; flex-basis: 0; min-height: 0; }
+.pm-radar { width: 214px; flex-shrink: 0; }
+.pm-radar__shape {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    --radar-grid-inner: #D9D4C8;
+    --radar-grid-outer: #8C867B;
+}
+.pm-radar__shape--own { --radar-grid-inner: rgba(0, 0, 0, 0); --radar-grid-outer: rgba(0, 0, 0, 0); }
+.pm-radar__label { position: absolute; font-size: 15px; color: var(--tx-1); }
+.pm-card__facts { flex-grow: 1; flex-basis: 0; min-width: 0; padding: 7px 14px 0 0; }
+.pm-fact { flex-direction: row; align-items: center; flex-shrink: 0; height: 34px; }
+.pm-main .pm-fact__key { font-size: 17px; color: var(--tx-1); margin-right: 6px; }
+.pm-fact__cup { font-size: 16px; color: var(--tx-1); }
+.pm-main .pm-fact__score { font-size: 19px; color: var(--tx-1); margin-left: 7px; }
+
+.pm-player {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: 30px;
+    margin: 0 14px 0 16px;
+    border-top-width: 1px;
+    border-top-color: var(--hm-line);
+}
+.pm-player__namecell { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin-left: 8px; }
+.pm-player__name { font-size: 18px; color: var(--tx-1); }
+.pm-main .pm-player__key { font-size: 15px; color: var(--tx-1); margin-left: 8px; margin-right: 6px; flex-shrink: 0; }
+.pm-player__num { font-size: 20px; color: var(--tx-1); flex-shrink: 0; }
+.pm-main .pm-player__unit { font-size: 15px; color: var(--tx-1); margin-left: 3px; flex-shrink: 0; }
+
+.pm-card__ft {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: 52px;
+    padding: 0 12px 0 16px;
+    border-top-width: 1px;
+    border-top-color: var(--hm-line);
+}
+.pm-card__acceptkey { font-size: 16px; color: var(--tx-1); }
+.pm-main .pm-card__accept { font-size: 28px; color: var(--tx-1); margin-left: 9px; }
+.pm-main .pm-card__acceptunit { font-size: 16px; color: var(--tx-1); margin-left: 2px; }
+.pm-main Button.pm-request {
+    flex-shrink: 0;
+    width: 108px;
+    height: 38px;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 8px;
+    font-size: 18px;
+    letter-spacing: 0;
+    color: var(--color-on-fill);
+    background-color: var(--sbk-ink);
+}
+.pm-main Button.pm-request:hover { background-color: var(--tx-1); }
+.pm-main Button.pm-request--off,
+.pm-main Button.pm-request--off:hover { color: var(--tx-2); background-color: var(--sbk-rule); opacity: 1; }
+
+/* ── ランクの文字（大きさは場所で決める） ── */
+.pm-main .grade.pm-g { margin: 0; padding: 0; flex-shrink: 0; color: rgba(0, 0, 0, 0); }
+.pm-main .grade.pm-g--30 { min-width: 30px; width: 30px; height: 30px; }
+.pm-main .grade.pm-g--26 { min-width: 26px; width: 26px; height: 26px; }
+.pm-main .grade.pm-g--24 { min-width: 24px; width: 24px; height: 24px; }
+
+/* ── アイコン（今週の試合＝白球・県大会＝カップ）。元の絵は Images/practice/src~ の SVG ── */
+.pm-ic {
+    flex-shrink: 0;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position-x: center;
+    background-position-y: center;
+}
+.pm-ic--ball-on { background-image: url("project:///Assets/UI/Images/practice/ball-on.png"); }
+.pm-ic--ball-off { background-image: url("project:///Assets/UI/Images/practice/ball-off.png"); }
+.pm-ic--cup-1 { background-image: url("project:///Assets/UI/Images/practice/cup-1.png"); }
+.pm-ic--cup-2 { background-image: url("project:///Assets/UI/Images/practice/cup-2.png"); }
+.pm-ic--cup-3 { background-image: url("project:///Assets/UI/Images/practice/cup-3.png"); }
+.pm-ic--at-band { width: 34px; height: 34px; }
+.pm-ic--at-cup { width: 26px; height: 26px; margin-right: 5px; }

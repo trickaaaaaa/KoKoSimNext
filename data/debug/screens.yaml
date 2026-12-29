@@ -2405,9 +2405,7 @@ screens:
       - shot: 02-scout
       - show: PracticeMatch
       - wait: 5
-      - click: .pm-row[0]
-      - wait: 5
-      - shot: 03-practice-selected
+      - shot: 03-practice-match
       - set: {RosterService.Active.0.Injury: Moderate, RosterService.Active.0.InjuryType: Inflammation}
       - show: PlayerList
       - wait: 5
@@ -2443,9 +2441,7 @@ screens:
       - shot: 02-scout
       - show: PracticeMatch
       - wait: 5
-      - click: .pm-row[0]
-      - wait: 5
-      - shot: 03-practice-selected
+      - shot: 03-practice-match
       - set: {RosterService.Active.0.Injury: Moderate, RosterService.Active.0.InjuryType: Inflammation}
       - show: PlayerList
       - wait: 5
@@ -4517,39 +4513,64 @@ screens:
       - shot: 01
 
   # ── 練習試合タブ: タブ往復で一覧・詳細・ボタンが揃う／断られた文は週が変わると消える（issue #2637）──
-  - id: practice-tab-roundtrip-2637
-    name: "練習試合で相手を選ぶ→別タブ→戻ると一覧の選択色・詳細・ボタンが揃って未選択（issue #2637）"
+  # ── 練習試合の画面（設計書06 §3.3c・2026-12-30 オーナー決定「目的のカード」） ──
+  - id: practice-aims
+    name: "目的のカード: 秋・7試合こなした状態で、目的5つと、断られた印"
     steps:
-      - new_game: {seed: 1}
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - advance_to_week: 31
+      - call: EventService.Clear()
+      - read: "=PracticeMatchSeeds.Play(7)"
       - call: EventService.Clear()
       - show: PracticeMatch
+      - wait: 8
+      - shot: 01-even
+      - click: pm-aim-stronger
       - wait: 5
-      - click: .pm-row[0]
+      - shot: 02-stronger
+      - read: "=PracticeMatchSeeds.RequestUntilRefused()"
+      - show: HomeDashboard
+      - show: PracticeMatch
+      - click: pm-aim-stronger
       - wait: 5
-      - shot: 01-selected
-      - show: ScoutScreen
+      - shot: 03-refused
+      - click: pm-aim-goodpitching
       - wait: 5
+      - shot: 04-pitching
+      - click: pm-aim-strongbatting
+      - wait: 5
+      - shot: 05-batting
+      - click: pm-aim-revenge
+      - wait: 5
+      - shot: 06-revenge
+      - call: PracticeMatchSeeds.SpendThisWeek()
+      - show: HomeDashboard
       - show: PracticeMatch
       - wait: 5
-      - read: pm-detail-name
-      - read: pm-request
-      - shot: 02-after-roundtrip
+      - shot: 07-played
 
-  - id: practice-rejection-week-2637
-    name: "申込を断られた文が出る（週が変わると消える側は PracticeMatchStateTests。画面の週送りはホームへ回送されるためここでは撮れない・issue #2637）"
+  - id: practice-away
+    name: "目的のカード: 遠征の契約がある年（県外の学校）・始めた直後・負けた相手がいないとき・部費が無いとき"
     steps:
-      - new_game: {seed: 1}
+      - new_game: {seed: 1, prefecture: 30, school: 桜丘}
       - call: EventService.Clear()
       - show: PracticeMatch
+      - wait: 8
+      - shot: 01-start
+      - click: pm-aim-revenge
       - wait: 5
-      - read: pm-count
-      - click: .pm-row[6]
-      - read: pm-detail-name
+      - shot: 02-no-revenge
+      - call: ManagerService.Contracts.SetLevel("expedition", 1)
+      - show: HomeDashboard
+      - show: PracticeMatch
+      - click: pm-aim-away
       - wait: 5
-      - click: pm-request
+      - shot: 03-away
+      - set: {ManagerService.Manager.Funds: 0}
+      - show: HomeDashboard
+      - show: PracticeMatch
       - wait: 5
-      - read: pm-status
-      - shot: 01-after-request
+      - shot: 04-no-funds
 
   - id: training-delegated-copy-2638
     name: "委任中の選手は複製ボタン・元に戻すが押せない見た目になる（委任でない選手は今までどおり・issue #2638）"
@@ -5000,9 +5021,7 @@ screens:
       - set: {ManagerService.Manager.Fame: 100, ManagerService.Manager.Funds: 500, GameSession.Current.Kind: SummerKoshien}
       - show: PracticeMatch
       - wait: 5
-      - click: .pm-row[2]
-      - wait: 5
-      - click: pm-request
+      - click: pm-request-0
       - wait: 20
       - read: =ScreenRouter.Instance.CurrentScreen
       - call: EventService.Clear()
@@ -5129,25 +5148,7 @@ screens:
       - wait: 3
       - shot: 05-renewal-summary
 
-  # ── 練習試合: 相手未選択の案内文が1行に収まる（issue #3154）──
-  - id: practice-empty-hint-3154
-    name: "練習試合で相手校を選ぶ前の案内文の「。」だけが次の行に落ちない（issue #3154）"
-    steps:
-      - new_game: {seed: 1}
-      - call: EventService.Clear()
-      - show: PracticeMatch
-      - wait: 5
-      - shot: 01-empty
-
-  # ── #3066: 練習試合の校名は明朝／体験版の強さ選択の大会名は表示名の表から ──
-  - id: practice-name-serif-3066
-    name: "練習試合の相手校の校名が明朝で、列に重ならない（issue #3066）"
-    steps:
-      - new_game: {seed: 1}
-      - call: EventService.Clear()
-      - show: PracticeMatch
-      - wait: 5
-      - shot: 01-practice-list
+  # ── #3066: 体験版の強さ選択の大会名は表示名の表から ──
   - id: start-strength-koshien-3066
     name: "始めるときの強さの『強豪』の文に表示名の甲子園が入る（issue #3066）"
     steps:

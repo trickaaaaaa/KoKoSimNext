@@ -65,8 +65,6 @@ namespace KokoSim.EditorTests
             Assert.That(Tiers.DisplayPoints(own.Strength), Is.EqualTo(50));
             Assert.That(PracticeMatchState.OwnTier(own), Is.EqualTo(Tiers.FromStrength(50)));
             Assert.That(PracticeMatchState.OwnTier(own), Is.Not.EqualTo(own.Tier));
-            var label = PracticeMatchState.OwnLabelFor(own);
-            Assert.That(label, Does.EndWith("総合 " + Tiers.FromStrength(50) + "（50）"));
         }
 
         [Test]

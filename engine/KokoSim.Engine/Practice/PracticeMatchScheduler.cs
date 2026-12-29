@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using KokoSim.Engine.Career;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Nation;
@@ -53,7 +54,29 @@ public sealed class PracticeMatchScheduler
     public int? LastPlayedWeek { get; private set; }
 
     /// <summary>セーブから戻す（週1回の判定が保存→読込で消えないように。未消化は null）。</summary>
-    public void Restore(int? lastPlayedWeek) => LastPlayedWeek = lastPlayedWeek;
+    public void Restore(int? lastPlayedWeek)
+    {
+        LastPlayedWeek = lastPlayedWeek;
+        _refused.Clear();
+    }
+
+    private readonly HashSet<int> _refused = new();
+    private int _refusedWeek;
+
+    /// <summary>
+    /// 今週この学校に断られたことを控える。同じ週・同じ相手の受諾判定は何度引いても同じ結果になるので、
+    /// 画面はその週のあいだ申し込めなくする（2026-12-30 オーナー決定）。セーブには載せない
+    /// ＝読み直した後にもう一度申し込んでも、また断られて同じ状態へ戻る。
+    /// </summary>
+    public void MarkRefused(int opponentId, int week)
+    {
+        if (_refusedWeek != week) _refused.Clear();
+        _refusedWeek = week;
+        _refused.Add(opponentId);
+    }
+
+    /// <summary>今週この学校に断られているか（<see cref="MarkRefused"/>）。</summary>
+    public bool WasRefused(int opponentId, int week) => _refusedWeek == week && _refused.Contains(opponentId);
 
     /// <summary>費用[万円]。</summary>
     public double Cost => _c.Cost;

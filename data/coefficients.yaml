@@ -2564,6 +2564,9 @@ practice_match:
   fame_weight: 0.40         # 名声100あたりの受諾確率加点
   min_accept: 0.02
   max_accept: 0.98
+  pick_count: 8             # 1つの目的で並べる学校の数（設計書06 §3.3c）
+  pick_min_accept: 0.20     # 「格上に挑む」「県外へ遠征」で先に並べる、受けてくれる見込みの下限
+  pick_likely_accept: 0.40  # 「いい投手と当たる」「強い打線と当たる」の同じ下限
 
 # --- 監督キャリア（設計書04 §1） ---
 career:
