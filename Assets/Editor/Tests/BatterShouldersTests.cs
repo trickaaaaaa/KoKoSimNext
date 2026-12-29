@@ -45,7 +45,8 @@ namespace KokoSim.EditorTests
             Assert.That(n, Is.GreaterThanOrEqualTo(5), "前提: トップが録れている");
         }
 
-        /// <summary>バットの位置と向きは変わらない＝構え・振り・当たる場所に影響しない（手首は、ひじの向きに合わせて握ったまま少し回る）。</summary>
+        /// <summary>バットの位置と向きは変わらない＝構え・振り・当たる場所に影響しない（手首は、ひじの向きに合わせて握ったまま少し回る）。
+        /// 例外は手を引いているトップの間だけ。引く量は前の肩から測るので（㉟）、肩を戻すと手も2.4cmまで動く。</summary>
         [Test]
         public void TheBatDoesNotMove([Values(false, true)] bool left)
         {
@@ -53,7 +54,8 @@ namespace KokoSim.EditorTests
             Assert.That(on.Count, Is.EqualTo(was.Count));
             for (int i = 0; i < on.Count; i++)
             {
-                Assert.That(Vector3.Distance(on[i].Sweet, was[i].Sweet), Is.LessThan(0.01f), $"芯の位置（収録 {on[i].Clip:F2} 秒）");
+                bool pulled = on[i].Swing && on[i].Clip > 0.2f && on[i].Clip < 0.95f;
+                Assert.That(Vector3.Distance(on[i].Sweet, was[i].Sweet), Is.LessThan(pulled ? 0.04f : 0.01f), $"芯の位置（収録 {on[i].Clip:F2} 秒）");
                 Assert.That(Vector3.Angle(on[i].Axis, was[i].Axis), Is.LessThan(1f), $"バットの向き（収録 {on[i].Clip:F2} 秒）");
             }
         }
