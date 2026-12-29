@@ -118,6 +118,10 @@
 .lu-root .lu-sp-card__cap { font-size: 14px; color: var(--tx-1); }
 .lu-root .lu-sp-card__info-row { margin-top: 2px; }
 .lu-root .lu-sp-card__info { font-size: 15px; color: var(--tx-1); white-space: nowrap; }
+/* 札（怪我・約束）が付くときの2段。下の段は成績の下まで使う */
+.lu-root .lu-sp-card__block--tagged { padding-right: 0; }
+.lu-root .lu-sp-card__block--tagged .lu-sp-card__info-row { flex-shrink: 0; }
+.lu-root .lu-sp-card .lu-row__name-cell .lu-sp-card__tag { align-self: center; flex-shrink: 0; margin-top: 2px; margin-left: 8px; }
 .lu-root .lu-sp-stats { flex-direction: row; align-items: center; flex-shrink: 0; margin-left: 10px; }
 .lu-root .lu-sp-stats__lab { font-size: 14px; color: var(--tx-1); margin-left: 12px; margin-right: 4px; }
 .lu-root .lu-sp-stats__val { font-size: 17px; color: var(--sbk-text); }
