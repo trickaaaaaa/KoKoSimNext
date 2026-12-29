@@ -1,249 +1,142 @@
-/* ═══════════════════════════════════════════════════════════════════════
-   ManagementScreen.uss — 経営画面（設計書04 §1.4 資金 / 設計書03 §4 施設・Issue #128）
-   ───────────────────────────────────────────────────────────────────────
-   値は tokens.uss の変数のみを参照する（直書き禁止・UI原則⑤）。
-   カード本体（.card）・行パネル（.row-well + .row-panel）・升目（.lv-pips）・
-   操作ボタン（.tool-btn）はすべて部品辞書のもので、ここは経営画面固有の
-   「並べ方（収支4枠・施設台帳の列幅）」だけを足す。
-   列幅はヘッダー（.mn-th）とデータ（.mn-cell）が同じトークンを参照する（UI-BUILD-METHOD Step 1）。
-   ═══════════════════════════════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════════════════════════════
+   ManagementScreen.uss — 経営画面（設計書06 §3.7・2026-12-30 オーナー決定「カードの棚」）の画面固有スタイル。
+   地・カード・黒い帯はホーム・スカウト・練習試合と同じ（--hm-ground／--hm-card・角丸14）。
+   棚は3段×5枚。高さは画面の残りを3等分する（1600×900 で1枚 約291×216）。
+   ═══════════════════════════════════════════════════════════════════ */
 
-.mn-main {
-    flex-grow: 1;
-    padding-left: var(--sp-4);
-    padding-right: var(--sp-4);
-    padding-top: var(--sp-3);
-    padding-bottom: var(--sp-1);
-}
-/* 最後のカードは下余白を持たない（画面下端との間は mn-main のパディングが受け持つ）。 */
-.mn-card-last { margin-bottom: 0; }
+.sbk.mn-root { background-color: var(--hm-ground); }
+.mn-main Label { margin: 0; padding: 0; }
+.mn-main { flex-grow: 1; min-height: 0; padding: 16px 24px; }
+.mn-spacer { flex-grow: 1; }
 
-/* ── 見出し ─────────────────────────────────────────────── */
-.mn-masthead {
-    flex-shrink: 0;
-    margin-bottom: var(--sp-2);
-}
-
-/* ── 部費（残高・年間収入・年間支出・差引の4枠を横に並べる） ──────────
-   区切りは線でなく余白と枠間の間隔で作る（UI原則④）。 */
-.mn-ledger {
-    flex-direction: row;
-    align-items: flex-start;
-}
-/* 見出しと金額を横に並べる（縦に積むと4枠ぶんの段差が効いて、下の台帳の窓が50px近く痩せる）。 */
-.mn-kv {
+/* ── 上の帯: 部費 → 年度末・練習への効き ── */
+.mn-band {
     flex-direction: row;
     align-items: center;
-    flex-grow: 1;
-    flex-basis: 0;
-    min-width: 0;
-    margin-right: var(--sp-4);
-}
-/* 内訳を持つ枠（差引・年間収入）は幅を倍取る。均等割りだと内訳が1文字ずつ折り返して縦に潰れる。 */
-.mn-kv--wide { flex-grow: 2; }
-.mn-kv__k {
     flex-shrink: 0;
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-    margin-right: var(--sp-2);
+    height: 60px;
+    margin-bottom: 12px;
+    padding: 0 24px 0 16px;
+    border-radius: 14px;
+    background-color: var(--sbk-ink);
 }
-/* 金額と内訳は1行に並べる（内訳を下段に置くと4枠ぶんの行が縦に効いて施設台帳が入らない）。 */
-.mn-kv__line {
-    flex-direction: row;
+.mn-band__item { flex-direction: row; align-items: center; flex-shrink: 0; height: 44px; margin-left: 28px; }
+.mn-main .mn-band__key { font-size: 17px; color: var(--hm-on-accent-1); margin-right: 8px; }
+.mn-band__funds { font-size: 36px; color: var(--color-on-fill); }
+.mn-band__num { font-size: 25px; color: var(--color-on-fill); }
+.mn-main .mn-band__unit { font-size: 17px; color: var(--color-on-fill); margin-left: 3px; }
+.mn-main .mn-band__arrow { font-size: 17px; color: var(--hm-on-accent-1); margin-left: 22px; margin-right: -8px; }
+.mn-band__item--warn .mn-band__num { color: var(--color-warn); }
+
+/* ── 棚 ── */
+.mn-body { flex-grow: 1; flex-basis: 0; min-height: 0; }
+.mn-shelf { flex-direction: row; flex-grow: 1; flex-basis: 0; min-height: 0; margin-bottom: 12px; }
+.mn-shelf--last { margin-bottom: 0; }
+.mn-shelf__side {
     align-items: center;
-    /* 器が内容幅に縮むと、中の内訳（flex-basis:0）が0幅に潰れて1文字ずつ折り返す。
-       枠の残り幅をここで受け取ってから内訳へ渡す。 */
+    justify-content: center;
+    flex-shrink: 0;
+    width: 46px;
+    margin-right: 10px;
+    border-radius: 12px;
+    background-color: var(--sbk-ink);
+}
+.mn-shelf__letter { font-size: 24px; color: var(--color-on-fill); }
+
+/* ── カード ── */
+.mn-card {
     flex-grow: 1;
     flex-basis: 0;
     min-width: 0;
-}
-/* 数値は NumUnit（数字＝f-num ／ 単位「万」＝f-body）を差し込む器。 */
-.mn-kv__v {
-    flex-direction: row;
-    align-items: center;
-    flex-shrink: 0;
-}
-.mn-kv__v .nu-num { font-size: 26px; color: var(--color-chalk); }
-.mn-kv__v .nu-unit { font-size: var(--fs-label); }
-/* 差引がマイナスの年は本当の警告（部費が減り続ける）なので警告色を許す（UI原則②）。 */
-.mn-kv--neg .nu-num,
-.mn-kv--neg .nu-unit { color: var(--color-warn); }
-/* 内訳は金額の下に1行（枠を折り返して全幅へ）。 */
-.mn-kv--wide { flex-wrap: wrap; }
-.mn-kv__note {
-    width: 100%;
-    font-size: var(--fs-cap);
-    color: var(--tx-1);
-    white-space: nowrap;
+    margin-right: 10px;
+    padding: 9px 13px 8px 12px;
+    border-radius: 14px;
+    background-color: var(--hm-card);
     overflow: hidden;
-    text-overflow: ellipsis;
-    margin: 2px 0 0 0;
-    padding: 0;
 }
+.mn-card--last { margin-right: 0; }
+.mn-card--none { background-color: rgba(0, 0, 0, 0); }
+/* いま買えるもの */
+.mn-card__can {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    border-width: 3px;
+    border-radius: 14px;
+    border-color: var(--mn-can);
+}
+.mn-card__top { flex-direction: row; align-items: center; flex-shrink: 0; height: 90px; margin-bottom: 3px; }
+.mn-card__title { flex-grow: 1; flex-basis: 0; min-width: 0; margin-left: 9px; }
+.mn-fit { flex-direction: row; align-items: center; min-width: 0; overflow: hidden; }
+.mn-card__name { font-size: 20px; color: var(--tx-1); }
+.mn-card__bases { flex-direction: row; margin-top: 5px; }
 
-/* ── 施設台帳：ヘッダー ────────────────────────────────────
-   線を引くのは表のヘッダー下だけ（UI原則④）。行の区切りは row-panel の枠が持つ。 */
-/* 左右の余白は行パネルの内側と実測で揃える（スコアブックは井の余白0＋枠1＋行パディング16＝17px）。 */
-.mn-thead {
-    flex-direction: row;
-    align-items: center;
-    height: var(--h-thead);
-    flex-shrink: 0;
-    padding-left: 17px;
-    padding-right: 17px;
-    border-bottom-width: 1px;
-    border-bottom-color: var(--divider);
-}
-.mn-th {
-    font-size: var(--fs-th);
-    color: var(--tx-1);
-}
-.mn-th--name { width: var(--col-fc-name); flex-shrink: 0; }
-.mn-th--lv   { width: var(--col-fc-lv); flex-shrink: 0; }
-.mn-th--eff  { flex-grow: 1; flex-basis: 0; min-width: 0; }
-.mn-th--cost { width: var(--col-fc-cost); flex-shrink: 0; -unity-text-align: middle-right; }
-.mn-th--act  { width: var(--col-fc-act); flex-shrink: 0; }
+.mn-effect { flex-direction: row; align-items: center; flex-shrink: 0; height: 27px; }
+.mn-effect__key { font-size: 16px; color: var(--tx-1); }
+.mn-effect__val { font-size: 20px; color: var(--tx-1); }
+.mn-main .mn-effect__to { font-size: 14px; color: var(--tx-1); margin-left: 7px; margin-right: 7px; }
 
-/* ── 施設台帳：行（器は部品辞書の row-well + row-panel）───────────── */
-/* 行数が画面に入らないので本文はスクロールさせる（潰して収めない）。 */
-.mn-scroll {
-    flex-grow: 1;
-    min-height: 0;
-}
-/* 下端の余白はスキン（scorebook.uss の .row-well）が決める。ここは縦に縮めないことだけ。 */
-.mn-well { flex-shrink: 0; }
-/* 行の縦余白は落とし、背は中身（数字ラベル）に決めさせる。
-   実測: 余白ありだと58px（枠余白15＋費用セル43）で、窓254pxに4.4行しか入らなかった。 */
-.mn-row {
-    padding-top: 0;
-    padding-bottom: 0;
-}
-/* ── 区分タブ（部品辞書の SegTabs）───────────────────────────────
-   区分見出しを縦に積むのをやめ、横で排他に切り替える。右端にはその区分の性質
-   （「部費から支払う」等）を小さく添える。 */
-.mn-tabs {
-    flex-direction: row;
-    align-items: center;
+.mn-foot { flex-direction: row; align-items: center; flex-shrink: 0; height: 46px; }
+.mn-foot__cost { flex-shrink: 0; }
+.mn-foot__price { flex-direction: row; align-items: flex-end; height: 36px; }
+.mn-foot__num { font-size: 26px; color: var(--tx-1); }
+.mn-main .mn-foot__unit { font-size: 16px; color: var(--tx-1); margin-left: 2px; margin-right: 3px; margin-bottom: 3px; }
+.mn-foot__state { font-size: 18px; color: var(--tx-1); }
+.mn-foot__note { font-size: 15px; color: var(--tx-1); }
+.mn-foot__contract .mn-foot__state { height: 25px; }
+.mn-foot__contract .mn-foot__note { height: 20px; }
+.mn-bar { width: 112px; height: 7px; border-radius: 3px; background-color: var(--sbk-rule); }
+.mn-bar__fill { height: 7px; border-radius: 3px; background-color: var(--sbk-ink); }
+
+.mn-main Button.mn-btn {
     flex-shrink: 0;
-    margin-bottom: var(--sp-2);
-}
-.mn-tabnote {
-    flex-shrink: 1;
-    min-width: 0;
-    font-size: var(--fs-cap);
-    color: var(--tx-1);
-    -unity-text-align: middle-right;
-}
-/* 固定幅の列には必ず flex-shrink: 0（可変列に幅を奪われて列がずれる）。 */
-.mn-cell--name {
-    width: var(--col-fc-name);
-    flex-shrink: 0;
-    font-size: var(--fs-cap);
-    color: var(--color-chalk);
-}
-.mn-cell--lv {
-    width: var(--col-fc-lv);
-    flex-shrink: 0;
-    flex-direction: row;
-    align-items: center;
-}
-.mn-cell--lv .mn-lv-text {
-    font-size: var(--fs-cap);
-    color: var(--tx-1);
-    margin-left: var(--sp-1);
-}
-.mn-cell--eff {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-width: 0;
-    font-size: var(--fs-cap);
-    color: var(--color-chalk);
-    white-space: normal;
-}
-.mn-cell--none { color: var(--tx-2); }
-.mn-cell--cost {
-    width: var(--col-fc-cost);
-    flex-shrink: 0;
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-end;
-}
-/* 最大レベルの行は NumUnitAuto が「クラスの無い素の Label」を返すので、
-   .nu-num だけを指定すると既定サイズのまま行が伸びる。型セレクタで両方を受ける。 */
-/* 数字は他セルと同寸にする（当時の Oswald は同じ px でも行が高く、ここだけ 19px だと
-   費用セル43px が行の背を決めていた＝実測。表として揃えるのは大きさでなく右揃えと桁）。 */
-.mn-cell--cost Label { font-size: var(--fs-cap); color: var(--color-chalk); }
-.mn-cell--cost .nu-unit { font-size: var(--fs-cap); color: var(--tx-2); }
-/* 買えない額（資金不足）は数字そのものを弱め、押せないボタンと意味を揃える。 */
-.mn-cell--cost-off .nu-num,
-.mn-cell--cost-off .nu-unit { color: var(--tx-2); }
-.mn-cell--act {
-    width: var(--col-fc-act);
-    flex-shrink: 0;
-    flex-direction: row;
-    justify-content: flex-end;
-}
-/* 行の中に収める購入ボタン（ToolButton の寸法だけ詰める。色・枠は部品辞書のまま）。 */
-.mn-buy {
+    height: 38px;
     margin: 0;
-    padding-left: 14px; padding-right: 14px;
-    padding-top: 2px; padding-bottom: 2px;
-    font-size: var(--fs-cap);
+    padding: 0 15px;
+    border-width: 0;
+    border-radius: 8px;
+    font-size: 18px;
+    letter-spacing: 0;
+    color: var(--color-on-fill);
+    background-color: var(--sbk-ink);
 }
-/* 押せない購入ボタン（資金不足・最大レベル）＝白地のまま文字だけ落とす。 */
-.mn-buy--off {
-    color: var(--color-faint);
-    border-right-width: var(--nb-border);
-    border-bottom-width: var(--nb-border);
-}
-/* 解約（年契約だけの操作）。契約と同格に見せたくないので枠は同じまま文字だけ落とす。
-   解約は取り返しがつく操作なので警告色は使わない（UI原則②: 警告色は本当の警告だけ）。 */
-.mn-cancel {
-    margin: 0;
-    margin-left: var(--sp-1);
-    padding-left: 10px; padding-right: 10px;
-    padding-top: 2px; padding-bottom: 2px;
-    font-size: var(--fs-cap);
-    color: var(--tx-2);
-}
-/* 最大レベルの行はボタンを置かず、到達した事実だけを静かに出す。 */
-.mn-maxed {
-    font-size: var(--fs-cap);
-    color: var(--tx-2);
-    -unity-text-align: middle-right;
-}
+.mn-main Button.mn-btn:hover { background-color: var(--tx-1); }
+.mn-main Button.mn-buy--off,
+.mn-main Button.mn-buy--off:hover { padding: 0 11px; color: var(--tx-2); background-color: var(--sbk-rule); opacity: 1; }
+.mn-main Button.mn-cancel { margin-left: 6px; color: var(--tx-1); background-color: var(--sbk-rule); }
+.mn-main Button.mn-cancel:hover { background-color: var(--hm-tx-4); }
 
-/* ── 施設台帳：合計と操作結果 ───────────────────────────────── */
-.mn-foot {
-    flex-direction: row;
-    align-items: center;
+/* ── アイコン。元の絵は Images/manage/src~ の SVG（スカウト網だけ Images/scout の双眼鏡のメダル） ── */
+.mn-ic {
     flex-shrink: 0;
-    padding-left: 17px;
-    padding-right: 17px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position-x: center;
+    background-position-y: center;
 }
-.mn-total {
-    flex-direction: row;
-    align-items: center;
-    flex-grow: 1;
-    flex-basis: 0;
-    min-width: 0;
-}
-.mn-total__k {
-    font-size: var(--fs-cap);
-    color: var(--tx-1);
-    margin-right: var(--sp-2);
-}
-.mn-total__v,
-.mn-total__max {
-    font-size: var(--fs-cap);
-    color: var(--color-chalk);
-    margin-right: 0;
-    padding-right: 0;
-}
-.mn-total__max { margin-left: 0; margin-right: var(--sp-4); padding-left: 0; }
-.mn-status {
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-    flex-shrink: 0;
-}
-.mn-status--warn { color: var(--color-warn); }
+.mn-ic--at-band { width: 42px; height: 42px; margin-right: 10px; }
+.mn-ic--at-card { width: 88px; height: 88px; }
+.mn-ic--at-base { width: 24px; height: 24px; margin-right: 1px; }
+.mn-ic--none { -unity-background-image-tint-color: var(--mn-shadow); }
+.mn-ic--lighting { background-image: url("project:///Assets/UI/Images/manage/lighting.png"); }
+.mn-ic--indoor { background-image: url("project:///Assets/UI/Images/manage/indoor.png"); }
+.mn-ic--dorm { background-image: url("project:///Assets/UI/Images/manage/dorm.png"); }
+.mn-ic--weight { background-image: url("project:///Assets/UI/Images/manage/weight.png"); }
+.mn-ic--clinic { background-image: url("project:///Assets/UI/Images/manage/clinic.png"); }
+.mn-ic--gear_batting { background-image: url("project:///Assets/UI/Images/manage/gear_batting.png"); }
+.mn-ic--gear_defense { background-image: url("project:///Assets/UI/Images/manage/gear_defense.png"); }
+.mn-ic--gear_baserunning { background-image: url("project:///Assets/UI/Images/manage/gear_baserunning.png"); }
+.mn-ic--gear_pitching { background-image: url("project:///Assets/UI/Images/manage/gear_pitching.png"); }
+.mn-ic--video { background-image: url("project:///Assets/UI/Images/manage/video.png"); }
+.mn-ic--coach_batting { background-image: url("project:///Assets/UI/Images/manage/coach_batting.png"); }
+.mn-ic--coach_pitching { background-image: url("project:///Assets/UI/Images/manage/coach_pitching.png"); }
+.mn-ic--coach_defense { background-image: url("project:///Assets/UI/Images/manage/coach_defense.png"); }
+.mn-ic--expedition { background-image: url("project:///Assets/UI/Images/manage/expedition.png"); }
+.mn-ic--base-on { background-image: url("project:///Assets/UI/Images/manage/base-on.png"); }
+.mn-ic--base-off { background-image: url("project:///Assets/UI/Images/manage/base-off.png"); }
+.mn-ic--purse { background-image: url("project:///Assets/UI/Images/manage/purse.png"); }
+.mn-ic--net-1 { background-image: url("project:///Assets/UI/Images/scout/net-1.png"); }
+.mn-ic--net-2 { background-image: url("project:///Assets/UI/Images/scout/net-2.png"); }
+.mn-ic--net-3 { background-image: url("project:///Assets/UI/Images/scout/net-3.png"); }

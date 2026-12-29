@@ -360,12 +360,9 @@ screens:
       - new_game: {seed: 1}
       - show: ManagementScreen
       - shot: 01-income
-      - call: SelectTab(3)
-      - shot: 02-contracts
       - call: ManagerService.Contracts.SetLevel("scouting", 3)
       - call: ManagerService.Contracts.SetLevel("coach_batting", 1)
       - show: ManagementScreen
-      - call: SelectTab(3)
       - shot: 03-contracts-lv3-coach-net-red
 
   # ── 性格の匂わせ（issue #1599）。出だしの会話に当事者の性格のヒントが乗っているかを選択肢の手前で撮る ──
@@ -891,7 +888,6 @@ screens:
       - call: ManagerService.Contracts.SetLevel("expedition", 1)
       - call: ManagerService.Contracts.ScheduleCancel("expedition")
       - show: ManagementScreen
-      - call: SelectTab(3)
       - shot: 01-contracts
 
   - id: training-plan-1297
@@ -2486,20 +2482,14 @@ screens:
       - call: EventService.Clear()
       - show: ManagementScreen
       - set: {ManagerService.Manager.Funds: 9}
-      - call: SelectTab(0)
       - wait: 3
-      - shot: 01-facilities-funds9
-      - call: SelectTab(3)
-      - wait: 3
-      - shot: 02-contracts-funds9
+      - shot: 01-funds9
       - set: {ManagerService.Manager.Funds: 500}
-      - call: SelectTab(0)
-      - click: .mn-buy[4]
+      - click: mn-buy-clinic
       - wait: 3
       - shot: 03-confirm-buy
       - click: mn-confirm-no
-      - call: SelectTab(3)
-      - click: .mn-buy[0]
+      - click: mn-buy-expedition
       - wait: 3
       - shot: 04-confirm-contract
       - click: mn-confirm-yes
@@ -2538,20 +2528,14 @@ screens:
       - call: EventService.Clear()
       - show: ManagementScreen
       - set: {ManagerService.Manager.Funds: 9}
-      - call: SelectTab(0)
       - wait: 3
-      - shot: 01-facilities-funds9
-      - call: SelectTab(3)
-      - wait: 3
-      - shot: 02-contracts-funds9
+      - shot: 01-funds9
       - set: {ManagerService.Manager.Funds: 500}
-      - call: SelectTab(0)
-      - click: .mn-buy[4]
+      - click: mn-buy-clinic
       - wait: 3
       - shot: 03-confirm-buy
       - click: mn-confirm-no
-      - call: SelectTab(3)
-      - click: .mn-buy[0]
+      - click: mn-buy-expedition
       - wait: 3
       - shot: 04-confirm-contract
       - click: mn-confirm-yes
@@ -4526,6 +4510,47 @@ screens:
       - shot: 01
 
   # ── 練習試合タブ: タブ往復で一覧・詳細・ボタンが揃う／断られた文は週が変わると消える（issue #2637）──
+  # ── 経営の画面（設計書06 §3.7・2026-12-30 オーナー決定「カードの棚」） ──
+  - id: management-shelf
+    name: "カードの棚: 始めた直後・途中まで買った状態・内訳を乗せて見る・確認の窓・解約の予約・部費が減る年"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - call: EventService.Clear()
+      - show: ManagementScreen
+      - wait: 8
+      - shot: 01-start
+      - call: ManagerService.Facilities.SetLevel("lighting", 1)
+      - call: ManagerService.Facilities.SetLevel("weight", 2)
+      - call: ManagerService.Facilities.SetLevel("clinic", 3)
+      - call: ManagerService.Facilities.SetLevel("gear_batting", 2)
+      - call: ManagerService.Facilities.SetLevel("gear_defense", 1)
+      - call: ManagerService.Facilities.SetLevel("gear_pitching", 1)
+      - call: ManagerService.Facilities.SetLevel("video", 1)
+      - call: ManagerService.Contracts.SetLevel("scouting", 2)
+      - call: ManagerService.Contracts.SetLevel("expedition", 1)
+      - call: ManagerService.Contracts.SetLevel("coach_batting", 1)
+      - set: {ManagerService.Manager.Funds: 640, ManagerService.Manager.Fame: 45, ManagerService.Manager.Trust: 62}
+      - show: HomeDashboard
+      - show: ManagementScreen
+      - wait: 8
+      - shot: 02-mid
+      - hover: mn-income
+      - wait: 5
+      - shot: 03-income-hover
+      - leave: mn-income
+      - click: mn-buy-gear_baserunning
+      - wait: 5
+      - shot: 04-confirm
+      - click: mn-confirm-yes
+      - click: mn-cancel-coach_batting
+      - wait: 5
+      - shot: 05-bought-and-cancelled
+      - set: {ManagerService.Manager.Fame: 0, ManagerService.Manager.Funds: 9}
+      - show: HomeDashboard
+      - show: ManagementScreen
+      - wait: 5
+      - shot: 06-losing-money
+
   # ── 練習試合の画面（設計書06 §3.3c・2026-12-30 オーナー決定「目的のカード」） ──
   - id: practice-aims
     name: "目的のカード: 秋・7試合こなした状態で、目的5つと、断られた印"
@@ -5121,13 +5146,7 @@ screens:
       - show: HomeDashboard
       - shot: 01-home
       - show: ManagementScreen
-      - shot: 02-mgmt-facility
-      - call: SelectTab(1)
-      - shot: 03-mgmt-gear
-      - call: SelectTab(2)
-      - shot: 04-mgmt-supplies
-      - call: SelectTab(3)
-      - shot: 05-mgmt-contracts
+      - shot: 02-mgmt
       - advance_weeks: 16
       - advance_to_match_day: ""
       - call: EventService.Clear()
