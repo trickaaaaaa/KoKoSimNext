@@ -2779,7 +2779,7 @@ public static partial class GameEngine
             // タイムラインへ走者レッグを合成（CHANGELOG 32: 走者進塁の動きも再生対象）。
             var timeline = ComposePlateAppearanceTimeline(
                 res, runnerMoves, batterSafeOnFc, ctx, paBaserunning, defense,
-                preFirst, preSecond, preThird, preFirstPlayer, preSecondPlayer, preThirdPlayer, outsBefore);
+                preFirst, preSecond, preThird, preFirstPlayer, preSecondPlayer, preThirdPlayer, outsBefore, extraOuts);
 
             // 振り逃げ（第3ストライク不捕球, design-14 P1-2）: 一塁空き or 2アウトの三振でのみ判定。
             // 0 を渡す(DropThirdStrikeReachProb=0・無効)と分岐自体に入らずrng消費ゼロ。投手にはKを計上したまま
@@ -2982,7 +2982,7 @@ public static partial class GameEngine
         AtBatResult res, IReadOnlyList<RunnerMove> runnerMoves, bool batterSafeOnFc,
         GameContext ctx, BaserunningCoefficients paBaserunning, TeamState defense,
         bool preFirst, bool preSecond, bool preThird,
-        Player? preFirstPlayer, Player? preSecondPlayer, Player? preThirdPlayer, int outsBefore)
+        Player? preFirstPlayer, Player? preSecondPlayer, Player? preThirdPlayer, int outsBefore, int extraOuts)
     {
         var timeline = res.Timeline;
         // 悪送球を拾い直してアウト（issue #1735）: 走者がいても、併殺・封殺・転送などで最初の送球を差し替える
@@ -3134,10 +3134,11 @@ public static partial class GameEngine
             // 打席前から塁上にいて動かなかった走者を静止トークンで描く（#3）。移動走者とは二重に描かない。
             // 2アウトのフライアウトはタッチアップ不要のため、静止させず接触直後にスタートさせる（#299）。
             // 2アウトのゴロアウトもフォースの有無に関係なく全走者が走り、打者が一塁でアウトになる時刻で止まる（#625・#2245）。
+            // 1アウトからのゴロの併殺でチェンジになるときも、残りの走者を走らせて3アウト目の時刻で止める（#3488）。
             timeline = Match.Timeline.TimelineBuilder.AppendHeldRunners(
                 timeline, preFirst, preSecond, preThird,
                 preFirstPlayer, preSecondPlayer, preThirdPlayer,
-                runnerMoves, ctx.Field, outsBefore, res.Play, paBaserunning);
+                runnerMoves, ctx.Field, outsBefore, res.Play, paBaserunning, endsInning: outsBefore + extraOuts + (batterSafeOnFc ? 0 : 1) >= 3);
 
             // ゴロの進塁打で二塁走者が三塁で刺された（issue #801）: 打者を取った一塁から三塁へ転送する。
             // 判定はこの転送との勝負で決まっているのに、絵には一塁への送球しか無かった。
