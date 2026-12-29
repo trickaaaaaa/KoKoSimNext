@@ -159,6 +159,40 @@ namespace KokoSim.EditorTests
             Assert.AreEqual((4, 4), (v.SlotsUsed, v.Slots));
         }
 
+        [Test]
+        public void PressingARow_PicksIt_OnlyWhileItCanGoIntoASlot()
+        {
+            ViewWithList(1);
+            ScoutService.Current.Candidates[1].Targeted = true;
+            CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 4, 5 }, PressEveryRow(), "枠が空いている間は、どの子も押せる");
+            ScoutService.Current.Candidates[4].Targeted = true;
+            CollectionAssert.AreEqual(new[] { 1, 4 }, PressEveryRow(), "枠が埋まったら、口説いている子だけ");
+        }
+
+        /// <summary>候補の表の行を上から順に押し、選べた添字を返す。</summary>
+        private List<int> PressEveryRow()
+        {
+            LogAssert.ignoreFailingMessages = true;   // 窓を出すときのエディタ側の警告は対象外
+            if (_window != null) _window.Close();
+            _window = ScriptableObject.CreateInstance<EditorWindow>();
+            _window.ShowPopup();
+            var picked = new List<int>();
+            var v = View();
+            var body = new VisualElement();
+            _window.rootVisualElement.Add(body);
+            ScoutBoard.FillBody(body, v, ScoutState.SlotCards(v, new List<int>(), -1), -1, "", new ScoutBoardActions { Pick = picked.Add });
+            for (var i = 0; i < v.Rows.Count; i++)
+            {
+                var row = body.Q("sc-row-" + i);
+                using (var e = PointerDownEvent.GetPooled())
+                {
+                    e.target = row;
+                    row.SendEvent(e);
+                }
+            }
+            return picked;
+        }
+
         // ── 配置（1600×900 と、16:10 の画面で狭くなる幅） ──
 
         [TestCase(1, 1600, 900)]
