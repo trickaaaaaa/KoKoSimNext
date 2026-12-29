@@ -78,6 +78,20 @@ public sealed class OpponentMeetingsTests
         }
     }
 
+    // 投手が打線でいちばん打てても、注目選手は投手と別の打者を出す（同じ選手が2行並ばない）
+    [Fact]
+    public void KeyPlayers_NeverListTheStarterTwice()
+    {
+        var team = StrengthTeamFactory.Create(50, "T", new Xoshiro256Random(3), modernRules: null, calendarYear: 2026);
+        var order = team.BattingOrder.ToList();
+        order[team.PitcherSlot] = order[team.PitcherSlot] with { Contact = 99, Power = 99, Discipline = 99 };
+        team = team with { BattingOrder = order };
+        var k = OpponentKeyPlayers.Of(team, new TeamStrengthCoefficients());
+        Assert.Same(order[team.PitcherSlot], k.Pitcher);
+        Assert.NotSame(k.Pitcher, k.Batter);
+        Assert.True(k.BatterStrength < 99);
+    }
+
     [Theory]
     [InlineData(-1, "")] [InlineData(0, "優勝")] [InlineData(1, "準優勝")] [InlineData(3, "ベスト4")] [InlineData(4, "ベスト8")]
     [InlineData(15, "ベスト16")] [InlineData(31, "ベスト32")] [InlineData(63, "ベスト64")] [InlineData(64, "")]

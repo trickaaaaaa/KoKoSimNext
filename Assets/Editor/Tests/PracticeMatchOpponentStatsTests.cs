@@ -50,6 +50,17 @@ namespace KokoSim.EditorTests
             Assert.AreEqual(0, stats.AutumnSeasonForSchool(opponent.Id)?.Get(PlayerId)?.Batting.Hits ?? 0, "この秋には積まない");
         }
 
+        /// <summary>新しく始めたら、前の進行の練習試合の先攻・後攻も忘れる（残ると、次の成績が自校と相手で入れ替わる）。</summary>
+        [Test]
+        public void NewGame_ForgetsWhoBattedFirstInTheLastPracticeMatch()
+        {
+            var field = typeof(GameSession).GetField("_practiceManagerIsAway",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            field.SetValue(GameSession.Current, true);
+            SaveGameIO.ResetForNewGame();
+            Assert.AreEqual(false, field.GetValue(GameSession.Current));
+        }
+
         /// <summary>練習試合の分析記録の Week は年内の週（GameClock.Week）。通算の週（_practiceWeek）ではない（issue #3067）。</summary>
         [Test]
         public void CompletePracticeMatch_RecordsWeekOfYear_NotAbsolutePracticeWeek()

@@ -2450,6 +2450,7 @@ namespace KokoSim.Unity.Shell
             LastLineup = null;   // 新規ゲームは白紙。ロードは Restore がこの後で書き戻す
             AwaitingMatchStart = false;
             PracticeOpponent = null;
+            _practiceManagerIsAway = false;
             // タスクを握ったまま参照だけ切ると、旧進行のプレフェッチが新しい NationRosters を背景で
             // 読み続ける（issue #1226）。Join で完了を待ってから外す（未開始/既完了なら即返る）。
             JoinPrefetch();

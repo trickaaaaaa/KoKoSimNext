@@ -46,6 +46,16 @@ public sealed class PracticeOpponentPickerTests
     }
 
     [Fact]
+    public void EvenMatch_PutsTheStrongerFirst_WhenEquallyClose()
+    {
+        var all = new List<PracticeCandidate>
+        {
+            new(1, Tier.F, 30, 30, 30, 0.8), new(2, Tier.E, 40, 40, 40, 0.6), new(3, Tier.F, 34, 34, 34, 0.8),
+        };
+        Assert.Equal(new[] { 3, 2, 1 }, Pick(PracticeAim.EvenMatch, all, 35).Select(x => x.SchoolId));
+    }
+
+    [Fact]
     public void Stronger_IsHigherRankOnly_AndTheStrongestWithinReachComeFirst()
     {
         var all = Prefecture(35);   // F。見込み20%以上で届くのは C まで
@@ -139,6 +149,8 @@ public sealed class PracticeOpponentPickerTests
         Assert.False(s.WasRefused(7, 13));
         s.MarkRefused(9, 13);
         Assert.False(s.WasRefused(7, 12));   // 前の週の印は残さない
+        Assert.False(s.WasRefused(7, 13));   // 前の週に断られた学校が、今週の印に混ざらない
+        Assert.True(s.WasRefused(9, 13));
         s.Restore(null);
         Assert.False(s.WasRefused(9, 13));   // 別の進行を読み込んだら消える
     }
