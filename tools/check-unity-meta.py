@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assets/ の追跡ファイルと .meta が1対1でそろっているかを見る（issue #2720）。
+"""Assets/ の追跡ファイルと .meta が1対1でそろい、識別番号（guid）が重なっていないかを見る（issue #2720）。
 
 使い方: python3 tools/check-unity-meta.py [リポジトリの場所]
 
@@ -7,9 +7,11 @@
 後のブランチの切り替えや pull を止める。そろっていなければ一覧を出して終了コード1。
   - .meta の無いファイル・フォルダ（.gitignore で .meta を外しているものは除く）
   - 実体の無い .meta（実体が .gitignore 済みの生成物＝engine DLL・YAML の複製は除く）
+  - guid が同じ .meta（写して作ったときに起きる。参照が別のファイルへつながり、Unity が開くたびに番号を振り直す）
   - 隠しファイル・末尾 ~ は Unity が読まないので見ない
 """
 import os
+import re
 import subprocess
 import sys
 
@@ -24,7 +26,20 @@ def problems(repo):
     orphan = {m[:-len(".meta")] for m in metas} - assets
     missing -= ignored(repo, missing)
     orphan -= ignored(repo, orphan)
-    return sorted(missing), sorted(p + ".meta" for p in orphan)
+    return sorted(missing), sorted(p + ".meta" for p in orphan), shared_guids(repo, metas)
+
+
+def shared_guids(repo, metas):
+    by_guid = {}
+    for p in sorted(metas):
+        try:
+            with open(os.path.join(repo, p), encoding="utf-8") as f:
+                m = re.search(r"^guid: ([0-9a-f]{32})\s*$", f.read(), re.M)
+        except FileNotFoundError:   # 手元で消して、まだ git rm していないもの
+            continue
+        if m:
+            by_guid.setdefault(m.group(1), []).append(p)
+    return ["%s: %s" % (g, ", ".join(ps)) for g, ps in sorted(by_guid.items()) if len(ps) > 1]
 
 
 def hidden(path):
@@ -44,16 +59,17 @@ def ignored(repo, paths):
 
 def main():
     repo = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-    missing, orphan = problems(repo)
+    missing, orphan, shared = problems(repo)
     for title, rows in (("コミットされていない .meta（Unity で開いて作られたものを git add する）", missing),
-                        ("実体の無い .meta（git rm する）", orphan)):
+                        ("実体の無い .meta（git rm する）", orphan),
+                        ("guid が重なっている .meta（後から足した方を消し、Unity に作り直させる）", shared)):
         if rows:
-            print("%s: %d 本" % (title, len(rows)))
+            print("%s: %d 件" % (title, len(rows)))
             for p in rows:
                 print("  " + p)
-    if missing or orphan:
+    if missing or orphan or shared:
         return 1
-    print("OK: Assets のファイルと .meta がそろっている")
+    print("OK: Assets のファイルと .meta がそろい、guid の重なりも無い")
     return 0
 
 
