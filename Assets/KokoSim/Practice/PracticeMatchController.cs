@@ -23,8 +23,13 @@ namespace KokoSim.Unity.Practice
 
         private readonly List<AbilityBar> _factors = new List<AbilityBar>();
 
-        private const float RadiusFactor = 0.34f;
-        private const float LabelOffset = 1.22f;
+        // 高さ190の枠に、軸の名前と数字（1行・高さ約30）を上下に置いた残りが図の大きさ。左右は図の頂点の外へ逃がす（#3461）。
+        internal const float RadiusFactor = 0.31f;
+        private const float LabelOffset = 1.32f;
+        private const float LabelSpreadX = 1.56f;
+
+        internal static RadarChartView BuildRadar(VisualElement host)
+            => new RadarChartView(host, RadiusFactor, LabelOffset, RadarLabelSize.Normal, LabelSpreadX);
 
         private void OnEnable()
         {
@@ -39,7 +44,7 @@ namespace KokoSim.Unity.Practice
             if (request != null) request.clicked += () => { _state.Request(); Render(); };
 
             // レーダーは部品辞書の共通部品（描画＋軸ラベル配置は RadarChartView が持つ）。
-            _radar = new RadarChartView(_root.Q<VisualElement>("pm-radar"), RadiusFactor, LabelOffset);
+            _radar = BuildRadar(_root.Q<VisualElement>("pm-radar"));
 
             Render();
         }
@@ -178,6 +183,7 @@ namespace KokoSim.Unity.Practice
                             Value = f.Value.ToString(),
                             Pct = f.Pct,
                             Grade = f.Grade,
+                            Size = AbilityRowSize.Compact,   // 6行がカードの高さに収まる行高（通常の行だと押しつぶされて項目名がずれる）
                         }));
                 }
             }
