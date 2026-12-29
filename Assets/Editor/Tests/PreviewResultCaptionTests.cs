@@ -109,10 +109,8 @@ namespace KokoSim.EditorTests
         [Test]
         public void Hexagon_MatchesThePracticeOpponentScreen()
         {
-            var state = new PracticeMatchState();
-            state.Select(state.BuildView().Opponents[0].SchoolId);
-            var practice = state.BuildView();
-            var opponent = NationService.SchoolById(practice.SelectedSchoolId);
+            var practice = new PracticeMatchState().BuildView().Cards[0];
+            var opponent = NationService.SchoolById(practice.SchoolId);
             var field = NationService.PrefectureSchools.Where(s => s.Id != opponent.Id).Take(15).ToList();
             field.Add(opponent);
             var year = GameSession.Current.Year;
@@ -121,10 +119,9 @@ namespace KokoSim.EditorTests
             var preview = TeamRadarAxes.WithoutNumbers(excerpt.Strength);
 
             CollectionAssert.AreEqual(new[] { "打撃力", "投手力", "守備力", "機動力", "選手層", "精神力" }, preview.Select(a => a.Label).ToArray());
-            CollectionAssert.AreEqual(practice.Selected.Radar.Select(a => (a.Label, a.Value01)).ToArray(),
+            CollectionAssert.AreEqual(practice.Radar.Select(a => (a.Label, a.Value01)).ToArray(),
                 preview.Select(a => (a.Label, a.Value01)).ToArray());
             Assert.IsTrue(preview.All(a => a.ValueText == ""), "大会展望に数字が出ている");
-            Assert.IsTrue(practice.Selected.Radar.All(a => a.ValueText != ""), "練習試合の画面は数字のまま");
         }
     }
 }

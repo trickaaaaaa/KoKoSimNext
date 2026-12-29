@@ -235,7 +235,6 @@
     --nt-radar-h: 148px;
     /* 練習試合の右カード（相手校の戦力）。見出し「相手校の戦力＋校名・総合・受諾見込み」が1行で入る幅
        （校名8字・受諾100% で約 560px）。--w-editor（432px）では右端が切れていた（issue #1533）。 */
-    --w-pm-detail: 580px;
 
     /* ── 大会：トーナメント表（新聞型・issue #645）。座標は engine NewspaperBracketLayout が決め、
        寸法は NewspaperBracketElement.Metrics（校名欄176＋ランクのチップ列28／1段72／行28）が持つ。ここは線の色だけ。
@@ -250,10 +249,6 @@
     /* ── 練習試合：申込先テーブル（ヘッダーとデータが同一変数を参照） ─────── */
     /* ホーム：チーム成績／チーム内ランキング（見出しとデータが同じ変数を参照する） */
     --col-hm-rk-v: 70px;    /* ランキング1位の数値（部門をまたいで固定・右揃え。20px で最長「137 2/3」≒65px が入る） */
-
-    --col-pm-tier: 48px;    /* 格（ランクチップ） */
-    --col-pm-num: 56px;     /* 総合・受諾（数値・右揃え） */
-    --col-pm-trad: 64px;    /* 伝統 */
 
     /* ── セーブスロット一覧（issue #508・ヘッダーとデータが同一変数を参照） ─────── */
     --w-sr-pref: 200px;     /* 校名の編集の県切り替え（「鹿児島県」が --fs-body で収まる幅・issue #946） */
@@ -528,7 +523,6 @@ Button.tp-cta,
 .tm-btn--primary,
 .mp-cta,
 .ms-tab--on,
-.pm-cta,
 .tp-coach__title,
 .tp-toolbar__title,
 .tp-th,
@@ -565,7 +559,6 @@ Button.tp-cta,
 .school__name,
 .vs__team,
 .msub-title,
-.pm-title,
 .md-title,
 .mside-head__title,
 .mside-row__ord,
