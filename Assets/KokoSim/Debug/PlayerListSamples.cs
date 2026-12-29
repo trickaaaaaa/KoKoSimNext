@@ -51,12 +51,14 @@ namespace KokoSim.Unity.Debugging
             AddGames(roster[1]);
         }
 
-        /// <summary>隠しパラメータが一部だけ分かっている選手（issue #3455）。先頭の部員に、下見1つ・気づき3つぶんを入れる。</summary>
+        /// <summary>隠しパラメータが一部だけ分かっている選手（issue #3455・#3465）。先頭の部員に、下見1つ・気づき5つぶんを入れる。</summary>
         public static void ApplyPartlyKnown()
         {
             var p = RosterService.Active[0];
             p.GrowthTypeKnown = true;
             p.SetGrowthTypeReading("pitching", GrowthType.Late);
+            p.PotentialReading = KokoSim.Engine.Nation.Tier.C;
+            p.InjuryResistanceReading = InjuryResistanceLevel.Strong;
             p.PersonalityReading = new PersonalityReading()
                 .With(PersonalityAxis.Receptiveness, true).With(PersonalityAxis.Selflessness, false);
         }

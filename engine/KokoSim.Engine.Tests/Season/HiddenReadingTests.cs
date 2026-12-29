@@ -80,6 +80,7 @@ public sealed class HiddenReadingTests
         RecentGrowthTopicProb = 0, HiddenSkillTopicProb = 0, PitcherSenseTopicProb = 0, AbilityGrowthAptitudeTopicProb = 0,
         PersonalityTopicProb = topic == InsightTopic.Personality ? 1 : 0,
         GrowthTypeTopicProb = topic == InsightTopic.GrowthType ? 1 : 0,
+        PotentialTopicProb = 0, InjuryResistanceTopicProb = 0,
     };
 
     [Theory]
@@ -136,11 +137,14 @@ public sealed class HiddenReadingTests
         Assert.NotEqual(truth.SeenHigh(m.PersonalityAxis), unknown.PersonalityReading.SeenHigh(m.PersonalityAxis));
     }
 
-    /// <summary>不変条件#2: 分かっているかどうかで抽選の列は変わらない（気づく週・話題・軸・分野が同じ）。</summary>
+    /// <summary>
+    /// 性格・成長タイプが分かっているかどうかで、抽選の列は変わらない（気づく週・話題・軸・分野が同じ）。
+    /// 才能上限と故障耐性の話題（issue #3465）は、分かっている選手では次の話題へ進む決まりなので、確率0にして見る。
+    /// </summary>
     [Fact]
     public void KnowingMore_DoesNotShiftTheDraws()
     {
-        var c = new InsightCoefficients { BaseWeeklyProb = 0.3 };
+        var c = new InsightCoefficients { BaseWeeklyProb = 0.3, PotentialTopicProb = 0, InjuryResistanceTopicProb = 0 };
         List<(int, InsightTopic, string, PersonalityAxis)> Run(bool known)
         {
             var roster = Enumerable.Range(1, 12).Select(i => Player(i, (GrowthType)(i % 3))).ToList();

@@ -424,7 +424,7 @@ namespace KokoSim.Unity.Scout
             if (host == null) return;
             host.Clear();
             host.Add(HiddenItem("成長タイプ", r.GrowthType));
-            host.Add(HiddenItem("才能上限", r.Potential));
+            host.Add(HiddenItem(KokoSim.Engine.Season.HiddenParameters.PotentialLabel, r.Potential));
             host.Add(HiddenItem("性格", r.Personality));
             host.Add(HiddenItem("故障耐性", r.InjuryResistance));
         }

@@ -978,7 +978,7 @@ namespace KokoSim.Unity.Home
 
         /// <summary>
         /// 気づきの週次処理（設計書03 §5.6）。監督の育成眼を通じて隠しパラメータの兆しを受動的に開示する。
-        /// 変える状態は見立ての記録（性格・投手センス・分野ごとの成長タイプ。選手画面に残る・issue #3455）と、
+        /// 変える状態は見立ての記録（性格・投手センス・成長タイプ・才能上限・故障耐性。選手画面に残る・issue #3455・#3465）と、
         /// 気づいた隠しスキルの開示（issue #1471・即開示）だけ。
         ///
         /// <para>備品「ビデオ・分析機材」（設計書04 §1.4a）が頻度と精度を上げる。未購入なら 1.0 / 0.0＝
@@ -1070,7 +1070,7 @@ namespace KokoSim.Unity.Home
         /// <summary>
         /// 気づき1件の文言。断定しない温度で出す（設計書03 §5.6）。当たり外れは文面に出さない。
         /// </summary>
-        private static string InsightText(InsightNotice n)
+        public static string InsightText(InsightNotice n)
         {
             var text = InsightBody(n);
             // 個別指導の効果2「見極め」（issue #702）: 指名中の選手の気づきだと分かるように一言添える。
@@ -1096,6 +1096,20 @@ namespace KokoSim.Unity.Home
                     return n.PitcherSenseReading is { } sense
                         ? name + " の投手センスは " + Tiers.FromStrength(sense) + " くらいかもしれない。"
                         : name + " について何か気づいた。";
+                case InsightTopic.Potential:
+                    // 才能上限の見立て（issue #3465）。どのくらいの選手になれそうかを、選手画面の欄と同じ言葉で言う。
+                    return n.PotentialReading is { } potential
+                        ? name + "は、" + HiddenParameters.PotentialSentence(potential)
+                        : name + " について何か気づいた。";
+                case InsightTopic.InjuryResistance:
+                    // 故障耐性の見立て（issue #3465）。選手画面の「強い・普通・弱い」と同じ段を言う。
+                    return name + n.InjuryResistanceReading switch
+                    {
+                        InjuryResistanceLevel.Strong => " は体が強いかもしれない。",
+                        InjuryResistanceLevel.Weak => " は体が弱く、けがをしやすいかもしれない。",
+                        InjuryResistanceLevel.Normal => " の体の強さは普通くらいかもしれない。",
+                        _ => " について何か気づいた。",
+                    };
                 case InsightTopic.AbilityGrowthAptitude:
                     // 能力ごとの伸びやすさ（issue #2066）。n.Domain に能力名。断定しない（読み違えもある）。
                     return name + "は" + n.Domain + "が伸びやすいかもしれない。";

@@ -360,7 +360,7 @@ namespace KokoSim.Unity.Scout
                 row.Handedness = HandednessJp(player);
                 // 隠しパラメータは「事前に判明した項目」だけ出す。入部すると、同じ言葉で選手画面に残る（issue #3455）。
                 if (r.KnowsGrowthType) row.GrowthType = GrowthTypeNames.DisplayName(player.GrowthType);
-                if (r.KnowsPotential) row.Potential = HiddenParameters.Potential(player).ToString();
+                if (r.KnowsPotential) row.Potential = HiddenParameters.PotentialName(HiddenParameters.Potential(player));
                 if (r.KnowsPersonality) row.Personality = Personalities.DisplayName(player.Personality);
                 if (r.KnowsInjuryResistance) row.InjuryResistance = HiddenParameters.InjuryResistanceName(player.InjuryResistance);
             }

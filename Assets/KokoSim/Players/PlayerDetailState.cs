@@ -326,13 +326,15 @@ namespace KokoSim.Unity.Players
         // ===== 隠しパラメータ（推定） =====
 
         /// <summary>
-        /// 分かっている項目だけ中身を出し、残りは「？」（issue #3455）。才能上限・基本の成長タイプ・故障耐性・性格は
-        /// スカウトの下見で分かった子（内容は正しい）、投手センス・分野ごとの成長タイプ・性格の軸は気づきの見立て
-        /// （<see cref="InsightModel"/>。読み違えも含む・当たり外れは見せない）。言葉はスカウト画面と同じ所から引く。
+        /// 分かっている項目だけ中身を出し、残りは「？」（issue #3455・#3465）。スカウトの下見で分かった項目（才能上限・基本の
+        /// 成長タイプ・故障耐性・性格）は正しい内容、それ以外は気づきの見立て（<see cref="InsightModel"/>。才能上限・故障耐性・
+        /// 投手センス・分野ごとの成長タイプ・性格の軸。読み違えも含む・当たり外れは見せない）。言葉はスカウト画面と同じ所から引く。
         /// </summary>
         private static void BuildHidden(PlayerDetailView v, DevelopingPlayer p)
         {
-            v.Hidden.Add(new HiddenParam("才能上限", p.PotentialKnown ? HiddenParameters.Potential(p).ToString() : null));
+            var potential = p.PotentialKnown ? HiddenParameters.Potential(p) : p.PotentialReading;
+            v.Hidden.Add(new HiddenParam(HiddenParameters.PotentialLabel,
+                potential is { } rank ? HiddenParameters.PotentialName(rank) : null));
             v.Hidden.Add(new HiddenParam("成長タイプ", p.GrowthTypeKnown ? GrowthTypeNames.DisplayName(p.GrowthType) : null)
             {
                 Fields = new List<HiddenParam>
@@ -357,8 +359,8 @@ namespace KokoSim.Unity.Players
             });
             v.Hidden.Add(new HiddenParam("精神力", p.Mental.ToString()));
             v.Hidden.Add(new HiddenParam("統率傾向", p.IsCaptain ? p.Leadership.ToString() : null));
-            v.Hidden.Add(new HiddenParam("故障耐性",
-                p.InjuryResistanceKnown ? HiddenParameters.InjuryResistanceName(p.InjuryResistance) : null));
+            var toughness = p.InjuryResistanceKnown ? HiddenParameters.InjuryResistanceOf(p.InjuryResistance) : p.InjuryResistanceReading;
+            v.Hidden.Add(new HiddenParam("故障耐性", toughness is { } level ? HiddenParameters.InjuryResistanceName(level) : null));
         }
 
         private static HiddenParam GrowthField(DevelopingPlayer p, string label, string field)
