@@ -35,20 +35,19 @@ namespace KokoSim.Unity.Match
         public float Rate { get; private set; }
 
         private string _name;
-        private uint _x = 0x9E3779B9u;
-        private bool _seeded;
+        private ViewDice _dice;
         private int _since;
 
         /// <summary>いま投げる投手を伝える。同じ投手なら何もしない。乱数の列は試合で1本＝攻守が替わっても続きから引く。</summary>
         public void SetPitcher(string name, ulong gameSeed)
         {
-            if (!_seeded) { _seeded = true; _x = Mix((uint)(gameSeed ^ (gameSeed >> 32)) ^ 0x51ED270Bu); if (_x == 0u) _x = 1u; _rakeNext = (_x & 1u) != 0u; }
+            if (!_dice.Seeded) { _dice = new ViewDice(gameSeed, 0x51ED270Bu); _rakeNext = _dice.Odd; }
             if (name == _name) return;
             _name = name;
             if (string.IsNullOrEmpty(name)) { Kind = PitcherSwayKind.None; Rate = 0f; return; }
-            uint h = Hash(name);
+            uint h = ViewDice.Hash(name);
             Kind = (PitcherSwayKind)(1 + (int)(h % 3u));
-            Rate = MinRate + (MaxRate - MinRate) * ((Mix(h) >> 8) / 16777216f);
+            Rate = MinRate + (MaxRate - MinRate) * ((ViewDice.Mix(h) >> 8) / 16777216f);
         }
 
         /// <summary>撮影・検査用: 種類を決め打ちし、毎回出す。</summary>
@@ -85,24 +84,6 @@ namespace KokoSim.Unity.Match
         public float NextSize() => 0.8f + 0.35f * Next();
         public float NextLength() => 1f + 0.35f * Next();
 
-        private float Next()
-        {
-            _x ^= _x << 13; _x ^= _x >> 17; _x ^= _x << 5;
-            return (_x >> 8) / 16777216f;
-        }
-
-        private static uint Hash(string s)
-        {
-            uint x = 2166136261u;
-            foreach (var ch in s) x = (x ^ ch) * 16777619u;
-            return Mix(x);
-        }
-
-        private static uint Mix(uint x)
-        {
-            x = (x ^ (x >> 16)) * 0x85EBCA6Bu;
-            x = (x ^ (x >> 13)) * 0xC2B2AE35u;
-            return x ^ (x >> 16);
-        }
+        private float Next() => _dice.Next();
     }
 }
