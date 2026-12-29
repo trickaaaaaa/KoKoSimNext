@@ -87,9 +87,26 @@ namespace KokoSim.EditorTests
             Assert.That(up.ZoneLineAlpha, Is.EqualTo(0.06f).Within(1e-6f));
             Assert.That(up.ZoneFillAlpha, Is.EqualTo(0.01f).Within(1e-6f));
             Assert.That(up.BattedTrailAlpha, Is.EqualTo(0.06f).Within(1e-6f));
-            Assert.That(up.BatTrailFillAlpha, Is.EqualTo(0.05f).Within(1e-6f));
+            Assert.That(up.BatTrailFillAlpha, Is.EqualTo(0f), "v30 で面は出さなくなった");
             Assert.That(up.BatTrailEdgeAlpha, Is.EqualTo(0.18f).Within(1e-6f));
             Assert.That(up.IdleYawDeg, Is.EqualTo(112f), "その版で動かした項目以外は調整値のまま");
+        }
+
+        [Test]
+        public void V30_DropsTheBatTrailFill_ForTheFinerPose_AndKeepsOtherTunedValues()
+        {
+            // v29 で保存された調整済みJSON＝ポーズが12コマで、隙間を面で埋めていた頃の値
+            var saved = DuelCalibration.Default;
+            saved.Version = 29;
+            saved.BatTrailFillAlpha = 0.05f;
+            saved.BatTrailMinDegPerFrame = 25f;
+            saved.BatTrailEdgeAlpha = 0.33f;
+
+            var up = DuelCalibration.Upgrade(saved);
+
+            Assert.That(up.BatTrailFillAlpha, Is.EqualTo(0f));
+            Assert.That(up.BatTrailMinDegPerFrame, Is.EqualTo(10f).Within(1e-6f), "1コマの回転が小さくなったぶん、線を引き始める角度も小さく");
+            Assert.That(up.BatTrailEdgeAlpha, Is.EqualTo(0.33f).Within(1e-6f), "その版で動かした項目以外は調整値のまま");
         }
     }
 }

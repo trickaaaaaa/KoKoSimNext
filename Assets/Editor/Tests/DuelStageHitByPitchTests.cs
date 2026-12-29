@@ -123,12 +123,14 @@ namespace KokoSim.EditorTests
             RunToEnd(rig);
             var s = rig.HbSamplesForTest;
             Assert.That(s.Count, Is.GreaterThan(20));
-            for (int i = 1; i < s.Count; i++)
+            // 0.1秒ごとに見る（ポーズのコマ数に依らない）。着いている＝秒速14cm未満、滑った＝秒速18cm以上
+            int w = Mathf.RoundToInt(DuelStageRig.PoseFps * 0.1f); float planted = 0.0144f, slid = 0.018f;
+            for (int i = w; i < s.Count; i++)
             {
-                if (Horizontal(s[i].RawL - s[i - 1].RawL) < 0.012f)
-                    Assert.That(Horizontal(s[i].FootL - s[i - 1].FootL), Is.LessThan(0.015f), $"着いている左足が滑った（{i}コマ目・収録 {s[i].ClipTime:F2} 秒）");
-                if (Horizontal(s[i].RawR - s[i - 1].RawR) < 0.012f)
-                    Assert.That(Horizontal(s[i].FootR - s[i - 1].FootR), Is.LessThan(0.015f), $"着いている右足が滑った（{i}コマ目・収録 {s[i].ClipTime:F2} 秒）");
+                if (Horizontal(s[i].RawL - s[i - w].RawL) < planted)
+                    Assert.That(Horizontal(s[i].FootL - s[i - w].FootL), Is.LessThan(slid), $"着いている左足が滑った（{i}コマ目・収録 {s[i].ClipTime:F2} 秒）");
+                if (Horizontal(s[i].RawR - s[i - w].RawR) < planted)
+                    Assert.That(Horizontal(s[i].FootR - s[i - w].FootR), Is.LessThan(slid), $"着いている右足が滑った（{i}コマ目・収録 {s[i].ClipTime:F2} 秒）");
             }
         }
 

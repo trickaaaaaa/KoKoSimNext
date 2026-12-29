@@ -249,7 +249,7 @@ namespace KokoSim.Unity.Match
         // 腰だけ抑えると足が残って上体がのけぞる（実測: 50%で頭が約11cm逆へ）
         public float HipHold;
 
-        private const int CurrentVersion = 29;
+        private const int CurrentVersion = 30;
 
         public static DuelCalibration Default => new DuelCalibration
         {
@@ -433,10 +433,10 @@ namespace KokoSim.Unity.Match
             BatTrailSeconds = 0.20f,
             // 打球残像と同じ白寄り。バット色（tan）だと壁の上で沈み、体に貼った板に見える
             BatTrailColor = Color.white,
-            BatTrailFillAlpha = 0.05f,   // 面は薄く（濃いと扇が円盤になる）
+            BatTrailFillAlpha = 0f,      // 面は出さない（12コマの隙間を埋めるための物。30コマでは手元で放射状に重なる）
             BatTrailEdgeAlpha = 0.18f,   // 先端の線は濃く＝軌道の形はこっちで読ませる
             BatTrailEdgeWidthM = 0.035f, // 打球残像(0.045)より細い＝バットの方が近くて太く映るため
-            BatTrailMinDegPerFrame = 25f,
+            BatTrailMinDegPerFrame = 10f,
             BatTrailArcStepDeg = 15f,    // 175°なら12分割。剛体なので追加のポーズ評価は要らない
             // 手の中心からのオフセットは0＝掟どおり「手首→中指付け根の中点」そのまま（実測で追い込む）
             BallInHandOffset = Vector3.zero,
@@ -658,6 +658,11 @@ namespace KokoSim.Unity.Match
                 c.BatTrailFillAlpha = d.BatTrailFillAlpha;
                 c.BatTrailEdgeAlpha = d.BatTrailEdgeAlpha;
             }
+            if (c.Version < 30)   // v30: ポーズを 12 → 30fps にした＝軌跡の面は要らなくなり、1コマの回転も小さくなった
+            {
+                c.BatTrailFillAlpha = d.BatTrailFillAlpha;
+                c.BatTrailMinDegPerFrame = d.BatTrailMinDegPerFrame;
+            }
             c.Version = CurrentVersion;
             return c;
         }
@@ -667,7 +672,7 @@ namespace KokoSim.Unity.Match
     /// 対決ビューの実体（design-18 §7-1 A案・配線スパイク段階）。
     /// DuelStage レイヤーに簡易ステージ＋素体4体（UBC）を組み、StageCamera（確定構図R）が
     /// RT（基準960×540・Point。2026-08-05クリーン化改定）へ毎フレーム描画する。
-    /// キャラのポーズ更新だけ 12fps に量子化（§4.2 確定値）、カメラ・RTはフルレート。ステージは主カメラに映り込まないよう y=-500 へ退避して置き、
+    /// キャラのポーズ更新だけ 30fps に量子化（§4.2）、カメラ・RTはフルレート。ステージは主カメラに映り込まないよう y=-500 へ退避して置き、
     /// HideAndDontSave でシーンを汚さない。
     ///
     /// 素体FBXとモーション（Assets/Animo＝再配布NG・gitignore）はエディタ実行時のみ AssetDatabase から
@@ -692,9 +697,10 @@ namespace KokoSim.Unity.Match
         private const float MoundDistance = (float)KokoSim.Engine.Match.Field.FieldGeometry.MoundM;
         private const float MoundHeight = 0.254f;
         private const float TargetHeight = 1.75f;
-        // §4.2 確定（2026-07-26 監督判定）。撮影ハーネスは**この刻みで通す**必要がある
+        // §4.2（2026-12-29 に 12 → 30 へ。オーナー承認。12 は 480×270 のドット絵の頃に 8/12/15 から選んだ値）。撮影ハーネスは**この刻みで通す**必要がある
         // （飛び石で進めるとレート制限も足の運びも測ったことにならない）ので public
-        public const float PoseFps = 12f;
+        // 本ファイル群のコメントに残る「12fps・83ms」は当時の値。長さはコマ数で持たず、1f / PoseFps か秒で書く（design-18 §4.5-㉛）
+        public const float PoseFps = 30f;
         private static readonly Vector3 StageOrigin = new(0f, -500f, 0f);
 
         private const string BodyFbx = "Assets/DuelSpike/UBC/SuperheroMale.fbx";
@@ -1026,7 +1032,7 @@ namespace KokoSim.Unity.Match
         private int _poseGen;
         private int _lastQuantumSteps;   // 直近の StepPoseQuantum で進めたコマ数（バット残像の時計に使う）
 
-        /// <summary>ポーズ時計を 12fps（PoseFps）のコマ単位で進める。1コマ以上進めたら true。</summary>
+        /// <summary>ポーズ時計を PoseFps のコマ単位で進める。1コマ以上進めたら true。</summary>
         private bool StepPoseQuantum(float deltaTime)
         {
             _acc += deltaTime;
@@ -1943,6 +1949,7 @@ namespace KokoSim.Unity.Match
             // 膝も同じ重みで切る（窓がスイング用の時刻表＝Bunt_Loop の毎周で膝が揺れる・issue #1660）。
             // 左打者は鏡映親で見せている＝膝の回しを裏返す
             DuelBatterPose.Apply(_batter.Animator, _cal, poseT, aim, gripW, kneeWeight: gripW, mirrored: _batter.Mirrored, torsoWeight: gripW);
+            LevelBatterShoulders();   // 最後＝両手の位置が決まってから、手を動かさずに肩とひじだけ下げる
         }
 
         private float _topOpenLastW;   // 打撃クリップの上で最後に当てた重み（構えへ戻るクロスフェードの間に減衰させる）
@@ -2364,8 +2371,7 @@ namespace KokoSim.Unity.Match
             _batTrailSwing = !isLoad;
             _batterTakeLoad = isLoad;
             _batterTakeLoadReturning = false;
-            _batWrapValid = false;
-            _batRestValid = false;
+            _swingPathSet = false;
             _batterPreLoaded = false;
             _swingCountdown = -1f;
             return true;
@@ -3191,7 +3197,7 @@ namespace KokoSim.Unity.Match
         /// （<see cref="TryRetimePreLoaded"/>）＝振るときと見逃すときで足上げ〜トップの動きが同じ（振り出すかどうかまで見分けが付かない＝実物どおり）。
         /// <c>SwingSpeed</c> を使うのは、合わせ直せなかった（足上げが始まっていない・予測から大きく外れた）ときだけ。
         /// 止めた後は <see cref="TakeLoadHoldSeconds"/> 据え置き（design-18 §4.5-⑭）→ 構えへクロスフェードで戻る。
-        /// バット軌道（<see cref="SwingBatAxis"/>）は武装しない＝バットは構えで焼いた向きのまま手について動く。
+        /// バット軌道（<see cref="SwingPathAxis"/>）は武装しない＝バットは構えで焼いた向きのまま手について動く。
         /// </summary>
         private void SetTakeLoad(float flight)
         {
@@ -3222,12 +3228,11 @@ namespace KokoSim.Unity.Match
 #if UNITY_EDITOR
             if (DuelTuning.SwingAnchorOverrideForCapture > 0f) anchorClipSec = DuelTuning.SwingAnchorOverrideForCapture;
 #endif
-            // 見逃しのタイミング取りはバット軌道を武装しない（接触の時刻を 0 にすると SwingBatAxis は
+            // 見逃しのタイミング取りはバット軌道を武装しない（接触の時刻を 0 にすると SwingPathAxis は
             // 構えで焼いた向きをそのまま返す＝トップでも手に付いて平行移動するだけ）。軌跡（#444）も出さない。
-            _swingAnchorClip = isLoad ? 0f : anchorClipSec;   // バット軌道（SwingBatAxis）の終点＝接触の時刻
-            _batWrapValid = false;
+            _swingAnchorClip = isLoad ? 0f : anchorClipSec;   // バット軌道（SwingPathAxis）の終点＝接触の時刻
+            _swingPathSet = false;
             _batTrailSwing = !isLoad;   // バット軌跡の武装（issue #444）。解除は FinishOneShot／打席の仕切り直し
-            _batRestValid = false;
             // 頭出しは「基準位置へ戻して0→seekをルートモーション込みで積分し直す」ので、
             // **クリップ頭からseekまでの水平移動がそのまま位置の差分として乗る**。待機ループ側は
             // 毎コマ x/z を基準位置へ戻している（StepActor）ので、振り始めた瞬間に打者がその差分ぶん
@@ -5873,6 +5878,7 @@ namespace KokoSim.Unity.Match
                     adv = toSwitch + Mathf.Max(0f, realLeft) * a.Speed;
                 }
             }
+            if (a == _batter) adv = SwingFollowStep(a, step, adv);   // 振り終わりへ向けて緩める
             a.Time += adv;
             float end = a.EndAt > 0f && a.EndAt < a.Clip.length ? a.EndAt : a.Clip.length;
             if (a.Time >= end)
@@ -6160,7 +6166,7 @@ namespace KokoSim.Unity.Match
         private Quaternion _batLocalRot;
         private bool _batHeldValid;           // バットの向きを構えで焼いてあるか
         private Vector3 _batHeldAxis;         // 構えでの向きそのもの。テイクバック中はここで止める
-        // 予約したスイングの接触時刻[クリップ秒]（SwingBatAxis の終点）。既定を入れてあるのは
+        // 予約したスイングの接触時刻[クリップ秒]（SwingPathAxis の終点）。既定を入れてあるのは
         // 打撃フォーム確認窓のように **OnPitchReleased を通さずクリップを直接送る**使い方のため
         // （0だとバットが構えの向きのまま固まり、軌道が一切出ない）
         private float _swingAnchorClip = SwingHitContact;
@@ -6190,32 +6196,6 @@ namespace KokoSim.Unity.Match
         private bool _batAimsBall;
 
 
-        /// <summary>
-        /// 振り下ろしに使う長さを**ポーズのコマ数**で持つ（秒でなく）。収録の振り下ろしは 0.11 クリップ秒＝
-        /// 12fpsで**ちょうど1コマ**しかないので、秒で窓を切ると「どのコマにいくつ乗るか」が飛翔時間ごとに
-        /// 変わり、接触のコマが 0.9 までしか寄らず芯が 0.108m 足りない（2026-07-31 実測）といったことが起きる。
-        /// コマ数で持てば ①接触のコマは必ず 1.0（＝芯が打点に乗る） ②その1コマ前は必ず中間 が保証される。
-        /// 2コマ＝中間が1枚。実時間では 2/12×1.4… ではなく 2/12＝0.167秒＝実物の振り下ろしと同程度。
-        /// </summary>
-        private const float BatSweepFrames = 2f;
-
-        /// <summary>
-        /// 振り抜きで振り下ろしと同じ面をさらに回す角度[度]と、そのコマ数。
-        ///
-        /// 120°/2コマ（v19以前）だと、バットは本塁側(+x)から投手側(+z)へ**方位で103°**回ったところで
-        /// 止まり、フォロースルーが途中で固まる（2026-07-31 監督指摘「フォロースルーだからバットが逆だね／
-        /// 頭の横まで振りぬく」）。実物は接触の後も背中側(-x)を通って捕手側(-z)＝**頭の横**まで回る。
-        /// 面の法線がバット軸と直交していないぶん方位の進みは指定角より小さい（実測 120°指定で103°）。
-        /// 時間も実物に合わせる: 接触から振り切りまでは実時間で 0.2〜0.3秒＝再生1.4倍で 2.4〜3.6コマ。
-        ///
-        /// **3→1.6 へ変更（2026-08-02。<see cref="SwingFinishSec"/> の 1.433 化に合わせる）。**
-        /// 250°を1.6コマで回すので1コマあたり156°（旧83°）＝振り抜きのバットは今より飛んで見えるが、
-        /// 実時間0.13秒の区間なので採用可と判断済み。issue #395
-        /// </summary>
-        private const float BatWrapDeg = 250f;
-        private const float BatWrapFrames = 1.6f;
-
-
         private static float EffectiveSwingFinishSec()
         {
             float v = SwingFinishSec;
@@ -6234,192 +6214,11 @@ namespace KokoSim.Unity.Match
             return v;
         }
 
-        private static float EffectiveBatWrapFrames()
-        {
-            float v = BatWrapFrames;
-#if UNITY_EDITOR
-            if (DuelTuning.BatWrapFramesOverrideForCapture > 0f) v = DuelTuning.BatWrapFramesOverrideForCapture;
-#endif
-            return v;
-        }
-
-        /// <summary>
-        /// タメ（振り下ろしの途中で芯が捕手側へ寝る形）の仰角[度]。芯が握りより少し上に来る量。
-        /// トップ軸→打点軸を素直に Slerp すると**最短の弧**になり、芯が本塁の上を横切る
-        /// ＝バットが遠回りする（実測 2026-07-31: clip 0.87 で芯 x=+0.06 ＝本塁を越え、握りとほぼ同じ高さの
-        /// 水平な棒になる）。実物は一度後ろ（捕手側）へ寝てから走るので、その姿勢を制御点として挟む。
-        /// </summary>
-        private const float BatLagElevDeg = 12f;
-
-        /// <summary>
-        /// 手が打点へこれだけ寄ったら振り下ろしを始める[m]（握り→打点が 腕+この値 になった時点で0）。
-        /// 進みを**クリップ時刻でなく手の寄り**で測るための帯。収録の腕は接触の手前でほとんど動かない
-        /// （実測 clip 0.75→0.95 で握りの移動 0.10m）ので、時刻で回すと**手が止まったままバットだけ回る**
-        /// ＝「手の動きにバットがついてこない／遅れて出る」に見える（2026-07-31 監督指摘・横から）。
-        /// </summary>
-        /// **帯の幅は手の速さに合わせて実測で決める**。接触を判定面の前へ出した（ContactAheadM）ことで
-        /// 接触が腕の全速区間に入り、握りは1コマで 0.20m 進むようになった＝旧値 0.20 では帯を1コマで
-        /// 通り抜けて s が 0.11→1 に飛ぶ（2026-07-31 実測）。0.35 で 0.10→0.58→1 の3段になる。
-        /// 経緯: 0.12（1コマに集中）→ 0.20（接触1.00のとき3段）→ 0.35（接触1.05）→ **0.55（接触1.17・v19）**。
-        /// 0.55 は「手の寄りでなくコマ数が効き始める値」＝ここから先は広げても絵が変わらない
-        /// （実測の芯の高さ: 0.35→1.63/1.51/0.93/0.81、**0.55→1.63/1.41/0.91/0.81**、0.75→0.55と同一）。
-        /// この帯は駆動そのものでなく「手より先に回らない」ための安全弁なので、効かなくなる所まで広げてよい。
-        private const float BatSweepReachM = 0.55f;
-
-        private static float SweepReach =>
-#if UNITY_EDITOR
-            DuelTuning.SweepReachOverrideForCapture > 0f ? DuelTuning.SweepReachOverrideForCapture :
-#endif
-            BatSweepReachM;
-
         /// <summary>空振りで球の下を通す量[m]。0だと**真ん中の球を空振りしたとき当たったように見える**。</summary>
         private const float BatMissUnderM = 0.20f;
 
         /// <summary>球が居ないときのスイング面の通り道の高さ[m]（ステージローカル）。</summary>
         private const float BatMissSweepHeightM = 0.75f;
-
-        private bool _batWrapValid;      // 接触時の軸と面の法線を焼いてあるか（振り抜きの起点）
-        private Vector3 _batWrapFrom, _batWrapNormal;
-        private bool _batRestValid;      // 巻き付き終わりの姿勢を体の中へ焼いてあるか（④の起点）
-        private Vector3 _batRestLocalAxis;   // その姿勢の軸（胸ローカル）
-
-        /// <summary>
-        /// 打撃クリップ中のバットの向きを**自分で描く**（2026-07-31 監督指摘「バットの軌道がおかしい」）。
-        ///
-        /// 収録の手の回転はバット軸の情報を持っていない（実測: トップ→接触で 上向き0.69→真上0.99→
-        /// 0.87→0.74→**接触の瞬間は捕手向き0.18**）。道具を持たない前提の振りなので当然で、
-        /// これに追従させる限り軌道にはならない。よって幾何で描く（当てにいく①〜③まで）:
-        ///   ① トップ保持 … 構えで焼いた軸のまま（テイクバック。手が引かれるぶん平行移動するだけ）
-        ///   ② 振り下ろし … トップ軸→打点へ向けた軸を Slerp。**大円＝1つの面内の回転**なので
-        ///                   これがそのままスイング面になり、芯は単調に落ちる
-        ///   ③ 振り抜き   … 接触時の軸から巻き付き軸（逆ヨー×仰角）へ回し続ける
-        ///   ④ 惰性       … 巻き付きの後は手の中で剛体（①〜③はワールドの向きなので、
-        ///                   式が定数になった瞬間バットが空間に釘付けになる）
-        ///
-        /// ②の終点を「実際の打点」に取るので、コース（高め/低め/内外角）に絵が自動で追従し、
-        /// 接触の瞬間だけ別途IKで当てにいく必要が無くなる（旧 AimBatAtBall を吸収）。
-        /// 空振りは打点でなく<see cref="BatMissSweepHeightM"/>の高さの本塁上を通す＝高め/低めの球は
-        /// 自然に振り下／振り上げになる。
-        /// </summary>
-        private Vector3 SwingBatAxis(Vector3 grip, Transform restFrame)
-        {
-            float t = _batter.Time;
-            float contact = _swingAnchorClip;
-            if (contact <= 0f) return _batHeldAxis;
-            float frame = Mathf.Max(0.001f, _batter.Speed / PoseFps);   // ポーズ1コマ[クリップ秒]
-
-            // 狙点は**判定に使われた実着弾位置**（design-18 §4.5-③の掟）。
-            // 空振りは**判定面**（_ballFlight＝本塁上）の位置の下を通す。固定の高さで振ると
-            // 真ん中の球を空振りしたときバットが球に乗って「当たったのに空振り」に見える
-            var target = _ballT < 0f
-                ? new Vector3(0f, BatMissSweepHeightM, 0f)
-                : _batAimsBall
-                    ? BallPointAt(_ballArrival)
-                    : BallPointAt(_ballFlight) + Vector3.down * BatMissUnderM;
-            var toTarget = _root.transform.TransformPoint(target) - grip;
-            float dist = toTarget.magnitude;
-            var aim = dist > 1e-3f ? toTarget / dist : _batHeldAxis;
-            var lag = LagAxis(aim);
-
-            // 接触の**前後**半コマは②に含める（＝映るコマのうち接触に一番近い1枚を必ず打点へ乗せる）。
-            // `t <= contact` だけだと、ポーズの12fps格子が接触の直後に落ちた結果では③に入り、
-            // 巻き付きの起点が**1コマ前の狙い**（＝手がまだ手前に居たときの向き）になる。
-            // 実測 2026-07-31: 格子が 1.0567/1.1733 に落ちる位相で、起点が 1.17 の狙い(1.00,-0.06,-0.03)
-            // でなく 1.05 の狙い(0.82,-0.11,0.56)＝**33°ずれた**まま振り抜きが始まっていた。
-            if (t <= contact + 0.5f * frame)
-            {
-                // ② 振り下ろし。
-                // 進みは2つの小さい方で決める:
-                //   ・コマ数 … 接触の瞬間に映るコマが必ず1.0に届くことを保証する（0.5コマ寄せ）
-                //   ・手の寄り … 収録の腕が動き出すまでバットも動かない（＝手より先に回らない）
-                float frames = (contact - t) / frame;
-                float lever = BatLeverM();
-                float uTime = (BatSweepFrames - (frames - 0.5f)) / BatSweepFrames;
-                float reach = SweepReach;
-                float uHand = (lever + reach - dist) / reach;
-                float raw = Mathf.Min(uTime, uHand);
-                if (frames <= 0.5f) raw = 1f;   // 接触の瞬間に映るコマは必ず寄せ切る
-                float s = Smooth(Mathf.Clamp01(raw));
-                // 振り抜き（③）の起点＝**接触の軸と面**を毎コマ焼き直しておく。
-                // s が 1 に届いたコマでだけ焼く実装だと、**焼き損ねる結果がある**:
-                // ポーズは12fpsの格子なので、接触の直前半コマに格子が乗るかは
-                // 「頭出し位置と接触時刻の位相」次第で、乗らなければ ③ が起点を持たないまま
-                // 構えの軸を返し続ける。実測 2026-07-31（空振り・接触1.00）: clip 1.03 以降
-                // 軸が (-0.14,0.79,-0.60) に固まって最後まで1度も動かない＝監督が見た「固まったバット」。
-                // 起点は s に依らず幾何で決まる（s=1 の3次ベジエは厳密に aim）ので毎コマ焼いて構わない。
-                _batWrapFrom = aim;
-                // 面はタメ→打点で取る（トップ→打点だと遠回りの面になり、振り抜きが逆へ回る）
-                var n0 = Vector3.Cross(lag, aim);
-                _batWrapNormal = n0.sqrMagnitude > 1e-6f ? n0.normalized : Vector3.up;
-                _batWrapValid = true;
-                if (s <= 0.001f) return _batHeldAxis;   // ① トップ保持
-
-                // トップ→**タメ**→打点の3点で回す（最短の弧＝遠回りを避ける）。
-                // 制御点のタメを二重に置いた球面3次ベジエ（de Casteljau）＝端点は厳密に一致する
-                var b1 = Vector3.Slerp(Vector3.Slerp(_batHeldAxis, lag, s), lag, s);
-                var b2 = Vector3.Slerp(lag, Vector3.Slerp(lag, aim, s), s);
-                return Vector3.Slerp(b1, b2, s).normalized;
-            }
-
-            // ③ 振り抜き。接触時の軸を同じ面内でさらに回し続ける（起点も面も焼いてあるので暴れない）。
-            // ②のコマが1枚も無かったとき（頭出しが接触より後 等）だけ、ここで今の握りから焼く
-            if (!_batWrapValid)
-            {
-                _batWrapFrom = aim;
-                var n1 = Vector3.Cross(lag, aim);
-                _batWrapNormal = n1.sqrMagnitude > 1e-6f ? n1.normalized : Vector3.up;
-                _batWrapValid = true;
-            }
-            float wrapEnd = contact + BatWrapFrames * frame;
-            if (t < wrapEnd || restFrame == null)
-            {
-                float w = Smooth(Mathf.InverseLerp(contact, wrapEnd, t));
-                return (Quaternion.AngleAxis(BatWrapDeg * w, _batWrapNormal) * _batWrapFrom).normalized;
-            }
-
-            // ④ 巻き付きの後は「**体**の中で剛体」へ渡す（2026-07-31 監督指摘の続き）。
-            // ①〜③はどれも**ワールドの向き**を組み立てているので、巻き付きが終わった時点で
-            // 式が定数になり、以後バットの向きがワールドに釘付けになる。位置は握りに追従するので、
-            // 体が回って走り出しても**バットだけ空間に固定されたまま平行移動する**（実測 2026-07-31:
-            // clip 1.30/1.60/1.90/2.20/2.50 で 芯−握り がビット一致 (-0.09,0.48,-0.37)）。
-            // 対決ビューで実際に映るのは 空振り=1.28〜2.60（0.94秒）／インプレー=1.28〜約1.84 なので、
-            // どの結果でも必ず目に入る区間。
-            //
-            // 焼き先は**手ではなく胸**。惰性区間だけは収録の手に預けてよさそうに見えるが、実測すると
-            // フォロースルーの左手は1コマ（12fps）で **175°→138°→79°** 回っており（前腕の回内。
-            // 道具を持たない前提の振りなので当然）、バットがそれを拾うと clip 1.38〜1.85 で
-            // **真下（y=-0.74〜-0.90）＝自分の足元**を向く。監督が見た症状そのもの。
-            // 同じ区間の胸は 46°→26°→9°→11° と桁が違い、これは振り切りで体が回り続けるぶん＝
-            // 実物のフォロースルー（バットが背中側に留まったまま体が回る）と同じ動き。
-            // ①〜③で収録の手の回転を使わなかったのと同じ理由が、惰性区間にもそのまま効く。
-            //
-            // **④へ入る最初のコマで「巻き終わり（w=1）」の向きを焼く（2026-08-02・issue #395）。**
-            // 旧実装は③の最中に毎コマ _batRestLocalAxis を焼き直しており、④はその「最後に評価した
-            // コマ」の中途半端な角度（w<1）をそのまま返していた。ポーズは12fpsの格子なので、
-            // 巻き付き（wrapEnd）が打ち切り（SwingFinishSec）より前に終わる結果（例: 空振り）では、
-            // ③最後のサンプルが wrapEnd に届く前のコマになり、④へ渡ったバットが途中の向きのまま
-            // 凍っていた。正しい受け渡しは w=1 の完成形を④の最初のコマで一度だけ焼くこと。
-            if (!_batRestValid)
-            {
-                var wrapEndAxis = (Quaternion.AngleAxis(BatWrapDeg, _batWrapNormal) * _batWrapFrom).normalized;
-                _batRestLocalAxis = restFrame.InverseTransformDirection(wrapEndAxis);
-                _batRestValid = true;
-            }
-            return restFrame.TransformDirection(_batRestLocalAxis).normalized;
-        }
-
-        /// <summary>
-        /// 惰性区間（SwingBatAxis ④）でバットの向きを預ける骨。胸→無ければ上胸→腰の順。
-        /// 素体によっては Chest が無い（オプション骨）ので必ず落とし先を用意する。
-        /// </summary>
-        private Transform RestFrameBone()
-        {
-            var a = _batter != null ? _batter.Animator : null;
-            if (a == null) return null;
-            return a.GetBoneTransform(HumanBodyBones.Chest)
-                ?? a.GetBoneTransform(HumanBodyBones.UpperChest)
-                ?? a.GetBoneTransform(HumanBodyBones.Hips);
-        }
 
         /// <summary>芯（バレル端から手元側へこれだけ入った所）[m]。実物のスイートスポットの位置。
         /// ⚠ ここは**製品コード**（AlignBat が使う）。実測窓の中に置くと Player ビルドで落ちる。</summary>
@@ -6430,22 +6229,6 @@ namespace KokoSim.Unity.Match
         {
             float half = Mathf.Max(0.1f, _cal.BatLengthM) * 0.5f;
             return (half - _cal.BatGripBelowM) + (half - BatSweetInsetM);
-        }
-
-        /// <summary>
-        /// タメの軸（芯が捕手側へ寝て、握りより <see cref="BatLagElevDeg"/> だけ上）。
-        /// 水平成分は打点方向と直交する2つのうち**捕手側（-z）**を選ぶ＝左右打ちのどちらでも
-        /// 「体の後ろ」になる（打者の向きを見なくてよい）。
-        /// </summary>
-        private static Vector3 LagAxis(Vector3 aim)
-        {
-            var h = new Vector3(aim.x, 0f, aim.z);
-            if (h.sqrMagnitude < 1e-6f) return aim;
-            h.Normalize();
-            var lag = new Vector3(h.z, 0f, -h.x);
-            if (lag.z > 0f) lag = -lag;
-            float el = BatLagElevDeg * Mathf.Deg2Rad;
-            return (lag * Mathf.Cos(el) + Vector3.up * Mathf.Sin(el)).normalized;
         }
 
         /// <summary>握り点（両掌中心の中点・ワールド）。<see cref="AlignBat"/> と実測プローブの単一ソース。</summary>
@@ -6596,14 +6379,13 @@ namespace KokoSim.Unity.Match
                 {
                     _batHeldAxis = axis;
                     _batHeldValid = true;
-                    _batWrapValid = false;   // 次のスイングへ巻き付きの起点を持ち越さない
-                    _batRestValid = false;
+                    _swingPathSet = false;   // 次のスイングへ振る面を持ち越さない
                 }
                 if (freezeHeld) axis = _batHeldAxis;
                 var grip = (lh + rh) * 0.5f;
                 // バントの握り点はノブ側の手（両手の中点はバットの真ん中あたりになりノブが合わない。issue #1087）
                 if (buntHands) grip = Vector3.Lerp(grip, knobHand, buntFlat);
-                if (!onIdleLoop && battingClip && _batHeldValid) axis = SwingBatAxis(grip, RestFrameBone());
+                if (!onIdleLoop && battingClip && _batHeldValid) { grip = SwingExtendGrip(grip); axis = SwingPathAxis(); grip += _swingFrom * _swingReach; }
                 // スイング面を**バット単体**へ掛ける（SwingPlaneBatOnly。腕は収録のまま動かさない）。
                 // 傾きは握り点まわりの回転＝ノブは手に残るので離れない。持ち上げは平行移動なので
                 // その量だけバットが手から浮く（承知の上で使うつまみ）。掛ける窓は FixGrip と共有＝

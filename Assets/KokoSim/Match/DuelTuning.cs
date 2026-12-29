@@ -467,12 +467,6 @@ namespace KokoSim.Unity.Match
 
         /// <summary>【実測プローブ用】<see cref="DuelStageRig.BuntHitFinishSec"/> を差し替える（負＝既定のまま）。</summary>
         internal static float BuntHitFinishOverrideForCapture = -1f;
-
-        /// <summary>【実測プローブ用】<see cref="DuelStageRig.BatWrapFrames"/> を差し替える（負＝既定のまま）。</summary>
-        internal static float BatWrapFramesOverrideForCapture = -1f;
-
-        /// <summary>【実測プローブ用】<c>DuelStageRig.BatSweepReachM</c>（手が打点へ寄ったら振り下ろしを始める帯）の差し替え（負＝既定）。</summary>
-        internal static float SweepReachOverrideForCapture = -1f;
 #endif
     }
 }

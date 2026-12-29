@@ -6677,6 +6677,7 @@ namespace KokoSim.Unity.Match
             // 切り替わる瞬間に engine の位置（陣形込み）へ最初から置く＝0 にする（陣形で最大約10m
             // 動く差を0.3秒で滑らせない。issue #1936）
             _loco.Clear();
+            ResetPoseBlend();   // 前のプレーの姿勢とはつながない
             _fenceInset.Clear();
             _locoMaxPosErr = _locoMaxYawStep = _locoMaxSpeed = _locoMaxShift = 0f;
             _locoMoveFrames = _locoClampFrames = 0;
@@ -6814,6 +6815,7 @@ namespace KokoSim.Unity.Match
             _hrDeadT = float.PositiveInfinity;
             _fieldStationCuts.Clear();
             _loco.Clear();
+            ResetPoseBlend();   // 前のプレーの姿勢とはつながない
             _fenceInset.Clear();
             _catchEvents.Clear();
             _throwEvents.Clear();
@@ -6923,6 +6925,7 @@ namespace KokoSim.Unity.Match
             if (_fieldPlay == null) return;
             float dt = t - _fieldT;
             _fieldT = t;
+            UndoPoseBlend();   // 前のコマで足したつなぎを外す（下の処理は、つなぎの無い元の姿勢だけを見る）
             // サヨナラの場面（issue #1176）: 集まり始める時刻に達したら場面へ。以降は場面の時計で進む（Tick）
             if (_woArmed && !_woActive && t >= _woTGather) BeginArmedWalkoff(t);
             if (_woActive) return;
@@ -6958,6 +6961,7 @@ namespace KokoSim.Unity.Match
                 MeasureThrowFacing(t);   // 描かれている体の向きの実測（issue #505 ②）
             }
             else PoseRunningThrow(t);    // 収録の切り替えで骨が書き直されたコマにも当てる
+            ApplyPoseBlend(t);   // 収録の切り替わりをつなぐ。フェンスの離しと球はこの後＝描かれている体で見る
             // フェンス際の離しは、体の動きが全部済んだ後にもう一度見る。Tick の側はポーズが進むコマ（1/12秒）だけなので、
             // その後の収録の切り替え・位置の置き直し・グラブの寄せで、頭や足が最大17cmフェンスへ入っていた
             KeepOutfieldersInsideFence();
