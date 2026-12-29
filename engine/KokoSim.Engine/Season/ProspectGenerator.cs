@@ -1269,6 +1269,10 @@ public static class ProspectGenerator
             // 盗塁は決定の後に隠した（#2052）が、育ち方は今のまま＝上で振ったまま残す。
         }
 
+        // 足の上げ方（表示専用）: 入部時の打力の傾きに寄せて抽選。専用Fork＝主RNG非消費・ほかの抽選も不変。入部時に決まり固定。
+        p.LegLift = Players.BatterLegLifts.Decide(p.Level(AbilityKind.Power), p.Level(AbilityKind.Contact),
+            rng.Fork(LegLiftStreamId(year, index)).NextDouble());
+
         return p;
     }
 
@@ -1460,6 +1464,9 @@ public static class ProspectGenerator
 
     /// <summary>投法（サイドスロー）抽選の独立ストリーム（issue #1974、能力ロール列を乱さない）。</summary>
     private static ulong ThrowingStyleStreamId(int year, int index) => 0x5A2D_0000UL ^ (ulong)(year * 1000 + index + 1);
+
+    /// <summary>足の上げ方（表示専用）の独立ストリームID（能力ロール列を乱さない）。</summary>
+    private static ulong LegLiftStreamId(int year, int index) => 0x1E61_0000UL ^ (ulong)(year * 1000 + index + 1);
 
     /// <summary>投げ方の癖（issue #1975）抽選の独立ストリームID（0x1975_0000・能力ロール列を乱さない）。</summary>
     private static ulong DeliveryQuirkStreamId(int year, int index) => (DeliveryQuirks.StreamSalt << 16) ^ (ulong)(year * 1000 + index + 1);

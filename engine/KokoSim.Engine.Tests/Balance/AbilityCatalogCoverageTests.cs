@@ -40,6 +40,7 @@ public class AbilityCatalogCoverageTests
         ["Player.Phenom"] = "怪物の隠しフラグ（才能外れ値の生成・育成用）。試合の解決では読まない",
         ["Player.BatterArchetype"] = "打者の型（生成用・物理では読まない）",
         ["Player.BatterArchetypeFocus"] = "打者の型の尖らせる能力（生成用・物理では読まない）",
+        ["Player.LegLift"] = "足の上げ方（表示専用の個性・能力ではない）",
         ["Player.Injury"] = "怪我の段階（出場可否は試合の外で決まる・試合の解決では読まない）",
         ["PitcherAttributes.Style"] = "投法（上手／横手の種類であって能力の量ではない）。#1974 で回転軸の寄せ・横手のスライダーの回転・同じ側の見えにくさに効くが、効きは ThrowingStyleTests と #1974 の測定で見る（掃引の段に並ばない）",
         ["PitcherAttributes.SpinTiltQuirkDeg"] = "回転軸の癖（#1975）。見送り（記録のみ・#2078 オーナー決定 2026-12-05）: 結果への経路を作らない。記録（E3）だけ。厳密には打球角度に1σで0.02〜0.3°ほど効く（球種で打ち消し合う）",

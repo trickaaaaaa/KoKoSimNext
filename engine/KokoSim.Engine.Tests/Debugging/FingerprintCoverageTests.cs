@@ -137,7 +137,7 @@ public sealed class FingerprintCoverageTests
         var leftOut = new HashSet<string>
         {
             "Phenom", "BatterArchetype", "BatterArchetypeFocus", "BatterArchetypeIntensity", "SelfGrowthJitter",
-            "StyleOffset", "Personality",
+            "StyleOffset", "Personality", "LegLift",
         };
         var actual = typeof(Player).GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => p.GetIndexParameters().Length == 0).Select(p => p.Name).ToHashSet();
