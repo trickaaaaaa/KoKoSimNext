@@ -21,25 +21,27 @@ public static class HiddenParameters
     public const string PotentialLabel = "将来性";
 
     /// <summary>
-    /// 才能上限のランクを「うまく育てば、どんな学校でどのくらいの選手か」の言葉にする（issue #3465）。
-    /// 他校の3年生の全能力の平均と突き合わせて決めた（<c>PotentialWordsTests</c> が、ずれたら落ちる）。
+    /// 才能上限のランクを「うまく育てばどのくらいの選手か」の言葉にする（issue #3465）。転校はできないので、どこの学校で
+    /// 通用するかでは言わない。他校の3年生の中で何番目くらいかを数えて決めた（<c>PotentialWordsTests</c> が、ずれたら落ちる）。
+    /// 「地区」は県内の地区予選と複数県の地区大会の両方を指すので使わない。
     /// </summary>
     public static string PotentialName(Tier tier) => tier switch
     {
-        Tier.S => "全国屈指の選手",
-        Tier.A => "全国の強豪で主力",
-        Tier.B => DisplayNames.Current.Koshien + "出場校で主力",
-        Tier.C => "県の強豪で主力",
-        Tier.D => "中堅校で中心選手",
-        Tier.E => "中堅校でレギュラー",
-        _ => "中堅校で控え",
+        Tier.S => "世代を代表する選手",
+        Tier.A => "全国を代表する選手",
+        Tier.B => "県を代表する選手",
+        Tier.C => "県で名の知れた選手",
+        Tier.D => "地元で評判の選手",
+        Tier.E => "平均的な選手",
+        _ => "控えの選手",
     };
 
     /// <summary>気づきの通知で言う文（名前の後に続ける・断定しない）。欄の言葉をそのまま含む。</summary>
     public static string PotentialSentence(Tier tier) => tier switch
     {
-        >= Tier.E => "うまく育てば、" + PotentialName(tier) + "になれるかもしれない。",
-        _ => "うまく育っても、" + PotentialName(tier) + "くらいかもしれない。",
+        >= Tier.D => "うまく育てば、" + PotentialName(tier) + "になれるかもしれない。",
+        Tier.E => "うまく育てば、" + PotentialName(tier) + "にはなれるかもしれない。",
+        _ => "うまく育っても、" + PotentialName(tier) + "どまりかもしれない。",
     };
 
     /// <summary>故障耐性（0〜100）を3段に分ける。</summary>

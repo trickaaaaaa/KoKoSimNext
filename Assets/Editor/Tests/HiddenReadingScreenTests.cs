@@ -112,9 +112,9 @@ namespace KokoSim.EditorTests
             var p = RosterService.Active[0];
             p.PotentialKnown = true;
             foreach (var k in AbilityKinds.All) p.SetCap(k, 45);
-            Assert.AreEqual("中堅校でレギュラー", HiddenOf(p.Name)["将来性"].Value);
+            Assert.AreEqual("平均的な選手", HiddenOf(p.Name)["将来性"].Value);
             foreach (var k in AbilityKinds.All) p.SetCap(k, 85);
-            Assert.AreEqual("全国の強豪で主力", HiddenOf(p.Name)["将来性"].Value);
+            Assert.AreEqual("全国を代表する選手", HiddenOf(p.Name)["将来性"].Value);
         }
     }
 }
