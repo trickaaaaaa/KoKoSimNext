@@ -39,18 +39,19 @@ namespace KokoSim.Unity.Management
             band.Add(Text("部費", "mn-band__key", "f-body-bd"));
             band.Add(Text(Man(v.Funds), "mn-band__funds", "f-num-bd"));
             band.Add(Text("万円", "mn-band__unit", "f-body-bd"));
+            // 部費＋年間収入−年間支出＝年度末の予測、と左から読める順に並べる
+            band.Add(Item("mn-income", "年間収入", "+" + Man(v.Income), "", v.IncomeNote));
+            band.Add(Item("mn-expense", "年間支出", "-" + Man(v.Expense), "", v.ExpenseNote));
             band.Add(Text("▶", "mn-band__arrow", "f-body"));
 
             var end = Box("mn-band__item");
             end.name = "mn-year-end";
             // 毎年部費が目減りするときだけ警告色（UI原則②: 本当の警告だけ）
             end.EnableInClassList("mn-band__item--warn", v.Net < 0);
-            end.Add(Text("年度末", "mn-band__key", "f-body-bd"));
+            end.Add(Text("年度末の予測", "mn-band__key", "f-body-bd"));
             end.Add(Text(Man(v.Funds + v.Net), "mn-band__num", "f-num-bd"));
             end.Add(Text("万円", "mn-band__unit", "f-body-bd"));
             band.Add(end);
-            band.Add(Item("mn-income", "入る", Man(v.Income), "", v.IncomeNote));
-            band.Add(Item("mn-expense", "出る", Man(v.Expense), "", v.ExpenseNote));
             band.Add(Box("mn-spacer"));
             band.Add(Item("mn-minutes", "1日の練習", v.MinutesNow.ToString(), "分", "最大 " + v.MinutesMax + "分"));
             band.Add(Item("mn-growth", "練習の伸び", "+" + v.GrowthNow, "%", "最大 +" + v.GrowthMax + "%"));

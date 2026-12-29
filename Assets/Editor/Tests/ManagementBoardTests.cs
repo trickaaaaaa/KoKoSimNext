@@ -235,6 +235,7 @@ namespace KokoSim.EditorTests
             StringAssert.Contains("年契約 740万", HoverTip.TextOf(main.Q("mn-expense")));
             Assert.AreEqual("最大 440分", HoverTip.TextOf(main.Q("mn-minutes")));
             Assert.AreEqual("最大 +49%", HoverTip.TextOf(main.Q("mn-growth")));
+            Assert.IsTrue(main.Q("mn-year-end").Query<Label>().ToList().Any(l => l.text == "年度末の予測"), "決まった額ではないと分かる");
             Assert.AreEqual(v.Net < 0, main.Q("mn-year-end").ClassListContains("mn-band__item--warn"));
             v.Net = -1;
             Assert.IsTrue(BuildScreen(v, 1600, 900).Q("mn-year-end").ClassListContains("mn-band__item--warn"));
@@ -242,7 +243,7 @@ namespace KokoSim.EditorTests
             Assert.IsFalse(BuildScreen(v, 1600, 900).Q("mn-year-end").ClassListContains("mn-band__item--warn"));
         }
 
-        // 端数のある年でも、見えている数字どうしの足し算が合う（部費＋入る−出る＝年度末、内訳の合計＝入る・出る）
+        // 端数のある年でも、見えている数字どうしの足し算が合う（部費＋年間収入−年間支出＝年度末、内訳の合計＝収入・支出）
         [TestCase(640.0, 45.0, 62.0)]
         [TestCase(59.7, 0.37, 30.4)]
         [TestCase(1234.56, 77.77, 88.88)]
@@ -257,10 +258,10 @@ namespace KokoSim.EditorTests
             int Shown(string host, string cls) => int.Parse(main.Q(host).Q<Label>(className: cls).text.Replace(",", ""));
             int NoteSum(string host) => HoverTip.TextOf(main.Q(host)).Split('\n').Sum(l => int.Parse(l.Split(' ')[1].TrimEnd('万')));
             Assert.AreEqual((int)System.Math.Floor(funds), Shown("mn-band", "mn-band__funds"));
-            Assert.AreEqual(Shown("mn-band", "mn-band__funds") + Shown("mn-income", "mn-band__num") - Shown("mn-expense", "mn-band__num"),
+            Assert.AreEqual(Shown("mn-band", "mn-band__funds") + Shown("mn-income", "mn-band__num") + Shown("mn-expense", "mn-band__num"),
                 Shown("mn-year-end", "mn-band__num"));
             Assert.AreEqual(Shown("mn-income", "mn-band__num"), NoteSum("mn-income"));
-            Assert.AreEqual(Shown("mn-expense", "mn-band__num"), NoteSum("mn-expense"));
+            Assert.AreEqual(-Shown("mn-expense", "mn-band__num"), NoteSum("mn-expense"));
         }
 
         /// <summary>画面の本体を、ゲームと同じ見た目の指定で組む。</summary>
