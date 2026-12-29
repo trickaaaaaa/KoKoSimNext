@@ -1,0 +1,160 @@
+using UnityEngine;
+
+namespace KokoSim.Unity.Match
+{
+    /// <summary>
+    /// スイング中のバットの向き（design-18 §4.5-㉛）。収録はバットを持たずに振った動きで、手首の回転にバットの向きの情報が無い。
+    /// そのため向きは幾何で描く。長さは<b>実時間</b>で持つ（旧はポーズのコマ数で持ち、コマを細かくすると振り抜きが2倍以上速くなった）。
+    ///
+    ///  1. 構え: 焼いた向きのまま、手について平行移動する
+    ///  2. 振り下ろし: 構え → 寝かせた向き → 球 の順に回る。当たる瞬間に一番速く、芯はやや上向きに球へ向かう
+    ///  3. 振り抜き: 同じ面のまま回り続けて緩み、球の高さ・コースによらず同じ形で終わる。両腕は一度前へ伸びる
+    /// 判定・指紋には関与しない。左打者は体が鏡映なので、ステージの座標で書く所だけ x の符号を返す。
+    /// </summary>
+    public sealed partial class DuelStageRig
+    {
+        /// <summary>当たる瞬間にバットが回る速さ[度/秒]と、そこへ向けた加速のしかた（道のりが時間の何乗か）。</summary>
+        private const float SwingPeakDegPerSec = 1700f, SwingAccelPow = 1.9f;
+        /// <summary>振り下ろしの長さの範囲[秒]。回る量と速さから決まるが、極端な球でもこの間に収める。</summary>
+        private const float SwingDownMinSec = 0.11f, SwingDownMaxSec = 0.19f;
+        /// <summary>当たる瞬間に芯が進む向きの、水平からの角度[度]（正＝上向き）と、寝かせた向きを面の上で何度手前に置くか。</summary>
+        private const float SwingAttackDeg = 6f, SwingLagBackDeg = 80f;
+        /// <summary>振り抜きで回る角度[度]と、振り終わりのバットの向き（本塁側を0度・投手側を90度とした回り方と、上下の角度）。</summary>
+        private const float SwingWrapDeg = 225f, SwingFinishYawDeg = 246f, SwingFinishElevDeg = 22f;
+        /// <summary>振り終わりへ向けて再生を緩め始める時刻[クリップ秒]と、止まる直前の再生の速さ。</summary>
+        private const float SwingEaseFromSec = 1.28f, SwingEaseToSpeed = 0.7f;
+        /// <summary>当たった後に両腕を前へ伸ばす強さと、伸ばし切らない割合。</summary>
+        private const float SwingExtendWeight = 0.8f, SwingExtendReach = 0.93f;
+
+        // 当たる瞬間の握りの位置（ステージの座標。右打者・立ち位置 x=-0.75, z=0.06 のとき）と上下の速さ[m/秒]の実測。
+        // 収録は毎回同じなので一定。いまの手から狙うと、手が前へ20cm動くにつれて狙いが回り、当たる直前に回転が鈍る
+        private static readonly Vector3 SwingGripAtMiss = new(-0.478f, 0.853f, -0.070f), SwingGripAtHit = new(-0.442f, 0.831f, 0.307f);
+        private const float SwingGripVyAtMiss = -1.15f, SwingGripVyAtHit = 0.2f;
+        private const float SwingGripMeasuredX = -0.75f, SwingGripMeasuredZ = 0.06f;
+
+        private bool _swingPathSet;              // 振る面と当たる時刻が決まっているか
+        private Vector3 _swingFrom, _swingNormal; // 当たる瞬間の向きと、振る面の法線
+        private float _swingContact;             // 絵の上で当たる時刻[クリップ秒]（当たる時刻に一番近いコマ）
+        private float _swingEase = 1.2f;         // 振り抜きの緩み方
+        private float _swingReach, _swingReachAtContact;   // 芯を球へ合わせるための、握りの出し入れ[m]
+
+        /// <summary>当たる瞬間の握りの位置（ステージの座標）。</summary>
+        private Vector3 SwingContactGrip(float contact, out float vy)
+        {
+            float k = Mathf.InverseLerp(SwingMissPlane, SwingHitContact, contact);
+            vy = Mathf.Lerp(SwingGripVyAtMiss, SwingGripVyAtHit, k);
+            var g = Vector3.Lerp(SwingGripAtMiss, SwingGripAtHit, k);
+            return new Vector3((g.x - SwingGripMeasuredX + _batter.BasePos.x) * (_batter.Mirrored ? -1f : 1f), g.y, g.z - SwingGripMeasuredZ + _batter.BasePos.z);
+        }
+
+        private float SwingEndSec => _batter.EndAt > 0f ? _batter.EndAt : SwingFinishSec;
+
+        /// <summary>いまのコマのバットの向き（ワールド）。</summary>
+        private Vector3 SwingPathAxis()
+        {
+            _swingReach = 0f;
+            float t = _batter.Time, contact = _swingAnchorClip;
+            if (contact <= 0f) return _batHeldAxis;
+            float half = 0.5f * _batter.Speed / PoseFps;
+            if (t <= contact + half && !(_swingPathSet && t > _swingContact + 1e-4f)) return SwingDownAxis(t, contact);
+            if (!_swingPathSet) SwingDownAxis(contact, contact);   // 当たる時刻より後から始まった（頭出しが遅い）ときも、面だけは決める
+
+            float u = Mathf.InverseLerp(_swingContact, SwingEndSec, t), w = 1f - Mathf.Pow(1f - u, _swingEase);
+            _swingReach = _swingReachAtContact * (1f - Ssr(_swingContact, _swingContact + 0.16f, t));
+            float yaw = SwingFinishYawDeg * Mathf.Deg2Rad, el = SwingFinishElevDeg * Mathf.Deg2Rad;
+            var finish = _root.transform.TransformDirection(new Vector3(Mathf.Cos(yaw) * Mathf.Cos(el) * (_batter.Mirrored ? -1f : 1f), Mathf.Sin(el), Mathf.Sin(yaw) * Mathf.Cos(el)));
+            var full = Quaternion.AngleAxis(SwingWrapDeg, _swingNormal) * _swingFrom;
+            return (Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(full, finish), Smooth(w))
+                * Quaternion.AngleAxis(SwingWrapDeg * w, _swingNormal) * _swingFrom).normalized;
+        }
+
+        private Vector3 SwingDownAxis(float t, float contact)
+        {
+            var root = _root.transform;
+            // 狙いは判定に使われた実着弾位置（design-18 §4.5-③）。空振りは球の下を通す
+            var target = _ballT < 0f ? new Vector3(0f, BatMissSweepHeightM, 0f)
+                : _batAimsBall ? BallPointAt(_ballArrival) : BallPointAt(_ballFlight) + Vector3.down * BatMissUnderM;
+            var toBall = root.TransformPoint(target) - root.TransformPoint(SwingContactGrip(contact, out float gripVy));
+            var aim = toBall.magnitude > 1e-3f ? toBall.normalized : _batHeldAxis;
+
+            // 当たる時刻に一番近い1枚で、必ず芯を球に乗せる（コマの刻みが当たる時刻に乗るかは毎球違う）
+            bool loading = _batter.SpeedSwitchAt > 0f && t < _batter.SpeedSwitchAt;
+            float frame = _batter.Speed / PoseFps;
+            _swingContact = loading ? contact : t + Mathf.Round((contact - t) / frame) * frame;
+            // 当たるまでの実時間。足上げの途中は再生の速さが違うので分けて足す（1つの速さで割ると、切り替わる瞬間に進みが跳ぶ）
+            float left = loading ? (_batter.SpeedSwitchAt - t) / _batter.Speed + (_swingContact - _batter.SpeedSwitchAt) / _batter.SpeedAfterSwitch
+                : (_swingContact - t) / _batter.Speed;
+
+            // 振る面: 当たる瞬間に芯が SwingAttackDeg の向きへ進むように傾ける（手の上下の動きぶんも見込む）
+            var ahead = Vector3.Cross(Vector3.up, aim).normalized; if (Vector3.Dot(ahead, root.forward) < 0f) ahead = -ahead;
+            var rise = Vector3.Cross(aim, ahead).normalized; if (rise.y < 0f) rise = -rise;
+            float tip = SwingPeakDegPerSec * Mathf.Deg2Rad * BatLeverM();
+            float tilt = Mathf.Asin(Mathf.Clamp((Mathf.Tan(SwingAttackDeg * Mathf.Deg2Rad) * tip - gripVy) / Mathf.Max(0.3f, tip * rise.y), -0.35f, 0.45f));
+            var forward = ahead * Mathf.Cos(tilt) + rise * Mathf.Sin(tilt); float back = SwingLagBackDeg * Mathf.Deg2Rad;
+            var lag = (aim * Mathf.Cos(back) - forward * Mathf.Sin(back)).normalized;
+            _swingFrom = aim; _swingNormal = Vector3.Cross(lag, aim).normalized; _swingPathSet = true;
+            _swingReachAtContact = _swingReach = Mathf.Clamp(toBall.magnitude - BatLeverM(), -0.16f, 0.10f) * Smooth(Mathf.Clamp01(1f - left / 0.10f));
+
+            // 構え → 寝かせた向き → 球。進みは回った角度で測る（向きの曲がり方が球の高さで変わっても、速さが途中で鈍らない）
+            const int n = 24; float total = 0f; var prev = _batHeldAxis;
+            for (int i = 1; i <= n; i++) { var a = Bend(i / (float)n); total += Vector3.Angle(prev, a); prev = a; }
+            float seconds = Mathf.Clamp(SwingAccelPow * total / SwingPeakDegPerSec, SwingDownMinSec, SwingDownMaxSec);
+            _swingEase = Mathf.Clamp(SwingAccelPow * total / seconds * ((SwingEndSec - _swingContact) / Mathf.Max(0.1f, loading ? _batter.SpeedAfterSwitch : _batter.Speed)) / SwingWrapDeg, 1f, 1.5f);
+            float s = Mathf.Clamp01(1f - left / seconds);
+            if (s <= 0f) return _batHeldAxis;
+            float want = total * Mathf.Pow(s, SwingAccelPow), sum = 0f; prev = _batHeldAxis;
+            for (int i = 1; i <= n; i++)
+            {
+                var a = Bend(i / (float)n); float d = Vector3.Angle(prev, a);
+                if (sum + d >= want - 1e-3f) return Vector3.Slerp(prev, a, d < 1e-4f ? 1f : (want - sum) / d).normalized;
+                sum += d; prev = a;
+            }
+            return aim;
+
+            // 寝かせた向きを二重に置いた球面3次ベジエ（両端は厳密に一致する）
+            Vector3 Bend(float x)
+            {
+                var b1 = Vector3.Slerp(Vector3.Slerp(_batHeldAxis, lag, x), lag, x); var b2 = Vector3.Slerp(lag, Vector3.Slerp(lag, aim, x), x);
+                return Vector3.Slerp(b1, b2, x).normalized;
+            }
+        }
+
+        /// <summary>当たった後、握りを肩の正面へ寄せて遠くへ出す＝両腕が前へ伸びる。収録は胸の前へたたむので、そのままだと窮屈に見える。</summary>
+        private Vector3 SwingExtendGrip(Vector3 grip)
+        {
+            float t = _batter.Time, c = _swingAnchorClip;
+            if (c <= 0f || t <= c) return grip;
+            float k = SwingExtendWeight * Ssr(c, c + 0.11f, t) * (1f - Ssr(c + 0.15f, c + 0.32f, t));
+            if (k <= 0f) return grip;
+            var an = _batter.Animator;
+            var l = an.GetBoneTransform(HumanBodyBones.LeftUpperArm).position; var r = an.GetBoneTransform(HumanBodyBones.RightUpperArm).position; var mid = (l + r) * 0.5f;
+            var elbow = an.GetBoneTransform(HumanBodyBones.LeftLowerArm).position; var hand = an.GetBoneTransform(HumanBodyBones.LeftHand).position;
+            var front = Vector3.Cross(Vector3.ProjectOnPlane(r - l, Vector3.up), Vector3.up).normalized; if (Vector3.Dot(front, grip - mid) < 0f) front = -front;
+            float arm = (Vector3.Distance(l, elbow) + Vector3.Distance(elbow, hand)) * SwingExtendReach, dy = grip.y - mid.y, halfWidth = Vector3.Distance(l, r) * 0.5f;
+            float d = Mathf.Sqrt(Mathf.Max(0.05f, arm * arm - halfWidth * halfWidth - dy * dy));
+            return Vector3.Lerp(grip, mid + front * d + Vector3.up * dy, k);
+        }
+
+        /// <summary>検査用: 打撃の収録の時刻・絵の上で当たる時刻・いまの握りと、当たる瞬間の握りの実測値・狙う点（ステージの座標）。</summary>
+        internal (float Clip, float Contact, Vector3 Grip, Vector3 GripAtContact, Vector3 Target, bool Swinging) SwingForTest
+            => (_batter.Time, _swingContact, _root.transform.InverseTransformPoint(BatGripWorld()), SwingContactGrip(_swingAnchorClip, out _),
+                _batAimsBall ? BallPointAt(_ballArrival) : BallPointAt(_ballFlight) + Vector3.down * BatMissUnderM, _swingPathSet && _batter.Clip == _swingMissClip);
+        /// <summary>検査用: バットの芯の位置と向き（ステージの座標）。</summary>
+        internal (Vector3 Sweet, Vector3 Axis) BatSweetForTest
+        {
+            get
+            {
+                var up = _root.transform.InverseTransformDirection(_bat.transform.rotation * Vector3.up).normalized;
+                return (_root.transform.InverseTransformPoint(_bat.transform.position) + up * (_cal.BatLengthM * 0.5f - BatSweetInsetM), up);
+            }
+        }
+
+        /// <summary>振り終わりへ向けて再生を緩める。急に止まると、振り切った勢いが見えない。</summary>
+        private float SwingFollowStep(Actor a, float step, float adv)
+        {
+            if (a.Clip != _swingMissClip || _swingAnchorClip <= 0f || a.HoldSeconds <= 0f || a.Time <= SwingEaseFromSec) return adv;
+            float u = Smooth(Mathf.InverseLerp(SwingEaseFromSec, a.EndAt, a.Time));
+            return step * Mathf.Lerp(a.Speed, Mathf.Min(a.Speed, SwingEaseToSpeed), u);
+        }
+    }
+}

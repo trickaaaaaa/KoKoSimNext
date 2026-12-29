@@ -2470,7 +2470,7 @@ namespace KokoSim.EditorTests
         }
 
         /// <summary>
-        /// 足上げへのクロスフェードが明けるクリップ時刻は、ポーズの格子（12fps）の位相に依らず毎球同じであること。
+        /// 足上げへのクロスフェードが明けるクリップ時刻は、ポーズの格子（30fps）の位相に依らず毎球同じであること。
         /// 打者はルートモーションで動き、フェードの間だけ切っている＝明ける時刻がずれると、そこから溜まる体の向きと位置が
         /// 変わり、トップ〜接触の形が毎球ぶれる（頭出しを手前へずらした試作で、右打者の肩・腰の線が約8°閉じた。issue #2246）。
         /// </summary>
@@ -2492,7 +2492,7 @@ namespace KokoSim.EditorTests
                 if (b.OnSwingClip && !b.Fading) fadeEnd = b.Time;
             }
             Assert.That(fadeEnd, Is.GreaterThan(0f), "足上げのクロスフェードが明けなかった");
-            Assert.That(fadeEnd, Is.EqualTo(0.45f).Within(0.002f), $"フェードの明けがクリップ {fadeEnd:F3} 秒（位相 {phase:F3}）");
+            Assert.That(fadeEnd, Is.EqualTo(0.47f).Within(0.002f), $"フェードの明けがクリップ {fadeEnd:F3} 秒（位相 {phase:F3}）");
         }
 
         /// <summary>
