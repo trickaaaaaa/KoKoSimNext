@@ -30,16 +30,6 @@
 .sc-band__unit { font-size: 17px; color: var(--hm-on-accent-1); }
 .sc-band__weeks { font-size: 32px; color: var(--color-on-fill); }
 .sc-main .sc-band__wk { font-size: 17px; color: var(--color-on-fill); margin-left: 5px; }
-.sc-pip {
-    width: 26px;
-    height: 26px;
-    margin-right: 5px;
-    border-width: 2px;
-    border-radius: 5px;
-    border-color: var(--hm-on-accent-1);
-    opacity: 0.6;
-}
-.sc-pip--on { background-color: var(--color-on-fill); border-color: var(--color-on-fill); opacity: 1; }
 .sc-ticks { flex-direction: row; flex-shrink: 0; width: 300px; margin-left: 18px; }
 .sc-tick {
     flex-grow: 1;
@@ -139,11 +129,9 @@
 .sc-card__resp { font-size: 18px; color: var(--tx-1); }
 .sc-card__resp.f-minor { color: var(--tx-2); }
 .sc-card__notice { font-size: 15px; color: var(--tx-1); }
-.sc-card__foot { flex-direction: row; align-items: flex-end; flex-shrink: 0; height: 44px; }
-.sc-card__done { flex-shrink: 0; height: 44px; justify-content: space-around; }
-.sc-card__dots { flex-direction: row; align-items: center; height: 20px; }
-.sc-dot { flex-shrink: 0; width: 16px; height: 16px; margin-right: 4px; border-width: 2px; border-radius: 8px; border-color: var(--hm-tx-4); }
-.sc-dot--on { background-color: var(--sbk-ink); border-color: var(--sbk-ink); }
+.sc-card__foot { flex-direction: row; align-items: flex-end; flex-shrink: 0; height: 50px; }
+.sc-card__done { flex-shrink: 0; height: 50px; justify-content: space-around; }
+.sc-card__dots { flex-direction: row; align-items: center; height: 28px; }
 .sc-main .sc-card__visits { font-size: 15px; color: var(--tx-1); margin-left: 2px; margin-right: 2px; }
 .sc-card__result { height: 40px; font-size: 19px; color: var(--tx-1); -unity-text-align: middle-right; }
 .sc-card__result.f-minor { color: var(--tx-2); }
@@ -339,3 +327,24 @@
 .sc-main .grade.sc-g--20 { min-width: 20px; width: 20px; height: 20px; }
 /* 行の文字色の指定に負けないように、画像の下の字は透明のままにする */
 .sc-main .sc-row .grade.sc-g { color: rgba(0, 0, 0, 0); }
+
+/* ── アイコン（枠＝野球帽・訪問＝足あと・スカウト網の段＝メダル）。元の絵は Images/scout/src~ の SVG ── */
+.sc-ic {
+    flex-shrink: 0;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position-x: center;
+    background-position-y: center;
+}
+.sc-ic--slot-on { background-image: url("project:///Assets/UI/Images/scout/slot-on.png"); }
+.sc-ic--slot-off { background-image: url("project:///Assets/UI/Images/scout/slot-off.png"); }
+.sc-ic--visit-on { background-image: url("project:///Assets/UI/Images/scout/visit-on.png"); }
+.sc-ic--visit-off { background-image: url("project:///Assets/UI/Images/scout/visit-off.png"); }
+.sc-ic--net-1 { background-image: url("project:///Assets/UI/Images/scout/net-1.png"); }
+.sc-ic--net-2 { background-image: url("project:///Assets/UI/Images/scout/net-2.png"); }
+.sc-ic--net-3 { background-image: url("project:///Assets/UI/Images/scout/net-3.png"); }
+.sc-ic--at-band { width: 36px; height: 36px; margin-right: 4px; }
+.sc-ic--at-net { width: 42px; height: 42px; margin-right: 8px; }
+.sc-ic--at-vacant { width: 84px; height: 84px; }
+.sc-ic--at-visit { width: 20px; height: 28px; margin-right: 4px; }
+.sc-ic--left { scale: -1 1; }

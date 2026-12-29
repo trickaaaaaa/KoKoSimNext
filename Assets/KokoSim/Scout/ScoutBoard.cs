@@ -25,6 +25,9 @@ namespace KokoSim.Unity.Scout
     /// </summary>
     public static class ScoutBoard
     {
+        /// <summary>枠のカードに並べる足あとの数。これより多い訪問は回数を添える。</summary>
+        private const int VisitMarks = 3;
+
         /// <summary>契約していないときに、段ごとの見え方を示すランク（実在の候補ではない）。</summary>
         private static readonly Tier[] SampleAxes = { Tier.B, Tier.C, Tier.E, Tier.D };
         private static readonly Tier[] SampleAbilities =
@@ -48,12 +51,14 @@ namespace KokoSim.Unity.Scout
 
                 var slots = Box("sc-band__item");
                 slots.Add(Text("枠", "sc-band__key", "f-body-bd"));
-                for (var i = 0; i < v.Slots; i++) slots.Add(Box(i < v.SlotsUsed ? "sc-pip sc-pip--on" : "sc-pip"));
+                for (var i = 0; i < v.Slots; i++) slots.Add(Icon(i < v.SlotsUsed ? "slot-on" : "slot-off", "band"));
                 slots.Add(Text(v.SlotsUsed.ToString(), "sc-band__num", "f-num-bd"));
                 slots.Add(Text(" / " + v.Slots + "人", "sc-band__unit", "f-body"));
                 band.Add(slots);
                 band.Add(BandItem("探す分野", v.FieldOptions[v.FieldIndex]));
-                band.Add(BandItem("スカウト網", "Lv" + v.Level));
+                var net = BandItem("スカウト網", "Lv" + v.Level);
+                net.Insert(1, Icon("net-" + v.Level, "net"));
+                band.Add(net);
             }
             else
             {
@@ -127,6 +132,7 @@ namespace KokoSim.Unity.Scout
                 else
                 {
                     card = Box("sc-card sc-card--empty");
+                    card.Add(Icon("slot-off", "vacant"));
                     card.Add(Text("空き", "sc-card__vacant", "f-minor"));
                 }
                 card.EnableInClassList("sc-card--last", i == cards.Count - 1);
@@ -185,8 +191,13 @@ namespace KokoSim.Unity.Scout
             var foot = Box("sc-card__foot");
             var done = Box("sc-card__done");
             var dots = Box("sc-card__dots");
-            for (var i = 0; i < 3; i++) dots.Add(Box(i < r.Visits ? "sc-dot sc-dot--on" : "sc-dot"));
-            if (r.Visits > 3) dots.Add(Text(r.Visits + "回", "sc-card__visits", "f-num-bd"));
+            for (var i = 0; i < VisitMarks; i++)
+            {
+                var step = Icon(i < r.Visits ? "visit-on" : "visit-off", "visit");
+                step.EnableInClassList("sc-ic--left", i % 2 == 0);   // 左右交互＝歩いてきた足あと
+                dots.Add(step);
+            }
+            if (r.Visits > VisitMarks) dots.Add(Text(r.Visits + "回", "sc-card__visits", "f-num-bd"));
             done.Add(dots);
             if (!string.IsNullOrEmpty(r.PromiseLabel)) done.Add(UiComponents.PromiseTag(r.PromiseLabel, false));
             foot.Add(done);
@@ -425,6 +436,7 @@ namespace KokoSim.Unity.Scout
                 var card = Box("sc-card");
                 card.EnableInClassList("sc-card--last", i == v.ContractTiers.Count - 1);
                 var hd = Box("sc-plan__hd");
+                hd.Add(Icon("net-" + t.Level, "net"));
                 hd.Add(Text("スカウト網 Lv" + t.Level, "sc-plan__title", "f-display"));
                 hd.Add(Box("sc-spacer"));
                 hd.Add(Text(t.AnnualCost.ToString("0"), "sc-plan__cost", "f-num-bd"));
@@ -497,6 +509,12 @@ namespace KokoSim.Unity.Scout
             foreach (var c in classes.Split(' ')) e.AddToClassList(c);
             return e;
         }
+
+        /// <summary>
+        /// この画面のアイコン（<c>Assets/UI/Images/scout/</c>。枠＝野球帽／訪問＝スパイクの足あと／スカウト網の段＝銅・銀・金のメダル。
+        /// 2026-12-29 オーナー決定）。大きさは <paramref name="place"/>（置き場所）で決まる。
+        /// </summary>
+        private static VisualElement Icon(string name, string place) => Box("sc-ic sc-ic--" + name + " sc-ic--at-" + place);
 
         private static Label Text(string text, string classes, string font)
         {

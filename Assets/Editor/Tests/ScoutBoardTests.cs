@@ -189,6 +189,54 @@ namespace KokoSim.EditorTests
             return picked;
         }
 
+        [Test]
+        public void Icons_CountTheVisitsAndTheSlots()
+        {
+            ViewWithList(2);
+            var candidates = ScoutService.Current.Candidates;
+            candidates[0].Targeted = candidates[1].Targeted = true;
+            candidates[0].Visits = 2;
+            candidates[1].Visits = 5;
+            var v = View();
+            var band = new VisualElement();
+            var body = new VisualElement();
+            ScoutBoard.FillBand(band, v, new ScoutBoardActions());
+            ScoutBoard.FillBody(body, v, ScoutState.SlotCards(v, new List<int>(), -1), -1, "", new ScoutBoardActions());
+            int Count(VisualElement host, string icon) => host.Query(className: "sc-ic--" + icon).ToList().Count;
+
+            Assert.AreEqual((2, 1), (Count(band, "slot-on"), Count(band, "slot-off")));
+            Assert.AreEqual(1, Count(band, "net-2"));
+            var cards = body.Query(className: "sc-card").ToList();
+            Assert.AreEqual((2, 1), (Count(cards[0], "visit-on"), Count(cards[0], "visit-off")));
+            Assert.AreEqual((3, 0), (Count(cards[1], "visit-on"), Count(cards[1], "visit-off")), "4回目からは回数を添える");
+            Assert.AreEqual("5回", cards[1].Q<Label>(className: "sc-card__visits").text);
+            Assert.AreEqual(1, Count(cards[2], "slot-off"), "空いた枠");
+        }
+
+        /// <summary>絵のファイルが見つからないと、警告の印が出るだけでほかのテストは通ってしまう。</summary>
+        [Test]
+        public void Icons_ShowTheirOwnPictures()
+        {
+            var v = ViewWithList(3);
+            v.Rows[0].Targeted = true;
+            v.Rows[0].Visits = 1;
+            v.SlotsUsed = 1;
+            var main = BuildScreen(v, new[] { 0, -1, -1, -1 }, 1600, 900).parent;
+            var seen = new HashSet<string>();
+            foreach (var icon in main.Query(className: "sc-ic").ToList())
+            {
+                var name = icon.GetClasses().Single(c => c.StartsWith("sc-ic--") && !c.StartsWith("sc-ic--at-") && c != "sc-ic--left").Substring("sc-ic--".Length);
+                var image = icon.resolvedStyle.backgroundImage;
+                var picture = image.sprite != null ? image.sprite.texture : image.texture;
+                Assert.IsNotNull(picture, name);
+                Assert.AreEqual("Assets/UI/Images/scout/" + name + ".png", AssetDatabase.GetAssetPath(picture));
+                seen.Add(name);
+            }
+            CollectionAssert.AreEquivalent(new[] { "slot-on", "slot-off", "visit-on", "visit-off", "net-3" }, seen);
+            foreach (var level in new[] { 1, 2 })
+                Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/UI/Images/scout/net-" + level + ".png"));
+        }
+
         // ── 個別能力（段3） ──
 
         [Test]
