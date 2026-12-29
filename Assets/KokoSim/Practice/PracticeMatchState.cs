@@ -251,7 +251,8 @@ namespace KokoSim.Unity.Practice
             return (text, best <= 2 ? best + 1 : 0);
         }
 
-        private static List<PracticeKeyPlayer> KeyPlayersOf(School s)
+        /// <summary>相手の注目の2人（先発投手と、いちばん打つ打者）。大会・全国の画面も使う。</summary>
+        internal static List<PracticeKeyPlayer> KeyPlayersOf(School s)
         {
             var key = OpponentKeyPlayers.Of(PlayerMatchResolver.PeekOpponentTeam(s), TeamStrengthCoeff.Default);
             var batter = new PracticeKeyPlayer { Name = key.Batter.Name, Grade = key.Batter.Grade };

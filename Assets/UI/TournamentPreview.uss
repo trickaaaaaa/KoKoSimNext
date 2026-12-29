@@ -1,0 +1,295 @@
+/* ═════════════════════════════════════════════════════════════════════
+   TournamentPreview.uss — 大会・全国の画面（設計書06 §3.5・2026-12-30 オーナー決定「大会の一年」）の画面固有スタイル。
+   地・カード・黒い帯はほかの作り直した画面と同じ（--hm-ground／--hm-card・角丸14）。
+   ═════════════════════════════════════════════════════════════════════ */
+
+.sbk.tn-root { background-color: var(--hm-ground); }
+.tn-main { flex-grow: 1; min-height: 0; padding: 16px 24px; }
+.tn-main Label { margin: 0; padding: 0; }
+.tn-spacer { flex-grow: 1; }
+.tn-view { flex-grow: 1; flex-basis: 0; min-height: 0; }
+.tn-view--row { flex-direction: row; }
+.tn-panel { border-radius: 14px; background-color: var(--hm-card); overflow: hidden; }
+.tn-hd { flex-direction: row; align-items: center; flex-shrink: 0; height: 42px; padding: 0 14px; background-color: var(--sbk-ink); }
+.tn-hd__title { flex-shrink: 0; font-size: 21px; color: var(--color-on-fill); white-space: nowrap; }
+.tn-main .tn-hd__side { flex-shrink: 0; font-size: 17px; color: var(--color-on-fill); margin-right: 10px; }
+.tn-dash { opacity: 0.35; }
+.tn-fit { flex-direction: row; min-width: 0; }
+.tn-placing { flex-direction: row; align-items: center; flex-shrink: 0; }
+.tn-placing__text { font-size: 16px; color: var(--tx-1); white-space: nowrap; }
+
+.tn-ic { flex-shrink: 0; -unity-background-scale-mode: scale-to-fit; }
+.tn-ic--none { -unity-background-image-tint-color: rgba(29, 27, 24, 0.2); }
+.tn-ic--at-band { width: 44px; height: 44px; }
+.tn-ic--at-momentum { width: 26px; height: 26px; margin-left: 4px; }
+.tn-ic--at-champion { width: 36px; height: 36px; margin-left: 28px; margin-right: -10px; }
+.tn-ic--at-card { width: 60px; height: 60px; margin-top: 4px; margin-bottom: 4px; }
+.tn-ic--at-small { width: 20px; height: 20px; margin-right: 4px; }
+.tn-ic--at-past { width: 34px; height: 34px; }
+
+/* ── 上の帯 ── */
+.tn-band {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: 62px;
+    margin-bottom: 12px;
+    padding: 0 16px 0 14px;
+    border-radius: 14px;
+    background-color: var(--sbk-ink);
+}
+.tn-main .tn-band__key { font-size: 17px; color: var(--hm-on-accent-1); margin-left: 10px; }
+.tn-main .tn-band__title { font-size: 27px; color: var(--color-on-fill); margin-left: 12px; white-space: nowrap; }
+.tn-main .tn-band__text { font-size: 20px; color: var(--color-on-fill); margin-left: 18px; white-space: nowrap; }
+.tn-main .tn-band__num { font-size: 34px; color: var(--color-on-fill); margin-left: 8px; }
+.tn-main .tn-band__unit { font-size: 18px; color: var(--color-on-fill); margin-left: 3px; }
+.tn-main .tn-band__key--far, .tn-main .tn-band__text--far, .tn-main .tn-band__num--far { margin-left: 28px; }
+.tn-main Button.tn-tab {
+    height: 34px;
+    margin: 0 0 0 4px;
+    padding: 0 16px;
+    border-width: 0;
+    border-radius: 8px;
+    font-size: 18px;
+    letter-spacing: 0;
+    color: var(--color-on-fill);
+    background-color: rgba(0, 0, 0, 0);
+}
+.tn-main Button.tn-tab:hover { background-color: var(--sc-band-dim); }
+.tn-main Button.tn-tab--on, .tn-main Button.tn-tab--on:hover { color: var(--tx-1); background-color: var(--hm-card); }
+
+/* ── 大会の一年 ── */
+.tn-road { flex-direction: row; flex-shrink: 0; height: 206px; margin-bottom: 12px; }
+.tn-card {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+    align-items: center;
+    margin-right: 10px;
+    padding: 7px 5px;
+    border-width: 3px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 14px;
+    background-color: var(--hm-card);
+}
+.tn-card--last { margin-right: 0; }
+.tn-card--past { background-color: var(--hm-slot); }
+.tn-card--next { border-color: var(--mn-can); background-color: var(--sc-chase); }
+.tn-card--selected { border-color: var(--sbk-ink); }
+.tn-card--next.tn-card--selected { border-color: var(--mn-can); }
+.tn-card__date { font-size: 18px; color: var(--tx-1); }
+.tn-card__name { font-size: 20px; color: var(--tx-1); white-space: nowrap; }
+.tn-card__line { flex-direction: row; align-items: center; height: 26px; }
+.tn-card__text { font-size: 16px; color: var(--tx-1); white-space: nowrap; }
+.tn-card__subcell { align-self: stretch; justify-content: center; height: 24px; }
+.tn-card__sub { font-size: 15px; color: var(--tx-1); white-space: nowrap; }
+.tn-open:hover { background-color: var(--sbk-card); }
+.tn-card--next.tn-open:hover { background-color: var(--sc-chase); }
+
+.tn-columns { flex-direction: row; flex-grow: 1; flex-basis: 0; min-height: 0; }
+.tn-past { width: 400px; flex-shrink: 0; margin-right: 12px; }
+.tn-past__list { flex-grow: 1; padding: 6px 0; }
+.tn-past__row { flex-direction: row; align-items: center; flex-grow: 1; flex-basis: 0; padding: 0 14px 0 12px; }
+.tn-past__label { width: 62px; flex-shrink: 0; font-size: 16px; color: var(--tx-1); }
+.tn-past__namecell { flex-grow: 1; flex-basis: 0; margin-left: 8px; margin-right: 8px; align-items: center; }
+.tn-past__name { font-size: 20px; color: var(--tx-1); white-space: nowrap; }
+.tn-past__row--first { flex-grow: 1.5; }
+.tn-past__row--first .tn-ic { width: 52px; height: 52px; }
+.tn-past__row--first .tn-past__name { font-size: 27px; }
+.tn-past__row--second { flex-grow: 1.25; }
+.tn-past__row--second .tn-ic { width: 42px; height: 42px; }
+.tn-past__row--second .tn-past__name { font-size: 23px; }
+
+.tn-strong { flex-grow: 1; flex-basis: 0; min-width: 0; margin-right: 12px; }
+.tn-strong__row { flex-direction: row; align-items: center; flex-grow: 1; flex-basis: 0; padding: 0 14px 0 12px; border-bottom-width: 1px; border-bottom-color: var(--hm-line); }
+.tn-strong__row--head { flex-grow: 0; flex-basis: 28px; }
+.tn-strong__namecell { flex-grow: 1; flex-basis: 0; margin-left: 8px; align-items: center; }
+.tn-strong__name { font-size: 20px; color: var(--tx-1); white-space: nowrap; }
+.tn-strong__col { width: 98px; flex-shrink: 0; justify-content: center; font-size: 16px; color: var(--tx-1); -unity-text-align: middle-center; }
+.tn-strong__count { width: 74px; flex-shrink: 0; font-size: 16px; color: var(--tx-1); -unity-text-align: middle-center; }
+
+.tn-year-map { width: 440px; flex-shrink: 0; }
+.tn-map { flex-grow: 1; min-height: 0; margin: 6px; }
+.tn-map-legend { position: absolute; left: 12px; top: 50px; }
+.tp-map-legend__chip { margin-bottom: 4px; }
+.tn-bigmap { flex-grow: 1; }
+.tn-bigmap .tn-map-legend { left: 24px; top: 24px; }
+
+/* ── 大会中 ── */
+.tn-side { width: 400px; flex-shrink: 0; margin-right: 12px; }
+.tn-side--narrow { width: 368px; }
+.tn-side__top { flex-grow: 1; flex-basis: 0; min-height: 0; }
+.tn-side__favorites { flex-shrink: 0; margin-top: 12px; }
+.tn-next__head { flex-direction: row; align-items: center; flex-shrink: 0; height: 48px; padding: 0 16px; }
+.tn-next__namecell { flex-grow: 1; flex-basis: 0; align-items: center; }
+.tn-next__name { font-size: 25px; color: var(--tx-1); white-space: nowrap; }
+.tn-next__body { flex-grow: 1; align-items: center; justify-content: space-around; padding: 0 16px 8px 16px; }
+.tn-favorite { flex-direction: row; align-items: center; height: 44px; padding: 0 14px 0 12px; border-bottom-width: 1px; border-bottom-color: var(--hm-line); }
+.tn-favorite__namecell { flex-grow: 1; flex-basis: 0; margin-left: 8px; align-items: center; }
+.tn-favorite__name { font-size: 20px; color: var(--tx-1); white-space: nowrap; }
+.tn-main .tn-favorite__note { flex-shrink: 0; font-size: 15px; color: var(--tx-1); margin-left: 6px; margin-right: 6px; }
+.tn-recent__row { flex-direction: row; align-items: center; height: 42px; padding: 0 10px; border-bottom-width: 1px; border-bottom-color: var(--hm-line); }
+.tn-recent__round { width: 60px; flex-shrink: 0; font-size: 14px; color: var(--tx-1); white-space: nowrap; }
+.tn-recent__cell { flex-grow: 1; flex-basis: 0; align-items: center; }
+.tn-recent__name { font-size: 18px; color: var(--tx-1); white-space: nowrap; }
+.tn-recent__name--lost { color: var(--tx-2); }
+.tn-recent__score { width: 58px; flex-shrink: 0; font-size: 18px; color: var(--tx-1); -unity-text-align: middle-center; }
+.tn-bracket { flex-grow: 1; flex-basis: 0; min-width: 0; }
+.tn-league { flex-grow: 1; flex-basis: 0; padding: 12px; }
+
+/* 地区予選のブロックリーグ戦（issue #772・A案）: 左＝自校ブロックの順位表＋日程、右＝他ブロックの小さな順位表。 */
+.lg-wrap { flex-direction: row; align-items: flex-start; }
+.lg-main { flex-grow: 1; flex-basis: 0; min-width: 0; margin-right: 12px; }
+.lg-side { width: var(--col-league-side); flex-shrink: 0; }
+.lg-sec { margin-top: var(--sp-3); }
+.sbk .tn-league .card { border-width: 0; border-radius: 12px; overflow: hidden; }
+.sbk .tn-league .card__hd { border-width: 0; background-color: var(--sbk-ink); }
+.sbk .tn-league .card__hd-title, .sbk .tn-league .card__hd-sub { color: var(--color-on-fill); }
+
+/* ── 6角形と注目の2人 ── */
+.tn-radar { flex-shrink: 0; align-self: center; }
+.tn-radar__shape { position: absolute; left: 0; right: 0; top: 0; bottom: 0; --radar-grid-inner: #D9D4C8; --radar-grid-outer: #8C867B; }
+/* 自校の形は線だけ重ねる（網目を二重に描かない） */
+.tn-radar__shape--own { --radar-grid-inner: rgba(0, 0, 0, 0); --radar-grid-outer: rgba(0, 0, 0, 0); }
+.tn-radar__label { position: absolute; font-size: 15px; color: var(--tx-1); white-space: nowrap; }
+.tn-player { flex-direction: row; align-items: center; align-self: stretch; flex-shrink: 0; height: 36px; }
+.tn-player__namecell { flex-grow: 1; flex-basis: 0; margin-left: 8px; align-items: center; }
+.tn-player__name { font-size: 20px; color: var(--tx-1); white-space: nowrap; }
+.tn-main .tn-player__key { flex-shrink: 0; font-size: 15px; color: var(--tx-1); margin-left: 8px; margin-right: 8px; }
+.tn-player__num { flex-shrink: 0; font-size: 24px; color: var(--tx-1); }
+.tn-main .tn-player__unit { flex-shrink: 0; font-size: 15px; color: var(--tx-1); margin-left: 4px; }
+
+/* ── 学校の詳細 ── */
+.tn-school { width: 440px; flex-shrink: 0; margin-right: 12px; }
+.tn-hd--school { height: 58px; }
+.tn-school__namecell { flex-grow: 1; flex-basis: 0; align-items: center; }
+.tn-school__name { font-size: 26px; color: var(--color-on-fill); white-space: nowrap; }
+.tn-school__body { flex-grow: 1; justify-content: space-between; padding: 8px 18px 14px 18px; }
+.tn-main .tn-school__blurb { font-size: 16px; color: var(--tx-1); white-space: normal; margin-top: 4px; }
+.tn-fact { flex-direction: row; align-items: center; flex-shrink: 0; height: 31px; border-top-width: 1px; border-top-color: var(--hm-line); }
+.tn-fact__key { width: 116px; flex-shrink: 0; font-size: 16px; color: var(--tx-1); }
+.tn-fact__value { font-size: 18px; color: var(--tx-1); }
+.tn-fact__season { flex-direction: row; align-items: center; flex-grow: 1; flex-basis: 0; }
+.tn-main .tn-fact__seasonname { font-size: 16px; color: var(--tx-1); margin-right: 8px; }
+.tn-roster { flex-grow: 1; flex-basis: 0; min-width: 0; }
+
+/* ── 大会展望 ── */
+.tn-preview { flex-grow: 1; flex-basis: 0; }
+.tn-section { flex-shrink: 0; margin-bottom: 10px; }
+.tp-leadrow { flex-direction: row; align-items: center; flex-shrink: 0; margin-bottom: 10px; padding: 8px 14px 8px 18px; border-radius: 14px; background-color: var(--hm-card); }
+.tp-lead { flex-grow: 1; flex-basis: 0; font-size: 18px; color: var(--tx-1); white-space: normal; }
+.tn-main Button.tp-export { flex-shrink: 0; height: 36px; margin: 0 0 0 16px; padding: 0 14px; border-width: 0; border-radius: 8px; font-size: 17px; letter-spacing: 0; color: var(--tx-1); background-color: var(--hm-line); }
+
+/* 優勝争いの4校は横に並べる＝6角形の形を隣どうしで見比べる（issue #3428 案B）。 */
+.tp-teams { flex-direction: row; align-items: stretch; }
+.tp-team { flex-grow: 1; flex-basis: 0; min-width: 0; padding: 6px 14px 8px 14px; border-right-width: 1px; border-right-color: var(--hm-line); }
+.tp-col__top { flex-direction: row; align-items: center; height: 40px; }
+.tn-main .tp-col__mark { flex-shrink: 0; font-size: 19px; color: var(--tx-1); margin-left: 8px; }
+.tn-main .tp-col__name { font-size: 22px; }
+.tp-col__sub { flex-direction: row; align-items: center; justify-content: flex-end; flex-grow: 1; flex-basis: 0; min-width: 0; }
+.tn-main .tp-seed { font-size: 16px; color: var(--tx-1); margin-right: 8px; }
+.tp-blurb { font-size: 16px; color: var(--tx-1); white-space: normal; }
+
+/* 注目選手 */
+.tp-players { flex-direction: row; }
+.tp-pcard { flex-grow: 1; flex-basis: 0; min-width: 0; padding: 7px 14px; border-right-width: 1px; border-right-color: var(--hm-line); }
+.tp-pcard__top { flex-direction: row; align-items: center; height: 34px; }
+/* 背番号バッジ：中立の小片面（issue #379。投打で塗り分けない）。 */
+.tp-pcard__no { width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px; font-size: 19px; color: var(--color-on-fill); background-color: var(--sbk-ink); -unity-text-align: middle-center; }
+.tn-main .tp-pcard__nm { flex-grow: 1; font-size: 20px; color: var(--tx-1); margin-left: 8px; white-space: nowrap; }
+.tp-pcard__sub-row { flex-direction: row; align-items: center; height: 26px; }
+.tp-pcard__sub { font-size: 16px; color: var(--tx-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp-pcard__stat { font-size: 18px; color: var(--tx-1); white-space: normal; }
+.tp-pcard__blurb { font-size: 16px; color: var(--tx-1); white-space: normal; }
+
+/* ── 出場校（全国・地区の大会の展望）: 左＝名簿／右＝選んだ1校 ────────────
+   ブロック自体は固定高で、中の2ペインが独立にスクロールする（ページのスクロールに
+   49行が埋もれると「選んだ校の詳細」が画面外へ出てしまうため）。 */
+.tp-ent-split { flex-direction: row; height: var(--tp-ent-h); flex-shrink: 0; }
+.tp-ent-split__left { width: 40%; flex-shrink: 0; border-right-width: 1px; border-right-color: var(--hm-line); overflow: hidden; }
+.tp-ent-split__right { flex-grow: 1; flex-basis: 0; min-width: 0; padding: var(--sp-3) var(--sp-4); }
+/* 左ペインの見出しはスクロールの外（列名を常に見せる）。 */
+.tp-eth { flex-direction: row; align-items: center; height: var(--h-thead); flex-shrink: 0; padding-left: var(--sp-4); padding-right: var(--sp-4); border-bottom-width: 1px; border-bottom-color: var(--divider); }
+.tp-eth Label { font-size: 16px; color: var(--tx-1); }
+.tp-ent-scroll { flex-grow: 1; min-height: 0; }
+.tp-erow { flex-direction: row; align-items: center; min-height: 34px; flex-shrink: 0; padding-left: var(--sp-4); padding-right: var(--sp-4); border-bottom-width: 1px; border-bottom-color: var(--hm-line); }
+/* 子の Label（自前のセル）だけに当てる。子孫すべてだと、中に置くランク・学年チップの文字色に勝ってしまう（issue #2942）。 */
+.tp-erow > Label, .tp-ec--namebox > Label { font-size: 17px; color: var(--tx-1); }
+.tp-erow:hover { background-color: var(--sbk-card); }
+/* 選択中・自校は「面」で示す（線を足さない・UI原則④）。 */
+.tp-erow--selected { background-color: var(--sc-chase); }
+.tp-erow--own .tp-ec--name { color: var(--brk-line-fav); }
+.tp-ec--pref { width: var(--col-ent-pref); flex-shrink: 0; color: var(--tx-1); }
+.tp-ec--name { flex-grow: 1; flex-basis: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-ec--rank { width: var(--col-ent-rank); flex-shrink: 0; flex-direction: row; justify-content: center; }
+.tp-ec--app { width: var(--col-ent-app); flex-shrink: 0; -unity-text-align: middle-right; color: var(--tx-1); }
+/* 21世紀枠の印（issue #1937）を校名の右に置く行だけ、校名の欄を器にして中で校名＋印を横に組む
+   （校名は長ければ省略され、印は削らない）。 */
+.tp-ec--namebox { flex-grow: 1; flex-basis: 0; min-width: 0; flex-direction: row; align-items: center; overflow: hidden; }
+.tp-ec--namebox .tp-ec--name { flex-grow: 0; flex-basis: auto; flex-shrink: 1; }
+.tn-main .tp-erow .century-mark { font-size: var(--fs-cap); margin-left: var(--sp-2); }
+
+/* 右ペイン（選んだ1校）。見出し・寸評は展望カードと同じ語彙・同じ物差しで出す。 */
+.tp-ed-top { flex-direction: row; flex-shrink: 0; }
+.tp-ed-top__l { flex-grow: 1; flex-basis: 0; min-width: 0; }
+.tp-ed-head { flex-direction: row; align-items: center; flex-wrap: wrap; }
+.tp-ed-name { font-size: 24px; color: var(--tx-1); }
+.tn-main .tp-ed-tag { font-size: 17px; color: var(--tx-1); margin-bottom: 6px; }
+.tp-ed-blurb { font-size: 17px; color: var(--tx-1); white-space: normal; }
+/* 成績スコープの切替（県予選／甲子園）。部品辞書の SegTabs をそのまま置く器。 */
+.tp-ed-tabs { margin-top: var(--sp-3); margin-bottom: var(--sp-2); flex-shrink: 0; }
+
+/* 登録メンバーの表：見出しとデータが同一の列幅トークンを参照する（横ずれの構造対策）。 */
+.tp-mth { flex-direction: row; align-items: center; height: 28px; flex-shrink: 0; padding: 0 var(--sp-4); border-bottom-width: 1px; border-bottom-color: var(--divider); }
+.tp-mrow { flex-direction: row; align-items: center; min-height: 29px; padding: 0 var(--sp-4); border-bottom-width: 1px; border-bottom-color: var(--hm-line); }
+.tp-mth Label { font-size: 16px; color: var(--tx-1); }
+.tp-mrow > Label { font-size: 17px; color: var(--tx-1); }
+.tn-main .tp-mc--no { width: var(--col-mem-no); flex-shrink: 0; -unity-text-align: middle-right; padding-right: var(--sp-3); }
+.tn-main .tp-mc--name { flex-grow: 1; flex-basis: 0; min-width: 0; padding-left: var(--sp-4); }
+.tp-mc--grade { width: var(--col-mem-grade); flex-shrink: 0; -unity-text-align: middle-right; align-items: flex-end; justify-content: center; }
+.tp-mc--hand { width: var(--col-mem-hand); flex-shrink: 0; -unity-text-align: middle-right; }
+/* 成績（issue #634）。数字は右揃え・桁揃え（UI原則③）。見出しと同じ幅トークンを参照する。 */
+.tn-main .tp-mc--st { width: var(--col-mem-stat); flex-shrink: 0; -unity-text-align: middle-right; padding-left: var(--sp-2); }
+
+/* ===== トーナメント表（新聞型・issue #645） =====
+   校名は1回戦の端にだけ置き、2回戦以降は線だけ（勝った側＝太線）。線は NewspaperBracketElement が
+   Painter2D で描き、校名・スコアはその座標へ絶対配置する。 */
+.brk-scroll { flex-grow: 1; flex-basis: 0; }   /* 上に余白を置かない＝段名帯の上に中身の端が覗く */
+.brk-tree { flex-direction: row; align-items: flex-start; padding: var(--h-thead) 12px 8px 12px; }
+.brk-paper { flex-shrink: 0; }
+/* ラウンド名の帯（樹形図の上に浮かせて縦スクロールに追従＝段名を常に見せる）。 */
+.brk-head { position: absolute; left: 0; top: 0; flex-direction: row; height: var(--h-thead); padding-left: 12px; padding-right: 12px; background-color: var(--hm-card); }
+.brk-head__row { height: var(--h-thead); flex-shrink: 0; }
+.brk-col__name { height: var(--h-thead); font-size: 16px; color: var(--tx-1); -unity-text-align: middle-center; white-space: nowrap; }
+.brk-col__name--tight { font-size: 14px; }
+/* 1回戦の端の校名。左ブロックは線へ向けて右寄せ、右ブロックは左寄せ。 */
+.brk-leaf { position: absolute; font-size: var(--fs-label); color: var(--tx-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brk-leaf--left { -unity-text-align: middle-right; }
+.brk-leaf--right { -unity-text-align: middle-left; }
+.brk-leaf--out { color: var(--tx-2); }
+.brk-leaf--fav { color: var(--brk-line-fav); }
+/* 学校の詳細へ遷移できる（issue #189）。新規装飾は増やさず、hover だけ既存アクセントで示す。 */
+.brk-leaf:hover { color: var(--brk-line-fav); }
+/* 試合の線の脇のスコア（数字＋コールド印を1行に並べる器）。 */
+.brk-scorebox { position: absolute; flex-direction: row; align-items: center; }
+.brk-score { font-size: var(--fs-label); color: var(--tx-1); }
+.brk-score--out { color: var(--tx-2); }
+.brk-score--fav { color: var(--brk-line-fav); }
+/* コールドゲームの印（設計書05 §1.3, Q18）。 */
+.tn-main .brk-mercy { margin-left: 2px; font-size: var(--fs-cap); color: var(--tx-1); }
+/* 優勝欄（決勝の合流点から上へ伸びた線の先）。優勝校が決まるまで名前は出さない。 */
+.brk-champ { position: absolute; flex-direction: row; align-items: center; justify-content: center; }
+.tn-main .brk-champ__cap { font-size: var(--fs-cap); color: var(--tx-1); margin-right: var(--sp-2); }
+.brk-champ__name { font-size: var(--fs-label); color: var(--tx-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brk-champ__name--fav { color: var(--brk-line-fav); }
+
+/* ── 絵 ── */
+.tn-ic--spring { background-image: url("project:///Assets/UI/Images/tournament/spring.png"); }
+.tn-ic--summer { background-image: url("project:///Assets/UI/Images/tournament/summer.png"); }
+.tn-ic--autumn { background-image: url("project:///Assets/UI/Images/tournament/autumn.png"); }
+.tn-ic--koshien { background-image: url("project:///Assets/UI/Images/records/koshien.png"); }
+.tn-ic--cup-1 { background-image: url("project:///Assets/UI/Images/practice/cup-1.png"); }
+.tn-ic--cup-2 { background-image: url("project:///Assets/UI/Images/practice/cup-2.png"); }
+.tn-ic--cup-3 { background-image: url("project:///Assets/UI/Images/practice/cup-3.png"); }
+.tn-ic--ball-on { background-image: url("project:///Assets/UI/Images/practice/ball-on.png"); }
+.tn-ic--ball-off { background-image: url("project:///Assets/UI/Images/practice/ball-off.png"); }

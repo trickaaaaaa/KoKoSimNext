@@ -88,6 +88,10 @@ namespace KokoSim.Unity.Tournament
             /// <summary>戦力の6角形（展望カードと同じ物差し・issue #3428）。</summary>
             public List<KokoSim.Unity.Players.RadarAxis> Radar = new List<KokoSim.Unity.Players.RadarAxis>();
             public List<MemberRow> Members;
+            /// <summary>「第1シード」など。シードの無い大会・学校は空。</summary>
+            public string SeedLabel = "";
+            /// <summary>実際に出る選手から出した6つの力。</summary>
+            public TeamStrength Strength;
         }
 
         /// <summary>
@@ -332,8 +336,38 @@ namespace KokoSim.Unity.Tournament
                 StatsCaption = ResultCaption(d.Kind, school) ?? GamesCaption(book, scope),
                 IsCentury = IsCentury(d.Kind, school.Id),
                 Radar = KokoSim.Unity.Shell.TeamRadarAxes.WithoutNumbers(excerpt.Strength),
-                Members = new List<MemberRow>(excerpt.Members.Count),
+                SeedLabel = seedLabel ?? "",
+                Strength = excerpt.Strength,
+                Members = MembersOf(excerpt, id => book?.Get(id)),
             };
+            return block;
+        }
+
+        /// <summary>
+        /// 大会の無い時期の1校（大会・全国の画面で学校を押したとき）。登録メンバーと通算の成績だけ＝シード・寸評・大会の成績は、
+        /// 出場する大会が決まってからの話なので出さない。
+        /// </summary>
+        public static RosterBlock BuildSchoolProfile(School school)
+        {
+            var excerpt = TournamentPreviewBuilder.BuildRosterFor(
+                school, new[] { school }, berths: 1, yearIndex: KokoSim.Unity.Shell.GameSession.Current.Year,
+                teamProvider: TeamFor, strengthCoefficients: KokoSim.Unity.Shell.TeamStrengthCoeff.Default);
+            var lookup = KokoSim.Unity.Shell.NationService.StatsLookup;
+            return new RosterBlock
+            {
+                SchoolId = school.Id,
+                SchoolName = school.Id == KokoSim.Unity.Shell.NationService.ManagerSchoolId
+                    ? KokoSim.Unity.Shell.NationService.ManagerSchoolDisplayName : excerpt.SchoolName,
+                TierLetter = excerpt.Tier.ToString(),
+                StatsCaption = "通算",
+                Strength = excerpt.Strength,
+                Members = MembersOf(excerpt, id => lookup.Career(school.Id, id)),
+            };
+        }
+
+        private static List<MemberRow> MembersOf(RosterExcerpt excerpt, System.Func<int, KokoSim.Engine.Stats.PlayerStats> statsOf)
+        {
+            var rows = new List<MemberRow>(excerpt.Members.Count);
             foreach (var m in excerpt.Members)
             {
                 var row = new MemberRow
@@ -343,10 +377,10 @@ namespace KokoSim.Unity.Tournament
                     Grade = m.Grade,
                     Hand = m.HandednessLabel,
                 };
-                FillStats(row, book?.Get(m.SourceId));
-                block.Members.Add(row);
+                FillStats(row, statsOf(m.SourceId));
+                rows.Add(row);
             }
-            return block;
+            return rows;
         }
 
         /// <summary>

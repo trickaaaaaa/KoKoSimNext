@@ -365,6 +365,24 @@ namespace KokoSim.Unity.Shell
             => SpringExemptIds = SpringExemptTransfer.Remap(
                 SpringExemptIds, NationService.ManagerSchoolId, oldSchoolId, targetSchoolId, samePrefecture);
 
+        /// <summary>
+        /// 転任で、終わった県大会（春・夏・秋）の順位の控えを付け替える。自校の専用 ID（-1）は旧校の新しい ID へ、転任先の ID は自校の
+        /// 専用 ID へ＝大会・全国の画面で、前の学校の成績が今の学校の成績として並ばない。県を跨ぐ転任では、控えは前の県の順位なので空にする
+        /// （どれも次に使うのは、その年度の同じ大会が終わって入れ直された後）。
+        /// </summary>
+        public void HandOverPrefecturePlacements(int oldSchoolId, int targetSchoolId, bool samePrefecture)
+        {
+            List<int> Map(IReadOnlyList<int> ids) => ids == null || !samePrefecture ? null
+                : SchoolIdHandover.Remap(ids, NationService.ManagerSchoolId, oldSchoolId, targetSchoolId);
+            LastSummerPlacementIds = Map(LastSummerPlacementIds);
+            LastAutumnPlacementIds = Map(LastAutumnPlacementIds);
+            LastSpringPlacementIds = Map(LastSpringPlacementIds);
+            if (SpringSeedRanks != null)
+                SpringSeedRanks = samePrefecture
+                    ? SeedRanking.RanksFromPlacement(Map(SpringSeedRanks.OrderBy(kv => kv.Value).Select(kv => kv.Key).ToList()))
+                    : null;
+        }
+
         /// <summary>自校が出場しなかった春季県大会（地区予選の進出圏外・issue #1819）を同期解決した順位を控える。</summary>
         public void SetSpectatedSpringPlacement(IReadOnlyList<int> placementIds)
         {

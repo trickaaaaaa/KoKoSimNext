@@ -18,7 +18,7 @@ namespace KokoSim.Unity.Shell
     /// </summary>
     public static class GameClock
     {
-        private static readonly SeasonCalendar Calendar = new SeasonCalendar();
+        internal static readonly SeasonCalendar Calendar = new SeasonCalendar();
 
         /// <summary>現在週（0基点・0=シーズン頭4月1週目）。</summary>
         public static int Week { get; private set; }
