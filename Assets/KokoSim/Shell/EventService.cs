@@ -116,6 +116,11 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>いま見せている行（0基点）。会話の途中で画面を離れても、戻ったときに続きから読める（issue #2408）。</summary>
         public int CurrentLine;
+
+        /// <summary>
+        /// 会話は読み終えたが、まだキューから外さない（新入部員のお披露目＝この後に演出が続く）。
+        /// </summary>
+        public bool LinesRead;
     }
 
     /// <summary>値つきの選択肢1つ（<see cref="PresentedEvent.Menu"/>）。</summary>
@@ -175,6 +180,12 @@ namespace KokoSim.Unity.Shell
 
         /// <summary>創部した年の春季大会の見送りの知らせ（data/events.yaml）。</summary>
         public const string SpringFirstYearSkipEventId = "spring_first_year_skip";
+
+        /// <summary>入学式の会話（data/events.yaml・4月1週の固定イベント）。続けてお披露目を積む。</summary>
+        public const string EntranceCeremonyEventId = "entrance_ceremony";
+
+        /// <summary>新入部員のお披露目（監督のひとこと → 演出）。</summary>
+        public const string FreshmanShowcaseEventId = "freshman_showcase";
 
         private static EventScheduler _scheduler;
         private static readonly List<PresentedEvent> _pending = new List<PresentedEvent>();
@@ -275,6 +286,7 @@ namespace KokoSim.Unity.Shell
                 _pending.Add(e);
                 _queuedThisWeek++;
                 feed.Add(e.FeedText);
+                if (e.Id == EntranceCeremonyEventId) PushFreshmanShowcase();
             }
             // 同じ週のほかのイベントの出費（練習道具が壊れた等）で払えなくなった講習会の誘いは出さない（issue #3011・#1483）。
             // 誘いを出すかは発火の時点の部費で決まり、出費はその後に引かれる＝ここで改めて確かめる。
@@ -342,6 +354,23 @@ namespace KokoSim.Unity.Shell
         public static void PushUncapped(string eventId, string subjectName, PresentedEffect effect, int salt,
             IReadOnlyDictionary<string, string> extra)
             => Push(eventId, subjectName, effect, salt, extra, capped: false);
+
+        /// <summary>
+        /// 新入部員のお披露目を積む（2026-12-30 オーナー決定）。監督のひとことを読み終えると、ホームが
+        /// 演出（<see cref="KokoSim.Unity.Home.FreshmanShowcaseView"/>）を開く。<b>会話と同じキューに載せる</b>＝
+        /// 見終わるまでセーブと週送りが待つ・ほかの画面からホームへ戻る、の決まりがそのまま効く。
+        /// 1年生が居なければ積まない。「はじめから」で学校を作った日には出さない（同・オーナー決定）。
+        /// </summary>
+        public static void PushFreshmanShowcase()
+        {
+            if (FirstYearCount() == 0) return;
+            PushMilestone(FreshmanShowcaseEventId);
+        }
+
+        public static bool IsFreshmanShowcase(string eventId) => eventId == FreshmanShowcaseEventId;
+
+        /// <summary>監督のひとことを読み終えて、お披露目の演出を待っているか。</summary>
+        public static bool ShowcaseWaiting => Peek() is { LinesRead: true } e && IsFreshmanShowcase(e.Id);
 
         /// <summary>いまのキューの長さ。<see cref="MoveToFront"/> の起点に控える。</summary>
         public static int Mark() => _pending.Count;

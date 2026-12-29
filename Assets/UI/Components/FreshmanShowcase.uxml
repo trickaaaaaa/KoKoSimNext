@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 新入部員のお披露目（2026-12-30 オーナー決定）。ホームの全画面の幕。中身は FreshmanShowcaseView が組む。
+     左＝名簿（名札が上から降って積み上がる）・右＝カーソルを当てた1人。右の紙は選手一覧と同じ部品なので PlayerList.uss を読む。 -->
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="../PlayerList.uss" />
+    <Style src="FreshmanShowcase.uss" />
+    <ui:VisualElement name="fs-cam" class="fs">
+        <ui:VisualElement name="fs-rays" class="fs-rays" picking-mode="Ignore" />
+        <ui:VisualElement class="fs-body">
+            <ui:VisualElement name="fs-list" class="pl-paper fs-list">
+                <ui:VisualElement name="fs-head" class="fs-line fs-line--head">
+                    <ui:Label class="fs-c-name fs-head__t f-body" text="選手" />
+                    <ui:Label class="fs-c-power fs-head__t f-body" text="打撃力" />
+                    <ui:Label class="fs-c-power fs-head__t f-body" text="走力" />
+                    <ui:Label class="fs-c-power fs-head__t f-body" text="守備力" />
+                    <ui:Label class="fs-c-power fs-head__t f-body" text="投手力" />
+                </ui:VisualElement>
+                <ui:VisualElement name="fs-rows" class="fs-rows" />
+            </ui:VisualElement>
+            <ui:VisualElement name="fs-one" class="pl-paper fs-one">
+                <!-- 開く場面（リール → 一番の武器） -->
+                <ui:VisualElement name="fs-board" class="fs-board">
+                    <ui:VisualElement name="fs-board-rays" class="fs-rays fs-rays--board" picking-mode="Ignore" />
+                    <ui:VisualElement class="fs-top">
+                        <ui:Label name="fs-board-name" class="fs-top__name f-display" text="" />
+                        <ui:Label name="fs-board-tb" class="fs-top__tb f-body" text="" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="fs-reels" class="fs-reels" />
+                    <ui:VisualElement name="fs-gem" class="fs-gem" />
+                </ui:VisualElement>
+                <!-- 能力の紙（選手一覧と同じ部品） -->
+                <ui:VisualElement name="fs-sheet" class="fs-sheet">
+                    <ui:VisualElement class="fs-top">
+                        <ui:Label name="fs-name" class="fs-top__name f-display" text="" />
+                        <ui:Label name="fs-tb" class="fs-top__tb f-body" text="" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="fs-powers" class="fs-powers" />
+                    <ui:VisualElement class="fs-cols">
+                        <ui:VisualElement class="fs-col">
+                            <ui:VisualElement class="pl-sec"><ui:Label class="pl-sec__t f-display" text="野手能力" /></ui:VisualElement>
+                            <ui:VisualElement name="fs-fielder" class="pl-abils" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="fs-col fs-col--next">
+                            <ui:VisualElement class="pl-sec"><ui:Label class="pl-sec__t f-display" text="守備力" /></ui:VisualElement>
+                            <ui:VisualElement name="fs-field" class="pl-field" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="fs-col fs-col--next">
+                            <ui:VisualElement class="pl-sec"><ui:Label class="pl-sec__t f-display" text="投手能力" /></ui:VisualElement>
+                            <ui:VisualElement name="fs-pitcher" class="pl-abils" />
+                            <ui:VisualElement name="fs-chart" class="pl-chart" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="fs-skills">
+                        <ui:VisualElement class="pl-sec"><ui:Label class="pl-sec__t f-display" text="特殊能力" /></ui:VisualElement>
+                        <ui:Label name="fs-skills-empty" class="pl-empty f-minor" text="特殊能力はまだ発見されていません" />
+                        <ui:ScrollView name="fs-skills" mode="Vertical" class="pl-skills__list" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <!-- 上の帯は名札より手前（名札は帯の裏から降ってくる） -->
+        <ui:VisualElement class="fs-band">
+            <ui:Label name="fs-title" class="fs-band__title f-display" text="新入部員" />
+            <ui:Label name="fs-left" class="fs-band__left f-body-bd" text="" />
+            <ui:Button name="fs-go" class="fs-band__go f-body-bd" text="練習をはじめる" />
+        </ui:VisualElement>
+        <ui:VisualElement name="fs-sparks" class="fs-cover" picking-mode="Ignore" />
+        <ui:VisualElement name="fs-flash" class="fs-cover fs-flash" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>
