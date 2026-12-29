@@ -79,6 +79,7 @@ namespace KokoSim.Unity.Match
             _gripBatP = _bat.transform.position; _gripBatR = _bat.transform.rotation; _gripHave = true;
             BatGripWeightForTest = w;
             var axis = (_gripBatR * Vector3.up).normalized;
+            DropRearElbow();   // 手の向きは前腕から決めるので、ひじを先に置く
 
             // 両手の並び: 下の手（骨の左手）をグリップエンド側、上の手をそのすぐ上へ。1つの拳に重ねない
             float knob = -_cal.BatLengthM * 0.5f; var along = new float[2]; float width = 0f;

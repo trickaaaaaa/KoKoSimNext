@@ -17,7 +17,7 @@ namespace KokoSim.EditorTests
         [TearDown]
         public void DisposeRig() { _rig?.Dispose(); _rig = null; }
 
-        private sealed class Swing { public List<float> Clip = new(); public List<Vector3> Sweet = new(), Axis = new(); public int Hit; public Vector3 Target, Grip, GripExpected; }
+        private sealed class Swing { public List<float> Clip = new(); public List<Vector3> Sweet = new(), Axis = new(); public List<(float ElbowUp, float WristDeg)> Rear = new(); public int Hit; public Vector3 Target, Grip, GripExpected; }
 
         private Swing Record(DuelPitchOutcome outcome, float x, float y, bool leftBatter, float flight = 0.47f, float phase = 0f)
         {
@@ -35,7 +35,7 @@ namespace KokoSim.EditorTests
             {
                 _rig.Tick(Pose); var f = _rig.SwingForTest; if (!f.Swinging) continue;
                 if (s.Clip.Count > 0 && Mathf.Approximately(s.Clip[^1], f.Clip)) continue;   // 振り終わって止まっている
-                var b = _rig.BatSweetForTest; s.Clip.Add(f.Clip); s.Sweet.Add(b.Sweet); s.Axis.Add(b.Axis);
+                var b = _rig.BatSweetForTest; s.Clip.Add(f.Clip); s.Sweet.Add(b.Sweet); s.Axis.Add(b.Axis); s.Rear.Add(_rig.RearArmForTest);
                 if (Mathf.Abs(f.Clip - f.Contact) < best) { best = Mathf.Abs(f.Clip - f.Contact); s.Hit = s.Clip.Count - 1; s.Target = f.Target; s.Grip = f.Grip; s.GripExpected = f.GripAtContact; }
             }
             Assert.That(s.Clip.Count, Is.GreaterThan(12), "前提: 振っている"); Assert.That(s.Hit, Is.InRange(4, s.Clip.Count - 3), "前提: 当たる前後が録れている");
@@ -94,6 +94,27 @@ namespace KokoSim.EditorTests
                 if (d > 5f) moving++; was = d;
             }
             Assert.That(moving, Is.GreaterThanOrEqualTo(4), "振り下ろしが見えるコマ数");
+        }
+
+        /// <summary>
+        /// バットが寝る頃には、後ろのひじが脇腹まで落ちている。収録のひじは当たる直前まで肩の高さに残り、窮屈に見えた（オーナー指摘 2026-12-29）。
+        /// ひじだけ落として手の向きを残すと、手首が79度折れる。
+        /// </summary>
+        [TestCaseSource(nameof(Pitches))]
+        public void TheRearElbowDropsIntoTheSlot_WithoutBreakingTheWrist(DuelPitchOutcome outcome, float x, float y)
+        {
+            foreach (bool left in new[] { false, true })
+            {
+                var s = Record(outcome, x, y, left); DisposeRig(); int seen = 0; float turned = 0f;
+                for (int i = 1; i <= s.Hit; i++)
+                {
+                    turned = Vector3.Angle(s.Axis[0], s.Axis[i]);
+                    Assert.That(s.Rear[i].WristDeg, Is.LessThan(48f), $"手首の折れ（当たる {s.Hit - i} コマ前・左={left}）");
+                    if (turned < 40f) continue;
+                    seen++; Assert.That(s.Rear[i].ElbowUp, Is.LessThan(-0.15f), $"後ろのひじが高い（当たる {s.Hit - i} コマ前・左={left}）");
+                }
+                Assert.That(seen, Is.GreaterThanOrEqualTo(2), "前提: 振り下ろしの途中が録れている");
+            }
         }
 
         /// <summary>振り終わりは、球の高さ・コース・空振りかどうかによらず同じ形。左打者は鏡写し。</summary>

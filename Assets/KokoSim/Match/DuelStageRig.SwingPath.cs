@@ -26,6 +26,12 @@ namespace KokoSim.Unity.Match
         /// <summary>当たった後に両腕を前へ伸ばす強さと、伸ばし切らない割合。</summary>
         private const float SwingExtendWeight = 0.8f, SwingExtendReach = 0.93f;
 
+        /// <summary>
+        /// 振り下ろしで後ろのひじを脇腹へ落とす向き（下・捕手側）と、落とし終える所（振り下ろしの進みの割合）、当たった後に収録へ返す長さ[クリップ秒]。
+        /// 収録のひじは当たる直前まで肩の高さに残り、バットだけが先に寝て窮屈に見えた（オーナー指摘 2026-12-29）。
+        /// </summary>
+        private const float SwingSlotDown = 1f, SwingSlotBack = 0.25f, SwingSlotBy = 0.55f, SwingSlotReleaseSec = 0.12f;
+
         // 当たる瞬間の握りの位置（ステージの座標。右打者・立ち位置 x=-0.75, z=0.06 のとき）と上下の速さ[m/秒]の実測。
         // 収録は毎回同じなので一定。いまの手から狙うと、手が前へ20cm動くにつれて狙いが回り、当たる直前に回転が鈍る
         private static readonly Vector3 SwingGripAtMiss = new(-0.478f, 0.853f, -0.070f), SwingGripAtHit = new(-0.442f, 0.831f, 0.307f);
@@ -36,6 +42,7 @@ namespace KokoSim.Unity.Match
         private Vector3 _swingFrom, _swingNormal; // 当たる瞬間の向きと、振る面の法線
         private float _swingContact;             // 絵の上で当たる時刻[クリップ秒]（当たる時刻に一番近いコマ）
         private float _swingEase = 1.2f;         // 振り抜きの緩み方
+        private float _swingSlot;                // 後ろのひじを落とす強さ（0..1）
         private float _swingReach, _swingReachAtContact;   // 芯を球へ合わせるための、握りの出し入れ[m]
 
         /// <summary>当たる瞬間の握りの位置（ステージの座標）。</summary>
@@ -52,7 +59,7 @@ namespace KokoSim.Unity.Match
         /// <summary>いまのコマのバットの向き（ワールド）。</summary>
         private Vector3 SwingPathAxis()
         {
-            _swingReach = 0f;
+            _swingReach = 0f; _swingSlot = 0f;
             float t = _batter.Time, contact = _swingAnchorClip;
             if (contact <= 0f) return _batHeldAxis;
             float half = 0.5f * _batter.Speed / PoseFps;
@@ -60,6 +67,7 @@ namespace KokoSim.Unity.Match
             if (!_swingPathSet) SwingDownAxis(contact, contact);   // 当たる時刻より後から始まった（頭出しが遅い）ときも、面だけは決める
 
             float u = Mathf.InverseLerp(_swingContact, SwingEndSec, t), w = 1f - Mathf.Pow(1f - u, _swingEase);
+            _swingSlot = 1f - Ssr(_swingContact, _swingContact + SwingSlotReleaseSec, t);
             _swingReach = _swingReachAtContact * (1f - Ssr(_swingContact, _swingContact + 0.16f, t));
             float yaw = SwingFinishYawDeg * Mathf.Deg2Rad, el = SwingFinishElevDeg * Mathf.Deg2Rad;
             var finish = _root.transform.TransformDirection(new Vector3(Mathf.Cos(yaw) * Mathf.Cos(el) * (_batter.Mirrored ? -1f : 1f), Mathf.Sin(el), Mathf.Sin(yaw) * Mathf.Cos(el)));
@@ -102,6 +110,7 @@ namespace KokoSim.Unity.Match
             _swingEase = Mathf.Clamp(SwingAccelPow * total / seconds * ((SwingEndSec - _swingContact) / Mathf.Max(0.1f, loading ? _batter.SpeedAfterSwitch : _batter.Speed)) / SwingWrapDeg, 1f, 1.5f);
             float s = Mathf.Clamp01(1f - left / seconds);
             if (s <= 0f) return _batHeldAxis;
+            _swingSlot = Smooth(Mathf.Clamp01(s / SwingSlotBy));
             float want = total * Mathf.Pow(s, SwingAccelPow), sum = 0f; prev = _batHeldAxis;
             for (int i = 1; i <= n; i++)
             {
@@ -117,6 +126,17 @@ namespace KokoSim.Unity.Match
                 var b1 = Vector3.Slerp(Vector3.Slerp(_batHeldAxis, lag, x), lag, x); var b2 = Vector3.Slerp(lag, Vector3.Slerp(lag, aim, x), x);
                 return Vector3.Slerp(b1, b2, x).normalized;
             }
+        }
+
+        /// <summary>振り下ろしの間、後ろの腕（骨の右）のひじを脇腹へ落とす。手の位置は動かさない。</summary>
+        private void DropRearElbow()
+        {
+            if (_swingSlot <= 0.001f || _batter.Clip != _swingMissClip || _swingAnchorClip <= 0f) return;
+            var an = _batter.Animator;
+            var shoulder = an.GetBoneTransform(HumanBodyBones.RightUpperArm); var elbow = an.GetBoneTransform(HumanBodyBones.RightLowerArm); var hand = an.GetBoneTransform(HumanBodyBones.RightHand);
+            var slot = (-Vector3.up * SwingSlotDown - _root.transform.forward * SwingSlotBack).normalized; var turned = hand.rotation;
+            DuelIk.TwoBoneIk(shoulder, elbow, hand, hand.position, 0f, Vector3.Slerp((elbow.position - shoulder.position).normalized, slot, _swingSlot));
+            hand.rotation = turned;
         }
 
         /// <summary>当たった後、握りを肩の正面へ寄せて遠くへ出す＝両腕が前へ伸びる。収録は胸の前へたたむので、そのままだと窮屈に見える。</summary>
@@ -146,6 +166,17 @@ namespace KokoSim.Unity.Match
             {
                 var up = _root.transform.InverseTransformDirection(_bat.transform.rotation * Vector3.up).normalized;
                 return (_root.transform.InverseTransformPoint(_bat.transform.position) + up * (_cal.BatLengthM * 0.5f - BatSweetInsetM), up);
+            }
+        }
+
+        /// <summary>検査用: 後ろの腕の、肩から見たひじの高さ[m]と、手首の折れ[度]。</summary>
+        internal (float ElbowUp, float WristDeg) RearArmForTest
+        {
+            get
+            {
+                Vector3 P(HumanBodyBones b) => _batter.Animator.GetBoneTransform(b).position;
+                var e = P(HumanBodyBones.RightLowerArm); var h = P(HumanBodyBones.RightHand);
+                return (e.y - P(HumanBodyBones.RightUpperArm).y, Vector3.Angle(h - e, P(HumanBodyBones.RightMiddleProximal) - h));
             }
         }
 
