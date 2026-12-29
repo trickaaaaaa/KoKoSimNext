@@ -889,4 +889,11 @@ public sealed record FieldingCoefficients
     /// 背走しながら肩越しに捕る想定だが、いまの既定は <see cref="LineDriveReachHeightM"/> と同じ2.2m（どちらも2.20）。0以下＝無効。
     /// </summary>
     public double InfieldDescendingCatchHeightM { get; init; } = 2.2;
+
+    /// <summary>
+    /// 外野手優先の境目[m]（オーナー承認 2026-12-30）。内野手が定位置からこの距離以上、後ろへ下がって捕る飛球は、外野手も捕球予算の内側に
+    /// 届くなら、前へ出てくる外野手が捕る。捕り手は到達の早い順で選ぶため、反応と出足の速い内野手が25m背走して、すぐ後ろの外野手より
+    /// 先に捕っていた（どちらも届く飛球の全部）。これより浅い飛球と、外野手が届かない飛球は従来どおり。0以下＝無効。
+    /// </summary>
+    public double OutfielderPriorityBackM { get; init; } = 15.0;
 }

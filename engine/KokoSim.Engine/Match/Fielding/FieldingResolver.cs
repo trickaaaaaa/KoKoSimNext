@@ -2246,7 +2246,10 @@ public static class FieldingResolver
                     best = f;
                 }
             }
-            if (best is not null) return new LineDriveCatch(best, s.TimeSeconds, s.Position, bestReach, bestBudget);
+            if (best is null) continue;
+            // 深く下がる内野手より、前へ出てくる外野手が優先（着地点の判定に任せる）
+            if (descending && OutfielderTakesIt(fielders, best, samples[^1].Position, hangTimeSeconds, wallPenaltySeconds, coeff) is not null) return null;
+            return new LineDriveCatch(best, s.TimeSeconds, s.Position, bestReach, bestBudget);
         }
         return null;
     }
@@ -2306,7 +2309,34 @@ public static class FieldingResolver
                 best = f; bestReach = reach; bestBudget = budget; bestMargin = budget - reach;
             }
         }
+        if (found && OutfielderTakesIt(fielders, best, target, hangTimeSeconds, wallPenaltySeconds, coeff) is { } outfield) return outfield;
         return (best, bestReach, bestBudget);
+    }
+
+    /// <summary>
+    /// 内野手 <paramref name="catcher"/> が <see cref="FieldingCoefficients.OutfielderPriorityBackM"/> 以上うしろへ下がって捕る飛球を、代わりに捕る外野手
+    /// （捕球予算の内側に届く外野手のうち、到達が最も早い者）。境目より浅い・外野手が届かないなら null。乱数不使用。
+    /// </summary>
+    private static (Fielder Fielder, double Reach, double Budget)? OutfielderTakesIt(
+        IReadOnlyList<Fielder> fielders, Fielder catcher, Vector3D target, double hangTimeSeconds, double wallPenaltySeconds,
+        FieldingCoefficients coeff)
+    {
+        if (coeff.OutfielderPriorityBackM <= 0.0 || IsOutfield(catcher.Position)) return null;
+        var back = Math.Sqrt(target.X * target.X + target.Z * target.Z)
+                   - Math.Sqrt(catcher.Location.X * catcher.Location.X + catcher.Location.Z * catcher.Location.Z);
+        if (back < coeff.OutfielderPriorityBackM) return null;
+        (Fielder, double, double)? taken = null;
+        var fastest = double.MaxValue;
+        foreach (var f in fielders)
+        {
+            if (!IsOutfield(f.Position)) continue;
+            var reach = AirReachTime(f, target, coeff);
+            var budget = CatchTimeBudget(hangTimeSeconds, f, coeff) - wallPenaltySeconds;
+            if (reach > budget || reach >= fastest) continue;
+            fastest = reach;
+            taken = (f, reach, budget);
+        }
+        return taken;
     }
 
     private static Fielder NearestInfielder(IReadOnlyList<Fielder> fielders, Vector3D target)
