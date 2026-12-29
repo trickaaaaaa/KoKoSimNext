@@ -342,7 +342,7 @@ namespace KokoSim.Unity.Players
                     GrowthField(p, "投手", "pitching"), GrowthField(p, "打撃", "batting"), GrowthField(p, "守備", "defense"),
                 },
             });
-            v.Hidden.Add(new HiddenParam("投手センス", p.PitcherSenseReading is { } sense ? Tiers.FromStrength(sense).ToString() : null));
+            v.Hidden.Add(new HiddenParam("投手センス", p.PitcherSenseReading is { } sense ? HiddenParameters.PitcherSenseName(sense) : null));
             // 性格（設計書23 §4・issue #935）: タイプ名は4軸そろったときだけ。軸は高い側か低い側かだけで値は出さない。
             // 下見で分かっている子は本人のタイプ名＝スカウト画面で見えていた名前（全部の軸が中立の「普通」も同じになる）。
             var reading = p.PersonalityReading;

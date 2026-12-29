@@ -1092,9 +1092,9 @@ namespace KokoSim.Unity.Home
                         ? name + " の「" + KokoSim.Unity.Shell.SkillCatalogProvider.Name(hs) + "」に気づいた。"
                         : name + " について何か気づいた。";
                 case InsightTopic.PitcherSense:
-                    // 投手センスの見立て（issue #1472）。断定しない（読み違えもある）。
+                    // 投手センスの見立て（issue #1472）。断定しない（読み違えもある）。選手画面の欄と同じ5段の言葉で言う。
                     return n.PitcherSenseReading is { } sense
-                        ? name + " の投手センスは " + Tiers.FromStrength(sense) + " くらいかもしれない。"
+                        ? name + "の投手センスは" + HiddenParameters.PitcherSenseName(sense) + "かもしれない。"
                         : name + " について何か気づいた。";
                 case InsightTopic.Potential:
                     // 才能上限の見立て（issue #3465）。どのくらいの選手になれそうかを、選手画面の欄と同じ言葉で言う。

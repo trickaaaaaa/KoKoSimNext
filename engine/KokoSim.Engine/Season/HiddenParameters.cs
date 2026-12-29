@@ -44,6 +44,19 @@ public static class HiddenParameters
         _ => "うまく育っても、" + PotentialName(tier) + "どまりかもしれない。",
     };
 
+    /// <summary>
+    /// 投手センス（表示Lv）を5段の言葉にする（オーナー決定 2026-12-29）。全員が同じ分布（物理Lvで平均30・σ10）なので、
+    /// 真ん中の約4割を「普通」にして1σごとに左右対称に切る。能力と同じランク（A〜G）では、上位1割の選手でも F に見えていた。
+    /// </summary>
+    public static string PitcherSenseName(int display) => Players.AbilityScale.Phys(display) switch
+    {
+        >= 45 => "すごく高い",
+        >= 35 => "高い",
+        >= 25 => "普通",
+        >= 15 => "低い",
+        _ => "すごく低い",
+    };
+
     /// <summary>故障耐性（0〜100）を3段に分ける。</summary>
     public static InjuryResistanceLevel InjuryResistanceOf(double value)
         => value >= 65 ? InjuryResistanceLevel.Strong : value >= 40 ? InjuryResistanceLevel.Normal : InjuryResistanceLevel.Weak;

@@ -106,6 +106,25 @@ namespace KokoSim.EditorTests
             CollectionAssert.AreEquivalent(new[] { InsightTopic.Potential, InsightTopic.InjuryResistance }, seen);
         }
 
+        [TestCase(45, "すごく高い")]
+        [TestCase(30, "高い")]
+        [TestCase(23, "普通")]
+        [TestCase(12, "低い")]
+        [TestCase(3, "すごく低い")]
+        public void PitcherSense_NoticeAndScreenUseTheSameWord(int sense, string word)
+        {
+            var p = RosterService.Active[0];
+            p.PitcherSense = sense;
+            var c = new InsightCoefficients
+            {
+                BaseWeeklyProb = 1.0, AccuracyBase = 1.0, AccuracyPerTalentEye = 0, AccuracyMax = 1.0,
+                RecentGrowthTopicProb = 0, HiddenSkillTopicProb = 0, PersonalityTopicProb = 0, PitcherSenseTopicProb = 1.0,
+            };
+            var notice = InsightModel.Week(new[] { p }, 50, new Xoshiro256Random(9), c).Single();
+            Assert.AreEqual(p.Name + "の投手センスは" + word + "かもしれない。", KokoSim.Unity.Home.HomeState.InsightText(notice));
+            Assert.AreEqual(word, HiddenOf(p.Name)["投手センス"].Value);
+        }
+
         [Test]
         public void KnownPotential_FollowsLaterRises()
         {
