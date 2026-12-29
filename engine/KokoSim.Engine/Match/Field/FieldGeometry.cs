@@ -184,8 +184,11 @@ public sealed record FieldGeometry
         // 広がるので三遊間・一二塁間の空きは小さく済む（Balance CLI corner-line-games 12000試合の実測）。
         // MLB Statcast の標準守備位置の範囲（三塁手は右打者に線から 3〜15°・本塁から 80〜130ft）に入る。
         (FieldPosition.FirstBase, new Vector3D(19.12, 0, 24.71)),
-        (FieldPosition.SecondBase, new Vector3D(9.0, 0, 40.0)),
-        (FieldPosition.Shortstop, new Vector3D(-9.0, 0, 40.0)),
+        // 二塁手・遊撃手は**右打者・走者なし**の位置（2026-12-29 オーナーが図の上で決めた高校野球の位置）。左打者・走者一塁では
+        // <see cref="Tactics.BatterSideAlignment"/>・<see cref="Tactics.RunnerAlignment"/> がここから動かす。
+        // 旧値は打者の左右によらず (±9.0, 40.0)＝ベースに寄りすぎて、三遊間・一二塁間が広く、二遊間のゴロがほとんど抜けなかった。
+        (FieldPosition.SecondBase, new Vector3D(11.6, 0, 39.2)),
+        (FieldPosition.Shortstop, new Vector3D(-11.7, 0, 38.7)),
         (FieldPosition.ThirdBase, new Vector3D(-19.12, 0, 24.71)),
         (FieldPosition.LeftField, new Vector3D(-37.6, 0, 70.6)),
         (FieldPosition.CenterField, new Vector3D(0, 0, 82.0)),

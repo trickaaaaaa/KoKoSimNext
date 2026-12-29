@@ -319,15 +319,31 @@ public sealed record TacticsCoefficients
     /// （ファウル線側=+X・本塁寄り=−Z）。実際の一塁手は走者を見ながらベースのすぐファウル側に立つ。</summary>
     public double FirstBaseHoldFoulOffsetM { get; init; } = 1.0;
     public double FirstBaseHoldHomeOffsetM { get; init; } = 0.3;
-    /// <summary>併殺態勢（走者一塁・2アウト未満）: 二塁手・遊撃手が二塁方向（横）へ寄る量[m]。</summary>
-    public double DoublePlayLateralShiftM { get; init; } = 1.5;
-    /// <summary>併殺態勢: 二塁手・遊撃手が本塁方向（前）へ寄る量[m]。</summary>
-    public double DoublePlayForwardShiftM { get; init; } = 1.5;
+    /// <summary>併殺態勢（走者一塁・2アウト未満）: 二塁手が二塁方向（横）へ寄る量[m]。標準の位置 (11.6, 39.2) → (8.3, 38.6)（2026-12-29 オーナー決定）。</summary>
+    public double DoublePlayLateralShiftM { get; init; } = 3.3;
+    /// <summary>併殺態勢: 二塁手が本塁方向（前）へ寄る量[m]。</summary>
+    public double DoublePlayForwardShiftM { get; init; } = 0.6;
+    /// <summary>併殺態勢: 遊撃手が二塁方向（横）へ寄る量[m]。標準の位置 (−11.7, 38.7) → (−8.2, 39.1)（2026-12-29 オーナー決定）。</summary>
+    public double DoublePlayShortstopLateralShiftM { get; init; } = 3.5;
+    /// <summary>併殺態勢: 遊撃手が本塁方向（前）へ寄る量[m]（負＝わずかに下がる）。</summary>
+    public double DoublePlayShortstopForwardShiftM { get; init; } = -0.4;
     /// <summary>二塁走者へのけん制位置（走者二塁）: 遊撃手だけが二塁方向（横）へ寄る量[m]。</summary>
     public double SecondBasePickoffLateralShiftM { get; init; } = 1.0;
     /// <summary>併殺態勢とけん制の寄りが重なる場面（例: 一二塁）で、遊撃手が二塁ベースへ寄りすぎないための
     /// 横方向の寄りの合計上限[m]（二塁手の併殺の寄りとは独立）。</summary>
-    public double ShortstopMaxLateralShiftTowardSecondM { get; init; } = 3.0;
+    public double ShortstopMaxLateralShiftTowardSecondM { get; init; } = 4.5;
+
+    // ===== 打者の左右の初期守備位置（設計書09 §2.1b・2026-12-29 オーナー決定）。標準の位置＝右打者。左打者のときの寄せ[m]
+    // （X＝一塁側が正・Z＝センター方向が正）。判定式は BatterSideAlignment に集約する。 =====
+    /// <summary>左打者: 二塁手 (11.6, 39.2) → (14.8, 35.9)。</summary>
+    public double LeftBatterSecondBaseShiftXM { get; init; } = 3.2;
+    public double LeftBatterSecondBaseShiftZM { get; init; } = -3.3;
+    /// <summary>左打者: 遊撃手 (−11.7, 38.7) → (−9.5, 39.8)。</summary>
+    public double LeftBatterShortstopShiftXM { get; init; } = 2.2;
+    public double LeftBatterShortstopShiftZM { get; init; } = 1.1;
+    /// <summary>左打者: 三塁手 (−19.1, 24.7) → (−17.4, 28.8)。走者一塁・2アウト未満とバントシフトでは動かさない。</summary>
+    public double LeftBatterThirdBaseShiftXM { get; init; } = 1.7;
+    public double LeftBatterThirdBaseShiftZM { get; init; } = 4.1;
 
     // ===== 1球采配（設計書15 §2.3, Phase C。C-1のno-opゲートで従来と完全一致を確認済み、C-2で実装） =====
     /// <summary>

@@ -1568,10 +1568,19 @@ tactics:
   # 走者状況の初期守備位置（issue #2122・設計書09 §2.1 追補）: AlignmentTactics の後に RunnerAlignment が重ねる
   first_base_hold_foul_offset_m: 1.0   # 一塁手がベースに付く位置: 塁からファウル線側へのオフセット[m]
   first_base_hold_home_offset_m: 0.3   # 同: 塁から本塁寄りへのオフセット[m]
-  double_play_lateral_shift_m: 1.5     # 併殺態勢（走者一塁・2アウト未満）: 二塁手・遊撃手の二塁方向への寄り[m]。issue #2249（オーナー決定 2026-12-10）: 2.5→1.5＝二遊間が5m狭まり中前のゴロがほぼ抜けなかった。出典の「二塁方向へ2〜4歩」の内側
-  double_play_forward_shift_m: 1.5     # 併殺態勢: 二塁手・遊撃手の本塁方向（前）への寄り[m]
+  # 併殺態勢・左打者の寄せは、オーナーが図の上で決めた高校野球の位置（2026-12-29）。標準の位置は右打者・走者なし＝FieldGeometry
+  double_play_lateral_shift_m: 3.3  # 併殺態勢（走者一塁・2アウト未満）: 二塁手が二塁方向へ寄る量[m]。(11.6, 39.2)→(8.3, 38.6)
+  double_play_forward_shift_m: 0.6  # 併殺態勢: 二塁手が前へ寄る量[m]
+  double_play_shortstop_lateral_shift_m: 3.5  # 併殺態勢: 遊撃手が二塁方向へ寄る量[m]。(-11.7, 38.7)→(-8.2, 39.1)
+  double_play_shortstop_forward_shift_m: -0.4  # 併殺態勢: 遊撃手が前へ寄る量[m]（負＝わずかに下がる）
   second_base_pickoff_lateral_shift_m: 1.0  # 二塁走者へのけん制位置（走者二塁）: 遊撃手だけの二塁方向への寄り[m]。issue #2249: 2.0→1.0＝遊撃手は投球と同時に守る位置へ戻るので、打球が飛ぶ時点の寄りは小さい
-  shortstop_max_lateral_shift_toward_second_m: 3.0  # 併殺態勢とけん制の寄りが重なるときの、遊撃手の横方向の寄りの合計上限[m]
+  shortstop_max_lateral_shift_toward_second_m: 4.5  # 併殺態勢とけん制の寄りが重なるときの、遊撃手の横方向の寄りの合計上限[m]
+  left_batter_second_base_shift_x_m: 3.2   # 左打者: 二塁手 (11.6, 39.2)→(14.8, 35.9)。X＝一塁側が正・Z＝センター方向が正
+  left_batter_second_base_shift_z_m: -3.3
+  left_batter_shortstop_shift_x_m: 2.2     # 左打者: 遊撃手 (-11.7, 38.7)→(-9.5, 39.8)
+  left_batter_shortstop_shift_z_m: 1.1
+  left_batter_third_base_shift_x_m: 1.7    # 左打者: 三塁手 (-19.1, 24.7)→(-17.4, 28.8)。走者一塁・2アウト未満とバントシフトでは動かさない
+  left_batter_third_base_shift_z_m: 4.1
   # 配球方針の重み（§2.2）
   fastball_heavy_share_delta: 0.25
   breaking_heavy_share_delta: -0.25

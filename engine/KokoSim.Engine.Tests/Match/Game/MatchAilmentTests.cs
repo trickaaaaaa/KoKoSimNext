@@ -333,7 +333,7 @@ public sealed class MatchAilmentTests
     [Fact]
     public void Cramps_HappenAboutOnceInThreeHotGames()
     {
-        var mean = new[] { 32.0, 33.0, 34.0 }.Average(t => CrampsPerGame(t, 400));
+        var mean = new[] { 32.0, 33.0, 34.0 }.Average(t => CrampsPerGame(t, 1600));   // 400試合だと 0.38〜0.44 と揺れる（1600試合の実測 0.41）
         Assert.InRange(mean, 0.25, 0.42);
     }
 

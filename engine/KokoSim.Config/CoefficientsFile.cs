@@ -3192,7 +3192,15 @@ public static class CoefficientsLoader
         public double DoublePlayLateralShiftM { get; set; } = D.DoublePlayLateralShiftM;
         public double DoublePlayForwardShiftM { get; set; } = D.DoublePlayForwardShiftM;
         public double SecondBasePickoffLateralShiftM { get; set; } = D.SecondBasePickoffLateralShiftM;
+        public double DoublePlayShortstopLateralShiftM { get; set; } = D.DoublePlayShortstopLateralShiftM;
+        public double DoublePlayShortstopForwardShiftM { get; set; } = D.DoublePlayShortstopForwardShiftM;
         public double ShortstopMaxLateralShiftTowardSecondM { get; set; } = D.ShortstopMaxLateralShiftTowardSecondM;
+        public double LeftBatterSecondBaseShiftXM { get; set; } = D.LeftBatterSecondBaseShiftXM;
+        public double LeftBatterSecondBaseShiftZM { get; set; } = D.LeftBatterSecondBaseShiftZM;
+        public double LeftBatterShortstopShiftXM { get; set; } = D.LeftBatterShortstopShiftXM;
+        public double LeftBatterShortstopShiftZM { get; set; } = D.LeftBatterShortstopShiftZM;
+        public double LeftBatterThirdBaseShiftXM { get; set; } = D.LeftBatterThirdBaseShiftXM;
+        public double LeftBatterThirdBaseShiftZM { get; set; } = D.LeftBatterThirdBaseShiftZM;
         // 配球方針の重み
         public double FastballHeavyShareDelta { get; set; } = D.FastballHeavyShareDelta;
         public double BreakingHeavyShareDelta { get; set; } = D.BreakingHeavyShareDelta;
@@ -3350,7 +3358,15 @@ public static class CoefficientsLoader
             DoublePlayLateralShiftM = DoublePlayLateralShiftM,
             DoublePlayForwardShiftM = DoublePlayForwardShiftM,
             SecondBasePickoffLateralShiftM = SecondBasePickoffLateralShiftM,
+            DoublePlayShortstopLateralShiftM = DoublePlayShortstopLateralShiftM,
+            DoublePlayShortstopForwardShiftM = DoublePlayShortstopForwardShiftM,
             ShortstopMaxLateralShiftTowardSecondM = ShortstopMaxLateralShiftTowardSecondM,
+            LeftBatterSecondBaseShiftXM = LeftBatterSecondBaseShiftXM,
+            LeftBatterSecondBaseShiftZM = LeftBatterSecondBaseShiftZM,
+            LeftBatterShortstopShiftXM = LeftBatterShortstopShiftXM,
+            LeftBatterShortstopShiftZM = LeftBatterShortstopShiftZM,
+            LeftBatterThirdBaseShiftXM = LeftBatterThirdBaseShiftXM,
+            LeftBatterThirdBaseShiftZM = LeftBatterThirdBaseShiftZM,
             FastballHeavyShareDelta = FastballHeavyShareDelta,
             BreakingHeavyShareDelta = BreakingHeavyShareDelta,
             ControlFirstAimSigmaFactor = ControlFirstAimSigmaFactor,
