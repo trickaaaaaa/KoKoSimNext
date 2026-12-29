@@ -30,6 +30,10 @@ public sealed class LowTierRegressionTests
     /// <summary>D(50) の完封され率を判定する試合数（issue #2090。400試合だと揺れ ±1.8pt で、当時の上限 0.20 に余裕が無かった。いまの上限は 0.14）。</summary>
     private const int ShutoutGamesVsD50 = 2000;
 
+    /// <summary>C(60) の完封され率を判定する試合数。400試合だと、10シードで 24.7〜31.2%（main）と揺れ、上限 0.32 の際に来る
+    /// （平均 28.0%→28.5% しか動いていない変更で、seed2024 だけが 33.0% になった）。2000試合なら 28.0%／29.6%。</summary>
+    private const int ShutoutGamesVsC60 = 2000;
+
     /// <summary>E(45) の完封コールド負け率を判定する試合数（issue #2983。800試合だとシードごとの揺れが ±1pt で、上限 0.07 の際を行き来した）。</summary>
     private const int MercyShutoutGamesVsE45 = 2000;
 
@@ -67,8 +71,11 @@ public sealed class LowTierRegressionTests
             games: ShutoutGamesVsD50, seed, coeffPath, new RosterCoefficients(), new[] { 50.0 })[0];
         Assert.True(targets.ManagerShutoutRateVsD50.Contains(d50Wide.AwayShutoutRate),
             $"自校の完封され率 vs D(50) {d50Wide.AwayShutoutRate:P1}（{ShutoutGamesVsD50}試合）が帯外");
-        Assert.True(targets.ManagerShutoutRateVsC60.Contains(c60.AwayShutoutRate),
-            $"自校の完封され率 vs C(60) {c60.AwayShutoutRate:P1} が帯外");
+        // C(60) も同じ理由で 2000試合で測り直す（得点と勾配は 400試合のまま）。
+        var c60Wide = TierMatchupSimulation.MeasureManagerLadder(
+            games: ShutoutGamesVsC60, seed, coeffPath, new RosterCoefficients(), new[] { 60.0 })[0];
+        Assert.True(targets.ManagerShutoutRateVsC60.Contains(c60Wide.AwayShutoutRate),
+            $"自校の完封され率 vs C(60) {c60Wide.AwayShutoutRate:P1}（{ShutoutGamesVsC60}試合）が帯外");
 
         // 勾配＝表示1ティア（強度10ポイント）ごとの得点比。40→50 と 50→60 の平均で見る
         // （片方だけだと、その1マスの乱数の癖と勾配の変化が区別できない）。
