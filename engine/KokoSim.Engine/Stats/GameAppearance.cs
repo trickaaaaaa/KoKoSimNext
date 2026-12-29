@@ -41,7 +41,7 @@ public sealed record GameAppearance
     /// <summary>
     /// 片チームの記録から、名前の一致する選手の出場のしかたを引く（記録は選手を名前で持つ）。
     /// <para>救援投手の打撃成績の行は <see cref="BoxEntry.Starter"/> のまま来るので、打順の枠の2人目以降かどうかと
-    /// 登板の順で見分ける。先発で野手だった選手が途中から投げたときは先発のまま（就いた位置の並びで分かる）。</para>
+    /// 最初に就いた位置で見分ける。先発で野手だった選手が途中から投げたときは先発のまま（就いた位置の並びで分かる）。</para>
     /// </summary>
     public static GameAppearance? Find(MatchRecordSide side, string name)
     {
@@ -81,12 +81,13 @@ public sealed record GameAppearance
     private static AppearanceEntry EntryOf(
         MatchRecordBatter? bat, bool opensSlot, IReadOnlyList<FieldPosition> positions, int firstOuting)
     {
-        if (bat is null) return firstOuting == 0 ? AppearanceEntry.Starter : AppearanceEntry.Relief;
+        // 1人目の投手は先発。DHのある試合で、DH解除のあと途中から打順に入っても（枠の2人目でも）先発のまま
+        if (firstOuting == 0) return AppearanceEntry.Starter;
+        if (bat is null) return AppearanceEntry.Relief;
         if (bat.Entry == BoxEntry.PinchHit) return AppearanceEntry.PinchHit;
         if (bat.Entry == BoxEntry.PinchRun) return AppearanceEntry.PinchRun;
         if (opensSlot && bat.Entry == BoxEntry.Starter) return AppearanceEntry.Starter;
-        return firstOuting > 0 && positions.Count > 0 && positions[0] == FieldPosition.Pitcher
-            ? AppearanceEntry.Relief : AppearanceEntry.Defense;
+        return positions.Count > 0 && positions[0] == FieldPosition.Pitcher ? AppearanceEntry.Relief : AppearanceEntry.Defense;
     }
 
     private static IReadOnlyList<FieldPosition> PositionsOf(MatchRecordBatter? bat)

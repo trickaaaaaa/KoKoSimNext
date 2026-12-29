@@ -81,6 +81,7 @@ screens:
       - show: PlayerList
       - call: EventService.Clear()
       - show: PlayerList
+      - click: tab-abilities-btn
       - wait: 10
       - shot: 01-list
       - click: tab-stats-btn

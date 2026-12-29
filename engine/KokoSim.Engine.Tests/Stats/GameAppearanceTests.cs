@@ -84,6 +84,18 @@ public sealed class GameAppearanceTests
         Assert.Null(GameAppearance.Find(side, "救援")!.Batting);
     }
 
+    /// <summary>DHのある試合の先発投手が、DH解除で途中から打順に入る（枠の2人目）。途中出場ではない。</summary>
+    [Theory]
+    [InlineData(BoxEntry.DefensiveSub)]
+    [InlineData(BoxEntry.PinchHit)]
+    public void StartingPitcher_WhoEntersTheOrderAfterTheDhIsLost_IsStillAStarter(BoxEntry entry)
+    {
+        var side = Side(
+            new[] { Bat(4, "指名", Dh, BoxEntry.Starter, Dh), Bat(4, "先発", P, entry, P) },
+            new[] { Pit("先発", 27) });
+        Expect(side, "先発", 4, AppearanceEntry.Starter, P);
+    }
+
     [Fact]
     public void PinchHitter_WithAndWithoutTakingTheField()
     {
