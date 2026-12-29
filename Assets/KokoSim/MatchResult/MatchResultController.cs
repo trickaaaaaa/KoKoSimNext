@@ -101,7 +101,7 @@ namespace KokoSim.Unity.MatchResult
             var head = Row("mres-line__row", "mres-line__row--head");
             head.Add(Cell("", "mres-line__team"));
             for (var i = 1; i <= v.InningCount; i++) head.Add(Cell(i.ToString(), "mres-line__inn", "mres-line__h", "f-num"));
-            head.Add(Cell("計", "mres-line__total", "mres-line__h", "mres-line__h--sum", "f-body-bd"));
+            head.Add(Cell("計", "mres-line__total", "mres-line__h", "f-body-bd"));
             head.Add(Cell("安", "mres-line__stat", "mres-line__h", "f-body"));
             head.Add(Cell("失", "mres-line__stat", "mres-line__h", "f-body"));
             host.Add(head);
@@ -123,12 +123,12 @@ namespace KokoSim.Unity.MatchResult
                 var s = r.Innings[i];
                 var c = s is { } n
                     ? Cell(n.ToString(), "mres-line__inn", "mres-line__runs", n == 0 ? "mres-zero" : "mres-ink")
-                    : Cell("×", "mres-line__inn", "mres-line__x", "f-body");
+                    : Cell("×", "mres-line__inn", "mres-line__x", "f-minor");
                 row.Add(c);
             }
             row.Add(Cell(r.Runs.ToString(), "mres-line__total", "mres-line__sum"));
-            row.Add(Cell(r.Hits.ToString(), "mres-line__stat", "mres-line__v", "f-num"));
-            row.Add(Cell(r.Errors.ToString(), "mres-line__stat", "mres-line__v", "f-num"));
+            row.Add(Cell(r.Hits.ToString(), "mres-line__stat", "mres-line__v", "f-num-bd"));
+            row.Add(Cell(r.Errors.ToString(), "mres-line__stat", "mres-line__v", "f-num-bd"));
             return row;
         }
 
@@ -215,7 +215,7 @@ namespace KokoSim.Unity.MatchResult
                 if (i == 3 || i == 6) c.AddToClassList("mres-c--group");
                 row.Add(c);
             }
-            var avg = Cell(b.Average, "mres-c-avg", "mres-num", total ? "f-num-bd" : "f-num");
+            var avg = Cell(b.Average, "mres-c-avg", "mres-num", total ? "f-num-bd" : b.AverageDim ? "f-minor" : "f-num");
             avg.AddToClassList(b.AverageDim ? "mres-zero" : "mres-ink");
             row.Add(avg);
             return row;
@@ -278,7 +278,7 @@ namespace KokoSim.Unity.MatchResult
                 _ => "mres-pa--none",
             };
             var strong = c.Kind is MatchResultPaKind.Hit or MatchResultPaKind.HomeRun or MatchResultPaKind.Walk or MatchResultPaKind.Error;
-            return Cell(c.Text, "mres-c-pa", "mres-pa", cls, strong ? "f-body-bd" : "f-body");
+            return Cell(c.Text, "mres-c-pa", "mres-pa", cls, strong ? "f-body-bd" : "f-minor");
         }
 
         private static VisualElement PosChip(string text, MatchResultPosKind kind)
@@ -310,7 +310,7 @@ namespace KokoSim.Unity.MatchResult
         private static Label NumCell(int v, bool strong, bool red, string widthClass)
         {
             var c = Cell(v.ToString(), widthClass, "mres-num");
-            if (v == 0) { c.AddToClassList("mres-zero"); c.AddToClassList("f-num"); return c; }
+            if (v == 0) { c.AddToClassList("mres-zero"); c.AddToClassList("f-minor"); return c; }
             c.AddToClassList(red ? "mres-hr" : "mres-ink");
             c.AddToClassList(strong || red ? "f-num-bd" : "f-num");
             return c;

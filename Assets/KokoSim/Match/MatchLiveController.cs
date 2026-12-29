@@ -5488,7 +5488,7 @@ namespace KokoSim.Unity.Match
             count.AddToClassList("mside-pitcher__count");
             countLabel = MakeLabel(pitches.ToString(), "mside-pitcher__n", "f-num-bd");
             count.Add(countLabel);
-            count.Add(MakeLabel("球", "mside-pitcher__u", "f-body"));
+            count.Add(MakeLabel("球", "mside-pitcher__u", "f-minor"));
             row.Add(count);
             return row;
         }
@@ -5801,7 +5801,7 @@ namespace KokoSim.Unity.Match
         {
             if (v == null) return;
             v.text = text;
-            v.EnableInClassList("f-num", IsNumText(text));
+            v.EnableInClassList("f-num-bd", IsNumText(text));
         }
 
         /// <summary>
@@ -5966,7 +5966,7 @@ namespace KokoSim.Unity.Match
             var v = MakeLabel(val, "mhud-cell__val");
             // 該当なしの「—」に .f-num を付けると欠字になった（旧・Oswald は ASCII しか収録していなかった。設計書22 で Noto Sans JP になった今は載るが、作法は残している）。
             // 数字のときだけ載せる＝UiComponents の IsNumericCell と同じ作法。
-            if (IsNumText(val)) v.AddToClassList("f-num");
+            if (IsNumText(val)) v.AddToClassList("f-num-bd");
             if (valMod != null) v.AddToClassList(valMod);
             cell.Add(v);
             return cell;

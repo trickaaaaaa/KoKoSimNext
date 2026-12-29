@@ -667,7 +667,7 @@ namespace KokoSim.Unity.Match
             }
             foreach (var p in _opt.UsedReserves) _inRows.Add(BenchRow(p, used: true, picked: false));
             if (_opt.Reserves.Count == 0 && _opt.UsedReserves.Count == 0)
-                _inRows.Add(Text("控えが登録されていない。", "sx-empty"));
+                _inRows.Add(Text("控えが登録されていない。", "sx-empty f-minor"));
         }
 
         // ── 守備中：左＝打順表（守備の割当10枠） ──
@@ -842,7 +842,7 @@ namespace KokoSim.Unity.Match
             foreach (var p in _opt.UsedReserves)
                 _inRows.Add(BenchRow(p, used: true, picked: false));
             if (_cands.Count == 0 && !_opt.UsedReserves.Any())
-                _inRows.Add(Text("控えが登録されていない。", "sx-empty"));
+                _inRows.Add(Text("控えが登録されていない。", "sx-empty f-minor"));
 
             // 文脈の追加選択（選ばなければ既定挙動）。
             var a = Picked(_pickedSlot);
@@ -1126,7 +1126,7 @@ namespace KokoSim.Unity.Match
             el.Clear();
             if (p == null)
             {
-                el.Add(Text("未選択", "sx-pcard__empty"));
+                el.Add(Text("未選択", "sx-pcard__empty f-minor"));
                 return;
             }
             var top = new VisualElement();
@@ -1253,7 +1253,7 @@ namespace KokoSim.Unity.Match
             var chip = UiComponents.RankChipLegacy(KokoSim.Engine.Nation.Tiers.FromStrength(vals[i]).ToString());
             chip.AddToClassList("sx-chip20");
             cell.Add(chip);
-            cell.Add(Text(vals[i].ToString(), "sx-apt__v f-num"));
+            cell.Add(Text(vals[i].ToString(), "sx-apt__v f-num-bd"));
             return cell;
         }
 
@@ -1373,7 +1373,7 @@ namespace KokoSim.Unity.Match
                     chip.AddToClassList("f-body-bd");
                     return chip;
                 case NotePartKind.Muted:
-                    return Text(part.Text, ready ? "sx-note__muted" : "sx-note__hint");
+                    return Text(part.Text, ready ? "sx-note__muted f-minor" : "sx-note__hint f-minor");
                 default:
                     return Text(part.Text, "sx-note__t");
             }

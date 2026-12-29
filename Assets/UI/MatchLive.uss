@@ -137,7 +137,7 @@
 .tmo-title { font-size: 32px; letter-spacing: 7.7px; color: var(--sbk-text); }
 .tmo-scrim .tmo-pill {
     font-size: 14px;
-    color: var(--sbk-info);
+    color: var(--tx-1);
     background-color: var(--sbk-rule-soft);
     border-radius: 999px;
     padding: 4px 14px;
@@ -151,7 +151,7 @@
     border-top-width: 2px; border-top-color: var(--sbk-ink);
     border-bottom-width: 1px; border-bottom-color: var(--sbk-rule);
 }
-.tmo-cap { font-size: 14px; color: var(--sbk-sub); }
+.tmo-cap { font-size: 14px; color: var(--tx-1); }
 .tmo-situ__inning {
     width: 170px; flex-shrink: 0;
     padding: 14px 18px 14px 4px;
@@ -197,8 +197,7 @@
 .tmo-team--away { align-items: flex-end; }
 .tmo-team--home { align-items: flex-start; }
 .tmo-team__name-row { flex-direction: row; align-items: center; margin-bottom: 2px; }
-.tmo-team__name { font-size: 14px; color: var(--sbk-sub); }
-.tmo-team__name--own { color: var(--sbk-text); }
+.tmo-team__name { font-size: 14px; color: var(--tx-1); }
 .tmo-scrim .tmo-own-badge {
     font-size: 14px;
     color: var(--color-on-fill);
@@ -212,7 +211,7 @@
 .tmo-team__score { font-size: 36px; color: var(--sbk-text); }
 .tmo-team__score--own { color: var(--color-accent); }
 /* 「–」は点数の数字の高さに合わせる（校名の行ぶん下げる）。 */
-.tmo-scrim .tmo-score-sep { font-size: 18px; color: var(--sbk-mute); margin: 22px 14px 0 14px; }
+.tmo-scrim .tmo-score-sep { font-size: 18px; color: var(--tx-2); margin: 22px 14px 0 14px; }
 
 /* 3. 対戦欄（列 64 / 32 / 148 / 可変 / 196 / 30・行の高さ54・列間14） */
 .tmo-matchup { flex-shrink: 0; margin-top: 22px; }
@@ -222,7 +221,7 @@
     border-bottom-width: 1px; border-bottom-color: var(--sbk-rule-soft);
 }
 .tmo-mrow--last { border-bottom-width: 0; }
-.tmo-mrow__role { width: 64px; flex-shrink: 0; font-size: 14px; color: var(--sbk-sub); }
+.tmo-mrow__role { width: 64px; flex-shrink: 0; font-size: 14px; color: var(--tx-1); }
 .tmo-mrow__num { width: 32px; flex-shrink: 0; margin-left: 14px; align-items: center; }
 .tmo-scrim .tmo-mrow__name {
     width: 148px; flex-shrink: 0; margin-left: 14px;
@@ -234,13 +233,13 @@
     flex-direction: row; align-items: center;
     overflow: hidden;
 }
-.tmo-scrim .tmo-mrow__detail-t { font-size: 14px; color: var(--sbk-info); white-space: nowrap; }
+.tmo-scrim .tmo-mrow__detail-t { font-size: 14px; color: var(--tx-1); white-space: nowrap; }
 .tmo-scrim .tmo-mrow__detail-head { margin-right: 10px; }
 .tmo-mrow__stats {
     width: 196px; flex-shrink: 0; margin-left: 14px;
     flex-direction: row; justify-content: flex-end; align-items: flex-end;
 }
-.tmo-scrim .tmo-stat__label { font-size: 14px; color: var(--sbk-sub); margin-left: 12px; margin-bottom: 2px; }
+.tmo-scrim .tmo-stat__label { font-size: 14px; color: var(--tx-1); margin-left: 12px; margin-bottom: 2px; }
 .tmo-scrim .tmo-stat__value { font-size: 17px; color: var(--sbk-text); margin-left: 4px; -unity-text-align: lower-right; }
 .tmo-mrow__cond { width: 30px; flex-shrink: 0; margin-left: 14px; align-items: center; }
 .tmo-mrow__cond .cond-face { width: 26px; height: 26px; }
@@ -267,7 +266,7 @@
 .tmo-action__head .tmo-action__title { margin-left: 12px; }
 .tmo-action__text { margin-top: 12px; }
 .tmo-action__title { font-size: 18px; color: var(--sbk-text); }
-.tmo-scrim .tmo-action__sub { font-size: 14px; color: var(--sbk-sub); margin-top: 2px; }
+.tmo-scrim .tmo-action__sub { font-size: 14px; color: var(--tx-1); margin-top: 2px; }
 .tmo-tile {
     width: 40px; height: 40px; flex-shrink: 0;
     border-radius: 10px;
@@ -281,7 +280,7 @@
 .tmo-to__row { flex-direction: row; align-items: center; height: 19px; }
 .tmo-to__row--other { margin-top: 6px; }
 .tmo-to__side { width: 28px; flex-shrink: 0; font-size: 14px; color: var(--sbk-text); }
-.tmo-to__row--other .tmo-to__side { color: var(--sbk-mute); }
+.tmo-to__row--other .tmo-to__side { color: var(--tx-2); }
 .tmo-to__dots { flex-direction: row; margin-left: 10px; }
 .tmo-to__dot {
     width: 10px; height: 10px; flex-shrink: 0;
@@ -290,8 +289,8 @@
     border-width: 1.5px; border-color: var(--sbk-mute-soft);
 }
 .tmo-to__dot--on { background-color: var(--color-accent); border-width: 0; }
-.tmo-scrim .tmo-to__text { font-size: 14px; color: var(--sbk-info); margin-left: 5px; }
-.tmo-to__row--other .tmo-to__text { color: var(--sbk-mute); }
+.tmo-scrim .tmo-to__text { font-size: 14px; color: var(--tx-1); margin-left: 5px; }
+.tmo-to__row--other .tmo-to__text { color: var(--tx-2); }
 
 /* 5. フッター（控えめなスキップ＋主ボタン「再開」） */
 .tmo-foot { flex-direction: row; align-items: center; flex-shrink: 0; margin-top: 26px; }
@@ -303,14 +302,14 @@
     border-width: 1px; border-color: var(--sbk-rule);
     border-radius: 12px;
     flex-direction: row; align-items: center;
-    color: var(--sbk-info);
+    color: var(--tx-1);
 }
 .tmo-skip:hover { background-color: var(--sbk-rule-soft); border-color: var(--sbk-rule); }
 .tmo-skip:disabled { opacity: 0.45; }
 .tmo-skip__icon { width: 22px; height: 22px; flex-shrink: 0; }
 .tmo-skip__text { margin-left: 12px; }
 .tmo-skip__title { font-size: 15px; color: var(--sbk-text); }
-.tmo-scrim .tmo-skip__sub { font-size: 14px; color: var(--sbk-sub); margin-top: 1px; }
+.tmo-scrim .tmo-skip__sub { font-size: 14px; color: var(--tx-1); margin-top: 1px; }
 .tmo-resume {
     flex-grow: 1;
     height: 60px;
@@ -364,7 +363,7 @@
 .sx-scrim .mscout-list { width: 404px; flex-shrink: 0; min-height: 0; margin-right: 24px; }
 .sx-scrim .mscout-section {
     height: 28px; flex-shrink: 0;
-    font-size: 14px; color: var(--sbk-sub);
+    font-size: 14px; color: var(--tx-1);
     margin-top: 6px;
     -unity-text-align: lower-left;
 }
@@ -379,7 +378,7 @@
 .sx-scrim .mscout-row--now { background-color: var(--sbk-rule-soft); }
 .sx-scrim .mscout-row--shown { border-color: var(--sbk-text); }
 .sx-scrim .mscout-row--used { opacity: 0.45; }
-.sx-scrim .mscout-row__ord { width: 22px; flex-shrink: 0; font-size: 14px; color: var(--sbk-sub); -unity-text-align: middle-center; }
+.sx-scrim .mscout-row__ord { width: 22px; flex-shrink: 0; font-size: 14px; color: var(--tx-1); -unity-text-align: middle-center; }
 .sx-scrim .mscout-row__pos { width: 28px; flex-shrink: 0; margin-left: 4px; align-items: center; }
 .sx-scrim .mscout-row__no { margin-left: 8px; }
 .sx-scrim .mscout-row__name { flex-grow: 1; flex-basis: 0; min-width: 0; margin-left: 10px; font-size: 17px; letter-spacing: 1px; color: var(--sbk-text); overflow: hidden; }
@@ -397,7 +396,7 @@
 /* 札の見た目はスタメン設定の比較と同じ（.sbk-cmp-pl .skill-chip）。.sx-card Label が余白を消すのでここで戻す。 */
 .sx-scrim .mscout-head__skills .skill-chip {
     height: 24px; padding: 0 9px; margin: 0 6px 0 0;
-    font-size: 14px; color: var(--sbk-info);
+    font-size: 14px; color: var(--tx-1);
     border-color: var(--sbk-card-line-hover); border-radius: 10px;
 }
 .sx-scrim .mscout-cols { flex-grow: 1; flex-basis: 0; min-height: 0; flex-direction: row; margin-top: 10px; }
@@ -451,8 +450,8 @@
 .sx-scrim .mscout-stats__side--right { margin-left: 44px; }   /* USS に隣接セレクタ（+）は無い */
 .sx-scrim .mscout-stats .stat-table__row { height: 34px; }
 .sx-scrim .mscout-stats .stat-table__row--head { height: 24px; }
-.sx-scrim .mscout-stats .stat-table__lab { width: 44px; font-size: 15px; color: var(--sbk-sub); }
-.sx-scrim .mscout-stats .stat-table__scope { font-size: 14px; letter-spacing: 0; color: var(--sbk-sub); }
+.sx-scrim .mscout-stats .stat-table__lab { width: 44px; font-size: 15px; color: var(--tx-1); }
+.sx-scrim .mscout-stats .stat-table__scope { font-size: 14px; letter-spacing: 0; color: var(--tx-1); }
 .sx-scrim .mscout-stats .stat-table__val { font-size: 20px; color: var(--sbk-text); }
 
 /* ── 走った！の叫び吹き出し（issue #696）──────────────────────────────────

@@ -934,7 +934,7 @@ namespace KokoSim.Unity.Components
 
         /// <summary>
         /// 成績表（components.uss の .stat-table）。ラベルを左に1列だけ置き、スコープ（例「今日」「通算」）を
-        /// 横に並べる。値は数字か「—」だけ＝数字の書体（f-num）・列ごとに右揃えで桁が縦に揃う（UI原則③）。
+        /// 横に並べる。値は数字か「—」だけ＝数字は太字・列ごとに右揃えで桁が縦に揃う（UI原則③）。
         /// 形はスタメン設定の比較カードの成績表（issue #388）と同じ。
         /// </summary>
         public static VisualElement StatTable(IReadOnlyList<string> scopes,
@@ -971,7 +971,7 @@ namespace KokoSim.Unity.Components
                     {
                         var val = new Label(value);
                         val.AddToClassList("stat-table__val");
-                        val.AddToClassList("f-num");
+                        val.AddToClassList(ValueClass(value));
                         tr.Add(val);
                     }
                 table.Add(tr);

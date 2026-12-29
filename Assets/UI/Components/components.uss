@@ -2219,7 +2219,7 @@
 .vname { width: 32px; align-items: center; flex-shrink: 0; }
 .vname__ord {
     font-size: var(--fs-dot-16);
-    color: var(--color-muted);
+    color: var(--sb-ink-2);
     height: 20px;
     -unity-text-align: middle-center;
 }
@@ -2655,7 +2655,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
 }
 .mside-head__side {
     font-size: 14px;
-    color: var(--ms-tx-2);
+    color: var(--tx-1);
     background-color: var(--ms-chip);
     border-radius: 4px;
     padding: 1px 6px;
@@ -2772,7 +2772,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     margin-left: 2px;
 }
 .mside-pitcher__n { font-size: 16px; color: var(--ms-ink); margin: 0; padding: 0; }
-.mside-pitcher__u { font-size: 14px; color: var(--ms-tx-3); margin: 0 0 2px 3px; padding: 0; }
+.mside-pitcher__u { font-size: 14px; color: var(--tx-2); margin: 0 0 2px 3px; padding: 0; }
 
 /* 控え: 見出し（控え／N人）＋行（26 | 残り | 18、列の間隔10px） */
 .mside-bench-head {
@@ -2782,7 +2782,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     padding: 14px 6px 4px 6px;
     margin-bottom: 4px;
 }
-.mside-bench-head__t { font-size: 14px; color: var(--ms-tx-3); margin: 0; padding: 0; }
+.mside-bench-head__t { font-size: 14px; color: var(--tx-1); margin: 0; padding: 0; }
 .mside-bench {
     flex-direction: row;
     align-items: center;
@@ -2799,7 +2799,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     border-color: var(--ms-bench-edge);
     border-radius: 3px;
     font-size: 14px;
-    color: var(--ms-tx-2);
+    color: var(--tx-1);
     -unity-text-align: middle-center;
     margin: 0;
     padding: 0;

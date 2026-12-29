@@ -13,7 +13,7 @@
 .msub-title { font-size: var(--fs-page); color: var(--color-chalk); }
 .msub-phase {
     font-size: var(--fs-cap);
-    color: var(--color-muted);
+    color: var(--tx-1);
     background-color: var(--color-panel-deep);
     border-radius: var(--radius-chip);
     padding-left: var(--sp-2);
@@ -29,7 +29,7 @@
     height: 30px;
     -unity-text-align: middle-center;
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-1);
     background-color: var(--color-panel-deep);
     border-width: var(--border-w);
     border-color: var(--color-line);
@@ -42,7 +42,7 @@
 /* 入部の条件（約束）のタグ（設計書04 §2.4）。塁タグと同じ小片。この交代で破るときだけ警告色。 */
 .promise-tag {
     font-size: var(--fs-cap);
-    color: var(--color-muted);
+    color: var(--tx-1);
     background-color: var(--color-panel-deep);
     border-radius: var(--radius-chip);
     padding-left: 5px;
@@ -65,7 +65,7 @@
 /* 交代は取り消せない・交代できない理由を1行で出す。既定は副次文字、不可の理由だけ警告色（UI原則②）。 */
 .msub-note {
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-1);
     margin-top: var(--sp-3);
     flex-shrink: 0;
 }
@@ -126,7 +126,7 @@
 }
 .sx-scrim .sx-kinds__item {
     height: 26px; padding: 0 12px; border-radius: 5px;
-    font-size: 14px; color: var(--sbk-sub);
+    font-size: 14px; color: var(--tx-2);
     -unity-text-align: middle-center;
 }
 .sx-scrim .sx-kinds__item--on { background-color: var(--sbk-card); color: var(--sbk-text); }
@@ -135,11 +135,11 @@
 .sx-scrim .sx-guide__no {
     width: 20px; height: 20px; border-radius: 10px;
     background-color: var(--sbk-rule-soft);
-    font-size: 14px; color: var(--sbk-info);
+    font-size: 14px; color: var(--tx-1);
     -unity-text-align: middle-center;
 }
-.sx-scrim .sx-guide__t { font-size: 14px; color: var(--sbk-sub); margin-left: 6px; }
-.sx-scrim .sx-guide__sep { width: 14px; height: 14px; color: var(--sbk-mute); margin: 0 10px; }
+.sx-scrim .sx-guide__t { font-size: 14px; color: var(--tx-1); margin-left: 6px; }
+.sx-scrim .sx-guide__sep { width: 14px; height: 14px; color: var(--tx-2); margin: 0 10px; }
 .sx-scrim .sx-guide__warn { font-size: 14px; color: var(--sbk-red); }
 .sx-scrim .sx-queue {
     font-size: 14px; color: var(--color-on-fill);
@@ -154,7 +154,7 @@
     border-width: 0; border-radius: 9px;
     align-items: center; justify-content: center;
     padding: 0;
-    color: var(--sbk-info);
+    color: var(--tx-1);
 }
 .sx-scrim .sx-close .licon { width: 18px; height: 18px; }
 .sx-scrim .sx-close:disabled { opacity: 0.45; }
@@ -176,9 +176,9 @@
     margin-bottom: 6px;
 }
 .sx-scrim .sx-colhead__name { font-size: 17px; letter-spacing: 1.4px; color: var(--sbk-text); }
-.sx-scrim .sx-colhead__note { font-size: 14px; color: var(--sbk-sub); margin-left: 8px; }
+.sx-scrim .sx-colhead__note { font-size: 14px; color: var(--tx-1); margin-left: 8px; }
 .sx-scrim .sx-colhead__count { font-size: 14px; color: var(--sbk-text); }
-.sx-scrim .sx-colhead__unit { font-size: 14px; color: var(--sbk-sub); margin-left: 2px; }
+.sx-scrim .sx-colhead__unit { font-size: 14px; color: var(--tx-2); margin-left: 2px; }
 .sx-scrim .sx-scroll { flex-grow: 1; min-height: 0; }
 
 /* 背番号の箱（白地＋1.5px枠・角丸3） */
@@ -191,7 +191,7 @@
     font-size: 14px; color: var(--sbk-text);
     -unity-text-align: middle-center;
 }
-.sx-scrim .sx-num--gone { border-color: var(--sbk-gone); color: var(--sbk-mute); }
+.sx-scrim .sx-num--gone { border-color: var(--sbk-gone); color: var(--tx-2); }
 .sx-scrim .sx-num--in { border-color: var(--sbk-red); color: var(--sbk-red); }
 .sx-scrim .sx-num--card {
     height: 26px; min-width: 34px;
@@ -203,7 +203,7 @@
 .sx-scrim .sx-pos24 { width: 28px; height: 24px; font-size: 14px; border-radius: 5px; border-width: 0; }
 .sx-scrim .sx-face24 { width: 24px; height: 24px; flex-shrink: 0; }
 .sx-scrim .sx-face22 { width: 22px; height: 22px; flex-shrink: 0; }
-.sx-scrim .sx-hand { font-size: 14px; color: var(--sbk-sub); flex-shrink: 0; }
+.sx-scrim .sx-hand { font-size: 14px; color: var(--tx-1); flex-shrink: 0; }
 
 /* 打順表の行（高さ58・間4・角丸9・白地・2pxの枠は常に持つ） */
 .sx-scrim .sx-lrow {
@@ -221,7 +221,7 @@
 .sx-scrim .sx-lrow__pos { width: 28px; flex-shrink: 0; margin-left: 10px; align-items: center; }
 .sx-scrim .sx-lrow__who { flex-grow: 1; flex-basis: 0; min-width: 0; flex-direction: row; align-items: center; margin-left: 10px; overflow: hidden; }
 .sx-scrim .sx-lrow__name { font-size: 18px; letter-spacing: 1px; color: var(--sbk-text); margin-left: 10px; flex-shrink: 0; }
-.sx-scrim .sx-lrow__name--gone { font-size: 16px; color: var(--sbk-mute); margin-left: 8px; }
+.sx-scrim .sx-lrow__name--gone { font-size: 16px; color: var(--tx-2); margin-left: 8px; }
 .sx-scrim .sx-lrow__name--in { color: var(--sbk-red); margin-left: 8px; }
 .sx-scrim .sx-lrow__arrow { width: 18px; height: 18px; flex-shrink: 0; color: var(--sbk-red); margin: 0 8px; }
 .sx-scrim .sx-lrow__name--tight { font-size: 15px; letter-spacing: 0; margin-left: 5px; }
@@ -230,7 +230,7 @@
 .sx-scrim .sx-lrow__info { flex-shrink: 0; flex-direction: row; align-items: center; margin-left: 10px; }
 .sx-scrim .sx-lrow__info .sx-hand { margin-right: 12px; }
 .sx-scrim .sx-rtag {
-    font-size: 14px; color: var(--sbk-info);
+    font-size: 14px; color: var(--tx-1);
     background-color: var(--sbk-rule-soft);
     border-radius: 4px; padding: 1px 6px;
     margin-right: 10px;
@@ -273,7 +273,7 @@
 .sx-scrim .sx-brow__col .sbk-injury.sx-injury { margin-top: -2px; padding-top: 0; padding-bottom: 0; }
 /* カードは傷病名まで出す＝14pxでいちばん長い「疲労性炎症・中度／あと35日」が入るよう左右の余白を詰める（#2836） */
 .sx-scrim .sx-pcard .sbk-injury.sx-injury { margin-top: 4px; padding-left: 3px; padding-right: 3px; }
-.sx-scrim .sx-empty { font-size: 14px; color: var(--sbk-mute); padding: 8px 4px; }
+.sx-scrim .sx-empty { font-size: 14px; color: var(--tx-2); padding: 8px 4px; }
 
 /* 継投の「元の投手」・DHの「指名打者」の追加の選択（見出し＋選択肢1行） */
 .sx-scrim .sx-choice {
@@ -283,13 +283,13 @@
     background-color: var(--sbk-card);
     border-radius: 9px;
 }
-.sx-scrim .sx-choice__cap { font-size: 14px; color: var(--sbk-info); }
+.sx-scrim .sx-choice__cap { font-size: 14px; color: var(--tx-1); }
 .sx-scrim .sx-choice__opts { flex-direction: row; flex-wrap: wrap; margin-top: 6px; }
 .sx-scrim .sx-choice__opt {
     height: 26px; padding: 0 10px;
     margin: 0 6px 6px 0;
     border-width: 1px; border-color: var(--sbk-rule); border-radius: 6px;
-    font-size: 14px; color: var(--sbk-info);
+    font-size: 14px; color: var(--tx-1);
     -unity-text-align: middle-center;
 }
 .sx-scrim .sx-choice__opt--on { background-color: var(--sbk-text); border-color: var(--sbk-text); color: var(--color-on-fill); }
@@ -319,10 +319,10 @@
 .sx-scrim .sx-pcard--out .sx-pcard__tag { background-color: var(--sbk-out-band); }
 .sx-scrim .sx-pcard--in .sx-pcard__tag { background-color: var(--sbk-red); }
 .sx-scrim .sx-pcard__meta-row { margin-left: 8px; }
-.sx-scrim .sx-pcard__meta { font-size: 14px; color: var(--sbk-sub); }
+.sx-scrim .sx-pcard__meta { font-size: 14px; color: var(--tx-1); }
 .sx-scrim .sx-pcard__who { flex-direction: row; align-items: center; margin-top: 8px; }
 .sx-scrim .sx-pcard__name { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: 21px; letter-spacing: 1.2px; color: var(--sbk-text); margin-left: 10px; }
-.sx-scrim .sx-pcard__empty { font-size: 14px; color: var(--sbk-mute); margin-top: 22px; -unity-text-align: middle-center; }
+.sx-scrim .sx-pcard__empty { font-size: 14px; color: var(--tx-2); margin-top: 22px; -unity-text-align: middle-center; }
 
 /* 能力の表：項目名96｜退く｜入る */
 .sx-scrim .sx-table { flex-grow: 1; min-height: 0; margin-top: 10px; }
@@ -342,7 +342,7 @@
 .sx-scrim .sx-tabs__item {
     flex-grow: 1;
     height: 22px; padding: 0 4px; border-radius: 5px;
-    font-size: 14px; color: var(--sbk-sub);
+    font-size: 14px; color: var(--tx-2);
     -unity-text-align: middle-center;
 }
 .sx-scrim .sx-tabs__item--on { background-color: var(--sbk-card); color: var(--sbk-text); }
@@ -358,7 +358,7 @@
     border-bottom-width: 1px; border-bottom-color: var(--sbk-table-line);
 }
 .sx-scrim .sx-trow--fill { flex-grow: 1; flex-basis: 0; height: auto; min-height: 27px; }
-.sx-scrim .sx-trow__label { width: 96px; flex-shrink: 0; font-size: 14px; color: var(--sbk-info); }
+.sx-scrim .sx-trow__label { width: 96px; flex-shrink: 0; font-size: 14px; color: var(--tx-1); }
 .sx-scrim .sx-tcell { flex-grow: 1; flex-basis: 0; flex-direction: row; align-items: center; justify-content: center; }
 .sx-scrim .sx-tcell__v { min-width: 26px; font-size: 17px; color: var(--sbk-text); -unity-text-align: middle-right; margin-right: 8px; }
 
@@ -372,8 +372,8 @@
 /* 守備適性（40｜9等分・間2・段 20/30/30） */
 .sx-scrim .sx-apt { flex-shrink: 0; margin-top: 10px; }
 .sx-scrim .sx-apt__head { flex-direction: row; align-items: flex-end; margin-bottom: 4px; }
-.sx-scrim .sx-apt__title { font-size: 14px; color: var(--sbk-info); }
-.sx-scrim .sx-apt__note { font-size: 14px; color: var(--sbk-mute); margin-left: 8px; margin-bottom: 1px; }
+.sx-scrim .sx-apt__title { font-size: 14px; color: var(--tx-1); }
+.sx-scrim .sx-apt__note { font-size: 14px; color: var(--tx-1); margin-left: 8px; margin-bottom: 1px; }
 .sx-scrim .sx-apt__grid { flex-direction: row; }
 .sx-scrim .sx-apt__col {
     flex-grow: 1; flex-basis: 0; min-width: 0;
@@ -384,10 +384,10 @@
 .sx-scrim .sx-apt__col--labels .sx-tag { padding: 1px 5px; }
 .sx-scrim .sx-apt__col--target { border-color: var(--sbk-red); background-color: var(--sbk-sheet); }
 .sx-scrim .sx-apt__pos { height: 20px; align-items: center; justify-content: center; }
-.sx-scrim .sx-apt__posname { font-size: 14px; color: var(--sbk-sub); }
+.sx-scrim .sx-apt__posname { font-size: 14px; color: var(--tx-1); }
 .sx-scrim .sx-apt__posname--target { color: var(--sbk-red); }
 .sx-scrim .sx-apt__cell { height: 30px; flex-direction: row; align-items: center; justify-content: center; }
-.sx-scrim .sx-apt__v { font-size: 14px; color: var(--sbk-info); margin-left: 3px; }
+.sx-scrim .sx-apt__v { font-size: 14px; color: var(--tx-1); margin-left: 1px; }
 
 /* ③ 下の操作の行（高さ84） */
 .sx-scrim .sx-foot {
@@ -399,10 +399,10 @@
 }
 .sx-scrim .sx-note { flex-shrink: 1; min-width: 0; flex-direction: row; align-items: center; overflow: hidden; }
 .sx-scrim .sx-note__icon { width: 20px; height: 20px; flex-shrink: 0; color: var(--sbk-red); margin-right: 8px; }
-.sx-scrim .sx-note__t { font-size: 15px; color: var(--sbk-info); flex-shrink: 0; }
+.sx-scrim .sx-note__t { font-size: 15px; color: var(--tx-1); flex-shrink: 0; }
 .sx-scrim .sx-note__player { font-size: 15px; color: var(--sbk-text); margin: 0 3px; flex-shrink: 0; }
-.sx-scrim .sx-note__muted { font-size: 14px; color: var(--sbk-mute); flex-shrink: 0; }
-.sx-scrim .sx-note__hint { font-size: 14px; color: var(--sbk-mute); }
+.sx-scrim .sx-note__muted { font-size: 14px; color: var(--tx-2); flex-shrink: 0; }
+.sx-scrim .sx-note__hint { font-size: 14px; color: var(--tx-2); }
 .sx-scrim .sx-note__warn { font-size: 14px; color: var(--sbk-red); flex-shrink: 0; }
 .sx-scrim .sx-pos--note { width: auto; height: 22px; padding: 0 7px; margin: 0 4px; font-size: 14px; border-radius: 4px; border-width: 0; }
 .sx-scrim .sx-btn {
@@ -416,7 +416,7 @@
     padding: 0 22px;
     border-width: 1px; border-color: var(--sbk-rule);
     background-color: rgba(0, 0, 0, 0);
-    font-size: 15px; color: var(--sbk-info);
+    font-size: 15px; color: var(--tx-1);
 }
 .sx-scrim .sx-btn--line {
     padding: 0 20px;

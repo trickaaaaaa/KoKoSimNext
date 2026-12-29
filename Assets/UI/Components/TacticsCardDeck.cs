@@ -290,6 +290,7 @@ namespace KokoSim.Unity.Components
             cap.AddToClassList("tcard__cap");
             var name = new Label(CardText(def)) { pickingMode = PickingMode.Ignore };
             name.AddToClassList("tcard__name");
+            name.AddToClassList("f-body-bd");
             cap.Add(name);
             card.Add(cap);
             return card;

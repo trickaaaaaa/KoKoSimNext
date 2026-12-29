@@ -112,7 +112,6 @@ namespace KokoSim.Unity.Match
                 var n = new Label(name);
                 n.AddToClassList("tmo-team__name");
                 n.AddToClassList(own ? "f-body-bd" : "f-body");
-                if (own) n.AddToClassList("tmo-team__name--own");
                 nameRow.Add(n);
                 if (own)
                 {

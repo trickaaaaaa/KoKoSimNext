@@ -6,7 +6,7 @@
 文字は3段: 主役＝太字・黒／本文＝中太・黒／脇役＝標準・灰色。薄い灰色は白地で 4.5:1 に届かないので、文字には使わない。
 見る所: USS の `color: var(--…)`。薄い灰色（LIGHT）と、画面ごとの別名（ALIAS）を数える。
 ALLOWED: 薄くしてよいもの（使えない項目・データが足りない値・絵の記号）。足すときは理由を添える。
-PENDING: まだ直していないファイルの残りの数（③④のまとまりで0にする）。増やさない。
+PENDING: まだ直していないファイルの残りの数（④のまとまりで0にする）。増やさない。
 """
 import pathlib
 import re
@@ -20,13 +20,12 @@ COLOR = re.compile(r"(?<![-\w])color\s*:\s*var\(--([a-z0-9-]+)\)")
 
 ALLOWED = [re.compile(p) for p in (
     r"--dim\b", r"\.pa-dim ", r"--thin ",                       # データが足りない値（選手分析）
-    r":disabled$", r"--out$", r"--off( \.tcard__name)?$", r"__btn--full",   # 使えない項目
+    r":disabled( \.sx-btn__t)?$", r"--used \.sx-brow__name$", r"--out$", r"--off( \.tcard__name)?$", r"__btn--full",   # 使えない項目
     r"__x$", r"__del$", r"-arrow$", r"__icon$", r"-star$",      # 絵の記号（×・矢印・星）
     r"--empty$",                                                 # 空のマス
 )]
 PENDING = {
-    "Components/components.uss": 5, "Components/SaveSlotCard.uss": 10, "DebugMatchSetup.uss": 4, "MatchLive.uss": 18, "MatchPreview.uss": 7,
-    "MatchResult.uss": 6, "MatchSubstitution.uss": 32, "NewGameSetup.uss": 1, "SaveSlots.uss": 10, "StartStrengthSelect.uss": 1, "TitleScreen.uss": 3,
+    "Components/SaveSlotCard.uss": 10, "DebugMatchSetup.uss": 4, "NewGameSetup.uss": 1, "SaveSlots.uss": 10, "StartStrengthSelect.uss": 1, "TitleScreen.uss": 3,
 }
 
 
