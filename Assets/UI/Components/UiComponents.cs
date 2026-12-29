@@ -744,6 +744,9 @@ namespace KokoSim.Unity.Components
             return wrap;
         }
 
+        /// <summary>表の値の書体。記録が無い欄（「—」「―」）とまだ分からない欄（「？」）は脇役、ほかは主役（#3445）。</summary>
+        public static string ValueClass(string text) => text == "—" || text == "―" || text == "？" ? "f-minor" : "f-num-bd";
+
         /// <summary>
         /// "2年" / "45名" のような「先頭の半角数字＋和文単位」文字列を分割して <see cref="NumUnit"/> にする。
         /// 数字を含まない（"—" 等）ときは分割せずそのまま1枚の Label で返す（豆腐・空セル対策）。
@@ -999,9 +1002,8 @@ namespace KokoSim.Unity.Components
                 first = false;
                 foreach (var k in kind.Split(' '))
                     if (k.Length > 0) cell.AddToClassList("bs-cell--" + k);
-                // 数字だけのセル（回別得点・R/H/E・打数など、ヘッダーの回数字も含む）はコンデンス体に。
-                // 校名・打席結果など和文を含むセルは対象外＝内容判定で豆腐を避ける（決定2-B）。
-                if (IsNumericCell(text)) cell.AddToClassList("f-num");
+                // 勝敗・得失・スコアの数字は主役（太字）。見出しと順位は本文のまま。
+                if (!header && kind != "mark" && IsNumericCell(text)) cell.AddToClassList("f-num-bd");
                 row.Add(cell);
             }
             return row;
@@ -1214,6 +1216,7 @@ namespace KokoSim.Unity.Components
             {
                 var empty = new Label(emptyText);
                 empty.AddToClassList("timeline__empty");
+                empty.AddToClassList("f-minor");
                 root.Add(empty);
                 return root;
             }
@@ -1307,13 +1310,14 @@ namespace KokoSim.Unity.Components
                 cell.AddToClassList("recc--empty");
                 var dash = new Label("—");
                 dash.AddToClassList("recc__dash");
+                dash.AddToClassList("f-minor");
                 cell.Add(dash);
                 return cell;
             }
 
             var value = SetInnings(new Label(), d.Value);
             value.AddToClassList("recc__value");
-            value.AddToClassList("f-num");
+            value.AddToClassList("f-num-bd");
             cell.Add(value);
 
             var name = new Label(d.Name ?? "");
@@ -1325,7 +1329,7 @@ namespace KokoSim.Unity.Components
             {
                 var year = new Label(d.Year);
                 year.AddToClassList("recc__year");
-                year.AddToClassList("f-num");
+                year.AddToClassList("f-minor");
                 cell.Add(year);
             }
             return cell;
@@ -1345,12 +1349,14 @@ namespace KokoSim.Unity.Components
 
             var main = new Label(text ?? "");
             main.AddToClassList("empty-state__text");
+            main.AddToClassList("f-minor");
             wrap.Add(main);
 
             if (!string.IsNullOrEmpty(sub))
             {
                 var note = new Label(sub);
                 note.AddToClassList("empty-state__note");
+                note.AddToClassList("f-minor");
                 wrap.Add(note);
             }
             return wrap;
@@ -1385,7 +1391,7 @@ namespace KokoSim.Unity.Components
             lv.AddToClassList("f-body-md");
             b.Add(lv);
 
-            b.Add(NumUnit(annualCost.ToString("0"), "万", false, "tier-choice__cost"));
+            b.Add(NumUnit(annualCost.ToString("0"), "万", true, "tier-choice__cost"));
 
             var eff = new Label(effect ?? "");
             eff.AddToClassList("tier-choice__eff");

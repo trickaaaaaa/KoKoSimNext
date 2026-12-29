@@ -111,7 +111,7 @@ namespace KokoSim.Unity.CareerMeta
                 RecordRow("最高成績", BestResultLabel(r.BestResult), r.BestResult != BestResult.None));
         }
 
-        /// <summary>通算成績の1行。記録が無い欄は最弱文字で沈める（UI原則⑥「有るものだけが目に入る」）。</summary>
+        /// <summary>通算成績の1行。記録が無い欄は脇役の文字にする（UI原則⑥「有るものだけが目に入る」）。</summary>
         private static VisualElement RecordRow(string key, string value, bool has)
         {
             var row = new VisualElement();
@@ -121,6 +121,7 @@ namespace KokoSim.Unity.CareerMeta
             row.Add(k);
             var v = new Label(value);
             v.AddToClassList("cr-rec__v");
+            v.AddToClassList(has ? "f-num-bd" : "f-minor");
             if (!has) v.AddToClassList("cr-rec__v--none");
             row.Add(v);
             return row;
@@ -222,7 +223,7 @@ namespace KokoSim.Unity.CareerMeta
 
                 var no = new Label(d.UniformNumber > 0 ? d.UniformNumber.ToString() : "―");
                 no.AddToClassList("cr-al__no");
-                no.AddToClassList("f-num");
+                no.AddToClassList(UiComponents.ValueClass(no.text));
                 row.Add(no);
 
                 var name = new Label(d.Name);
@@ -297,11 +298,18 @@ namespace KokoSim.Unity.CareerMeta
                 row.Add(Cell(p.Year, "cr-post__year", numeric: true));
                 row.Add(Cell(p.School, "cr-post__school", display: true));
                 row.Add(Cell(p.Term, "cr-post__term"));
-                row.Add(Cell(p.Wl, "cr-post__wl"));
-                row.Add(Cell(p.Ko, "cr-post__ko"));
+                row.Add(Value(p.Wl, "cr-post__wl"));
+                row.Add(Value(p.Ko, "cr-post__ko"));
                 rows.Add(row);
             }
             FillRows("cr-posts", rows.ToArray());
+        }
+
+        private static Label Value(string text, string cls)
+        {
+            var label = Cell(text, cls);
+            label.AddToClassList(UiComponents.ValueClass(text));
+            return label;
         }
 
         private static Label Cell(string text, string cls, bool numeric = false, bool display = false)

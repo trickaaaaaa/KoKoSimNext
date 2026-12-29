@@ -32,10 +32,9 @@
     border-bottom-color: var(--divider);
 }
 .sc-topband__item { font-size: var(--fs-label); color: var(--ink); }
-.sc-topband__item--muted { color: var(--color-muted); }
 .sc-topband__label {
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-1);
     margin-left: var(--sp-3);
     margin-right: var(--sp-2);
 }
@@ -90,7 +89,7 @@ Button.sc-contract {
 .sc-thead__gutter { width: var(--scrollbar-w); flex-shrink: 0; }
 .sc-th {
     font-size: var(--fs-th);
-    color: var(--color-muted);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
 }
@@ -103,14 +102,14 @@ Button.sc-contract {
 /* ── 予定者1行（.row-panel の中身）。 */
 .sc-cell { margin: 0; padding: 0; }
 .sc-cell--name    { width: var(--col-sc-name); flex-shrink: 0; font-size: var(--fs-body); }
-.sc-cell--hand    { width: var(--col-sc-hand); flex-shrink: 0; font-size: var(--fs-label); color: var(--color-muted); }
+.sc-cell--hand    { width: var(--col-sc-hand); flex-shrink: 0; font-size: var(--fs-label); color: var(--tx-1); }
 .sc-cell--est     { flex-grow: 1; flex-basis: 0; min-width: 0; }
 .sc-cell--unknown {
     width: var(--col-sc-unknown);
     flex-shrink: 0;
     -unity-text-align: middle-right;
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-1);
 }
 /* 訪問の丸ドット（スカウト候補だけ・issue #867）。入部予定者の行では空のまま。 */
 .sc-cell--visits {
@@ -118,7 +117,7 @@ Button.sc-contract {
     flex-shrink: 0;
     -unity-text-align: middle-right;
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-1);
 }
 
 /* 空状態。行が無いときは見出し行と一覧を伏せ、この一文だけを上に出す。 */
@@ -127,14 +126,14 @@ Button.sc-contract {
     padding: var(--sp-4);
     white-space: normal;
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-2);
     white-space: normal;
 }
 
 /* ── 右ペイン ───────────────────────────────────────────── */
 .sc-head { flex-shrink: 0; margin-bottom: var(--sp-3); }
 .sc-name { font-size: var(--fs-page); color: var(--ink); }
-.sc-sub { font-size: var(--fs-label); color: var(--color-muted); margin-top: 2px; }
+.sc-sub { font-size: var(--fs-label); color: var(--tx-1); margin-top: 2px; }
 
 /* 見立て・隠しパラメータの横並び（等幅は共通部品 .card--half が持つ）。 */
 .sc-row2 { flex-direction: row; flex-shrink: 0; }
@@ -147,7 +146,7 @@ Button.sc-contract {
     width: 92px;
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
 }
@@ -160,8 +159,8 @@ Button.sc-contract {
     padding: 0;
 }
 /* 未契約で見立てが無いときの「？」。淡く出す（分からないことは警告ではない・UI原則②）。 */
-.sc-est__none { font-size: var(--fs-body); color: var(--color-faint); margin: 0; padding: 0; }
-.sc-cell--none { font-size: var(--fs-label); color: var(--color-faint); margin: 0; padding: 0; }
+.sc-est__none { font-size: var(--fs-body); color: var(--tx-2); margin: 0; padding: 0; }
+.sc-cell--none { font-size: var(--fs-label); color: var(--tx-2); margin: 0; padding: 0; }
 
 /* 隠しパラメータ: 判明していれば値、していなければ「？」。？は淡く出す
    （警告色を使わない＝分からないことは警告ではない・UI原則②）。 */
@@ -172,15 +171,15 @@ Button.sc-contract {
     height: 34px;
 }
 .sc-hidden__key {
-    width: 96px;
+    width: 112px;
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
 }
 .sc-hidden__val { font-size: var(--fs-body); color: var(--ink); margin: 0; padding: 0; }
-.sc-hidden__val--unknown { color: var(--color-faint); }
+.sc-hidden__val--unknown { color: var(--tx-2); }
 
 .sc-comment {
     font-size: var(--fs-body);
@@ -191,7 +190,7 @@ Button.sc-contract {
 .sc-detail-empty {
     padding: var(--sp-4);
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-2);
     white-space: normal;
 }
 
@@ -209,13 +208,13 @@ Button.sc-contract {
     width: 108px;
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
 }
 .sc-scout__val { font-size: var(--fs-body); color: var(--ink); margin: 0; padding: 0; }
 /* 不利に効いている行は淡く（警告色は使わない＝口説くのが難しいのは警告ではない・UI原則②）。 */
-.sc-scout__val--minus { color: var(--color-faint); }
+.sc-scout__val--minus { color: var(--tx-2); }
 
 .sc-scout__actions {
     flex-direction: row;
@@ -225,7 +224,7 @@ Button.sc-contract {
 .sc-scout__actions .tool-btn { margin-right: var(--sp-2); }
 .sc-scout__status {
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-1);
     white-space: normal;
     flex-shrink: 1;
 }
@@ -242,7 +241,7 @@ Button.sc-contract {
     width: 72px;
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
 }

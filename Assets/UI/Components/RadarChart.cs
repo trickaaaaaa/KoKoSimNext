@@ -213,6 +213,7 @@ namespace KokoSim.Unity.Components
                 {
                     var val = new Label(a.ValueText);
                     val.AddToClassList("radar-axis__v");
+                    val.AddToClassList("f-num-bd");
                     node.Add(val);
                 }
                 _host.Add(node);

@@ -22,6 +22,8 @@ class CheckUiTextTiersTests(unittest.TestCase):
 
     def test_disabled_and_missing_data_may_be_faint_but_not_with_a_per_screen_name(self):
         self.assertEqual(M.uss(".b:disabled { color: var(--tx-3); } .pa-dim .v { color: var(--sbk-mute-soft); }"), [])
+        self.assertEqual(M.uss(".pm-cta--off { color: var(--color-faint); }"), [])
+        self.assertEqual(len(M.uss(".row--off .name { color: var(--color-faint); }")), 1)
         self.assertEqual(len(M.uss(".b:disabled, .c { color: var(--tx-3); }")), 1)
         self.assertEqual(len(M.uss(".b:disabled { color: var(--sbk-sub); }")), 1)
 

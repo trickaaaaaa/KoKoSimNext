@@ -88,6 +88,7 @@ namespace KokoSim.Unity.Home
             var card = v.Card;
             var name = new Label(card.Name);
             name.AddToClassList("crn-name");
+            name.AddToClassList("f-body-bd");
             _body.Add(name);
 
             var sub = new Label(card.CurrentLevel == 0
@@ -109,7 +110,6 @@ namespace KokoSim.Unity.Home
             {
                 var row = new VisualElement();
                 row.AddToClassList("crn-row");
-                if (r.Changed) row.AddToClassList("crn-row--changed");
 
                 var name = new Label(r.Name);
                 name.AddToClassList("crn-row__name");
@@ -117,6 +117,7 @@ namespace KokoSim.Unity.Home
 
                 var lv = new Label(r.LevelText);
                 lv.AddToClassList("crn-row__lv");
+                if (r.Changed) lv.AddToClassList("f-num-bd");
                 row.Add(lv);
 
                 row.Add(UiComponents.NumUnit(r.Cost.ToString("0"), "万", r.Changed, "crn-row__cost"));

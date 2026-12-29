@@ -35,7 +35,7 @@
           <ui:VisualElement class="sc-topband__sep" />
           <ui:Label name="sc-slots" class="sc-topband__item" text="" />
           <ui:VisualElement class="sc-topband__spacer" />
-          <ui:Label name="sc-milestone" class="sc-topband__item sc-topband__item--muted" text="" />
+          <ui:Label name="sc-milestone" class="sc-topband__item" text="" />
           <ui:Button name="sc-contract" class="tp-cta sc-contract" text="スカウトと契約する" />
         </ui:VisualElement>
 
@@ -65,7 +65,7 @@
                   <ui:ScrollView name="sc-scroll" mode="Vertical" vertical-scroller-visibility="AlwaysVisible" class="sc-scroll">
                     <ui:VisualElement name="sc-rows" />
                   </ui:ScrollView>
-                  <ui:Label name="sc-empty" class="sc-empty" text="" />
+                  <ui:Label name="sc-empty" class="sc-empty f-minor" text="" />
                 </ui:VisualElement>
 
               </ui:VisualElement>
@@ -143,7 +143,7 @@
 
             </ui:VisualElement>
 
-            <ui:Label name="sc-detail-empty" class="sc-detail-empty" text="" />
+            <ui:Label name="sc-detail-empty" class="sc-detail-empty f-minor" text="" />
 
           </ui:ScrollView>
 

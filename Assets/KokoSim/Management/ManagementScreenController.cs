@@ -244,16 +244,18 @@ namespace KokoSim.Unity.Management
             lv.Add(UiComponents.LevelPips(r.Level, r.MaxLevel));
             var lvText = new Label(r.CancelScheduled ? "解約予定" : "Lv" + r.Level);
             lvText.AddToClassList("mn-lv-text");
+            lvText.AddToClassList("f-num-bd");
             lv.Add(lvText);
             row.Add(lv);
 
             var cur = new Label(r.CurrentEffect);
             cur.AddToClassList("mn-cell--eff");
+            if (r.CurrentEffect == "—") { cur.AddToClassList("mn-cell--none"); cur.AddToClassList("f-minor"); }
             row.Add(cur);
 
             var next = new Label(r.NextCost.HasValue ? r.NextEffect : "—");
             next.AddToClassList("mn-cell--eff");
-            next.AddToClassList("mn-cell--eff-next");
+            if (!r.NextCost.HasValue) { next.AddToClassList("mn-cell--none"); next.AddToClassList("f-minor"); }
             row.Add(next);
 
             // 最大レベルの行は数字が無いので NumUnitAuto に任せる（数字を含まない文字列は
@@ -264,8 +266,10 @@ namespace KokoSim.Unity.Management
                 : r.NextCost.HasValue
                     ? r.NextCost.Value.ToString("0") + (r.IsContract ? "万/年" : "万")
                     : "—";
-            var cost = UiComponents.NumUnitAuto(costText, false, "mn-cell--cost");
-            if (r.NextCost.HasValue && !r.Affordable) cost.AddToClassList("mn-cell--cost-off");
+            var off = r.NextCost.HasValue && !r.Affordable;
+            var cost = UiComponents.NumUnitAuto(costText, !off, "mn-cell--cost");
+            if (off) cost.AddToClassList("mn-cell--cost-off");
+            if (off || costText == "—") cost.Query<Label>().ForEach(l => l.AddToClassList("f-minor"));
             row.Add(cost);
 
             var act = new VisualElement();
@@ -275,6 +279,7 @@ namespace KokoSim.Unity.Management
             {
                 var locked = new Label("夏の大会後に決める");
                 locked.AddToClassList("mn-maxed");
+                locked.AddToClassList("f-minor");
                 act.Add(locked);
             }
             else if (r.NextCost.HasValue)
@@ -293,6 +298,7 @@ namespace KokoSim.Unity.Management
             {
                 var maxed = new Label("最大レベル");
                 maxed.AddToClassList("mn-maxed");
+                maxed.AddToClassList("f-minor");
                 act.Add(maxed);
             }
             // 解約は年契約だけの操作。買い切りには戻す手段が無い（施設は学校の資産として残る）。
@@ -317,8 +323,8 @@ namespace KokoSim.Unity.Management
             if (total != null)
             {
                 total.Clear();
-                total.Add(TotalItem("練習効率", v.CoefNow.ToString("0.00") + "（最大 " + v.CoefMax.ToString("0.00") + "）"));
-                total.Add(TotalItem("1日の練習", v.MinutesNow + "分（最大 " + v.MinutesMax + "分）"));
+                total.Add(TotalItem("練習効率", v.CoefNow.ToString("0.00"), "（最大 " + v.CoefMax.ToString("0.00") + "）"));
+                total.Add(TotalItem("1日の練習", v.MinutesNow + "分", "（最大 " + v.MinutesMax + "分）"));
             }
 
             var status = _root.Q<Label>("mn-status");
@@ -327,7 +333,7 @@ namespace KokoSim.Unity.Management
             status.EnableInClassList("mn-status--warn", v.StatusIsWarning);
         }
 
-        private static VisualElement TotalItem(string key, string value)
+        private static VisualElement TotalItem(string key, string value, string max)
         {
             var wrap = new VisualElement();
             wrap.style.flexDirection = FlexDirection.Row;
@@ -336,7 +342,11 @@ namespace KokoSim.Unity.Management
             wrap.Add(k);
             var val = new Label(value);
             val.AddToClassList("mn-total__v");
+            val.AddToClassList("f-num-bd");
             wrap.Add(val);
+            var m = new Label(max);
+            m.AddToClassList("mn-total__max");
+            wrap.Add(m);
             return wrap;
         }
     }
