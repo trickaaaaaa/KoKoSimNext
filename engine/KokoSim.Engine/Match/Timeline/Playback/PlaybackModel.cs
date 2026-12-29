@@ -228,6 +228,10 @@ public sealed record PlaybackPlay
     /// <summary>その野手が素手でつかむか（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.BareHandPickup"/> の写し・issue #3291）。
     /// <see cref="RunningThrowBy"/> が null なら常に false。</summary>
     public bool BareHandPickup { get; init; }
+    /// <summary>ゴロが守備範囲の端まで余っていた距離[m]（0＝あと少しで抜けていた・負＝最も惜しかった内野手 <see cref="NearMissBy"/> に足りなかった分）（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.ReachLeftM"/> の写し）。</summary>
+    public double? ReachLeftM { get; init; }
+    /// <summary>内野を抜けた打球に、最も惜しく迫った内野手（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.NearMissBy"/> の写し）。</summary>
+    public FieldPosition? NearMissBy { get; init; }
     /// <summary>打球がフェンスに当たった時刻と点（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.FenceHitAt"/> の写し・issue #2395）。</summary>
     public double? FenceHitAt { get; init; }
     public PlaybackVec? FenceHitPoint { get; init; }

@@ -1534,6 +1534,8 @@ public static partial class TimelineBuilder
                 BobbleError = play.ErrorKind == FieldingErrorKind.Bobble,
                 RunningThrowBy = runningThrowBy,
                 BareHandPickup = bareHandPickup,
+                ReachLeftM = play.ReachLeftM,
+                NearMissBy = play.ThroughInfield ? play.ClosestInfielderRole : null,
                 FenceHitAt = play.Carom is { } fenceHit ? ContactAt + fenceHit.HitAtSeconds : null,
                 FenceHitPoint = play.Carom is { } fenceAt ? new TimelinePoint(fenceAt.HitPoint.X, fenceAt.HitPoint.Z) : null,
                 HomeRunStyle = play.HomeRunStyle,
