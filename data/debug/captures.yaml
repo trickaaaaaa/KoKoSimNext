@@ -3979,3 +3979,41 @@ captures:
     game_scale: true
     attempts: 1
     window_calls: [FreezeLiveForCapture(false), EnterFastModeForCapture, FastTickForCapture(8), ExitFastModeForCapture, wait(4), OpenScoutForCapture, shot, HoverScoutRowForCapture(0), shot, HoverScoutRowForCapture(8), shot, HoverScoutRowForCapture(1), shot, SelectScoutTeamForCapture(1), shot, HoverScoutRowForCapture(8), shot, CloseScoutForCapture]
+
+  # ── 振り終わりを内角の引っ張り・流し打ちで変える（issue #3473）。当たった後だけ形が分かれ、当たる瞬間までは同じ動きか・振り切った後に足だけ動かないかを見る。
+  #    一塁側へのファウルは対決ビューのまま構えへ戻るところまで、三遊間の安打は守備ビューへ切り替わるところまで写る。コースは強制できないので形だけ指定する ──
+  - id: swing-finish-R-pull
+    name: "振り終わり・右打者・内角の引っ張り（issue #3473）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: ThroughInfieldLeft
+    duel_seconds: 3.5
+    video: {from: start, to: end, fps: 24}
+    overrides: {DuelTuning.SwingSideForCapture: 1}
+
+  - id: swing-finish-R-oppo
+    name: "振り終わり・右打者・流し打ち（ファウル）（issue #3473）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: LinerFoul
+    duel_seconds: 3.5
+    video: {from: start, to: end, fps: 24}
+    overrides: {DuelTuning.SwingSideForCapture: 2}
+
+  - id: swing-finish-L-pull
+    name: "振り終わり・左打者・内角の引っ張り（ファウル）（issue #3473）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: LinerFoul
+    duel_seconds: 3.5
+    video: {from: start, to: end, fps: 24}
+    overrides: {DuelTuning.BatterForceLeftForCapture: true, DuelTuning.SwingSideForCapture: 1}
+
+  - id: swing-finish-L-oppo
+    name: "振り終わり・左打者・流し打ち（issue #3473）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: ThroughInfieldLeft
+    duel_seconds: 3.5
+    video: {from: start, to: end, fps: 24}
+    overrides: {DuelTuning.BatterForceLeftForCapture: true, DuelTuning.SwingSideForCapture: 2}

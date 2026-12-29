@@ -34,6 +34,7 @@ namespace KokoSim.Unity.Match
         private float _plantDrag;                     // いまつま先が前へ出ている量[m]
         private Quaternion _plantRot, _plantClipRot, _plantLastRot;   // 構えの軸足の向き・かかとが上がる直前の収録の向き・最後に当てた向き
         private float _plantSink; private bool _plantClipSet;         // 収録の足が構えより沈んでいる量[m]
+        private (Vector3 Hips, Vector3 Lead, Vector3 Rear, Quaternion RearRot) _legShift;   // このコマで収録から動かした量（ワールド）と、軸足の収録の向き。振り終わりが抜くのに使う
 
         /// <summary>検査・見比べ用: 下半身の補正を切る。</summary>
         internal static bool BatterLegsOff;
@@ -75,9 +76,10 @@ namespace KokoSim.Unity.Match
                 hips = _legHipsGap * k; lead = _legLeadGap * k; drag = _plantDrag * k; turn = Quaternion.Slerp(_plantRot, _plantLastRot, k);
             }
             // 軸足は、当たるまでつま先を構えで踏んだ所に置いたまま。かかとはつま先を支点に上がる
-            foot.rotation = turn;
+            var clipRot = foot.rotation; foot.rotation = turn;
             var rear = root.TransformPoint(_plantToe + Vector3.forward * drag) - toe.position;
-            DuelBatterTopOpen.ShiftHips(an, root.TransformVector(hips), root.TransformVector(lead), rear);
+            _legShift = (root.TransformVector(hips), root.TransformVector(lead), rear, clipRot);
+            DuelBatterTopOpen.ShiftHips(an, _legShift.Hips, _legShift.Lead, rear);
             if (knee is { } dir) PointFrontKnee(an, dir, kneeW);
             _legHips = Local(HumanBodyBones.Hips); _legLead = Local(HumanBodyBones.LeftFoot);
         }
