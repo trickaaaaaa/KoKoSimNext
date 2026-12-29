@@ -1133,11 +1133,18 @@ public static partial class GameEngine
             // 守備指示→初期守備位置（陣形の効果は幾何＝物理から出る, §2.1）。基準配置を控えておき、陣形を
             // 1球単位で上書き（issue #492）するときはこの基準から組み直す。
             var baseAlignment = defense.DefensiveAlignment(ctx.Field, ctx.Fielding.AbilityEffect);
-            // 走者状況の初期守備位置（issue #2122・設計書09 §2.1 追補）: 一塁手のベース付き・併殺態勢・
-            // 二塁けん制。守備指示（AlignmentTactics）の後に重ねる純関数＝効果は物理からそのまま出る。
-            var fielders = RunnerAlignment.Adjust(
-                AlignmentTactics.Adjust(baseAlignment, defTactics, ctx.Tactics),
-                bases.First is not null, bases.Second is not null, outs, defTactics, ctx.Tactics);
+            // 初期守備位置（設計書09 §2.1）: 打者の左右 → 守備指示 → 走者状況（一塁手のベース付き・併殺態勢・二塁けん制 issue #2122）の
+            // 順に重ねる純関数＝効果は物理からそのまま出る。打者・投手・塁・アウトは呼んだ時点のもの（代打・継投・盗塁に追従する）。
+            IReadOnlyList<Field.Fielder> AlignFielders(DefensiveTactics tactics)
+            {
+                var left = batter.Bats.EffectiveBats(defense.CurrentPitcher.Throws) == Handedness.Left;
+                var onFirst = bases.First is not null;
+                return RunnerAlignment.Adjust(
+                    AlignmentTactics.Adjust(
+                        BatterSideAlignment.Adjust(baseAlignment, left, onFirst, outs, tactics, ctx.Tactics), tactics, ctx.Tactics),
+                    onFirst, bases.Second is not null, outs, tactics, ctx.Tactics);
+            }
+            var fielders = AlignFielders(defTactics);
             // 守備陣の実体の控え（issue #2510）。窓で守備固め・守備位置の入替があると _lineup の実体が替わる＝
             // 参照を比べて、打者・投手が同じでも野手の能力（baseAlignment・捕手リード・フレーミング）を組み直す。
             var lineupSnapshot = defense.CurrentLineup.ToArray();
@@ -1298,9 +1305,7 @@ public static partial class GameEngine
                 batterAttrs = BatterFor(offense.BattingApproach, brainHitAndRun);
                 baseAlignment = defense.DefensiveAlignment(ctx.Field, ctx.Fielding.AbilityEffect);   // 投野交代・守備交代で野手が代わりうる
                 lineupSnapshot = defense.CurrentLineup.ToArray();
-                fielders = RunnerAlignment.Adjust(
-                    AlignmentTactics.Adjust(baseAlignment, defTactics, ctx.Tactics),
-                    bases.First is not null, bases.Second is not null, outs, defTactics, ctx.Tactics);
+                fielders = AlignFielders(defTactics);
                 abCtx = BuildAtBatContext();
                 session.RebindMatchup(batterAttrs, pitcher, abCtx, batter, batterChanged);
             }
@@ -1311,9 +1316,7 @@ public static partial class GameEngine
             {
                 baseAlignment = defense.DefensiveAlignment(ctx.Field, ctx.Fielding.AbilityEffect);
                 lineupSnapshot = defense.CurrentLineup.ToArray();
-                fielders = RunnerAlignment.Adjust(
-                    AlignmentTactics.Adjust(baseAlignment, defTactics, ctx.Tactics),
-                    bases.First is not null, bases.Second is not null, outs, defTactics, ctx.Tactics);
+                fielders = AlignFielders(defTactics);
                 if (situationBuilt)
                     situation = situation with { Catcher = defense.Catcher };
                 abCtx = BuildAtBatContext();
@@ -1809,9 +1812,7 @@ public static partial class GameEngine
                 // 変化（盗塁成功・盗塁死等）をこの球の野手配列へ反映する。基準配置から毎球組み直す＝
                 // 判定が使う配置と絵が常に一致する（上書きが無く塁状況・アウト数も打席頭と同じ球では、
                 // AlignmentTactics/RunnerAlignment とも入力をそのまま返すので実質 no-op）。
-                IReadOnlyList<Field.Fielder>? fieldersOverride = RunnerAlignment.Adjust(
-                    AlignmentTactics.Adjust(baseAlignment, dt, ctx.Tactics),
-                    bases.First is not null, bases.Second is not null, outs, dt, ctx.Tactics);
+                IReadOnlyList<Field.Fielder>? fieldersOverride = AlignFielders(dt);
                 ballFielders = fieldersOverride;
 
                 // スクイズの三塁走者を毎球取り直す（issue #492 C）。手動スクイズ（brain の squeezeSign 経由でない）は

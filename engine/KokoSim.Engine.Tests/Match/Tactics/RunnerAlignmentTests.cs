@@ -69,7 +69,7 @@ public sealed class RunnerAlignmentTests
     // ===== 併殺態勢（走者一塁・2アウト未満でいつも） =====
 
     [Fact]
-    public void FirstBaseLessThanTwoOuts_SecondAndShortstopShiftTowardSecondAndIn()
+    public void FirstBaseLessThanTwoOuts_SecondAndShortstopShiftTowardSecond()
     {
         var standard = Standard();
         var adjusted = RunnerAlignment.Adjust(standard, onFirst: true, onSecond: false, outs: 1, DefensiveTactics.Default, C);
@@ -77,12 +77,15 @@ public sealed class RunnerAlignmentTests
         var sb0 = LocOf(standard, FieldPosition.SecondBase);
         var sb1 = LocOf(adjusted, FieldPosition.SecondBase);
         Assert.True(sb1.X < sb0.X, "二塁手が二塁方向へ寄っていない");
-        Assert.True(sb1.Z < sb0.Z, "二塁手が前へ寄っていない");
+        // オーナーが図の上で決めた位置（2026-12-29）
+        Assert.Equal(8.3, sb1.X, 6);
+        Assert.Equal(38.6, sb1.Z, 6);
 
         var ss0 = LocOf(standard, FieldPosition.Shortstop);
         var ss1 = LocOf(adjusted, FieldPosition.Shortstop);
         Assert.True(ss1.X > ss0.X, "遊撃手が二塁方向へ寄っていない");
-        Assert.True(ss1.Z < ss0.Z, "遊撃手が前へ寄っていない");
+        Assert.Equal(-8.2, ss1.X, 6);
+        Assert.Equal(39.1, ss1.Z, 6);
     }
 
     [Fact]

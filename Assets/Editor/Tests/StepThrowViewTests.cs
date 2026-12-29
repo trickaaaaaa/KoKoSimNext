@@ -5,6 +5,7 @@ using KokoSim.Engine.Match.Batting;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Fielding;
 using KokoSim.Engine.Match.Pitching;
+using KokoSim.Engine.Match.Tactics;
 using KokoSim.Engine.Match.Timeline;
 using KokoSim.Engine.Match.Timeline.Playback;
 using KokoSim.Engine.Players;
@@ -30,7 +31,8 @@ namespace KokoSim.EditorTests
         private static IEnumerable<PlaybackPlay> Plays(FieldPosition who, int max)
         {
             var coeff = new FieldingCoefficients { ErrorBaseProb = 0, ThrowErrorBaseProb = 0, IrregularBounceProb = 0 };
-            var fielders = Field.StandardAlignment();
+            // 自分で二塁を踏むのは走者一塁の場面＝併殺態勢の位置から始める
+            var fielders = RunnerAlignment.Adjust(Field.StandardAlignment(), true, false, 0, DefensiveTactics.Default, new TacticsCoefficients());
             float side = who == FieldPosition.SecondBase ? 1f : -1f;
             int found = 0;
             for (double ev = 24; ev <= 40 && found < max; ev += 4)
@@ -74,6 +76,7 @@ namespace KokoSim.EditorTests
                 Assert.That(rig.StepThrowForTest(out var who, out _, out float tStep, out float tRelease), Is.True, $"前提: {n}件目に、踏みながら投げる予定が立っていない（{string.Join("／", play.Ball.OfType<EndpointBallSegment>().Select(b => $"{b.Kind} {b.FromRole}→{b.ToRole} {b.T0:F2}-{b.T1:F2} 着({b.At(b.T1 - b.T0).X:F1},{b.At(b.T1 - b.T0).Y:F1})"))}）");
                 Assert.That(who, Is.EqualTo(fielder));
                 Assert.That(tRelease - tStep, Is.InRange(0.3f, 0.6f), "前提: 踏んでから投げるまでの秒");
+                float caught = (float)play.Ball.OfType<EndpointBallSegment>().Last(b => b.Kind == BallSegmentKind.Roll || b.Kind == BallSegmentKind.Bounce).T1;   // ベースのすぐ横で捕ると、踏む直前まで転がっている
                 Vector3 pivot = default, stride = default, h1 = default, h2 = default, p1 = default, p2 = default; bool stepped = false, strode = false; int k = 0; float handGap = -1f, yaw = 0f;
                 const float dt = 1f / 60f;
                 for (float t = Mathf.Max(0f, tStep - 0.5f); t < tRelease + 0.6f; t += dt)
@@ -117,7 +120,7 @@ namespace KokoSim.EditorTests
                     yaw = p.HipsYawDeg;
                     h2 = h1; h1 = p.Hips; k++;
                     if (t < tRelease - dt) handGap = (p.Ball - p.Hand).magnitude;
-                    if (t > tStep - 0.3f && t < tRelease - dt) Assert.That(Mathf.Min((p.Ball - p.Hand).magnitude, (p.Ball - p.Mitt).magnitude), Is.LessThan(0.08f), at + ": 球が手とグラブの間で宙に浮いた");
+                    if (t > Mathf.Max(tStep - 0.3f, caught + 0.05f) && t < tRelease - dt) Assert.That(Mathf.Min((p.Ball - p.Hand).magnitude, (p.Ball - p.Mitt).magnitude), Is.LessThan(0.08f), at + ": 球が手とグラブの間で宙に浮いた");
                 }
                 Assert.That(handGap, Is.InRange(0f, 0.10f), "放す直前の球が、投げる手に無い");
                 n++;

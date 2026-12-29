@@ -258,6 +258,8 @@ public static class GrounderGapGames
                 {
                     DoublePlayLateralShiftM = o.DoublePlayLateralM ?? ctx.Tactics.DoublePlayLateralShiftM,
                     DoublePlayForwardShiftM = o.DoublePlayForwardM ?? ctx.Tactics.DoublePlayForwardShiftM,
+                    DoublePlayShortstopLateralShiftM = o.DoublePlayLateralM ?? ctx.Tactics.DoublePlayShortstopLateralShiftM,
+                    DoublePlayShortstopForwardShiftM = o.DoublePlayForwardM ?? ctx.Tactics.DoublePlayShortstopForwardShiftM,
                     SecondBasePickoffLateralShiftM = o.PickoffLateralM ?? ctx.Tactics.SecondBasePickoffLateralShiftM,
                     ShortstopMaxLateralShiftTowardSecondM = o.ShortstopMaxLateralM ?? ctx.Tactics.ShortstopMaxLateralShiftTowardSecondM,
                 },
@@ -271,6 +273,8 @@ public static class GrounderGapGames
                 {
                     DoublePlayLateralShiftM = 0.0,
                     DoublePlayForwardShiftM = 0.0,
+                    DoublePlayShortstopLateralShiftM = 0.0,
+                    DoublePlayShortstopForwardShiftM = 0.0,
                     SecondBasePickoffLateralShiftM = 0.0,
                 },
             };

@@ -48,8 +48,8 @@ public sealed class InfieldHandSpeedTests
         var n = 0;
         for (ulong s = 1; s <= seeds; s++)
         {
-            // 遊撃手正面の強いゴロ＝前進しない・一塁手の自重踏みも起きない
-            var p = Grounder(fielding, ev: 34.0, bearing: -18.0, seed: s);
+            // 遊撃手の三塁側へ約3mの強いゴロ＝走りながら投げる形にならない（真正面だと前へ突っ込む）・一塁手の自重踏みも起きない
+            var p = Grounder(fielding, ev: 34.0, bearing: -22.0, seed: s);
             if (p.FielderRole != FieldPosition.Shortstop || p.UnassistedPutout) continue;
             var dist = System.Math.Sqrt(
                 (Field.FirstBase.X - p.FieldedX!.Value) * (Field.FirstBase.X - p.FieldedX.Value)

@@ -58,7 +58,7 @@ public sealed class ErrorTunnelTests
     };
 
     private static FieldingPlay Grounder(FieldingCoefficients coeff, IRandomSource? rng = null,
-        double exitVelocityMps = 30.0, double bearingDeg = -18.0)
+        double exitVelocityMps = 30.0, double bearingDeg = -22.0)   // 遊撃手（-17°）の三塁側へ約3m。真正面は捕球エラーが下がる
         => FieldingResolver.ResolveDetailed(
             new BattedBall { ExitVelocityMps = exitVelocityMps, LaunchAngleDeg = 3.0, BearingDeg = bearingDeg },
             Field, Aero, BatterAttributes.LeagueAverage,
