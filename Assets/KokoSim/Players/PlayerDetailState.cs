@@ -4,9 +4,6 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using KokoSim.Engine.Analytics;
-using KokoSim.Engine.Analytics.Events;
-using KokoSim.Engine.Analytics.Metrics;
 using KokoSim.Engine.Match.Timeline.Playback;   // 守備力の図のカード（MatchScoutView）
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Players;
@@ -459,14 +456,17 @@ namespace KokoSim.Unity.Players
             var records = session.MatchHistory.ForSchool(MatchRecordBook.ManagerKey).ToList();
             var games = OfficialCareer.GamesOf(records, p.Name, p.Grade, GameClock.YearIndex);
 
-            // 自責点は戦績の記録に無いので、1球の記録（選手分析の台帳）から引く
-            var log = PlayerGameLog.Build(session.Analytics,
-                new AnalyticsQuery(new PlayerKey(MatchRecordBook.ManagerKey, p.Id)) { Scope = AnalyticsScope.Official });
+            // 自責点は戦績の記録に無いので、1球の記録（選手分析の台帳）から引く。名簿に乗せるたびに描き直すので、
+            // 打席は数えず、登板した試合の投手の行だけを見る（長く遊んだセーブは台帳が数百試合になる）
             int? EarnedRuns(MatchRecord r)
             {
-                foreach (var g in log)
-                    if (g.Pitching != null && g.Kind == r.Kind && g.Year == r.Year && g.Month == r.Month && g.Day == r.Day && g.RoundName == r.RoundName)
-                        return g.Pitching.EarnedRuns;
+                foreach (var g in session.Analytics.Games)
+                {
+                    var h = g.Header;
+                    if (h.Year != r.Year || h.Kind != r.Kind || h.Month != r.Month || h.Day != r.Day || h.RoundName != r.RoundName
+                        || h.SchoolId != MatchRecordBook.ManagerKey) continue;
+                    return g.Runs.Where(l => l.IsAway == h.ManagerIsAway && l.PlayerId == p.Id).Sum(l => l.EarnedAllowed);
+                }
                 return null;
             }
 
