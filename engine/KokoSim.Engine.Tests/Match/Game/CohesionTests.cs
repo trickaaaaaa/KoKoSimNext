@@ -81,6 +81,37 @@ public sealed class CohesionTests
         Assert.Equal(1.0, Cohesion.ErrorStreakMultiplier(50, C), 12);
         Assert.Equal(1.0, Cohesion.TrainingMultiplier(50, C), 12);
         Assert.Equal(1.0, Cohesion.EventWeightMultiplier(50, C), 12);
+        Assert.Equal(1.0, Cohesion.FlyMixupMultiplier(50, C), 12);
+    }
+
+    // ===== 効き先⑥: フライのお見合い（オーナー決定 2026-12-30） =====
+
+    [Fact]
+    public void FlyMixupMultiplier_ThirtyPercentMoreAtU30_AndLessAtU70()
+    {
+        Assert.Equal(1.3, Cohesion.FlyMixupMultiplier(30, C), 9);
+        Assert.Equal(0.7, Cohesion.FlyMixupMultiplier(70, C), 9);
+        Assert.True(Cohesion.FlyMixupMultiplier(0, C) < 2.0 && Cohesion.FlyMixupMultiplier(100, C) > 0.0);
+        var c = new FieldingCoefficients();
+        Assert.Same(c, Cohesion.ApplyFlyMixup(c, 1.0));   // ふつうの部は今と1ビットも変わらない
+    }
+
+    /// <summary>試合に配線されているか: 同じ力の2校で、守る側の結束だけを変えるとお見合いの数が変わる。</summary>
+    [Fact]
+    public void FlyMixup_HappensMoreForATeamWithLowCohesion()
+    {
+        // 動揺・失策の倍率を止めて、お見合いだけを動かす
+        var ctx = new GameContext { Cohesion = new CohesionCoefficients { LowThreshold = -1, HighThreshold = 101, ErrorStreakCap = 1.0 } };
+        ctx = ctx with { Fielding = ctx.Fielding with { FlyMixupBaseProb = 0.4, FlyMixupMaxProb = 0.5 } };
+        int Count(double delta)
+        {
+            var n = 0;
+            for (ulong seed = 1; seed <= 150; seed++)
+                n += GameEngine.Play(TeamOf("A"), TeamOf("H", delta), ctx, new Xoshiro256Random(seed)).Log.Count(e => e.IsTop && e.MixupBy is not null);
+            return n;
+        }
+        int apart = Count(-100), close = Count(100);
+        Assert.True(apart > close * 2, $"結束の差が出ていない（バラバラ {apart}・まとまり {close}）");
     }
 
     [Fact]

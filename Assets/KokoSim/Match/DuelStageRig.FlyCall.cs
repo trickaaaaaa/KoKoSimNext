@@ -143,12 +143,19 @@ namespace KokoSim.Unity.Match
             _fcWatchedHead = head.localRotation;
         }
 
-        /// <summary>顔で球を追う。首は胸の向きから左右60度・上へ55度まで。</summary>
+        /// <summary>顔で球を追う。</summary>
         private void FlyCallFace(Actor a, float t, float look, Vector3 fwd)
         {
-            Transform head = a.Animator.GetBoneTransform(HumanBodyBones.Head), neck = a.Animator.GetBoneTransform(HumanBodyBones.Neck); var up = _root.transform.up;
-            var b = PlaybackEvaluator.BallAt(_fieldPlay, Mathf.Min(t, _fc.TCatch - 0.01f)); if (!b.HasValue || look <= 0f || head == null || neck == null) return;
-            var to = _root.transform.TransformPoint(new Vector3((float)b.Value.X * MirrorSign(a), a.GroundY + (float)b.Value.H, (float)b.Value.Y)) - head.position; var flat = Vector3.ProjectOnPlane(to, up); if (flat.sqrMagnitude < 1e-3f) flat = fwd;
+            var head = a.Animator.GetBoneTransform(HumanBodyBones.Head);
+            var b = PlaybackEvaluator.BallAt(_fieldPlay, Mathf.Min(t, _fc.TCatch - 0.01f)); if (!b.HasValue || head == null) return;
+            FaceToward(a, _root.transform.TransformPoint(new Vector3((float)b.Value.X * MirrorSign(a), a.GroundY + (float)b.Value.H, (float)b.Value.Y)) - head.position, look, fwd);
+        }
+
+        /// <summary>顔を向ける。首は胸の向きから左右60度・上へ55度まで。左投げは鏡を外した空間の向きで渡す。</summary>
+        private void FaceToward(Actor a, Vector3 to, float look, Vector3 fwd)
+        {
+            Transform head = a.Animator.GetBoneTransform(HumanBodyBones.Head), neck = a.Animator.GetBoneTransform(HumanBodyBones.Neck); if (head == null || neck == null || look <= 0f) return;
+            var up = _root.transform.up; var flat = Vector3.ProjectOnPlane(to, up); if (flat.sqrMagnitude < 1e-3f) flat = fwd;
             float off = Mathf.Clamp(Vector3.SignedAngle(fwd, flat, up), -60f, 60f), rise = Mathf.Min(Mathf.Atan2(Vector3.Dot(to, up), flat.magnitude) * Mathf.Rad2Deg, 55f); var face = Quaternion.AngleAxis(off, up) * fwd;
             var want = Quaternion.AngleAxis(-rise, Vector3.Cross(up, face)) * face; var goalR = Quaternion.LookRotation(want, up) * Quaternion.Inverse(Quaternion.LookRotation(a.HeadFwdLocal, a.HeadUpLocal)); var had = head.rotation;
             neck.rotation = Quaternion.Slerp(Quaternion.identity, goalR * Quaternion.Inverse(had), 0.45f * look) * neck.rotation; head.rotation = Quaternion.Slerp(had, goalR, look);

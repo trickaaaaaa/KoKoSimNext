@@ -522,8 +522,14 @@ public sealed class MatchAilmentTests
             var ctx = Ctx(Only(InjuryScene.Overuse) with { OveruseOverPitches = -120 }, InjurySeverity.Moderate, player);
             var prog = new MatchProgression(TeamOf("先攻", seed), TeamOf("後攻", seed + 500), ctx, seed);
             AdvancePitchResult r;
+            var last = AdvancePitchResult.Finished;
             while ((r = prog.AdvancePitch()) != AdvancePitchResult.Finished)
+            {
+                last = r;
                 if (r == AdvancePitchResult.AwaitingForcedSub) Assert.True(prog.ResolveForcedSub(prog.PendingForcedSub!.Candidates[0]));
+            }
+            // 打席の途中の暴投・本盗・盗塁死で終わった試合は、記録の最後の打席が決着の打席ではない
+            if (last != AdvancePitchResult.PlateAppearance) continue;
             var g = prog.BuildResult();
             Assert.Null(prog.PendingForcedSub);
             Assert.DoesNotContain(g.Ailments, e => e.PlateAppearance == g.Log.Count - 1);

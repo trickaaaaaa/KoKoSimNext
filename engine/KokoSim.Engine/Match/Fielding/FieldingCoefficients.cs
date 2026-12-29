@@ -896,4 +896,26 @@ public sealed record FieldingCoefficients
     /// 先に捕っていた（どちらも届く飛球の全部）。これより浅い飛球と、外野手が届かない飛球は従来どおり。0以下＝無効。
     /// </summary>
     public double OutfielderPriorityBackM { get; init; } = 15.0;
+
+    /// <summary>
+    /// お見合い（2人の間にフライが落ちる・オーナー承認 2026-12-30）。滞空 <see cref="FlyMixupMinHangSeconds"/> 以上の高いフライで、捕る野手と
+    /// <see cref="FlyMixupReachGapSeconds"/> 以内の差で着ける野手がもう1人いるとき、この確率で安打になる（2人の捕球の平均が50のとき）。0以下＝無効。
+    /// 対象は1試合に約1.3本＝内野どうしの割り引き（<see cref="FlyMixupInfieldMult"/>）込みで10試合に1回ほど起きる。
+    /// </summary>
+    public double FlyMixupBaseProb { get; init; } = 0.090;
+    /// <summary>2人の捕球の平均が1上がるごとに下がる確率。</summary>
+    public double FlyMixupCatchingSlope { get; init; } = 0.0029;
+    /// <summary>お見合いの確率の下限・上限。</summary>
+    public double FlyMixupMinProb { get; init; } = 0.012;
+    public double FlyMixupMaxProb { get; init; } = 0.190;
+    /// <summary>
+    /// 2人とも内野手（投手・捕手を含む）のときに、起きる割合へ掛ける倍率（オーナー決定 2026-12-30「内野と外野で確率分けて。一塁と二塁のお見合いは少なく」）。
+    /// 内野どうしは近くて声が届く。外野手が1人でも絡めば 1。
+    /// </summary>
+    public double FlyMixupInfieldMult { get; init; } = 0.30;
+    /// <summary>2人が着く時刻の差の上限[s]・対象にする滞空の下限[s]。</summary>
+    public double FlyMixupReachGapSeconds { get; init; } = 0.6;
+    public double FlyMixupMinHangSeconds { get; init; } = 2.5;
+    /// <summary>落ちた球を拾いに行くまでのためらい[s]。</summary>
+    public double FlyMixupHesitateSeconds { get; init; } = 0.9;
 }

@@ -4299,6 +4299,53 @@ public static partial class TimelineBuilder
         return (plan.Chase, Array.Empty<FielderMove>(), null);
     }
 
+    /// <summary>お見合い: 落下点の手前で止まる距離[m]・落ちる何秒前に止まるか・落ちてから動き出すまで[s]。</summary>
+    private const double MixupStopM = 2.0, MixupStopBeforeSeconds = 0.5, MixupReactSeconds = 0.35;
+
+    /// <summary>
+    /// お見合いした野手1人の動き（表示専用・乱数不使用）: 自分の来た側から落下点の手前まで寄って止まり、拾う野手だけ、球が落ちてから拾いに行く。
+    /// 2人が同じ側から来るときは、左右に分かれて止まる（重ならない）。間に合わない野手は、届く所で止まる。
+    /// </summary>
+    private static IEnumerable<FielderMove> PlanMixupLegs(
+        FieldPosition role, Fielder fielder, TimelinePoint from, TimelinePoint other, TimelinePoint landing, double landAt,
+        (TimelinePoint To, double At, double ReachM)? pickup)
+    {
+        var speed = Math.Max(4.0, fielder.Attributes.SprintSpeedMps);
+        static (double X, double Z) Unit(TimelinePoint a, TimelinePoint b)
+        {
+            double x = a.X - b.X, z = a.Z - b.Z, n = Math.Sqrt(x * x + z * z);
+            return n < 1e-6 ? (0.0, -1.0) : (x / n, z / n);
+        }
+        var mine = Unit(from, landing);
+        var his = Unit(other, landing);
+        // 2人の来る向きが近ければ（100度未満）、開いて止まる
+        var between = Math.Atan2(his.X * mine.Z - his.Z * mine.X, his.X * mine.X + his.Z * mine.Z);
+        var open = Math.Max(0.0, 100.0 * Math.PI / 180.0 - Math.Abs(between)) / 2.0 * (between >= 0 ? 1.0 : -1.0);
+        var dir = (X: mine.X * Math.Cos(open) - mine.Z * Math.Sin(open), Z: mine.X * Math.Sin(open) + mine.Z * Math.Cos(open));
+        var stop = new TimelinePoint(landing.X + dir.X * MixupStopM, landing.Z + dir.Z * MixupStopM);
+
+        var t0 = ContactAt + 0.35;
+        var stopAt = landAt - MixupStopBeforeSeconds;
+        stop = CapDisplacement(from, stop, speed * Math.Max(0.0, stopAt - t0));
+        var dist = Distance(from, stop);
+        if (dist >= 0.5)
+        {
+            var need = dist / Math.Max(1e-6, stopAt - t0);
+            var pace = need < EasyJogMps ? Math.Min(speed, EasyJogMps) : Math.Min(speed, need);
+            yield return new FielderMove { Role = role, T0 = stopAt - dist / pace, T1 = stopAt, To = stop, Task = FielderTask.Chase };
+        }
+        else stop = from;
+        if (pickup is not { } p) yield break;
+
+        // 拾う: 落ちてから気づいて動く。拾う時刻は判定のまま
+        var go = Math.Max(landAt + MixupReactSeconds, p.At - Distance(stop, p.To) / speed);
+        if (p.At - go < 0.15) go = Math.Max(stopAt, p.At - 0.3);
+        yield return new FielderMove
+        {
+            Role = role, T0 = go, T1 = p.At, To = StopWithinReach(stop, p.To, speed * (p.At - go), p.ReachM), Task = FielderTask.FieldBall,
+        };
+    }
+
     /// <summary>落とした飛球を拾い直す前に、勢いのまま運ぶ距離の上限[m]・秒の目安（issue #1084）。</summary>
     private const double MissedFlyCarryMaxM = 3.0, MissedFlyCarrySeconds = 0.5;
     /// <summary>グラブの先で弾ませた球を拾う時刻の、着地からの遅れの下限・上限[s]（判定の遅れをこの幅へ収める）。</summary>
@@ -4581,6 +4628,9 @@ public static partial class TimelineBuilder
             BattedBallResult.Out when play.FoulFly => $"{pos}ファウルフライ",   // issue #830
             BattedBallResult.Out => play.IsFly ? $"{pos}フライ" : $"{pos}ゴロ",
             // 内野ゴロで間に合わなかった安打（送球あり）＝内野安打。
+            BattedBallResult.Single when play.MixupBy is not null => "お見合いでヒット",
+            BattedBallResult.Double when play.MixupBy is not null => "お見合いで二塁打",
+            BattedBallResult.Triple when play.MixupBy is not null => "お見合いで三塁打",
             BattedBallResult.Single when !play.IsFly && play.ThrowArriveSeconds is not null => "内野安打",
             BattedBallResult.Single => AreaName(play) is { Length: > 0 } a ? $"{a}前ヒット" : "ヒット",
             BattedBallResult.Double => AreaName(play) is { Length: > 0 } a ? $"{a}への二塁打" : "二塁打",

@@ -232,6 +232,10 @@ public sealed record PlaybackPlay
     public double? ReachLeftM { get; init; }
     /// <summary>内野を抜けた打球に、最も惜しく迫った内野手（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.NearMissBy"/> の写し）。</summary>
     public FieldPosition? NearMissBy { get; init; }
+    /// <summary>お見合いした2人（捕るはずだった野手と、もう1人）と、球が落ちた時刻[s]。null＝お見合いではない。</summary>
+    public FieldPosition? MixupBy { get; init; }
+    public FieldPosition? MixupWith { get; init; }
+    public double? MixupLandAt { get; init; }
     /// <summary>打球がフェンスに当たった時刻と点（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.FenceHitAt"/> の写し・issue #2395）。</summary>
     public double? FenceHitAt { get; init; }
     public PlaybackVec? FenceHitPoint { get; init; }

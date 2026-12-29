@@ -106,6 +106,9 @@ public sealed record PlayLogEntry(
     public double? HangTimeSeconds { get; init; }
     /// <summary>ファウルフライのアウトか。</summary>
     public bool FoulFly { get; init; }
+    /// <summary>お見合いした2人（捕るはずだった野手と、もう1人）。null＝お見合いではない。</summary>
+    public FieldPosition? MixupBy { get; init; }
+    public FieldPosition? MixupWith { get; init; }
     /// <summary><see cref="FieldedBy"/> の守備位置に就いていた選手のID（失策では失策が付く側）。</summary>
     public int? FieldedBySourceId { get; init; }
 
