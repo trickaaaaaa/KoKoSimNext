@@ -4031,3 +4031,21 @@ captures:
     duel_seconds: 3.5
     video: {from: start, to: end, fps: 24}
     overrides: {DuelTuning.BatterForceLeftForCapture: true, DuelTuning.SwingSideForCapture: 2}
+  # ── 優勝の場面（2026-12-30 試作）。守って勝った試合の終わりにマウンドへ集まる。manager で勝った側が自校か相手校かを替える ──
+  - id: champion-strikeout
+    name: "優勝の場面・三振で決着（試作）"
+    scenario: game-end-strikeout-lab
+    manager: home
+    view: panel
+    duel_seconds: 8.5
+    overrides: {DuelTuning.ChampionSceneProto: true}
+    video: {from: start, to: end, fps: 48}
+  - id: champion-lineout
+    name: "優勝の場面・内野ライナーで決着（試作）"
+    scenario: game-end-groundout-lab
+    manager: home
+    force: InfieldLineOut
+    view: panel
+    duel_seconds: 9.0
+    overrides: {DuelTuning.ChampionSceneProto: true}
+    video: {from: start, to: end, fps: 48}

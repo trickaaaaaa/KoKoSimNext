@@ -914,6 +914,7 @@ namespace KokoSim.Unity.Match
             _walkoffSkip = false;
             _walkoffSceneClock = 0f;
             _duelRig?.EndWalkoffScene();   // 前の試合のサヨナラの場面を持ち越さない（issue #1176）
+            ShowDuelCards(true);
             _inningBreakClock = 0f;
             _inningBreakOn = false;
             _subLogCount = 0;
@@ -1898,7 +1899,7 @@ namespace KokoSim.Unity.Match
             // サヨナラのテロップ（判定テロップ → サヨナラ → ゲームセット）。委任・高速で終わったときは出さない＝サヨナラの場面と同じ条件。
             _sayonaraPending = KokoSim.Unity.Match.Telops.MatchTelopRules.ShouldQueueSayonara(
                 allowWalkoffScene, _fastMode, _sayonaraTelop != null, IsWalkoffAtGameEnd());
-            bool walkoffScene = allowWalkoffScene && !_fastMode && BeginWalkoffAtGameEnd();
+            bool walkoffScene = allowWalkoffScene && !_fastMode && (BeginWalkoffAtGameEnd() || BeginChampionAtGameEnd());
             if (!walkoffScene) _duelRig?.EndWalkoffScene();   // 予約だけ残っていたら畳む（委任・高速）
             _endingGame = true;    // SetFastMode の「終局済みなら終局させる」から、もう一度ここへ入らせない（issue #3009）
             SetFastMode(false);
@@ -2892,6 +2893,27 @@ namespace KokoSim.Unity.Match
                 DuelStageRig.BenchIsFirstBaseSide(false));
         }
 
+        /// <summary>【試作】守って勝った決勝の終局で、優勝の場面を始める。</summary>
+        private bool BeginChampionAtGameEnd()
+        {
+            if (!DuelTuning.ChampionSceneProto || _duelRig == null || !_duelRig.Available || !DuelPacingActive || _prog == null) return false;
+            var snap = _prog.Snapshot();
+            bool defenseIsAway = !_shownIsTop;
+            int own = defenseIsAway ? snap.AwayLine.Runs : snap.HomeLine.Runs, opp = defenseIsAway ? snap.HomeLine.Runs : snap.AwayLine.Runs;
+            if (own <= opp) return false;
+            if (!_duelRig.BeginChampionScene(_prog.BenchEntryCount(defenseIsAway), DuelStageRig.BenchIsFirstBaseSide(defenseIsAway))) return false;
+            KokoSim.Unity.Audio.MatchSfx.PlayCheer();
+            ShowDuelCards(false);   // 打者・投手の札は喜びの場面では要らない
+            return true;
+        }
+
+        private void ShowDuelCards(bool on)
+        {
+            var d = on ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_hudPitcherSlot != null) _hudPitcherSlot.style.display = d;
+            if (_hudBatterSlot != null) _hudBatterSlot.style.display = d;
+        }
+
         /// <summary>
         /// 終局の時点でサヨナラの決着か（規定の回以降の裏に後攻が勝ち越して終わった）。<see cref="IsWalkoffNow"/> と違い、
         /// 点を掲示板へ出したかには依らない＝押し出し・死球は終局までに掲示済み、暴投・捕逸・重盗は再生の終わりで掲示済みになる。
@@ -2910,7 +2932,7 @@ namespace KokoSim.Unity.Match
         {
             if (_walkoffSkip || _duelRig == null || !_duelRig.WalkoffSceneActive) return true;
             if (_walkoffSceneClock >= WalkoffSceneSafetyCapSeconds) return true;
-            return _duelRig.WalkoffCelebrateSeconds >= walkoffCelebrateHoldSeconds;
+            return _duelRig.WalkoffCelebrateSeconds >= (_duelRig.ChampionSceneActive ? 7f : walkoffCelebrateHoldSeconds);
         }
 
         /// <summary>
@@ -5032,7 +5054,7 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>投球チャートを出している（＝対決ビューで、守備フォーカス中でも高速試合でもない）か。</summary>
-        private bool PitchLocationChartShown => _duelOn && !FieldPlayActive && !_fastMode;
+        private bool PitchLocationChartShown => _duelOn && !FieldPlayActive && !_fastMode && !(_duelRig?.WalkoffSceneActive ?? false);
 
         /// <summary>
         /// 判定を出した1球の印を投球チャートへ打つ（issue #1541）。コースの無い球（合成の球＝<see cref="FlightOf"/> が

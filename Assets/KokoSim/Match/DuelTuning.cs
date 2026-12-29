@@ -360,6 +360,9 @@ namespace KokoSim.Unity.Match
         /// <summary>人だかりの中心（本塁の少し前。ステージ座標 m）。勝ち越しの走者（本塁打なら打者）がここに立つ。</summary>
         public static Vector2 WalkoffCenter = new Vector2(0.0f, 3.0f);
 
+        /// <summary>【試作】守って勝った試合の終わりに、優勝の場面を流す（撮影レシピの overrides で点ける）。</summary>
+        public static bool ChampionSceneProto = false;
+
         /// <summary>
         /// 色数制限（ポスタライズ）の段数。0または1で無効＝素通し。
         /// 監督選定（2026-07-28・絵柄マトリクス）: 6段・輪郭なし を採用既定とした。
