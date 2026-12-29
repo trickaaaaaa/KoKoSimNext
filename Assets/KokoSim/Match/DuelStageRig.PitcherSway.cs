@@ -6,22 +6,25 @@ namespace KokoSim.Unity.Match
     /// セットで待つ投手の、投げる前の「ゆらっ」。待ちは収録の0秒で完全に止まっている（投げ終えて約1.5秒でセットへ戻り、次の足上げまで約0.8秒。
     /// 打席の頭と采配を待つ間はもっと長い）ので、その上から腰・脚・背骨・腕・頭を動かす。投球の時計・フォーム・球の行方には触らない。
     ///
-    /// <para>足は着いた場所に留める。動き出しは 腰 → 背骨 → 腕 → 頭 の順に遅らせる（いっせいに動くと人形に見える）。試合の画面では投手の腰から上しか
-    /// 映らないので、沈み・肩・グラブで見せる。顔は捕手を見たまま。</para>
+    /// <para>足は着いた場所に留める。動き出しは 腰 → 背骨 → 腕 → 頭 の順に遅らせる（いっせいに動くと人形に見える）。顔は捕手を
+    /// 見たまま。どの投手がどの球で見せるかは <see cref="PitcherSwayPlan"/>。</para>
     /// </summary>
     public sealed partial class DuelStageRig
     {
-        /// <summary>試作の見比べ用: 0=動かない／1=ひざを緩めて沈む／2=前後にゆらり／3=ひと呼吸。</summary>
-        public static int SwayKindForCapture = 1;
-
         /// <summary>1回のゆらっの長さ[秒]。次の足上げまでの残りが分かっている球では、その間に収まるよう縮める。</summary>
         private const float SwSeconds = 0.95f;
-        /// <summary>采配を待つ間など、残りが分からないときに繰り返す間隔[秒]。</summary>
-        private const float SwEvery = 4.2f;
         private const float SwSpineLag = 0.05f, SwArmLag = 0.09f, SwHeadLag = 0.12f;
         private const float SwLegReach = 0.996f;
 
-        private float _swT = -1f, _swW, _swSpan;   // セットに入ってからの秒・効き・足上げまでの長さ（0＝不明）
+        private readonly PitcherSwayPlan _swPlan = new();
+        /// <summary>セットに入ってからの秒・効き・足上げまでの長さ（0＝不明）。</summary>
+        private float _swT = -1f, _swW, _swSpan;
+        /// <summary>この回のゆらっ: 始まり（∞＝出さない）・長さ・大きさ。</summary>
+        private float _swFrom = float.PositiveInfinity, _swLength = SwSeconds, _swSize = 1f;
+
+        /// <summary>いま投げる投手を伝える（癖の種類と出やすさは名前から決まる）。</summary>
+        public void SetPitcherHabit(string pitcherName, ulong gameSeed) => _swPlan.SetPitcher(pitcherName, gameSeed);
+
         private readonly Transform[] _swThigh = new Transform[2], _swShin = new Transform[2], _swFoot = new Transform[2], _swToe = new Transform[2];
 
         private struct SwayPose
@@ -34,16 +37,22 @@ namespace KokoSim.Unity.Match
             public float HandsUp, HandsOut, Nod;
         }
 
-        private bool PitcherSwaying => _swW > 0f && _swT >= 0f && SwayKindForCapture > 0;
+        private bool PitcherSwaying => _swW > 0f && _swT >= 0f && _swPlan.Kind != PitcherSwayKind.None;
 
         /// <summary>時計を進める（Tick の頭で毎フレーム）。セットにいる間だけ効かせ、足上げへ入ったら 0.25秒で消す。</summary>
         private void AdvancePitcherSway(float dt)
         {
-            bool on = PitcherAtSet && !_wpOn && !_hbOn && !_pwOn;
+            bool on = PitcherAtSet && !_wpOn && !_hbOn && !_pwOn && !TimeoutSceneActive;
             if (on)
             {
-                if (_swT < 0f || _swW <= 0f) { _swT = 0f; _swSpan = _cutCountdown > 0f ? _cutCountdown : 0f; }
+                if (_swT < 0f || _swW <= 0f)
+                {
+                    _swT = 0f; _swSpan = _cutCountdown > 0f ? _cutCountdown : 0f;
+                    StartSway(_swPlan.Draw() ? 0f : float.PositiveInfinity);
+                }
                 else _swT += dt;
+                // 次の球がいつか分からない間（打席の頭・采配を待つ間）は、ときどき出す。遅れて動く腕と頭の余韻が消えてから次を決める
+                if (_swSpan <= 0f && (float.IsPositiveInfinity(_swFrom) || _swT > _swFrom + 1.5f * _swLength)) StartSway(_swT + _swPlan.NextWaitSeconds());
                 _swW = Mathf.MoveTowards(_swW, 1f, dt / 0.12f);
             }
             else if (_swT >= 0f)
@@ -54,21 +63,27 @@ namespace KokoSim.Unity.Match
             }
         }
 
+        private void StartSway(float from)
+        {
+            _swFrom = from; _swSize = _swPlan.NextSize();
+            _swLength = SwSeconds * _swPlan.NextLength(); if (_swSpan > 0f) _swLength = Mathf.Min(_swLength, Mathf.Max(0.5f, _swSpan));
+        }
+
         private static float SwHump(float a, float b, float c, float d, float t) => Ssr(a, b, t) * (1f - Ssr(c, d, t));
 
         /// <summary>1回のゆらっの t 秒目の形（0〜<see cref="SwSeconds"/>）。</summary>
-        private static SwayPose SwayAt(int kind, float t)
+        private static SwayPose SwayAt(PitcherSwayKind kind, float t)
         {
             var p = new SwayPose();
             float ts = t - SwSpineLag, ta = t - SwArmLag, th = t - SwHeadLag;
-            if (kind == 1)   // ひざを一度緩めて沈み、伸びて構え直す
+            if (kind == PitcherSwayKind.KneeDip)   // ひざを一度緩めて沈み、伸びて構え直す
             {
                 p.Sink = 0.062f * SwHump(0f, 0.32f, 0.38f, 0.76f, t) - 0.008f * WpBump(0.66f, 1.02f, t);
                 p.Lean = 6f * SwHump(0f, 0.32f, 0.38f, 0.76f, ts) - 1.5f * WpBump(0.66f, 1.02f, ts);
                 p.HandsUp = -0.030f * SwHump(0f, 0.34f, 0.40f, 0.78f, ta) + 0.014f * WpBump(0.62f, 1.0f, ta);
                 p.Nod = 3f * SwHump(0f, 0.34f, 0.40f, 0.78f, th);
             }
-            else if (kind == 2)   // 前の足へ寄り、軸足へ戻る
+            else if (kind == PitcherSwayKind.Rock)   // 前の足へ寄り、軸足へ戻る
             {
                 float K(float x) => Ssr(0f, 0.30f, x) - 1.9f * Ssr(0.30f, 0.70f, x) + 0.9f * Ssr(0.70f, 1.02f, x);
                 float k = K(t), ks = K(ts), ka = K(ta);
@@ -76,7 +91,7 @@ namespace KokoSim.Unity.Match
                 p.Roll = -3.5f * ks; p.Turn = 9f * ks; p.Lean = 2.5f * ks;
                 p.HandsUp = 0.022f * ka; p.HandsOut = 0.030f * ka;
             }
-            else if (kind == 3)   // 肩で息を吸い、吐きながら構えへ落とす
+            else if (kind == PitcherSwayKind.Breath)   // 肩で息を吸い、吐きながら構えへ落とす
             {
                 float b = SwHump(0f, 0.36f, 0.44f, 0.80f, t), bs = SwHump(0f, 0.36f, 0.44f, 0.80f, ts), ba = SwHump(0f, 0.36f, 0.46f, 0.82f, ta);
                 p.Sink = -0.014f * b + 0.026f * WpBump(0.50f, 1.05f, t);
@@ -87,18 +102,26 @@ namespace KokoSim.Unity.Match
             return p;
         }
 
-        /// <summary>いまの形: ゆらっ（残りが分かっていれば足上げまでに収める・分からなければ間をおいて繰り返す）＋止まらない呼吸＋足上げ直前の沈み込み。</summary>
+        /// <summary>
+        /// いまの形: 当たった球だけのゆらっ＋止まって見えない程度の呼吸（腰で4mm）＋足上げ直前に軸足へ乗る1cmの沈み。
+        /// 毎球ゆらっとさせるとくどい（オーナー指摘 2026-12-29）ので、ふだんの球は呼吸と沈みだけ。
+        /// </summary>
         private SwayPose SwayNow()
         {
-            float t = _swT, at = _swSpan > 0f ? t * SwSeconds / Mathf.Max(0.4f, _swSpan) : Mathf.Repeat(t, SwEvery);
-            var p = SwayAt(SwayKindForCapture, at);
+            float t = _swT, at = (t - _swFrom) * SwSeconds / _swLength; var p = at >= 0f && at < SwSeconds + 0.4f ? Scale(SwayAt(_swPlan.Kind, at), _swSize) : default;
             float breath = Mathf.Sin(t * 2f * Mathf.PI / 3.3f), late = Mathf.Sin((t - 0.12f) * 2f * Mathf.PI / 3.3f), calm = Ssr(0f, 0.6f, t);
-            p.Sink -= 0.004f * breath * calm; p.Lean -= 1.1f * late * calm; p.HandsUp += 0.009f * late * calm;
+            p.Sink -= 0.004f * breath * calm; p.Lean -= 0.8f * late * calm; p.HandsUp += 0.006f * late * calm;
             if (_swSpan > 0f)
             {
-                float load = Ssr(_swSpan - 0.22f, _swSpan + 0.10f, t);   // 足を上げる前に、軸足へ乗って少し沈む
-                p.Sink += 0.022f * load; p.Home -= 0.020f * load; p.HandsUp += 0.012f * load;
+                float load = Ssr(_swSpan - 0.22f, _swSpan + 0.10f, t);
+                p.Sink += 0.010f * load; p.Home -= 0.010f * load; p.HandsUp += 0.006f * load;
             }
+            return p;
+        }
+
+        private static SwayPose Scale(SwayPose p, float k)
+        {
+            p.Sink *= k; p.Home *= k; p.Chest *= k; p.Lean *= k; p.Roll *= k; p.Turn *= k; p.HandsUp *= k; p.HandsOut *= k; p.Nod *= k;
             return p;
         }
 
@@ -109,6 +132,22 @@ namespace KokoSim.Unity.Match
             var node = _pitcher.Mirrored ? _pitcher.MirrorNode : null; var mirrored = node != null ? node.localScale : Vector3.one; if (node != null) node.localScale = Vector3.one;
             try { PosePitcherSway(SwayNow(), _swW * _swW * (3f - 2f * _swW)); }
             finally { if (node != null) node.localScale = mirrored; }
+        }
+
+        // ── 検査・撮影用 ──
+        internal void ForcePitcherSway(PitcherSwayKind kind) => _swPlan.Force(kind);
+        /// <summary>【テスト用】セットに入ってからの秒（負＝セットにいない）・いまゆらっとしているか・癖。</summary>
+        internal (float Time, bool Swaying, PitcherSwayKind Kind) PitcherSwayForTest => (PitcherAtSet ? _swT : -1f, PitcherSwaying && _swT >= _swFrom && _swT < _swFrom + _swLength, _swPlan.Kind);
+
+        /// <summary>【テスト用】投手のいまの姿（ステージの座標）。</summary>
+        internal PitcherSwayPose PitcherSwayPoseForTest()
+        {
+            var an = _pitcher.Animator; var r = _root.transform; Vector3 P(HumanBodyBones b) => r.InverseTransformPoint(an.GetBoneTransform(b).position);
+            return new PitcherSwayPose
+            {
+                Hips = P(HumanBodyBones.Hips), Glove = P(HumanBodyBones.LeftHand), LeftFoot = P(HumanBodyBones.LeftFoot), RightFoot = P(HumanBodyBones.RightFoot),
+                HandGap = Vector3.Distance(P(HumanBodyBones.LeftHand), P(HumanBodyBones.RightHand)), Face = r.InverseTransformDirection(an.GetBoneTransform(HumanBodyBones.Head).TransformDirection(_pitcher.HeadFwdLocal)),
+            };
         }
 
         private void PosePitcherSway(SwayPose p, float w)
@@ -163,4 +202,7 @@ namespace KokoSim.Unity.Match
             head.rotation = Quaternion.AngleAxis(p.Nod * w, Vector3.Cross(up, home)) * (Quaternion.Slerp(head.rotation, look, 0.6f));
         }
     }
+
+    /// <summary>【テスト用】セットの投手の姿。</summary>
+    internal struct PitcherSwayPose { public Vector3 Hips, Glove, LeftFoot, RightFoot, Face; public float HandGap; }
 }

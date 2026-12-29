@@ -5167,6 +5167,7 @@ namespace KokoSim.Unity.Match
             _duelRig.SetHandedness(batterLeft, pitcherLeft);
             _duelRig.SetPitcherSidearm(DuelPitcherSidearm());   // 投法（issue #1974）
             _duelRig.LegLift = DuelBatterLegLift();             // 打者の足の上げ方（design-18 §4.5-㊲）
+            _duelRig.SetPitcherHabit(DuelPitcherName(), gameSeed);   // 投げる前にときどき出る癖（design-18 §4.5-㊷）
             ApplyBatFinish();
             ApplyFielderHandedness();
         }
@@ -5222,6 +5223,9 @@ namespace KokoSim.Unity.Match
                 : ThrowingStyle.Overhand;
             return style == ThrowingStyle.Sidearm;
         }
+
+        /// <summary>いまの投手の名前。左右・投法と同じく采配窓の対戦→確定打席の順に引く。</summary>
+        private string DuelPitcherName() => _atBat is { } at ? at.PitcherName : _current?.PitcherName;
 
         /// <summary>いまの打者の足の上げ方。左右・投法と同じく采配窓の対戦→確定打席の順に引く。対戦が無ければ普通。</summary>
         private KokoSim.Engine.Players.BatterLegLift DuelBatterLegLift()
