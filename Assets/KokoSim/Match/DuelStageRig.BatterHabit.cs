@@ -2,18 +2,6 @@ using UnityEngine;
 
 namespace KokoSim.Unity.Match
 {
-    /// <summary>打者が構え直すしぐさの種類（打者の癖）。</summary>
-    public enum BatterHabitKind
-    {
-        None,
-        /// <summary>手首でバットの先を小さく回す。</summary>
-        Waggle,
-        /// <summary>捕手側の足で土をかき、ぐりぐりと踏む。</summary>
-        DigIn,
-        /// <summary>バットの先で本塁をトントンと叩いてから担ぐ（打席の頭だけ）。</summary>
-        PlateTap,
-    }
-
     /// <summary>
     /// 打者が構え直すしぐさ（design-18 §4.5-㊸）。構えの収録の上に、バット・腰・脚・背骨・頭を重ねる。
     ///
@@ -23,20 +11,44 @@ namespace KokoSim.Unity.Match
     public sealed partial class DuelStageRig
     {
         private const float BhGripUpM = 0.11f;      // 両手の真ん中の、グリップエンドからの高さ[m]
-        private const float BhStopSeconds = 0.15f;  // 途中でやめるときに消す時間[秒]
+        private const float BhStopSeconds = 0.20f;  // 途中でやめるときに消す時間[秒]
 
+        private readonly BatterHabitPlan _bhPlan = new();
         private BatterHabitKind _bhKind;
         private float _bhT, _bhW, _bhSize = 1f;
+        private bool _bhHeld, _bhAtStance;   // 始まりの形で待っているか・前のコマで構えていたか
+
+        /// <summary>いまの打者を伝える（しぐさの種類は名前から決まる）。</summary>
+        public void SetBatterHabit(string batterName, ulong gameSeed) => _bhPlan.SetBatter(batterName, gameSeed);
+
+        /// <summary>打席の頭で、たまに構え直す。左右を当て直した後に、打席につき1回だけ呼ぶ。動き出すのは <see cref="RunBatterHabit"/> から（帯などに隠れている間は始めない）。</summary>
+        public void PrepareBatterHabit()
+        {
+            if (!Available || !_bhPlan.DrawAtHead() || !BatterAtStance) return;
+            StartBatterHabit(_bhPlan.Kind, _bhPlan.NextSize()); _bhHeld = true;
+        }
+
+        /// <summary>しぐさを進め始める（毎コマ呼んでよい）。</summary>
+        public void RunBatterHabit() => _bhHeld = false;
+
+        /// <summary>しぐさをやめて構えへ戻す（高速試合モード）。</summary>
+        public void StopBatterHabit() => _bhKind = BatterHabitKind.None;
+
+        private bool BatterAtStance => _batter != null && _batter.Go.activeSelf && BatterOnOwnIdle && _batter.Clip == _batter.IdleClip && !_batterBunting && !_hbOn && !TimeoutSceneActive;
 
         internal static float BatterHabitSeconds(BatterHabitKind k) => k switch { BatterHabitKind.Waggle => 1.55f, BatterHabitKind.DigIn => 2.30f, BatterHabitKind.PlateTap => 2.15f, _ => 0f };
 
-        internal void StartBatterHabit(BatterHabitKind kind, float size = 1f) { _bhKind = kind; _bhT = 0f; _bhW = 1f; _bhSize = size; }
+        internal void StartBatterHabit(BatterHabitKind kind, float size = 1f) { _bhKind = kind; _bhT = 0f; _bhW = 1f; _bhSize = size; _bhHeld = false; }
 
         private void AdvanceBatterHabit(float dt)
         {
+            bool on = BatterAtStance, settled = on && _batter.FadeRemaining <= 0f;
+            // 見逃しやファウルのあと構えに戻った所。次の足上げに間に合うときだけ
+            if (settled && !_bhAtStance && _bhKind == BatterHabitKind.None && _preLoadCountdown > BatterHabitSeconds(BatterHabitKind.Waggle) + 0.1f && _bhPlan.DrawBetweenPitches())
+                StartBatterHabit(_bhPlan.Kind, _bhPlan.NextSize());
+            _bhAtStance = settled;
             if (_bhKind == BatterHabitKind.None) return;
-            bool on = _batter != null && _batter.Go.activeSelf && _batter.Clip == _batter.IdleClip && !_batterBunting && !_hbOn && !TimeoutSceneActive;
-            _bhT += dt; _bhW = Mathf.MoveTowards(_bhW, on ? 1f : 0f, dt / BhStopSeconds);
+            if (!_bhHeld || !on) _bhT += dt; _bhW = Mathf.MoveTowards(_bhW, on ? 1f : 0f, dt / BhStopSeconds);
             if (_bhT >= BatterHabitSeconds(_bhKind) || _bhW <= 0f) _bhKind = BatterHabitKind.None;
         }
 
@@ -96,12 +108,10 @@ namespace KokoSim.Unity.Match
                 _bhAnkle[1] = tp + plate * f + up * u + q * (_bhAnkle[1] - tp); _bhFootRot[1] = q * _bhFootRot[1];
                 float over = Vector3.Dot(_bhAnkle[0] - hips.position, mound);
                 shift = mound * (over * 0.55f * on) - up * (0.012f * on + 0.018f * WpBump(1.70f, 2.20f, t)); lean = 5f * late; look = plate * 0.66f + mound * 0.34f - up * 0.62f; lookW = late;
-                // 腕の力を抜いてバットを下ろす（オーナー指摘 2026-12-29）。かくのに合わせて少し揺れる
-                var rest = BhVariant == 0 ? (up * 0.42f + plate * 0.66f - mound * 0.34f).normalized : (plate * 0.70f - up * 0.52f - mound * 0.12f).normalized;
-                var lower = BhVariant == 0 ? -up * 0.30f - plate * 0.06f + mound * 0.05f : -up * 0.46f - plate * 0.10f + mound * 0.08f;
+                // 両手をお腹の前へ下ろし、バットを本塁の側へ寝かせる（オーナー決定 2026-12-29）。捕手の側へ寝かせると、試合の画面では体に隠れて先だけがヘルメットの上に出る。かくのに合わせて少し揺れる
                 float down = Ssr(0.02f, 0.52f, t) * (1f - Ssr(1.56f, 2.20f, t));   // 足より少しゆっくり
-                axis = Vector3.Slerp(axis0, rest, down).normalized; hang = 0.85f * down;
-                grip += (lower + plate * (0.10f * f) - up * (0.015f * WpBump(1.14f, 1.45f, t))) * down;
+                axis = Vector3.Slerp(axis0, (up * 0.42f + plate * 0.66f - mound * 0.34f).normalized, down).normalized; hang = 0.85f * down;
+                grip += (-up * 0.30f - plate * 0.06f + mound * 0.05f + plate * (0.10f * f) - up * (0.015f * WpBump(1.14f, 1.45f, t))) * down;
             }
             else if (_bhKind == BatterHabitKind.PlateTap)
             {
@@ -173,8 +183,9 @@ namespace KokoSim.Unity.Match
             _seamHipsLast = root.InverseTransformPoint(hips.position); _seamHipsRLast = back * hips.rotation; _seamBatPLast = root.InverseTransformPoint(_bat.transform.position); _seamBatRLast = back * _bat.transform.rotation; _seamHave = true;
         }
 
-        internal static int BhVariant = 1;   // 【試作】足場の時のバット 0=A（少し下げる）1=B（だらんと下げる）
         internal Transform BatterRootForTest => _root.transform;
+        internal BatterHabitKind BatterHabitForTest => _bhKind;
+        internal bool BatterIdlingForTest => _batter.Clip == _batter.IdleClip;
         /// <summary>検査用: 顔の向き（ステージの座標。投手の側が +z）。</summary>
         internal Vector3 BatterFaceForTest => _root.transform.InverseTransformDirection(_batter.Animator.GetBoneTransform(HumanBodyBones.Head).TransformDirection(_batter.HeadFwdLocal)).normalized;
 

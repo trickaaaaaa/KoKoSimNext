@@ -2243,8 +2243,9 @@ namespace KokoSim.Unity.Match
             if (!Available || _pitcher == null) return;
             _keepBuntTransitionOnReset = _batterBunting && _batter != null && _buntIdleToStanceClip != null
                                          && _batter.Clip == _buntIdleToStanceClip;
+            _keepStanceOnReset = BatterAtStance;   // もう構えている打者は頭へ巻き戻さない（1球目の振りかぶりのたびにバットの先が14cm跳んだ。§4.5-㊸）
             ResetForNewPlateAppearance();
-            _keepBuntTransitionOnReset = false;
+            _keepBuntTransitionOnReset = _keepStanceOnReset = false;
             // 采配窓の間はセット姿勢（クリップ0秒）で静止している（ResetForNewPlateAppearance）ので、
             // ここで振りかぶりの切り口へ入って等速再生を始める＝時計 −WindupSeconds と一致する。
             CrossfadeActorTo(_pitcher, DeliveryStartTime, CrossfadeSeconds, blendTurn: true);
@@ -2401,6 +2402,7 @@ namespace KokoSim.Unity.Match
         /// <summary>テスト用（issue #3095）: 打者が直近のコマでポーズを書き直したか。</summary>
         internal bool BatterPoseAdvancedForTest => _batter != null && _batter.PoseAdvanced;
 
+        private bool _keepStanceOnReset;           // 同じく、構えている打者の構え（しぐさの途中も）を残す
         private bool _keepBuntTransitionOnReset;   // OnPitchWindup 経由の仕切り直しで、移行中のバント構えを残す
 
         /// <summary>
@@ -2412,11 +2414,12 @@ namespace KokoSim.Unity.Match
         private void ResetBatterToStance()
         {
             // 振りかぶりの頭の仕切り直しで、始めたばかりの構えへの移行（Idle_To_Bunt）を捨てない（issue #3008）
-            bool keepBuntTransition = _keepBuntTransitionOnReset;
-            _keepBuntTransitionOnReset = false;
+            bool keepBuntTransition = _keepBuntTransitionOnReset, keepStance = _keepStanceOnReset;
+            _keepBuntTransitionOnReset = _keepStanceOnReset = false;
+            if (!keepStance) { _seamT = -1f; _bhKind = BatterHabitKind.None; }
             // 頭出しを飛ばす経路でも、前の打席のスイング倍率は持ち越さない（移行クリップは等速で再生する）
             if (_batter != null && keepBuntTransition) _batter.Speed = 1f;
-            if (_batter != null && _batter.IdleClip != null && !keepBuntTransition)
+            if (_batter != null && _batter.IdleClip != null && !keepBuntTransition && !keepStance)
             {
                 SetActorClip(_batter, _batter.IdleClip, 0f, _batter.IdleEndAt);
                 // スイングの倍率を持ち越さない。**SetActorClip では戻らない**（守備・走塁が毎コマ
@@ -2506,7 +2509,7 @@ namespace KokoSim.Unity.Match
             HbStop();
             WpStop();   // 汗をぬぐう途中なら畳む（issue #3312）
             PwStop();   // 本塁打を振り返っている途中なら畳む（issue #3471）
-            ResetBatterToStance(); _seamT = -1f; _bhKind = BatterHabitKind.None;
+            ResetBatterToStance();
             // 前の打席最後の投球の狙い寄り・残差の体寄せ（issue #396 ①②）を引きずらない＝
             // 較正の固定位置へ戻してから待機クリップへ（順序が逆だと RewindActor が古い BasePos へ戻す）
             _aimSlideT = -1f;   // 前の球の狙いへの寄せを持ち越さない
