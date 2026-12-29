@@ -49,11 +49,11 @@ namespace KokoSim.Unity.Match
             {
                 _legReturning = false; _plantClipSet = false;
                 if (_batter.Clip != _batter.IdleClip || fading) { _plantSet &= _batter.Clip == _batter.IdleClip; return; }
-                _plantToe = root.InverseTransformPoint(toe.position); _plantAnkle = root.InverseTransformPoint(foot.position); _plantRot = _plantLastRot = foot.rotation; _plantSet = true;
+                _plantToe = root.InverseTransformPoint(toe.position); _plantAnkle = root.InverseTransformPoint(foot.position); _plantRot = _plantLastRot = foot.rotation; _plantSet = true; RememberFrontFoot(an, root);
                 return;
             }
             Vector3 Local(HumanBodyBones b) => root.InverseTransformPoint(an.GetBoneTransform(b).position);
-            Vector3 hips, lead; Quaternion turn; float drag;
+            Vector3 hips, lead; Quaternion turn; float drag, kneeW = 0f; Vector3? knee = null;
             if (swing)
             {
                 float t = _batter.Time;
@@ -64,6 +64,7 @@ namespace KokoSim.Unity.Match
                 hips = new Vector3(0f, 0f, over * (1f - Ssr(PlantHipsFrom, PlantHipsTo, t)) - LegBackM * Ssr(LegFrom, LegHit, t));
                 lead = new Vector3(0f, _plantSink, over * (1f - Ssr(PlantHipsFrom, PlantLeadTo, t)));
                 hips.y = BraceRise(an, root, hips, lead, t);
+                lead = LiftFrontFoot(an, root, hips, lead, t, out knee, out kneeW);
                 turn = _plantRot * Quaternion.Inverse(_plantClipRot) * foot.rotation;
                 _legReturning = false; _plantLastRot = turn; drag = _plantDrag = PlantDragM * Ssr(PlantDragFrom, PlantDragTo, t);
             }
@@ -77,6 +78,7 @@ namespace KokoSim.Unity.Match
             foot.rotation = turn;
             var rear = root.TransformPoint(_plantToe + Vector3.forward * drag) - toe.position;
             DuelBatterTopOpen.ShiftHips(an, root.TransformVector(hips), root.TransformVector(lead), rear);
+            if (knee is { } dir) PointFrontKnee(an, dir, kneeW);
             _legHips = Local(HumanBodyBones.Hips); _legLead = Local(HumanBodyBones.LeftFoot);
         }
 

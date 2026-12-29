@@ -105,6 +105,11 @@ public sealed class DevelopingPlayer
     public ThrowingStyle ThrowingStyle { get; set; } = ThrowingStyle.Overhand;
 
     /// <summary>
+    /// 足の上げ方（表示専用・<see cref="Players.BatterLegLifts"/>）。入部時に決まり固定で、試合投影時（<see cref="RosterTeamBuilder.ToPlayer"/>）にそのまま写す。
+    /// </summary>
+    public Players.BatterLegLift LegLift { get; set; }
+
+    /// <summary>
     /// 投げ方の癖（issue #1975）。投法（<see cref="ThrowingStyle"/>）と同じく入部時に決まり固定で、試合投影時
     /// （<see cref="RosterTeamBuilder.ToPlayer"/>）に <see cref="Players.PitcherAttributes"/> の同名の値へそのまま写す。
     /// 意味・符号は <see cref="Players.PitcherAttributes.SpinTiltQuirkDeg"/> ほか。既定0＝投法の中心どおり。入部時に決まり（ProspectGenerator）、セーブにも載る。
@@ -589,6 +594,7 @@ public sealed class DevelopingPlayer
             Throws = Throws,
             Bats = Bats,
             ThrowingStyle = ThrowingStyle,
+            LegLift = LegLift,
             SpinTiltQuirkDeg = SpinTiltQuirkDeg,
             ReleaseHeightOffsetM = ReleaseHeightOffsetM,
             ReleaseSideOffsetM = ReleaseSideOffsetM,

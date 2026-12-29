@@ -226,7 +226,7 @@ public readonly record struct ReproToken(
         if (p.Grade != 0) ext.Append("gr:").Append(p.Grade.ToString(c)).Append(',');
         if (p.FieldingByPosition is { } fbp) ext.Append("fp:").Append(string.Join("/", fbp)).Append(',');
         if (p.PositionAptitudes is { } apt) ext.Append("pa:").Append(string.Join("/", apt)).Append(',');
-        // 入れないと決めたもの: Phenom・BatterArchetype*・SelfGrowthJitter・StyleOffset は育成と表示の出自で、
+        // 入れないと決めたもの: Phenom・BatterArchetype*・SelfGrowthJitter・StyleOffset・LegLift は育成と表示の出自で、
         // 試合の解決は読まない（読むのは能力値に反映済みの結果）。Personality は4軸からの導出。
         if (ext.Length > 0) sb.Append("|x:").Append(ext);
         sb.Append('\n');

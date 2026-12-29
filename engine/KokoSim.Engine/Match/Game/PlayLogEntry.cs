@@ -94,6 +94,9 @@ public sealed record PlayLogEntry(
     /// <summary>対戦投手の投法（3D の腕の振りの切り替え用・issue #1974）。写すだけ＝判定・乱数順・digest不変。</summary>
     public Players.ThrowingStyle PitcherStyle { get; init; }
 
+    /// <summary>打者の足の上げ方（3D の表示専用）。写すだけ＝判定・乱数順・digest不変。</summary>
+    public Players.BatterLegLift BatterLegLift { get; init; }
+
     /// <summary>打球の着地点（X=+一塁側, Z=センター方向）[m]。</summary>
     public double? LandingX { get; init; }
     public double? LandingZ { get; init; }

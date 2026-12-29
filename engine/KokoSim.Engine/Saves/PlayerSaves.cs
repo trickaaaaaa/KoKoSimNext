@@ -51,6 +51,8 @@ internal static class PlayerSaves
             .Add("batterArchetype", EnumJson.WriteNullable(p.BatterArchetype))
             .Add("batterArchetypeFocus", EnumJson.WriteNullable(p.BatterArchetypeFocus))
             .Add("batterArchetypeIntensity", p.BatterArchetypeIntensity)
+            // 足の上げ方（表示専用）。自校から移った選手だけが持つ（無ければ null）。
+            .Add("legLift", EnumJson.WriteNullable(p.LegLift))
             .Add("cond", EnumJson.Write(p.Condition))
             .Add("condVal", p.ConditionValue)
             .Add("injury", EnumJson.Write(p.Injury))
@@ -114,6 +116,7 @@ internal static class PlayerSaves
         BatterArchetype = o.Has("batterArchetype") ? EnumJson.ReadNullable<BatterArchetype>(o.Str("batterArchetype")) : null,
         BatterArchetypeFocus = o.Has("batterArchetypeFocus") ? EnumJson.ReadNullable<BatterAttribute>(o.Str("batterArchetypeFocus")) : null,
         BatterArchetypeIntensity = o.Has("batterArchetypeIntensity") ? o.Double("batterArchetypeIntensity") : 1.0,
+        LegLift = o.Has("legLift") ? EnumJson.ReadNullable<BatterLegLift>(o.Str("legLift")) : null,
         Condition = EnumJson.Read<Condition>(o.Str("cond")),
         ConditionValue = o.Double("condVal"),
         Injury = EnumJson.Read<InjurySeverity>(o.Str("injury")),

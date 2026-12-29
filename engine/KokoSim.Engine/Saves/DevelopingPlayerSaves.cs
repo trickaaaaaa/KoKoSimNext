@@ -61,6 +61,8 @@ internal static class DevelopingPlayerSaves
             .Add("bats", EnumJson.Write(p.Bats))
             // 投法（設計書02 §2.2・issue #1974）。旧セーブ（キー欠損）は Overhand で読む（上手投げのまま＝版上げ不要）。
             .Add("throwingStyle", EnumJson.Write(p.ThrowingStyle))
+            // 足の上げ方（表示専用）。旧セーブ（キー欠損）は、いまの打力の傾きと選手から決める（版上げ不要）。
+            .Add("legLift", EnumJson.Write(p.LegLift))
             // 投げ方の癖（v59・issue #1975）。キーが無い旧セーブは0で読み、SaveCodec が DeliveryQuirkSaveMigration で埋める。
             .Add("quirk", PlayerSaves.QuirkToJson(DeliveryQuirk.Of(p)))
             // 対左投手経験（設計書02 §2.3「左のプレミア」・issue #1072）。旧セーブ（キー欠損）は0で読む
@@ -346,6 +348,8 @@ internal static class DevelopingPlayerSaves
 
         HiddenWordMarksFromJson(o, p);
         HistoryFromJson(o, p);   // 能力を復元した後（欠けた列を今の値で埋めるため）
+        p.LegLift = o.Has("legLift") ? EnumJson.Read<BatterLegLift>(o.Str("legLift"))
+            : BatterLegLifts.Decide(p.Level(AbilityKind.Power), p.Level(AbilityKind.Contact), BatterLegLifts.RollFor(p.Id, p.Name));
         if (o.Has("quirk")) PlayerSaves.QuirkFromJson(o.Arr("quirk")).ApplyTo(p);   // v59・issue #1975
         if (o.Has("hiddenTraits")) p.Hidden = HiddenTraitSaves.FromJson(o.Obj("hiddenTraits"));   // 親 issue #2043（版数なし）
         if (o.Has("hiddenTraitExp")) p.HiddenExp = HiddenTraitSaves.FromJson(o.Obj("hiddenTraitExp"));   // issue #2058（版数なし）

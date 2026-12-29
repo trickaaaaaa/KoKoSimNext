@@ -215,6 +215,7 @@ public static class TransferRosterConversion
         var pit = s.Pitching ?? PitcherAttributes.LeagueAverage;
         // 投法と投げ方の癖（issue #1974/#1975）は入部時に決まる身体の持ち物＝そのまま引き継ぐ（乱数不使用）。
         dp.ThrowingStyle = pit.Style;
+        dp.LegLift = BatterLegLifts.For(s);   // 足の上げ方（表示専用）も同じ＝監督が替わってもフォームは変わらない
         DeliveryQuirk.Of(pit).ApplyTo(dp);
         // 球質タイプと当てた割合（#2535）も持ち物＝引き継ぐ（往復で型が消えると自校でだけ差し引かれなくなる）。
         dp.Archetype = pit.Archetype;

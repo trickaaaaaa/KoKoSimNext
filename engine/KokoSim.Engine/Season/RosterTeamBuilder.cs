@@ -403,6 +403,7 @@ public static class RosterTeamBuilder
             Throws = dp.Throws,
             Bats = dp.Bats,
             LeftExperiencePa = dp.LeftExperiencePa,   // 対左投手経験（設計書02 §2.3・issue #1072）
+            LegLift = dp.LegLift,                     // 足の上げ方（表示専用・入部時に決まり固定）
             Phenom = dp.Phenom,                       // 怪物（隠しフラグ・issue #1468）
             Contact = L(AbilityKind.Contact),
             Power = L(AbilityKind.Power),

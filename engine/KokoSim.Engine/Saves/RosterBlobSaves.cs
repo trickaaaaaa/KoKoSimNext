@@ -40,7 +40,7 @@ internal static class RosterBlobSaves
         "cond", "condVal", "injury", "injuryRes",
         "maxKmh", "control", "stamina", "pitchRank", "style", "pitcherArchetype", "pitcherArchetypeWeight", "repertoire",
         "quirkTilt", "quirkHeight", "quirkSide", "quirkExtension",
-        "hidden",
+        "hidden", "legLift",
     };
 
     private static readonly Dictionary<string, int> FieldIndex =
@@ -68,7 +68,8 @@ internal static class RosterBlobSaves
             maxKmh = Of(nameof(maxKmh)), control = Of(nameof(control)), stamina = Of(nameof(stamina)),
             pitchRank = Of(nameof(pitchRank)), style = Of(nameof(style)), pitcherArchetype = Of(nameof(pitcherArchetype)),
             pitcherArchetypeWeight = Of(nameof(pitcherArchetypeWeight)), repertoire = Of(nameof(repertoire)), quirkTilt = Of(nameof(quirkTilt)), quirkHeight = Of(nameof(quirkHeight)),
-            quirkSide = Of(nameof(quirkSide)), quirkExtension = Of(nameof(quirkExtension)), hidden = Of(nameof(hidden));
+            quirkSide = Of(nameof(quirkSide)), quirkExtension = Of(nameof(quirkExtension)), hidden = Of(nameof(hidden)),
+            legLift = Of(nameof(legLift));
 #pragma warning restore IDE1006
     }
 
@@ -168,6 +169,7 @@ internal static class RosterBlobSaves
             if (p.Hidden.TryGet(id, out var v)) w.Double(v);
             else w.Null();
         }
+        w.String(p.LegLift?.ToString());   // 足の上げ方（表示専用）。自校から移った選手だけが持つ
     }
 
     // ===== 読む =====
@@ -265,6 +267,7 @@ internal static class RosterBlobSaves
             BatterArchetype = EnumNames<BatterArchetype>.ReadNullable(v[Ix.batterArchetype].AsString()),
             BatterArchetypeFocus = EnumNames<BatterAttribute>.ReadNullable(v[Ix.batterArchetypeFocus].AsString()),
             BatterArchetypeIntensity = v[Ix.batterArchetypeIntensity].AsDouble(d.BatterArchetypeIntensity),
+            LegLift = EnumNames<BatterLegLift>.ReadNullable(v[Ix.legLift].AsString()),
             Condition = EnumNames<Condition>.Read(v[Ix.cond].AsString()),
             ConditionValue = v[Ix.condVal].AsDouble(d.ConditionValue),
             Injury = EnumNames<InjurySeverity>.Read(v[Ix.injury].AsString()),

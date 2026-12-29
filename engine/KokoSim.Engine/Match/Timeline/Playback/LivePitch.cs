@@ -51,6 +51,8 @@ public sealed record LiveAtBat
     public Handedness PitcherThrows { get; init; }
     /// <summary>対戦投手の投法（3D の腕の振りの切り替え用・issue #1974）。写すだけ＝判定・乱数順・digest不変。</summary>
     public ThrowingStyle PitcherStyle { get; init; }
+    /// <summary>打者の足の上げ方（3D の表示専用）。</summary>
+    public BatterLegLift BatterLegLift { get; init; }
     public int PitcherNumber { get; init; }
     public double PitcherConditionValue { get; init; }
 }

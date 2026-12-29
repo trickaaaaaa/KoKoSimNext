@@ -167,6 +167,12 @@ public sealed record Player
     /// </summary>
     public SchoolStyleOffset StyleOffset { get; init; } = SchoolStyleOffset.None;
 
+    /// <summary>
+    /// 足の上げ方（表示専用）。自校の選手と、自校から相手校へ移った選手だけが持つ。null＝<see cref="BatterLegLifts.For"/> が
+    /// 打者の型と選手IDから決める。試合の解決は読まない。
+    /// </summary>
+    public BatterLegLift? LegLift { get; init; }
+
     /// <summary>調子（設計書02 §3.3）。週次の波を Season 層が更新し、投影時に載せる。試合中は補正係数として作用。</summary>
     public Condition Condition { get; init; } = Condition.Normal;
 

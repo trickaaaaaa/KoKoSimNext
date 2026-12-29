@@ -788,6 +788,7 @@ public static partial class GameEngine
                 PitcherSourceId = pit.SourceId,
                 PitcherThrows = pit.Throws,
                 PitcherStyle = pit.Pitching.Style,
+                BatterLegLift = BatterLegLifts.For(b),
                 PitcherNumber = pit.UniformNumber,
                 PitcherConditionValue = pit.ConditionValue,
                 BatterIsPinchHitter = offense.IsFreshPinchHitter(b),
@@ -3771,6 +3772,7 @@ public static partial class GameEngine
         {
             // 投法の写し（3D の腕の振り・issue #1974）。判定・乱数順・digest不変。
             PitcherStyle = pitcher.Pitching.Style,
+            BatterLegLift = BatterLegLifts.For(batter),
             // 走塁中の悪送球の失策（issue #2327）。
             ThrowErrors = throwErrorLines,
             RunnerOutEndedHalf = runnerOutEndedHalf,
