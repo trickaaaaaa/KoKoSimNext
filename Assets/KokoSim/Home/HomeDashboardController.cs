@@ -972,27 +972,22 @@ namespace KokoSim.Unity.Home
             }
         }
 
-        /// <summary>チーム成績。記録が無ければ表の代わりに案内（高さ150）。大会のない時期は今大会の列ごと出さない。</summary>
+        /// <summary>チーム成績。打撃／投手を左右2つの表に（2026-12-29 オーナー決定・案B）。記録が無ければ案内。大会のない時期は今大会の列を出さない。</summary>
         private void RenderStats(bool tournament)
         {
             var has = KokoSim.Unity.Shell.TeamStatsService.HasRecords();
             var card = _root.Q<VisualElement>("stats-card");
             card?.EnableInClassList("hm-card--stats-empty", !has);
             Show("stats-empty", !has);
-            Show("team-stats", has);
-            Show("stats-cur-head", tournament);
-            var head = _root.Q<VisualElement>("stats-head");
-            if (head != null)
-            {
-                // 記録なしでも見出し（チーム成績）は出す。列の見出しだけ隠す。
-                foreach (var c in head.Query<Label>(className: "hm-st-c").ToList()) c.style.display = has ? DisplayStyle.Flex : DisplayStyle.None;
-                _root.Q<Label>("stats-cur-head").style.display = has && tournament ? DisplayStyle.Flex : DisplayStyle.None;
-            }
-            var list = _root.Q<VisualElement>("team-stats");
-            if (list == null) return;
-            list.Clear();
+            Show("stats-body", has);
+            _root.Query<Label>(className: "hm-st-c--cur").ForEach(c => c.style.display = tournament ? DisplayStyle.Flex : DisplayStyle.None);
+            var bat = _root.Q<VisualElement>("stats-bat");
+            var pit = _root.Q<VisualElement>("stats-pit");
+            bat?.Clear();
+            pit?.Clear();
             if (!has) return;
-            foreach (var r in KokoSim.Unity.Shell.TeamStatsService.TeamTotals()) list.Add(BuildStatRow(r, tournament));
+            foreach (var r in KokoSim.Unity.Shell.TeamStatsService.TeamTotals())
+                (r.Section == "投手" ? pit : bat)?.Add(BuildStatRow(r, tournament));
         }
 
         private void Show(string name, bool on)
@@ -1023,25 +1018,29 @@ namespace KokoSim.Unity.Home
 
         // ===== 行ビルダー =====
 
-        /// <summary>チーム成績の1行（項目｜通算｜公式戦｜今大会＝スクールカラー8%の帯に明朝で大きく）。</summary>
+        /// <summary>チーム成績の1行（項目｜通算｜公式戦｜今大会＝スクールカラーの薄い帯）。</summary>
         private static VisualElement BuildStatRow(KokoSim.Unity.Shell.TeamStatRow r, bool tournament)
         {
             var row = new VisualElement();
             row.AddToClassList("hm-st-row");
-
             var k = new Label(r.Label);
             k.AddToClassList("hm-st-k");
             row.Add(k);
 
-            var career = new Label(r.Career); career.AddToClassList("hm-st-c"); career.AddToClassList("f-num-bd"); row.Add(career);
-            var official = new Label(r.Official); official.AddToClassList("hm-st-c"); official.AddToClassList("f-num-bd"); official.AddToClassList("hm-st-c--off"); row.Add(official);
-            if (tournament)
+            Label Value(string text)
             {
-                var cur = new Label(r.Tournament);
-                cur.AddToClassList("hm-st-cur");
-                cur.AddToClassList("acc-tint");
-                row.Add(cur);
+                var v = new Label(text);
+                v.AddToClassList("hm-st-c");
+                v.AddToClassList(UiComponents.ValueClass(text));
+                row.Add(v);
+                return v;
             }
+            Value(r.Career);
+            Value(r.Official);
+            if (!tournament) return row;
+            var cur = Value(r.Tournament);
+            cur.AddToClassList("hm-st-c--cur");
+            cur.AddToClassList("acc-tint");
             return row;
         }
 
@@ -1147,7 +1146,7 @@ namespace KokoSim.Unity.Home
             row.AddToClassList("hm-inj");
 
             var no = new Label(r.Number); no.AddToClassList("hm-inj__no"); no.AddToClassList("f-num-bd"); row.Add(no);
-            var name = new Label(r.Name); name.AddToClassList("hm-inj__n"); row.Add(name);
+            var name = new Label(Nm(r.Name)); name.AddToClassList("hm-inj__n"); row.Add(name);
             UiComponents.ShrinkToFit(name, 11f);   // 傷病名の欄を固定にした残りに入らない名前だけ縮める（issue #970）
 
             // 傷病名は data/injuries.yaml 由来（種類なしの旧データは部位・程度だけになる）。
