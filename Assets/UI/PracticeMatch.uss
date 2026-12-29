@@ -173,7 +173,9 @@
 .pm-factors {
     margin-top: var(--sp-3);
 }
-/* レーダー軸ラベルは部品辞書 components.uss の radar-axis 系に一本化（issue #7）。 */
+/* 軸の名前と数字は1行に並べる。縦に積むと、この高さでは図に重なる（#3461）。 */
+.pm-radar .radar-axis { flex-direction: row; }
+.pm-radar .radar-axis__v { margin-left: 6px; }
 
 /* ── 申込フッター（主要操作は1つだけ・大きく） ───────────────── */
 .pm-foot {
