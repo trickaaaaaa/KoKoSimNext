@@ -1477,6 +1477,7 @@ public static class CoefficientsLoader
         public double DoublePlaySelfForceRelayTransferSeconds { get; set; } = D.DoublePlaySelfForceRelayTransferSeconds;
         public double SelfForceFielderSprintSpeedMps { get; set; } = D.SelfForceFielderSprintSpeedMps;
         public double SelfForceFielderAccelMps2 { get; set; } = D.SelfForceFielderAccelMps2;
+        public double SelfForceRunUpRetention { get; set; } = D.SelfForceRunUpRetention;
         // 併殺の代替ルート（一塁手の自己フォース→二塁タッチ, issue 3-6-tag-double-play）
         public double FirstForceTagSeconds { get; set; } = D.FirstForceTagSeconds;
         public double FirstForceMarginScale { get; set; } = D.FirstForceMarginScale;
@@ -1692,6 +1693,7 @@ public static class CoefficientsLoader
             DoublePlaySelfForceRelayTransferSeconds = DoublePlaySelfForceRelayTransferSeconds,
             SelfForceFielderSprintSpeedMps = SelfForceFielderSprintSpeedMps,
             SelfForceFielderAccelMps2 = SelfForceFielderAccelMps2,
+            SelfForceRunUpRetention = SelfForceRunUpRetention,
             FirstForceTagSeconds = FirstForceTagSeconds,
             FirstForceMarginScale = FirstForceMarginScale,
             FirstForceSuccessBias = FirstForceSuccessBias,

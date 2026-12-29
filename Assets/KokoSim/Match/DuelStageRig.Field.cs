@@ -275,6 +275,7 @@ namespace KokoSim.Unity.Match
             var stretch = StretchShiftNow(a);     // 一塁手の受け: 後ろ足をベースに置いたまま伸びる
             x += stretch.x;
             z += stretch.y;
+            StepPlace(a, ref x, ref z);         // 走り抜けて塁を踏む: 球の少し外野側を通る
             ApplyFenceInset(a, ref x, ref z);   // フェンス際で足が面へ入らないためのずらし（issue #2451）
             // 寄せ・ずらしの合計（stage 座標）。受け入れの posErr が「意図したずらし」を差し引くために持つ
             _lastPlaceShift = new Vector2(x - x0, z - z0);
@@ -696,7 +697,7 @@ namespace KokoSim.Unity.Match
             }
             // 走りながら投げる野手は、捕った後は前を向いて走る（球は自分の手の中）。球の向きで段を選ぶと、握り替えの長い
             // 野手ほど投げる直前に背走の収録へ替わり、前へ進みながら脚だけ後ろへ走った（守備60以下の約7割・issue #3291）
-            else if (moving && !RunningThrowInHand(pos, t))
+            else if (moving && !RunningThrowInHand(pos, t) && !(_step.Active && pos == _step.Who && t >= _step.TCatch))
             {
                 var ball = LookTargetOf(_fieldPlay, pos, t);
                 if (ball.HasValue)
@@ -912,8 +913,9 @@ namespace KokoSim.Unity.Match
             // ⚠ Speed は SetActorClip では戻らない。毎コマ入れ直す（差し替えの前後で持ち越さない）
             a.Speed = want < 0 ? 1f : mul;
             // 素手でつかむ野手（issue #3291）: つかむ瞬間に投げる手の側の足、投げる瞬間に反対の足が着くよう、足の回りを少し変える
-            a.LoopCarry = _rt.BareHand && pos == _rt.Who && want > 0;
-            if (a.LoopCarry) a.Speed *= BareHandGaitRate(a, t, mul);
+            bool bareHandRun = _rt.BareHand && pos == _rt.Who && want > 0;
+            a.LoopCarry = bareHandRun || _step.Active && pos == _step.Who && want > 0 && t < _step.TBag;   // 走り抜けて塁を踏む間も、走りを継ぎ目なく回す
+            if (bareHandRun) a.Speed *= BareHandGaitRate(a, t, mul);
             // 退場側の速さは入場側の倍率との比で持つので、倍率を決めてから合わせ直す
             if (handbackFrom > 0f) SetFadeFromSpeed(a, handbackFrom);
 
@@ -2372,13 +2374,16 @@ namespace KokoSim.Unity.Match
                     pulled = 0f;
                     lineOff = 0f;
                 }
+                // 走り抜けて塁を踏む: 止まって捕る収録を使わない（走る脚のまま、グラブは PoseStepOnBag が球へ運ぶ）
+                bool stepOn = !isThrow && kind == FieldCatchKind.Catch && IsStepOnCatch(who, tc);
+                if (stepOn) { pt = new Vector3((float)end.X, _step.BallH, (float)end.Y); bodyShift = Vector2.zero; pulled = 0f; lineOff = 0f; }
                 bool ofFumble = kind == FieldCatchKind.Fumble && play.Fumbled && !isThrow && !missBy.HasValue && IsOutfield(who);
                 if (ofFumble) _outfieldFumbleAt = tc;
                 _catchEvents.Add(new FieldCatchEvent
                 {
                     OutfieldFumble = ofFumble,
                     BareHand = bareHand,
-                    SkipClip = bareHand,
+                    SkipClip = bareHand || stepOn,
                     ChaseAt = ofFumble ? FumbleChaseStart(play, who, tc) : 0f,
                     PopS = FumblePopS,
                     BodyShift = bodyShift,
@@ -4244,6 +4249,8 @@ namespace KokoSim.Unity.Match
             }
             // 走りながら投げる（issue #3288）: 捕った直後から上半身だけで投げ始める（リリースの時刻は engine のまま）
             if (IsRunningThrowEvent(who, tr)) PlanRunningThrow(an, tr, ref tStart, ref tFire, ref rate);
+            // 走り抜けて塁を踏む野手は、踏むまで走る（足を据えて投げる収録を、走っている体に重ねない）
+            if (_step.Active && who == _step.Who && tr > _step.TBag) tFire = Mathf.Max(tFire, _step.TBag);
 
             return new FieldThrowEvent
             {
@@ -6650,6 +6657,7 @@ namespace KokoSim.Unity.Match
                 _pitcher.Holding = false;
             }
 
+            PlanStepOnBag(play);   // 走り抜けて塁を踏む内野手（捕球の予定が読む）
             // 捕球予定・送球予定を先に組む（_loco の初期 Yaw 種付けに使う＝下記。issue #511）。
             BuildFieldCatchPlan(play);
             // 長く持つ内野手の立ち止まりを埋める（捕球の収録を流し切る＋余れば横歩き）。どの収録で捕るかを
@@ -6803,7 +6811,8 @@ namespace KokoSim.Unity.Match
             _fieldPlan = null;
             EndRunningThrowOverlay();
             if (_rt.Active && FielderActor(_rt.Who) is { } rtDone) rtDone.LoopCarry = false;
-            _rt = RunningThrowPath.Plan.None;
+            if (_step.Active && FielderActor(_step.Who) is { } stepped) stepped.LoopCarry = false;
+            _step = default; _rt = RunningThrowPath.Plan.None;
             _bareGaitCycles = -1f;
             _rtCatchHipsY = -1f;
             _bobble = HandleBobble.NoneValue;
@@ -6962,6 +6971,7 @@ namespace KokoSim.Unity.Match
                 MeasureThrowFacing(t);   // 描かれている体の向きの実測（issue #505 ②）
             }
             else PoseRunningThrow(t);    // 収録の切り替えで骨が書き直されたコマにも当てる
+            PoseStepOnBag(t);    // 走り抜けながらすくい、塁を踏む
             ApplyPoseBlend(t);   // 収録の切り替わりをつなぐ。フェンスの離しと球はこの後＝描かれている体で見る
             // フェンス際の離しは、体の動きが全部済んだ後にもう一度見る。Tick の側はポーズが進むコマ（1/12秒）だけなので、
             // その後の収録の切り替え・位置の置き直し・グラブの寄せで、頭や足が最大17cmフェンスへ入っていた

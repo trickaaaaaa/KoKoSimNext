@@ -1355,6 +1355,41 @@ public sealed class DoublePlayRaceTests
         Assert.True(fast < slow, $"足の速い野手のほうが一塁走者を自己フォースしやすいはず: fast={fast:F4} < slow={slow:F4}");
     }
 
+    /// <summary>二塁の一塁側 3m で二塁手が捕ったゴロ。<paramref name="runX"/>＝捕った瞬間の横の速さ[m/s]（負＝二塁へ向かう）。</summary>
+    private static HomePlayContext ThreeMetersFromSecond(double runX)
+        => Grounder(x: Field.SecondBase.X + 3.0, z: Field.SecondBase.Z, fieldedAt: 1.87, batterToFirst: 4.60,
+            fielderRole: FieldPosition.SecondBase) with { FielderRunVelocity = new Vector3D(runX, 0, 0) };
+
+    [Fact]
+    public void SecondSelfForce_RunningTowardTheBag_StepsOnItHimself()
+    {
+        // 止まって捕ったら遊撃手へ投げるほうが速い 3m の距離でも、二塁へ走りながら捕ったら自分で踏むほうが速い。
+        // 二塁から離れながら捕ったときは勢いを使えない＝止まって捕ったのと同じ。
+        bool Steps(double runX) => SelfForceOutAt(
+            RunOnce(ThreeMetersFromSecond(runX), new Player { Speed = 50, Baserunning = 50 }, new Player(), new Xoshiro256Random(1)).Moves, toBase: 2);
+        Assert.False(Steps(0.0), "止まって捕ったら投げるはず");
+        Assert.True(Steps(-6.0), "二塁へ走りながら捕ったら自分で踏むはず");
+        Assert.False(Steps(6.0), "二塁から離れながら捕ったら投げるはず");
+
+        var second = HomePlayResolver.SecondForceParams(Field, C).TargetPoint;
+        Assert.Equal(SelfForceArriveAtBase(ThreeMetersFromSecond(0.0), second), SelfForceArriveAtBase(ThreeMetersFromSecond(6.0), second), 12);
+    }
+
+    [Fact]
+    public void SelfForceRunSeconds_WithRunUp_MatchesHandCalculation()
+    {
+        // 6m/s で塁へ走りながら捕る→ 7割の 4.2m/s から 10m/s² で 7.25m/s まで（0.305秒・1.746m）、残り 1.254m を 7.25m/s（0.173秒）。
+        var second = Field.SecondBase;
+        var runUp = BaserunningModel.SelfForceRunUpMps(new Vector3D(-6, 0, 0), new Vector3D(second.X + 3, 0, second.Z), second, C);
+        Assert.Equal(4.2, runUp, 9);
+        Assert.Equal(0.478, BaserunningModel.SelfForceRunSeconds(3.0, 7.25, C, runUp), 3);
+        // 短い距離は加速の途中で着く: 4.2t + 5t² = 1
+        Assert.Equal((Math.Sqrt(4.2 * 4.2 + 20) - 4.2) / 10, BaserunningModel.SelfForceRunSeconds(1.0, 7.25, C, runUp), 9);
+        // 勢い0は止まって捕ったときの式とつながる。斜めに横切る勢いは、塁へ向かう成分だけ効く。
+        Assert.Equal(BaserunningModel.SelfForceRunSeconds(3.0, 7.25, C), BaserunningModel.SelfForceRunSeconds(3.0, 7.25, C, 1e-9), 6);
+        Assert.Equal(0.0, BaserunningModel.SelfForceRunUpMps(new Vector3D(0, 0, 6), new Vector3D(second.X + 3, 0, second.Z), second, C), 9);
+    }
+
     [Fact]
     public void SecondSelfForce_StrongerFielderArm_LowersBatterSafeAtFirst()
     {

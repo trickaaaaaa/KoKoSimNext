@@ -994,6 +994,37 @@ public sealed class TimelineTests
         Assert.Equal(FieldPosition.FirstBase, throwSeg.ToRole);
     }
 
+    [Theory]
+    [InlineData(-6.0, true)]   // 二塁へ走りながら捕る
+    [InlineData(0.0, false)]   // 止まって捕る
+    public void SelfForceDoublePlayThrows_RunningCatch_FlowsToTheBagWithoutStopping(double runX, bool flows)
+    {
+        // 勢いのまま踏むときは、捕る所で止まらない: 捕りに行く動きは減速せず、運びは捕った瞬間から始まり、着く時刻は判定の式と同じ。
+        var field = new FieldGeometry();
+        var play = FieldingPlayFixtures.InfieldGrounder(FieldPosition.SecondBase, fieldedX: 3.0, fieldedZ: field.SecondBase.Z)
+            with { CatchRunX = runX };
+        var baseTl = TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
+        var batterArrive = baseTl.Runners.First(r => r.Label == "打").T1;
+
+        var tl = TimelineBuilder.AppendSelfForceDoublePlayThrows(baseTl, play, field, batterArrive, targetBase: 2);
+
+        var c = new BaserunningCoefficients();
+        var carry = Assert.Single(tl.Ball, b => b.Kind == BallSegmentKind.Carry);
+        var caught = tl.Ball.Last(b => b.T1 <= carry.T0 + 0.25 && b.Kind != BallSegmentKind.Carry && b.Kind != BallSegmentKind.Throw).T1;
+        Assert.Equal(BaserunningModel.SelfForceRunSeconds(3.0, c.SelfForceFielderSprintSpeedMps, c, Math.Abs(runX) * c.SelfForceRunUpRetention),
+            carry.T1 - caught, 6);
+        var toBag = tl.Moves.Single(m => m.Role == FieldPosition.SecondBase && m.Task == FielderTask.CoverBase && Math.Abs(m.T1 - carry.T1) < 1e-6);
+        // 相方の遊撃手は、塁の手前で止まる（同じ塁の上に2人立たない）
+        var second = new TimelinePoint(field.SecondBase.X, field.SecondBase.Z);
+        Assert.DoesNotContain(tl.Moves, m => m.Role == FieldPosition.Shortstop && Math.Sqrt(Math.Pow(m.To.X - second.X, 2) + Math.Pow(m.To.Z - second.Z, 2)) < 2.5);
+        var toBall = tl.Moves.Last(m => m.Role == FieldPosition.SecondBase && m.Task == FielderTask.FieldBall);
+        Assert.Equal(flows, toBag.T0 - caught < 1e-6);
+        Assert.Equal(flows ? MoveProfile.RunIn : MoveProfile.Trapezoid, toBall.Profile);
+        Assert.Equal(flows ? MoveProfile.Linear : MoveProfile.Trapezoid, toBag.Profile);
+        Assert.Equal(flows, tl.Moves.Any(m => m.Role == FieldPosition.SecondBase && m.Profile == MoveProfile.RunOut && Math.Abs(m.T0 - carry.T1) < 1e-6));   // 踏んで1歩流れる
+    }
+
     [Fact]
     public void SelfForceDoublePlayThrows_SecondBase_FlyBall_LeavesTimelineUnchanged()
     {

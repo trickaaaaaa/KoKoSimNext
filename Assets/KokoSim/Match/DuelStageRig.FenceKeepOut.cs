@@ -34,6 +34,10 @@ namespace KokoSim.Unity.Match
             HumanBodyBones.Head, HumanBodyBones.LeftEye, HumanBodyBones.RightEye,
         };
 
+        /// <summary>グラブの指先は、面に触れないだけの距離[m]を残す（上の一覧から外した手も、面の向こうへは出さない）。</summary>
+        private const float FenceGloveTipMarginM = 0.07f;
+        private static readonly HumanBodyBones[] FenceGloveTips = { HumanBodyBones.LeftIndexDistal, HumanBodyBones.LeftMiddleDistal, HumanBodyBones.LeftRingDistal, HumanBodyBones.LeftLittleDistal };
+
         /// <summary>本塁側へずらしている量[m]。プレーの間は増えるだけ（戻すと体がフェンスへ滑って見える）。</summary>
         private readonly Dictionary<FieldPosition, float> _fenceInset = new();
 
@@ -100,15 +104,19 @@ namespace KokoSim.Unity.Match
                 if (a?.Go == null || a.Animator == null || !a.Go.activeInHierarchy) continue;
                 var at = StagePos(a);
                 if (BodyClearanceAt(at.x, at.z) > 2f) continue;   // 手足の届く距離に無い
-                float worst = float.PositiveInfinity;
-                foreach (var b in FenceBones)
+                float Nearest(HumanBodyBones[] bones)
                 {
-                    var tr = a.Animator.GetBoneTransform(b);
-                    if (tr == null) continue;
-                    var p = _root.transform.InverseTransformPoint(tr.position);
-                    worst = Mathf.Min(worst, BodyClearanceAt(p.x, p.z));
+                    float near = float.PositiveInfinity;
+                    foreach (var b in bones)
+                    {
+                        var tr = a.Animator.GetBoneTransform(b);
+                        if (tr == null) continue;
+                        var p = _root.transform.InverseTransformPoint(tr.position);
+                        near = Mathf.Min(near, BodyClearanceAt(p.x, p.z));
+                    }
+                    return near;
                 }
-                float push = FenceBoneMarginM - worst;
+                float push = Mathf.Max(FenceBoneMarginM - Nearest(FenceBones), FenceGloveTipMarginM - Nearest(FenceGloveTips));
                 if (push <= 0f || float.IsInfinity(push)) continue;
                 _fenceInset.TryGetValue(pos, out float inset);
                 _fenceInset[pos] = inset + push;

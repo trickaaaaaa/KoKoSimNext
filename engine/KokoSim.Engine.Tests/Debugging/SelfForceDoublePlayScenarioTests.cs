@@ -1,10 +1,12 @@
 using System.Linq;
 using KokoSim.Config;
+using KokoSim.Engine.Core;
 using KokoSim.Engine.Debugging;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Timeline;
 using KokoSim.Engine.Match.Timeline.Playback;
+using KokoSim.Engine.Nation;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Debugging;
@@ -34,5 +36,27 @@ public sealed class SelfForceDoublePlayScenarioTests
         Assert.Equal(fielder, carry.ToRole);       // 二塁カバーは受けない＝処理した本人が踏む
         Assert.Contains(tl.Ball, b => b.Kind == BallSegmentKind.Throw && b.FromRole == fielder && b.ToBase == "first");
         Assert.Equal(2, tl.Judgements.Count(j => j.Kind == JudgementKind.Out));
+    }
+
+    /// <summary>試合の中で、二塁手・遊撃手が3m以上先の二塁へ走り抜けて踏む場面が出ること（捕った時の勢いが判定まで届いている。
+    /// 勢いを渡さないと、投げるほうが速いので 2.5m より遠くからは1つも出ない）。</summary>
+    [Fact]
+    public void InGame_MiddleInfielderRunsThroughToSecond_FromThreeMeters()
+    {
+        var far = 0;
+        for (var seed = 1UL; seed <= 24UL && far == 0; seed++)
+        {
+            var rng = new Xoshiro256Random(seed);
+            var prog = new MatchProgression(StrengthTeamFactory.Create(50, "A", rng), StrengthTeamFactory.Create(50, "H", rng),
+                new GameContext { CaptureTimelines = true }, seed);
+            while (prog.Advance())
+            {
+                foreach (var b in prog.PlayLog[^1].Timeline?.Ball ?? System.Array.Empty<BallSegment>())
+                    if (b.Kind == BallSegmentKind.Carry && b.ToBase == "second"
+                        && b.FromRole is FieldPosition.SecondBase or FieldPosition.Shortstop
+                        && System.Math.Sqrt((b.From.X - b.To.X) * (b.From.X - b.To.X) + (b.From.Z - b.To.Z) * (b.From.Z - b.To.Z)) >= 3.0) far++;
+            }
+        }
+        Assert.True(far > 0, "二塁へ走りながら捕っても、3m先のベースを自分で踏んでいない");
     }
 }
