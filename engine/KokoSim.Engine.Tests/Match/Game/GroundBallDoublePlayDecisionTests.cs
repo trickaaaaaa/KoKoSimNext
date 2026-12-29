@@ -23,7 +23,7 @@ namespace KokoSim.Engine.Tests.Match.Game;
 /// 内訳の点推定値はここに書かない（#2431 で併殺が増えた分、二塁封殺のみは #2061 時点の ≈64% より下がっている）。
 /// 係数を動かすときは、上の当時の値でなく本クラスの検査（<see cref="RunnerOnFirst_InfieldGrounder_DefenseUsuallyGoesForTwo"/>）の範囲と、
 /// CI の Heavy の出力（<c>DP/groundouts=…</c>）を見ること。
-/// 300試合×2校（強さ50同士・采配無し）＝Category=Heavy。並列化の作法は <see cref="RunnerConservationTests"/> と同じ。
+/// 2000試合×2校（強さ50同士・采配無し）＝Category=Heavy。並列化の作法は <see cref="RunnerConservationTests"/> と同じ。
 /// </summary>
 [Trait("Category", "Heavy")]
 public sealed class GroundBallDoublePlayDecisionTests
@@ -42,7 +42,8 @@ public sealed class GroundBallDoublePlayDecisionTests
     }
 
     internal static (Tally Tally, double DpPerGame, double FcPerGame, double RunsPerTeam) Measure(
-        double threshold, int games = 300, ulong seedBase = 7100, double? forceOnlyMax = null)
+        double threshold, int games = 2000, ulong seedBase = 7100,   // 300試合だと、併殺の割合がシードで 46〜55% とぶれて範囲の端に来る
+        double? forceOnlyMax = null)
     {
         var baseCtx = new GameContext();
         var ctx = baseCtx with { Baserunning = baseCtx.Baserunning with
@@ -116,6 +117,8 @@ public sealed class GroundBallDoublePlayDecisionTests
         // issue #797 で旧「一塁のみ」の大半がここへ移る。
         // issue #2061（2026-12-05・オーナー判断）: main でもシードで 60〜67%（4シード平均 64.1%）と上限の手前にあり、
         // 生成が少し変わるだけで 65% を超えた（#2061 で 65.4%）。上限 65%→70%。
+        // 2026-12-29: 二塁へ走りながら捕った二塁手・遊撃手が自分で踏むようになり、転送が早まって、封殺だけで終わる場面の一部が併殺へ移った
+        // （300試合×10シードの平均で 34.2%→32.6%。併殺 48.8%→51.0%）。範囲は変えず、試合数を 300→2000 に増やした（下の Measure の games）。
         Assert.InRange((double)t.FcOnly / t.GroundOuts, 0.30, 0.70);
     }
 

@@ -2295,22 +2295,47 @@ public static class BaserunningModel
         HomePlayContext home, Vector3D targetPoint, BaserunningCoefficients coeff)
     {
         var sprintSpeedMps = home.SelfForceSprintSpeedMps ?? coeff.SelfForceFielderSprintSpeedMps;
-        var runSeconds = SelfForceRunSeconds((home.Situation.BallFieldedPoint - targetPoint).Length, sprintSpeedMps, coeff);
+        var runSeconds = SelfForceRunSeconds((home.Situation.BallFieldedPoint - targetPoint).Length, sprintSpeedMps, coeff,
+            SelfForceRunUpMps(home.FielderRunVelocity, home.Situation.BallFieldedPoint, targetPoint, coeff));
         return home.Situation.BallFieldedAtSeconds + runSeconds;
     }
 
     /// <summary>
-    /// 自己フォース一段目で、止まった野手が <paramref name="distanceM"/> を走り切る秒（issue #1549）。
-    /// 最高速 <paramref name="sprintSpeedMps"/> まで <see cref="BaserunningCoefficients.SelfForceFielderAccelMps2"/> で
-    /// 等加速し、あとは最高速＝短い距離は加速の途中で着く。<b>判定と絵（TimelineBuilder）の単一ソース</b>。
+    /// 自己フォース一段目で、捕った野手が <paramref name="distanceM"/> を走り切る秒（issue #1549）。
+    /// 速さ <paramref name="runUpMps"/>（<see cref="SelfForceRunUpMps"/>。0＝止まって捕った）から最高速 <paramref name="sprintSpeedMps"/> まで
+    /// <see cref="BaserunningCoefficients.SelfForceFielderAccelMps2"/> で等加速し、あとは最高速＝短い距離は加速の途中で着く。
+    /// <b>判定と絵（TimelineBuilder）の単一ソース</b>。
     /// </summary>
-    internal static double SelfForceRunSeconds(double distanceM, double sprintSpeedMps, BaserunningCoefficients coeff)
+    internal static double SelfForceRunSeconds(
+        double distanceM, double sprintSpeedMps, BaserunningCoefficients coeff, double runUpMps = 0.0)
     {
         var v = Math.Max(0.1, sprintSpeedMps);
         var a = coeff.SelfForceFielderAccelMps2;
         if (a <= 0 || distanceM <= 0) return Math.Max(0, distanceM) / v;
+        if (runUpMps > 0)
+        {
+            var v0 = Math.Min(v, runUpMps);
+            var rampM = (v * v - v0 * v0) / (2 * a);
+            return distanceM < rampM
+                ? (Math.Sqrt(v0 * v0 + 2 * a * distanceM) - v0) / a
+                : (v - v0) / a + (distanceM - rampM) / v;
+        }
         var accelDistM = v * v / (2 * a);
         return distanceM < accelDistM ? Math.Sqrt(2 * distanceM / a) : distanceM / v + v / (2 * a);
+    }
+
+    /// <summary>
+    /// 捕った瞬間の走り（<paramref name="runVelocity"/>）のうち、塁へ踏みに行く走り出しに持ち込める速さ[m/s]。
+    /// 塁へ向かう成分×<see cref="BaserunningCoefficients.SelfForceRunUpRetention"/>。離れる向きは 0。判定と絵の単一ソース。
+    /// </summary>
+    internal static double SelfForceRunUpMps(
+        Vector3D runVelocity, Vector3D fieldedPoint, Vector3D targetPoint, BaserunningCoefficients coeff)
+    {
+        var dx = targetPoint.X - fieldedPoint.X;
+        var dz = targetPoint.Z - fieldedPoint.Z;
+        var dist = Math.Sqrt(dx * dx + dz * dz);
+        if (dist < 1e-6) return 0.0;
+        return Math.Max(0.0, (runVelocity.X * dx + runVelocity.Z * dz) / dist) * coeff.SelfForceRunUpRetention;
     }
 
     /// <summary>

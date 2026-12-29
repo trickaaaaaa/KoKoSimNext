@@ -3036,12 +3036,15 @@ public static partial class TimelineBuilder
         // 運ぶことになり、3D の野手が走り込めずにその場で立ったまま塁でアウトになる（issue #1549 の撮影で発覚。
         // 判定の秒ともずれていた）。
         var sprint = selfForceSprintSpeedMps ?? c.SelfForceFielderSprintSpeedMps;
+        // 塁へ走りながら捕った勢い（判定 SelfForceArriveAtBaseSeconds と同じ値）。
+        var runUp = BaserunningModel.SelfForceRunUpMps(
+            play.RunVelocityAfterCatch, new Core.Vector3D(fieldPoint.X, 0, fieldPoint.Z), force.TargetPoint, c);
         if (carried)
         {
             var runM = Math.Sqrt((fieldPoint.X - force.TargetPoint.X) * (fieldPoint.X - force.TargetPoint.X)
                                  + (fieldPoint.Z - force.TargetPoint.Z) * (fieldPoint.Z - force.TargetPoint.Z));
             carryStart = ContactAt + fieldedAtSeconds;
-            targetArrive = carryStart + BaserunningModel.SelfForceRunSeconds(runM, sprint, c);
+            targetArrive = carryStart + BaserunningModel.SelfForceRunSeconds(runM, sprint, c, runUp);
         }
         var relayRole = carried ? play.FielderRole : FieldPosition.Catcher;
         ball.Add(carried
@@ -3124,7 +3127,11 @@ public static partial class TimelineBuilder
         var moves = relayToFirst && firstRole is { } fr
             ? RepaceCoverLeg(timeline, timeline.Moves, fr, first, firstArrive, new FielderAttributes().SprintSpeedMps)
             : timeline.Moves;
-        if (carried) moves = WithCarryLeg(timeline, moves, play.FielderRole, targetPt, carryStart, targetArrive, ball, sprint);
+        if (carried)
+        {
+            moves = WithCarryLeg(timeline, moves, play.FielderRole, targetPt, carryStart, targetArrive, ball, sprint, runUp);
+            if (targetBase != 4) moves = YieldBag(timeline, moves, play.FielderRole, targetPt);   // 本塁は捕手が立つ場所
+        }
         var duration = Math.Max(timeline.Duration, (relayToFirst ? firstArrive : targetArrive) + 1.0);
         var built = timeline with
         {
@@ -3176,7 +3183,9 @@ public static partial class TimelineBuilder
         var runToFirstM = Math.Sqrt((fieldPoint.X - field.FirstBase.X) * (fieldPoint.X - field.FirstBase.X)
                                     + (fieldPoint.Z - field.FirstBase.Z) * (fieldPoint.Z - field.FirstBase.Z));
         var carryStart = ContactAt + fieldedAtSeconds;
-        var atFirstSeconds = fieldedAtSeconds + BaserunningModel.SelfForceRunSeconds(runToFirstM, sprint, c);
+        var runUp = BaserunningModel.SelfForceRunUpMps(
+            play.RunVelocityAfterCatch, new Core.Vector3D(fieldPoint.X, 0, fieldPoint.Z), field.FirstBase, c);
+        var atFirstSeconds = fieldedAtSeconds + BaserunningModel.SelfForceRunSeconds(runToFirstM, sprint, c, runUp);
         var firstArrive = ContactAt + atFirstSeconds + c.FirstForceTagSeconds;
 
         ball.Add(new BallSegment
@@ -3254,7 +3263,7 @@ public static partial class TimelineBuilder
         var moves = secondRole is { } sr
             ? RepaceCoverLeg(timeline, timeline.Moves, sr, second, secondArrive, new FielderAttributes().SprintSpeedMps)
             : timeline.Moves;
-        moves = WithCarryLeg(timeline, moves, play.FielderRole, first, carryStart, firstArrive, ball, sprint);
+        moves = WithCarryLeg(timeline, moves, play.FielderRole, first, carryStart, firstArrive, ball, sprint, runUp);
         var duration = Math.Max(timeline.Duration, Math.Max(secondArrive, runners.Max(r => r.T1)) + 1.0);
         // 一塁を踏むのが打者の到達より遅い際どいアウトは、打者の出足を遅らせて揃える（ほかの併殺の形と同じ・issue #2574）。
         return DelayBatterArrival(timeline with
@@ -4644,7 +4653,7 @@ public static partial class TimelineBuilder
     /// </summary>
     private static IReadOnlyList<FielderMove> WithCarryLeg(
         PlayTimeline timeline, IReadOnlyList<FielderMove> moves, FieldPosition? carrier, TimelinePoint to,
-        double t0, double t1, List<BallSegment> ball, double? speedMps = null)
+        double t0, double t1, List<BallSegment> ball, double? speedMps = null, double runUpMps = 0.0)
     {
         if (carrier is not { } role || t1 <= t0 + 1e-6) return moves;
         var from = FielderPositionAt(timeline with { Moves = moves }, role, t0);
@@ -4656,6 +4665,7 @@ public static partial class TimelineBuilder
         var stop = StopWithinReach(from, to, runnableM, CarryReachM);
         // 守備範囲で埋めても走り切れない遠さ（球の秒が肩の速さのため）は、人の脚力を超える絵になるので足さない。
         if (Distance(from, stop) < 0.5 || Distance(from, stop) > runnableM + 1e-6) return moves;
+        if (runUpMps > 0.0 && FlowThroughCatch(timeline, moves, role, from, stop, t0, t1) is { } flow) return flow;
         // 捕る間（issue #1853）: 捕球の時刻から走り出さず、止まって収めてから運ぶ。球の運びも同じ時刻から始める（始点は球の位置のまま＝転がりと途切れない）。
         var legT0 = t0 + SettleBeforeCarry(t1 - t0, Distance(from, stop), speed);
         RetimeCarry(ball, to, legT0);
@@ -4664,6 +4674,68 @@ public static partial class TimelineBuilder
             new() { Role = role, T0 = legT0, T1 = t1, To = stop, Task = FielderTask.CoverBase },
         };
         return list;
+    }
+
+    /// <summary>走り抜けて踏む絵にする、捕る前後の向きの差の上限（余弦。約50°）。これより曲がるなら、一度踏ん張ってから向きを変える。</summary>
+    private const double FlowThroughMinCos = 0.64;
+
+    /// <summary>
+    /// 塁へ走ってきた勢いのまま踏む体の動き（表示専用・乱数不使用）。捕りに行く動きを捕球の時刻ちょうどに着くよう伸ばして減速せずに
+    /// 通過させ（既定は全力で早く着いて待つ）、運びをその速さのまま始めて塁で止める。捕る時刻・踏む時刻は変えない。
+    /// 走りが遅い・向きが大きく変わるときは null＝止まって収めてから運ぶ従来の形。
+    /// </summary>
+    private static IReadOnlyList<FielderMove>? FlowThroughCatch(
+        PlayTimeline timeline, IReadOnlyList<FielderMove> moves, FieldPosition role, TimelinePoint caughtAt, TimelinePoint to, double t0, double t1)
+    {
+        var idx = -1;
+        for (var i = 0; i < moves.Count; i++)
+            if (moves[i].Role == role && moves[i].T1 <= t0 + 0.02 && (idx < 0 || moves[i].T1 > moves[idx].T1)) idx = i;
+        if (idx < 0 || moves[idx].Task != FielderTask.FieldBall) return null;
+        var leg = moves[idx];
+        var start = FielderPositionAt(timeline with { Moves = moves }, role, leg.T0);
+        double ax = caughtAt.X - start.X, az = caughtAt.Z - start.Z, bx = to.X - caughtAt.X, bz = to.Z - caughtAt.Z;
+        double a = Math.Sqrt(ax * ax + az * az), b = Math.Sqrt(bx * bx + bz * bz), dur = t0 - leg.T0;
+        if (dur <= 0.05 || a < RunThroughMinLegM || b < 1e-6) return null;
+        if (a / dur * Playback.PlaybackEvaluator.PeakSpeedFactor(MoveProfile.RunIn) < RunThroughMinSpeedMps) return null;
+        if ((ax * bx + az * bz) / (a * b) < FlowThroughMinCos) return null;
+        var flow = new List<FielderMove>(moves) { [idx] = leg with { T1 = t0, Profile = MoveProfile.RunIn } };
+        flow.Add(new FielderMove { Role = role, T0 = t0, T1 = t1, To = to, Task = FielderTask.CoverBase, Profile = MoveProfile.Linear });
+        // 塁の上でぴたりとは止まれない: 踏んだ勢いのまま1歩流れて止まり、そこから投げる
+        var past = Math.Min(RunPastBagMaxM, b / (t1 - t0) * RunPastBagSeconds / 2);
+        flow.Add(new FielderMove
+        {
+            Role = role, T0 = t1, T1 = t1 + RunPastBagSeconds, To = new TimelinePoint(to.X + bx / b * past, to.Z + bz / b * past),
+            Task = FielderTask.CoverBase, Profile = MoveProfile.RunOut,
+        });
+        return flow;
+    }
+
+    /// <summary>走り抜けて塁を踏んだ後、止まるまでの秒と、流れる距離の上限[m]（握り替え 0.70秒の前半で止まる＝足を据えて投げられる）。</summary>
+    private const double RunPastBagSeconds = 0.30, RunPastBagMaxM = 1.0;
+
+    /// <summary>処理した野手が自分で踏む塁へ、ほかの野手がカバーに入るとき、手前で止める距離[m]（重なって立たない。表示専用）。</summary>
+    private const double YieldBagM = 3.0;
+
+    /// <summary>自分で踏む野手（<paramref name="carrier"/>）に塁を空けて、カバーに来る野手を手前で止める。もう塁の近くにいる野手は動かさない。</summary>
+    private static IReadOnlyList<FielderMove> YieldBag(
+        PlayTimeline timeline, IReadOnlyList<FielderMove> moves, FieldPosition? carrier, TimelinePoint bag)
+    {
+        List<FielderMove>? yielded = null;
+        for (var i = 0; i < moves.Count; i++)
+        {
+            var m = moves[i];
+            if (m.Role == carrier || m.Task != FielderTask.CoverBase || Distance(m.To, bag) >= 0.5) continue;
+            var from = FielderPositionAt(timeline with { Moves = moves }, m.Role, m.T0);
+            var dist = Distance(from, m.To);
+            if (dist <= YieldBagM + 0.5) continue;
+            var u = (dist - YieldBagM) / dist;
+            yielded ??= new List<FielderMove>(moves);
+            yielded[i] = m with
+            {
+                T1 = m.T0 + (m.T1 - m.T0) * u, To = new TimelinePoint(from.X + (m.To.X - from.X) * u, from.Z + (m.To.Z - from.Z) * u),
+            };
+        }
+        return yielded ?? moves;
     }
 
     /// <summary>

@@ -1,3 +1,4 @@
+using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Tactics;
 
@@ -55,6 +56,8 @@ namespace KokoSim.Engine.Match.Game;
 /// 二塁に入って受けて投げる野手の値（打球を処理した野手の値ではない）。null＝呼び出し側が未対応（単体テスト等）＝処理野手の値（従来どおり）。</param>
 /// <param name="RunEndsGame">三塁走者が還ると守備側の負けが決まる場面か（issue #2435・規定最終回以降の裏・同点・三塁に走者・2アウト未満）。
 /// 内野ゴロは併殺や一塁より先に本塁で勝負する。判定は試合側（<see cref="GameEngine"/>）の1か所だけ。</param>
+/// <param name="FielderRunVelocity">処理野手が捕った瞬間に走っていた速度[m/s]（<see cref="Fielding.FieldingPlay.RunVelocityAfterCatch"/>）。
+/// 自分でベースを踏む一段目は、このうち塁へ向かう成分の勢いを持って走り出す。既定（0）＝止まって捕った＝従来どおり。</param>
 public readonly record struct HomePlayContext(
     FieldGeometry Field,
     HomePlaySituation Situation,
@@ -72,4 +75,5 @@ public readonly record struct HomePlayContext(
     FieldPosition? RelayRole = null,
     int? DoublePlayPivotThrowAccuracy = null,
     bool RunEndsGame = false,
-    int? DoublePlayPivotTransfer = null);
+    int? DoublePlayPivotTransfer = null,
+    Vector3D FielderRunVelocity = default);

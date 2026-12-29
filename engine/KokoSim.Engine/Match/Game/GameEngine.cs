@@ -2645,7 +2645,9 @@ public static partial class GameEngine
                     RelayRole: relayRole,
                     DoublePlayPivotThrowAccuracy: dpPivotAccuracy,
                     RunEndsGame: RunFromThirdEndsGame(),
-                    DoublePlayPivotTransfer: dpPivotTransfer);
+                    DoublePlayPivotTransfer: dpPivotTransfer,
+                    // 塁へ走りながら捕ったら、その勢いのまま踏みに行く（絵の AppendSelfForceDoublePlayThrows も同じ値を読む）。
+                    FielderRunVelocity: fp.RunVelocityAfterCatch);
             }
 
             // 打席前の走者（野選の責任投手・打点に使う）。この後 ApplyDetailed が bases を書き換えるため先に控える。

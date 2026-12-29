@@ -318,6 +318,19 @@ public sealed record FieldingPlay
     /// </summary>
     public double? GroundPathCatchSeconds { get; init; }
 
+    /// <summary>
+    /// 内野手がゴロを捕った瞬間に走っていた速さと向き[m/s]（X=一塁側, Z=センター方向）。守備位置→捕球点の向き×
+    /// <see cref="FieldingResolver.CatchRunSpeedMps"/>。自分でベースを踏む秒（<see cref="Game.BaserunningModel.SelfForceRunSeconds"/>）が、
+    /// 塁へ向かう勢いのぶんだけ短くなる。弾いて拾い直した打球は勢いが切れるので 0（<see cref="RunVelocityAfterCatch"/>）。乱数不使用。
+    /// </summary>
+    public double CatchRunX { get; init; }
+    public double CatchRunZ { get; init; }
+
+    /// <summary>捕って次の動きへ持ち込める走りの勢い[m/s]。弾いた（拾い直した）打球は止まって拾うので 0。判定と絵が同じ値を読む。</summary>
+    public Vector3D RunVelocityAfterCatch
+        => RecoveredCatchScatterM is not null || CatchErrorReadyAtSeconds is not null
+            ? Vector3D.Zero : new Vector3D(CatchRunX, 0, CatchRunZ);
+
     // --- 抜けた打球の「寄る/飛びつく」表示専用データ（Issue #336②） ---
 
     /// <summary>
@@ -596,8 +609,11 @@ public static class FieldingResolver
                 ? BattedBallClass.Bouncer : BattedBallClass.Grounder;
 
             var softRead = SoftGrounderReadSeconds(path, coeff);
+            var catchRun = Vector3D.Zero;   // 内野が処理したと決まってから入れる
             FieldingPlay GroundBase(BattedBallResult result) => Base(result) with
             {
+                CatchRunX = catchRun.X,
+                CatchRunZ = catchRun.Z,
                 Class = groundClass,
                 SoftGrounderReadSeconds = softRead,
                 BounceApexHeightM = path.MaxBounceApexM,
@@ -640,6 +656,7 @@ public static class FieldingResolver
             // 内野が処理 → 一塁送球 vs 打者走者。処理野手・処理時刻・捕球点はバウンド経路を辿って
             // 「打球が実際に転がり込む内野手」を実捕球点で決める（Issue #261。着地点決め打ちを廃止）。
             var (infielder, fieldTimeRaw, catchPoint, advanceM) = FieldInfieldGrounder(fielders, path, coeff);
+            catchRun = CatchRunVelocity(infielder, catchPoint, fieldTimeRaw - SoftGrounderReadSeconds(path, coeff));
             var fieldTime = fieldTimeRaw;
             // Issue #63 (a) やること1: 高く弾むバウンド（チョッパー）は落ちてくるまで野手が待たされる。
             // 待ち時間＝最大バウンド頂点からの自由落下時間×係数（バウンド分類のときだけ効かせる）。
@@ -977,10 +994,23 @@ public static class FieldingResolver
         var toFirst = Math.Sqrt(tx * tx + tz * tz);
         if (run < 1e-6 || toFirst < 1e-6) return 0.0;
         var away = Math.Max(0.0, -(rx * tx + rz * tz) / (run * toFirst));
-        var sprint = f.Attributes.SprintSpeedMps;
-        var runSeconds = Math.Max(0.1, catchSeconds - f.Attributes.ReactionDelaySeconds);
-        var speed = Math.Min(sprint, run / runSeconds);
-        return away * speed / sprint;
+        return away * CatchRunSpeedMps(f, run, catchSeconds) / f.Attributes.SprintSpeedMps;
+    }
+
+    /// <summary>守備位置から <paramref name="runM"/> 走って捕った野手の、捕る瞬間の速さ[m/s]
+    /// （走った距離÷（捕球時刻−反応遅延）を全力で頭打ち。issue #1685）。</summary>
+    internal static double CatchRunSpeedMps(Fielder f, double runM, double catchSeconds)
+        => Math.Min(f.Attributes.SprintSpeedMps, runM / Math.Max(0.1, catchSeconds - f.Attributes.ReactionDelaySeconds));
+
+    /// <summary>捕る瞬間の走りの速度[m/s]（向き＝守備位置→捕球点）。動かずに捕ったら 0。</summary>
+    internal static Vector3D CatchRunVelocity(Fielder f, Vector3D catchPoint, double catchSeconds)
+    {
+        var rx = catchPoint.X - f.Location.X;
+        var rz = catchPoint.Z - f.Location.Z;
+        var run = Math.Sqrt(rx * rx + rz * rz);
+        if (run < 1e-6) return Vector3D.Zero;
+        var speed = CatchRunSpeedMps(f, run, catchSeconds);
+        return new Vector3D(rx / run * speed, 0, rz / run * speed);
     }
 
     /// <summary>平均的な野手での余裕（<see cref="FieldingPlay.AverageMarginSeconds"/>）の材料。本体の解決が積分した弾道を写すだけ。</summary>
