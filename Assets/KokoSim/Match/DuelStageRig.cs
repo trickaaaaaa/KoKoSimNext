@@ -6462,6 +6462,7 @@ namespace KokoSim.Unity.Match
         {
             if (_bat == null || _batter == null) return;
             if (_standingPreview) { _bat.SetActive(false); return; }   // プレビューは配色以外を画から追い出す
+            if (!_batter.Go.activeSelf) return;   // 守備ビューの間は打者を隠している＝バットは地面に置いたまま（LayBatOnGround）
             var lhT = _batter.Animator.GetBoneTransform(HumanBodyBones.LeftHand);
             var rhT = _batter.Animator.GetBoneTransform(HumanBodyBones.RightHand);
             if (lhT == null || rhT == null) return;

@@ -56,7 +56,7 @@ namespace KokoSim.Unity.Match
         private void ApplyBatGrip(bool fresh = false)
         {
             BatGripWeightForTest = 0f;
-            if (BatGripOff || _bat == null || _batter?.Animator == null || !_bat.activeSelf || _batOneHand
+            if (BatGripOff || _bat == null || _batter?.Animator == null || !_batter.Go.activeSelf || !_bat.activeSelf || _batOneHand
                 || (_hbOn && _hbStage >= 1) || _standingPreview) { _gripHave = false; return; }
             float w = 1f - BuntBatFlatWeight();
             var an = _batter.Animator;

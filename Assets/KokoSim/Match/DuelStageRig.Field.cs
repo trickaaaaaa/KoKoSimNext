@@ -3467,6 +3467,31 @@ namespace KokoSim.Unity.Match
             return a?.Go == null ? (Vector3?)null : StagePos(a);
         }
 
+        /// <summary>地面に置いたバットの高さ（太いほうの半径）[m]と、打席の外側の置き場所（打者の側を正とする x, z）[m]。</summary>
+        private const float GroundBatHeightM = 0.035f, GroundBatSideM = 1.25f, GroundBatBackM = -0.55f;
+
+        /// <summary>
+        /// 守備ビューへ切り替わる瞬間に、打者が放したバットを打席の外側の地面へ寝かせる。打者の体は隠すが
+        /// バットは別の部品なので、そのままだと握っていた高さで本塁の横に浮いて見えた。
+        /// 置き場所は三塁線・一塁線・本塁の後ろ寄り＝走者の通り道に掛からない所。打者が走らないプレー（盗塁・暴投など）では出さない。
+        /// </summary>
+        private void LayBatOnGround(PlaybackPlay play)
+        {
+            if (_bat == null) return;
+            bool batterRuns = false;
+            if (play?.Runners != null) foreach (var r in play.Runners) batterRuns |= r?.Label == "打" && r.Segs != null && r.Segs.Count > 0;
+            _bat.SetActive(batterRuns);
+            if (!batterRuns) return;
+            float side = _batter != null && _batter.Mirrored ? 1f : -1f; var root = _root.transform;
+            var axis = new Vector3(side * 0.4f, 0f, 0.92f).normalized;
+            _bat.transform.SetPositionAndRotation(root.TransformPoint(new Vector3(side * GroundBatSideM, GroundBatHeightM, GroundBatBackM)),
+                Quaternion.FromToRotation(Vector3.up, root.TransformDirection(axis)));
+        }
+
+        /// <summary>検査用: バットの向き（上下の成分）と真ん中の位置（ステージの中の座標）。出していなければ null。</summary>
+        internal (float Up, Vector3 Center)? BatForTest => _bat == null || !_bat.activeInHierarchy ? null
+            : (_root.transform.InverseTransformDirection(_bat.transform.up).y, _root.transform.InverseTransformPoint(_bat.transform.position));
+
         /// <summary>時刻 t の打者走者の位置（engine 座標）。本塁に還った後はその位置のまま。</summary>
         private PlaybackVec? BatterRunnerAt(float t)
         {
@@ -6692,6 +6717,7 @@ namespace KokoSim.Unity.Match
             // 打者は走者としてやり直す。打席の較正（バット・左打者のミラー親）を引きずったまま
             // 走らせるより、右利き前提の走者プールへバトンタッチするほうが安全（設計の既定路線）
             if (_batter?.Go != null) _batter.Go.SetActive(false);
+            LayBatOnGround(play);
             SetRunnerCastForPlay(play);
             _runnerMaxPosErr = _runnerMaxSpeed = 0f;
             _runnerHeadMin = float.MaxValue;
@@ -6804,7 +6830,7 @@ namespace KokoSim.Unity.Match
                 a.Go.SetActive(false);
                 a.Enabled = false;
             }
-            if (_batter?.Go != null) _batter.Go.SetActive(true);
+            if (_batter?.Go != null) { _batter.Go.SetActive(true); AlignBat(); }   // 地面に置いたバットを手へ戻す
             // 走行クリップのまま伏せると、次の打席の頭で走っている投手が出る
             Restore(_pitcher, _pitcherSnap);
             Restore(_catcher, _catcherSnap);
