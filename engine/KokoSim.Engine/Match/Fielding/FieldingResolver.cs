@@ -319,6 +319,14 @@ public sealed record FieldingPlay
     public double? GroundPathCatchSeconds { get; init; }
 
     /// <summary>
+    /// 表示専用: ゴロ系で、守備範囲の端まであと何m余っていたか（0＝あと少しで抜けていた）。内野を抜けた打球では負＝最も惜しかった内野手
+    /// （<see cref="ClosestInfielderRole"/>）があと何m足りなかったか。守備範囲の半径（<see cref="FieldingCoefficients.InfielderFieldingRadiusM"/> を
+    /// 守備力で伸縮）から、全力で走っても体が球に届かなかった距離（<see cref="FieldingResolver.BodyShortfallM"/>）を引いた値。
+    /// 3D が滑り込んで捕る・あと一歩で抜かれる場面を選ぶ。フライは null。判定・帯は読まない。
+    /// </summary>
+    public double? ReachLeftM { get; init; }
+
+    /// <summary>
     /// 内野手がゴロを捕った瞬間に走っていた速さと向き[m/s]（X=一塁側, Z=センター方向）。守備位置→捕球点の向き×
     /// <see cref="FieldingResolver.CatchRunSpeedMps"/>。自分でベースを踏む秒（<see cref="Game.BaserunningModel.SelfForceRunSeconds"/>）が、
     /// 塁へ向かう勢いのぶんだけ短くなる。弾いて拾い直した打球は勢いが切れるので 0（<see cref="RunVelocityAfterCatch"/>）。乱数不使用。
@@ -609,9 +617,11 @@ public static class FieldingResolver
                 ? BattedBallClass.Bouncer : BattedBallClass.Grounder;
 
             var softRead = SoftGrounderReadSeconds(path, coeff);
+            double? reachLeftM = null;   // 内野が処理したと決まってから入れる
             var catchRun = Vector3D.Zero;   // 内野が処理したと決まってから入れる
             FieldingPlay GroundBase(BattedBallResult result) => Base(result) with
             {
+                ReachLeftM = reachLeftM,
                 CatchRunX = catchRun.X,
                 CatchRunZ = catchRun.Z,
                 Class = groundClass,
@@ -647,6 +657,7 @@ public static class FieldingResolver
                         ClosestApproachX = miss.Point.X,
                         ClosestApproachZ = miss.Point.Z,
                         ClosestChase = miss.Chase,
+                        ReachLeftM = InfielderReachLeftM(miss.Fielder, path, coeff),
                     };
                     result = WithSecondInfielder(result, fielders, path, coeff, miss.Fielder, miss.Point);
                 }
@@ -656,6 +667,7 @@ public static class FieldingResolver
             // 内野が処理 → 一塁送球 vs 打者走者。処理野手・処理時刻・捕球点はバウンド経路を辿って
             // 「打球が実際に転がり込む内野手」を実捕球点で決める（Issue #261。着地点決め打ちを廃止）。
             var (infielder, fieldTimeRaw, catchPoint, advanceM) = FieldInfieldGrounder(fielders, path, coeff);
+            reachLeftM = InfielderReachLeftM(infielder, path, coeff);
             catchRun = CatchRunVelocity(infielder, catchPoint, fieldTimeRaw - SoftGrounderReadSeconds(path, coeff));
             var fieldTime = fieldTimeRaw;
             // Issue #63 (a) やること1: 高く弾むバウンド（チョッパー）は落ちてくるまで野手が待たされる。
@@ -1219,6 +1231,48 @@ public static class FieldingResolver
         var vmax = f.Attributes.SprintSpeedMps
                    * (1.0 - lateralFrac * (1.0 - coeff.InfielderLateralSpeedFactor));
         return AddStartDelay(RunUpSeconds(travel, vmax, coeff.InfielderAccelMps2), f, ballSpeedMps, coeff) + readSeconds;
+    }
+
+    /// <summary>
+    /// 時刻 <paramref name="atSeconds"/> に <paramref name="to"/> を通る球へ、全力で走っても体が届かない距離[m]（0＝体ごと追いつく。反応前は∞）。
+    /// <see cref="FielderReachSeconds"/> の逆算＝同じ反応・加速・トップスピードで、その時刻までに走れる距離を引く。
+    /// </summary>
+    internal static double BodyShortfallM(
+        Fielder f, Vector3D to, double ballSpeedMps, double atSeconds, FieldingCoefficients coeff, double readSeconds = 0.0)
+    {
+        var dx = to.X - f.Location.X;
+        var dz = to.Z - f.Location.Z;
+        var dist = Math.Sqrt(dx * dx + dz * dz);
+        var run = atSeconds - FielderStartDelaySeconds(f, ballSpeedMps, coeff, readSeconds);
+        if (run < 0.0) return double.PositiveInfinity;   // 反応する前に通り過ぎた球は、足元でも捕れない
+        var lateralFrac = dist > 1e-9 ? Math.Abs(dx) / (Math.Abs(dx) + Math.Abs(dz) + 1e-9) : 0.0;
+        var vmax = f.Attributes.SprintSpeedMps * (1.0 - lateralFrac * (1.0 - coeff.InfielderLateralSpeedFactor));
+        var accel = coeff.InfielderAccelMps2;
+        var rampTime = accel <= 0.0 ? 0.0 : vmax / accel;
+        var covered = run <= rampTime ? 0.5 * accel * run * run : 0.5 * vmax * rampTime + vmax * (run - rampTime);
+        return Math.Max(0.0, dist - covered);
+    }
+
+    /// <summary>
+    /// 表示専用: その内野手の守備範囲の端まで、打球があと何m余っていたか（負＝足りなかった）。<see cref="InfielderCanCutOff"/> と同じ経路・同じ
+    /// 高さの条件・同じ半径を辿るだけで、判定には使わない。乱数は消費しない。
+    /// </summary>
+    internal static double InfielderReachLeftM(Fielder f, BouncePath path, FieldingCoefficients coeff)
+    {
+        var step = Math.Max(0.005, coeff.InfieldInterceptStepSeconds);
+        var read = SoftGrounderReadSeconds(path, coeff);
+        var shortM = double.PositiveInfinity;
+        var t = path.HangTimeSeconds;
+        for (var i = 0; i < MaxInterceptScanSteps && t <= path.SettleAtSeconds + step; i++, t += step)
+        {
+            var p = path.PositionAt(t);
+            if (Math.Sqrt(p.X * p.X + p.Z * p.Z) > coeff.InfieldDepthM) break; // 内野を出た
+            if (path.HeightAt(t) > coeff.InfielderReachHeightM) continue;     // グラブが届かない高さ
+            shortM = Math.Min(shortM, BodyShortfallM(f, p, path.HorizontalSpeedAt(t), t, coeff, read));
+            if (shortM <= 0.0) break;
+        }
+        var radius = Math.Max(0.0, InfielderRadius(f, coeff));
+        return double.IsPositiveInfinity(shortM) ? -radius : radius - shortM;   // 一度も機会が無かった
     }
 
     /// <summary>

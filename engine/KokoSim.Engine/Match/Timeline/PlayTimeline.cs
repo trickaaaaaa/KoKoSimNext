@@ -348,6 +348,12 @@ public sealed record PlayTimeline
     /// 表示専用・issue #3291）。<see cref="RunningThrowBy"/> が null なら常に false。</summary>
     public bool BareHandPickup { get; init; }
 
+    /// <summary>ゴロが守備範囲の端まで余っていた距離[m]（0＝あと少しで抜けていた・負＝最も惜しかった内野手 <see cref="NearMissBy"/> に足りなかった分）（<c>FieldingPlay.ReachLeftM</c> の写し。表示専用）。</summary>
+    public double? ReachLeftM { get; init; }
+
+    /// <summary>内野を抜けた打球に、最も惜しく迫った内野手（<c>FieldingPlay.ClosestInfielderRole</c> の写し。表示専用）。抜けていなければ null。</summary>
+    public FieldPosition? NearMissBy { get; init; }
+
     /// <summary>
     /// 打球がフェンスに当たった時刻と点（<c>FieldingPlay.Carom</c> の写し・表示専用・issue #2395）。当たっていなければ null。
     /// 3D の守備が「フェンス側を向いて跳ね返りを待つ」外野手を見分ける材料。
