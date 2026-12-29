@@ -2430,7 +2430,7 @@ namespace KokoSim.Unity.Match
                 if (underFly)
                 {
                     var planned = _catchEvents[_catchEvents.Count - 1];
-                    PlanUnderFly(ref planned, play);
+                    PlanUnderFly(ref planned, play, _fc.On && _fc.Who == planned.Pos);
                     _catchEvents[_catchEvents.Count - 1] = planned;
                 }
                 switch (kind)
@@ -2994,6 +2994,8 @@ namespace KokoSim.Unity.Match
                                 float mx = (float)(p1.X - p0.X), mz = (float)(p1.Y - p0.Y);
                                 st.Yaw = (mx * mx + mz * mz) > 1e-4f ? Mathf.Atan2(mx, mz) * Mathf.Rad2Deg : yawGoal;
                             }
+                            // 声をかける野手は、着いたらすぐ球のほうへ向き直る（横を向いたまま手を広げると、本塁側からは棒に見える）
+                            if (_fc.On && _fc.Who == e.Pos) turnBy = Mathf.Min(turnBy, Mathf.Clamp(Mathf.Abs(Mathf.DeltaAngle(st.Yaw, yawGoal)) / FcTurnDegPerSec, 0.2f, 0.6f));
                             st.ThrowYawTo = yawGoal;
                             st.ThrowYawRate = Mathf.Abs(Mathf.DeltaAngle(st.Yaw, yawGoal)) / turnBy;
                         }
@@ -6672,8 +6674,12 @@ namespace KokoSim.Unity.Match
             }
 
             PlanStepOnBag(play);   // 走り抜けて塁を踏む内野手（捕球の予定が読む）
+            _fc = default;         // 前のプレーの「オーライ」を持ち越さない（捕球の予定が読む）
             // 捕球予定・送球予定を先に組む（_loco の初期 Yaw 種付けに使う＝下記。issue #511）。
             BuildFieldCatchPlan(play);
+            // 余裕のあるフライは、先に落下点へ入って声をかける。道が変わるので捕球の予定を組み直す（design-18 §4.5-㊹）
+            var called = FlyCallPath(play);
+            if (!ReferenceEquals(called, play)) { play = called; _fieldPlay = play; BuildFieldCatchPlan(play); }
             // 長く持つ内野手の立ち止まりを埋める（捕球の収録を流し切る＋余れば横歩き）。どの収録で捕るかを
             // 予定表から引くので捕球予定の後。横歩きを足したらプレーが変わる＝捕球予定を組み直す
             if (DuelTuning.HandleBobbleEnabled && DuelTuning.StepBeforeThrowEnabled && _bobble.Kind != HandleBobbleKind.Fumble)
@@ -6993,6 +6999,7 @@ namespace KokoSim.Unity.Match
             PoseSlideStop(t);    // 逆シングルのスライディング捕球
             PoseStepOnBag(t);    // 走り抜けながらすくい、塁を踏む
             PoseStepThrow(t);    // 二塁を踏みながら投げる遊撃手（軸足をベースに固定する）
+            PoseFlyCall(t);      // 落下点に入って、両手を広げて声をかける
             ApplyPoseBlend(t);   // 収録の切り替わりをつなぐ。フェンスの離しと球はこの後＝描かれている体で見る
             StepTakeBall(t);     // 二塁を踏みながら投げる野手が、グラブから球をつかむ手
             // フェンス際の離しは、体の動きが全部済んだ後にもう一度見る。Tick の側はポーズが進むコマ（1/12秒）だけなので、

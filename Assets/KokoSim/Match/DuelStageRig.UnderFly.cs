@@ -92,7 +92,7 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>予定に、体を寄せる区間と収録の頭出しを入れる。</summary>
-        private static void PlanUnderFly(ref FieldCatchEvent e, PlaybackPlay play)
+        private static void PlanUnderFly(ref FieldCatchEvent e, PlaybackPlay play, bool called)
         {
             float tc = e.TCatch, arrive = float.NegativeInfinity, legFrom = 0f, next = float.PositiveInfinity;
             if (play.Moves != null && play.Moves.TryGetValue(e.Pos, out var legs) && legs != null)
@@ -104,8 +104,9 @@ namespace KokoSim.Unity.Match
                 }
 
             float wait = float.IsNegativeInfinity(arrive) ? UnderFlyLeadMax : tc - arrive + UnderFlyRaiseBeforeArriveSeconds;
-            float lead = Mathf.Clamp(wait, UnderFlyLeadMin, UnderFlyLeadMax);
-            bool raise = lead >= UnderFlyRaiseLeadMin;
+            // 声をかける野手は、着いたらこの収録で立って見上げて待つ（両手を上げたまま待つ約1.5秒を全部使う。その間の腕は PoseFlyCall が広げる）
+            float lead = Mathf.Clamp(wait, UnderFlyLeadMin, called ? UnderFlyMoment - UnderFlyRaiseFromClipT : UnderFlyLeadMax);
+            bool raise = !called && lead >= UnderFlyRaiseLeadMin;
             e.TStart = tc - lead;
             e.ClipHead = raise ? UnderFlyRaisedClipT - (lead - UnderFlySettleSeconds) : UnderFlyMoment - lead;
             e.LateClip = true;
