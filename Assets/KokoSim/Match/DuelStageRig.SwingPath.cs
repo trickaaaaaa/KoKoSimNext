@@ -36,10 +36,10 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private const float SwingSlotDown = 1f, SwingSlotBack = 0.25f, SwingSlotBy = 0.55f, SwingSlotReleaseSec = 0.12f;
 
-        // 当たる瞬間の握りの位置（ステージの座標。右打者・立ち位置 x=-0.75, z=0.06 のとき）と上下の速さ[m/秒]の実測。
+        // 当たる瞬間の握りの位置（ステージの座標。右打者・立ち位置 x=-0.75, z=0.06 のとき）と動く速さ[m/秒]の実測。
         // 収録は毎回同じなので一定。いまの手から狙うと、手が前へ20cm動くにつれて狙いが回り、当たる直前に回転が鈍る
-        private static readonly Vector3 SwingGripAtMiss = new(-0.478f, 0.853f, -0.070f), SwingGripAtHit = new(-0.442f, 0.831f, 0.307f);
-        private const float SwingGripVyAtMiss = -1.15f, SwingGripVyAtHit = 0.2f;
+        private static readonly Vector3 SwingGripAtMiss = new(-0.461f, 0.886f, -0.159f), SwingGripAtHit = new(-0.439f, 0.866f, 0.170f);
+        private static readonly Vector3 SwingGripSpeedAtMiss = new(2.15f, -0.14f, 4.14f), SwingGripSpeedAtHit = new(-3.13f, -0.09f, 8.91f);
         private const float SwingGripMeasuredX = -0.75f, SwingGripMeasuredZ = 0.06f;
 
         private bool _swingPathSet;              // 振る面と当たる時刻が決まっているか
@@ -49,12 +49,12 @@ namespace KokoSim.Unity.Match
         private float _swingSlot;                // 後ろのひじを落とす強さ（0..1）
         private float _swingReach, _swingReachAtContact;   // 芯を球へ合わせるための、握りの出し入れ[m]
 
-        /// <summary>当たる瞬間の握りの位置（ステージの座標）。</summary>
-        private Vector3 SwingContactGrip(float contact, out float vy)
+        /// <summary>当たる瞬間の握りの位置（ステージの座標）。絵のコマは当たる時刻ちょうどに来ないので、描かれる時刻 drawn までに手が動くぶんも足す。</summary>
+        private Vector3 SwingContactGrip(float contact, float drawn, out float vy)
         {
             float k = Mathf.InverseLerp(SwingMissPlane, SwingHitContact, contact);
-            vy = Mathf.Lerp(SwingGripVyAtMiss, SwingGripVyAtHit, k);
-            var g = Vector3.Lerp(SwingGripAtMiss, SwingGripAtHit, k);
+            var v = Vector3.Lerp(SwingGripSpeedAtMiss, SwingGripSpeedAtHit, k); vy = v.y;
+            var g = Vector3.Lerp(SwingGripAtMiss, SwingGripAtHit, k) + v * ((drawn - contact) / Mathf.Max(0.1f, _batter.SpeedSwitchAt > 0f ? _batter.SpeedAfterSwitch : _batter.Speed));
             return new Vector3((g.x - SwingGripMeasuredX + _batter.BasePos.x) * (_batter.Mirrored ? -1f : 1f), g.y, g.z - SwingGripMeasuredZ + _batter.BasePos.z);
         }
 
@@ -83,16 +83,17 @@ namespace KokoSim.Unity.Match
         private Vector3 SwingDownAxis(float t, float contact)
         {
             var root = _root.transform;
-            // 狙いは判定に使われた実着弾位置（design-18 §4.5-③）。空振りは球の下を通す
-            var target = _ballT < 0f ? new Vector3(0f, BatMissSweepHeightM, 0f)
-                : _batAimsBall ? BallPointAt(_ballArrival) : BallPointAt(_ballFlight) + Vector3.down * BatMissUnderM;
-            var toBall = root.TransformPoint(target) - root.TransformPoint(SwingContactGrip(contact, out float gripVy));
-            var held = SwingTopAxis(SwingTopWeight(t)); var aim = toBall.magnitude > 1e-3f ? toBall.normalized : held;
-
             // 当たる時刻に一番近い1枚で、必ず芯を球に乗せる（コマの刻みが当たる時刻に乗るかは毎球違う）
             bool loading = _batter.SpeedSwitchAt > 0f && t < _batter.SpeedSwitchAt;
             float frame = _batter.Speed / PoseFps;
             _swingContact = loading ? contact : t + Mathf.Round((contact - t) / frame) * frame;
+
+            // 狙いは判定に使われた実着弾位置（design-18 §4.5-③）。空振りは球の下を通す
+            var target = _ballT < 0f ? new Vector3(0f, BatMissSweepHeightM, 0f)
+                : _batAimsBall ? BallPointAt(_ballArrival) : BallPointAt(_ballFlight) + Vector3.down * BatMissUnderM;
+            var toBall = root.TransformPoint(target) - root.TransformPoint(SwingContactGrip(contact, _swingContact, out float gripVy));
+            var held = SwingTopAxis(SwingTopWeight(t)); var aim = toBall.magnitude > 1e-3f ? toBall.normalized : held;
+
             float left = SwingSecondsLeft(t, _swingContact);
 
             // 振る面: 当たる瞬間に芯が SwingAttackDeg の向きへ進むように傾ける（手の上下の動きぶんも見込む）
@@ -166,7 +167,7 @@ namespace KokoSim.Unity.Match
 
         /// <summary>検査用: 打撃の収録の時刻・絵の上で当たる時刻・いまの握りと、当たる瞬間の握りの実測値・狙う点（ステージの座標）。</summary>
         internal (float Clip, float Contact, Vector3 Grip, Vector3 GripAtContact, Vector3 Target, bool Swinging) SwingForTest
-            => (_batter.Time, _swingContact, _root.transform.InverseTransformPoint(BatGripWorld()), SwingContactGrip(_swingAnchorClip, out _),
+            => (_batter.Time, _swingContact, _root.transform.InverseTransformPoint(BatGripWorld()), SwingContactGrip(_swingAnchorClip, _swingContact, out _),
                 _batAimsBall ? BallPointAt(_ballArrival) : BallPointAt(_ballFlight) + Vector3.down * BatMissUnderM, _swingPathSet && _batter.Clip == _swingMissClip);
         /// <summary>検査用: バットの芯の位置と向き（ステージの座標）。</summary>
         internal (Vector3 Sweet, Vector3 Axis) BatSweetForTest

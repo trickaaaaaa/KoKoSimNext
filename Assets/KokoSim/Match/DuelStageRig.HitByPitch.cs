@@ -63,7 +63,7 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private const float HbAlignRefDeg = 121.9f, HbAlignRefLegDeg = 151.0f;
         private float _hbAlignYaw;
-        private const float HbFootShare = 0.4f;      // 両足の寄せ: 右足（軸足）寄りの割合
+        private const float HbFootShare = 0.2f;      // 両足の寄せ: 0＝軸足（着いたまま）に合わせ、1＝前足（すぐ宙を動く）に合わせる
         private const float HbFootFadeM = 0.25f;     // 足が地面を離れて動いた距離がこれに達したら差を消し切る
         private const float HbApologyAt = 1.15f;     // 投手が帽子へ手をやり始める（当たってから）
 
