@@ -358,11 +358,11 @@ namespace KokoSim.Unity.Scout
             if (player != null)
             {
                 row.Handedness = HandednessJp(player);
-                // 隠しパラメータは「事前に判明した項目」だけ出す。
-                if (r.KnowsGrowthType) row.GrowthType = GrowthTypeJp(player.GrowthType);
-                if (r.KnowsPotential) row.Potential = PotentialJp(player);
+                // 隠しパラメータは「事前に判明した項目」だけ出す。入部すると、同じ言葉で選手画面に残る（issue #3455）。
+                if (r.KnowsGrowthType) row.GrowthType = GrowthTypeNames.DisplayName(player.GrowthType);
+                if (r.KnowsPotential) row.Potential = HiddenParameters.Potential(player).ToString();
                 if (r.KnowsPersonality) row.Personality = Personalities.DisplayName(player.Personality);
-                if (r.KnowsInjuryResistance) row.InjuryResistance = InjuryResistanceJp(player.InjuryResistance);
+                if (r.KnowsInjuryResistance) row.InjuryResistance = HiddenParameters.InjuryResistanceName(player.InjuryResistance);
             }
 
             row.Comment = row.HasEstimate
@@ -399,23 +399,6 @@ namespace KokoSim.Unity.Scout
 
         private static string BatJp(Handedness h)
             => h == Handedness.Left ? "左" : h == Handedness.Switch ? "両" : "右";
-
-        // 成長タイプの対訳（GrowthStageTable のコメントと同じ語）。他画面は「？」固定なので
-        // 対訳が要るのは今のところこの画面だけ＝ここに置く（使う画面が増えたら部品辞書へ移す）。
-        private static string GrowthTypeJp(GrowthType t)
-            => t == GrowthType.Early ? "早熟" : t == GrowthType.Late ? "晩成" : "標準";
-
-        /// <summary>才能上限は能力ごとに違うので、平均をティアに畳んで1文字で出す（数値は見せない）。</summary>
-        private static string PotentialJp(DevelopingPlayer p)
-        {
-            double sum = 0;
-            var n = 0;
-            foreach (var k in AbilityKinds.All) { sum += p.Cap(k); n++; }
-            return n == 0 ? "？" : Tiers.FromStrength(sum / n).ToString();
-        }
-
-        private static string InjuryResistanceJp(double v)
-            => v >= 65 ? "強い" : v >= 40 ? "普通" : "弱い";
 
         /// <summary>
         /// スカウト評。見立ての最も高い軸を一言にする（＝推定から機械的に起こすだけで、

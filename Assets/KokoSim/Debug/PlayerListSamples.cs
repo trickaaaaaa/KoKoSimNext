@@ -13,7 +13,7 @@ namespace KokoSim.Unity.Debugging
     /// <summary>
     /// 選手一覧の見本（issue #3454）。実際に進めても滅多にそろわない、崩れやすい中身を部員へ入れる。
     /// 撮影レシピから <c>call: PlayerListSamples.Apply()</c> で呼ぶ（新規ゲームの直後・10人）。
-    /// 0番＝長い名前・主将・重い故障・約束・特殊能力6つ・性格の4軸が全部判明（言葉が最長）・持ち球6つ。
+    /// 0番＝長い名前・主将・重い故障・約束・特殊能力6つ・隠しパラメータが全部判明（性格の軸は言葉が最長）・持ち球6つ。
     /// 1番＝3年間のすべての大会に出た選手（打席7つ以上・2度の登板・位置3つ・代打／代走／守備／リリーフ・長い校名と回戦名）。
     /// 2番＝背番号なし。
     /// </summary>
@@ -34,6 +34,8 @@ namespace KokoSim.Unity.Debugging
             p.Promise = ScoutPromiseKind.PlayAsFreshman;
             p.PromiseStatus = ScoutPromiseStatus.Active;
             p.PitcherSenseReading = 82;
+            p.PotentialKnown = p.InjuryResistanceKnown = p.GrowthTypeKnown = true;
+            foreach (var f in new[] { "pitching", "batting", "defense" }) p.SetGrowthTypeReading(f, GrowthType.Late);
             p.PersonalityReading = new PersonalityReading()
                 .With(PersonalityAxis.Leadership, true).With(PersonalityAxis.Receptiveness, true)
                 .With(PersonalityAxis.Diligence, true).With(PersonalityAxis.Selflessness, false);
@@ -47,6 +49,16 @@ namespace KokoSim.Unity.Debugging
 
             roster[2].UniformNumber = 0;
             AddGames(roster[1]);
+        }
+
+        /// <summary>隠しパラメータが一部だけ分かっている選手（issue #3455）。先頭の部員に、下見1つ・気づき3つぶんを入れる。</summary>
+        public static void ApplyPartlyKnown()
+        {
+            var p = RosterService.Active[0];
+            p.GrowthTypeKnown = true;
+            p.SetGrowthTypeReading("pitching", GrowthType.Late);
+            p.PersonalityReading = new PersonalityReading()
+                .With(PersonalityAxis.Receptiveness, true).With(PersonalityAxis.Selflessness, false);
         }
 
         private static void AddGames(DevelopingPlayer p)

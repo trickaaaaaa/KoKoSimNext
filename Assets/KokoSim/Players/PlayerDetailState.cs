@@ -34,6 +34,12 @@ namespace KokoSim.Unity.Players
         public bool Known;
         /// <summary>性格の行だけ: 4軸の見立て（設計書23 §4・issue #935）。他の行は null。</summary>
         public List<LeanAxis> Axes;
+        /// <summary>成長タイプの行だけ: 分野ごとの見立て（投手・打撃・守備。issue #3455）。他の行は null。</summary>
+        public List<HiddenParam> Fields;
+
+        public HiddenParam() { }
+        /// <param name="value">分かっている内容。null＝まだ分からない（「？」）。</param>
+        public HiddenParam(string key, string value) { Key = key; Value = value ?? "？"; Known = value != null; }
     }
 
     /// <summary>性格の軸1本の見立て（見極めで分かった側。未判明は SeenHigh=null）。値は持たない＝画面に出さない。</summary>
@@ -252,37 +258,7 @@ namespace KokoSim.Unity.Players
 
             BuildGrowth(v, p);
 
-            // 隠しパラメータ（推定）: 精神力のみ判明扱い、他はスカウト/面談で段階判明＝？。
-            v.Hidden.Add(new HiddenParam { Key = "才能上限", Value = "？", Known = false });
-            v.Hidden.Add(new HiddenParam { Key = "成長タイプ", Value = "？", Known = false });
-            // 投手センス（隠し能力・issue #1472）: 見極め（InsightModel）で見立てたランクだけを出す（読み違えも含む）。
-            var senseReading = p.PitcherSenseReading;
-            v.Hidden.Add(new HiddenParam
-            {
-                Key = "投手センス",
-                Value = senseReading.HasValue ? Tiers.FromStrength(senseReading.Value).ToString() : "？",
-                Known = senseReading.HasValue,
-            });
-            // 性格（設計書23 §4・issue #935）: 見極め（InsightModel）で軸ごとに開示された見立てを出す。
-            // タイプ名は4軸そろったときだけ（見立てから導く＝見誤りも含む）。軸は高い側か低い側かだけで値は出さない。
-            var reading = p.PersonalityReading;
-            var knownType = reading.KnownType;
-            v.Hidden.Add(new HiddenParam
-            {
-                Key = "性格",
-                Value = knownType.HasValue ? Personalities.DisplayName(knownType.Value) : "？",
-                Known = knownType.HasValue,
-                Axes = new List<LeanAxis>
-                {
-                    Lean(reading, PersonalityAxis.Receptiveness, "素直さ"),
-                    Lean(reading, PersonalityAxis.Diligence, "勤勉さ"),
-                    Lean(reading, PersonalityAxis.Selflessness, "姿勢"),
-                    Lean(reading, PersonalityAxis.Leadership, "統率"),
-                },
-            });
-            v.Hidden.Add(new HiddenParam { Key = "精神力", Value = p.Mental.ToString(), Known = true });
-            v.Hidden.Add(new HiddenParam { Key = "統率傾向", Value = p.Leadership.ToString(), Known = p.IsCaptain });
-            v.Hidden.Add(new HiddenParam { Key = "故障耐性", Value = "？", Known = false });
+            BuildHidden(v, p);
 
             // 球種データ（全選手・表示近似）。誰を投手に据えるかはプレイヤーが決めるため、球種チャートは
             // 役割でゲートせず全員に出す。習得球種が無ければストレートだけを表示する（Issue #93）。
@@ -346,6 +322,47 @@ namespace KokoSim.Unity.Players
                 v.GrowthTabs.Add(tab);
             }
         }
+
+        // ===== 隠しパラメータ（推定） =====
+
+        /// <summary>
+        /// 分かっている項目だけ中身を出し、残りは「？」（issue #3455）。才能上限・基本の成長タイプ・故障耐性・性格は
+        /// スカウトの下見で分かった子（内容は正しい）、投手センス・分野ごとの成長タイプ・性格の軸は気づきの見立て
+        /// （<see cref="InsightModel"/>。読み違えも含む・当たり外れは見せない）。言葉はスカウト画面と同じ所から引く。
+        /// </summary>
+        private static void BuildHidden(PlayerDetailView v, DevelopingPlayer p)
+        {
+            v.Hidden.Add(new HiddenParam("才能上限", p.PotentialKnown ? HiddenParameters.Potential(p).ToString() : null));
+            v.Hidden.Add(new HiddenParam("成長タイプ", p.GrowthTypeKnown ? GrowthTypeNames.DisplayName(p.GrowthType) : null)
+            {
+                Fields = new List<HiddenParam>
+                {
+                    GrowthField(p, "投手", "pitching"), GrowthField(p, "打撃", "batting"), GrowthField(p, "守備", "defense"),
+                },
+            });
+            v.Hidden.Add(new HiddenParam("投手センス", p.PitcherSenseReading is { } sense ? Tiers.FromStrength(sense).ToString() : null));
+            // 性格（設計書23 §4・issue #935）: タイプ名は4軸そろったときだけ。軸は高い側か低い側かだけで値は出さない。
+            // 下見で分かっている子は本人のタイプ名＝スカウト画面で見えていた名前（全部の軸が中立の「普通」も同じになる）。
+            var reading = p.PersonalityReading;
+            var type = p.PersonalityKnown ? p.Personality : reading.KnownType;
+            v.Hidden.Add(new HiddenParam("性格", type is { } t ? Personalities.DisplayName(t) : null)
+            {
+                Axes = new List<LeanAxis>
+                {
+                    Lean(reading, PersonalityAxis.Receptiveness, "素直さ"),
+                    Lean(reading, PersonalityAxis.Diligence, "勤勉さ"),
+                    Lean(reading, PersonalityAxis.Selflessness, "姿勢"),
+                    Lean(reading, PersonalityAxis.Leadership, "統率"),
+                },
+            });
+            v.Hidden.Add(new HiddenParam("精神力", p.Mental.ToString()));
+            v.Hidden.Add(new HiddenParam("統率傾向", p.IsCaptain ? p.Leadership.ToString() : null));
+            v.Hidden.Add(new HiddenParam("故障耐性",
+                p.InjuryResistanceKnown ? HiddenParameters.InjuryResistanceName(p.InjuryResistance) : null));
+        }
+
+        private static HiddenParam GrowthField(DevelopingPlayer p, string label, string field)
+            => new HiddenParam(label, p.GrowthTypeReading(field) is { } type ? GrowthTypeNames.DisplayName(type) : null);
 
         // ===== 補助 =====
 

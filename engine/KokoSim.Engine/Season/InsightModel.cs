@@ -154,7 +154,7 @@ public sealed record InsightCoefficients
 public static class InsightModel
 {
     /// <summary>
-    /// 週次の気づき抽選。talentEye=監督の育成眼(1〜100)。状態は性格の読み（DevelopingPlayer.PersonalityReading）・投手センスの見立て（issue #1472）の記録と、気づいた隠しスキルの開示（issue #1471）だけで、能力等は変更しない。
+    /// 週次の気づき抽選。talentEye=監督の育成眼(1〜100)。状態は性格の読み（DevelopingPlayer.PersonalityReading）・投手センスの見立て（issue #1472）・分野ごとの成長タイプの見立て（issue #3455）の記録と、気づいた隠しスキルの開示（issue #1471）だけで、能力等は変更しない。
     /// <paramref name="probFactor"/>／<paramref name="accuracyAdd"/> はビデオ・分析機材などの備品由来
     /// （1.0／0.0＝備品なし＝従来一致）。精度の上限は <see cref="InsightCoefficients.AccuracyMax"/> のまま。
     /// </summary>
@@ -207,11 +207,14 @@ public static class InsightModel
         if (p.Personality != Players.Personality.Normal && rng.NextDouble() < c.PersonalityTopicProb)
         {
             var axis = (Players.PersonalityAxis)rng.NextInt(0, 4);
-            var trueHigh = Players.Personalities.High(AxisValue(p, axis));
-            var shownHigh = accurate ? trueHigh : !trueHigh;
+            var trueHigh = Players.Personalities.High(p.PersonalityAxisValue(axis));
+            // 入部前に性格が分かっている選手は読み違えない（下見の内容は正しい）＝通知の文と選手画面が食い違わない。
+            // 抽選（精度・軸）は今までどおり引く＝ほかの選手の列は動かない（issue #3455）。
+            var right = accurate || p.PersonalityKnown;
+            var shownHigh = right ? trueHigh : !trueHigh;
             p.PersonalityReading = p.PersonalityReading.With(axis, shownHigh);
             return new InsightNotice(p, InsightTopic.Personality,
-                Players.Personalities.AxisSideName(axis, shownHigh), accurate)
+                Players.Personalities.AxisSideName(axis, shownHigh), right)
             {
                 PersonalityAxis = axis,
                 RevealedType = p.PersonalityReading.KnownType,
@@ -252,6 +255,7 @@ public static class InsightModel
             var field = GrowthFields[rng.NextInt(0, GrowthFields.Length)];
             var trueType = p.GrowthTypeForField(field);
             var shownType = accurate ? trueType : WrongGrowthType(trueType, rng);
+            p.SetGrowthTypeReading(field, shownType);   // 選手画面に残す（読み違えも含む。新しい見立てで上書き・issue #3455）
             return new InsightNotice(p, InsightTopic.GrowthType, GrowthTypeNames.DisplayName(shownType), accurate)
             { GrowthField = field };
         }
@@ -325,15 +329,6 @@ public static class InsightModel
         var others = GrowthTypeNames.OtherTypes(actual);
         return others[rng.NextInt(0, others.Length)];
     }
-
-    /// <summary>性格の軸の値（①統率は Leadership）。</summary>
-    private static int AxisValue(DevelopingPlayer p, Players.PersonalityAxis axis) => axis switch
-    {
-        Players.PersonalityAxis.Leadership => p.Leadership,
-        Players.PersonalityAxis.Receptiveness => p.Receptiveness,
-        Players.PersonalityAxis.Diligence => p.Diligence,
-        _ => p.Selflessness,
-    };
 
     private static (string High, string Low) GrowthExtremes(DevelopingPlayer p)
     {

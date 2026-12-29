@@ -927,6 +927,9 @@ public static class SaveCodec
         s.Analytics = new AnalyticsEventStore();
         if (root.Has("analytics")) AnalyticsSaves.RestoreInto(s.Analytics, root.Obj("analytics"));
 
+        // 隠しパラメータの見立て（issue #3455）を本人が持つ前のセーブは、1年生の分を入部予定者の見立てから補う。
+        s.Incoming?.CarryOverTo(s.Roster);
+
         return s;
     }
 

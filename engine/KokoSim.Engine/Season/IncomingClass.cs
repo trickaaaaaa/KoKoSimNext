@@ -38,7 +38,7 @@ public sealed class IncomingClass
         => index >= 0 && index < Reports.Count ? Reports[index] : null;
 
     /// <summary>
-    /// 合流の後始末: 見立てへ安定IDを写し、選手の実体を手放す。<paramref name="joined"/> は
+    /// 合流の後始末: 見立てへ安定IDを写し、判明していた隠しパラメータを本人へ移し、選手の実体を手放す。<paramref name="joined"/> は
     /// <see cref="Players"/> と同じ並びで渡すこと（＝<see cref="RosterLifecycle.AdvanceYear"/> の Newcomers）。
     /// </summary>
     public void MarkJoined(IReadOnlyList<DevelopingPlayer> joined)
@@ -47,8 +47,21 @@ public sealed class IncomingClass
         {
             Reports[i].PlayerId = joined[i].Id;
             Reports[i].Name = joined[i].Name;
+            ProspectScouting.CarryOver(Reports[i], joined[i]);
         }
         Players = new List<DevelopingPlayer>();
         Joined = true;
+    }
+
+    /// <summary>
+    /// 合流済みの学年の見立てを、名簿の本人へ移す（セーブの読み込み用・issue #3455）。見立てを本人が持つ前のセーブは、
+    /// 1年生の分だけここに残っている。移し済みなら何も変わらない。番号は学校ごとに振るので、名前も一致する人だけに移す。
+    /// </summary>
+    public void CarryOverTo(IReadOnlyList<DevelopingPlayer> roster)
+    {
+        if (!Joined) return;
+        foreach (var report in Reports)
+            foreach (var p in roster)
+                if (p.Id == report.PlayerId && p.Id > 0 && p.Name == report.Name) ProspectScouting.CarryOver(report, p);
     }
 }

@@ -51,6 +51,57 @@
 #   shot: 01-name | {name: 01-name, h: 1400}   いまの画面を撮る（同時に書体監査を summary.json へ）
 
 screens:
+  # ── #3455 隠しパラメータ（推定）: 全部「？」・一部だけ・全部判明の3通り ──
+  - id: player-hidden-3455
+    name: "選手画面の隠しパラメータ（#3455）: 全部「？」・一部だけ・全部判明（1600×900）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0, PlayerSelection.Pinned: true}
+      - show: PlayerList
+      - click: tab-abilities-btn
+      - wait: 5
+      - shot: 01-unknown
+      - call: PlayerListSamples.ApplyPartlyKnown()
+      - show: HomeDashboard
+      - set: {PlayerSelection.Index: 0, PlayerSelection.Pinned: true}
+      - show: PlayerList
+      - wait: 5
+      - shot: 02-partly
+      - call: PlayerListSamples.Apply()
+      - show: HomeDashboard
+      - set: {PlayerSelection.Index: 0, PlayerSelection.Pinned: true}
+      - show: PlayerList
+      - wait: 5
+      - read: hidden-list
+      - shot: 03-all
+
+  - id: player-hidden-3455-small
+    name: "同・本番の参照解像度 1600×900 を 1280×720 の窓で見たときの見え方（ブラウザ版相当）"
+    size: {w: 1280, h: 720}
+    game_scale: true
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - call: EventService.Clear()
+      - set: {PlayerSelection.Index: 0, PlayerSelection.Pinned: true}
+      - show: PlayerList
+      - click: tab-abilities-btn
+      - wait: 5
+      - shot: 01-unknown
+      - call: PlayerListSamples.ApplyPartlyKnown()
+      - show: HomeDashboard
+      - set: {PlayerSelection.Index: 0, PlayerSelection.Pinned: true}
+      - show: PlayerList
+      - wait: 5
+      - shot: 02-partly
+      - call: PlayerListSamples.Apply()
+      - show: HomeDashboard
+      - set: {PlayerSelection.Index: 0, PlayerSelection.Pinned: true}
+      - show: PlayerList
+      - wait: 5
+      - read: hidden-list
+      - shot: 03-all
+
   # ── #3454 選手一覧の作り直し: 名簿（1人1行・並べ替え・固定）と［能力］の1画面 ──
   - id: player-list-3454
     name: "選手一覧（#3454）: 開始直後の10人・並べ替え・固定・故障中・主将・背番号なし・特殊能力の最多"
