@@ -1,241 +1,174 @@
-/* ═══════════════════════════════════════════════════════════════════════
-   RecordsScreen.uss — 記録画面（設計書06 §3.9 / 16 §10.1・issue #600）の画面固有スタイル。
-   スキンは scorebook.uss（ルートの .sbk・設計書22）。器の .card は KokoSimTheme.uss、
-   それ以外の共通部品（.chip / .rule-head / SegTabs / RecordCell / EmptyState）は components.uss。
-   ここに置くのは「タブ3ページの並べ方」と「歴代大会・個人記録・戦績の列合わせ」だけ。
-   ═══════════════════════════════════════════════════════════════════════ */
+/* ═════════════════════════════════════════════════════════════════════
+   RecordsScreen.uss — 記録の画面（設計書06 §3.8・2026-12-30 オーナー決定「A+C」）の画面固有スタイル。
+   地・カード・黒い帯はホーム・スカウト・練習試合・経営と同じ（--hm-ground／--hm-card・角丸14）。
+   帯・カード・歩みの表の高さは決まっていて、残りを下の2つの欄が使う（1600×900 で5行ずつ見える）。
+   ═════════════════════════════════════════════════════════════════════ */
 
-.rc-main {
-    flex-grow: 1;
-    padding-left: var(--sp-4);
-    padding-right: var(--sp-4);
-    padding-top: var(--sp-3);
-    padding-bottom: var(--sp-2);
-}
+.sbk.rc-root { background-color: var(--hm-ground); }
+.rc-main { flex-grow: 1; min-height: 0; padding: 16px 24px; }
+.rc-main Label { margin: 0; padding: 0; }
+.rc-spacer { flex-grow: 1; }
+.rc-pick:hover .rc-cell__body { opacity: 0.8; }
 
-.rc-masthead {
-    flex-shrink: 0;
-    margin-bottom: var(--sp-2);
-}
+.rc-ic { flex-shrink: 0; -unity-background-scale-mode: scale-to-fit; }
+.rc-ic--at-band { width: 40px; height: 40px; }
+.rc-ic--at-card { width: 46px; height: 46px; }
+.rc-ic--at-cell { width: 20px; height: 20px; margin-right: 2px; }
+.rc-ic--none { -unity-background-image-tint-color: rgba(29, 27, 24, 0.2); }
 
-/* ── 学校の身元（校名＋本拠県／右端に画面内タブ） ─────────────── */
-.rc-ident {
+/* ── 監督の帯 ── */
+.rc-band {
     flex-direction: row;
     align-items: center;
-    margin-top: var(--sp-2);
+    flex-shrink: 0;
+    height: 62px;
+    margin-bottom: 12px;
+    padding: 0 20px 0 14px;
+    border-radius: 14px;
+    background-color: var(--sbk-ink);
 }
-.rc-ident__name { font-size: 30px; color: var(--tx-1); margin: 0; padding: 0; }
-.rc-ident__pref { margin-left: var(--sp-3); }
-.rc-ident__spacer { flex-grow: 1; }
-/* タブ自体の見た目は共通部品（.seg-tabs / .seg-tab）。ここは置き場所だけ。 */
-.rc-tabs { flex-shrink: 0; }
+.rc-band__item { flex-direction: row; align-items: center; flex-shrink: 0; height: 48px; margin-right: 26px; }
+.rc-main .rc-band__key { font-size: 17px; color: var(--hm-on-accent-1); margin-left: 8px; }
+.rc-main .rc-band__num { font-size: 29px; color: var(--color-on-fill); margin-left: 8px; }
+.rc-main .rc-band__years { font-size: 36px; }
+.rc-main .rc-band__unit { font-size: 17px; color: var(--color-on-fill); margin-left: 3px; }
+.rc-skill { flex-direction: row; align-items: center; flex-shrink: 0; height: 48px; margin-left: 14px; }
+.rc-main .rc-skill__name { font-size: 16px; color: var(--color-on-fill); margin-right: 5px; }
 
-/* ── ページ（タブで排他表示。1ページ＝カードの横並び） ─────────── */
-.rc-scroll { flex-grow: 1; min-height: 0; }
-.rc-row { flex-direction: row; align-items: flex-start; flex-shrink: 0; }
-/* 主役のカード（年が増えるほど縦に伸びる表／部門の一覧）。 */
-.rc-card-grow { flex-grow: 1; flex-basis: 0; min-width: 0; margin-right: 0; }
-/* 添えるカード（監督の通算＝行数が固定）。表の幅を食わないよう固定幅で右に置く。 */
-.rc-card-side { width: 320px; flex-shrink: 0; margin-left: var(--sp-3); margin-right: 0; }
-
-/* ── 歴代大会結果（年度 / 赴任校 / 大会 / 成績 / 優勝校） ─────────────── */
-.rc-th { flex-direction: row; align-items: center; height: 32px; flex-shrink: 0; }
-.rc-th--head { height: 26px; border-bottom-width: 1px; border-bottom-color: var(--color-line-soft); }
-.rc-th--head .rc-th__year,
-.rc-th--head .rc-th__school,
-.rc-th--head .rc-th__cup,
-.rc-th--head .rc-th__res,
-.rc-th--head .rc-th__champ { font-size: var(--fs-cap); color: var(--tx-1); }
-.rc-th__year {
-    width: var(--col-rc-th-year);
-    flex-shrink: 0;
-    font-size: var(--fs-num);
-    color: var(--tx-1);
-    margin: 0;
-    padding: 0;
-}
-/* 赴任校は明朝（書体3役）。長い校名は切る（幅固定＝左右の列を押さない）。 */
-.rc-th__school {
-    width: var(--col-rc-th-school);
-    flex-shrink: 0;
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-}
-.rc-th__cup {
-    width: var(--col-rc-th-cup);
-    flex-shrink: 0;
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-    margin: 0;
-    padding: 0;
-}
-.rc-th__res {
-    width: var(--col-rc-th-res);
-    flex-shrink: 0;
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-    margin: 0;
-    padding: 0;
-}
-/* 校名は明朝（書体3役）。縮むのはここだけ＝左の列が押し出されない。 */
-.rc-th__champ {
+/* ── 自慢の記録 ── */
+.rc-cards { flex-direction: row; flex-shrink: 0; height: 134px; margin-bottom: 12px; }
+.rc-card {
     flex-grow: 1;
     flex-basis: 0;
     min-width: 0;
-    font-size: var(--fs-body);
-    color: var(--tx-1);
-    margin: 0 0 0 var(--sp-2);
-    padding: 0;
+    margin-right: 10px;
+    padding: 8px 10px 7px 12px;
+    border-radius: 14px;
+    background-color: var(--hm-card);
     overflow: hidden;
 }
-/* 優勝校がまだ確定していない年（決勝が未消化のまま年を跨いだ進行）。 */
-.rc-th__champ--none { color: var(--tx-2); }
-/* 自校が優勝した年の行は面で沈めて目立たせる（線を足さない＝UI原則④）。 */
-.rc-th--own { background-color: var(--sf-inset); }
+.rc-card--last { margin-right: 0; }
+.rc-card--open:hover { background-color: var(--sbk-card); }
+.rc-card__title { font-size: 16px; color: var(--tx-1); white-space: nowrap; }
+.rc-card__middle { flex-direction: row; align-items: center; height: 50px; margin-left: -4px; }
+.rc-card__number { flex-direction: row; align-items: flex-end; flex-grow: 1; flex-basis: 0; min-width: 0; margin-left: 6px; }
+.rc-card__value { font-size: 33px; color: var(--tx-1); white-space: nowrap; }
+.rc-main .rc-card__unit { flex-shrink: 0; font-size: 17px; color: var(--tx-1); margin: 0 0 6px 3px; }
+.rc-card__whobox { height: 26px; justify-content: center; }
+.rc-card__who { font-size: 18px; color: var(--tx-1); white-space: nowrap; }
+.rc-card__when { font-size: 15px; color: var(--tx-1); white-space: nowrap; }
 
-/* ── 監督の通算（項目名＋数値。行高32px・数値は右揃え＝UI原則①③） ── */
-.rc-sum { flex-direction: row; align-items: center; height: 32px; flex-shrink: 0; }
-.rc-sum__k {
-    width: var(--col-rc-sum-k);
-    flex-shrink: 0;
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-    margin: 0;
+/* ── 歩みの表 ── */
+.rc-grid { flex-shrink: 0; margin-bottom: 12px; padding: 10px 14px 8px 6px; border-radius: 14px; background-color: var(--hm-card); }
+.rc-grid__line { flex-direction: row; align-items: center; flex-shrink: 0; }
+.rc-grid__head { width: 78px; flex-shrink: 0; font-size: 20px; color: var(--tx-1); -unity-text-align: middle-center; }
+.rc-grid__head--long { font-size: 17px; }
+.rc-grid__schools { height: 34px; }
+.rc-grid__bands { flex-direction: row; flex-grow: 1; flex-basis: 0; height: 34px; }
+.rc-school { height: 34px; flex-shrink: 0; padding: 0 2px; }
+.rc-school__color { align-items: center; justify-content: center; flex-grow: 1; padding: 0 6px; border-radius: 8px; }
+.rc-school__name { font-size: 18px; color: var(--color-on-fill); white-space: nowrap; }
+.rc-school__color--narrow { padding: 0 3px; align-items: stretch; }
+.rc-school__name--narrow { overflow: hidden; text-overflow: ellipsis; -unity-text-align: middle-center; }
+.rc-main Button.rc-turn {
+    width: 34px;
+    height: 32px;
+    margin: 0 0 0 4px;
     padding: 0;
+    border-width: 0;
+    border-radius: 8px;
+    font-size: 16px;
+    letter-spacing: 0;
+    color: var(--color-on-fill);
+    background-color: var(--sbk-ink);
 }
-.rc-sum__v {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-width: 0;
-    font-size: var(--fs-num);
-    color: var(--tx-1);
-    margin: 0;
-    padding: 0;
-    -unity-text-align: middle-right;
-}
-/* 記録がまだ無い欄（0勝0敗・未出場）は脇役の文字にする＝「有る」ものだけが目に入る。 */
-.rc-sum__v--none { color: var(--tx-2); }
+.rc-main Button.rc-turn:disabled { opacity: 0.25; }
+.rc-main Button.rc-turn--none { visibility: hidden; }
+.rc-main #rc-newer { margin-right: 2px; }
 
-/* ── 個人記録（部門 / 1位 / 2位 / 3位。各セルは RecordCell） ─────── */
-.rc-rr { flex-direction: row; align-items: center; height: 32px; flex-shrink: 0; }
-.rc-rr--head { height: 26px; border-bottom-width: 1px; border-bottom-color: var(--color-line-soft); }
-.rc-rr--head .rc-rr__cat,
-.rc-rr--head .rc-rr__th { font-size: var(--fs-cap); color: var(--tx-1); }
-.rc-rr__cat {
-    width: var(--col-rc-cat);
-    flex-shrink: 0;
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-    margin: 0;
-    padding: 0;
-}
-/* 見出しの1位/2位/3位は RecordCell と同じ配分の器に入れ、中の文字を値の桁（右揃え・--col-rc-val）へ
-   合わせる。器を分けないと見出しが列の左端に乗って値の桁と1文字もそろわない。 */
-.rc-rr__thcell {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-width: 0;
-    margin-left: var(--sp-3);
-}
-.rc-rr__th {
-    width: var(--col-rc-val);
-    flex-shrink: 0;
-    margin: 0;
-    padding: 0;
-    -unity-text-align: middle-right;
-}
-/* セル間の余白（RecordCell 自体は余白を持たない＝並べる側が決める）。 */
-.rc-rr .recc { margin-left: var(--sp-3); }
-/* 区分見出し（打撃 / 投手）。タブと違って「切替」ではないので帯にせず小さく置く。 */
-.rc-rr__section {
-    height: 28px;
-    flex-shrink: 0;
-    font-size: var(--fs-cap);
-    color: var(--tx-1);
-    margin: var(--sp-2) 0 0 0;
-    padding: 0;
-    -unity-text-align: lower-left;
-}
+.rc-grid__years { height: 32px; }
+.rc-year { flex-grow: 1; flex-basis: 0; height: 28px; margin: 2px; border-radius: 6px; font-size: 17px; color: var(--tx-1); -unity-text-align: middle-center; }
+.rc-main .rc-year { margin: 2px; }
+.rc-year--future { opacity: 0.35; }
+.rc-year.rc-pick:hover { background-color: var(--hm-line); }
+.rc-main .rc-year--on, .rc-main .rc-year--on:hover { color: var(--color-on-fill); background-color: var(--sbk-ink); }
 
-/* ── 戦績（日付 / 大会 / 相手 / スコア / 勝敗。年ごとの見出しの下に日付順。行を押すと試合結果画面） ─── */
-.rc-mt { flex-direction: row; align-items: center; height: 32px; flex-shrink: 0; }
-.rc-mt--head { height: 26px; border-bottom-width: 1px; border-bottom-color: var(--color-line-soft); }
-.rc-mt--head .rc-mt__date,
-.rc-mt--head .rc-mt__school,
-.rc-mt--head .rc-mt__cup,
-.rc-mt--head .rc-mt__opp,
-.rc-mt--head .rc-mt__score,
-.rc-mt--head .rc-mt__res { font-size: var(--fs-cap); color: var(--tx-1); }
-/* 押せる行（詳細のある試合）だけホバーで面を沈める。詳細の無い行は何も起きない。 */
-.rc-mt--open:hover { background-color: var(--color-row-hover); }
-.rc-mt__date {
-    width: var(--col-rc-mt-date);
-    flex-shrink: 0;
-    font-size: var(--fs-num);
-    color: var(--tx-1);
-    margin: 0;
-    padding: 0;
+.rc-grid__row { height: 42px; }
+.rc-cell { flex-grow: 1; flex-basis: 0; min-width: 0; height: 42px; padding: 2px; }
+.rc-cell--on { background-color: var(--sbk-latest); }
+.rc-cell__body { flex-direction: row; align-items: center; justify-content: center; flex-grow: 1; border-radius: 7px; }
+.rc-cell__text { align-items: center; }
+.rc-cell__label { font-size: 16px; color: var(--tx-1); white-space: nowrap; }
+.rc-cell__label--small { font-size: 14px; letter-spacing: -0.5px; }
+.rc-cell__stage { font-size: 14px; letter-spacing: -0.5px; color: var(--color-on-fill); white-space: nowrap; }
+.rc-main .rc-cell__stage { margin-bottom: -5px; }
+
+/* 勝ち進むほど濃い緑。濃い地では白い字 */
+.rc-depth--0 { background-color: var(--rc-depth-0); }
+.rc-depth--1 { background-color: var(--rc-depth-1); }
+.rc-depth--2 { background-color: var(--rc-depth-2); }
+.rc-depth--3 { background-color: var(--rc-depth-3); }
+.rc-depth--4 { background-color: var(--rc-depth-4); }
+.rc-depth--5 { background-color: var(--rc-depth-5); }
+.rc-depth--6 { background-color: var(--rc-depth-6); }
+.rc-depth--7 { background-color: var(--rc-depth-7); }
+.rc-depth--8 { background-color: var(--rc-depth-8); }
+.rc-depth--6 .rc-cell__label { color: var(--color-on-fill); }
+.rc-depth--7 .rc-cell__label { color: var(--color-on-fill); }
+.rc-depth--8 .rc-cell__label { color: var(--color-on-fill); }
+
+/* ── 下の2つの欄 ── */
+.rc-bottom { flex-direction: row; flex-grow: 1; flex-basis: 0; min-height: 0; }
+.rc-panel { flex-basis: 0; min-width: 0; border-radius: 14px; background-color: var(--hm-card); overflow: hidden; }
+.rc-panel--year { flex-grow: 1; margin-right: 12px; }
+.rc-panel--people { flex-grow: 0; flex-basis: 800px; flex-shrink: 0; }
+.rc-hd { flex-direction: row; align-items: center; flex-shrink: 0; height: 40px; padding: 0 16px; background-color: var(--sbk-ink); }
+.rc-hd__title { flex-shrink: 0; font-size: 21px; color: var(--color-on-fill); white-space: nowrap; }
+.rc-hd__school { flex-grow: 1; flex-basis: 0; min-width: 0; margin-left: 16px; align-items: flex-start; }
+.rc-main .rc-hd__side { flex-shrink: 0; font-size: 18px; color: var(--color-on-fill); margin-left: 12px; }
+.rc-main Button.rc-tab {
+    height: 30px;
+    margin: 0 0 0 4px;
+    padding: 0 14px;
+    border-width: 0;
+    border-radius: 8px;
+    font-size: 17px;
+    letter-spacing: 0;
+    color: var(--color-on-fill);
+    background-color: rgba(0, 0, 0, 0);
 }
-/* 赴任校は明朝（書体3役）。歴代大会の .rc-th__school と同じ。 */
-.rc-mt__school {
-    width: var(--col-rc-mt-school);
-    flex-shrink: 0;
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-}
-.rc-mt__cup {
-    width: var(--col-rc-mt-cup);
-    flex-shrink: 0;
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-}
-/* 相手校は明朝（書体3役）。縮むのはここだけ＝左右の列が押し出されない。 */
-.rc-mt__opp {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-width: 0;
-    font-size: var(--fs-body);
-    color: var(--tx-1);
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-}
-.rc-mt__score {
-    width: var(--col-rc-mt-score);
-    flex-shrink: 0;
-    font-size: var(--fs-num);
-    color: var(--tx-1);
-    margin: 0;
-    padding: 0;
-    -unity-text-align: middle-right;
-}
-.rc-mt__res {
-    width: var(--col-rc-mt-res);
-    flex-shrink: 0;
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-    margin: 0;
-    padding: 0;
-    -unity-text-align: middle-right;
-}
-/* 負け・引き分けは一段沈める（勝ちだけが墨のまま＝有る強さが目に入る）。 */
-.rc-mt__res--dim { color: var(--tx-2); }
-/* 年ごとの見出し。 */
-.rc-mt__year {
-    height: 28px;
-    flex-shrink: 0;
-    font-size: var(--fs-cap);
-    color: var(--tx-1);
-    margin: var(--sp-2) 0 0 0;
-    padding: 0;
-    -unity-text-align: lower-left;
-}
+.rc-main Button.rc-tab--on { color: var(--tx-1); background-color: var(--hm-card); }
+.rc-list { flex-grow: 1; flex-basis: 0; }
+
+.rc-match { flex-direction: row; align-items: center; height: 35px; padding: 0 16px; border-bottom-width: 1px; border-bottom-color: var(--hm-line); }
+.rc-match--open:hover { background-color: var(--hm-line); }
+.rc-match__date { width: 62px; flex-shrink: 0; font-size: 18px; color: var(--tx-1); }
+.rc-match__cup { width: var(--col-rc-mt-cup); flex-shrink: 0; font-size: 17px; color: var(--tx-1); white-space: nowrap; }
+.rc-match__opponent { flex-grow: 1; flex-basis: 0; min-width: 0; align-items: flex-start; }
+.rc-match__name { font-size: 19px; color: var(--tx-1); white-space: nowrap; }
+.rc-match__score { width: 74px; flex-shrink: 0; font-size: 23px; color: var(--tx-1); -unity-text-align: middle-right; }
+
+.rc-person { flex-direction: row; align-items: center; height: 35px; padding: 0 16px; border-bottom-width: 1px; border-bottom-color: var(--hm-line); }
+.rc-person__label { width: 62px; flex-shrink: 0; font-size: 17px; color: var(--tx-1); white-space: nowrap; }
+.rc-holder { flex-direction: row; align-items: center; flex-grow: 1; flex-basis: 0; min-width: 0; }
+.rc-holder__value { width: 68px; flex-shrink: 0; font-size: 18px; color: var(--tx-1); -unity-text-align: middle-right; white-space: nowrap; }
+.rc-holder--first { flex-grow: 1.12; }
+.rc-holder--first .rc-holder__value { width: 88px; font-size: 22px; }
+.rc-holder__namebox { flex-direction: row; align-items: center; flex-grow: 1; flex-basis: 0; min-width: 0; margin-left: 10px; }
+.rc-holder__name { font-size: 17px; color: var(--tx-1); white-space: nowrap; }
+.rc-main .rc-holder__year { flex-shrink: 0; font-size: 14px; color: var(--tx-1); margin-left: 6px; }
+.rc-alumnus__year { width: 92px; flex-shrink: 0; font-size: 18px; color: var(--tx-1); }
+.rc-alumnus__name { flex-grow: 1; flex-basis: 0; font-size: 20px; color: var(--tx-1); white-space: nowrap; }
+.rc-alumnus__number { width: 130px; flex-shrink: 0; font-size: 17px; color: var(--tx-1); }
+.rc-alumnus__round { width: 110px; flex-shrink: 0; font-size: 19px; color: var(--tx-1); -unity-text-align: middle-right; }
+
+/* ── 絵 ── */
+.rc-ic--cup-1 { background-image: url("project:///Assets/UI/Images/practice/cup-1.png"); }
+.rc-ic--cup-2 { background-image: url("project:///Assets/UI/Images/practice/cup-2.png"); }
+.rc-ic--cup-3 { background-image: url("project:///Assets/UI/Images/practice/cup-3.png"); }
+.rc-ic--ball-on { background-image: url("project:///Assets/UI/Images/practice/ball-on.png"); }
+.rc-ic--koshien { background-image: url("project:///Assets/UI/Images/records/koshien.png"); }
+.rc-ic--coach_batting { background-image: url("project:///Assets/UI/Images/manage/coach_batting.png"); }
+.rc-ic--coach_pitching { background-image: url("project:///Assets/UI/Images/manage/coach_pitching.png"); }
+.rc-ic--gear_batting { background-image: url("project:///Assets/UI/Images/manage/gear_batting.png"); }
+.rc-ic--gear_pitching { background-image: url("project:///Assets/UI/Images/manage/gear_pitching.png"); }

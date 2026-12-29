@@ -1118,82 +1118,7 @@ namespace KokoSim.Unity.Components
             return wrap;
         }
 
-        // ===== Timeline（キャリア年表の縦軸＋節点。設計書16 §10.2 の穴#7・issue #586） =====
-
-        /// <summary>キャリア年表の1節点。</summary>
-        public sealed class TimelineNodeData
-        {
-            /// <summary>暦年（4桁）。数字だけのセルなので f-num で出す。</summary>
-            public string Year;
-            /// <summary>出来事の見出し（校名・大会名を含む＝明朝）。</summary>
-            public string Title;
-            /// <summary>補足（成績・人数など。無ければ null）。</summary>
-            public string Note;
-            /// <summary>いま続いている節点（＝年表の末尾）。白抜きの丸になり縦軸が伸びない。</summary>
-            public bool Current;
-        }
-
-        /// <summary>
-        /// キャリア年表（年 ｜ 節点＋縦軸 ｜ 出来事）。最後の節点だけ白抜きにして「ここから先はまだ」を
-        /// 形で出す。節点が無ければ空状態のラベルだけを返す（空の縦軸を残さない）。
-        /// </summary>
-        public static VisualElement Timeline(IReadOnlyList<TimelineNodeData> nodes, string emptyText = "まだ記録がない。")
-        {
-            var root = new VisualElement();
-            root.AddToClassList("timeline");
-            if (nodes == null || nodes.Count == 0)
-            {
-                var empty = new Label(emptyText);
-                empty.AddToClassList("timeline__empty");
-                empty.AddToClassList("f-minor");
-                root.Add(empty);
-                return root;
-            }
-
-            for (var i = 0; i < nodes.Count; i++)
-            {
-                var d = nodes[i];
-                var node = new VisualElement();
-                node.AddToClassList("timeline__node");
-                if (d.Current) node.AddToClassList("timeline__node--now");
-
-                var year = new Label(d.Year ?? "");
-                year.AddToClassList("timeline__year");
-                year.AddToClassList("f-num");
-                node.Add(year);
-
-                var rail = new VisualElement();
-                rail.AddToClassList("timeline__rail");
-                var dot = new VisualElement();
-                dot.AddToClassList("timeline__dot");
-                rail.Add(dot);
-                // 縦軸は「次の節点へ続く」ことを示す線。最後の節点の下には引かない。
-                if (i < nodes.Count - 1)
-                {
-                    var line = new VisualElement();
-                    line.AddToClassList("timeline__line");
-                    rail.Add(line);
-                }
-                node.Add(rail);
-
-                var body = new VisualElement();
-                body.AddToClassList("timeline__body");
-                var title = new Label(d.Title ?? "");
-                title.AddToClassList("timeline__title");
-                title.AddToClassList("f-display");
-                body.Add(title);
-                if (!string.IsNullOrEmpty(d.Note))
-                {
-                    var note = new Label(d.Note);
-                    note.AddToClassList("timeline__note");
-                    body.Add(note);
-                }
-                node.Add(body);
-
-                root.Add(node);
-            }
-            return root;
-        }
+        // ===== 投球回 =====
 
         /// <summary>
         /// 投球回の値を Label に入れる。端数があれば整数部は本来の大きさ、「1/3」だけ小さく組む
@@ -1207,62 +1132,6 @@ namespace KokoSim.Unity.Components
             label.enableRichText = true;
             label.text = whole + "<size=" + (fracPx > 0 ? fracPx + "px" : "60%") + "> " + frac + "</size>";
             return label;
-        }
-
-        // ===== RecordCell（記録室の混植セル。設計書16 §10.2 の穴#8・issue #600） =====
-
-        /// <summary>記録室の1件（値・保持者・年）。</summary>
-        public sealed class RecordCellData
-        {
-            /// <summary>整形済みの値（".384" / "12" / "84 1/3"）。数字だけのセル＝f-num。</summary>
-            public string Value;
-            /// <summary>保持者の氏名（人名＝明朝）。</summary>
-            public string Name;
-            /// <summary>年（4桁）。null/空なら年を出さない（通算記録は特定の年に紐づかない）。</summary>
-            public string Year;
-            /// <summary>該当者なし（規定未達で誰も載らない部門）。「—」だけを出す。</summary>
-            public bool Empty;
-        }
-
-        /// <summary>
-        /// 記録室の1件を「値 ｜ 氏名 ｜ 年」で組む（設計書16 §10.2 の穴#8）。
-        ///
-        /// <para>Oswald 時代は和文グリフが無かったため、<b>数字と和文は必ず Label を分ける</b>
-        /// （1つの Label に「.384 中田 大祐（2027）」と入れると豆腐が出る）。
-        /// この分割を画面ごとに書かずに済ませるための部品。</para>
-        /// </summary>
-        public static VisualElement RecordCell(RecordCellData d)
-        {
-            var cell = new VisualElement();
-            cell.AddToClassList("recc");
-            if (d == null || d.Empty)
-            {
-                cell.AddToClassList("recc--empty");
-                var dash = new Label("—");
-                dash.AddToClassList("recc__dash");
-                dash.AddToClassList("f-minor");
-                cell.Add(dash);
-                return cell;
-            }
-
-            var value = SetInnings(new Label(), d.Value);
-            value.AddToClassList("recc__value");
-            value.AddToClassList("f-num-bd");
-            cell.Add(value);
-
-            var name = new Label(d.Name ?? "");
-            name.AddToClassList("recc__name");
-            name.AddToClassList("f-display");
-            cell.Add(name);
-
-            if (!string.IsNullOrEmpty(d.Year))
-            {
-                var year = new Label(d.Year);
-                year.AddToClassList("recc__year");
-                year.AddToClassList("f-minor");
-                cell.Add(year);
-            }
-            return cell;
         }
 
         // ===== EmptyState（空状態の汎用。設計書16 §10.2 の穴#11・issue #600） =====
