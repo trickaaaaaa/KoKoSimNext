@@ -67,15 +67,6 @@ public static class ScoutMilestones
            && (week == calendar.SummerTournamentStartWeek || week == calendar.RecruitListWeek - 1);
 
     /// <summary>
-    /// 候補リストを待っている時期か（夏の大会の頃〜第24週の前）。契約済みで今年ぶんのリストがまだ無いとき、
-    /// スカウト画面は入部済みの1年生の一覧でなく「リストは秋口に届く」を出す（issue #1064）。
-    /// </summary>
-    public static bool AwaitingList(SeasonCalendar calendar, int week, int yearIndex, int slots, ScoutingState? list)
-        => slots > 0
-           && week >= calendar.SummerTournamentStartWeek && week < calendar.RecruitListWeek
-           && !HasListFor(list, yearIndex);
-
-    /// <summary>
     /// 週に入った直後に出す節目（候補リスト到着の週・念押しの週）。リスト生成（第24週）の<b>後</b>に呼ぶこと。
     /// 念押しは「枠が余っている」か「まだ誰も訪問していない」ときだけ＝枠を使い切って訪問も済んでいれば出さない。
     /// </summary>

@@ -1,0 +1,2 @@
+/* 窓（エディタ）の既定の文字描画は、焼いた書体を使えない。ゲームの画面と同じ方式で測る */
+.sc-root Label, .sc-root Button { -unity-text-generator: standard; }

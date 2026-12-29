@@ -109,34 +109,6 @@ public sealed class ScoutMilestonesTests
         Assert.False(ScoutMilestones.CanChooseField(List(2, 0, 0), Year));
     }
 
-    // ── 候補リストを待つ時期（スカウト画面の出し分け・issue #1064） ─────────
-
-    [Fact]
-    public void AwaitingList_ContractedBetweenSummerAndListWeek_IsTrue()
-    {
-        foreach (var w in Enumerable.Range(Cal.SummerTournamentStartWeek, Cal.RecruitListWeek - Cal.SummerTournamentStartWeek))
-            Assert.True(ScoutMilestones.AwaitingList(Cal, w, Year, slots: 2, list: null));
-    }
-
-    [Fact]
-    public void AwaitingList_Uncontracted_IsFalse()
-        => Assert.False(ScoutMilestones.AwaitingList(Cal, 18, Year, slots: 0, list: null));
-
-    [Fact]
-    public void AwaitingList_OutsideTheWindow_IsFalse()
-    {
-        Assert.False(ScoutMilestones.AwaitingList(Cal, Cal.SummerTournamentStartWeek - 1, Year, slots: 2, list: null));
-        Assert.False(ScoutMilestones.AwaitingList(Cal, Cal.RecruitListWeek, Year, slots: 2, list: null));
-    }
-
-    /// <summary>前年度のリストが残っているだけなら待ち＝今年ぶんはまだ来ていない。</summary>
-    [Fact]
-    public void AwaitingList_LastYearsListOnly_IsTrue_ThisYearsList_IsFalse()
-    {
-        Assert.True(ScoutMilestones.AwaitingList(Cal, 18, Year, slots: 2, List(2, 0, 0, year: Year)));
-        Assert.False(ScoutMilestones.AwaitingList(Cal, 18, Year, slots: 2, List(2, 0, 0)));
-    }
-
     // ── 候補リスト到着（第24週） ─────────────────────────────
 
     [Fact]

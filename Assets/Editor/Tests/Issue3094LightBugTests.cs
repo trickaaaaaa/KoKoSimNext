@@ -7,7 +7,6 @@ using KokoSim.Unity.Member;
 using KokoSim.Unity.Practice;
 using KokoSim.Unity.Players;
 using KokoSim.Unity.Records;
-using KokoSim.Unity.Scout;
 using KokoSim.Unity.Shell;
 using NUnit.Framework;
 
@@ -21,10 +20,6 @@ namespace KokoSim.EditorTests
         [TestCase(0.4, "0")]
         public void FundsText_FloorsSoShownAmountIsAlwaysAffordable(double funds, string text)
             => Assert.That(FundsText.Floor(funds), Is.EqualTo(text));
-
-        [Test]
-        public void SlotWord_ShowsUsedOverSlots()
-            => Assert.That(ScoutState.SlotWordFor(1, 3), Is.EqualTo("スカウト枠 1／3人"));
 
         [Test]
         public void PlayerSelection_ClampTo_BringsIndexBackIntoShrunkRoster()
