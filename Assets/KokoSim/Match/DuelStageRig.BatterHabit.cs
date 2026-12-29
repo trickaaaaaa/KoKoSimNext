@@ -95,7 +95,7 @@ namespace KokoSim.Unity.Match
                 var q = Quaternion.AngleAxis(twist, up) * Quaternion.AngleAxis(heel, Vector3.Cross(up, plate)); var tp = toe.position;
                 _bhAnkle[1] = tp + plate * f + up * u + q * (_bhAnkle[1] - tp); _bhFootRot[1] = q * _bhFootRot[1];
                 float over = Vector3.Dot(_bhAnkle[0] - hips.position, mound);
-                shift = mound * (over * 0.55f * on) - up * (0.012f * on + 0.018f * WpBump(1.70f, 2.20f, t)); lean = 5f * late; look = tp + plate * 0.05f; lookW = 0.62f * late;
+                shift = mound * (over * 0.55f * on) - up * (0.012f * on + 0.018f * WpBump(1.70f, 2.20f, t)); lean = 5f * late; look = plate * 0.66f + mound * 0.34f - up * 0.62f; lookW = late;
                 axis = Vector3.Slerp(axis0, (up * 0.62f - mound * 0.52f - plate * 0.58f).normalized, 0.75f * late).normalized;
                 grip += (-up * 0.09f + plate * 0.02f - mound * 0.02f) * late;
             }
@@ -108,7 +108,7 @@ namespace KokoSim.Unity.Match
                 var mid = (mound * 0.72f + up * 0.55f + plate * 0.30f).normalized; var gripMid = Vector3.Lerp(gripLow, grip0, 0.55f) + plate * 0.14f + mound * 0.05f;
                 axis = Vector3.Slerp(Vector3.Slerp(-d, mid, raise), Vector3.Slerp(mid, axis0, raise), raise).normalized;
                 grip = Vector3.Lerp(Vector3.Lerp(gripLow, gripMid, raise), Vector3.Lerp(gripMid, grip0, raise), raise);
-                shift = -up * (0.065f * low + 0.022f * WpBump(1.55f, 2.10f, t)) - plate * (0.05f * low); lean = 29f * low; look = home; lookW = 0.75f * (1f - Ssr(0.72f, 1.15f, t)); hang = 1f - Ssr(0.70f, 1f, raise);
+                shift = -up * (0.065f * low + 0.022f * WpBump(1.55f, 2.10f, t)) - plate * (0.05f * low); lean = 29f * low; look = plate * 0.66f + mound * 0.36f - up * 0.80f; lookW = (1f - Ssr(0.72f, 1.15f, t)); hang = 1f - Ssr(0.70f, 1f, raise);
             }
 
             // 腰と背骨。前かがみは本塁の側へ
@@ -118,10 +118,11 @@ namespace KokoSim.Unity.Match
             float Short(int k) => Vector3.Distance(_bhThigh[k].position, _bhAnkle[k]) - 0.996f * (Vector3.Distance(_bhThigh[k].position, _bhShin[k].position) + Vector3.Distance(_bhShin[k].position, _bhFoot[k].position));
             for (int i = 0; i < 4; i++) for (int k = 0; k < 2; k++) { float far = Short(k); if (far > 0f) hips.position -= up * far; }
             for (int k = 0; k < 2; k++) { DuelIk.TwoBoneIk(_bhThigh[k], _bhShin[k], _bhFoot[k], _bhAnkle[k], 0f, _bhKnee[k] * 0.6f + plate * 0.4f); _bhFoot[k].rotation = _bhFootRot[k]; }
-            // 顔
+            // 顔: 足元や本塁を見るときは、体の正面（本塁の側）へ向けてから下げる。投手のほうを向いたまま深くうつむくと、画面にはヘルメットの
+            // てっぺんだけが映り、顔がヘルメットに見える（オーナー指摘 2026-12-29）
             if (lookW > 0.001f)
             {
-                var to = Quaternion.FromToRotation(head.TransformDirection(_batter.HeadFwdLocal), (look - head.position).normalized);
+                var to = Quaternion.FromToRotation(head.TransformDirection(_batter.HeadFwdLocal), look.normalized);
                 neck.rotation = Quaternion.Slerp(Quaternion.identity, to, 0.4f * lookW * w) * neck.rotation; head.rotation = Quaternion.Slerp(Quaternion.identity, to, 0.6f * lookW * w) * head.rotation;
             }
 
@@ -169,6 +170,8 @@ namespace KokoSim.Unity.Match
         }
 
         internal Transform BatterRootForTest => _root.transform;
+        /// <summary>検査用: 顔の向き（ステージの座標。投手の側が +z）。</summary>
+        internal Vector3 BatterFaceForTest => _root.transform.InverseTransformDirection(_batter.Animator.GetBoneTransform(HumanBodyBones.Head).TransformDirection(_batter.HeadFwdLocal)).normalized;
 
         private readonly Transform[] _bhThigh = new Transform[2], _bhShin = new Transform[2], _bhFoot = new Transform[2], _bhUpper = new Transform[2], _bhFore = new Transform[2], _bhHand = new Transform[2];
         private readonly Vector3[] _bhAnkle = new Vector3[2], _bhKnee = new Vector3[2];
