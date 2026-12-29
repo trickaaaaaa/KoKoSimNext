@@ -23,7 +23,7 @@ namespace KokoSim.Unity.Components
                 _ => "atbat-tag--none",
             };
             var strong = c.Kind is MatchResultPaKind.Hit or MatchResultPaKind.HomeRun or MatchResultPaKind.Walk or MatchResultPaKind.Error;
-            return Tag(c.Text, "atbat-tag", cls, strong ? "f-body-bd" : "f-body");
+            return Tag(c.Text, "atbat-tag", cls, strong ? "f-body-bd" : "f-minor");
         }
 
         /// <summary>

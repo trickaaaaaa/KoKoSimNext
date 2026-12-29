@@ -19,19 +19,15 @@ namespace KokoSim.Unity.Components
         private readonly MemberFieldArtElement _art = new MemberFieldArtElement();
         private readonly VisualElement _slots = new VisualElement { pickingMode = PickingMode.Ignore };
 
-        private readonly string _numberClass;
-
         private readonly Vector2 _cardSize;
         private readonly float _emptyWidth;
 
         /// <param name="cardSize">カードの大きさ。</param>
         /// <param name="emptyWidth">値の無い位置（位置のチップだけ）のカードの幅。</param>
-        /// <param name="numberClass">数字の書体クラス。試合中の画面は #3445 の③で太字へそろえるまで中太（f-num）のまま。</param>
-        public FieldDefenseMap(Vector2 cardSize, float emptyWidth = 0f, string numberClass = "f-num-bd")
+        public FieldDefenseMap(Vector2 cardSize, float emptyWidth = 0f)
         {
             _cardSize = cardSize;
             _emptyWidth = emptyWidth > 0f ? emptyWidth : cardSize.x;
-            _numberClass = numberClass;
             AddToClassList("field-map");
             _slots.AddToClassList("field-map__slots");
             Add(_art);
@@ -63,7 +59,7 @@ namespace KokoSim.Unity.Components
             card.Add(UiComponents.RankChip(Tiers.FromStrength(v).ToString(), RankChipSize.Small));
             var num = new Label(v.ToString());
             num.AddToClassList("field-map__v");
-            num.AddToClassList(_numberClass);
+            num.AddToClassList("f-num-bd");
             card.Add(num);
             return card;
         }

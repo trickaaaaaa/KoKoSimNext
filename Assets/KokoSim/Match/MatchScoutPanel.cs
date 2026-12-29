@@ -399,7 +399,7 @@ namespace KokoSim.Unity.Match
 
         private VisualElement FieldPane(ScoutRosterRow row, ScoutDetail d, int schoolId)
         {
-            var field = new FieldDefenseMap(new Vector2(98f, 38f), emptyWidth: 42f, numberClass: "f-num");
+            var field = new FieldDefenseMap(new Vector2(98f, 38f), emptyWidth: 42f);
             field.AddToClassList("mscout-field");
             // 自校だけ9つの位置の値（選手交代と同じ源）。相手校・名簿外は null＝いま守っている位置だけ。
             var own = _stats?.AptitudeValuesOf(schoolId, row.Player.SourceId);
