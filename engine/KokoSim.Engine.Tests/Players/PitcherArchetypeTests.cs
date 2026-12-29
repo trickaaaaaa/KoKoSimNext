@@ -319,9 +319,11 @@ public sealed class PitcherArchetypeTests
     public void Flamethrowers_WalkAndStrikeOutMore_PinpointsWalkLess()
     {
         var ctx = YamlContext();
-        var balanced = MeasureRates(PitcherArchetype.Balanced, ctx, 800);
-        var flame = MeasureRates(PitcherArchetype.Flamethrower, ctx, 800);
-        var pin = MeasureRates(PitcherArchetype.Pinpoint, ctx, 800);
+        // 800試合だと奪三振率の差の揺れが約0.35ポイントあり、実力値 5.7ポイント（8000試合・2026-12-30）でも 5.0 の境目に触れた。線は変えず試合数で解く
+        const int games = 3200;
+        var balanced = MeasureRates(PitcherArchetype.Balanced, ctx, games);
+        var flame = MeasureRates(PitcherArchetype.Flamethrower, ctx, games);
+        var pin = MeasureRates(PitcherArchetype.Pinpoint, ctx, games);
         Assert.True(flame.K > balanced.K + 0.05, $"剛腕の奪三振率 {flame.K:P1} vs 基準 {balanced.K:P1}");
         Assert.True(flame.Bb > balanced.Bb + 0.015, $"剛腕の四球率 {flame.Bb:P1} vs 基準 {balanced.Bb:P1}");
         Assert.True(pin.Bb < balanced.Bb - 0.005, $"精密機械の四球率 {pin.Bb:P1} vs 基準 {balanced.Bb:P1}");

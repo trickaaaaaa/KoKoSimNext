@@ -37,6 +37,9 @@ public sealed class LowTierRegressionTests
     /// <summary>E(45) の完封コールド負け率を判定する試合数（issue #2983。800試合だとシードごとの揺れが ±1pt で、上限 0.07 の際を行き来した）。</summary>
     private const int MercyShutoutGamesVsE45 = 2000;
 
+    /// <summary>E(45) 相手のコールド負け率を測る試合数（揺れ約0.6ポイント）。</summary>
+    private const int MercyLossGamesVsE45 = 3200;
+
     [Theory]
     [InlineData(42UL)]
     [InlineData(2024UL)]
@@ -99,15 +102,18 @@ public sealed class LowTierRegressionTests
         var coeffPath = TestData.Find("coefficients.yaml");
 
         var cells = TierMatchupSimulation.MeasureManagerLadder(
-            games: 800, seed, coeffPath, new RosterCoefficients(), new[] { 40.0, 45.0, 50.0 }, mercy: true);
+            games: 800, seed, coeffPath, new RosterCoefficients(), new[] { 40.0, 50.0 }, mercy: true);
         var e40 = cells[0];
-        var e45 = cells[1];
-        var d50 = cells[2];
+        var d50 = cells[1];
 
         Assert.True(targets.MercyLossRateVsE40.Contains(e40.AwayMercyLossRate),
             $"自校のコールド負け率 vs E(40) {e40.AwayMercyLossRate:P1} が帯外");
-        Assert.True(targets.MercyLossRateVsE45.Contains(e45.AwayMercyLossRate),
-            $"自校のコールド負け率 vs E(45) {e45.AwayMercyLossRate:P1} が帯外");
+        // E(45) だけは 3200試合で測り直す（2026-12-30 オーナー承認・#3495）。800試合だと1シードの揺れが1.2ポイントあり、
+        // 実力値 21.5% でも seed2024 が 22.4% と揺れで上限をまたいだ。
+        var e45Loss = TierMatchupSimulation.MeasureManagerLadder(
+            games: MercyLossGamesVsE45, seed, coeffPath, new RosterCoefficients(), new[] { 45.0 }, mercy: true)[0];
+        Assert.True(targets.MercyLossRateVsE45.Contains(e45Loss.AwayMercyLossRate),
+            $"自校のコールド負け率 vs E(45) {e45Loss.AwayMercyLossRate:P1}（{MercyLossGamesVsE45}試合）が帯外");
         Assert.True(targets.MercyLossRateVsD50.Contains(d50.AwayMercyLossRate),
             $"自校のコールド負け率 vs D(50) {d50.AwayMercyLossRate:P1} が帯外");
         // 完封コールド負け率だけは E(45) のセルを 2000試合で測り直して判定する（issue #2983・2026-12-26 オーナー決定）。
