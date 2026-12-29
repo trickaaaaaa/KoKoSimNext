@@ -28,7 +28,7 @@ namespace KokoSim.Unity.Match
         private BatterHabitKind _bhKind;
         private float _bhT, _bhW, _bhSize = 1f;
 
-        internal static float BatterHabitSeconds(BatterHabitKind k) => k switch { BatterHabitKind.Waggle => 1.55f, BatterHabitKind.DigIn => 2.25f, BatterHabitKind.PlateTap => 2.15f, _ => 0f };
+        internal static float BatterHabitSeconds(BatterHabitKind k) => k switch { BatterHabitKind.Waggle => 1.55f, BatterHabitKind.DigIn => 2.30f, BatterHabitKind.PlateTap => 2.15f, _ => 0f };
 
         internal void StartBatterHabit(BatterHabitKind kind, float size = 1f) { _bhKind = kind; _bhT = 0f; _bhW = 1f; _bhSize = size; }
 
@@ -82,7 +82,7 @@ namespace KokoSim.Unity.Match
             }
             else if (_bhKind == BatterHabitKind.DigIn && toe != null)
             {
-                // 投手側の足に乗り、バットを肩へ預けて足元を見る → 2回かく → かかとをぐりぐり → 構えへ
+                // 投手側の足に乗り、バットを下ろして足元を見る → 2回かく → かかとをぐりぐり → 構えへ
                 float on = Ssr(0f, 0.30f, t) * (1f - Ssr(1.62f, 2.02f, t)), late = Ssr(0.06f, 0.38f, t) * (1f - Ssr(1.68f, 2.15f, t));
                 float f = 0f, u = 0f, heel = 0f;
                 for (int i = 0; i < 2; i++)
@@ -96,8 +96,12 @@ namespace KokoSim.Unity.Match
                 _bhAnkle[1] = tp + plate * f + up * u + q * (_bhAnkle[1] - tp); _bhFootRot[1] = q * _bhFootRot[1];
                 float over = Vector3.Dot(_bhAnkle[0] - hips.position, mound);
                 shift = mound * (over * 0.55f * on) - up * (0.012f * on + 0.018f * WpBump(1.70f, 2.20f, t)); lean = 5f * late; look = plate * 0.66f + mound * 0.34f - up * 0.62f; lookW = late;
-                axis = Vector3.Slerp(axis0, (up * 0.62f - mound * 0.52f - plate * 0.58f).normalized, 0.75f * late).normalized;
-                grip += (-up * 0.09f + plate * 0.02f - mound * 0.02f) * late;
+                // 腕の力を抜いてバットを下ろす（オーナー指摘 2026-12-29）。かくのに合わせて少し揺れる
+                var rest = BhVariant == 0 ? (up * 0.42f + plate * 0.66f - mound * 0.34f).normalized : (plate * 0.70f - up * 0.52f - mound * 0.12f).normalized;
+                var lower = BhVariant == 0 ? -up * 0.30f - plate * 0.06f + mound * 0.05f : -up * 0.46f - plate * 0.10f + mound * 0.08f;
+                float down = Ssr(0.02f, 0.52f, t) * (1f - Ssr(1.56f, 2.20f, t));   // 足より少しゆっくり
+                axis = Vector3.Slerp(axis0, rest, down).normalized; hang = 0.85f * down;
+                grip += (lower + plate * (0.10f * f) - up * (0.015f * WpBump(1.14f, 1.45f, t))) * down;
             }
             else if (_bhKind == BatterHabitKind.PlateTap)
             {
@@ -169,6 +173,7 @@ namespace KokoSim.Unity.Match
             _seamHipsLast = root.InverseTransformPoint(hips.position); _seamHipsRLast = back * hips.rotation; _seamBatPLast = root.InverseTransformPoint(_bat.transform.position); _seamBatRLast = back * _bat.transform.rotation; _seamHave = true;
         }
 
+        internal static int BhVariant = 1;   // 【試作】足場の時のバット 0=A（少し下げる）1=B（だらんと下げる）
         internal Transform BatterRootForTest => _root.transform;
         /// <summary>検査用: 顔の向き（ステージの座標。投手の側が +z）。</summary>
         internal Vector3 BatterFaceForTest => _root.transform.InverseTransformDirection(_batter.Animator.GetBoneTransform(HumanBodyBones.Head).TransformDirection(_batter.HeadFwdLocal)).normalized;
