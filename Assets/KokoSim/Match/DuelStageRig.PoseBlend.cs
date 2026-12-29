@@ -15,7 +15,10 @@ namespace KokoSim.Unity.Match
     {
         /// <summary>つなぐ長さ[秒]。飛びが大きいほど長くする（1mあたりの秒と、範囲）。</summary>
         private const float PoseBlendMinSec = 0.12f, PoseBlendMaxSec = 0.20f, PoseBlendSecPerM = 0.30f;
-        /// <summary>捕る瞬間が近いときの最短[秒]。捕る瞬間にはグラブが球に届いていること。</summary>
+        /// <summary>
+        /// 捕る瞬間がこの先にあるときは、それまでにつなぎ終える（捕る瞬間にはグラブが球に届いていること）。これより近いとき[秒]は縮めない＝
+        /// 捕ると同時に投げる収録へ切り替わる場面で、コマの刻み次第で極端に短くなり、体が30cm飛んだ。
+        /// </summary>
         private const float PoseBlendBeforeCatchSec = 0.04f;
         /// <summary>フェンスまでこれより近い野手はつながない[m]。混ざった姿勢は手の向きが読めず、指先がフェンスへ入る（0.2秒で走る距離＋手の届く距離）。</summary>
         private const float PoseBlendFenceM = 3.5f;
@@ -79,6 +82,13 @@ namespace KokoSim.Unity.Match
             for (int i = 0; i < _runnerCast.Count; i++) BlendActor(_runnerCast[i], null, t);
         }
 
+        /// <summary>つなぐ長さ[秒]。<paramref name="gapM"/>＝頭の飛び[m]、<paramref name="untilCatch"/>＝次に捕るまで[秒]。</summary>
+        internal static float PoseBlendSeconds(float gapM, float untilCatch)
+        {
+            float s = Mathf.Clamp(gapM * PoseBlendSecPerM, PoseBlendMinSec, PoseBlendMaxSec);
+            return untilCatch > PoseBlendBeforeCatchSec ? Mathf.Min(s, untilCatch) : s;
+        }
+
         private void BlendActor(Actor a, FieldPosition? pos, float t)
         {
             if (a?.Go == null || a.Animator == null || !a.Go.activeInHierarchy) return;
@@ -100,10 +110,11 @@ namespace KokoSim.Unity.Match
             if (cut && PoseJumped(b, hips, hipsRot) && BodyClearanceAt(stand.x, stand.z) > PoseBlendFenceM)
             {
                 float gap = headBone == null ? 0f : Vector3.Distance(root.InverseTransformPoint(headBone.position) - stand, b.ShownHead);
-                b.Seconds = Mathf.Clamp(gap * PoseBlendSecPerM, PoseBlendMinSec, PoseBlendMaxSec);
+                float untilCatch = float.PositiveInfinity;
                 if (pos is { } p)
                     foreach (var e in _catchEvents)
-                        if (e.Pos == p && e.TCatch > t - 0.001f) b.Seconds = Mathf.Min(b.Seconds, Mathf.Max(PoseBlendBeforeCatchSec, e.TCatch - t));
+                        if (e.Pos == p && e.TCatch > t) untilCatch = Mathf.Min(untilCatch, e.TCatch - t);
+                b.Seconds = PoseBlendSeconds(gap, untilCatch);
                 b.Start = t; b.Running = true;
                 for (int i = 1; i < BlendBones; i++) if (b.Bones[i] != null) b.Offset[i] = Quaternion.Inverse(b.Raw[i]) * b.Shown[i];
                 b.HipsOffset = b.ShownHips - hips; b.HipsRotOffset = b.ShownHipsRot * Quaternion.Inverse(hipsRot);
