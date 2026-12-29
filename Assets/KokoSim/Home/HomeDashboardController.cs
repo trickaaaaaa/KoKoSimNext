@@ -50,6 +50,9 @@ namespace KokoSim.Unity.Home
         private EventNovelView _novel;
         private VisualElement _hero, _dash;
 
+        // 新入部員のお披露目（監督のひとことの後に出る全画面の演出）。
+        private FreshmanShowcaseView _showcase;
+
         // 年契約の更新モーダル（issue #1034）。会話（ノベル）を読み終えたあとに開く。
         private ContractRenewalModal _renewal;
         private DemoEndPanel _demoEnd;   // 体験版の終了画面（#1323）
@@ -99,6 +102,7 @@ namespace KokoSim.Unity.Home
             _hero = _root.Q<VisualElement>("home-hero");
             _dash = _root.Q<VisualElement>("home-dash");
             _novel = new EventNovelView(_root.Q<VisualElement>("ev-novel"), OnNovelClosed);
+            _showcase = new FreshmanShowcaseView(_root.Q<VisualElement>("fs-host"), OnShowcaseClosed);
             _renewal = new ContractRenewalModal(_root, OnRenewalClosed);
             _demoEnd = new DemoEndPanel(_root);
             _demoEnd.Bind();
@@ -171,6 +175,7 @@ namespace KokoSim.Unity.Home
             if (_tsRow != null && _tsRowClick != null) _tsRow.UnregisterCallback(_tsRowClick);
             _tsRowClick = null;
             if (_novel != null) { _novel.Dispose(); _novel = null; }
+            if (_showcase != null) { _showcase.Dispose(); _showcase = null; }
             if (_renewal != null) { _renewal.Dispose(); _renewal = null; }
             if (_demoEnd != null) { _demoEnd.Close(); _demoEnd.Unbind(); _demoEnd = null; }
 
@@ -347,15 +352,52 @@ namespace KokoSim.Unity.Home
         /// </summary>
         private bool TryShowEvent()
         {
+            if (TryShowShowcase()) return true;
             if (_novel == null || !KokoSim.Unity.Shell.EventService.HasPending) return false;
             if (!_novel.OpenNext()) return false;
             SetBodyVisible(false);
             return true;
         }
 
+        /// <summary>監督のひとことを読み終えていれば、新入部員のお披露目を開く。開いたら true。</summary>
+        private bool TryShowShowcase()
+        {
+            if (_showcase == null || !KokoSim.Unity.Shell.EventService.ShowcaseWaiting) return false;
+            if (_showcase.Open()) { SetBodyVisible(false); return true; }
+            KokoSim.Unity.Shell.EventService.Complete();   // 見せる1年生が居ない＝待たせない
+            return false;
+        }
+
+        /// <summary>お披露目を見終わった。残りの会話があれば続け、無ければ会話を閉じた後と同じ導線へ進む。</summary>
+        private void OnShowcaseClosed()
+        {
+            KokoSim.Unity.Shell.EventService.Complete();
+            if (!TryShowEvent()) OnNovelClosed();
+        }
+
+        private void Update()
+        {
+#if UNITY_EDITOR
+            if (_showcaseHeld) return;
+#endif
+            _showcase?.Tick(Time.unscaledDeltaTime);
+        }
+
+#if UNITY_EDITOR
+        private bool _showcaseHeld;
+
+        /// <summary>【撮影用】お披露目の時計を止め、指定の秒数だけ進める（撮るたびに同じ場面になるように）。</summary>
+        internal void StepShowcaseForCapture(float seconds)
+        {
+            _showcaseHeld = true;
+            for (var t = 0f; t < seconds - 0.0001f; t += 1f / 60f) _showcase?.Tick(1f / 60f);
+        }
+#endif
+
         /// <summary>ノベルを閉じた（全イベント消化）＝本文域を戻して最新化する。</summary>
         private void OnNovelClosed()
         {
+            if (TryShowShowcase()) return;
             SetBodyVisible(true);
             Render();
             // 練習試合の初戦の前の采配の説明（issue #1496）を読み終えたら、スタメン設定へ続ける。

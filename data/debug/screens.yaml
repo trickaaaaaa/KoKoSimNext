@@ -5551,3 +5551,62 @@ screens:
       - click: rc-older
       - wait: 5
       - shot: 02-older
+
+  # 新入部員の顔見せの演出（2026-12-30 オーナー決定）。監督のひとこと → 名札が降る → 虹 → 1人を開く → 能力の紙 → 全員見た後。
+  # 時計は StepShowcaseForCapture で進める＝撮るたびに同じ場面になる
+  - id: freshman-showcase
+    name: "新入部員の顔見せの演出（監督のひとこと→名札が降る→虹→リール→一番の武器→能力の紙→全員見た後）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: EventService.PushFreshmanShowcase()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-manager
+      - call: StepShowcaseForCapture(0)
+      - click: ev-novel
+      - wait: 5
+      - call: StepShowcaseForCapture(1.1)
+      - wait: 2
+      - shot: 02-drop
+      - call: StepShowcaseForCapture(1.35)
+      - wait: 2
+      - shot: 03-lit
+      - call: StepShowcaseForCapture(1.9)
+      - wait: 2
+      - shot: 04-list
+      - click: fs-row-3
+      - wait: 2
+      - call: StepShowcaseForCapture(0.5)
+      - wait: 2
+      - shot: 05-reel
+      - call: StepShowcaseForCapture(1.7)
+      - wait: 2
+      - shot: 06-gem
+      - call: StepShowcaseForCapture(1.2)
+      - wait: 2
+      - shot: 07-sheet
+      - click: fs-row-0
+      - call: StepShowcaseForCapture(0.2)
+      - click: fs-row-1
+      - call: StepShowcaseForCapture(0.2)
+      - click: fs-row-2
+      - call: StepShowcaseForCapture(0.2)
+      - click: fs-row-4
+      - call: StepShowcaseForCapture(0.2)
+      - click: fs-row-5
+      - call: StepShowcaseForCapture(0.2)
+      - click: fs-row-6
+      - call: StepShowcaseForCapture(0.2)
+      - click: fs-row-7
+      - call: StepShowcaseForCapture(0.2)
+      - click: fs-row-8
+      - call: StepShowcaseForCapture(0.2)
+      - click: fs-row-9
+      - call: StepShowcaseForCapture(0.2)
+      - call: StepShowcaseForCapture(3)
+      - wait: 2
+      - shot: 08-all
+      - click: fs-go
+      - wait: 5
+      - shot: 09-home

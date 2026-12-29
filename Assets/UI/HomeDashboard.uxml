@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Template name="TopBar" src="Components/TopBar.uxml" />
+    <ui:Template name="FreshmanShowcase" src="Components/FreshmanShowcase.uxml" />
     <Style src="tokens.uss" />
     <Style src="KokoSimTheme.uss" />
     <Style src="Components/components.uss" />
@@ -394,5 +395,8 @@
         </ui:VisualElement>
       </ui:VisualElement>
 
+
+      <!-- 新入部員のお披露目（4月の入学式の会話の後）。全画面の幕＝上の帯まで覆うので、必ず最後に置く。既定は非表示。 -->
+      <ui:Instance template="FreshmanShowcase" name="fs-host" class="fs-host" />
     </ui:VisualElement>
 </ui:UXML>
