@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════
    ScoutScreen.uss — スカウト画面（設計書06 §3.6・2026-12-29 オーナー決定「B 枠と表」）の画面固有スタイル。
    地とカードはホームと同じ（--hm-ground／--hm-card・角丸14・黒い帯の見出し）。
-   列の幅は見出しと行で同じクラス（sc-c-* / sc-i-* / sc-ax / sc-ab）を付けて揃える。
+   列の幅は見出しと行で同じクラス（sc-c-* / sc-i-* / sc-ax）を付けて揃える。
    16:10 の画面では論理の横幅が約 1518px まで狭くなる。表の余りは寸評の列が吸う。
    ═══════════════════════════════════════════════════════════════ */
 
@@ -182,8 +182,7 @@
 .sc-thead--tall { height: 44px; }
 .sc-th { font-size: 16px; color: var(--color-on-fill); }
 .sc-th--lead { font-size: 18px; color: var(--color-on-fill); }
-.sc-th--axis { font-size: 15px; -unity-text-align: middle-center; }
-.sc-th--sub { font-size: 14px; color: var(--hm-on-accent-1); -unity-text-align: middle-center; }
+.sc-th--axis { font-size: 18px; -unity-text-align: middle-center; }
 .sc-row {
     flex-direction: row;
     align-items: center;
@@ -197,19 +196,17 @@
     border-left-width: 6px;
     border-left-color: rgba(0, 0, 0, 0);
 }
-.sc-row--can:hover { background-color: var(--hm-slot); }
-.sc-row--chase, .sc-row--chase:hover { background-color: var(--sc-chase); border-left-color: var(--sbk-ink); }
+.sc-row--can:hover, .sc-panel--tier3 .sc-row:hover { background-color: var(--hm-slot); }
+.sc-row--chase, .sc-row--chase:hover, .sc-panel--tier3 .sc-row--chase:hover { background-color: var(--sc-chase); border-left-color: var(--sbk-ink); }
 .sc-row Label { color: var(--tx-1); }
 .sc-row Label.f-minor { color: var(--tx-2); }
 .sc-fit { flex-direction: row; align-items: center; overflow: hidden; }
 
-.sc-grp { flex-direction: row; align-items: center; align-self: stretch; flex-shrink: 0; margin-right: 6px; }
-.sc-grp--zone { background-color: var(--sc-zone); }
-.sc-ax, .sc-ab { flex-shrink: 0; flex-direction: row; align-items: center; justify-content: center; }
-.sc-ax { width: 50px; }
-.sc-ab { width: 38px; }
-.sc-ab--3 { width: 44px; }
-.sc-ab--4 { width: 58px; }
+/* 4つの力: 隣どうしに集めて、表の主役にする */
+.sc-axes { flex-direction: row; align-items: center; align-self: stretch; flex-shrink: 0; margin-right: 14px; }
+.sc-axes--zone { background-color: var(--sc-zone); }
+.sc-ax { width: 72px; flex-shrink: 0; flex-direction: row; align-items: center; justify-content: center; }
+.sc-panel--tier2 .sc-ax { width: 92px; }
 
 /* 横幅の余りは、力の列のほかで等分に吸う（見出しと行で同じ指定なので揃う） */
 .sc-c-name { width: 142px; flex-grow: 1; flex-shrink: 0; }
@@ -220,6 +217,9 @@
    寸評だけにならないよう、競合の列にも縮みを許し、min-width で実際には縮めない */
 .sc-c-rival { width: 64px; min-width: 64px; flex-grow: 1; flex-shrink: 1; flex-direction: row; align-items: center; font-size: 16px; }
 .sc-c-blurb { flex-grow: 1; flex-shrink: 1; flex-basis: 336px; min-width: 0; }
+.sc-c-best { width: 184px; flex-shrink: 0; flex-direction: row; align-items: center; }
+.sc-best { flex-direction: row; align-items: center; flex-shrink: 0; margin-right: 12px; }
+.sc-main .sc-best__t { font-size: 15px; margin-right: 3px; }
 .sc-name { font-size: 19px; }
 .sc-blurb { font-size: 16px; }
 .sc-main .sc-rival__word { font-size: 15px; margin-left: 5px; }
@@ -240,6 +240,40 @@
 .sc-i-val { font-size: 17px; }
 .sc-i-note { width: 268px; flex-grow: 1; flex-shrink: 1; min-width: 0; font-size: 15px; }
 .sc-panel--incoming .sc-th { font-size: 16px; }
+
+/* ── 行に乗せたときの内訳 ── */
+.sc-peek {
+    position: absolute;
+    right: 32px;
+    width: 640px;
+    border-width: 2px;
+    border-radius: 12px;
+    border-color: var(--sbk-ink);
+    background-color: var(--sbk-card);
+    overflow: hidden;
+}
+.sc-main .sc-peek__hd {
+    flex-shrink: 0;
+    height: 34px;
+    padding: 0 16px;
+    font-size: 18px;
+    -unity-text-align: middle-left;
+    color: var(--color-on-fill);
+    background-color: var(--sbk-ink);
+}
+.sc-peek__cols { flex-direction: row; padding: 2px 8px; }
+.sc-peek__col { flex-grow: 1; flex-basis: 0; padding: 0 8px; }
+.sc-peek__axis {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    height: 40px;
+    border-bottom-width: 2px;
+    border-bottom-color: var(--sbk-ink);
+}
+.sc-peek__axisname { font-size: 17px; color: var(--tx-1); }
+.sc-peek__row { flex-direction: row; align-items: center; justify-content: space-between; height: 26px; }
+.sc-peek__row__t { font-size: 15px; color: var(--tx-1); }
 
 /* ── 候補が届く前: 探す分野 ── */
 .sc-pick__hd {

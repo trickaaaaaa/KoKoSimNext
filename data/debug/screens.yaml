@@ -5356,6 +5356,10 @@ screens:
       - call: Select(0)
       - wait: 5
       - shot: 03-candidates
+      - hover: sc-row-6
+      - wait: 5
+      - shot: 03b-peek
+      - leave: sc-row-6
       - advance_to_week: 47
       - show: HomeDashboard
       - call: EventService.Clear()
@@ -5396,6 +5400,10 @@ screens:
       - call: Select(0)
       - wait: 5
       - shot: 03-candidates
+      - hover: sc-row-6
+      - wait: 5
+      - shot: 03b-peek
+      - leave: sc-row-6
       - advance_to_week: 47
       - show: HomeDashboard
       - call: EventService.Clear()
@@ -5436,6 +5444,10 @@ screens:
       - call: Select(0)
       - wait: 5
       - shot: 03-candidates
+      - hover: sc-row-6
+      - wait: 5
+      - shot: 03b-peek
+      - leave: sc-row-6
       - advance_to_week: 47
       - show: HomeDashboard
       - call: EventService.Clear()
@@ -5477,6 +5489,10 @@ screens:
       - call: Select(0)
       - wait: 5
       - shot: 03-candidates
+      - hover: sc-row-6
+      - wait: 5
+      - shot: 03b-peek
+      - leave: sc-row-6
       - advance_to_week: 47
       - show: HomeDashboard
       - call: EventService.Clear()

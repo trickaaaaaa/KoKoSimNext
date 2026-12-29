@@ -30,14 +30,9 @@ namespace KokoSim.Unity.Scout
         private static readonly Tier[] SampleAbilities =
             { Tier.A, Tier.C, Tier.C, Tier.D, Tier.F, Tier.E, Tier.D, Tier.D, Tier.E, Tier.C, Tier.B };
 
-        /// <summary>個別能力の見出し（力ごと）。並びは <see cref="ProspectRow.Abilities"/> と同じ。</summary>
-        private static readonly string[][] AbilityHeads =
-        {
-            new[] { "ミート", "パワー" },
-            new[] { "走力", "走塁" },
-            new[] { "守備", "捕球", "送球" },
-            new[] { "球速", "制球", "キレ", "スタミナ" },
-        };
+        /// <summary>契約の段の見え方に並べる個別能力の名前。並びは <see cref="ProspectRow.Abilities"/> と同じ。</summary>
+        private static readonly string[] SampleAbilityNames =
+            { "ミート", "パワー", "走力", "走塁", "守備", "捕球", "送球", "球速", "制球", "キレ", "スタミナ" };
 
         // ── 上の帯 ─────────────────────────────────────────
         public static void FillBand(VisualElement band, ScoutView v, ScoutBoardActions on)
@@ -106,7 +101,7 @@ namespace KokoSim.Unity.Scout
                 case ScoutMode.Waiting: FillWaiting(body, v, on); break;
                 case ScoutMode.Candidates:
                     body.Add(SlotCardRow(v, cards, picked, notice, on));
-                    body.Add(CandidateTable(v, picked, on));
+                    body.Add(CandidateTable(body, v, picked, on));
                     break;
                 case ScoutMode.Incoming: body.Add(IncomingTable(v)); break;
                 default:
@@ -215,7 +210,11 @@ namespace KokoSim.Unity.Scout
         }
 
         // ── 候補: 表 ────────────────────────────────────────
-        private static VisualElement CandidateTable(ScoutView v, int picked, ScoutBoardActions on)
+        /// <summary>
+        /// 4つの力を隣どうしに集めて主役にする。個別能力は表に全部は並べず、右端に「得意」2つだけを出し、
+        /// 残りは行に乗せたときの内訳（<see cref="ShowPeek"/>）に回す（2026-12-29 オーナー決定）。
+        /// </summary>
+        private static VisualElement CandidateTable(VisualElement body, ScoutView v, int picked, ScoutBoardActions on)
         {
             var panel = Box("sc-panel");
             panel.AddToClassList("sc-panel--tier" + v.ReportTier);
@@ -224,24 +223,24 @@ namespace KokoSim.Unity.Scout
             head.Add(Text("候補", "sc-c-name sc-th--lead", "f-display"));
             head.Add(Text("投打", "sc-c-hand sc-th", "f-body-bd"));
             head.Add(Text("出身", "sc-c-home sc-th", "f-body-bd"));
-            for (var a = 0; v.ReportTier >= 2 && a < ScoutState.Axes.Length; a++)
+            if (v.ReportTier >= 2)
             {
-                var g = Box("sc-grp");
-                g.Add(Text(ScoutState.Axes[a], "sc-ax sc-th sc-th--axis", "f-body-bd"));
-                if (v.ReportTier >= 3)
-                    foreach (var h in AbilityHeads[a]) g.Add(Text(h, AbilityCol(h) + " sc-th sc-th--sub", "f-body"));
-                head.Add(g);
+                var axes = Box("sc-axes");
+                foreach (var a in ScoutState.Axes) axes.Add(Text(a, "sc-ax sc-th sc-th--axis", "f-body-bd"));
+                head.Add(axes);
             }
             head.Add(Text("進路", "sc-c-path sc-th", "f-body-bd"));
             head.Add(Text("競合", "sc-c-rival sc-th", "f-body-bd"));
             head.Add(Text("寸評", "sc-c-blurb sc-th", "f-body-bd"));
+            if (v.ReportTier >= 3) head.Add(Text("得意", "sc-c-best sc-th", "f-body-bd"));
             panel.Add(head);
 
-            for (var i = 0; i < v.Rows.Count; i++) panel.Add(CandidateRow(v, i, i == picked, on));
+            for (var i = 0; i < v.Rows.Count; i++) panel.Add(CandidateRow(body, v, i, i == picked, on));
             return panel;
         }
 
-        private static VisualElement CandidateRow(ScoutView v, int index, bool isPicked, ScoutBoardActions on)
+        private static VisualElement CandidateRow(
+            VisualElement body, ScoutView v, int index, bool isPicked, ScoutBoardActions on)
         {
             var r = v.Rows[index];
             var row = Box("sc-row");
@@ -251,19 +250,16 @@ namespace KokoSim.Unity.Scout
             row.Add(Fit(r.Name, "sc-c-name", "sc-name", "f-display"));
             row.Add(Text(r.Handedness, "sc-c-hand", "f-body"));
             row.Add(Text(r.Hometown, "sc-c-home", "f-body-bd"));
-            for (var a = 0; v.ReportTier >= 2 && a < ScoutState.Axes.Length; a++)
+            if (v.ReportTier >= 2)
             {
-                var g = Box(a % 2 == 0 ? "sc-grp sc-grp--zone" : "sc-grp");
-                var big = Box("sc-ax");
-                big.Add(Rank(AxisTier(r.Estimate, a), 26));
-                g.Add(big);
-                foreach (var ab in r.Abilities.Where(x => x.Axis == a))
+                var axes = Box("sc-axes sc-axes--zone");
+                for (var a = 0; a < ScoutState.Axes.Length; a++)
                 {
-                    var cell = Box(AbilityCol(ab.Label));
-                    cell.Add(Rank(ab.Rank.ToString(), 20));
-                    g.Add(cell);
+                    var cell = Box("sc-ax");
+                    cell.Add(Rank(AxisTier(r.Estimate, a), 30));
+                    axes.Add(cell);
                 }
-                row.Add(g);
+                row.Add(axes);
             }
             row.Add(Text(r.CareerPathWord, "sc-c-path", "f-body-bd"));
             var rival = Box("sc-c-rival");
@@ -271,6 +267,14 @@ namespace KokoSim.Unity.Scout
             rival.Add(Text(r.RivalWord, "sc-rival__word", "f-body"));
             row.Add(rival);
             row.Add(Fit(r.Blurb, "sc-c-blurb", "sc-blurb", "f-body"));
+            if (v.ReportTier >= 3)
+            {
+                var best = Box("sc-c-best");
+                foreach (var ab in r.Best) best.Add(Ability(ab, "sc-best", 20));
+                row.Add(best);
+                row.RegisterCallback<PointerEnterEvent>(_ => ShowPeek(body, row, r));
+                row.RegisterCallback<PointerLeaveEvent>(_ => HidePeek(body));
+            }
 
             // 押せるのは、空いた枠に置ける子と、もう口説いている子（どのカードかが分かる）。
             if (r.Targeted || ScoutState.CanPick(v, index))
@@ -283,8 +287,54 @@ namespace KokoSim.Unity.Scout
             return row;
         }
 
-        private static string AbilityCol(string head)
-            => head == "スタミナ" ? "sc-ab sc-ab--4" : head.Length >= 3 ? "sc-ab sc-ab--3" : "sc-ab";
+        // ── 候補: 行に乗せたときの内訳 ──────────────────────────────
+        private const string PeekName = "sc-peek";
+
+        /// <summary>
+        /// 個別能力の内訳を、行の下（入らなければ上）に出す。右寄せにして、表の4つの力の列には掛けない。
+        /// </summary>
+        internal static VisualElement ShowPeek(VisualElement body, VisualElement row, ProspectRow r)
+        {
+            HidePeek(body);
+            var peek = Box("sc-peek");
+            peek.name = PeekName;
+            peek.Add(Text(r.Name, "sc-peek__hd", "f-display"));
+            var cols = Box("sc-peek__cols");
+            for (var a = 0; a < ScoutState.Axes.Length; a++)
+            {
+                var col = Box("sc-peek__col");
+                var axis = Box("sc-peek__axis");
+                axis.Add(Text(ScoutState.Axes[a], "sc-peek__axisname", "f-body-bd"));
+                axis.Add(Rank(AxisTier(r.Estimate, a), 30));
+                col.Add(axis);
+                foreach (var ab in r.Abilities.Where(x => x.Axis == a)) col.Add(Ability(ab, "sc-peek__row", 22));
+                cols.Add(col);
+            }
+            peek.Add(cols);
+            // 乗せている行から外れたことにならないよう、ポインタは素通しにする
+            peek.pickingMode = PickingMode.Ignore;
+            peek.Query<VisualElement>().ForEach(e => e.pickingMode = PickingMode.Ignore);
+
+            var top = row.worldBound.yMax - body.worldBound.yMin;
+            var above = top + PeekHeight > body.worldBound.height;
+            peek.style.height = PeekHeight;
+            peek.style.top = above ? row.worldBound.yMin - body.worldBound.yMin - PeekHeight : top;
+            body.Add(peek);
+            return peek;
+        }
+
+        /// <summary>内訳の高さ（見出し・4つの力・いちばん多い投手の4項目）。</summary>
+        private const float PeekHeight = 190f;
+
+        internal static void HidePeek(VisualElement body) => body.Q(PeekName)?.RemoveFromHierarchy();
+
+        private static VisualElement Ability(AbilityRankRow ability, string cls, int px)
+        {
+            var e = Box(cls);
+            e.Add(Text(ability.Label, cls + "__t", "f-body-bd"));
+            e.Add(Rank(ability.Rank.ToString(), px));
+            return e;
+        }
 
         // ── 入部予定者 ───────────────────────────────────────
         private static VisualElement IncomingTable(ScoutView v)
@@ -400,8 +450,7 @@ namespace KokoSim.Unity.Scout
                 {
                     inner.Add(Text(SampleAbilities.Length + "の能力", "sc-sec", "f-body-bd"));
                     var abilities = Box("sc-plan__abilities");
-                    var heads = AbilityHeads.SelectMany(h => h).ToList();
-                    for (var k = 0; k < heads.Count; k++) abilities.Add(Named(heads[k], SampleAbilities[k], 24));
+                    for (var k = 0; k < SampleAbilities.Length; k++) abilities.Add(Named(SampleAbilityNames[k], SampleAbilities[k], 24));
                     inner.Add(abilities);
                 }
                 card.Add(inner);

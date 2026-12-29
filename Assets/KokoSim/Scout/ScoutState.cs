@@ -73,6 +73,8 @@ namespace KokoSim.Unity.Scout
         public string PromiseLabel = "";
         /// <summary>個別能力のランク（段3だけ埋まる）。</summary>
         public List<AbilityRankRow> Abilities = new List<AbilityRankRow>();
+        /// <summary>見立てがいちばん高い個別能力（<see cref="ScoutState.BestCount"/> 個・高い順。段3だけ埋まる）。</summary>
+        public List<AbilityRankRow> Best = new List<AbilityRankRow>();
     }
 
     /// <summary>左の名簿のタブ（設計書06 §3.6・issue #867）。</summary>
@@ -172,6 +174,9 @@ namespace KokoSim.Unity.Scout
 
         /// <summary>4つの力の名前（表の見出しの並び）。</summary>
         public static readonly string[] Axes = { "打撃力", "走力", "守備力", "投手力" };
+
+        /// <summary>候補の表の「得意」に出す個別能力の数。</summary>
+        public const int BestCount = 2;
 
         /// <summary>候補が届く前の画面で、1つの分野に並べる部員の上限。</summary>
         public const int FieldPickRows = 11;
@@ -342,8 +347,12 @@ namespace KokoSim.Unity.Scout
             };
             if (r.Tier < 3) return row;
 
+            var values = new List<double>();
             void Add(int axis, string label, double value)
-                => row.Abilities.Add(new AbilityRankRow(axis, label, Tiers.FromStrength(value)));
+            {
+                row.Abilities.Add(new AbilityRankRow(axis, label, Tiers.FromStrength(value)));
+                values.Add(value);
+            }
             Add(0, "ミート", r.Contact);
             Add(0, "パワー", r.Power);
             Add(1, "走力", r.Speed);
@@ -355,6 +364,8 @@ namespace KokoSim.Unity.Scout
             Add(3, "制球", r.Control);
             Add(3, "キレ", r.PitchRank);
             Add(3, "スタミナ", r.Stamina);
+            row.Best.AddRange(row.Abilities.Select((a, i) => (Ability: a, Value: values[i]))
+                .OrderByDescending(x => x.Value).Take(BestCount).Select(x => x.Ability));
             return row;
         }
 

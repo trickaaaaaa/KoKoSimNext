@@ -184,13 +184,62 @@ namespace KokoSim.EditorTests
             for (var i = 0; i < v.Rows.Count; i++)
             {
                 var row = body.Q("sc-row-" + i);
-                using (var e = PointerDownEvent.GetPooled())
-                {
-                    e.target = row;
-                    row.SendEvent(e);
-                }
+                Send<PointerDownEvent>(row);
             }
             return picked;
+        }
+
+        // ── 個別能力（段3） ──
+
+        [Test]
+        public void Best_IsTheTwoHighestReportedAbilities()
+        {
+            var v = ViewWithList(3);
+            for (var i = 0; i < v.Rows.Count; i++)
+            {
+                var r = ScoutService.Current.Candidates[i].Report;
+                var expected = new[]
+                {
+                    ("ミート", r.Contact), ("パワー", r.Power), ("走力", r.Speed), ("走塁", r.Baserunning), ("守備", r.Fielding), ("捕球", r.Catching),
+                    ("送球", r.ThrowAccuracy), ("球速", r.Velocity), ("制球", r.Control), ("キレ", r.PitchRank), ("スタミナ", r.Stamina),
+                }.OrderByDescending(x => x.Item2).Take(2).Select(x => x.Item1);
+                CollectionAssert.AreEqual(expected, v.Rows[i].Best.Select(a => a.Label), v.Rows[i].Name);
+            }
+        }
+
+        [TestCase(1600, 900)]
+        [TestCase(1518, 949)]
+        public void Peek_ShowsAllAbilities_WithoutCoveringTheFourTotals(int width, int height)
+        {
+            var v = ViewWithList(3);
+            var body = BuildScreen(v, new[] { -1, -1, -1, -1 }, width, height);
+            for (var i = 0; i < v.Rows.Count; i++)
+            {
+                var row = body.Q("sc-row-" + i);
+                Send<PointerEnterEvent>(row);
+                Layout();
+                var peek = body.Q("sc-peek");
+                Assert.IsNotNull(peek, "行に乗せたら出る");
+                Assert.AreEqual(v.Rows[i].Abilities.Count, peek.Query(className: "sc-peek__row").ToList().Count);
+                var box = peek.worldBound;
+                Assert.That(box.yMin, Is.GreaterThanOrEqualTo(body.worldBound.yMin - 1f));
+                Assert.That(box.yMax, Is.LessThanOrEqualTo(body.worldBound.yMax + 1f));
+                Assert.IsFalse(box.Overlaps(row.Q(className: "sc-axes").worldBound), "4つの力を隠さない");
+                Assert.That(box.yMin >= row.worldBound.yMax - 1f || box.yMax <= row.worldBound.yMin + 1f, "乗せている行を隠さない");
+                var cols = peek.Q(className: "sc-peek__cols").worldBound;
+                Assert.That(cols.yMax, Is.LessThanOrEqualTo(box.yMax + 1f), "中身が枠に収まる");
+                Send<PointerLeaveEvent>(row);
+                Assert.IsNull(body.Q("sc-peek"), "外したら消える");
+            }
+        }
+
+        private static void Send<T>(VisualElement target) where T : PointerEventBase<T>, new()
+        {
+            using (var e = PointerEventBase<T>.GetPooled())
+            {
+                e.target = target;
+                target.SendEvent(e);
+            }
         }
 
         // ── 配置（1600×900 と、16:10 の画面で狭くなる幅） ──
@@ -220,6 +269,7 @@ namespace KokoSim.EditorTests
                 r.DistanceWord = "隣接地方";
                 r.CareerPathWord = "出場機会";
                 r.Blurb = LongestBlurb();
+                r.Best = r.Abilities.Where(a => a.Label == "スタミナ" || a.Label == "ミート").ToList();
             }
             AssertFits(v, ScoutState.SlotCards(v, new List<int>(), -1), width, height);
         }
@@ -260,8 +310,8 @@ namespace KokoSim.EditorTests
             return phrases.Keys.SelectMany(k => phrases.Pool(k)).OrderByDescending(s => s.Length).First();
         }
 
-        /// <summary>画面の本体を組み、文字が自分の欄に収まり、どの部品も親の外へ出ないことを確かめる。</summary>
-        private void AssertFits(ScoutView v, IReadOnlyList<int> cards, int width, int height)
+        /// <summary>画面の本体を、ゲームと同じ見た目の指定で組む。</summary>
+        private VisualElement BuildScreen(ScoutView v, IReadOnlyList<int> cards, int width, int height)
         {
             LogAssert.ignoreFailingMessages = true;   // 窓を出すときのエディタ側の警告は対象外
             if (_window != null) _window.Close();
@@ -283,6 +333,13 @@ namespace KokoSim.EditorTests
             for (var i = 0; i < 4; i++) Layout();
 
             Assert.That(body.worldBound.height, Is.GreaterThan(500f), "前提: 本体の高さが決まっている");
+            return body;
+        }
+
+        /// <summary>文字が自分の欄に収まり、どの部品も親の外へ出ないことを確かめる。</summary>
+        private void AssertFits(ScoutView v, IReadOnlyList<int> cards, int width, int height)
+        {
+            var main = BuildScreen(v, cards, width, height).parent;
             var bad = new List<string>();
             foreach (var l in main.Query<TextElement>().ToList())
             {
