@@ -2506,7 +2506,7 @@ namespace KokoSim.Unity.Match
             HbStop();
             WpStop();   // 汗をぬぐう途中なら畳む（issue #3312）
             PwStop();   // 本塁打を振り返っている途中なら畳む（issue #3471）
-            ResetBatterToStance();
+            ResetBatterToStance(); _seamT = -1f; _bhKind = BatterHabitKind.None;
             // 前の打席最後の投球の狙い寄り・残差の体寄せ（issue #396 ①②）を引きずらない＝
             // 較正の固定位置へ戻してから待機クリップへ（順序が逆だと RewindActor が古い BasePos へ戻す）
             _aimSlideT = -1f;   // 前の球の狙いへの寄せを持ち越さない
@@ -4317,6 +4317,7 @@ namespace KokoSim.Unity.Match
             HbBefore(deltaTime);   // 死球の場面の切り替え（issue #3306）。骨を動かす前
             WpBefore(deltaTime);   // 動揺した投手の汗ぬぐい（issue #3312）
             PwBefore(deltaTime);   // 本塁打を振り返る投手（issue #3471）
+            AdvanceBatterHabit(deltaTime);   // 打者が構え直すしぐさ（§4.5-㊸）
             StepCatcherAimSlide(deltaTime);   // 捕手の構えの狙いへの寄せ（フルレート・issue #3008）
 
             // 残差の体寄せの時計（球の時計と別。捕球後の戻りは球がミットの中で消えた後まで続く）。
@@ -4361,6 +4362,8 @@ namespace KokoSim.Unity.Match
                 }
                 AlignBat();            // バットは骨から毎コマ組み直す純関数＝二度当てが無いので常に呼ぶ
                 ReturnSwingFinish();   // 空振り・ファウルのあと、振り終わりの形から構えへ
+                SmoothIdleSeam();      // 構えの繰り返しの継ぎ目
+                PoseBatterHabit();     // 構え直すしぐさ。バットの行き先を決めて腕を寄せる
                 ApplyBatGrip();        // 両手の握り（#3308）。バットは動かさず手だけ直す
                 RememberSwingFinish();
                 if (_catcher != null && _catcher.PoseAdvanced)
@@ -6017,6 +6020,7 @@ namespace KokoSim.Unity.Match
                     SetActorClip(a, a.IdleClip, 0f, a.IdleEndAt);   // 一発物（結果分岐）→待機ループへ復帰
                 return;
             }
+            if (a == _batter && BatterOnOwnIdle) _seamT = 0f;   // 構えの繰り返しの継ぎ目を、最後に描いた形からつなぐ
             RewindActor(a);
             // 待機が「1本のクリップの一区間だけ」の場合はループのたびに区間を張り直す。
             // 自作打撃クリップは構え→スイング→走り出しが1本なので、戻さないと待機中に振ってしまう
