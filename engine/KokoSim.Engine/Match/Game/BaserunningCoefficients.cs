@@ -701,6 +701,11 @@ public sealed record BaserunningCoefficients
     /// 投げる動作＝中継を受けてから投げ返す <see cref="DoublePlayPivotTransferSeconds"/>（0.90）とは別物
     /// （受け取り動作が無いぶん短い）。</summary>
     public double DoublePlaySelfForceRelayTransferSeconds { get; init; } = 0.70;
+    /// <summary>遊撃手が自分で二塁を踏んで一塁へ投げるとき（6-6-3）の、踏んでから球を放すまで[s]。ベースを踏んだ足を
+    /// 軸にそのまま投げるので、一度止まってから投げる <see cref="DoublePlaySelfForceRelayTransferSeconds"/> より短い。</summary>
+    public double StepThrowReleaseSeconds { get; init; } = 0.40;
+    /// <summary>同じ場面で、捕ってから球を放すまでの下限[s]。ベースのすぐ脇で捕ったときは、踏む前に握り替えが終わらない。</summary>
+    public double StepThrowMinHoldSeconds { get; init; } = 0.75;
     /// <summary>自己フォース一段目（処理野手自身が対象塁へ走り込む, issue #1273）の脚力[m/s]の既定値
     /// （<see cref="HomePlayContext.SelfForceSprintSpeedMps"/> が null＝単体テスト等で未配線のときのフォールバック）。
     /// 送球（肩＝<see cref="HomePlaySituation.OutfielderThrowSpeedMps"/>）でなく自分の脚で運ぶ動きなので、

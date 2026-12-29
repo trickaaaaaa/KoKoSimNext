@@ -1014,6 +1014,8 @@ baserunning:
   home_force_margin_scale: 0.45              # 本塁での自己フォース margin→到達確率のlogistic幅
   home_force_success_bias: 0.00              # 本塁での自己フォースの校正項[s]
   double_play_self_force_relay_transfer_seconds: 0.70  # 自己フォース側の一塁への転送握り替え[s]（受け取り動作が無いぶん double_play_pivot_transfer_seconds より短い）
+  step_throw_release_seconds: 0.40  # 遊撃手が自分で二塁を踏んで一塁へ投げるとき（6-6-3）の、踏んでから球を放すまで[s]。踏んだ足を軸にそのまま投げる（ほかの自己フォースは止まってから投げる＝上の 0.70）
+  step_throw_min_hold_seconds: 0.75  # 同じ場面で、捕ってから球を放すまでの下限[s]（ベースのすぐ脇で捕ると、踏む前に握り替えが終わらない）
   self_force_fielder_accel_mps2: 10.0  # 自己フォース一段目の走り出しの加速度[m/s²]（issue #1549）。止まった状態から最高速まで等加速＝長い距離は 最高速/(2×加速度)≈0.36秒遅れる。0以下で旧式（最初から最高速）
   self_force_run_up_retention: 0.7  # 自己フォース一段目で、捕った瞬間に塁へ向かっていた走りの速さのうち持ち込める割合（0〜1）。0＝必ず止まった所から走り出す（旧式）
   self_force_fielder_sprint_speed_mps: 7.25  # 自己フォース一段目（処理野手が対象塁へ走り込む, issue #1273）の脚力[m/s]既定（SprintSpeedMps の Speed=50 相当）。旧実装は送球速度(≈30 m/s)で割っており走る時間がほぼゼロだった

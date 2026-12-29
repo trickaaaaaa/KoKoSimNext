@@ -3070,7 +3070,8 @@ public static partial class TimelineBuilder
         var relayFrom = carried ? targetArrive - ContactAt : fieldedAtSeconds;
         var selfForceSituation = new HomePlaySituation(force.TargetPoint, relayFrom, arm, play.FielderFielding);
         var pathToFirst = HomePlayResolver.ResolveThrowPath(
-            selfForceSituation, field.FirstBase, c, transferSecondsOverride: c.DoublePlaySelfForceRelayTransferSeconds);
+            selfForceSituation, field.FirstBase, c, transferSecondsOverride: BaserunningModel.SelfForceRelayTransferSeconds(
+                carried ? play.FielderRole : null, targetBase, relayFrom - fieldedAtSeconds, c));
         // 自分で運ぶときは、判定も絵も握り替えの起点は<b>対象塁へ着いた時刻</b>（relayFrom）。
         // 下限 Math.Max(…, targetArrive) が実際に効くのは、遠い本塁で捕手へ投げる経路（起点が捕球時刻のまま）だけで、
         // そこでは対象塁への到達を待たないと「まだベースへ向かっている絵なのに一塁へ投げ始めている」順序矛盾になる

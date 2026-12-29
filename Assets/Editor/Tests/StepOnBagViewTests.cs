@@ -60,9 +60,11 @@ namespace KokoSim.EditorTests
                 rig.BeginFieldPlay(play, 0f);
                 Assert.That(rig.StepOnBagForTest(out var w, out float tc, out float tBag, out float ballH), Is.True, "前提: 走り抜けて踏む予定が立っていない");
                 Assert.That(w, Is.EqualTo(who));
+                // 遊撃手は、踏む少し前から投げる収録に入る（踏みながら投げる・§4.5-㊶）。走りの収録を見るのはそこまで
+                float until = rig.StepThrowForTest(out _, out float tFire, out _, out _) ? tFire : tBag;
                 float glove = float.MaxValue, low = float.MaxValue; Vector3 prev = default; bool has = false;
                 const float dt = 1f / 60f;
-                for (float t = Mathf.Max(0f, tc - 0.7f); t < tBag; t += dt)
+                for (float t = Mathf.Max(0f, tc - 0.7f); t < until; t += dt)
                 {
                     rig.Tick(dt);
                     rig.SetFieldTime(t);

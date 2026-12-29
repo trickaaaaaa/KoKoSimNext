@@ -2339,6 +2339,18 @@ public static class BaserunningModel
     }
 
     /// <summary>
+    /// 自分でベースを踏んだ野手が、踏んでから一塁へ球を放すまでの秒（握り替えの巧拙を掛ける前）。遊撃手の二塁だけは、踏んだ足を
+    /// 軸にそのまま投げる（<see cref="BaserunningCoefficients.StepThrowReleaseSeconds"/>）。<paramref name="runSeconds"/>＝捕ってから
+    /// 踏むまで。<b>判定と絵（TimelineBuilder）の単一ソース</b>。
+    /// </summary>
+    internal static double SelfForceRelayTransferSeconds(
+        FieldPosition? fielder, int targetBase, double runSeconds, BaserunningCoefficients coeff)
+        => fielder == FieldPosition.Shortstop && targetBase == 2
+            ? Math.Min(coeff.DoublePlaySelfForceRelayTransferSeconds,
+                Math.Max(coeff.StepThrowReleaseSeconds, coeff.StepThrowMinHoldSeconds - runSeconds))
+            : coeff.DoublePlaySelfForceRelayTransferSeconds;
+
+    /// <summary>
     /// 併殺の代替一段目（Q31／issue #1549）: 三塁手/捕手/投手/遊撃手/二塁手が自打球を自分でベースへ運んで
     /// 封殺（送球なし）→ そのまま自分の肩で一塁へ転送する（中継〈ピボット〉なし＝1回投げのみ）。ゲート
     /// （<c>home.FielderRole</c> が実際にその塁を処理した野手であること）は呼び出し元
@@ -2377,7 +2389,8 @@ public static class BaserunningModel
             home.Situation.OutfielderFielding);
         var relayToFirst = HomePlayResolver
             .ResolveThrowPath(selfForceSituation, home.Field.FirstBase, coeff,
-                transferSecondsOverride: coeff.DoublePlaySelfForceRelayTransferSeconds)
+                transferSecondsOverride: SelfForceRelayTransferSeconds(
+                    home.FielderRole, force.TargetBase, arriveAtBaseSeconds - home.Situation.BallFieldedAtSeconds, coeff))
             .ArriveAtSeconds + coeff.SecondForceTagSeconds; // 一塁のタッチは二塁封殺ルートと同軸
         var batterMargin = relayToFirst - home.BatterToFirstSeconds!.Value + coeff.DoublePlayRelayBias;
         var pBatterSafe = MathUtil.Clamp(

@@ -108,7 +108,7 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private void PoseStepOnBag(float t)
         {
-            if (!_step.Active || _root == null) return; float u = t - _step.TCatch; if (u < SbLookFrom || u > SbUpTo) return;
+            if (!_step.Active || _root == null || _stepThrow.On && t >= _stepThrow.TFire) return; float u = t - _step.TCatch; if (u < SbLookFrom || u > SbUpTo) return;
             var a = FielderActor(_step.Who); if (a?.Animator == null) return;
             var hips = a.Animator.GetBoneTransform(HumanBodyBones.Hips); var spine = a.Animator.GetBoneTransform(HumanBodyBones.Spine); if (hips == null || spine == null) return;
             if (hips.localPosition == _stepPosedHips && Mathf.Abs(Quaternion.Dot(spine.localRotation, _stepPosedSpine)) > 0.9999999f) return;
