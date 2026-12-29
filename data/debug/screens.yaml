@@ -51,6 +51,124 @@
 #   shot: 01-name | {name: 01-name, h: 1400}   いまの画面を撮る（同時に書体監査を summary.json へ）
 
 screens:
+  # ── #3454 選手一覧の作り直し: 名簿（1人1行・並べ替え・固定）と［能力］の1画面 ──
+  - id: player-list-3454
+    name: "選手一覧（#3454）: 開始直後の10人・並べ替え・固定・故障中・主将・背番号なし・特殊能力の最多"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - show: PlayerList
+      - wait: 10
+      - shot: 01-start
+      - click: .pl-head[3]
+      - wait: 5
+      - shot: 02-sort-batting
+      - hover: .pl-row[4]
+      - click: .pl-row[4]
+      - hover: .pl-row[1]
+      - click: growth-tab-defense
+      - wait: 5
+      - shot: 03-locked
+      - click: tab-stats-btn
+      - wait: 5
+      - shot: 04-stats-empty
+
+  # ── #3454 選手一覧の［成績］と選手分析の試合の表: 3年目の夏前（公式戦が3年分たまった状態） ──
+  - id: player-list-3454-stats
+    name: "選手一覧の［成績］（#3454）: 通算・公式戦の歩み・試合結果へ行って戻る・選手分析の打順と守備"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - advance_to_week: {week: 9, year: 3}
+      - show: PlayerList
+      - call: EventService.Clear()
+      - show: PlayerList
+      - wait: 10
+      - shot: 01-list
+      - click: tab-stats-btn
+      - wait: 5
+      - shot: 02-stats
+      - click: .pl-row[6]
+      - wait: 5
+      - shot: 03-stats-pitcher
+      - click: scope-career
+      - wait: 5
+      - shot: 04-with-practice
+      - click: .pl-row[9]
+      - wait: 5
+      - shot: 05-stats-two-way
+      - click: .pl-game[0]
+      - wait: 10
+      - shot: 06-match-result
+      - click: mr-close
+      - wait: 10
+      - shot: 07-back
+      - click: open-analytics
+      - wait: 10
+      - shot: 08-analytics-batting
+      - click: .pa-tab[1]
+      - wait: 10
+      - shot: 09-analytics-pitching
+
+  # ── #3454 選手一覧の崩れやすい中身（長い名前・主将・重い故障・約束・特殊能力6つ・性格が全部判明／すべての大会に出た選手） ──
+  - id: player-list-3454-hard
+    name: "選手一覧（#3454）の厳しい中身（1600×900）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - call: EventService.Clear()
+      - call: PlayerListSamples.Apply()
+      - show: PlayerList
+      - wait: 5
+      - click: tab-abilities-btn
+      - click: .pl-head[7]
+      - hover: .pl-row[0]
+      - wait: 5
+      - shot: 01-abilities
+      - click: growth-tab-pitching
+      - scroll_to: .pl-skill[5]
+      - wait: 5
+      - shot: 02-skills-scrolled
+      - click: tab-stats-btn
+      - click: .pl-head[2]
+      - hover: .pl-row[0]
+      - wait: 5
+      - shot: 03-stats
+      - scroll_to: .pl-game[17]
+      - wait: 5
+      - shot: 04-stats-bottom
+      - click: open-analytics
+      - wait: 10
+      - shot: 05-analytics-batting
+
+  - id: player-list-3454-hard-small
+    name: "同・本番の参照解像度 1600×900 を 1280×720 の窓で見たときの見え方（ブラウザ版相当）"
+    size: {w: 1280, h: 720}
+    game_scale: true
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - call: EventService.Clear()
+      - call: PlayerListSamples.Apply()
+      - show: PlayerList
+      - wait: 5
+      - click: tab-abilities-btn
+      - click: .pl-head[7]
+      - hover: .pl-row[0]
+      - wait: 5
+      - shot: 01-abilities
+      - click: growth-tab-pitching
+      - scroll_to: .pl-skill[5]
+      - wait: 5
+      - shot: 02-skills-scrolled
+      - click: tab-stats-btn
+      - click: .pl-head[2]
+      - hover: .pl-row[0]
+      - wait: 5
+      - shot: 03-stats
+      - scroll_to: .pl-game[17]
+      - wait: 5
+      - shot: 04-stats-bottom
+      - click: open-analytics
+      - wait: 10
+      - shot: 05-analytics-batting
+
   # ── #3353 USS 読み込み順の入れ替え（tokens→Theme→components）の前後比較: 並べ替えた7画面を同じ手順で撮る ──
   - id: uss-order-3353
     name: "USS 読み込み順（#3353）: ホーム・選手・選手分析・記録・キャリア・スカウト・大会展望を撮って main と画素比較する"
@@ -801,10 +919,7 @@ screens:
       - show: PlayerList
       - wait: 5
       - shot: 02-player-radar
-      - scroll_to: radar
-      - wait: 5
-      - shot: 02b-player-radar-scrolled
-      - click: sort-btn
+      - click: .pl-head[1]
       - wait: 5
       - shot: 03-after-sort
       - show: TeamStrength
@@ -1290,27 +1405,6 @@ screens:
       - click: ev-novel
       - wait: 3
       - shot: 04-line4
-
-  - id: player-physical-stats-1493
-    name: "選手詳細の成績欄に打球データ（平均初速・角度・最長本塁打）・球速・キャリアハイが並ぶ（通算／公式戦通算／大会別・issue #1493）"
-    size: {w: 1600, h: 1500}
-    steps:
-      - new_game: {seed: 1}
-      - boost_roster: 70
-      - advance_weeks: 13
-      - play_tournament: ""
-      - call: EventService.Clear()
-      - show: PlayerList
-      - click: tab-stats-btn
-      - set: {PlayerSelection.Index: 0, PlayerSelection.Pinned: true}
-      - click: scope-official
-      - shot: 01-official-p0
-      - set: {PlayerSelection.Index: 1, PlayerSelection.Pinned: true}
-      - shot: 02-official-p1
-      - set: {PlayerSelection.Index: 2, PlayerSelection.Pinned: true}
-      - shot: 03-official-p2
-      - click: scope-tourn
-      - shot: 04-tourn-p2
 
   - id: innings-thirds-1279
     name: "投球回の 1/3・2/3 の組み方（夏の県大会を消化した後のホームと選手詳細の成績・PR #1370・issue #1279 項目4）"

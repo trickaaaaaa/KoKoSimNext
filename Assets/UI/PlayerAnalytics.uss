@@ -335,19 +335,22 @@
 .pa-root .pa-td--name { font-size: 14px; color: var(--pa-ink); letter-spacing: 0.56px; margin-right: 8px; overflow: hidden; }
 .pa-root .pa-td--num { font-size: 15px; color: var(--pa-ink); -unity-text-align: middle-right; margin-right: 8px; }
 .pa-root .pa-td--zero { color: var(--pa-zero); }
-.pa-c-date { width: 48px; }
+.pa-c-date { width: 44px; }
 .pa-c-tourn { width: 130px; }
-.pa-c-round { width: 70px; }
+.pa-c-round { width: 84px; }   /* 「出場校決定戦」6字＝84px */
 .pa-c-label { flex-grow: 1; flex-basis: 0; min-width: 0; }
 .pa-c-res { width: 92px; flex-direction: row; align-items: center; margin-right: 8px; }
-.pa-c-n58 { width: 58px; -unity-text-align: middle-right; }
+.pa-c-n50 { width: 50px; -unity-text-align: middle-right; }
 .pa-c-n60 { width: 60px; }
+/* 打順・出場のしかた（［打撃］は「リリーフ」＋位置3字＝111px。［投球］は位置の札だけ） */
+.pa-c-order { width: 36px; }
+.pa-c-entry { width: 112px; flex-shrink: 0; margin-right: 8px; }
+.pa-c-pos { width: 48px; flex-shrink: 0; margin-right: 8px; }
+.pa-trow .appearance__how, .pa-trow .mside-pos { height: 20px; }
+.pa-trow .appearance__how { margin-right: 4px; padding: 0 4px; }
 .pa-c-n66 { width: 66px; -unity-text-align: middle-right; }
 .pa-trow > .pa-cell-last, .pa-table__head > .pa-cell-last { margin-right: 0; }
-.pa-root .pa-wl { width: 22px; height: 20px; border-radius: 5px; font-size: 14px; -unity-text-align: middle-center; margin-right: 8px; }
-.pa-root .pa-wl--w { background-color: var(--pa-win-bg); color: var(--pa-win-tx); }
-.pa-root .pa-wl--l { background-color: #d6e6f3; color: #1f4f7a; }
-.pa-root .pa-wl--d { background-color: #e6e3dc; color: #55524b; }
+.pa-c-res .wl-tag { margin-right: 8px; }
 .pa-res__score { font-size: 14px; color: var(--pa-ink); }
 
 /* 投球回（整数＋小さな「1/3」） */
@@ -449,7 +452,6 @@
 .pa-lst__h--sort { background-color: rgba(76, 138, 92, 0.30); }
 .pa-lst__h--sort:hover { background-color: rgba(76, 138, 92, 0.30); }
 .pa-root .pa-lst__h--sort .pa-lst__hl { color: var(--pa-ink); }
-.pa-lst__arrow { width: 8px; height: 14px; margin-left: 3px; flex-shrink: 0; }
 .pa-lst__fixh { position: absolute; top: 0; bottom: 0; flex-direction: row; align-items: flex-end; padding-bottom: 5px; background-color: var(--pa-card); border-right-width: 1px; border-right-color: var(--pa-rule); }
 .pa-root .pa-lst__fixh .pa-lst__hl { flex-grow: 0; font-size: 14px; -unity-text-align: lower-left; }
 

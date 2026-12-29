@@ -268,17 +268,9 @@ namespace KokoSim.Unity.MatchResult
 
         private static VisualElement PaChip(MatchResultPaCell c)
         {
-            var cls = c.Kind switch
-            {
-                MatchResultPaKind.Hit => "mres-pa--hit",
-                MatchResultPaKind.HomeRun => "mres-pa--hr",
-                MatchResultPaKind.Walk => "mres-pa--walk",
-                MatchResultPaKind.Error => "mres-pa--err",
-                MatchResultPaKind.Other => "mres-pa--other",
-                _ => "mres-pa--none",
-            };
-            var strong = c.Kind is MatchResultPaKind.Hit or MatchResultPaKind.HomeRun or MatchResultPaKind.Walk or MatchResultPaKind.Error;
-            return Cell(c.Text, "mres-c-pa", "mres-pa", cls, strong ? "f-body-bd" : "f-minor");
+            var chip = BoxChips.PlateAppearance(c);
+            chip.AddToClassList("mres-c-pa");
+            return chip;
         }
 
         private static VisualElement PosChip(string text, MatchResultPosKind kind)
@@ -286,22 +278,8 @@ namespace KokoSim.Unity.MatchResult
             var wrap = new VisualElement();
             wrap.AddToClassList("mres-c-pos");
             if (string.IsNullOrEmpty(text)) return wrap;
-            var cls = kind switch
-            {
-                MatchResultPosKind.Pitcher => "mside-pos--p",
-                MatchResultPosKind.Catcher => "mside-pos--c",
-                MatchResultPosKind.Infield => "mside-pos--if",
-                MatchResultPosKind.Outfield => "mside-pos--of",
-                MatchResultPosKind.Dh => "mside-pos--dh",
-                _ => "mres-pos--entry",
-            };
-            // 位置が2つ以上つながる行は、文字数ぶん欄を広げる（文字は詰めない）。4字以上は欄の幅（3字）で折り返して全部出す（欄からはみ出させない）。
-            var lines = MatchResultState.WrapPos(text, 3).Split('\n');
-            var chip = Cell(string.Join("\n", lines), "mside-pos", "mres-pos", cls, "f-body-bd");
-            var longest = 0;
-            foreach (var l in lines) if (l.Length > longest) longest = l.Length;
-            if (longest >= 2) chip.AddToClassList(longest == 2 ? "mres-pos--w2" : "mres-pos--w3");
-            if (lines.Length > 1) chip.AddToClassList("mres-pos--multi");
+            var chip = BoxChips.PlayedPositions(text, kind);
+            chip.AddToClassList("mres-pos");
             wrap.Add(chip);
             return wrap;
         }

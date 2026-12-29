@@ -2,7 +2,9 @@ using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Analytics.Metrics;
 using KokoSim.Engine.Season;
+using KokoSim.Engine.Stats;       // AppearanceEntry
 using KokoSim.Unity.Components;
+using KokoSim.Unity.MatchResult;   // AppearanceView
 using KokoSim.Unity.Players;
 using KokoSim.Unity.Shell;
 using UnityEngine;
@@ -527,10 +529,10 @@ namespace KokoSim.Unity.Analytics
             if (head != null)
             {
                 head.Clear();
-                GameHeadCells(head);
+                GameHeadCells(head, "pa-c-entry");
                 var names = new[] { "打数", "安打", "本塁打", "打点", "四死球", "三振" };
                 for (var i = 0; i < names.Length; i++)
-                    head.Add(Cell(names[i], "pa-th", "pa-c-n58", i == names.Length - 1 ? "pa-cell-last" : null));
+                    head.Add(Cell(names[i], "pa-th", "pa-c-n50", i == names.Length - 1 ? "pa-cell-last" : null));
             }
             var host = _root.Q<ScrollView>("pa-games");
             if (host == null) return;
@@ -538,25 +540,30 @@ namespace KokoSim.Unity.Analytics
             foreach (var g in _view.RecentGames)
             {
                 var bat = g.Row.Batting;
-                var row = GameRowCells(g);
+                var row = GameRowCells(g, "pa-c-entry", withHow: true);
                 var nums = new[] { bat.AtBats, bat.Hits, bat.HomeRuns, bat.Rbi, bat.Walks + bat.HitByPitches, bat.StrikeOuts };
-                for (var i = 0; i < nums.Length; i++) row.Add(Count(nums[i], "pa-c-n58", i == nums.Length - 1));
+                for (var i = 0; i < nums.Length; i++) row.Add(Count(nums[i], "pa-c-n50", i == nums.Length - 1));
                 host.Add(row);
             }
             FitRows(host, GameRowMin);
         }
 
-        private static void GameHeadCells(VisualElement head)
+        private static void GameHeadCells(VisualElement head, string entryClass)
         {
             head.Add(Cell("日付", "pa-th", "pa-c-date"));
             head.Add(Cell("大会", "pa-th", "pa-c-tourn"));
             head.Add(Cell("回戦", "pa-th", "pa-c-round"));
             head.Add(Cell("相手", "pa-th", "pa-c-label"));
             head.Add(Cell("結果", "pa-th", "pa-c-res"));
+            head.Add(Cell("打順", "pa-th", "pa-c-order"));
+            head.Add(Cell("守備", "pa-th", entryClass));
         }
 
-        /// <summary>試合の行の前半（日付・大会・回戦・相手・結果＝勝敗の札とスコア）。</summary>
-        private static VisualElement GameRowCells(PlayerAnalyticsGameRow g)
+        /// <summary>
+        /// 試合の行の前半（日付・大会・回戦・相手・結果＝勝敗の札とスコア・打順・出場のしかた）。
+        /// <paramref name="withHow"/>＝false は途中出場の札を出さない（登板の記録は「登板」の列にリリーフと出る）。
+        /// </summary>
+        private static VisualElement GameRowCells(PlayerAnalyticsGameRow g, string entryClass, bool withHow)
         {
             var row = new VisualElement();
             row.AddToClassList("pa-trow");
@@ -566,11 +573,13 @@ namespace KokoSim.Unity.Analytics
             row.Add(Cell(g.Opponent, "pa-td--name", "pa-c-label", "f-display"));
             var res = new VisualElement();
             res.AddToClassList("pa-c-res");
-            var wl = g.Outcome == PlayerAnalyticsOutcome.Win ? ("勝", "pa-wl--w")
-                : g.Outcome == PlayerAnalyticsOutcome.Loss ? ("負", "pa-wl--l") : ("分", "pa-wl--d");
-            res.Add(Cell(wl.Item1, "pa-wl", wl.Item2, "f-body-bd"));
+            res.Add(BoxChips.Outcome(g.Outcome));
             res.Add(Cell(g.Score, "pa-res__score", "f-num-bd"));
             row.Add(res);
+            row.Add(Cell(g.Appearance?.Order ?? "", "pa-td", "pa-c-order", "f-body-bd"));
+            var entry = BoxChips.Appearance(g.Appearance, withHow);
+            entry.AddToClassList(entryClass);
+            row.Add(entry);
             return row;
         }
 
@@ -722,7 +731,7 @@ namespace KokoSim.Unity.Analytics
             if (head != null)
             {
                 head.Clear();
-                GameHeadCells(head);
+                GameHeadCells(head, "pa-c-pos");
                 head.Add(Cell("登板", "pa-th", "pa-c-n60"));
                 var names = new[] { "投球回", "球数", "被安打", "奪三振", "四死球", "失点", "自責点" };
                 for (var i = 0; i < names.Length; i++)
@@ -734,8 +743,8 @@ namespace KokoSim.Unity.Analytics
             foreach (var g in _view.Outings)
             {
                 var pit = g.Row.Pitching;
-                var row = GameRowCells(g);
-                row.Add(Cell(pit.Started ? "先発" : "救援", "pa-td", "pa-c-n60"));
+                var row = GameRowCells(g, "pa-c-pos", withHow: false);
+                row.Add(Cell(pit.Started ? "先発" : AppearanceView.HowText(AppearanceEntry.Relief), "pa-td", "pa-c-n60"));
                 row.Add(Innings(pit.Outs));
                 var nums = new[] { pit.Pitches, pit.Hits, pit.StrikeOuts, pit.WalksAndHitBatters, pit.Runs, pit.EarnedRuns };
                 for (var i = 0; i < nums.Length; i++) row.Add(Count(nums[i], "pa-c-n66", i == nums.Length - 1));

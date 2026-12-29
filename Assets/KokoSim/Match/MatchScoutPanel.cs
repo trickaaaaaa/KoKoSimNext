@@ -3,7 +3,7 @@ using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Timeline.Playback;
 using KokoSim.Engine.Nation;      // Tiers（ランクの単一ソース）
 using KokoSim.Engine.Players;
-using KokoSim.Unity.Components;   // 部品辞書（RankChip / AbilityRow / StatTable / PitchChartView / PositionChip / MemberFieldArtElement）
+using KokoSim.Unity.Components;   // 部品辞書（RankChip / AbilityRow / StatTable / PitchChartView / PositionChip / FieldDefenseMap）
 using KokoSim.Unity.Shell;        // ConditionFace
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -19,7 +19,7 @@ namespace KokoSim.Unity.Match
     /// 野手・投手の切り替えは無く、全員に両方を出す（役割でゲートしない・#93/#381）。何も当てていないときは1番打者を出す。
     /// 見た目は選手交代（<c>sx-*</c>）にそろえ、局面と得点は出さない。</para>
     ///
-    /// <para><b>守備力の図</b>（<see cref="MemberFieldArtElement"/>＝メンバー設定と同じ絵）: 自校は9つの位置すべてに値を出す
+    /// <para><b>守備力の図</b>（<see cref="FieldDefenseMap"/>＝メンバー設定と同じ絵）: 自校は9つの位置すべてに値を出す
     /// （選手交代と同じ <see cref="MatchLiveStatsProvider.AptitudeValuesOf"/>）。相手校は守備力が位置の適性を掛けず地力のまま（#1268）
     /// なので、<b>いま守っている位置</b>だけ値を出し、ほかは位置のチップだけの半透明のカード。いま守っている位置は赤い枠
     /// （DH・控えには付かない）。「この位置が向いている」と勧める印は付けない。何を出すかは engine の
@@ -58,14 +58,6 @@ namespace KokoSim.Unity.Match
 
         /// <summary>詳細に出している行（-1＝まだ当てていない＝1番打者）。</summary>
         private int _shown = -1;
-
-        // 球場の図（描き直しのたびに作り直す。レイアウト確定後にカードを置く）。
-        private MemberFieldArtElement _fieldArt;
-        private VisualElement _fieldSlots;
-
-        private const float CardW = 98f;
-        private const float EmptyCardW = 42f;   // 値の無い位置＝位置のチップだけ
-        private const float CardH = 38f;
 
         public MatchScoutPanel(VisualElement root, MatchLiveStatsProvider stats)
         {
@@ -250,8 +242,6 @@ namespace KokoSim.Unity.Match
         {
             if (_detailHost == null) return;
             _detailHost.Clear();
-            _fieldArt = null;
-            _fieldSlots = null;
 
             var index = ShownIndex();
             if (index < 0) return;
@@ -409,65 +399,12 @@ namespace KokoSim.Unity.Match
 
         private VisualElement FieldPane(ScoutRosterRow row, ScoutDetail d, int schoolId)
         {
-            var field = new VisualElement();
+            var field = new FieldDefenseMap(new Vector2(98f, 38f), emptyWidth: 42f, numberClass: "f-num");
             field.AddToClassList("mscout-field");
-
-            _fieldArt = new MemberFieldArtElement();
-            field.Add(_fieldArt);
-            _fieldSlots = new VisualElement();
-            _fieldSlots.AddToClassList("mscout-field__slots");
-            _fieldSlots.pickingMode = PickingMode.Ignore;
-            field.Add(_fieldSlots);
-
             // 自校だけ9つの位置の値（選手交代と同じ源）。相手校・名簿外は null＝いま守っている位置だけ。
             var own = _stats?.AptitudeValuesOf(schoolId, row.Player.SourceId);
-            var cards = MatchScoutView.FieldCards(row.Position, own, row.Player.Fielding);
-            for (var i = 0; i < cards.Count; i++) _fieldSlots.Add(FieldCard(cards[i], i));
-
-            var art = _fieldArt;
-            art.RegisterCallback<GeometryChangedEvent>(_ => PositionFieldCards(art, _fieldSlots));
+            field.SetCards(MatchScoutView.FieldCards(row.Position, own, row.Player.Fielding));
             return field;
-        }
-
-        private static PositionChip CardChip(FieldPosition pos)
-        {
-            var chip = new PositionChip(MatchLiveStatsProvider.PosAbbr(pos));
-            chip.AddToClassList("sx-pos24");
-            return chip;
-        }
-
-        private static VisualElement FieldCard(ScoutFieldCard c, int index)
-        {
-            var card = new VisualElement { userData = index };
-            card.AddToClassList("mscout-fcard");
-            card.pickingMode = PickingMode.Ignore;
-            if (c.IsNow) card.AddToClassList("mscout-fcard--now");
-            if (c.Value is not { } v)
-            {
-                card.AddToClassList("mscout-fcard--empty");   // 位置のチップだけの小さい半透明のカード
-                card.Add(CardChip(c.Position));
-                return card;
-            }
-            card.Add(CardChip(c.Position));
-            card.Add(UiComponents.RankChip(Tiers.FromStrength(v).ToString(), RankChipSize.Small));
-            var num = new Label(v.ToString());
-            num.AddToClassList("mscout-fcard__v");
-            num.AddToClassList("f-num-bd");
-            card.Add(num);
-            return card;
-        }
-
-        // カードの中心を球場の絵の座標へ合わせる（絵が縮めば置き場所も同じ倍率で動く。カードの大きさは変えない）。
-        private static void PositionFieldCards(MemberFieldArtElement art, VisualElement slots)
-        {
-            if (art == null || slots == null || art.Scale <= 0f) return;
-            foreach (var child in slots.Children())
-            {
-                if (!(child.userData is int n) || n < 0 || n >= MemberFieldArtElement.CardCenter.Length) continue;
-                var c = art.ToLocal(MemberFieldArtElement.CardCenter[n]);
-                child.style.left = c.x - (child.ClassListContains("mscout-fcard--empty") ? EmptyCardW : CardW) * 0.5f;
-                child.style.top = c.y - CardH * 0.5f;
-            }
         }
 
         // ── 成績（左＝打撃・右＝投球。指標を横に並べ、行は今日・通算。記録の無い側・行は出さない） ──

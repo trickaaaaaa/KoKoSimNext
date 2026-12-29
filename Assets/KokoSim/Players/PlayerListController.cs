@@ -1,50 +1,77 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
-using KokoSim.Unity.Components; // 部品辞書（RankChip / AbilityRow）
+using KokoSim.Engine.Season;
+using KokoSim.Unity.Components; // 部品辞書（NumberPatch / GradeChip / RankChip / SortArrow）
+using KokoSim.Unity.Shell;
 
 namespace KokoSim.Unity.Players
 {
     /// <summary>
-    /// 選手一覧のコントローラ（設計書06 §3.2）。UIDocument（sourceAsset = PlayerList.uxml）へ
-    /// PlayerListState（ViewModel）をバインドする。ソート/フィルタボタンで再描画。
+    /// 選手一覧の名簿（左・設計書06 §3.2）。UIDocument（sourceAsset = PlayerList.uxml）へ
+    /// PlayerListState（ViewModel）をバインドする。1人1行の表で、見出しを押すと並べ替える（issue #3454）。
+    ///
+    /// <para>行に乗せると右の詳細が替わり（issue #131）、<b>押すと固定</b>する。もう一度押すと外れる＝行が細いので、
+    /// 右へマウスを動かす途中で別の選手に替わらないようにする。</para>
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public sealed class PlayerListController : MonoBehaviour
     {
+        private static readonly (PlayerSort Key, string Label, string Column)[] Columns =
+        {
+            (PlayerSort.Number, "番", "pl-c-no"), (PlayerSort.Name, "選手", "pl-c-name"), (PlayerSort.Grade, "学年", "pl-c-grade"),
+            (PlayerSort.Batting, "打撃力", "pl-c-power"), (PlayerSort.Mobility, "走力", "pl-c-power"),
+            (PlayerSort.Defense, "守備力", "pl-c-power"), (PlayerSort.Pitching, "投手力", "pl-c-power"),
+            (PlayerSort.Injury, "故障", "pl-c-injury"),
+        };
+
         private PlayerListState _state;
         private VisualElement _root;
         private Button _advanceBtn;
+        private ScrollView _rowsHost;
+        private Label _count;
+        private readonly Dictionary<PlayerSort, (Label Text, SortArrow Arrow)> _heads = new Dictionary<PlayerSort, (Label, SortArrow)>();
+        private readonly Dictionary<int, VisualElement> _rows = new Dictionary<int, VisualElement>();
 
         // マスターディテール化（issue #131）: 能力詳細は同じ UIDocument に埋め込まれた
         // PlayerDetailController が担う（別画面・別GameObjectではない。ScreenRouter は
         // 複数UIDocument同居を許さないため、詳細は一覧と同一画面に同居させる設計）。
         private PlayerDetailController _detail;
 
-        // 初回描画で先頭行を既定選択にするための一度きりのフラグ（以降はホバーで更新）。
+        // 初回描画で先頭行を既定選択にするための一度きりのフラグ（以降は乗せた・押した行を保つ）。
         private bool _hasHovered;
+
+        /// <summary>押して固定した選手（-1＝固定していない）。固定の間は、ほかの行に乗せても替わらない。</summary>
+        private int _locked = -1;
+
+        /// <summary>最後に選んだ選手。部からいなくなっていたら（新しいゲーム・ロード・卒業）選択と固定を最初からにする。</summary>
+        private DevelopingPlayer _last;
 
         private void OnEnable()
         {
             _state = new PlayerListState();
             _root = GetComponent<UIDocument>().rootVisualElement;
             _detail = GetComponent<PlayerDetailController>();
-
-            var sortBtn = _root.Q<Button>("sort-btn");
-            if (sortBtn != null) sortBtn.clicked += () => { _state.CycleSort(); Render(); _detail?.RenderForSelection(); };   // 未ホバーなら Render が先頭行を選び直すので詳細も合わせる（#3094）
+            _rowsHost = _root.Q<ScrollView>("player-rows");
+            BuildHead();
 
             // 共通トップバーの「今週を進める」を配線（issue #134: 以前は未配線で死にボタンだった）。
             // ScreenRouter が SetActive で付け外しするだけなので、OnDisable で必ず外す（多重登録＝多重進週の防止）。
             _advanceBtn = _root.Q<Button>("advance");
             if (_advanceBtn != null) _advanceBtn.clicked += OnAdvance;
 
-            // 通知フィードから選手を指名して開いた（issue #1474）: 先頭行へ戻さず、その選手の詳細を出す。
+            if (_last != null && !_state.Has(_last)) { _last = null; _hasHovered = false; _locked = -1; }
+            // 選手を指名して開いた（通知フィード issue #1474・試合結果からの戻り）: 先頭行へ戻さず、その選手の詳細を出す。
             var pinned = PlayerSelection.Pinned;
             if (pinned) { _hasHovered = true; PlayerSelection.Pinned = false; }
+            // 固定は、よその画面で別の選手に替わっていたら外す（選手分析の名簿・通知）。
+            if (_locked != PlayerSelection.Index) _locked = -1;
 
             // 詳細は同じ GameObject の PlayerDetailController が自分の OnEnable（この後に走る）で
             // PlayerSelection.Index を描く。ここで RenderForSelection を呼ぶと、初回は Detail の
             // _state が未生成で NullReferenceException になり、2回目以降も前回の古い木へ描くだけ（issue #2639）。
             Render();
+            ScrollToSelected();
         }
 
         private void OnDisable()
@@ -54,124 +81,172 @@ namespace KokoSim.Unity.Players
 
         // 全タブ共通の進週処理へ集約（大会モード中はホームへ回送して日送りへ引き継ぐ）。
         // 年度替わりで部員が入れ替わったら一覧を引き直し、右ペインの選択も先頭へ戻す（issue #1250）。
-        private void OnAdvance() => KokoSim.Unity.Shell.WeekAdvance.FromSideScreen(() =>
+        private void OnAdvance() => WeekAdvance.FromSideScreen(() =>
         {
             var changed = _state.SyncRoster();
-            if (changed) _hasHovered = false;
+            if (changed) { _hasHovered = false; _locked = -1; }
             Render();
             if (changed) _detail?.RenderForSelection();
         });
 
+        // ===== 見出し（押すと並べ替え） =====
+
+        private void BuildHead()
+        {
+            var host = _root.Q<VisualElement>("roster-head");
+            _heads.Clear();
+            if (host == null) return;
+            host.Clear();
+            foreach (var (key, label, column) in Columns)
+            {
+                var head = new VisualElement();
+                head.AddToClassList("pl-head");
+                head.AddToClassList(column);
+                var text = Text(label, "pl-head__t", "f-body");
+                var arrow = new SortArrow();
+                head.Add(text);
+                head.Add(arrow);
+                if (key == PlayerSort.Name) head.Add(_count = Text("", "pl-head__n", "f-minor"));
+                var sort = key;
+                head.RegisterCallback<ClickEvent>(_ => PressHead(sort));
+                host.Add(head);
+                _heads[key] = (text, arrow);
+            }
+        }
+
+        private void PressHead(PlayerSort column)
+        {
+            _state.Press(column);
+            Render();
+            if (_rowsHost != null) _rowsHost.scrollOffset = Vector2.zero;
+            _detail?.RenderForSelection();   // まだ選んでいなければ Render が先頭行を選び直すので詳細も合わせる（#3094）
+        }
+
+        // ===== 行 =====
+
         private void Render()
         {
             var v = _state.BuildView();
-
-            SetText("counts", "計" + v.Total + "名");
-            SetText("sort-btn", "並び: " + v.SortLabel);
+            if (_count != null) _count.text = v.Total + "人";
+            foreach (var kv in _heads)
+            {
+                var on = kv.Key == v.Sort;
+                kv.Value.Text.EnableInClassList("f-body", !on);
+                kv.Value.Text.EnableInClassList("f-body-bd", on);
+                kv.Value.Arrow.Set(on, v.Descending);
+            }
 
             // 共通トップバー（スコアボード）: 掲示板の升目（週・夏予選までの残り）とチーム総合力ランクを埋める。
-            KokoSim.Unity.Components.ScoreboardStrip.Fill(_root);
-            KokoSim.Unity.Shell.TopBarMeters.Fill(_root);   // 部費残高・名声（ManagerService 単一ソース）
+            ScoreboardStrip.Fill(_root);
+            TopBarMeters.Fill(_root);   // 部費残高・名声（ManagerService 単一ソース）
 
-            var rows = _root.Q<VisualElement>("player-rows");
-            if (rows == null) return;
+            if (_rowsHost == null) return;
 
-            // 初回描画（未ホバー）は先頭行を既定選択にする。ホバー後は上書きしない
+            // 初回描画（まだ選んでいない）は先頭行を既定選択にする。選んだ後は上書きしない
             // （並び替え等の再描画のたびに選択が先頭へ戻らないようにする）。
             if (!_hasHovered && v.Rows.Count > 0) PlayerSelection.Index = v.Rows[0].Index;
 
-            rows.Clear();
-            foreach (var r in v.Rows) rows.Add(BuildRow(r));
+            _rowsHost.Clear();
+            _rows.Clear();
+            foreach (var r in v.Rows)
+            {
+                var row = BuildRow(r);
+                _rows[r.Index] = row;
+                _rowsHost.Add(row);
+            }
+            MarkRows();
         }
 
         private VisualElement BuildRow(PlayerRow r)
         {
             var row = new VisualElement();
-            row.AddToClassList("row-panel");   // 共通部品：白パネル＋インク枠＋ベタ影（components.uss）
+            row.AddToClassList("pl-line");
+            row.AddToClassList("pl-row");
 
-            // マスターディテール化（issue #131）: クリックで別画面へ遷移せず、ホバーで右ペインの
-            // 能力詳細を差し替える。ハイライトは components.uss の .row-panel:hover（桜淡）をそのまま使う。
-            var idx = r.Index;
-            row.RegisterCallback<PointerEnterEvent>(_ =>
+            var no = Column("pl-c-no");
+            no.Add(r.UniformNumber > 0 ? new NumberPatch(r.UniformNumber) : Text("—", "pl-row__none", "f-num"));   // ベンチ外は布なし
+            row.Add(no);
+
+            var name = Column("pl-c-name");
+            name.Add(Text(r.Name, "pl-row__name", "f-display"));
+            row.Add(name);
+
+            var grade = Column("pl-c-grade");
+            grade.Add(UiComponents.GradeChip(r.GradeYear));
+            row.Add(grade);
+
+            foreach (var p in r.Powers)
             {
-                _hasHovered = true;
-                PlayerSelection.Index = idx;
-                _detail?.RenderForSelection();
-            });
-
-            row.Add(NumberCell(r.UniformNumber));
-            var nameCell = Cell(r.Name, "cell--name");
-            nameCell.AddToClassList("f-display");   // 人名は明朝（列幅のクラスと分ける・#3015）
-            row.Add(nameCell);
-            // 学年は学年色のチップ（GradeChip）。列は固定幅
-            // （flex-basis:0 の比例配分だと詰まった行で幅0になり文字が隣列へ重なる）。
-            var gradeCell = new VisualElement();
-            gradeCell.AddToClassList("cell");
-            gradeCell.AddToClassList("cell--grade");
-            gradeCell.Add(UiComponents.GradeChip(r.GradeYear, UiComponents.GradeChipSize.Md));
-            row.Add(gradeCell);
-
-            // カテゴリ別ランク（打撃力/走力/守備力/投手力）: 総合ランクは廃止（Issue #30・2026-07-22 owner決定）。
-            // 2段組（上=打撃力・走力／下=守備力・投手力）＋右寄せで折返しの崩れをなくす（owner指示・2026-07-24）。
-            var ability = new VisualElement();
-            ability.AddToClassList("cell");
-            ability.AddToClassList("cell--wide");
-            ability.Add(UiComponents.CategoryRankChipsTwoRow(r.Strength));
-            row.Add(ability);
-
-            // 故障（設計書03 §3.5・UI原則⑥）: 怪我中だけ「傷病名・段階」を警告表示する。
-            // 調子は試合にしか影響しないため日常画面には出さない（issue #214: 表示は試合系画面に限定）。
-            var injury = new VisualElement();
-            injury.AddToClassList("cell");
-            injury.AddToClassList("cell--narrow");
-            if (r.Injury.Length > 0)
-            {
-                var injuryLabel = new Label(InjuryText(r.Injury));
-                injuryLabel.AddToClassList("cell");
-                injuryLabel.AddToClassList("cell--warn");
-                injury.Add(injuryLabel);
+                var cell = Column("pl-c-power");
+                cell.AddToClassList("pl-power");
+                cell.Add(UiComponents.RankChip(p.Grade, RankChipSize.Small));
+                cell.Add(Text(p.Value.ToString(), "pl-power__v", "f-num-bd"));
+                row.Add(cell);
             }
+
+            var injury = Column("pl-c-injury");
+            if (r.InjuryWeeks > 0) injury.Add(Text("あと" + r.InjuryWeeks + "週", "pl-row__injury", "f-body-bd"));
             row.Add(injury);
 
+            // 選んでいる行の枠（中身の位置を動かさないよう、上に重ねる）
+            var frame = new VisualElement { pickingMode = PickingMode.Ignore };
+            frame.AddToClassList("pl-row__frame");
+            row.Add(frame);
+
+            var idx = r.Index;
+            row.RegisterCallback<PointerEnterEvent>(_ => { if (_locked < 0) Select(idx); });
+            row.RegisterCallback<ClickEvent>(_ =>
+            {
+                _locked = _locked == idx ? -1 : idx;
+                Select(idx);
+            });
             return row;
+        }
+
+        private void Select(int index)
+        {
+            _hasHovered = true;
+            var changed = PlayerSelection.Index != index;
+            PlayerSelection.Index = index;
+            _last = _state.At(index);
+            MarkRows();
+            if (changed) _detail?.RenderForSelection();
+        }
+
+        private void MarkRows()
+        {
+            foreach (var kv in _rows)
+            {
+                kv.Value.EnableInClassList("pl-row--on", kv.Key == PlayerSelection.Index);
+                kv.Value.EnableInClassList("pl-row--locked", kv.Key == _locked);
+            }
+        }
+
+        /// <summary>選んでいる選手の行が見える所まで名簿を送る（通知から指名して開いたとき・試合結果から戻ったとき）。</summary>
+        private void ScrollToSelected()
+        {
+            if (_rowsHost == null || !_rows.TryGetValue(PlayerSelection.Index, out var row)) return;
+            void OnLayout(GeometryChangedEvent _)
+            {
+                row.UnregisterCallback<GeometryChangedEvent>(OnLayout);
+                _rowsHost.ScrollTo(row);
+            }
+            row.RegisterCallback<GeometryChangedEvent>(OnLayout);
         }
 
         // ===== 補助 =====
 
-        /// <summary>
-        /// 故障欄の字（「傷病名・程度」）。傷病名の途中で折り返さず、「・」の後で2行に割る（issue #1533）。
-        /// 傷病名＋「・」をひと続き（nobr）にする＝「疲労性炎／症・中度」と語の途中で割れない。
-        /// </summary>
-        private static string InjuryText(string injury)
+        private static VisualElement Column(string column)
         {
-            var dot = injury.IndexOf('・');
-            if (dot <= 0) return injury;
-            return "<nobr>" + injury.Substring(0, dot + 1) + "</nobr>" + injury.Substring(dot + 1);
+            var e = new VisualElement();
+            e.AddToClassList(column);
+            return e;
         }
 
-        // 背番号セル（issue #131）: 数字だけなのでコンデンス体（f-num）。列幅・右揃えは .cell--no（PlayerList.uss）。
-        private static Label NumberCell(string text)
+        private static Label Text(string text, params string[] classes)
         {
             var l = new Label(text);
-            l.AddToClassList("cell");
-            l.AddToClassList("cell--no");
-            l.AddToClassList("f-num-bd");
-            return l;
-        }
-
-        private void SetText(string name, string text)
-        {
-            var label = _root.Q<Label>(name);
-            if (label != null) { label.text = text; return; }
-            var btn = _root.Q<Button>(name);
-            if (btn != null) btn.text = text;
-        }
-
-        private static Label Cell(string text, string modifier)
-        {
-            var l = new Label(text);
-            l.AddToClassList("cell");
-            if (!string.IsNullOrEmpty(modifier)) l.AddToClassList(modifier);
+            foreach (var c in classes) l.AddToClassList(c);
             return l;
         }
     }

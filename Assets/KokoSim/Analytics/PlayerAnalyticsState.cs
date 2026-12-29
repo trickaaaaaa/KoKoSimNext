@@ -11,6 +11,7 @@ using KokoSim.Engine.Nation;
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Season;
 using KokoSim.Engine.Stats;
+using KokoSim.Unity.MatchResult;   // AppearanceView / GameOutcome
 using KokoSim.Unity.Players;
 using KokoSim.Unity.Shell;
 
@@ -78,9 +79,7 @@ namespace KokoSim.Unity.Analytics
         public MetricValue Ops;
     }
 
-    /// <summary>直近の試合の表の1行（文字はここで整える＝画面は並べるだけ）。</summary>
-    public enum PlayerAnalyticsOutcome { Win, Loss, Draw }
-
+    /// <summary>直近の試合・登板の記録の表の1行（文字はここで整える＝画面は並べるだけ）。</summary>
     public sealed class PlayerAnalyticsGameRow
     {
         public string Date = "";
@@ -88,9 +87,11 @@ namespace KokoSim.Unity.Analytics
         public string Round = "";
         public string Opponent = "";
         /// <summary>勝敗の種別（見せ方のための値＝勝敗の札の色。2026-12-02 のリデザイン）。</summary>
-        public PlayerAnalyticsOutcome Outcome;
+        public GameOutcome Outcome;
         /// <summary>スコア（自校-相手）。</summary>
         public string Score = "";
+        /// <summary>打順・途中出場の種類・就いた位置（issue #3454）。練習試合は記録が無いので null＝空欄。</summary>
+        public AppearanceView Appearance;
         public PlayerGameLogRow Row;
     }
 
@@ -285,11 +286,14 @@ namespace KokoSim.Unity.Analytics
             view.PullOnLeft = balls.Count(b => b.Side == Handedness.Left) <= balls.Count(b => b.Side != Handedness.Left)
                 && !(balls.Count == 0 && p.Bats == Handedness.Left);
 
-            foreach (var row in calc.GameLog(query))
+            var official = OfficialCareer.GamesOf(
+                GameSession.Current.MatchHistory.ForSchool(MatchRecordBook.ManagerKey), p.Name, p.Grade, GameClock.YearIndex);
+            if (scope == AnalyticsScopeSelection.Tournament)
             {
-                if (row.Batting is not null && view.RecentGames.Count < RecentGameLimit) view.RecentGames.Add(GameRow(row));
-                if (row.Pitching is not null && view.Outings.Count < RecentGameLimit) view.Outings.Add(GameRow(row));
+                var cup = view.SelectedTournamentIndex < 0 ? null : options[view.SelectedTournamentIndex];
+                official.RemoveAll(g => cup == null || g.Record.Year != cup.Year || g.Record.Kind != cup.Kind);
             }
+            (view.RecentGames, view.Outings) = GameRows(calc.GameLog(query), official, RecentGameLimit);
 
             if (view.HasPitching) BuildPitching(view, calc, query);
 
@@ -397,7 +401,56 @@ namespace KokoSim.Unity.Analytics
             _ => SprayDotKind.Out,
         };
 
-        private static PlayerAnalyticsGameRow GameRow(PlayerGameLogRow row)
+        /// <summary>
+        /// 直近の試合（打撃）と登板の記録の行。1球の記録から作る行（<paramref name="log"/>・新しい順）に、公式戦だけ
+        /// 戦績の記録（<paramref name="official"/>・古い順）から打順・途中出場の種類・就いた位置を足す。
+        /// 打席が無くても打順に入った公式戦（代走・守備だけ）は、打撃の表に数字0の行で出す（issue #3454）。
+        /// </summary>
+        public static (List<PlayerAnalyticsGameRow> Batting, List<PlayerAnalyticsGameRow> Pitching) GameRows(
+            IReadOnlyList<PlayerGameLogRow> log, IReadOnlyList<OfficialGame> official, int limit)
+        {
+            var byGame = new Dictionary<(int, TournamentKind, int, int, string), OfficialGame>();
+            foreach (var g in official) byGame[KeyOf(g.Record)] = g;
+
+            var batting = new List<PlayerAnalyticsGameRow>();
+            var pitching = new List<PlayerAnalyticsGameRow>();
+            foreach (var row in log)
+            {
+                OfficialGame game = null;
+                if (row.Kind is { } kind)
+                {
+                    var key = (row.Year, kind, row.Month, row.Day, row.RoundName);
+                    if (byGame.TryGetValue(key, out game)) byGame.Remove(key);
+                }
+                if (row.Batting is not null) batting.Add(GameRow(row, game));
+                else if (game?.Appearance.Batting != null) batting.Add(GameRow(row with { Batting = NoPlateAppearance }, game));
+                if (row.Pitching is not null) pitching.Add(GameRow(row, game));
+            }
+
+            // 1球の記録に本人の打席も投球も無い公式戦＝代走・守備だけ。日付の順に差し込む
+            foreach (var g in official)
+            {
+                var r = g.Record;
+                if (g.Appearance.Batting == null || !byGame.ContainsKey(KeyOf(r))) continue;
+                var row = GameRow(new PlayerGameLogRow
+                {
+                    Year = r.Year, Month = r.Month, Day = r.Day, Kind = r.Kind, RoundName = r.RoundName, OpponentName = r.OpponentName,
+                    OwnRuns = r.OwnRuns, OpponentRuns = r.OpponentRuns, Batting = NoPlateAppearance,
+                }, g);
+                var at = batting.FindIndex(b => DateOrder(b.Row) < DateOrder(row.Row));
+                batting.Insert(at < 0 ? batting.Count : at, row);
+            }
+            return (batting.Take(limit).ToList(), pitching.Take(limit).ToList());
+        }
+
+        private static readonly BattingCounts NoPlateAppearance = new BattingCounts { Games = 1 };
+
+        private static (int, TournamentKind, int, int, string) KeyOf(MatchRecord r) => (r.Year, r.Kind, r.Month, r.Day, r.RoundName);
+
+        /// <summary>年度の中の日付の並び（4月始まり）。</summary>
+        private static int DateOrder(PlayerGameLogRow r) => r.Year * 1000 + (r.Month + 8) % 12 * 40 + r.Day;
+
+        private static PlayerAnalyticsGameRow GameRow(PlayerGameLogRow row, OfficialGame game)
         {
             return new PlayerAnalyticsGameRow
             {
@@ -405,9 +458,10 @@ namespace KokoSim.Unity.Analytics
                 Tournament = row.Kind is { } k ? TournamentShortName(k) : "練習試合",
                 Round = row.Kind is null ? "" : row.RoundName,
                 Opponent = row.OpponentName,
-                Outcome = row.OwnRuns > row.OpponentRuns ? PlayerAnalyticsOutcome.Win
-                    : row.OwnRuns < row.OpponentRuns ? PlayerAnalyticsOutcome.Loss : PlayerAnalyticsOutcome.Draw,
+                Outcome = row.OwnRuns > row.OpponentRuns ? GameOutcome.Win
+                    : row.OwnRuns < row.OpponentRuns ? GameOutcome.Loss : GameOutcome.Draw,
                 Score = row.OwnRuns + "-" + row.OpponentRuns,
+                Appearance = game == null ? null : AppearanceView.Of(game.Appearance),
                 Row = row,
             };
         }

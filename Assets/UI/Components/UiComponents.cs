@@ -40,6 +40,8 @@ namespace KokoSim.Unity.Components
         public bool KeepChipSlot;        // true かつチップ無しのとき、チップ幅の空き枠を置く
         // --- バーを出さず、ランクチップの右に数値だけ置く（試合中の選手能力の野手・投手の欄・issue #3432）。HideBar と併用。 ---
         public bool ValueWithoutBar;
+        // --- 数字をランクのすぐ右に置き、横棒を右端まで伸ばす（選手一覧・issue #3454）。 ---
+        public bool ValueBeforeBar;
     }
 
     /// <summary>
@@ -136,7 +138,7 @@ namespace KokoSim.Unity.Components
         /// カテゴリ別ランクのコンパクト版（1字ラベル「打走守投」＋小チップ）。行のメタ枠など
         /// 幅の限られた場所用（Issue #133・練習計画）。フル版と同じくラベル＋文字併記（UI原則③）。
         /// <paramref name="small"/>＝比較カード埋め込み用（issue #452）。カード幅（約156px）に4組を
-        /// <b>1行で</b>収める＝2段組（<see cref="CategoryRankChipsTwoRow"/>）より縦に42px薄い。
+        /// <b>1行で</b>収める。
         /// 比較列は表13行＋守備適性の帯を同時に見せたいので、この縦の差がそのまま効く。
         /// </summary>
         public static VisualElement CategoryRankChipsCompact(PlayerStrength s, bool small = false)
@@ -158,37 +160,6 @@ namespace KokoSim.Unity.Components
             lbl.AddToClassList("cat-rank-chips__label");
             box.Add(lbl);
             box.Add(RankChipLegacy(tier.ToString()));
-        }
-
-        /// <summary>
-        /// カテゴリ別ランクの2段組（上=打撃力・走力／下=守備力・投手力）。1段4組では行幅が足りず
-        /// 中途半端に折り返す一覧行用（選手一覧）。ラベルを固定幅・右揃えにして上下段のチップ列を
-        /// 縦に揃える（UI原則①「整列で捌く」③「桁を揃える」）。
-        /// </summary>
-        public static VisualElement CategoryRankChipsTwoRow(PlayerStrength s)
-        {
-            var box = new VisualElement();
-            box.AddToClassList("cat-rank-rows");
-            box.Add(CategoryChipRow("打撃力", s.BattingTier, "走力", s.MobilityTier));
-            box.Add(CategoryChipRow("守備力", s.DefenseTier, "投手力", s.PitchingTier));
-            return box;
-        }
-
-        private static VisualElement CategoryChipRow(string label1, Tier t1, string label2, Tier t2)
-        {
-            var row = new VisualElement();
-            row.AddToClassList("cat-rank-rows__row");
-            AddCategoryPair(row, label1, t1);
-            AddCategoryPair(row, label2, t2);
-            return row;
-        }
-
-        private static void AddCategoryPair(VisualElement row, string label, Tier tier)
-        {
-            var lbl = new Label(label);
-            lbl.AddToClassList("cat-rank-rows__label");
-            row.Add(lbl);
-            row.Add(RankChipLegacy(tier.ToString()));
         }
 
         // ===== LabeledStackBar（区切りに名前と数を書く積み上げ横棒・練習画面のリデザイン） =====
@@ -867,6 +838,15 @@ namespace KokoSim.Unity.Components
 
             if (!d.HideBar)
             {
+                Label val = null;
+                if (!string.IsNullOrEmpty(d.Value))
+                {
+                    val = new Label(d.Value);
+                    val.AddToClassList("abil-row__value");
+                    val.AddToClassList("f-num-bd");   // 能力の数字は主役＝太字（#3445。部品駆動の全画面へ一括適用）
+                }
+                if (val != null && d.ValueBeforeBar) row.Add(val);
+
                 var bar = new VisualElement();
                 bar.AddToClassList("abil-row__bar");
                 var fill = new VisualElement();
@@ -876,13 +856,7 @@ namespace KokoSim.Unity.Components
                 bar.Add(fill);
                 row.Add(bar);
 
-                if (!string.IsNullOrEmpty(d.Value))
-                {
-                    var val = new Label(d.Value);
-                    val.AddToClassList("abil-row__value");
-                    val.AddToClassList("f-num-bd");   // 能力の数字は主役＝太字（#3445。部品駆動の全画面へ一括適用）
-                    row.Add(val);
-                }
+                if (val != null && !d.ValueBeforeBar) row.Add(val);
             }
             else if (d.ValueWithoutBar && !string.IsNullOrEmpty(d.Value))
             {
@@ -1144,51 +1118,6 @@ namespace KokoSim.Unity.Components
             return wrap;
         }
 
-        // ===== LeanRow（性格の軸の傾き: 選手詳細の性格の欄。設計書23 §4・issue #935） =====
-
-        /// <summary>
-        /// 性格の軸1本の「どちら側に見えるか」を、両端の言葉と6マスの升目で示す（見立てた側の3マスを墨で塗る）。
-        /// 値は出さない＝見極めで分かるのは高い側か低い側かだけで、見誤ることもある（設計書23 §1.5・監督決定 2026-11-14）。
-        /// <paramref name="seenHigh"/> が null（未判明）なら軸の名前と「？」だけを出す。
-        /// </summary>
-        public static VisualElement LeanRow(string axisName, string highWord, string lowWord, bool? seenHigh)
-        {
-            var row = new VisualElement();
-            row.AddToClassList("lean-row");
-            if (seenHigh == null)
-            {
-                var name = new Label(axisName);
-                name.AddToClassList("lean-row__word");
-                name.AddToClassList("lean-row__word--high");
-                row.Add(name);
-                var q = new Label("？");
-                q.AddToClassList("lean-row__unknown");
-                row.Add(q);
-                return row;
-            }
-            bool high = seenHigh.Value;
-            var hi = new Label(highWord);
-            hi.AddToClassList("lean-row__word");
-            hi.AddToClassList("lean-row__word--high");
-            if (!high) hi.AddToClassList("lean-row__word--off");
-            row.Add(hi);
-            var pips = new VisualElement();
-            pips.AddToClassList("lean-row__pips");
-            for (var i = 0; i < 6; i++)
-            {
-                var pip = new VisualElement();
-                pip.AddToClassList("lean-row__pip");
-                if (high ? i < 3 : i >= 3) pip.AddToClassList("lean-row__pip--on");
-                pips.Add(pip);
-            }
-            row.Add(pips);
-            var lo = new Label(lowWord);
-            lo.AddToClassList("lean-row__word");
-            if (high) lo.AddToClassList("lean-row__word--off");
-            row.Add(lo);
-            return row;
-        }
-
         // ===== Timeline（キャリア年表の縦軸＋節点。設計書16 §10.2 の穴#7・issue #586） =====
 
         /// <summary>キャリア年表の1節点。</summary>
@@ -1270,12 +1199,13 @@ namespace KokoSim.Unity.Components
         /// 投球回の値を Label に入れる。端数があれば整数部は本来の大きさ、「1/3」だけ小さく組む
         /// （⅓ ⅔ は字形が無いので整数＋小さな「1/3」。UI原則・書体ルール）。端数が無い文字列はそのまま。
         /// </summary>
-        public static Label SetInnings(Label label, string text)
+        /// <param name="fracPx">分数の大きさ（px）。0＝整数部の60%。小さい字の行では12を渡す（文字の下限の例外は12px）。</param>
+        public static Label SetInnings(Label label, string text, int fracPx = 0)
         {
             var (whole, frac) = KokoSim.Engine.Stats.InningsFormat.Split(text);
             if (frac.Length == 0) { label.text = text ?? ""; return label; }
             label.enableRichText = true;
-            label.text = whole + "<size=60%> " + frac + "</size>";
+            label.text = whole + "<size=" + (fracPx > 0 ? fracPx + "px" : "60%") + "> " + frac + "</size>";
             return label;
         }
 

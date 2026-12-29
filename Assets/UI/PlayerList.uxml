@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 選手一覧＋能力詳細（マスターディテール, issue #131）。上部は Home/練習 と同じ共通トップバー
-     （Components/TopBar.uxml）を単一ソースとして使う。TopBar は固定・スクロール外。
-     スキンは設計書22のスコアブック（ルートの `sbk`）。
+<!-- 選手一覧＋選手の詳細（マスターディテール・issue #131。2026-12-29 に作り直し＝issue #3454）。上部は Home/練習 と同じ
+     共通トップバー（Components/TopBar.uxml）を単一ソースとして使う。スキンは設計書22のスコアブック（ルートの `sbk`）。
 
-     レイアウト（issue #131 owner選択 A-①）: 左＝部員名簿・右＝能力詳細の独立2ペイン。
-     行をホバーするだけで右ペインが更新される（画面遷移なし）。左右とも独自スクロール。
-     右ペインの中身は旧 PlayerDetail.uxml の pd2-* 本体をそのまま埋め込む（スコアボードヘッダー
-     ／ナビ／「一覧へ戻る」は独立画面だった頃の導線なので落とす）。 -->
+     左＝1人1行の名簿（22人がスクロールなしで見える。見出しを押すと並べ替え）・右＝1人の紙1枚。
+     行に乗せると右が替わり、押すと固定する。余白でなく整列で読ませる＝カードを重ねず、題字と墨の下線で区切る
+     （試合中の選手能力 #3432 と同じ組み方）。 -->
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Template name="TopBar" src="Components/TopBar.uxml" />
     <Style src="tokens.uss" />
@@ -16,175 +14,107 @@
     <Style src="PlayerList.uss" />
     <ui:VisualElement class="root ui-root sbk">
 
-      <!-- ===== 共通トップバー（スコアボード＋ナビ・単一ソース） ===== -->
       <ui:Instance template="TopBar" class="topbar-slot" />
 
-      <!-- ===== マスターディテール：左=部員名簿／右=能力詳細（独立2ペインスクロール） ===== -->
-      <ui:VisualElement class="pl-split">
+      <ui:VisualElement class="pl-body">
 
-        <ui:ScrollView mode="Vertical" class="pl-split__left scroll">
-          <ui:VisualElement class="main">
-            <ui:VisualElement class="col-full">
+        <!-- ===== 左：名簿 ===== -->
+        <ui:VisualElement class="pl-paper pl-list">
+          <ui:VisualElement name="roster-head" class="pl-line pl-line--head" />
+          <ui:ScrollView name="player-rows" mode="Vertical" class="pl-rows" />
+        </ui:VisualElement>
 
-              <!-- 部員名簿カード＝案ロ（背面プレート）でベタ影を出す主役カード。
-                   子順は「影→前面」（後の兄弟が上に描画される）。 -->
-              <ui:VisualElement class="nb-plate">
-                <ui:VisualElement class="nb-plate__shadow" />
-                <ui:VisualElement class="nb-plate__front">
+        <!-- ===== 右：選んでいる1人 ===== -->
+        <ui:VisualElement class="pl-paper pl-one">
 
-                  <!-- 見出しプレート（芝・白抜き題字）＝PlateHeader 部品 -->
-                  <ui:VisualElement class="plate-header plate-header--grass">
-                      <ui:Label class="plate-header__title" text="部員名簿" />
-                      <ui:Label name="counts" class="plate-header__sub" text="計28名" />
-                      <ui:VisualElement class="plate-header__spacer" />
-                      <ui:Button name="sort-btn" class="tool-btn" text="並び: 総合順" />
+          <!-- 投/野の役割表記は出さない（役割はプレイヤーが決める, Issue #93）。識別は背番号と名前。 -->
+          <ui:VisualElement class="pl-top">
+            <ui:VisualElement name="number" class="pl-top__no" />
+            <ui:Label name="name" class="pl-top__name f-display" text="三宅 航平" />
+            <ui:VisualElement name="meta-grade" class="pl-top__grade" />
+            <ui:Label name="captain-badge" class="pl-top__captain f-body-bd" text="主将" />
+            <ui:VisualElement class="pl-top__meta">
+              <ui:Label name="meta-tb" class="pl-top__tb f-body" text="右投右打" />
+              <ui:VisualElement class="pl-top__notes">
+                <ui:Label name="meta-injury" class="pl-top__injury f-body-bd" text="" />
+                <ui:VisualElement name="meta-promise" />
+              </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="sbk-seg pl-top__tabs">
+              <ui:Label name="tab-abilities-btn" class="sbk-seg__opt f-body-bd" text="能力" />
+              <ui:Label name="tab-stats-btn" class="sbk-seg__opt f-body-bd" text="成績" />
+            </ui:VisualElement>
+            <!-- 別画面「選手分析」への入口（設計書24 §14・issue #1959）。戻り先はこの画面（元の選手・元のタブ）。 -->
+            <ui:Button name="open-analytics" text="選手分析" class="choice-btn pl-top__analytics f-body-bd" />
+          </ui:VisualElement>
+
+          <!-- ===== 能力（スクロールなしの1画面） ===== -->
+          <ui:VisualElement name="tab-abilities" class="pl-abil">
+            <ui:VisualElement class="pl-abil__main">
+              <ui:VisualElement class="pl-abil__upper">
+                <ui:VisualElement class="pl-half">
+                  <ui:VisualElement class="pl-sec"><ui:Label class="pl-sec__t f-display" text="野手能力" /></ui:VisualElement>
+                  <ui:VisualElement name="fielder-abils" class="pl-abils" />
+                </ui:VisualElement>
+                <ui:VisualElement class="pl-half pl-half--next">
+                  <ui:VisualElement class="pl-sec"><ui:Label class="pl-sec__t f-display" text="守備力" /></ui:VisualElement>
+                  <ui:VisualElement name="field-map" class="pl-field" />
+                </ui:VisualElement>
+              </ui:VisualElement>
+              <ui:VisualElement class="pl-abil__lower">
+                <ui:VisualElement class="pl-growthbox">
+                  <ui:VisualElement class="pl-sec">
+                    <ui:Label class="pl-sec__t f-display" text="成長推移" />
+                    <ui:VisualElement class="sbk-seg pl-seg">
+                      <ui:Label name="growth-tab-batting" class="sbk-seg__opt f-body-bd" text="打撃" />
+                      <ui:Label name="growth-tab-pitching" class="sbk-seg__opt f-body-bd" text="投手" />
+                      <ui:Label name="growth-tab-defense" class="sbk-seg__opt f-body-bd" text="守備・走塁" />
+                    </ui:VisualElement>
                   </ui:VisualElement>
-
-                  <!-- テーブル地＝薄い土の井（共通部品 row-well）。この上に白い行パネル（row-panel）を積む。 -->
-                  <ui:VisualElement class="row-well">
-                      <ui:VisualElement class="pl-thead">
-                          <ui:Label class="cell cell--head cell--no" text="番" />
-                          <ui:Label class="cell cell--head cell--name" text="選手" />
-                          <ui:Label class="cell cell--head cell--grade" text="学年" />
-                          <ui:Label class="cell cell--head cell--wide" text="カテゴリ別ランク" />
-                          <ui:Label class="cell cell--head cell--narrow" text="故障" />
-                      </ui:VisualElement>
-                      <ui:VisualElement name="player-rows" />
-                  </ui:VisualElement>
-
+                  <ui:VisualElement name="growth" class="pl-growth" />
+                </ui:VisualElement>
+                <ui:VisualElement class="pl-radarbox">
+                  <ui:VisualElement class="pl-sec"><ui:Label class="pl-sec__t f-display" text="能力バランス" /></ui:VisualElement>
+                  <ui:VisualElement name="radar" class="pl-radar" />
                 </ui:VisualElement>
               </ui:VisualElement>
-
-            </ui:VisualElement>
-          </ui:VisualElement>
-
-        </ui:ScrollView>
-
-        <!-- ===== 右ペイン：能力詳細（ホバー中の選手を表示・旧 PlayerDetail.uxml の pd2-* 本体） ===== -->
-        <ui:ScrollView mode="Vertical" class="pl-split__right scroll">
-
-          <!-- ===== プレイヤーヘッダー ===== -->
-          <ui:VisualElement class="pd2-head">
-            <!-- 投/野の役割表記は出さない（役割はプレイヤーが決める, Issue #93）。識別は背番号と名前。 -->
-            <ui:VisualElement class="pd2-numbox">
-              <ui:Label name="number" class="pd2-numbox__no" text="1" />
-            </ui:VisualElement>
-            <ui:VisualElement class="pd2-headmain">
-              <ui:VisualElement class="pd2-headmain__top">
-                <ui:VisualElement class="pd2-nameline">
-                  <ui:Label name="name" class="pd2-name" text="三宅 航平" />
-                  <ui:Label name="captain-badge" class="pd2-captain" text="主将" />
-                </ui:VisualElement>
-                <ui:VisualElement class="pd2-meta">
-                  <ui:VisualElement name="meta-grade" class="pd2-meta__i pd2-meta__chip" />
-                  <ui:Label name="meta-tb" class="pd2-meta__i" text="右投右打" />
-                  <ui:Label name="meta-injury" class="pd2-meta__i pd2-meta__i--injury" text="" />
-                  <ui:VisualElement name="meta-promise" class="pd2-meta__promise" />
-                </ui:VisualElement>
+              <ui:VisualElement class="pl-skills">
+                <ui:VisualElement class="pl-sec"><ui:Label class="pl-sec__t f-display" text="特殊能力" /></ui:VisualElement>
+                <ui:Label name="skills-empty" class="pl-empty f-minor" text="特殊能力はまだ発見されていません" />
+                <ui:ScrollView name="skills-list" mode="Vertical" class="pl-skills__list" />
               </ui:VisualElement>
-              <!-- 別画面「選手分析」への入口（設計書24 §14・issue #1959）。戻り先はこの画面（元の選手・元のタブ）。 -->
-              <ui:Button name="open-analytics" text="選手分析" class="choice-btn pd2-analytics-btn" />
             </ui:VisualElement>
-          </ui:VisualElement>
-
-          <!-- ===== タブ（能力 / 成績, issue #77） ===== -->
-          <ui:VisualElement name="pd2-tabs" class="pd2-tabs">
-            <ui:Label name="tab-abilities-btn" class="pd2-tab pd2-tab--on" text="能力" />
-            <ui:Label name="tab-stats-btn" class="pd2-tab" text="成績" />
-          </ui:VisualElement>
-
-          <!-- ===== 能力タブ ===== -->
-          <ui:VisualElement name="tab-abilities">
-
-          <!-- ===== 能力（投手・野手 2カラム） ===== -->
-          <ui:VisualElement class="pd2-row">
-            <ui:VisualElement class="card card--half">
-              <ui:VisualElement class="card__hd">
-                <ui:Label class="card__hd-title" text="投手能力" />
+            <ui:VisualElement class="pl-abil__side">
+              <ui:VisualElement class="pl-abil__upper pl-abil__upper--col">
+                <ui:VisualElement class="pl-sec"><ui:Label class="pl-sec__t f-display" text="投手能力" /></ui:VisualElement>
+                <ui:VisualElement name="pitcher-abils" class="pl-abils" />
+                <ui:VisualElement name="pitch-chart" class="pl-chart" />
               </ui:VisualElement>
-              <ui:VisualElement name="pitcher-abils" class="pd2-abils" />
-              <ui:VisualElement name="pitch-chart" class="pd2-pitchchart" />
-            </ui:VisualElement>
-            <ui:VisualElement class="card card--half">
-              <ui:VisualElement class="card__hd">
-                <ui:Label class="card__hd-title" text="野手能力" />
-              </ui:VisualElement>
-              <ui:VisualElement name="fielder-abils" class="pd2-abils" />
-            </ui:VisualElement>
-          </ui:VisualElement>
-
-          <!-- ===== レーダー / 隠しパラメータ ===== -->
-          <ui:VisualElement class="pd2-row">
-            <ui:VisualElement class="card card--radar">
-              <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="能力バランス" /></ui:VisualElement>
-              <ui:VisualElement name="radar" class="pd2-radar" />
-            </ui:VisualElement>
-            <ui:VisualElement class="card card--col">
-              <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="隠しパラメータ（推定）" /></ui:VisualElement>
-              <ui:VisualElement class="card__body">
-                <ui:VisualElement name="hidden-list" />
+              <ui:VisualElement class="pl-hidden">
+                <ui:VisualElement class="pl-sec"><ui:Label class="pl-sec__t f-display" text="隠しパラメータ（推定）" /></ui:VisualElement>
+                <ui:VisualElement name="hidden-list" class="pl-hidden__list" />
               </ui:VisualElement>
             </ui:VisualElement>
           </ui:VisualElement>
 
-          <!-- ===== 成長推移（issue #1027・3年間を横に読むので1行を占める） ===== -->
-          <ui:VisualElement class="pd2-row">
-            <ui:VisualElement class="card card--col">
-              <ui:VisualElement class="card__hd card__hd--tight">
-                <ui:Label class="card__hd-title" text="成長推移" />
-                <ui:VisualElement class="pd2-scope pd2-scope--hd">
-                  <ui:Label name="growth-tab-batting" class="pd2-scope__item pd2-scope__item--on" text="打撃" />
-                  <ui:Label name="growth-tab-pitching" class="pd2-scope__item" text="投手" />
-                  <ui:Label name="growth-tab-defense" class="pd2-scope__item" text="守備・走塁" />
-                </ui:VisualElement>
+          <!-- ===== 成績（通算の決め手の数字＋公式戦の歩み） ===== -->
+          <ui:VisualElement name="tab-stats" class="pl-stats">
+            <ui:VisualElement class="pl-sec">
+              <ui:Label class="pl-sec__t f-display" text="通算" />
+              <ui:VisualElement class="sbk-seg pl-seg">
+                <ui:Label name="scope-official" class="sbk-seg__opt f-body-bd" text="公式戦" />
+                <ui:Label name="scope-career" class="sbk-seg__opt f-body-bd" text="練習試合も含む" />
               </ui:VisualElement>
-              <ui:VisualElement name="growth" class="pd2-growth" />
+            </ui:VisualElement>
+            <ui:VisualElement name="career-totals" class="pl-totals" />
+            <ui:Label name="stats-empty" class="pl-empty f-minor" text="まだ出場がありません" />
+            <ui:VisualElement name="career-walk-panel" class="pl-walk">
+              <ui:VisualElement class="pl-sec"><ui:Label class="pl-sec__t f-display" text="公式戦の歩み" /></ui:VisualElement>
+              <ui:ScrollView name="career-walk" mode="Vertical" class="pl-walk__list" />
             </ui:VisualElement>
           </ui:VisualElement>
 
-          <!-- ===== 特殊能力（球種変化チャートは投手能力カード内へ移設, issue #215） ===== -->
-          <ui:VisualElement class="pd2-row pd2-row--last">
-            <ui:VisualElement class="card card--half">
-              <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="特殊能力" /></ui:VisualElement>
-              <ui:VisualElement class="card__body">
-                <ui:VisualElement name="skills-list" />
-                <ui:Label name="skills-empty" class="pd2-empty" text="特殊能力はまだ発見されていません" />
-              </ui:VisualElement>
-            </ui:VisualElement>
-          </ui:VisualElement>
-
-          </ui:VisualElement>
-          <!-- /能力タブ -->
-
-          <!-- ===== 成績タブ（issue #77） ===== -->
-          <ui:VisualElement name="tab-stats" class="pd2-stats-tab">
-            <ui:VisualElement class="pd2-scope">
-              <ui:Label name="scope-career" class="pd2-scope__item pd2-scope__item--on" text="通算（練習含む）" />
-              <ui:Label name="scope-official" class="pd2-scope__item" text="公式戦通算" />
-              <ui:Label name="scope-tourn" class="pd2-scope__item" text="大会別" />
-            </ui:VisualElement>
-
-            <ui:Label name="stats-empty" class="pd2-empty" text="まだ公式戦の記録がありません" />
-
-            <ui:VisualElement name="scope-panel">
-              <ui:VisualElement name="bat-card" class="card">
-                <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="打撃成績" /></ui:VisualElement>
-                <ui:VisualElement name="bat-cells" class="pd2-statgrid" />
-              </ui:VisualElement>
-              <ui:VisualElement name="pit-card" class="card">
-                <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="投手成績" /></ui:VisualElement>
-                <ui:VisualElement name="pit-cells" class="pd2-statgrid" />
-              </ui:VisualElement>
-            </ui:VisualElement>
-
-            <ui:VisualElement name="tourn-panel" class="card">
-              <ui:VisualElement class="card__hd"><ui:Label class="card__hd-title" text="大会別成績" /></ui:VisualElement>
-              <ui:VisualElement name="tourn-rows" />
-            </ui:VisualElement>
-          </ui:VisualElement>
-
-        </ui:ScrollView>
-
+        </ui:VisualElement>
       </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>
