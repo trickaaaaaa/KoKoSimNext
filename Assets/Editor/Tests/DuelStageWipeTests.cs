@@ -40,6 +40,16 @@ namespace KokoSim.EditorTests
             return rig;
         }
 
+        /// <summary>正面を向いて立ち終わって（つなぎの0.3秒が済んで）からぬぐい始める。足の位置を測る検査用。</summary>
+        private DuelStageRig WipingFromStand(bool left)
+        {
+            var rig = AtPlateAppearanceHead(left);
+            if (!rig.PreparePitcherWipe()) Assert.Ignore("汗ぬぐいの収録か帽子が無い端末");
+            for (int i = 0; i < 6; i++) rig.Tick(Pose);
+            rig.RunPitcherWipe();
+            return rig;
+        }
+
         private static List<DuelStageRig.WipeProbe> Play(DuelStageRig rig, float seconds)
         {
             var l = new List<DuelStageRig.WipeProbe>();
@@ -131,6 +141,55 @@ namespace KokoSim.EditorTests
             foreach (var p in Play(Wiping(left), 3.2f))
                 if (p.Time >= 0.33f && p.Time <= 3.07f)
                     Assert.That(p.HandFromFaceM, Is.GreaterThan(0.08f), $"手が顔に重なる t={p.Time:F2}");
+        }
+
+        // ---- 足腰 ----
+
+        /// <summary>腕を上げる前に、反対の足へ体重が移っている（オーナー承認 2026-12-29）。腰は足より先に止まったままにならない。</summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void WeightMovesToTheOtherFoot_BeforeEachArmGoesUp(bool left)
+        {
+            var rig = WipingFromStand(left); float start = rig.MeasureWipe().HipSideM;   // 動き出す前。右を正とする（左投げは鏡に映るので、骨の名前で見れば同じ向き）
+            var l = Play(rig, 3.5f); float At(float t) { var b = l[0]; foreach (var p in l) if (Mathf.Abs(p.Time - t) < Mathf.Abs(b.Time - t)) b = p; return b.HipSideM; }
+            Assert.That(At(0.42f) - start, Is.LessThan(-0.035f), "脱ぎ始める時には、グラブ側の足へ載っている");
+            Assert.That(At(1.0f) - start, Is.LessThan(-0.035f), "投げる腕でぬぐう間");
+            Assert.That(At(1.67f) - start, Is.GreaterThan(0.035f), "グラブの腕が上がり切る前に、投げる側の足へ載っている");
+            Assert.That(At(2.0f) - start, Is.GreaterThan(0.035f), "グラブの腕でぬぐう間");
+            Assert.That(At(3.45f) - start, Is.EqualTo(0f).Within(0.006f), "横を向く前に真ん中へ戻る");
+        }
+
+        /// <summary>足は着いた場所から滑らず、抜けた側のひざだけが緩む。脚は伸び切らない。</summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void FeetStayPlanted_AndTheFreeKneeBends(bool left)
+        {
+            var l = Play(WipingFromStand(left), 3.45f); var first = l[0];
+            foreach (var p in l)
+            {
+                Assert.That(Vector3.Distance(p.LeftToe, first.LeftToe), Is.LessThan(0.004f), $"左足が滑った t={p.Time:F2}");
+                Assert.That(Vector3.Distance(p.RightToe, first.RightToe), Is.LessThan(0.004f), $"右足が滑った t={p.Time:F2}");
+                Assert.That(Mathf.Min(p.LeftKneeDeg, p.RightKneeDeg), Is.GreaterThan(8f), $"脚が伸び切った t={p.Time:F2}");
+                if (p.Time > 0.7f && p.Time < 1.1f) Assert.That(p.RightKneeDeg - p.LeftKneeDeg, Is.GreaterThan(6f), $"投げる側のひざが緩む t={p.Time:F2}");
+                if (p.Time > 1.7f && p.Time < 2.1f) Assert.That(p.LeftKneeDeg - p.RightKneeDeg, Is.GreaterThan(6f), $"グラブ側のひざが緩む t={p.Time:F2}");
+            }
+        }
+
+        /// <summary>ぬぐう間に腰が止まりきらず、横を向く前に沈んでから伸びる。1コマで飛ばない。</summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void HipsKeepMoving_AndSinkBeforeTheTurn(bool left)
+        {
+            var l = Play(WipingFromStand(left), DuelStageRig.PitcherWipeTotalSeconds); float still = 0f, longest = 0f, low = 9f;
+            for (int i = 1; i < l.Count; i++)
+            {
+                float d = Vector3.Distance(l[i].Hips, l[i - 1].Hips);
+                if (l[i].Time < 3.5f) { still = d < 0.0005f ? still + Pose : 0f; longest = Mathf.Max(longest, still); }
+                if (l[i].Time < 3.5f) Assert.That(d, Is.LessThan(0.07f), $"腰が1コマで飛んだ t={l[i].Time:F2}");
+                if (l[i].Time > 3.6f && l[i].Time < 4.0f) low = Mathf.Min(low, l[i].Hips.y);
+            }
+            Assert.That(longest, Is.LessThan(0.45f), "腰が止まったままの時間");
+            Assert.That(l[^1].Hips.y - low, Is.GreaterThan(0.02f), "沈んでから伸びてセットに入る");
         }
 
         // ---- 長さ ----
