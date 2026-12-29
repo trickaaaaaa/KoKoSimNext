@@ -1097,9 +1097,9 @@ namespace KokoSim.Unity.Home
                         ? name + " の投手センスは " + Tiers.FromStrength(sense) + " くらいかもしれない。"
                         : name + " について何か気づいた。";
                 case InsightTopic.Potential:
-                    // 才能上限の見立て（issue #3465）。断定しない（読み違えもある）。
+                    // 才能上限の見立て（issue #3465）。どのくらいの選手になれそうかを、選手画面の欄と同じ言葉で言う。
                     return n.PotentialReading is { } potential
-                        ? name + " の才能上限は " + potential + " くらいかもしれない。"
+                        ? name + " は、" + HiddenParameters.PotentialSentence(potential)
                         : name + " について何か気づいた。";
                 case InsightTopic.InjuryResistance:
                     // 故障耐性の見立て（issue #3465）。選手画面の「強い・普通・弱い」と同じ段を言う。

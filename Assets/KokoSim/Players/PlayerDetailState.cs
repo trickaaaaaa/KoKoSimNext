@@ -332,8 +332,9 @@ namespace KokoSim.Unity.Players
         /// </summary>
         private static void BuildHidden(PlayerDetailView v, DevelopingPlayer p)
         {
-            v.Hidden.Add(new HiddenParam("才能上限",
-                (p.PotentialKnown ? HiddenParameters.Potential(p) : p.PotentialReading)?.ToString()));
+            var potential = p.PotentialKnown ? HiddenParameters.Potential(p) : p.PotentialReading;
+            v.Hidden.Add(new HiddenParam(HiddenParameters.PotentialLabel,
+                potential is { } rank ? HiddenParameters.PotentialName(rank) : null));
             v.Hidden.Add(new HiddenParam("成長タイプ", p.GrowthTypeKnown ? GrowthTypeNames.DisplayName(p.GrowthType) : null)
             {
                 Fields = new List<HiddenParam>

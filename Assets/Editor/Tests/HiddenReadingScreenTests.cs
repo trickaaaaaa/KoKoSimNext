@@ -57,7 +57,7 @@ namespace KokoSim.EditorTests
             {
                 var hidden = HiddenOf(row.Name);
                 Assert.AreEqual(row.GrowthType ?? "？", hidden["成長タイプ"].Value, row.Name);
-                Assert.AreEqual(row.Potential ?? "？", hidden["才能上限"].Value, row.Name);
+                Assert.AreEqual(row.Potential ?? "？", hidden[HiddenParameters.PotentialLabel].Value, row.Name);
                 Assert.AreEqual(row.Personality ?? "？", hidden["性格"].Value, row.Name);
                 Assert.AreEqual(row.InjuryResistance ?? "？", hidden["故障耐性"].Value, row.Name);
                 Assert.AreEqual(row.Personality != null, hidden["性格"].Axes.All(a => a.SeenHigh.HasValue), row.Name);
@@ -99,7 +99,7 @@ namespace KokoSim.EditorTests
                 var hidden = HiddenOf(p.Name);
                 seen.Add(notice.Topic);
                 if (notice.Topic == InsightTopic.Potential)
-                    StringAssert.Contains("才能上限は " + hidden["才能上限"].Value + " くらいかもしれない", text);
+                    StringAssert.Contains(hidden[HiddenParameters.PotentialLabel].Value, text);
                 else
                     StringAssert.Contains(words[hidden["故障耐性"].Value], text);
             }
@@ -112,9 +112,9 @@ namespace KokoSim.EditorTests
             var p = RosterService.Active[0];
             p.PotentialKnown = true;
             foreach (var k in AbilityKinds.All) p.SetCap(k, 45);
-            Assert.AreEqual("E", HiddenOf(p.Name)["才能上限"].Value);
+            Assert.AreEqual("中堅校でレギュラー", HiddenOf(p.Name)["将来性"].Value);
             foreach (var k in AbilityKinds.All) p.SetCap(k, 85);
-            Assert.AreEqual("A", HiddenOf(p.Name)["才能上限"].Value);
+            Assert.AreEqual("全国の強豪で主力", HiddenOf(p.Name)["将来性"].Value);
         }
     }
 }

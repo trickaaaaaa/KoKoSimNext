@@ -186,7 +186,7 @@ namespace KokoSim.Unity.Shell
                 case GrowthEventType.GrowthSurge:
                     // その場では能力が動かない＝数字は伸びしろの話として書く（上限も上がった分だけ添える）。
                     return PresentedEffect.Good(who + " の" + DomainJp(n.Domain) + "の伸びしろが広がった！"
-                                                + (n.CapLift > 0 ? "（才能上限 ＋" + n.CapLift + "）" : ""));
+                                                + (n.CapLift > 0 ? "（＋" + n.CapLift + "）" : ""));
                 case GrowthEventType.NewPitch:
                     return PresentedEffect.Good(who + " が " + PitchJp(n) + " を覚えた！");
                 case GrowthEventType.PitchRefined:
