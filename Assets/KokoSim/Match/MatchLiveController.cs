@@ -3883,7 +3883,11 @@ namespace KokoSim.Unity.Match
                             _battedHoldClock = 0f;
                             // 見送っている間は振り抜いた形のまま止める（既定の据え置き0.8sで構えへ戻ると
                             // 「次の球を待つ打者」に見える。issue #704）
-                            if (IsNoDoubtHomeRun) _duelRig?.HoldBatterFinish(NoDoubtWatchSeconds);
+                            if (IsNoDoubtHomeRun)
+                            {
+                                _duelRig?.HoldBatterFinish(NoDoubtWatchSeconds);
+                                _duelRig?.WatchHomeRunFromMound();   // 投手が打球の方を振り返る（issue #3471）
+                            }
                             return;
                         }
                         EnterBattedBallOrHold();   // 打席を終わらせた球は判定直後に打球再生／結果保持へ

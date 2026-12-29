@@ -176,6 +176,7 @@ namespace KokoSim.Unity.Match
             if (_fieldCast.Count == 0) return false;
             HbStop();   // 死球の場面の途中なら畳む（押し出しのサヨナラ死球。issue #3306）
             WpStop();   // 汗をぬぐう途中なら畳む（issue #3312）
+            PwStop();   // 本塁打を振り返っている途中なら畳む（issue #3471）
             _woPitcherSnap = Snapshot(_pitcher);
             _woCatcherSnap = Snapshot(_catcher);
             PlaceFieldCastAtDefault();
