@@ -1379,19 +1379,23 @@ public sealed class DoublePlayRaceTests
     [InlineData(FieldPosition.Shortstop, 2, 0.50, 0.40)]    // 踏んだ足を軸に、そのまま投げる
     [InlineData(FieldPosition.Shortstop, 2, 0.20, 0.55)]    // ベースのすぐ脇: 捕ってから 0.75秒までは放せない
     [InlineData(FieldPosition.Shortstop, 2, 0.00, 0.70)]    // ベースの上で捕る: 止まってから投げる 0.70秒より遅くはならない
-    [InlineData(FieldPosition.SecondBase, 2, 0.50, 0.70)]   // 一塁と逆の向きへ走ってくる二塁手は、止まってから投げる
+    [InlineData(FieldPosition.SecondBase, 2, 0.50, 0.50)]   // 一塁と逆の向きへ走ってくる＝勢いを受け止めるぶん長い
+    [InlineData(FieldPosition.SecondBase, 2, 0.20, 0.55)]
+    [InlineData(FieldPosition.Shortstop, 3, 0.50, 0.70)]    // 二塁以外は、止まってから投げる
     [InlineData(FieldPosition.ThirdBase, 3, 0.50, 0.70)]
     [InlineData(null, 4, 0.50, 0.70)]                       // 本塁へ送球し、捕手が踏んで投げる
-    public void SelfForceRelayTransferSeconds_OnlyTheShortstopAtSecond_ThrowsOffTheBag(
+    public void SelfForceRelayTransferSeconds_OnlyMiddleInfieldersAtSecond_ThrowOffTheBag(
         FieldPosition? fielder, int targetBase, double runSeconds, double expected)
         => Assert.Equal(expected, BaserunningModel.SelfForceRelayTransferSeconds(fielder, targetBase, runSeconds, C), 9);
 
-    [Fact]
-    public void SecondSelfForce_ShortstopRunningToTheBag_TurnsMoreDoublePlaysThanWhenHeStopsToThrow()
+    [Theory]
+    [InlineData(FieldPosition.Shortstop, -1)]
+    [InlineData(FieldPosition.SecondBase, 1)]
+    public void SecondSelfForce_ThrowingOffTheBag_TurnsMoreDoublePlaysThanStoppingToThrow(FieldPosition who, int side)
     {
-        // 二塁の三塁側 3m で、二塁へ走りながら捕った遊撃手。踏みながら投げるぶん、足の速い打者も一塁で刺せる。
-        var home = Grounder(x: Field.SecondBase.X - 3.0, z: Field.SecondBase.Z, fieldedAt: 1.87, batterToFirst: 4.20,
-            fielderRole: FieldPosition.Shortstop) with { FielderRunVelocity = new Vector3D(6, 0, 0) };
+        // 二塁の 3m 横で、二塁へ走りながら捕る。踏みながら投げるぶん、足の速い打者も一塁で刺せる。
+        var home = Grounder(x: Field.SecondBase.X + 3.0 * side, z: Field.SecondBase.Z, fieldedAt: 1.87, batterToFirst: 4.20,
+            fielderRole: who) with { FielderRunVelocity = new Vector3D(-6 * side, 0, 0) };
         int Turned(BaserunningCoefficients c)
         {
             var rng = new Xoshiro256Random(663);
@@ -1403,7 +1407,11 @@ public sealed class DoublePlayRaceTests
             }
             return dp;
         }
-        var stopping = Turned(C with { StepThrowReleaseSeconds = C.DoublePlaySelfForceRelayTransferSeconds });
+        var stopping = Turned(C with
+        {
+            StepThrowReleaseSeconds = C.DoublePlaySelfForceRelayTransferSeconds,
+            StepThrowTurnBackReleaseSeconds = C.DoublePlaySelfForceRelayTransferSeconds,
+        });
         var stepping = Turned(C);
         Assert.True(stepping > stopping + 200, $"踏みながら投げても併殺が増えない（止まって投げる {stopping} → 踏みながら {stepping}／2000）");
     }

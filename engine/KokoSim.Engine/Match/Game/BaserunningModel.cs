@@ -2339,15 +2339,16 @@ public static class BaserunningModel
     }
 
     /// <summary>
-    /// 自分でベースを踏んだ野手が、踏んでから一塁へ球を放すまでの秒（握り替えの巧拙を掛ける前）。遊撃手の二塁だけは、踏んだ足を
-    /// 軸にそのまま投げる（<see cref="BaserunningCoefficients.StepThrowReleaseSeconds"/>）。<paramref name="runSeconds"/>＝捕ってから
+    /// 自分でベースを踏んだ野手が、踏んでから一塁へ球を放すまでの秒（握り替えの巧拙を掛ける前）。遊撃手と二塁手の二塁だけは、踏んだ足を
+    /// 軸にそのまま投げる（<see cref="BaserunningCoefficients.StepThrowReleaseSeconds"/>・<see cref="BaserunningCoefficients.StepThrowTurnBackReleaseSeconds"/>）。<paramref name="runSeconds"/>＝捕ってから
     /// 踏むまで。<b>判定と絵（TimelineBuilder）の単一ソース</b>。
     /// </summary>
     internal static double SelfForceRelayTransferSeconds(
         FieldPosition? fielder, int targetBase, double runSeconds, BaserunningCoefficients coeff)
-        => fielder == FieldPosition.Shortstop && targetBase == 2
+        => fielder is FieldPosition.Shortstop or FieldPosition.SecondBase && targetBase == 2
             ? Math.Min(coeff.DoublePlaySelfForceRelayTransferSeconds,
-                Math.Max(coeff.StepThrowReleaseSeconds, coeff.StepThrowMinHoldSeconds - runSeconds))
+                Math.Max(fielder == FieldPosition.Shortstop ? coeff.StepThrowReleaseSeconds : coeff.StepThrowTurnBackReleaseSeconds,
+                    coeff.StepThrowMinHoldSeconds - runSeconds))
             : coeff.DoublePlaySelfForceRelayTransferSeconds;
 
     /// <summary>

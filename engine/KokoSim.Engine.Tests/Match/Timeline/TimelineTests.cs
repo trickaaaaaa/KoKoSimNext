@@ -974,9 +974,9 @@ public sealed class TimelineTests
     }
 
     [Theory]
-    [InlineData(FieldPosition.Shortstop)]    // 踏みながら投げる
-    [InlineData(FieldPosition.SecondBase)]   // 止まってから投げる
-    public void SelfForceDoublePlayThrows_SecondBase_ReleasesAtTheJudgedSeconds(FieldPosition who)
+    [InlineData(FieldPosition.Shortstop, 0.40)]
+    [InlineData(FieldPosition.SecondBase, 0.50)]   // 走ってきた勢いを受け止めるぶん長い
+    public void SelfForceDoublePlayThrows_SecondBase_ReleasesAtTheJudgedSeconds(FieldPosition who, double seconds)
     {
         // 踏んでから放すまでの絵の秒は、判定と同じ式（SelfForceRelayTransferSeconds）。片方だけ変えると、絵は投げ終えているのに判定は間に合わない。
         var field = new FieldGeometry();
@@ -993,7 +993,7 @@ public sealed class TimelineTests
         var run = BaserunningModel.SelfForceRunSeconds(3.0, c.SelfForceFielderSprintSpeedMps, c);
         var skill = new FielderAttributes { Fielding = play.FielderFielding }.TransferFactor(c.TransferFieldingSlope, c.TransferFactorMin);
         Assert.Equal(BaserunningModel.SelfForceRelayTransferSeconds(who, 2, run, c) * skill, thrown.T0 - carry.T1, 6);
-        Assert.Equal(who == FieldPosition.Shortstop, thrown.T0 - carry.T1 < 0.5);
+        Assert.Equal(seconds * skill, thrown.T0 - carry.T1, 6);
     }
 
     [Fact]

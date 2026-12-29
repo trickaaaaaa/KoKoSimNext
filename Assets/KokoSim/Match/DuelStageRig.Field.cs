@@ -855,7 +855,8 @@ namespace KokoSim.Unity.Match
             // 追いつけず立ち止まった野手が本塁（≈カメラの向き）へフォールバックし、打球を見送るはずの
             // 瞬間にこちらを向いてしまう不自然さの対策（issue fence-camera-zoom-and-outfielder-facing）
             else if (want < 0 && TryFacingLiveBall(t, cur.Pos, out pending)) targetYaw = pending;
-            st.Yaw = st.Started
+            if (st.Started && StepRunYaw(pos, t, st.Yaw, targetYaw, yawRate * Mathf.Max(0f, dt), out float stepRunYaw)) st.Yaw = stepRunYaw;
+            else st.Yaw = st.Started
                 ? Mathf.MoveTowardsAngle(st.Yaw, targetYaw, yawRate * Mathf.Max(0f, dt))
                 : targetYaw;
             st.Started = true;
@@ -6824,7 +6825,7 @@ namespace KokoSim.Unity.Match
             if (_step.Active && FielderActor(_step.Who) is { } stepped) stepped.LoopCarry = false;
             _step = default; _rt = RunningThrowPath.Plan.None;
             _stepThrow = default;
-            _stepThrowWritten = false;
+            _stepThrowWritten = _stepArmWritten = false;
             _bareGaitCycles = -1f;
             _rtCatchHipsY = -1f;
             _bobble = HandleBobble.NoneValue;
@@ -6947,6 +6948,7 @@ namespace KokoSim.Unity.Match
             if (_fieldPlay == null) return;
             float dt = t - _fieldT;
             _fieldT = t;
+            UndoStepTakeBall();
             UndoPoseBlend();   // 前のコマで足したつなぎを外す（下の処理は、つなぎの無い元の姿勢だけを見る）
             UndoStepThrowPose();
             // サヨナラの場面（issue #1176）: 集まり始める時刻に達したら場面へ。以降は場面の時計で進む（Tick）
@@ -6987,6 +6989,7 @@ namespace KokoSim.Unity.Match
             PoseStepOnBag(t);    // 走り抜けながらすくい、塁を踏む
             PoseStepThrow(t);    // 二塁を踏みながら投げる遊撃手（軸足をベースに固定する）
             ApplyPoseBlend(t);   // 収録の切り替わりをつなぐ。フェンスの離しと球はこの後＝描かれている体で見る
+            StepTakeBall(t);     // 二塁を踏みながら投げる野手が、グラブから球をつかむ手
             // フェンス際の離しは、体の動きが全部済んだ後にもう一度見る。Tick の側はポーズが進むコマ（1/12秒）だけなので、
             // その後の収録の切り替え・位置の置き直し・グラブの寄せで、頭や足が最大17cmフェンスへ入っていた
             KeepOutfieldersInsideFence();

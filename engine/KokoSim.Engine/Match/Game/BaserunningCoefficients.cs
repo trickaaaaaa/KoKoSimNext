@@ -704,6 +704,8 @@ public sealed record BaserunningCoefficients
     /// <summary>遊撃手が自分で二塁を踏んで一塁へ投げるとき（6-6-3）の、踏んでから球を放すまで[s]。ベースを踏んだ足を
     /// 軸にそのまま投げるので、一度止まってから投げる <see cref="DoublePlaySelfForceRelayTransferSeconds"/> より短い。</summary>
     public double StepThrowReleaseSeconds { get; init; } = 0.40;
+    /// <summary>二塁手の同じ場面（4-4-3）。一塁と逆の向きへ走ってくるので、踏んだ足で勢いを受け止めてから踏み出すぶん長い[s]。</summary>
+    public double StepThrowTurnBackReleaseSeconds { get; init; } = 0.50;
     /// <summary>同じ場面で、捕ってから球を放すまでの下限[s]。ベースのすぐ脇で捕ったときは、踏む前に握り替えが終わらない。</summary>
     public double StepThrowMinHoldSeconds { get; init; } = 0.75;
     /// <summary>自己フォース一段目（処理野手自身が対象塁へ走り込む, issue #1273）の脚力[m/s]の既定値

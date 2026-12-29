@@ -6,11 +6,12 @@ using UnityEngine;
 namespace KokoSim.Unity.Match
 {
     /// <summary>
-    /// 6-6-3 の遊撃手が、二塁を踏みながらそのまま一塁へ投げる。投げる手の側の足でベースを踏み、その足を軸に反対の足を一塁へ
+    /// 6-6-3 の遊撃手・4-4-3 の二塁手が、二塁を踏みながらそのまま一塁へ投げる。投げる手の側の足でベースを踏み、その足を軸に反対の足を一塁へ
     /// 踏み出して投げる。脚も腕も上手投げの収録のまま＝収録で軸足が着く瞬間を、engine の「踏む時刻」に合わせる。
     ///
     /// <para>踏んだ足はベースの上に固定し、体のほうを動かす。走ってきた勢いは、踏んだ後に体が少し流れる量として残す
-    /// （足は脚の IK でベースに留める）。踏み出した足が着いたら、以後はそちらを固定する。</para>
+    /// （足は脚の IK でベースに留める）。踏み出した足が着いたら、以後はそちらを固定する。一塁と逆の向きへ走ってくる二塁手は、
+    /// 足を体より前へ突き出して踏み、勢いを受け止めてから踏み出す。</para>
     ///
     /// <para>捕る・踏む・投げる・一塁に着く時刻は engine の値のまま（絵だけ）。</para>
     /// </summary>
@@ -26,6 +27,11 @@ namespace KokoSim.Unity.Match
         private const float StepThrowMaxHoldSeconds = 0.60f;
         /// <summary>踏んだ後に、走ってきた向きへ体が流れる長さ[m]と、流れが収まる速さ（時定数[秒]）。</summary>
         private const float StepDriftM = 0.25f, StepDriftTau = 0.10f;
+        /// <summary>走ってきた向きと投げる向きの余弦がこれより小さい（120度より開く）なら、一塁と逆へ走ってきたとみなす。
+        /// そのとき、踏む瞬間に体を足の手前へ残す長さ[m]と、足の上へ乗る速さ（時定数[秒]）。</summary>
+        private const float StepTurnBackCos = -0.5f, StepBrakeM = 0.52f, StepBrakeTau = 0.10f;
+        /// <summary>踏む何秒前から、足をベースへ伸ばすか。</summary>
+        private const float StepReachSeconds = 0.13f;
         /// <summary>踏む瞬間に、収録より体を的の側へ開いておく角度[度]（二塁の横を走ってきた体を、投げる直前まで回し続けないため）。</summary>
         private const float StepOpenDeg = 20f;
         /// <summary>反対の足が地面を離れる、収録の中の時刻[秒]。</summary>
@@ -59,7 +65,8 @@ namespace KokoSim.Unity.Match
             public bool On;
             public FieldPosition Who;
             public float TCatch, TStep, TRelease, TFire, TStart, Rate, TargetYaw;
-            public Vector2 Toe, RunDir;      // 踏む点・走ってきた向き（ステージ XZ）
+            public Vector2 Toe, RunDir, ThrowDir;   // 踏む点・走ってきた向き・投げる向き（ステージ XZ）
+            public bool TurnBack;            // 一塁と逆の向きへ走ってきた（二塁手）＝踏んだ足で勢いを受け止めてから踏み出す
             public Vector2 PreShift, Shift;  // 踏むまでの寄せ・いまの寄せ
             public bool Locked;
             public int Stance;               // 体を支えている足: 0=ベースの軸足 1=踏み出した足 2=前へ着いた軸足 3=そろえた足
@@ -77,8 +84,11 @@ namespace KokoSim.Unity.Match
             HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot,
             HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.Neck, HumanBodyBones.Head,
         };
-        private readonly Quaternion[] _stepThrowRaw = new Quaternion[10], _stepThrowShown = new Quaternion[10];
+        private readonly Quaternion[] _stepThrowRaw = new Quaternion[StepThrowBones.Length], _stepThrowShown = new Quaternion[StepThrowBones.Length];
         private bool _stepThrowWritten;
+        /// <summary>球をつかみに行く腕（右の上腕・前腕・手）。姿勢のつなぎの後に回すので、別に控える。</summary>
+        private readonly Quaternion[] _stepArmRaw = new Quaternion[3], _stepArmShown = new Quaternion[3];
+        private bool _stepArmWritten;
 
         private static AnimationCurve SmoothCurve(params float[] tv)
         {
@@ -88,7 +98,7 @@ namespace KokoSim.Unity.Match
             return c;
         }
 
-        /// <summary>自分で二塁を踏んで、すぐ一塁へ投げる遊撃手のプレーなら予定を組む。</summary>
+        /// <summary>自分で二塁を踏んで、すぐ一塁へ投げる遊撃手・二塁手のプレーなら予定を組む。</summary>
         private StepThrowPlan PlanStepThrow(ref PlaybackPlay play)
         {
             if (play?.Ball == null) return default;
@@ -96,16 +106,16 @@ namespace KokoSim.Unity.Match
             foreach (var s in play.Ball)
             {
                 if (!(s is EndpointBallSegment e)) continue;
-                if (e.Kind == BallSegmentKind.Carry && e.FromRole == FieldPosition.Shortstop && e.ToRole == FieldPosition.Shortstop)
+                if (e.Kind == BallSegmentKind.Carry && e.FromRole is FieldPosition.Shortstop or FieldPosition.SecondBase && e.ToRole == e.FromRole)
                 {
                     var to = e.At(e.T1 - e.T0);
                     if ((new Vector2((float)to.X, (float)to.Y) - SecondBag).magnitude < 0.6f) carry = e;
                 }
                 else if (carry != null && e.Kind == BallSegmentKind.Throw) { thr = e; break; }
             }
-            if (thr == null || thr.FromRole != FieldPosition.Shortstop || thr.T0 - carry.T1 > StepThrowMaxHoldSeconds || thr.T0 - carry.T1 < 0.2) return default;
+            if (thr == null || thr.FromRole != carry.FromRole || thr.T0 - carry.T1 > StepThrowMaxHoldSeconds || thr.T0 - carry.T1 < 0.2) return default;
 
-            var p = new StepThrowPlan { On = true, Who = FieldPosition.Shortstop, TCatch = (float)carry.T0, TStep = (float)carry.T1, TRelease = (float)thr.T0 };
+            var p = new StepThrowPlan { On = true, Who = carry.FromRole.Value, TCatch = (float)carry.T0, TStep = (float)carry.T1, TRelease = (float)thr.T0 };
             p.Rate = (StepReleaseT - StepPlantT) / (p.TRelease - p.TStep);
             p.TStart = p.TStep - StepPlantT / p.Rate;
             p.TFire = Mathf.Max(p.TStep - StepLeadSeconds, p.TCatch + 1f / PoseFps);
@@ -117,13 +127,15 @@ namespace KokoSim.Unity.Match
             var run = SecondBag - new Vector2((float)from.X, (float)from.Y);
             p.RunDir = run.magnitude > 0.3f ? run.normalized : Vector2.zero;
             p.Toe = SecondBag - p.RunDir * StepToeBackM;
+            p.ThrowDir = (new Vector2(p.Target.x, p.Target.z) - SecondBag).normalized;
+            p.TurnBack = Vector2.Dot(p.RunDir, p.ThrowDir) < StepTurnBackCos;
             // 送球の出発点だけ、絵の投げる位置（踏んだ点から一塁の方へ進んだ所）へ移す。時刻は engine のまま
-            var release = p.Toe + p.RunDir * StepDriftM + (new Vector2(p.Target.x, p.Target.z) - SecondBag).normalized * StepReleaseAheadM;
+            var release = p.Toe + StepDrift(p, p.TRelease) + p.ThrowDir * StepReleaseAheadM;
             var ball = new System.Collections.Generic.List<PlaybackBallSegment>(play.Ball);
             ball[ball.IndexOf(thr)] = thr.WithStart(new TimelinePoint(release.x, release.y));
             play = play with { Ball = ball };
-            float mir = MirrorSign(FielderActor(p.Who));
-            p.PreShift = p.Toe - RotateYaw(StepYawAt(p, StepPlantT, mir), new Vector2(StepToeLocal.x * mir, StepToeLocal.y)) - new Vector2((float)at.X, (float)at.Y);
+            float mir = ThrowsLeftNow(p.Who) ? -1f : 1f;   // 体が左投げに切り替わるのはこの後
+            p.PreShift = p.Toe + StepDrift(p, p.TStep) - RotateYaw(StepYawAt(p, StepPlantT, mir), new Vector2(StepToeLocal.x * mir, StepToeLocal.y)) - new Vector2((float)at.X, (float)at.Y);
             return p;
         }
 
@@ -143,7 +155,7 @@ namespace KokoSim.Unity.Match
         /// <summary>投げる収録に合わせた体の向き[度]。踏む瞬間は少し開いておき、踏み出した足が着くまでに収録の向きへ合わせる。</summary>
         private static float StepYawAt(in StepThrowPlan p, float ct, float mirror)
         {
-            float open = StepOpenDeg * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(StepPlantT + 0.10f, StepStrideT, ct)));
+            float open = p.TurnBack ? 0f : StepOpenDeg * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(StepPlantT + 0.10f, StepStrideT, ct)));
             return p.TargetYaw + mirror * (90f + StepRootYaw.Evaluate(ct) - open);
         }
 
@@ -154,11 +166,33 @@ namespace KokoSim.Unity.Match
             if (!_stepThrow.On || pos != _stepThrow.Who || t < _stepThrow.TFire) return false;
             float mir = MirrorSign(FielderActor(pos));
             float want = StepYawAt(_stepThrow, StepPoseT(FielderActor(pos), t), mir);
-            // 胸が一塁・本塁の側を通る向きに回す（背中の側から回り込まない）
-            float turn = Mathf.Repeat((want - _stepThrow.YawAtFire) * mir, 360f);
-            if (turn > 250f) turn -= 360f;
             float u = Mathf.InverseLerp(_stepThrow.TFire, _stepThrow.TStep + 0.03f, t);
-            yaw = u >= 1f ? want : _stepThrow.YawAtFire + turn * mir * Mathf.SmoothStep(0f, 1f, u);
+            yaw = StepTurnYaw(_stepThrow.YawAtFire, want, u, mir);
+            return true;
+        }
+
+        /// <summary><paramref name="from"/> から <paramref name="want"/> へ、<paramref name="u"/>（0〜1）まで回した向き。
+        /// <paramref name="want"/> が途中で動いても、回る側は入れ替わらない。</summary>
+        internal static float StepTurnYaw(float from, float want, float u, float mirror)
+            => u >= 1f ? want : Mathf.Lerp(StepUnwrapYaw(from, mirror), StepUnwrapYaw(want, mirror), Mathf.SmoothStep(0f, 1f, u));
+
+        /// <summary>
+        /// 向きを、回り込まない側で切り開いた角度にする。右投げは胸が中堅（0度）を、左投げは左翼線の側（225度）を通らない
+        /// ＝投げる構えと反対の側から大回りしない。毎コマ近いほうを選ぶと、途中で回る向きが入れ替わって1コマで100度以上回った。
+        /// </summary>
+        private static float StepUnwrapYaw(float yaw, float mirror)
+        {
+            float cut = mirror > 0f ? 0f : 225f;
+            return cut + Mathf.Repeat(yaw - cut, 360f);
+        }
+
+        /// <summary>捕ってから投げる収録に入るまでの、走る体の向き。投げる構えと同じ側を通って回す。</summary>
+        private bool StepRunYaw(FieldPosition pos, float t, float now, float target, float maxDelta, out float yaw)
+        {
+            yaw = now;
+            if (!_stepThrow.On || pos != _stepThrow.Who || t < _stepThrow.TCatch || t >= _stepThrow.TFire) return false;
+            float mir = MirrorSign(FielderActor(pos));
+            yaw = Mathf.MoveTowards(StepUnwrapYaw(now, mir), StepUnwrapYaw(target, mir), maxDelta);
             return true;
         }
 
@@ -233,7 +267,7 @@ namespace KokoSim.Unity.Match
             }
             if (!_stepThrow.Locked) { _stepThrow.Shift = StepThrowShiftNow(a); _stepThrow.Locked = true; }
             HumanBodyBones Foot(int k) => k % 2 == 0 ? HumanBodyBones.RightToes : HumanBodyBones.LeftToes;
-            var d = (_stepThrow.Stance == 0 ? _stepThrow.Toe + StepDrift(t) : _stepThrow.StanceAt) - StepXZ(a, Foot(_stepThrow.Stance));
+            var d = (_stepThrow.Stance == 0 ? _stepThrow.Toe + StepDrift(_stepThrow, t) : _stepThrow.StanceAt) - StepXZ(a, Foot(_stepThrow.Stance));
             int next = ct >= StepGatherT ? 3 : ct >= StepLandT ? 2 : ct >= StepStrideT ? 1 : 0;
             if (next > _stepThrow.Stance) { _stepThrow.Stance = next; _stepThrow.StanceAt = StepXZ(a, Foot(next)) + d; }
             _stepThrow.Shift += d;
@@ -243,7 +277,13 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>踏んだ後に、走ってきた向きへ体が流れた量。</summary>
-        private Vector2 StepDrift(float t) => _stepThrow.RunDir * (StepDriftM * (1f - Mathf.Exp(-Mathf.Max(0f, t - _stepThrow.TStep) / StepDriftTau)));
+        private static Vector2 StepDrift(in StepThrowPlan p, float t)
+        {
+            float s = Mathf.Max(0f, t - p.TStep);
+            if (!p.TurnBack) return p.RunDir * (StepDriftM * (1f - Mathf.Exp(-s / StepDriftTau)));
+            // 一塁と逆へ走ってきた: 足を体より前へ突き出して踏み（体はまだ手前）、勢いを受け止めながら足の上へ乗る
+            return p.RunDir * (-StepBrakeM * Mathf.Exp(-s / StepBrakeTau));
+        }
 
         private void StepMeasureLean(Actor a)
         {
@@ -283,7 +323,9 @@ namespace KokoSim.Unity.Match
             float w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_stepThrow.TStep - 0.08f, _stepThrow.TStep, t)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(StepToeOffT, StepToeOffT + 0.10f, ct)));
             var toe = StepAt(a, HumanBodyBones.RightToes);
             var by = Vector3.zero;
-            if (w > 0f) by = new Vector3(t >= _stepThrow.TStep ? (_stepThrow.Toe.x * mir - toe.x) * w : 0f, BagThickM * w, t >= _stepThrow.TStep ? (_stepThrow.Toe.y - toe.z) * w : 0f);
+            // 横の位置は踏んでから留める。体より前へ突き出して踏むときは、踏む前から足をベースへ伸ばす
+            float reach = t >= _stepThrow.TStep ? w : _stepThrow.TurnBack ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_stepThrow.TStep - StepReachSeconds, _stepThrow.TStep, t)) : 0f;
+            by = new Vector3((_stepThrow.Toe.x * mir - toe.x) * reach, BagThickM * w, (_stepThrow.Toe.y - toe.z) * reach);
             float h = toe.y - a.GroundY;
             if (t > _stepThrow.TRelease && h > 0f) by.y -= h - StepKickMaxM * (1f - Mathf.Exp(-h / StepKickMaxM));
             if (by.sqrMagnitude > 1e-8f) PinStepToe(a, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.RightToes, by);
@@ -332,13 +374,66 @@ namespace KokoSim.Unity.Match
             TurnHeadTo(a, to, w);
         }
 
-        /// <summary>グラブから投げる手へ球を移す。収録で両手が離れる前（踏む約0.1秒前）に移し終える。</summary>
+        /// <summary>グラブから球をつかむ時刻[秒]（プレーの時計）。踏む少し前＝収録で両手が離れ始める所。</summary>
+        private float StepTakeAt => Mathf.Max(_stepThrow.TFire + 0.05f, _stepThrow.TStep - StepTakeSeconds);
+        /// <summary>踏む何秒前に球をつかむか。</summary>
+        private const float StepTakeSeconds = 0.13f;
+
+        private static Transform[] StepArm(Actor a) => new[]
+        {
+            a.Animator.GetBoneTransform(HumanBodyBones.RightUpperArm), a.Animator.GetBoneTransform(HumanBodyBones.RightLowerArm), a.Animator.GetBoneTransform(HumanBodyBones.RightHand),
+        };
+
+        /// <summary>つかみに行った腕を元へ戻す（毎コマの頭・姿勢のつなぎを外す前）。</summary>
+        private void UndoStepTakeBall()
+        {
+            if (!_stepArmWritten) return;
+            _stepArmWritten = false;
+            var a = _stepThrow.On ? FielderActor(_stepThrow.Who) : null;
+            if (a?.Animator == null) return;
+            var arm = StepArm(a);
+            for (int i = 0; i < 3; i++) if (Quaternion.Angle(arm[i].localRotation, _stepArmShown[i]) > 0.02f) return;   // 収録が書き直した
+            for (int i = 0; i < 3; i++) arm[i].localRotation = _stepArmRaw[i];
+        }
+
+        /// <summary>
+        /// 投げる手をグラブの中へ迎えに行かせ、球をつかんだら収録の振りかぶりへ返す。姿勢のつなぎ（<see cref="ApplyPoseBlend"/>）の
+        /// 後に呼ぶ＝先に寄せると、走りの姿勢へ引き戻されて手がグラブに届かず、球だけが宙を渡った。
+        /// </summary>
+        private void StepTakeBall(float t)
+        {
+            var a = _stepThrow.On && t < _stepThrow.TRelease ? FielderActor(_stepThrow.Who) : null;
+            if (a?.Animator == null) return;
+            float at = StepTakeAt;
+            float w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_stepThrow.TFire - 0.02f, at, t)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(at + 0.02f, at + 0.12f, t)));
+            if (w <= 0f) return;
+            Transform B(HumanBodyBones b) => a.Animator.GetBoneTransform(b);
+            Transform ua = B(HumanBodyBones.RightUpperArm), la = B(HumanBodyBones.RightLowerArm), h = B(HumanBodyBones.RightHand), knuckle = B(HumanBodyBones.RightMiddleProximal);
+            Transform gh = B(HumanBodyBones.LeftHand), gm = B(HumanBodyBones.LeftMiddleProximal), gi = B(HumanBodyBones.LeftIndexProximal), gl = B(HumanBodyBones.LeftLittleProximal);
+            if (ua == null || la == null || h == null || knuckle == null || gh == null || gm == null || gi == null || gl == null) return;
+            // 手はグラブのくぼみの側に置く（中心ちょうどだと、薄いグラブの甲から指が抜ける）
+            var node = a.Mirrored ? a.MirrorNode : null;
+            var mirrored = node != null ? node.localScale : Vector3.one;
+            if (node != null) node.localScale = Vector3.one;
+            try
+            {
+                _stepArmRaw[0] = ua.localRotation; _stepArmRaw[1] = la.localRotation; _stepArmRaw[2] = h.localRotation; _stepArmWritten = true;
+                var goal = DuelCatcherPose.MittCenter(a.Animator) + PalmNormal(gh, gm, gi, gl) * 0.05f - (HandCenter(h, knuckle) - h.position);
+                var rot = h.rotation;
+                DuelIk.TwoBoneIk(ua, la, h, Vector3.Lerp(h.position, goal, w), 0f, null, -_root.transform.up);
+                h.rotation = rot;
+                _stepArmShown[0] = ua.localRotation; _stepArmShown[1] = la.localRotation; _stepArmShown[2] = h.localRotation;
+            }
+            finally { if (node != null) node.localScale = mirrored; }
+        }
+
+        /// <summary>球の位置: つかむまではグラブの中、つかんだら投げる手の中。</summary>
         private Vector3 StepThrowBallInHands(float t, Vector3 hand)
         {
             var a = FielderActor(_stepThrow.Who);
             if (a?.Animator == null) return hand;
             var mitt = _root.transform.InverseTransformPoint(DuelCatcherPose.MittCenter(a.Animator));
-            return Vector3.Lerp(mitt, hand, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_stepThrow.TFire, Mathf.Max(_stepThrow.TFire + 0.08f, _stepThrow.TStep - 0.09f), t)));
+            return Vector3.Lerp(mitt, hand, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(StepTakeAt - 0.02f, StepTakeAt + 0.03f, t)));
         }
 
         // ── 検査用 ──
@@ -353,7 +448,8 @@ namespace KokoSim.Unity.Match
         /// <summary>【テスト用】踏みながら投げる野手の、いま描かれている姿（ステージ座標。軸足＝投げる手の側の足）。</summary>
         public struct StepThrowPose
         {
-            public Vector3 Hips, PivotToe, StrideToe, Hand, Ball;
+            public Vector3 Hips, PivotToe, StrideToe, Hand, Mitt, Ball;
+            public float HipsYawDeg;
             public float FaceOffDeg;   // 顔の向きと、送球の届く先とのずれ
         }
 
@@ -361,8 +457,10 @@ namespace KokoSim.Unity.Match
         {
             var a = FielderActor(_stepThrow.Who);
             var head = a.Animator.GetBoneTransform(HumanBodyBones.Head);
+            DrawnBodyYaw(a, out float hipsYaw, out _);
             return new StepThrowPose
             {
+                HipsYawDeg = hipsYaw, Mitt = _root.transform.InverseTransformPoint(DuelCatcherPose.MittCenter(a.Animator)),
                 Hips = StepAt(a, HumanBodyBones.Hips), PivotToe = StepAt(a, HumanBodyBones.RightToes), StrideToe = StepAt(a, HumanBodyBones.LeftToes),
                 Hand = _root.transform.InverseTransformPoint(HandCenter(a.Animator.GetBoneTransform(HumanBodyBones.RightHand), a.Animator.GetBoneTransform(HumanBodyBones.RightMiddleProximal))),
                 Ball = _ball.transform.localPosition,
