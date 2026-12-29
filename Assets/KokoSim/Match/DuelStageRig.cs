@@ -4357,10 +4357,9 @@ namespace KokoSim.Unity.Match
                 {
                     FixBatterPose();   // 収録の破綻を骨へ当て直す（バット整列より前＝詰めた手から軸を採る）
                     SwingFinishBody();
-                    ReturnSwingFinish();   // ファウルのあと、振り終わりの形から構えへ
                 }
                 AlignBat();            // バットは骨から毎コマ組み直す純関数＝二度当てが無いので常に呼ぶ
-                ReturnSwingBat();
+                ReturnSwingFinish();   // 空振り・ファウルのあと、振り終わりの形から構えへ
                 ApplyBatGrip();        // 両手の握り（#3308）。バットは動かさず手だけ直す
                 RememberSwingFinish();
                 if (_catcher != null && _catcher.PoseAdvanced)

@@ -46,16 +46,19 @@ namespace KokoSim.EditorTests
         private void Run(float from, float seconds) { for (float t = from; t < from + seconds; t += Dt) { _rig.SetFieldTime(t); _rig.Tick(Dt); } }
 
         /// <summary>打者が走り出したら、バットは打席の外側の地面に寝たまま動かない。走者の通り道（塁線と本塁）には掛からない。</summary>
-        [TestCase(false)]
-        [TestCase(true)]
-        public void BatLiesOnTheGround_WhileTheBatterRuns(bool leftBatter)
+        /// <remarks>振り終わりの形（通常・流し打ち）や、切り替わるまでの長さによらない。守備の画面の間に、構えへ戻す計算がバットを宙へ持ち上げたことがある。</remarks>
+        [Test]
+        public void BatLiesOnTheGround_WhileTheBatterRuns([Values(false, true)] bool leftBatter, [Values(false, true)] bool oppositeField, [Values(false, true)] bool watched)
         {
-            Build(leftBatter);
+            Build(leftBatter); float yaw = (leftBatter ? -30f : 30f) * Mathf.Deg2Rad;
+            var batted = oppositeField ? new ArcSegment(0, 0, 0, 1.0, 38f * Mathf.Sin(yaw), 38f * Mathf.Cos(yaw), 18f) : null;
             // 実際の試合と同じく、振り切って止まっている（姿勢が進まない）所から切り替える
             _rig.OnPitchWindup(DuelStageRig.BallFlightSeconds);
             for (float t = 0f; t < DuelStageRig.WindupSeconds; t += Dt) _rig.Tick(Dt);
-            _rig.OnPitchReleased(-1f, DuelPitchOutcome.InPlayContact);
-            for (float t = 0f; t < 0.75f; t += Dt) _rig.Tick(Dt);
+            _rig.OnPitchReleased(-1f, DuelPitchOutcome.InPlayContact, new DuelPitchFlight(0f, 0.75f, 0f, 0.75f, DuelStageRig.BallFlightSeconds, 0.4f, 0.1f, 135f), batted);
+            if (watched) _rig.HoldBatterFinish(1.6f);   // 「打った瞬間」の本塁打: 見送ってから切り替わる
+            for (float t = 0f; t < (watched ? 1.8f : 0.75f); t += Dt) _rig.Tick(Dt);
+            Assert.That(_rig.SwingFinishForTest.Side, Is.EqualTo(oppositeField ? DuelStageRig.SwingSide.Oppo : DuelStageRig.SwingSide.Center), "前提: 振り終わりの形");
             Assert.That(_rig.BatForTest.Value.Center.y, Is.GreaterThan(0.6f), "前提: 切り替わる前は手に持っている");
             _rig.BeginFieldPlay(Play(batterRuns: true), 0.9f);
             var first = _rig.BatForTest; Assert.That(first, Is.Not.Null, "バットが地面に見える");
