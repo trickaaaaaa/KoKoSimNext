@@ -607,12 +607,19 @@ namespace KokoSim.Unity.Debugging
                 {
                     // 実際のクリックと同じ順（押す→離す→クリック）で送る。PointerDown で採る面
                     // （イベント会話の EventNovelView 等）は ClickEvent だけだと進まない。
+                    var clicked = false;
+                    EventCallback<ClickEvent> onClick = _ => clicked = true;
+                    el.RegisterCallback(onClick, TrickleDown.TrickleDown);
                     var at = el.worldBound.center;
                     using (var e = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, mousePosition = at, button = 0 }))
                     { e.target = el; el.SendEvent(e); }
                     using (var e = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, mousePosition = at, button = 0 }))
                     { e.target = el; el.SendEvent(e); }
-                    using (var e = ClickEvent.GetPooled()) { e.target = el; el.SendEvent(e); }
+                    // 押す→離すを受けたパネルは、自分でクリックを1回作る。もう1回送ると2回押したことになる
+                    // （押すたびに入れ替わる並べ替え・固定が元へ戻る・#3454）ので、作られなかったときだけ送る。
+                    if (!clicked)
+                        using (var e = ClickEvent.GetPooled()) { e.target = el; el.SendEvent(e); }
+                    el.UnregisterCallback(onClick, TrickleDown.TrickleDown);
                 }
                 if (isDsStart) _started = true;   // 押した後に「始めた」印を付ける
                 // 押した結果の画面遷移（ShowDeferred）と再描画を1巡させる

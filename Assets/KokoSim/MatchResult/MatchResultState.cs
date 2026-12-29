@@ -13,6 +13,9 @@ namespace KokoSim.Unity.MatchResult
     /// <summary>打席の札の見せ方（GameResult.mock の表）。</summary>
     public enum MatchResultPaKind { Hit, HomeRun, Walk, Error, Other, None }
 
+    /// <summary>自校から見た勝敗。</summary>
+    public enum GameOutcome { Win, Loss, Draw }
+
     /// <summary>イニングスコアの1行。</summary>
     public sealed class MatchResultLineRow
     {
@@ -303,7 +306,7 @@ namespace KokoSim.Unity.MatchResult
             return sb.Length > 0 ? sb.ToString() : MatchLiveStatsProvider.PosAbbr(position);
         }
 
-        private static MatchResultPosKind KindOf(FieldPosition p) => p switch
+        internal static MatchResultPosKind KindOf(FieldPosition p) => p switch
         {
             FieldPosition.Pitcher => MatchResultPosKind.Pitcher,
             FieldPosition.Catcher => MatchResultPosKind.Catcher,

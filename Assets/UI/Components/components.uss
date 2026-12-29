@@ -50,18 +50,9 @@
 .contender-mark--dark { background-image: url("project:///Assets/UI/Images/marks/mark-dark.png"); }
 
 /* ── CategoryRankChips：選手のカテゴリ別ランク（打撃力/走力/守備力/投手力, Issue #30/#140） ─
-   選手一覧など「行1本にチップ4つ＋ラベル」を並べる画面専用。チップ本体は RankChip/RankChipLegacy を流用。 */
+   「行1本にチップ4つ＋ラベル」を並べる画面専用。チップ本体は RankChip/RankChipLegacy を流用。 */
 .cat-rank-chips { flex-direction: row; flex-wrap: wrap; align-items: center; }
 .cat-rank-chips__label { font-size: var(--fs-cap); color: var(--tx-1); margin-left: var(--sp-2); }
-/* 2段組（選手一覧の行）：上=打撃力・走力／下=守備力・投手力。1段4組では行幅が足りず中途半端に
-   折り返すため段を固定する。ラベルは固定幅・右揃えで上下段のチップ列を縦に揃え、ブロック全体は
-   セル内で右寄せ（align-items: flex-end）。 */
-.cat-rank-rows { align-items: flex-end; justify-content: center; }
-.cat-rank-rows__row { flex-direction: row; align-items: center; margin-top: 1px; margin-bottom: 1px; }
-.cat-rank-rows__label {
-    width: 58px; -unity-text-align: middle-right;
-    font-size: var(--fs-cap); color: var(--tx-1); margin-right: var(--sp-1);
-}
 /* コンパクト版（Issue #133・練習計画の行メタ枠）：1字ラベル「打走守投」＋小チップで横幅を詰める。 */
 .cat-rank-chips--compact .cat-rank-chips__label { margin-left: 2px; margin-right: 2px; }
 .cat-rank-chips--compact .grade {
@@ -2265,29 +2256,6 @@
 }
 .lv-pip--on { background-color: var(--ink); }
 
-/* LeanRow（性格の軸の傾き・issue #935）: 両端の言葉＋6マス。見立てた側の3マスを墨で塗る＝値は出さない。
-   言葉の列は固定幅（最長の「人を引っ張る」6字）で、4本の升目が縦にそろう（UI原則①）。 */
-.lean-row { flex-direction: row; align-items: center; height: 24px; }
-.lean-row__word {
-    width: 108px;
-    flex-shrink: 0;
-    font-size: var(--fs-cap);
-    color: var(--ink);
-    margin: 0;
-    padding: 0;
-}
-.lean-row__word--high { -unity-text-align: middle-right; margin-right: var(--sp-2); }
-.lean-row__word--off { color: var(--tx-2); }
-.lean-row__unknown { font-size: var(--fs-cap); color: var(--tx-2); margin: 0; padding: 0; }
-.lean-row__pips { flex-direction: row; align-items: center; flex-shrink: 0; margin-right: var(--sp-2); }
-.lean-row__pip {
-    width: 12px;
-    height: 12px;
-    margin-right: 2px;
-    background-color: var(--sf-inset);
-}
-.lean-row__pip--on { background-color: var(--ink); }
-
 /* ═══════════════════════════════════════════════════════════════════════
    UniformColorPicker（配色の領域行・部品辞書 / 設計書18 §3.5.1・issue #585）
    ───────────────────────────────────────────────────────────────────────
@@ -2878,3 +2846,51 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     font-size: 14px;
     white-space: normal;
 }
+
+/* ── SortArrow：並べ替えられる列の見出しの上下の矢印（選手分析の［一覧］・選手一覧の名簿） ── */
+.sort-arrow { width: 8px; height: 14px; margin-left: 3px; flex-shrink: 0; }
+
+/* ── FieldDefenseMap：守備力の図（球場の絵＋位置ごとのカード）。試合中の選手能力（#3432）と選手一覧（#3454）。
+   カードの大きさは画面のコードが渡す（置く場所の計算に使うため）。 ── */
+.field-map { overflow: hidden; background-color: var(--sbk-field-deep); }
+.field-map .ms-field__art,
+.field-map__slots { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.field-map__card {
+    position: absolute;
+    flex-direction: row; align-items: center;
+    background-color: var(--sbk-patch-bg);
+    border-width: 2px; border-color: rgba(0, 0, 0, 0);
+}
+.field-map__card--empty { justify-content: center; background-color: rgba(251, 250, 246, 0.55); }
+.field-map__card--now { border-color: var(--sbk-red); }
+.field-map__card .sbk-pos { border-width: 0; }
+.field-map__card .rank-chip { padding: 0; flex-shrink: 0; }
+.field-map__v { flex-grow: 1; margin: 0; padding: 0; color: var(--tx-1); -unity-text-align: middle-right; }
+
+/* ── BoxChips：打席の札・就いた守備位置の札・途中出場の札（試合結果・選手一覧の［成績］・選手分析の試合の表） ── */
+.atbat-tag { border-radius: 6px; font-size: 14px; margin: 0; padding: 0; border-width: 0; -unity-text-align: middle-center; }
+.atbat-tag--hit  { background-color: var(--mr-pa-hit-bg);  color: var(--mr-pa-hit-tx);  border-width: 1px; border-color: var(--mr-pa-hit-edge); }
+.atbat-tag--hr   { background-color: var(--mr-hr);         color: var(--color-on-fill); }
+.atbat-tag--walk { background-color: var(--mr-pa-walk-bg); color: var(--mr-pa-walk-tx); border-width: 1px; border-color: var(--mr-pa-walk-edge); }
+.atbat-tag--err  { background-color: var(--mr-pa-err-bg);  color: var(--mr-pa-err-tx);  border-width: 1px; border-color: var(--mr-pa-err-edge); }
+.atbat-tag--other { background-color: var(--sf-inset); color: var(--tx-2); }
+/* 位置が2つ以上つながる札は文字数ぶん広げる。4つ以上は3字で折り返し、行が伸びる（文字は詰めない）。色は .mside-pos--* */
+.played-pos--w2 { width: 30px; }
+.played-pos--w3 { width: 40px; }
+.played-pos--multi { height: auto; min-height: 22px; padding: 3px 0; }
+.played-pos--entry { background-color: var(--ms-chip); color: var(--tx-1); }
+/* 途中出場の札（リリーフ・代打・代走・守備）＝墨の細枠。先発には付けない */
+.appearance { flex-direction: row; align-items: center; }
+.appearance .mside-pos { margin-left: 0; }
+.appearance .played-pos--w2 { width: 34px; }
+.appearance .played-pos--w3 { width: 48px; }
+.appearance__how {
+    height: 22px; padding: 0 4px; margin: 0 4px 0 0; flex-shrink: 0;
+    font-size: 14px; color: var(--tx-1); -unity-text-align: middle-center;
+    border-width: 1.5px; border-color: var(--tx-1); border-radius: 4px;
+}
+/* 勝敗の札（勝＝朱・負＝青・分＝灰） */
+.wl-tag { width: 22px; height: 20px; flex-shrink: 0; border-radius: 5px; font-size: 14px; margin: 0; padding: 0; -unity-text-align: middle-center; }
+.wl-tag--w { background-color: var(--ms-pos-p-bg); color: var(--ms-pos-p-tx); }
+.wl-tag--l { background-color: var(--ms-pos-c-bg); color: var(--ms-pos-c-tx); }
+.wl-tag--d { background-color: var(--ms-chip); color: var(--tx-1); }

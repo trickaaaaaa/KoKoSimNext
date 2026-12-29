@@ -416,28 +416,13 @@
 .sx-scrim .mscout-pane .abil-row .abil-row__value { width: 54px; height: 56px; font-size: 28px; color: var(--sbk-text); }
 .sx-scrim .mscout-pitch { flex-grow: 1; flex-basis: 0; min-height: 0; max-height: 310px; margin-top: 12px; }
 
-/* 球場の図（メンバー設定と同じ絵 MemberFieldArtElement）。カードは98×38。 */
-.sx-scrim .mscout-field {
-    flex-grow: 1; min-height: 0;
-    border-radius: 14px; overflow: hidden;
-    background-color: var(--sbk-field-deep);
-}
-.sx-scrim .mscout-field .ms-field__art,
-.sx-scrim .mscout-field__slots { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
-.sx-scrim .mscout-fcard {
-    position: absolute;
-    width: 98px; height: 38px;
-    flex-direction: row; align-items: center;
-    padding: 0 4px;
-    background-color: var(--sbk-patch-bg);
-    border-radius: 7px;
-    border-width: 2px; border-color: rgba(0, 0, 0, 0);
-}
-.sx-scrim .mscout-fcard--empty { width: 42px; padding: 0; justify-content: center; background-color: rgba(251, 250, 246, 0.55); }
-.sx-scrim .mscout-fcard--now { border-color: var(--sbk-red); }
-.sx-scrim .mscout-fcard .rank-chip { min-width: 24px; width: 24px; height: 24px; padding: 0; margin: 0 0 0 4px; flex-shrink: 0; }
-.sx-scrim .mscout-fcard .sx-pos24 { margin: 0; }
-.sx-scrim .mscout-fcard__v { flex-grow: 1; font-size: 18px; color: var(--sbk-text); -unity-text-align: middle-right; }
+/* 守備力の図（部品 FieldDefenseMap・components.uss の .field-map）。カードの大きさは MatchScoutPanel が渡す（98×38）。ここは中身の大きさだけ。 */
+.sx-scrim .mscout-field { flex-grow: 1; min-height: 0; border-radius: 14px; }
+.sx-scrim .field-map__card { padding: 0 4px; border-radius: 7px; }
+.sx-scrim .field-map__card--empty { padding: 0; }
+.sx-scrim .field-map__card .rank-chip { min-width: 24px; width: 24px; height: 24px; margin: 0 0 0 4px; }
+.sx-scrim .field-map__card .sbk-pos { width: 28px; height: 24px; font-size: 14px; border-radius: 5px; margin: 0; }
+.sx-scrim .field-map__v { font-size: 18px; }
 
 /* 下段の成績（高さを固定＝行数が変わっても上の線が動かない）。 */
 .sx-scrim .mscout-stats {

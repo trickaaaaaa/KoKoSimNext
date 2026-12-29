@@ -69,12 +69,6 @@ namespace KokoSim.Unity.Shell
                 ? ""
                 : Diagnosis(p.InjuryType, p.InjurySite) + "・" + Severity(p.Injury);
 
-        /// <summary>「捻挫（足首）・中度／あと 4 週」。健常なら空文字。</summary>
-        public static string Full(DevelopingPlayer p)
-            => p == null || p.Injury == InjurySeverity.None
-                ? ""
-                : Short(p) + "／あと " + WeeksToFullRecovery(p) + " 週";
-
         /// <summary>完治までの残り週（規則は <see cref="InjuryModel.WeeksToFullRecovery"/> が単一ソース）。</summary>
         public static int WeeksToFullRecovery(DevelopingPlayer p)
             => p == null ? 0 : InjuryModel.WeeksToFullRecovery(p, WithFacility(Coeff, TrainingWeek.Effects));

@@ -201,22 +201,8 @@
 
 /* 守備位置チップ（試合画面の .mside-pos の色をそのまま使う。幅だけ列に合わせる） */
 .mres-pos { margin-left: 0; }
-.mres-pos--w2 { width: 30px; }
-.mres-pos--w3 { width: 40px; }
-.mres-pos--multi { height: auto; min-height: 22px; padding: 3px 0; }   /* 4つ以上は欄の幅（3字）で折り返す。行が伸びる */
-.mres-pos--entry { background-color: var(--ms-chip); color: var(--tx-1); }
 
-/* 打席結果の札（高さ26px・角丸6px・13px。枠は内側1px） */
-.mres-pa {
-    height: 26px;
-    border-radius: 6px;
-    font-size: 14px;
-    -unity-text-align: middle-center;
-    border-width: 0;
-}
-.mres-pa--hit  { background-color: var(--mr-pa-hit-bg);  color: var(--mr-pa-hit-tx);  border-width: 1px; border-color: var(--mr-pa-hit-edge); }
-.mres-pa--hr   { background-color: var(--mr-hr);         color: var(--color-on-fill); }
-.mres-pa--walk { background-color: var(--mr-pa-walk-bg); color: var(--mr-pa-walk-tx); border-width: 1px; border-color: var(--mr-pa-walk-edge); }
-.mres-pa--err  { background-color: var(--mr-pa-err-bg);  color: var(--mr-pa-err-tx);  border-width: 1px; border-color: var(--mr-pa-err-edge); }
-.mres-pa--other { color: var(--tx-2); }
-.mres-pa--none  { color: var(--mr-rule); }
+/* 打席結果の札（部品 BoxChips・components.uss の .atbat-tag）。高さ26px。凡打はこの表だけ地を敷かない。 */
+.mres-patable .atbat-tag { height: 26px; }
+.mres-patable .atbat-tag--other { background-color: rgba(0, 0, 0, 0); }
+.mres-patable .atbat-tag--none { color: var(--mr-rule); }

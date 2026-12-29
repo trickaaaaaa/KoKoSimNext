@@ -18,6 +18,8 @@ namespace KokoSim.Unity.Shell
     {
         public string Name = "";
         public string Value = "";
+        /// <summary>選手ID（同じ名前の選手を取り違えないための照合用）。空の枠は0。</summary>
+        public int SourceId;
         public bool Empty = true;
     }
 
@@ -205,6 +207,7 @@ namespace KokoSim.Unity.Shell
                     {
                         Name = names.TryGetValue(s.SourceId, out name) ? name : "",
                         Value = text(s),
+                        SourceId = s.SourceId,
                         Empty = false,
                     });
                 }

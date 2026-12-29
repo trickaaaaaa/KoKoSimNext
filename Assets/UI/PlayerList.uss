@@ -1,81 +1,183 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   PlayerList.uss — 選手一覧＋能力詳細（マスターディテール, issue #131）の画面固有スタイルだけを置く。
-   スキンは scorebook.uss（ルートの .sbk・設計書22）。器の .card は KokoSimTheme.uss。行の独立パネル化は
-   共通部品 components.uss の .row-well / .row-panel / .plate-header / .tool-btn / .nb-plate
-   に集約した（G1・ユーザー要望で共通化）。ここに残すのは「見出し行の列合わせ」と
-   「左右2ペイン分割」「この画面だけの行高48px基準への上書き」。
+   PlayerList.uss — 選手一覧（名簿＋1人の詳細。issue #131 → #3454 で作り直し）の画面固有スタイル。
+   スキンは scorebook.uss（ルートの .sbk・設計書22）。寸法は参照解像度 1600×900 で、
+   名簿22行（32px）と［能力］の全項目がスクロールなしで入るように割り付けてある。
    ═══════════════════════════════════════════════════════════════════════ */
-
-/* ── マスターディテール：左=部員名簿／右=能力詳細（issue #131 owner選択 A案）。
-   TopBar の下を横並びにし、左右それぞれが独自スクロールを持つ（案A＝情報量フル維持）。
-   比率は左40:右60（owner決定時点で「好みの範囲」と明記された目安値）。 */
-.pl-split { flex-direction: row; flex-grow: 1; min-height: 0; }
-/* 40:60 → 46:54（issue #1533・オーナー決定「比率を変えて故障欄を広げる」）。故障欄（--col-pl-inj）に傷病名＋程度
-   （最長「疲労性炎症・中度」）を2行で入れ、カテゴリ別ランク（実測200px）を縮めない最小の比率（1% ＝ 16px）。 */
-.pl-split__left { flex-grow: 0; flex-shrink: 0; width: 46%; }
-.pl-split__right { flex-grow: 0; flex-shrink: 0; width: 54%; padding: 0 var(--sp-4) var(--sp-4) var(--sp-4); }
-
-/* 見出し行：井（row-well）の中に置くがパネルにはしない。列は行パネルの内容と揃える。
-   行パネル内容の左右インセット（左右とも 枠1+pad16＝17px。スコアブックの枠は全周1px）を、井の padding(12) を除いた
-   差分だけ見出しにも与えて、下の行パネルとカラムをそろえる。 */
-.pl-thead {
-    flex-direction: row;
-    align-items: center;
-    background-color: rgba(0, 0, 0, 0);
-    padding: 6px 17px 8px 17px;
+.pl-body { flex-direction: row; flex-grow: 1; min-height: 0; padding: 16px 24px; }
+.pl-paper {
+    background-color: var(--sbk-card);
+    border-width: 1px; border-color: var(--sbk-card-line);
+    border-radius: var(--sbk-r-card);
 }
-.pl-thead .cell--head { color: var(--tx-1); }
+.pl-paper Label { margin: 0; padding: 0; }
+.pl-paper .grade-chip__u { margin-left: 1px; }
 
-/* ── 行高48px基準への上書き（issue #131 owner追記・2026-07-23）。
-   共通部品 .row-panel の既定（--h-row=60px）はそのまま他画面と共有し、この画面（部員名簿の
-   データ行だけ）を --fs-page（24px）に上げて拡げた行高と釣り合わせる（トークンの段階内, UI原則⑤）。
-   セレクタは #player-rows 配下だけに絞り、見出し行（.pl-thead）の小さい文字には触れない。
-   （USSは一般兄弟結合子 `~` 非対応＝子孫結合子で書く。UI-BUILD-METHOD.md 記載の既知の罠） */
-#player-rows .row-panel { min-height: 48px; }
-#player-rows .cell { font-size: var(--fs-page); }
+/* ── 左：名簿。見出しとデータは同じ列のクラス（.pl-c-*）で幅をそろえる ── */
+.pl-list { width: 640px; flex-shrink: 0; margin-right: 16px; overflow: hidden; }
+.pl-line { flex-direction: row; align-items: center; height: 32px; flex-shrink: 0; padding: 0 12px 0 14px; border-bottom-width: 1px; border-bottom-color: var(--sbk-rule-soft); }
+.pl-line--head { height: 38px; border-bottom-width: 2px; border-bottom-color: var(--ink); }
+.pl-rows { flex-grow: 1; flex-basis: 0; min-height: 0; }
+.pl-c-no { width: 46px; }
+.pl-c-name { width: 146px; }
+.pl-c-grade { width: 54px; align-items: flex-start; }
+.pl-c-power { width: 72px; }
+.pl-c-injury { flex-grow: 1; }
+.pl-head { flex-direction: row; align-items: center; height: 36px; flex-shrink: 0; }
+.pl-head__t { font-size: 15px; color: var(--tx-1); }
+.pl-head__n { font-size: 14px; }
+.pl-paper .pl-head__n { margin-left: 6px; }
+.pl-head:hover { background-color: var(--sbk-rule-soft); }
 
-/* ── 固定幅列（背番号・選手名・学年）───────────────────────────
-   共通 .cell が flex-basis: 0 を持つため、width 指定だけでは主軸サイズが 0 に解決されて
-   文字が隣列へはみ出して重なる（Yoga は flex-basis を width より優先する）。
-   固定列は必ず flex-basis で幅を与えること（既知の罠・2026-07-24）。 */
+/* 乗せた・選んだ行は墨の2px枠。押して固定した行は地も一段濃く */
+.pl-row__frame { position: absolute; left: 0; right: 0; top: 0; bottom: 0; border-width: 2px; border-color: var(--sbk-ink); border-radius: 4px; display: none; }
+.pl-row--on { background-color: var(--sbk-rule-soft); }
+.pl-row--on .pl-row__frame { display: flex; }
+.pl-row--locked { background-color: var(--sbk-seg-bg); }
+.pl-row__none { font-size: 14px; color: var(--tx-2); width: 30px; -unity-text-align: middle-center; }
+.pl-row__name { font-size: 18px; color: var(--tx-1); white-space: nowrap; }
+.pl-power { flex-direction: row; align-items: center; }
+.pl-power .rank-chip { width: 22px; height: 22px; margin: 0; padding: 0; flex-shrink: 0; }
+.pl-power__v { width: 26px; font-size: 16px; color: var(--tx-1); -unity-text-align: middle-right; }
+.pl-row__injury { font-size: 15px; color: var(--sbk-red); white-space: nowrap; }
 
-/* 背番号列：数字のみの固定幅・右揃え（UI原則③＝数字は右揃え・桁を揃える）。
-   右パディングで名前列と間隔を空ける（owner指示・2026-07-24: 背番号をもう少し左へ）。 */
-.cell--no {
-    flex-grow: 0;
-    flex-shrink: 0;
-    flex-basis: var(--col-pl-no);
-    -unity-text-align: middle-right;
-    padding-right: var(--sp-3);
-}
+/* ── 右：1人 ── */
+.pl-one { flex-grow: 1; flex-basis: 0; min-width: 0; padding: 13px 23px 12px 23px; }
+.pl-top { flex-direction: row; align-items: center; height: 48px; flex-shrink: 0; }
+.pl-top__no { flex-shrink: 0; }
+.pl-top__no .sbk-patch { width: 42px; height: 34px; font-size: 20px; }
+.pl-top__name { font-size: 30px; color: var(--tx-1); white-space: nowrap; flex-shrink: 0; }
+.pl-top .pl-top__name { margin-left: 14px; }
+.pl-top__grade { margin-left: 14px; flex-shrink: 0; }
+.pl-top__captain { height: 24px; font-size: 14px; color: var(--tx-1); border-width: 1.5px; border-color: var(--tx-1); border-radius: 4px; -unity-text-align: middle-center; flex-shrink: 0; }
+.pl-top .pl-top__captain { margin-left: 14px; padding: 0 6px; }
+.pl-top__meta { flex-grow: 1; flex-basis: 0; min-width: 0; margin-left: 14px; overflow: hidden; }
+.pl-top__tb { font-size: 16px; color: var(--tx-1); white-space: nowrap; }
+.pl-top__notes { flex-direction: row; align-items: center; }
+.pl-top__injury { font-size: 14px; color: var(--sbk-red); white-space: nowrap; }
+.pl-top .pl-top__injury { margin-right: 8px; }
+.pl-top__tabs { margin-left: 14px; }
+.pl-top__tabs .sbk-seg__opt { height: 32px; font-size: 15px; }
+.pl-paper .sbk-seg .sbk-seg__opt { padding: 0 12px; }
+.pl-paper .pl-seg .sbk-seg__opt { padding: 0 10px; }
+.pl-top__analytics { height: 38px; flex-shrink: 0; margin: 0 0 0 14px; font-size: 15px; }
 
-/* 選手名列：和文6文字＋姓名間スペース分の固定幅（issue #131 owner追記）。
-   flex-grow の比例配分をやめ、空いた分は .cell--wide（カテゴリ別ランク）へ回す。 */
-.cell--name {
-    flex-grow: 0;
-    flex-shrink: 0;
-    flex-basis: var(--col-pl-name);
-}
+/* 区切り＝明朝の題字＋墨の下線（カードを重ねない） */
+.pl-sec { flex-direction: row; justify-content: space-between; align-items: center; height: 30px; flex-shrink: 0; border-bottom-width: 2px; border-bottom-color: var(--ink); }
+.pl-sec__t { font-size: 17px; color: var(--tx-1); white-space: nowrap; }
+.pl-seg { padding: 2px; margin-bottom: 3px; }
+.pl-paper .pl-seg .sbk-seg__opt { height: 22px; }
+.pl-empty { font-size: 15px; }
+.pl-paper .pl-empty { padding-top: 12px; }
 
-/* 学年列：固定幅。 */
-.cell--grade {
-    flex-grow: 0;
-    flex-shrink: 0;
-    align-items: flex-start;
-    justify-content: center;
-    flex-basis: var(--col-pl-grade);
-}
+/* ── ［能力］ ── */
+.pl-abil { flex-direction: row; flex-grow: 1; flex-basis: 0; min-height: 0; margin-top: 16px; }
+.pl-abil__main { flex-grow: 1; flex-basis: 0; min-width: 0; margin-right: 28px; }
+.pl-abil__side { width: 264px; flex-shrink: 0; }
+.pl-abil__upper { flex-direction: row; height: 282px; flex-shrink: 0; }
+.pl-abil__upper--col { flex-direction: column; }
+.pl-half { flex-grow: 1; flex-basis: 0; min-width: 0; }
+.pl-half--next { margin-left: 28px; }
+.pl-abil__lower { flex-direction: row; height: 202px; flex-shrink: 0; margin-top: 18px; }
 
-/* 故障列：固定幅（見出しとデータで同じトークン）。比例配分（flex-grow 0.8）では約54pxしか取れず、
-   傷病名が右のカードの外へはみ出していた（issue #1533）。傷病名と程度は2行に折り返す（禁則はコントローラが Kinsoku で付ける）。 */
-.pl-thead .cell--narrow,
-#player-rows .cell--narrow {
-    flex-grow: 0;
-    flex-shrink: 0;
-    flex-basis: var(--col-pl-inj);
-}
-/* 中の字は共通 .cell の flex-basis: 0（縦並びの器では高さ0）を外して中身の高さを取る＝2行がセルの中に収まる */
-#player-rows .cell--narrow .cell--warn { white-space: normal; flex-grow: 0; flex-basis: auto; }
+/* 能力1行（高さ31）: 項目名｜ランク｜数字｜横棒 */
+.pl-abils { padding-top: 6px; flex-shrink: 0; }
+.pl-abils .abil-row { height: 31px; margin: 0; }
+.pl-abils .abil-row__name { width: 76px; }
+.pl-abils .abil-row__label { font-size: 16px; color: var(--tx-1); }
+.pl-abils .abil-row .rank-chip { width: 24px; min-width: 24px; height: 24px; padding: 0; margin: 0; flex-shrink: 0; }
+.pl-abils .abil-row__value { width: 34px; font-size: 18px; }
+.pl-abils .abil-row__bar { height: 7px; margin: 0 0 0 14px; background-color: var(--sbk-rule-soft); }
 
-/* 別画面「選手分析」への入口（issue #1959）。pd2-headmain の space-between で右端へ自然に寄る。 */
-.pd2-analytics-btn { flex-shrink: 0; }
+.pl-field { flex-grow: 1; min-height: 0; margin-top: 8px; }
+.pl-field .field-map { flex-grow: 1; border-radius: 10px; }
+/* 絵は横幅いっぱいに描き、上（外野の奥）を切る＝縮めるとカードが重なるため。264×332＝設計 556×700 の比 */
+.pl-field .field-map .ms-field__art, .pl-field .field-map__slots { top: auto; height: 332px; }
+.pl-field .field-map__card { padding: 0 3px 0 2px; border-radius: 6px; }   /* 大きさ78×28は PlayerDetailController が渡す */
+.pl-field .field-map__card .sbk-pos { width: 21px; height: 20px; font-size: 14px; border-radius: 4px; }
+.pl-field .field-map__card .rank-chip { min-width: 20px; width: 20px; height: 20px; margin: 0 0 0 2px; }
+.pl-field .field-map__v { font-size: 16px; }
+
+.pl-chart { flex-grow: 1; min-height: 0; }
+.pl-growthbox { flex-grow: 1; flex-basis: 0; min-width: 0; }
+.pl-growth { flex-grow: 1; min-height: 0; }
+.pl-growthbox .gchart { padding: 8px 0 0 0; }
+.pl-growthbox .gchart__body { min-height: 0; }
+.pl-growthbox .gchart__yaxis { width: 28px; }
+.pl-growthbox .gchart__xaxis { margin-left: 28px; margin-top: 2px; }
+.pl-growthbox .gchart__y, .pl-growthbox .gchart__x { font-size: 14px; }
+.pl-growthbox .gchart__legend { width: 124px; margin-left: 10px; }   /* 「球速　121km/h」が入る幅 */
+.pl-growthbox .gchart__lg-name, .pl-growthbox .gchart__lg-val { font-size: 15px; }
+.pl-radarbox { width: 192px; flex-shrink: 0; margin-left: 24px; }
+.pl-radar { flex-grow: 1; min-height: 0; padding-top: 6px; }
+.pl-radarbox .radar-axis__l { font-size: 15px; }
+
+/* 特殊能力: 名前＋説明を1行に。入り切らない数は欄の中だけスクロール（黙って省かない） */
+.pl-skills { flex-grow: 1; flex-basis: 0; min-height: 0; margin-top: 14px; }
+.pl-skills__list { flex-grow: 1; flex-basis: 0; min-height: 0; }
+.pl-skill { flex-direction: row; align-items: flex-start; flex-shrink: 0; margin-top: 4px; }
+.pl-skill__name { width: 142px; flex-shrink: 0; font-size: 16px; color: var(--tx-1); white-space: nowrap; }
+.pl-skill__desc { flex-grow: 1; flex-basis: 0; font-size: 14px; color: var(--tx-1); white-space: normal; }
+.pl-paper .pl-skill__desc { margin-top: 2px; }
+
+.pl-hidden { flex-grow: 1; flex-basis: 0; min-height: 0; margin-top: 18px; }
+.pl-hidden__list { padding-top: 6px; }
+.pl-hid { flex-direction: row; justify-content: space-between; align-items: center; height: 28px; flex-shrink: 0; }
+.pl-hid__k { font-size: 16px; color: var(--tx-1); }
+.pl-hid__v { font-size: 17px; color: var(--tx-1); }
+.pl-hid__unknown { font-size: 17px; }
+/* 性格の4軸の見立て（「統率　人を引っ張る」が入る幅が要るので1列） */
+.pl-axes { padding-left: 16px; }
+.pl-axes .pl-hid { height: 25px; }
+.pl-axes .pl-hid__k, .pl-axes .pl-hid__v, .pl-axes .pl-hid__unknown { font-size: 15px; }
+
+/* ── ［成績］通算 ── */
+.pl-stats { flex-grow: 1; flex-basis: 0; min-height: 0; margin-top: 16px; }
+.pl-totals { flex-direction: row; height: 88px; flex-shrink: 0; margin-top: 8px; }
+.pl-totals__side { flex-direction: row; flex-basis: 0; }
+.pl-totals__side--next { border-left-width: 1px; border-left-color: var(--sbk-card-line); padding-left: 24px; margin-left: 24px; }
+.pl-total { flex-grow: 1; flex-basis: 0; min-width: 0; align-items: flex-start; }
+.pl-total__k { font-size: 15px; color: var(--tx-1); height: 20px; }
+.pl-total__v { height: 42px; flex-direction: row; align-items: center; }
+.pl-total__v Label { font-size: 32px; color: var(--tx-1); white-space: nowrap; }
+.pl-total__v .nu-unit { font-size: 15px; color: var(--tx-2); }
+.pl-rank { height: 22px; font-size: 14px; color: var(--tx-1); -unity-text-align: middle-left; }
+.pl-rank--1 { background-color: var(--sbk-star-bg); color: var(--sbk-star-fg); border-radius: 4px; }
+.pl-paper .pl-rank--1 { padding: 0 6px; }
+
+/* ── 公式戦の歩み。大会の見出し＋1試合1行 ── */
+.pl-walk { flex-grow: 1; flex-basis: 0; min-height: 0; margin-top: 10px; }
+.pl-walk__list { flex-grow: 1; flex-basis: 0; min-height: 0; }
+.pl-cup { flex-direction: row; align-items: center; height: 40px; flex-shrink: 0; margin-top: 8px; padding: 0 12px; background-color: var(--sbk-paper); border-radius: 6px; }
+.pl-cup__title { font-size: 18px; color: var(--tx-1); }
+.pl-cup .pl-cup__title { margin-left: 12px; }
+.pl-cup__result { font-size: 16px; color: var(--tx-1); }
+.pl-cup .pl-cup__result { margin-left: 12px; margin-right: 12px; }
+.pl-cup__sum { flex-grow: 1; flex-direction: row; justify-content: flex-end; align-items: center; }
+.pl-cup__k { font-size: 15px; color: var(--tx-1); }
+.pl-cup .pl-cup__k { margin-left: 14px; margin-right: 5px; }
+.pl-cup__v { font-size: 17px; color: var(--tx-1); }
+
+.pl-game { flex-direction: row; align-items: center; min-height: 36px; flex-shrink: 0; padding: 3px 12px; border-bottom-width: 1px; border-bottom-color: var(--sbk-rule-soft); }
+.pl-game:hover { background-color: var(--sbk-dialog); }
+.pl-game__date { width: 44px; font-size: 15px; color: var(--tx-1); flex-shrink: 0; }
+.pl-game__round { width: 88px; font-size: 14px; color: var(--tx-1); flex-shrink: 0; white-space: nowrap; }
+.pl-game__opp { width: 116px; padding-right: 4px; flex-shrink: 0; flex-direction: row; overflow: hidden; }   /* 8文字の校名が14pxで入る幅 */
+.pl-game__opp Label { font-size: 16px; color: var(--tx-1); white-space: nowrap; }
+.pl-game__score { width: 76px; flex-shrink: 0; flex-direction: row; align-items: center; }
+.pl-game__score .wl-tag { height: 22px; }
+.pl-game__runs { font-size: 16px; color: var(--tx-1); }
+.pl-game__score .pl-game__runs { margin-left: 6px; }
+.pl-game__order { width: 34px; font-size: 15px; color: var(--tx-1); flex-shrink: 0; }
+.pl-game .appearance { min-width: 104px; padding-right: 6px; flex-shrink: 0; }
+.pl-paper .appearance .appearance__how { padding: 0 4px; margin-right: 4px; }
+.pl-game__pas { flex-grow: 1; flex-basis: 0; min-width: 0; flex-direction: row; flex-wrap: wrap; align-items: center; }
+.pl-game__pas .atbat-tag { height: 24px; flex-shrink: 0; }
+.pl-paper .pl-game__pas .atbat-tag { margin: 1px 3px 1px 0; padding: 0 3px; }
+.pl-outing { flex-direction: row; justify-content: flex-end; height: 22px; align-items: center; }
+.pl-outing__c { flex-direction: row; justify-content: flex-end; align-items: center; }
+.pl-outing__c Label { font-size: 15px; color: var(--tx-1); }
+.pl-outing__c .f-minor { color: var(--tx-2); font-size: 14px; }
+.pl-outing__inn { width: 54px; }
+.pl-outing__h { width: 38px; }
+.pl-outing__k { width: 34px; }
+.pl-outing__r { width: 50px; }

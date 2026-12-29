@@ -4,6 +4,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using KokoSim.Engine.Match.Timeline.Playback;   // 守備力の図のカード（MatchScoutView）
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Season;
@@ -94,12 +95,30 @@ namespace KokoSim.Unity.Players
         public string ValueText = "";
     }
 
+    /// <summary>［成績］の「通算」の1項目（決め手の数字）。</summary>
+    public sealed class CareerTotal
+    {
+        public string Label = "";
+        public string Value = "";
+        public string Unit = "";
+        /// <summary>チーム内の順位（1か2。載っていなければ0）。公式戦だけ（ホームのチーム内ランキングと同じ判定）。</summary>
+        public int TeamRank;
+    }
+
+    /// <summary>［成績］の「通算」。記録のある側だけが入る（役割で出し分けない・Issue #93）。</summary>
+    public sealed class CareerTotals
+    {
+        public List<CareerTotal> Batting = new List<CareerTotal>();
+        public List<CareerTotal> Pitching = new List<CareerTotal>();
+        public bool IsEmpty => Batting.Count == 0 && Pitching.Count == 0;
+    }
+
     /// <summary>選手詳細に表示する一式（スナップショット）。</summary>
     public sealed class PlayerDetailView
     {
         public string Number = "—";   // 背番号（未付与・選手なしは「—」。1 の既定はロスター先頭を騙るので使わない）
         public string Name = "";
-        /// <summary>故障表示（設計書03 §3.5: 傷病名・部位・段階・全治まで残り週）。健常なら空文字。</summary>
+        /// <summary>故障表示（設計書03 §3.5: 傷病名・部位・段階）。治るまでの週は名簿の行に出る。健常なら空文字。</summary>
         public string Injury = "";
         public int GradeYear;
         public string ThrowsBats = "右投右打";
@@ -111,6 +130,8 @@ namespace KokoSim.Unity.Players
 
         public List<AbilityBar> PitcherAbilities = new List<AbilityBar>();
         public List<AbilityBar> FielderAbilities = new List<AbilityBar>();
+        /// <summary>守備位置ごとの守備力（投捕一二三遊左中右。メンバー設定の守備適性と同じ実効守備力・issue #3454）。</summary>
+        public IReadOnlyList<ScoutFieldCard> Field = new List<ScoutFieldCard>();
         public List<RadarAxis> Radar = new List<RadarAxis>();
         /// <summary>成長推移（issue #1027）。分野タブ（0=打撃/1=投手/2=守備・走塁）ごとの折れ線。</summary>
         public List<List<GrowthSeries>> GrowthTabs = new List<List<GrowthSeries>>();
@@ -120,10 +141,9 @@ namespace KokoSim.Unity.Players
         public bool HasPitchData;
         public bool HasSkills;
 
-        // 成績（issue #77）: エンジン接続（PlayerStatStore を SourceId で引く）。スコープ3種＋大会別。
+        // 成績（issue #77）: エンジン接続（PlayerStatStore を SourceId で引く）。選手分析もここを読む。
         public ScopeStats CareerStatsFull = new ScopeStats();    // 通算（練習試合含む）
         public ScopeStats OfficialStatsFull = new ScopeStats();  // 公式戦通算
-        public List<TournamentStatRow> TournamentRows = new List<TournamentStatRow>(); // 大会別（学年×大会）
     }
 
     /// <summary>成績1指標（ラベル＋値。値は整形済み文字列）。</summary>
@@ -141,17 +161,6 @@ namespace KokoSim.Unity.Players
     public sealed class ScopeStats
     {
         public bool HasBatting;
-        public bool HasPitching;
-        public List<StatCell> Batting = new List<StatCell>();
-        public List<StatCell> Pitching = new List<StatCell>();
-    }
-
-    /// <summary>大会別の1行（学年×大会枠＋当時の背番号, issue #77）。</summary>
-    public sealed class TournamentStatRow
-    {
-        public int GradeYear;         // 当時の学年（学年チップで出す）
-        public string Slot = "";      // 例「夏（県）」
-        public string Number = "";    // 当時の背番号
         public bool HasPitching;
         public List<StatCell> Batting = new List<StatCell>();
         public List<StatCell> Pitching = new List<StatCell>();
@@ -196,9 +205,11 @@ namespace KokoSim.Unity.Players
                 IsCaptain = p.IsCaptain,
             };
             // 故障（設計書03 §3.5: 常に可視）。文言は engine のカタログ由来（InjuryLabel が単一ソース）。
-            v.Injury = KokoSim.Unity.Shell.InjuryLabel.Full(p);
+            v.Injury = KokoSim.Unity.Shell.InjuryLabel.Short(p);
             // 入部の条件（約束・設計書04 §2.4）。生きている約束は期限つき、決着した約束は結果つき。
-            v.Promise = KokoSim.Engine.Season.ScoutPromises.DetailText(p.Promise, p.PromiseStatus);
+            // 故障と並ぶときだけ、1行に入るよう期限を省く（見出しの幅・issue #3454）。
+            v.Promise = v.Injury.Length > 0 && p.PromiseStatus == ScoutPromiseStatus.Active
+                ? ScoutPromises.Label(p.Promise) : ScoutPromises.DetailText(p.Promise, p.PromiseStatus);
 
             var overall = (int)System.Math.Round(p.AverageLevel());
             v.OverallGrade = Tiers.FromStrength(overall).ToString();
@@ -225,6 +236,10 @@ namespace KokoSim.Unity.Players
             v.FielderAbilities.Add(Bar(p, AbilityKind.ThrowAccuracy, AbilityLabels.Jp(AbilityKind.ThrowAccuracy)));
             v.FielderAbilities.Add(Bar(p, AbilityKind.Fielding, "守備"));
             v.FielderAbilities.Add(Bar(p, AbilityKind.Catching, "捕球"));
+
+            // 守備力の図。値はメンバー設定の守備適性と同じ実効守備力（守備×位置の適性）。「向いている」と勧める印は付けない。
+            v.Field = MatchScoutView.FieldCards(null,
+                MatchScoutView.FieldOrder.Select(pos => EffectiveFielding.Rank(p, pos, FieldingCoeff.Default)).ToList(), 0);
 
             // 能力バランス（レーダー）: 全選手で #30 の4カテゴリ軸（打撃力/走力/守備力/投手力）＋精神に統一する。
             // 役割（投/野）でUIの軸を切り替えない（誰を投手にするかはプレイヤーが決める, Issue #93）。
@@ -375,7 +390,6 @@ namespace KokoSim.Unity.Players
             var store = GameSession.Current.Stats;
             BuildScope(v.CareerStatsFull, sourceId > 0 ? store.Career.Get(sourceId) : null);
             BuildScope(v.OfficialStatsFull, sourceId > 0 ? store.Official.Get(sourceId) : null);
-            if (sourceId > 0) BuildTournamentRows(v.TournamentRows, store.Archive, sourceId);
         }
 
         private static void BuildScope(ScopeStats dst, PlayerStats stats)
@@ -391,6 +405,87 @@ namespace KokoSim.Unity.Players
                 dst.HasPitching = true;
                 FillPitching(dst.Pitching, stats.Pitching);
             }
+        }
+
+        // ===== ［成績］タブ（issue #3454） =====
+
+        private static readonly string[] BattingKeys = { "打率", "本塁打", "打点", "OPS" };
+        private static readonly string[] BattingMore = { "出塁率", "安打", "四球", "盗塁" };
+        private static readonly string[] PitchingKeys = { "防御率", "投球回", "奪三振", "WHIP" };
+        private static readonly string[] PitchingMore = { "登板", "被安打", "与四球", "最速" };
+
+        /// <summary>
+        /// ［成績］の「通算」＝決め手の数字。打撃と投手の両方に記録があれば4つずつ、片方だけならその側を8つに増やす。
+        /// 細かい指標は「選手分析」が見せる（設計書06 §3.2b・設計書24 §14）。
+        /// </summary>
+        /// <param name="withPractice">true＝練習試合も含む。順位は公式戦だけなので付けない。</param>
+        public CareerTotals BuildTotals(int index, bool withPractice)
+        {
+            var totals = new CareerTotals();
+            var p = PlayerAt(index);
+            if (p == null || p.Id <= 0) return totals;
+            var store = GameSession.Current.Stats;
+            var stats = new ScopeStats();
+            BuildScope(stats, (withPractice ? store.Career : store.Official).Get(p.Id));
+
+            var ranks = new Dictionary<string, int>();
+            if (!withPractice)
+                foreach (var row in TeamStatsService.Rankings(RankingScope.Official))
+                    for (var i = 0; i < row.Top.Count; i++)
+                        if (!row.Top[i].Empty && row.Top[i].SourceId == p.Id) ranks[row.Label] = i + 1;
+
+            if (stats.HasBatting)
+                totals.Batting.AddRange(Pick(stats.Batting, stats.HasPitching ? BattingKeys : BattingKeys.Concat(BattingMore), ranks));
+            if (stats.HasPitching)
+                totals.Pitching.AddRange(Pick(stats.Pitching, stats.HasBatting ? PitchingKeys : PitchingKeys.Concat(PitchingMore), ranks));
+            return totals;
+        }
+
+        private static IEnumerable<CareerTotal> Pick(List<StatCell> cells, IEnumerable<string> labels, Dictionary<string, int> ranks)
+            => labels.Select(l => cells.First(c => c.Label == l)).Select(c => new CareerTotal
+            {
+                Label = c.Label, Value = c.Value, Unit = c.Unit, TeamRank = ranks.TryGetValue(c.Label, out var r) ? r : 0,
+            });
+
+        /// <summary>［成績］の「公式戦の歩み」（大会ごと・新しい順）。</summary>
+        public List<CareerCup> BuildCups(int index)
+        {
+            var p = PlayerAt(index);
+            if (p == null) return new List<CareerCup>();
+            var session = GameSession.Current;
+            var records = session.MatchHistory.ForSchool(MatchRecordBook.ManagerKey).ToList();
+            var games = OfficialCareer.GamesOf(records, p.Name, p.Grade, GameClock.YearIndex);
+
+            // 自責点は戦績の記録に無いので、1球の記録（選手分析の台帳）から引く。名簿に乗せるたびに描き直すので、
+            // 打席は数えず、登板した試合の投手の行だけを見る（長く遊んだセーブは台帳が数百試合になる）
+            int? EarnedRuns(MatchRecord r)
+            {
+                foreach (var g in session.Analytics.Games)
+                {
+                    var h = g.Header;
+                    if (h.Year != r.Year || h.Kind != r.Kind || h.Month != r.Month || h.Day != r.Day || h.RoundName != r.RoundName
+                        || h.SchoolId != MatchRecordBook.ManagerKey) continue;
+                    return g.Runs.Where(l => l.IsAway == h.ManagerIsAway && l.PlayerId == p.Id).Sum(l => l.EarnedAllowed);
+                }
+                return null;
+            }
+
+            // 背番号は大会が終わると当時の番号が残る。行われている大会だけは今の番号
+            int Number(int grade, int year, OfficialCareer.CupSeason season)
+            {
+                var kept = OfficialCareer.SlotOf(season) is { } slot
+                    ? session.Stats.Archive.Get(new TournamentArchiveKey(grade, slot), p.Id)?.UniformNumber ?? 0 : 0;
+                if (kept > 0) return kept;
+                return session.InTournament && session.Year == year && OfficialCareer.SeasonOf(session.Kind) == season ? p.UniformNumber : 0;
+            }
+
+            return OfficialCareer.Cups(records, games, session.History.Entries, Number, EarnedRuns);
+        }
+
+        private DevelopingPlayer PlayerAt(int index)
+        {
+            SyncRoster();
+            return _roster.Count == 0 ? null : _roster[System.Math.Max(0, System.Math.Min(index, _roster.Count - 1))];
         }
 
         // 打撃フルライン（issue #77 の載せたい指標）。数値セルは右揃え表示（部品側で整える）。
@@ -447,53 +542,6 @@ namespace KokoSim.Unity.Players
             cells.Add(Phys("最速", p.MaxVelocityKmh, "km/h"));
             cells.Add(new StatCell("1試合奪三振", p.MaxStrikeOutsInGame > 0 ? N(p.MaxStrikeOutsInGame) : "—"));
             cells.Add(new StatCell("1試合投球回", p.MaxOutsInGame > 0 ? p.MaxInningsText : "—"));
-        }
-
-        // 大会枠の並び順（学年内で夏県→夏甲子園→秋→春の暦順, issue #77）。センバツは選考発表が2月1週・開幕が3月19日の週で、進級前の学年のまま記録される。
-        private static int SlotOrder(TournamentSlot s) => s switch
-        {
-            TournamentSlot.SummerPref => 0,
-            TournamentSlot.SummerKoshien => 1,
-            TournamentSlot.Autumn => 2,
-            TournamentSlot.Senbatsu => 3,
-            _ => 9,
-        };
-
-        private static string SlotJp(TournamentSlot s) => s switch
-        {
-            TournamentSlot.SummerPref => "夏（県）",
-            TournamentSlot.SummerKoshien => "夏（" + KokoSim.Engine.Season.DisplayNames.Current.Koshien + "）",
-            TournamentSlot.Autumn => "秋",
-            TournamentSlot.Senbatsu => "春（" + KokoSim.Engine.Season.DisplayNames.Current.Senbatsu + "）",
-            _ => "",
-        };
-
-        // 大会別（学年×大会枠＋当時の背番号）を暦順に整形（issue #77）。
-        private static void BuildTournamentRows(List<TournamentStatRow> rows, TournamentArchive archive, int sourceId)
-        {
-            var keys = archive.Keys
-                .Where(k => archive.Get(k, sourceId) != null)
-                .OrderBy(k => k.Grade).ThenBy(k => SlotOrder(k.Slot))
-                .ToList();
-
-            foreach (var key in keys)
-            {
-                var a = archive.Get(key, sourceId);
-                if (a == null) continue;
-                var row = new TournamentStatRow
-                {
-                    GradeYear = key.Grade,
-                    Slot = SlotJp(key.Slot),
-                    Number = a.UniformNumber > 0 ? a.UniformNumber.ToString(Ci) : "—",
-                };
-                if (a.Batting.Games > 0 || a.Batting.PlateAppearances > 0) FillBatting(row.Batting, a.Batting);
-                if (a.Pitching.Games > 0 || a.Pitching.BattersFaced > 0)
-                {
-                    row.HasPitching = true;
-                    FillPitching(row.Pitching, a.Pitching);
-                }
-                rows.Add(row);
-            }
         }
 
         // 球速内部値(1〜100)→km/h。変換はエンジンの公開API（表示層→物理層の唯一の集約点, 不変条件#1）に一本化する。

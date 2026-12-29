@@ -962,37 +962,17 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .hm-root .fd-text { font-size: 16px; color: var(--hm-tx-1); white-space: normal; }
 
 /* ============================================================ */
-/* 選手詳細（mock: 野球部監督GM「選手詳細」）              pd2-* */
+/* 見出しと行の器（チーム総合力パネルが使う。もとは選手詳細 #3454） pd2-* */
 /* ============================================================ */
 .pd2-scroll { flex-grow: 1; }
 
-/* --- プレイヤーヘッダー --- */
 .pd2-head { flex-direction: row; align-items: stretch; background-color: var(--color-panel); border-width: 1px; border-color: var(--color-line); margin: 14px; }
-.pd2-numbox { width: 122px; background-color: var(--color-strip); border-right-width: 1px; border-right-color: var(--color-line); align-items: center; justify-content: center; padding: 14px 0; }
-
-.pd2-numbox__no { font-size: 62px; color: var(--color-chalk); }
-
 .pd2-headmain { flex-grow: 1; flex-direction: row; align-items: center; justify-content: space-between; padding: 16px 24px; }
 .pd2-nameline { flex-direction: row; align-items: center; }
 .pd2-name { font-size: 32px; letter-spacing: 2px; color: var(--color-chalk); margin-right: 14px; }
 
-/* 主将バッジ（設計書09 §8）: 名前脇の金地ピル。 */
-.pd2-captain {
-    background-color: var(--color-lamp);
-    color: var(--color-ink);
-    font-size: var(--fs-label);
-    letter-spacing: 1px;
-    border-radius: var(--radius-chip);
-    padding: 2px 9px;
-    margin-right: 14px;
-}
 .pd2-meta { flex-direction: row; flex-wrap: wrap; margin-top: 10px; }
 .pd2-meta__i { font-size: 18px; color: var(--tx-1); margin-right: 20px; }
-.pd2-meta__chip { align-items: flex-start; justify-content: center; }
-/* 故障中だけ警告色（UI原則②: 本当の警告にだけ使う）。健常時はこの要素自体を隠す。 */
-.pd2-meta__i--injury { color: var(--color-warn); }
-/* 入部の条件（約束）のタグの置き場（設計書04 §2.4）。タグ自体の見た目は共通部品（sbk-promise）。 */
-.pd2-meta__promise { flex-direction: row; align-self: center; }
 .pd2-overall { align-items: center; padding-left: 24px; border-left-width: 1px; border-left-color: var(--color-line); }
 .pd2-overall__k { font-size: var(--fs-cap); color: var(--tx-1); letter-spacing: 2px; margin-bottom: 8px; }
 .pd2-overall__chip { flex-direction: row; }
@@ -1003,10 +983,6 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
    カード本体・見出し帯・寸法修飾子は .card / .card__hd / .card--* に一本化した（design-19）。
    選手詳細・チーム総合力はこの容器の中に .card を並べる。 */
 .pd2-row { flex-direction: row; margin-left: 14px; margin-right: 0; margin-bottom: 14px; }
-
-/* --- 能力バー --- */
-.pd2-abils { padding: 6px 14px 12px 14px; }
-/* 能力バー行そのものは部品辞書 components.uss の .abil-row に一本化（issue #3）。ここは器の余白のみ。 */
 
 /* --- レーダー / 成長 --- */
 .pd2-radar { flex-grow: 1; min-height: 224px; align-items: center; justify-content: center; padding: 8px; }
@@ -1025,58 +1001,13 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .ts-overall-line { flex-direction: row; align-items: center; }
 .ts-overall-value { font-size: 34px; color: var(--color-chalk); margin-left: 8px; }
 .grade--xl { font-size: 40px; min-width: 60px; height: 60px; padding: 8px 18px; margin-right: 0; }
-.pd2-growth { flex-grow: 1; min-height: 180px; }
-/* 成長推移の分野タブ（issue #1027）: 成績タブのスコープ切替と同じ見た目を、見出し帯に収まる寸法で。 */
-.pd2-scope--hd { margin-bottom: 0; }
-.pd2-scope--hd .pd2-scope__item { padding: 2px 10px; margin-right: 0; margin-left: 4px; }
-.pd2-empty { font-size: var(--fs-cap); color: var(--tx-2); -unity-text-align: middle-center; white-space: normal; padding: 20px; }
 
-/* --- 隠しパラメータ --- */
-.pd2-hidden-row { flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-/* 性格の行＋4軸の見立て（issue #935）。塊ごとに下の余白を取り、中の行どうしは詰める。 */
-.pd2-hidden-block { margin-bottom: 10px; }
-.pd2-hidden-block > .pd2-hidden-row { margin-bottom: 2px; }
 /* チーム総合力パネル: 精神力の行の右に並べるチーム状態の言葉（issue #935・#1600）。 */
 .tsp-cohesion { width: 164px; flex-shrink: 0; margin-left: var(--sp-3); }
 .tsp-cohesion__k { font-size: var(--fs-cap); color: var(--tx-1); margin: 0; padding: 0; }
 .tsp-cohesion__v { font-size: var(--fs-cap); color: var(--color-chalk); margin: 0; padding: 0; white-space: nowrap; }
-.pd2-hidden-k { font-size: var(--fs-label); color: var(--tx-1); }
-.pd2-hidden-v { font-size: 18px; color: var(--color-chalk); }
-.pd2-hidden-v--unknown { font-size: 19px; color: var(--tx-2); }
-
-/* --- 特殊能力 --- */
-.pd2-skill { margin-bottom: 11px; }
-.pd2-skill__name { font-size: var(--fs-cap); color: var(--sky); background-color: rgba(245,198,74,0.12); border-width: 1px; border-color: var(--sky); padding: 3px 10px; align-self: flex-start; }
-.pd2-skill__desc { font-size: var(--fs-cap); color: var(--tx-1); margin-top: 5px; white-space: normal; }
-
-/* ===== 成績タブ（issue #77）: 能力/成績タブ・スコープ切替・成績グリッド ===== */
-.pd2-tabs { flex-direction: row; border-bottom-width: 2px; border-color: var(--color-line); margin: 0 14px 12px 14px; }
-.pd2-tab { color: var(--tx-2); font-size: 20px; letter-spacing: 1px; padding: 10px 22px; border-bottom-width: 2px; border-color: rgba(0, 0, 0, 0); margin-bottom: -2px; }
-.pd2-tab:hover { color: var(--color-chalk); }
-.pd2-tab--on { color: var(--ink); border-color: var(--ink); }
-
-.pd2-stats-tab { padding: 0 14px 20px 14px; }
-
-.pd2-scope { flex-direction: row; margin-bottom: 12px; }
-.pd2-scope__item { color: var(--tx-2); font-size: var(--fs-cap); letter-spacing: 1px; padding: 8px 16px; background-color: var(--color-strip); border-width: 1px; border-color: var(--color-line); margin-right: 6px; }
-.pd2-scope__item:hover { color: var(--color-chalk); }
-.pd2-scope__item--on { color: var(--ink); background-color: var(--color-panel); border-color: var(--ink); }
-
-.pd2-statgrid { flex-direction: row; flex-wrap: wrap; padding: 8px 6px 4px 6px; }
-.pd2-statgrid--pit { border-top-width: 1px; border-color: var(--color-line); margin-top: 4px; }
-.pd2-statcell { width: 76px; padding: 4px 7px; margin: 0 4px 6px 0; background-color: var(--color-strip); border-width: 1px; border-color: var(--color-line); }
-.pd2-statcell__k { font-size: 14px; color: var(--tx-1); letter-spacing: 1px; }
-.pd2-statcell__v { font-size: var(--fs-num); color: var(--ink); -unity-text-align: middle-right; }
-
-.pd2-trow { margin-bottom: 10px; padding-bottom: 6px; border-bottom-width: 1px; border-color: var(--color-line); }
-.pd2-trow__head { flex-direction: row; align-items: center; padding: 4px 8px; }
-.pd2-trow__num { font-size: 20px; color: var(--sky); width: 34px; -unity-text-align: middle-right; margin-right: 10px; }
-.pd2-trow__head .grade-chip { margin-right: 8px; }
-.pd2-trow__slot { font-size: var(--fs-body); color: var(--color-chalk); letter-spacing: 1px; }
 
 /* --- 球種チャート（丸の列・部品 PitchChartView。寸法の基準は 480×310） --- */
-/* 投手能力カード内へ埋め込み（issue #215）: 能力4行の下に置く。 */
-.pd2-pitchchart { min-height: 310px; flex-grow: 1; margin: 0 16px 16px 16px; }
 /* 中心のボール（160px の画像を縮めて置く。寸法・位置は部品が決める） */
 .pchart__ball { position: absolute; background-image: url("project:///Assets/UI/Images/pitch/ball.png"); -unity-background-scale-mode: scale-to-fit; }
 /* 札＝球種名＋ランクのチップ（ストレートは最速km/hだけ・チップなし）。高さをチップに揃え、中身は上下中央。

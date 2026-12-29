@@ -264,14 +264,6 @@
     --col-fc-cost: 128px;   /* 次のレベルの費用（数値・右揃え。年契約は「30万/年」） */
     --col-fc-act: 176px;    /* 購入ボタン（年契約の行は「上げる」＋「解約」の2つが並ぶ） */
 
-    /* 部員名簿（マスターディテール左ペイン, issue #131）: 背番号は数字だけの固定幅、
-       選手名は和文6文字（姓3+名3）＋姓名間の間隔ぶんだけの固定幅にする（flex-growの比例配分をやめる）。
-       名前列で浮いた分はカテゴリ別ランク列（.cell--wide）の flex-grow が自動的に吸収する（owner決定 A-①）。 */
-    --col-pl-no: 44px;      /* 背番号 */
-    --col-pl-name: 168px;   /* 選手名（和文6文字＋姓名間スペース分の固定幅） */
-    --col-pl-grade: 56px;   /* 学年（「2年」＋余白。比例配分だと幅0で隣列に重なるため固定幅） */
-    --col-pl-inj: 160px;    /* 故障（「疲労性炎症・」6字が 24px で1行に入る幅・実測147px＝傷病名＋程度を2行で。issue #1533） */
-
     /* ── スカウト：入部予定者の名簿（issue #587。ヘッダーとデータが同一変数を参照） ── */
     --col-sc-name: 148px;    /* 氏名（和文6文字。名簿より狭い＝背番号列が無いぶんを見立て列へ回す） */
     --col-sc-hand: 92px;     /* 投打（「右投左打」の4文字）／スカウト候補は出身地方 */
@@ -384,7 +376,6 @@
     --ms-atbat:      #F7EEDF;   /* 今の打者の行の地 */
     --ms-atbat-ink:  #C08410;   /* 今の打者の名前（山吹を濃くしてベージュの上で読めるように） */
     --rank-a-bg:     #F6D4D0;  --rank-a-tx:     #8A1F1A;   /* ランクAのバッジ */
-    --pa-win-bg:     #F6D4D0;  --pa-win-tx:     #8A1F1A;   /* 選手分析の勝ち（W）の印 */
     --pa-seg-gb:     #8F6233;  --pa-seg-ld:     #4C8A5C;   /* 打球の種類の帯: ゴロ・ライナー */
     --pa-seg-fb:     #3A5E9E;  --pa-seg-hard:   #C0453A;   /* フライ・強い当たり */
     --mp-temp-icon:  #E8904A;   /* 試合前の気温アイコン */
@@ -534,11 +525,7 @@ Button.tp-cta,
 .sb2-badge,
 .sb2-meter__v,
 .card__hd-title,
-.pd2-numbox__no,
-.pd2-captain,
 .ts-overall-value,
-.pd2-hidden-v,
-.pd2-hidden-v--unknown,
 .tm-btn--primary,
 .mp-cta,
 .ms-tab--on,
@@ -560,7 +547,6 @@ Button.tp-cta,
 .mlineup-row__pos,
 .mlineup-pitcher__tag,
 .fd-tag,
-.pd2-skill__name,
 .skill-chip {
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Medium.asset?fileID=11400000&guid=cbbe2e847b1fb4f839c984a420d81dcb&type=2#NotoSansJP-Medium");
 }
@@ -670,11 +656,7 @@ Button.tp-cta,
 }
 
 /* ── 主役のうち、クラスの付け外しで決まるもの（選ばれているタブ・切り替え）とボタン ── */
-.pd2-tab--on,
-.pd2-scope__item--on,
-.lean-row__word--high,
 .tool-btn,
-.pd2-analytics-btn,
 .tp-back,
 .tm-btn,
 .dlg-btn,
