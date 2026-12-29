@@ -109,12 +109,52 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
-        public void Has_IsFalseForPlayersOfThePreviousGame()
+        public void Pick_HoverPreviews_PressLocks_AndPressAgainUnlocks()
         {
-            var before = RosterService.Active[0];
-            Assert.IsTrue(new PlayerListState().Has(before));
+            var state = new PlayerListState();
+            var pick = new PlayerListPick();
+            PlayerSelection.Index = 0;
+            Assert.IsFalse(pick.Chosen, "選ぶまでは先頭の行");
+            Assert.IsTrue(pick.Hover(3, state), "乗せると替わる");
+            Assert.IsTrue(pick.Chosen);
+            Assert.IsFalse(pick.Hover(3, state), "同じ行なら描き直さない");
+
+            pick.Press(3, state);
+            Assert.AreEqual(3, pick.Locked);
+            Assert.IsFalse(pick.Hover(5, state), "固定中は乗せても替わらない");
+            Assert.AreEqual(3, PlayerSelection.Index);
+            Assert.IsTrue(pick.Press(5, state), "別の行を押すと、そちらへ固定し直す");
+            Assert.AreEqual((5, 5), (pick.Locked, PlayerSelection.Index));
+
+            pick.Press(5, state);
+            Assert.AreEqual(-1, pick.Locked);
+            Assert.IsTrue(pick.Hover(1, state), "外したら、また乗せるだけで替わる");
+        }
+
+        [Test]
+        public void Pick_Open_KeepsTheChoice_ButNotAcrossGames()
+        {
+            var state = new PlayerListState();
+            var pick = new PlayerListPick();
+            pick.Press(2, state);
+            pick.Open(new PlayerListState());
+            Assert.AreEqual((true, 2), (pick.Chosen, pick.Locked), "ほかの画面から戻っても選んだまま");
+
+            PlayerSelection.Index = 4;   // 選手分析の名簿で替えた
+            pick.Open(state);
+            Assert.AreEqual((true, -1), (pick.Chosen, pick.Locked), "別の選手に替わっていたら固定だけ外す");
+
+            pick.Press(2, state);
             SaveGameIO.ResetForNewGame();
-            Assert.IsFalse(new PlayerListState().Has(before), "新しいゲームでは前の選択と固定を持ち越さない");
+            pick.Open(new PlayerListState());
+            Assert.AreEqual((false, -1), (pick.Chosen, pick.Locked), "新しいゲームでは前の選択と固定を持ち越さない");
+
+            PlayerSelection.Index = 3;
+            PlayerSelection.Pinned = true;   // 通知から指名して開いた
+            pick.Open(new PlayerListState());
+            Assert.IsTrue(pick.Chosen, "先頭の行に戻さない");
+            Assert.IsFalse(PlayerSelection.Pinned);
+            Assert.AreEqual(3, PlayerSelection.Index);
         }
 
         [Test]

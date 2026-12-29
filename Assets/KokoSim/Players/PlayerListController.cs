@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
-using KokoSim.Engine.Season;
 using KokoSim.Unity.Components; // 部品辞書（NumberPatch / GradeChip / RankChip / SortArrow）
 using KokoSim.Unity.Shell;
 
@@ -38,14 +37,8 @@ namespace KokoSim.Unity.Players
         // 複数UIDocument同居を許さないため、詳細は一覧と同一画面に同居させる設計）。
         private PlayerDetailController _detail;
 
-        // 初回描画で先頭行を既定選択にするための一度きりのフラグ（以降は乗せた・押した行を保つ）。
-        private bool _hasHovered;
-
-        /// <summary>押して固定した選手（-1＝固定していない）。固定の間は、ほかの行に乗せても替わらない。</summary>
-        private int _locked = -1;
-
-        /// <summary>最後に選んだ選手。部からいなくなっていたら（新しいゲーム・ロード・卒業）選択と固定を最初からにする。</summary>
-        private DevelopingPlayer _last;
+        // 乗せる・押すの決まり（画面を閉じても残る）
+        private readonly PlayerListPick _pick = new PlayerListPick();
 
         private void OnEnable()
         {
@@ -60,12 +53,7 @@ namespace KokoSim.Unity.Players
             _advanceBtn = _root.Q<Button>("advance");
             if (_advanceBtn != null) _advanceBtn.clicked += OnAdvance;
 
-            if (_last != null && !_state.Has(_last)) { _last = null; _hasHovered = false; _locked = -1; }
-            // 選手を指名して開いた（通知フィード issue #1474・試合結果からの戻り）: 先頭行へ戻さず、その選手の詳細を出す。
-            var pinned = PlayerSelection.Pinned;
-            if (pinned) { _hasHovered = true; PlayerSelection.Pinned = false; }
-            // 固定は、よその画面で別の選手に替わっていたら外す（選手分析の名簿・通知）。
-            if (_locked != PlayerSelection.Index) _locked = -1;
+            _pick.Open(_state);   // 指名（通知 #1474・試合結果からの戻り）と、前の選択の持ち越し
 
             // 詳細は同じ GameObject の PlayerDetailController が自分の OnEnable（この後に走る）で
             // PlayerSelection.Index を描く。ここで RenderForSelection を呼ぶと、初回は Detail の
@@ -84,7 +72,7 @@ namespace KokoSim.Unity.Players
         private void OnAdvance() => WeekAdvance.FromSideScreen(() =>
         {
             var changed = _state.SyncRoster();
-            if (changed) { _hasHovered = false; _locked = -1; }
+            if (changed) _pick.Reset();
             Render();
             if (changed) _detail?.RenderForSelection();
         });
@@ -144,7 +132,7 @@ namespace KokoSim.Unity.Players
 
             // 初回描画（まだ選んでいない）は先頭行を既定選択にする。選んだ後は上書きしない
             // （並び替え等の再描画のたびに選択が先頭へ戻らないようにする）。
-            if (!_hasHovered && v.Rows.Count > 0) PlayerSelection.Index = v.Rows[0].Index;
+            if (!_pick.Chosen && v.Rows.Count > 0) PlayerSelection.Index = v.Rows[0].Index;
 
             _rowsHost.Clear();
             _rows.Clear();
@@ -194,21 +182,13 @@ namespace KokoSim.Unity.Players
             row.Add(frame);
 
             var idx = r.Index;
-            row.RegisterCallback<PointerEnterEvent>(_ => { if (_locked < 0) Select(idx); });
-            row.RegisterCallback<ClickEvent>(_ =>
-            {
-                _locked = _locked == idx ? -1 : idx;
-                Select(idx);
-            });
+            row.RegisterCallback<PointerEnterEvent>(_ => Show(_pick.Hover(idx, _state)));
+            row.RegisterCallback<ClickEvent>(_ => Show(_pick.Press(idx, _state)));
             return row;
         }
 
-        private void Select(int index)
+        private void Show(bool changed)
         {
-            _hasHovered = true;
-            var changed = PlayerSelection.Index != index;
-            PlayerSelection.Index = index;
-            _last = _state.At(index);
             MarkRows();
             if (changed) _detail?.RenderForSelection();
         }
@@ -218,7 +198,7 @@ namespace KokoSim.Unity.Players
             foreach (var kv in _rows)
             {
                 kv.Value.EnableInClassList("pl-row--on", kv.Key == PlayerSelection.Index);
-                kv.Value.EnableInClassList("pl-row--locked", kv.Key == _locked);
+                kv.Value.EnableInClassList("pl-row--locked", kv.Key == _pick.Locked);
             }
         }
 

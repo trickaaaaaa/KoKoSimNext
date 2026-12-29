@@ -47,6 +47,60 @@ namespace KokoSim.Unity.Players
     }
 
     /// <summary>
+    /// 名簿の選び方: 行に乗せると見る選手が替わり、押すと固定する（もう一度押すと外れる）。固定の間は乗せても替わらない。
+    /// いま見ている選手の添字は <see cref="PlayerSelection.Index"/>（詳細・選手分析と共有）。
+    /// </summary>
+    public sealed class PlayerListPick
+    {
+        /// <summary>押して固定した選手（-1＝固定していない）。</summary>
+        public int Locked { get; private set; } = -1;
+
+        /// <summary>一度でも自分で選んだか。選ぶまでは、並べ替えるたびに先頭の行を見せる。</summary>
+        public bool Chosen { get; private set; }
+
+        // 最後に選んだ選手。部からいなくなっていたら、選択と固定を最初からにする（選手IDは進行ごとに振り直すので選手そのもので見る）
+        private DevelopingPlayer _last;
+
+        /// <summary>行に乗せた。見る選手が替わったら true。</summary>
+        public bool Hover(int index, PlayerListState state) => Locked < 0 && Choose(index, state);
+
+        /// <summary>行を押した（固定／固定を外す／別の行へ固定し直す）。見る選手が替わったら true。</summary>
+        public bool Press(int index, PlayerListState state)
+        {
+            Locked = Locked == index ? -1 : index;
+            return Choose(index, state);
+        }
+
+        private bool Choose(int index, PlayerListState state)
+        {
+            var changed = PlayerSelection.Index != index;
+            PlayerSelection.Index = index;
+            Chosen = true;
+            _last = state.At(index);
+            return changed;
+        }
+
+        /// <summary>
+        /// 画面を開いた。選んだ選手がもう部にいなければ（新しいゲーム・ロード・卒業）最初から。
+        /// 通知などから選手を指名して開いたときは、その選手を選んだことにする。よそで別の選手に替わっていたら固定を外す。
+        /// </summary>
+        public void Open(PlayerListState state)
+        {
+            if (_last != null && !state.Has(_last)) Reset();
+            if (PlayerSelection.Pinned) { Chosen = true; PlayerSelection.Pinned = false; }
+            if (Locked != PlayerSelection.Index) Locked = -1;
+        }
+
+        /// <summary>選択と固定を最初からにする（年度替わりで部員が入れ替わった）。</summary>
+        public void Reset()
+        {
+            Locked = -1;
+            Chosen = false;
+            _last = null;
+        }
+    }
+
+    /// <summary>
     /// 選手一覧の状態。純エンジンで生成した部員をソートして表に整形する。
     /// 共有ロスター（RosterService）の部員を使い、全画面で同一チームとして見せる。
     /// </summary>
@@ -73,8 +127,7 @@ namespace KokoSim.Unity.Players
         public DevelopingPlayer At(int index) => index >= 0 && index < _roster.Count ? _roster[index] : null;
 
         /// <summary>
-        /// 前に選んだ選手がまだ部にいるか。いなければ、前の選択と固定は持ち越さない（新しいゲーム・ロード・卒業）。
-        /// 選手IDは進行ごとに1から振り直すので、番号でなく選手そのものを見る。
+        /// その選手がまだ部にいるか。選手IDは進行ごとに1から振り直すので、番号でなく選手そのものを見る。
         /// </summary>
         public bool Has(DevelopingPlayer player) => player != null && _roster.Contains(player);
 
