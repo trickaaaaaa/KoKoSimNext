@@ -109,7 +109,7 @@ namespace KokoSim.Unity.Match
         {
             if (!_wpOn) return;
             if (_wpBlend != null) HbApplyBlend(_wpBlend);
-            if (_wpStage < 2) WpPose(_wpT);
+            if (_wpStage < 2) { WpLegs(_wpT); WpPose(_wpT); }   // 足腰が先（腕の行き先は胸と頭から測る）
         }
 
         // ── 腕・頭・帽子 ────────────────────────────────────────────
