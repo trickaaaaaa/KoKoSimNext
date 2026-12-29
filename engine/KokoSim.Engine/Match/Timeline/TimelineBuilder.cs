@@ -2360,24 +2360,32 @@ public static partial class TimelineBuilder
     /// <c>IsFly</c> は「空中で捕った」の意味なので、<c>IsFly: false</c> がそのまま
     /// 「地面に落ちた＝タッチアップの要らない打球」と一致する。</para>
     ///
-    /// <para>0/1アウトは従来どおり静止のまま。乱数不使用・結果不変の表示専用。</para>
+    /// <para><b>1アウトからのゴロの併殺などで、この打球がチェンジになったとき</b>（<paramref name="endsInning"/>・issue #3488）も同じ:
+    /// 判定が残りの走者の進塁を解かずに打ち切るので、直さないと二塁・三塁の走者がベースに立ったままになる（1.6試合に1回）。
+    /// ただし打つ前が1アウト以下なら無条件では走らない＝フォースの無い走者は、判定と同じ遅れ（二塁→三塁は
+    /// <see cref="BaserunningCoefficients.GrounderAdvanceStartDelaySeconds"/>・三塁→本塁は
+    /// <see cref="BaserunningCoefficients.HomeGrounderStartDelaySeconds"/>）で打球を見てから走る。フライは対象外（捕られたら戻る）。</para>
+    ///
+    /// <para>0/1アウトでイニングが続くときは静止のまま（動く走者は判定が進塁を積む）。乱数不使用・結果不変の表示専用。</para>
     /// </summary>
     public static PlayTimeline AppendHeldRunners(
         PlayTimeline timeline, bool first, bool second, bool third,
         Player? firstPlayer, Player? secondPlayer, Player? thirdPlayer,
         IReadOnlyList<RunnerMove> moves, FieldGeometry field,
-        int outsBefore, FieldingPlay? play, BaserunningCoefficients baserunning)
+        int outsBefore, FieldingPlay? play, BaserunningCoefficients baserunning, bool endsInning = false)
     {
         var movedFrom = new HashSet<int>();
         foreach (var m in moves) movedFrom.Add(m.FromBase); // 1/2/3（0=打者）
 
         var flyAutoRun = outsBefore == 2 && play is { IsFly: true, Result: BattedBallResult.Out };
-        var groundAutoRun = outsBefore == 2 && play is { IsFly: false, Result: BattedBallResult.Out };
-        // 止める時刻＝イニングが終わる瞬間。フライは捕球、ゴロは打者が一塁でアウトになる時刻。
+        var groundAutoRun = (outsBefore == 2 || endsInning) && play is { IsFly: false, Result: BattedBallResult.Out };
+        // 止める時刻＝イニングが終わる瞬間。フライは捕球、ゴロは3アウト目が決まった時刻（ふつうは打者が一塁でアウトになる時刻。
+        // 一塁を先に踏んで二塁でタッチする併殺などは、走者のアウト）。
         var stopAt = flyAutoRun ? ContactAt + (play!.FieldedAtSeconds ?? play.HangTimeSeconds)
-            : groundAutoRun ? FindBatterOutAt(timeline)
+            : groundAutoRun ? LastOutAt(timeline)
             : 0.0;
 
+        bool Forced(int b) => b == 1 || (b == 2 ? first : first && second);   // 打つ前に、後ろの塁が全部埋まっている
         var legs = new List<RunnerLeg>(timeline.Runners);
         void AddHeld(int b, bool occupied, Player? runner, string name, string nextName, string label)
         {
@@ -2392,6 +2400,7 @@ public static partial class TimelineBuilder
                 // 二次リードは AppendRunnerLegs と同じ扱い（時計が塁間から引いている距離を絵にも乗せる）。
                 var leadPt = LeadPoint(field, b, Math.Max(0.0, ctx.LeadDistanceM));
                 legs.Add(new RunnerLeg { Label = label, T0 = 0, T1 = t0, From = pt, To = leadPt, OutAtEnd = false, Runner = runner });
+                if (outsBefore < 2 && !Forced(b)) t0 += b == 3 ? baserunning.HomeGrounderStartDelaySeconds : baserunning.GrounderAdvanceStartDelaySeconds;
                 if (stopAt > t0)
                 {
                     var speed = runner.ToFielder(baserunning.AbilityEffect).SprintSpeedMps;
@@ -2402,7 +2411,8 @@ public static partial class TimelineBuilder
                     // リードぶんだけ速く走ることになる。
                     var stop = new TimelinePoint(
                         leadPt.X + (next.X - leadPt.X) * frac, leadPt.Z + (next.Z - leadPt.Z) * frac);
-                    legs.Add(new RunnerLeg { Label = label, T0 = t0, T1 = stopAt, From = leadPt, To = stop, OutAtEnd = false, Runner = runner });
+                    // 3アウト目より先に次の塁へ着く走者は、着く時刻で走り終える（アウトの時刻まで引き延ばすと、ゆっくり走って見える）。
+                    legs.Add(new RunnerLeg { Label = label, T0 = t0, T1 = Math.Min(stopAt, t0 + perBase), From = leadPt, To = stop, OutAtEnd = false, Runner = runner });
                 }
                 return;
             }
@@ -4590,6 +4600,15 @@ public static partial class TimelineBuilder
         foreach (var j in timeline.Judgements)
             if (j.Label == "打" && j.Kind == JudgementKind.Out) return j.T;
         return FindBatterArrive(timeline);
+    }
+
+    /// <summary>この打球で最後にアウトが決まった時刻。アウトの判定が無ければ <see cref="FindBatterOutAt"/>。</summary>
+    private static double LastOutAt(PlayTimeline timeline)
+    {
+        var last = double.NegativeInfinity;
+        foreach (var j in timeline.Judgements)
+            if (j.Kind == JudgementKind.Out) last = Math.Max(last, j.T);
+        return double.IsNegativeInfinity(last) ? FindBatterOutAt(timeline) : last;
     }
 
     private static double FindBatterArrive(PlayTimeline timeline)
