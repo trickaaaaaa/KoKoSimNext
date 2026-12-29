@@ -100,6 +100,9 @@ internal static class DevelopingPlayerSaves
             .Add("growthReadPitching", EnumJson.WriteNullable(p.PitchingGrowthReading))
             .Add("growthReadBatting", EnumJson.WriteNullable(p.BattingGrowthReading))
             .Add("growthReadDefense", EnumJson.WriteNullable(p.DefenseGrowthReading))
+            // 気づきの見立て（issue #3465・版上げ不要）。キーが無い旧セーブは「まだ分からない」。
+            .Add("potentialRead", EnumJson.WriteNullable(p.PotentialReading))
+            .Add("injuryResRead", EnumJson.WriteNullable(p.InjuryResistanceReading))
             .Add("isCaptain", p.IsCaptain)
             .Add("isRetired", p.IsRetired)
             .Add("num", p.UniformNumber)
@@ -245,6 +248,9 @@ internal static class DevelopingPlayerSaves
             PitchingGrowthReading = o.Has("growthReadPitching") ? EnumJson.ReadNullable<GrowthType>(o.Str("growthReadPitching")) : null,
             BattingGrowthReading = o.Has("growthReadBatting") ? EnumJson.ReadNullable<GrowthType>(o.Str("growthReadBatting")) : null,
             DefenseGrowthReading = o.Has("growthReadDefense") ? EnumJson.ReadNullable<GrowthType>(o.Str("growthReadDefense")) : null,
+            PotentialReading = o.Has("potentialRead") ? EnumJson.ReadNullable<Nation.Tier>(o.Str("potentialRead")) : null,
+            InjuryResistanceReading = o.Has("injuryResRead")
+                ? EnumJson.ReadNullable<InjuryResistanceLevel>(o.Str("injuryResRead")) : null,
             InjuryResistance = o.Double("injuryRes"),
             // --- set 可の可変状態 ---
             Id = o.Int("id"),

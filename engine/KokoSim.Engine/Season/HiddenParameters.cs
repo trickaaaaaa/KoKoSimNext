@@ -17,6 +17,21 @@ public static class HiddenParameters
         return Tiers.FromStrength(sum / AbilityKinds.All.Length);
     }
 
+    /// <summary>故障耐性（0〜100）を3段に分ける。</summary>
+    public static InjuryResistanceLevel InjuryResistanceOf(double value)
+        => value >= 65 ? InjuryResistanceLevel.Strong : value >= 40 ? InjuryResistanceLevel.Normal : InjuryResistanceLevel.Weak;
+
+    /// <summary>故障耐性の段の言葉。</summary>
+    public static string InjuryResistanceName(InjuryResistanceLevel level) => level switch
+    {
+        InjuryResistanceLevel.Strong => "強い",
+        InjuryResistanceLevel.Weak => "弱い",
+        _ => "普通",
+    };
+
     /// <summary>故障耐性（0〜100）を3段の言葉にする。</summary>
-    public static string InjuryResistanceName(double value) => value >= 65 ? "強い" : value >= 40 ? "普通" : "弱い";
+    public static string InjuryResistanceName(double value) => InjuryResistanceName(InjuryResistanceOf(value));
 }
+
+/// <summary>故障耐性の見せ方の段（値そのものは見せない）。</summary>
+public enum InjuryResistanceLevel { Weak, Normal, Strong }

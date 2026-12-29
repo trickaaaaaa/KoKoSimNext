@@ -1903,6 +1903,8 @@ insight:
   recent_growth_topic_prob: 0.4  # 気づき: 成長中の兆しを話題にする確率
   personality_topic_prob: 0.30  # 気づき: 性格の兆しを話題にする確率
   growth_type_topic_prob: 0.25  # 気づき: 成長タイプの兆しを話題にする確率
+  potential_topic_prob: 0.35  # 気づき: 才能上限の見立てを話題にする確率（#3465・2026-12-29 オーナー決定。下見で分かっている選手では話題にしない）
+  injury_resistance_topic_prob: 0.35  # 気づき: 故障耐性の見立てを話題にする確率（才能上限が当たらなかったときに引く）
   high_growth_domain_prob: 0.5  # 気づき: 伸びしろの話題で高い分野を選ぶ確率
   hidden_skill_topic_prob: 0.5  # 気づき: 隠しスキルを持つ選手に正しく気づいたとき、それを開示する確率（即開示・#1471）
   pitcher_sense_topic_prob: 0.25  # 気づき: 投手センス（隠し能力・#1472）の見立てを話題にする確率（新しい見立てで上書き）

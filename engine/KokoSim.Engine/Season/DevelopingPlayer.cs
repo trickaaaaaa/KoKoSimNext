@@ -228,6 +228,15 @@ public sealed class DevelopingPlayer
     /// <summary>故障耐性が分かっているか（スカウトの下見で判明した子）。</summary>
     public bool InjuryResistanceKnown { get; set; }
 
+    /// <summary>
+    /// 気づきで見立てた才能上限のランク（読み違えもあり得る。null＝まだ分からない・issue #3465）。見立てなので、後から上限が
+    /// 上がっても直さない（次の気づきで上書き）。<see cref="PotentialKnown"/> の選手には付かない。
+    /// </summary>
+    public Nation.Tier? PotentialReading { get; set; }
+
+    /// <summary>気づきで見立てた故障耐性の段（読み違えもあり得る。null＝まだ分からない・issue #3465）。</summary>
+    public InjuryResistanceLevel? InjuryResistanceReading { get; set; }
+
     /// <summary>基本の成長タイプ（<see cref="GrowthType"/>）が分かっているか（スカウトの下見で判明した子）。</summary>
     public bool GrowthTypeKnown { get; set; }
 
@@ -618,6 +627,8 @@ public sealed class DevelopingPlayer
             PotentialKnown = PotentialKnown,
             InjuryResistanceKnown = InjuryResistanceKnown,
             GrowthTypeKnown = GrowthTypeKnown,
+            PotentialReading = PotentialReading,
+            InjuryResistanceReading = InjuryResistanceReading,
             PitchingGrowthReading = PitchingGrowthReading,
             BattingGrowthReading = BattingGrowthReading,
             DefenseGrowthReading = DefenseGrowthReading,

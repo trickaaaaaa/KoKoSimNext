@@ -2193,6 +2193,8 @@ public static class CoefficientsLoader
         public double RecentGrowthTopicProb { get; set; } = D.RecentGrowthTopicProb;
         public double PersonalityTopicProb { get; set; } = D.PersonalityTopicProb;
         public double GrowthTypeTopicProb { get; set; } = D.GrowthTypeTopicProb;
+        public double PotentialTopicProb { get; set; } = D.PotentialTopicProb;
+        public double InjuryResistanceTopicProb { get; set; } = D.InjuryResistanceTopicProb;
         public double HighGrowthDomainProb { get; set; } = D.HighGrowthDomainProb;
         public double HiddenSkillTopicProb { get; set; } = D.HiddenSkillTopicProb;
         public double PitcherSenseTopicProb { get; set; } = D.PitcherSenseTopicProb;
@@ -2229,6 +2231,8 @@ public static class CoefficientsLoader
             RecentGrowthTopicProb = RecentGrowthTopicProb,
             PersonalityTopicProb = PersonalityTopicProb,
             GrowthTypeTopicProb = GrowthTypeTopicProb,
+            PotentialTopicProb = PotentialTopicProb,
+            InjuryResistanceTopicProb = InjuryResistanceTopicProb,
             HighGrowthDomainProb = HighGrowthDomainProb,
             HiddenSkillTopicProb = HiddenSkillTopicProb,
             PitcherSenseTopicProb = PitcherSenseTopicProb,

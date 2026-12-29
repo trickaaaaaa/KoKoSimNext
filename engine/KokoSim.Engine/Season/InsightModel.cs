@@ -16,6 +16,8 @@ public enum InsightTopic
     HiddenSkill,       // 隠しスキルに気づいた（即開示・issue #1471）。HiddenSkill に何のスキルか入る
     PitcherSense,      // 「投手のセンスは〜くらいに見える」（投手センスの見立て・issue #1472）。PitcherSenseReading に見立て
     AbilityGrowthAptitude, // 「〜は(能力名)が伸びやすいかもしれない」（能力ごとの伸びやすさの示唆・issue #2066）。Domain に能力名
+    Potential,         // 「才能上限は〜くらいかもしれない」（才能上限の見立て・issue #3465）。PotentialReading に見立て
+    InjuryResistance,  // 「体が強いかもしれない」（故障耐性の見立て・issue #3465）。InjuryResistanceReading に見立て
 }
 
 /// <summary>
@@ -56,6 +58,18 @@ public sealed record InsightNotice(DevelopingPlayer Player, InsightTopic Topic, 
     /// 部員の <see cref="DevelopingPlayer.PitcherSenseReading"/> にも記録済み。他の話題では null。
     /// </summary>
     public int? PitcherSenseReading { get; init; }
+
+    /// <summary>
+    /// <see cref="InsightTopic.Potential"/> のとき、見立てた才能上限のランク（読み違えなら本当のランクから1段ずれている・issue #3465）。
+    /// 部員の <see cref="DevelopingPlayer.PotentialReading"/> にも記録済み。他の話題では null。
+    /// </summary>
+    public Nation.Tier? PotentialReading { get; init; }
+
+    /// <summary>
+    /// <see cref="InsightTopic.InjuryResistance"/> のとき、見立てた故障耐性の段（読み違えなら別の段・issue #3465）。
+    /// 部員の <see cref="DevelopingPlayer.InjuryResistanceReading"/> にも記録済み。他の話題では null。
+    /// </summary>
+    public InjuryResistanceLevel? InjuryResistanceReading { get; init; }
 }
 
 /// <summary>気づきの係数（設計書03 §5.6）。🟡頻度・精度カーブは検証で調整。</summary>
@@ -85,6 +99,13 @@ public sealed record InsightCoefficients
     public double PersonalityTopicProb { get; init; } = 0.30;
     /// <summary>成長タイプの兆しを話題にする確率。</summary>
     public double GrowthTypeTopicProb { get; init; } = 0.25;
+    /// <summary>
+    /// 才能上限の見立てを話題にする確率（issue #3465・オーナー決定 2026-12-29）。成長タイプの後・伸びしろの高低の前に引く＝
+    /// 選手画面に残らない「伸びしろの高低」から枠をもらい、ほかの話題の出やすさは変えない。下見で分かっている選手では話題にしない。
+    /// </summary>
+    public double PotentialTopicProb { get; init; } = 0.35;
+    /// <summary>故障耐性の見立てを話題にする確率（才能上限が当たらなかったときに引く・issue #3465）。</summary>
+    public double InjuryResistanceTopicProb { get; init; } = 0.35;
     /// <summary>伸びしろの話題で「高い分野」を選ぶ確率（残りは「低い分野」）。</summary>
     public double HighGrowthDomainProb { get; init; } = 0.5;
     /// <summary>
@@ -154,7 +175,7 @@ public sealed record InsightCoefficients
 public static class InsightModel
 {
     /// <summary>
-    /// 週次の気づき抽選。talentEye=監督の育成眼(1〜100)。状態は性格の読み（DevelopingPlayer.PersonalityReading）・投手センスの見立て（issue #1472）・分野ごとの成長タイプの見立て（issue #3455）の記録と、気づいた隠しスキルの開示（issue #1471）だけで、能力等は変更しない。
+    /// 週次の気づき抽選。talentEye=監督の育成眼(1〜100)。状態は性格の読み（DevelopingPlayer.PersonalityReading）・投手センスの見立て（issue #1472）・分野ごとの成長タイプの見立て（issue #3455）・才能上限と故障耐性の見立て（issue #3465）の記録と、気づいた隠しスキルの開示（issue #1471）だけで、能力等は変更しない。
     /// <paramref name="probFactor"/>／<paramref name="accuracyAdd"/> はビデオ・分析機材などの備品由来
     /// （1.0／0.0＝備品なし＝従来一致）。精度の上限は <see cref="InsightCoefficients.AccuracyMax"/> のまま。
     /// </summary>
@@ -196,7 +217,8 @@ public static class InsightModel
         }
 
         // 話題を選ぶ（上から順に確率を引き、最初に当たったものを出す。順番が出やすさになる）:
-        // （正しく気づいたときの隠しスキル）> 成長中の兆し > 性格 > 投手センス > 能力ごとの伸びやすさ > 成長タイプ > 伸びしろの高低。
+        // （正しく気づいたときの隠しスキル）> 成長中の兆し > 性格 > 投手センス > 能力ごとの伸びやすさ > 成長タイプ
+        // > 才能上限 > 故障耐性 > 伸びしろの高低。
         if (p.ConditionValue >= c.RecentGrowthConditionMin && rng.NextDouble() < c.RecentGrowthTopicProb)
         {
             return new InsightNotice(p, InsightTopic.RecentGrowth, "", accurate);
@@ -260,6 +282,23 @@ public static class InsightModel
             { GrowthField = field };
         }
 
+        // 才能上限・故障耐性の見立て（issue #3465）。下見で分かっている選手では、当たっても話題にせず次へ進む
+        // （分かっていることに気づきを使わない・正しい内容を読み違えで上書きしない）。
+        if (rng.NextDouble() < c.PotentialTopicProb && !p.PotentialKnown)
+        {
+            var shown = HiddenParameters.Potential(p);
+            if (!accurate) shown = MisreadPotential(shown, rng);
+            p.PotentialReading = shown;
+            return new InsightNotice(p, InsightTopic.Potential, "", accurate) { PotentialReading = shown };
+        }
+        if (rng.NextDouble() < c.InjuryResistanceTopicProb && !p.InjuryResistanceKnown)
+        {
+            var shown = HiddenParameters.InjuryResistanceOf(p.InjuryResistance);
+            if (!accurate) shown = MisreadInjuryResistance(shown, rng);
+            p.InjuryResistanceReading = shown;
+            return new InsightNotice(p, InsightTopic.InjuryResistance, "", accurate) { InjuryResistanceReading = shown };
+        }
+
         // 分野別伸びしろの最大/最小を話題にする。読み違え(accurate=false)時は逆の示唆を返す。
         var (highDomain, lowDomain) = GrowthExtremes(p);
         if (rng.NextDouble() < c.HighGrowthDomainProb)
@@ -272,6 +311,23 @@ public static class InsightModel
             var domain = accurate ? lowDomain : highDomain;
             return new InsightNotice(p, InsightTopic.LowGrowthDomain, domain, accurate);
         }
+    }
+
+    /// <summary>読み違え用: 才能上限のランクを上下どちらかへ1段ずらす（いちばん上・下は内側へ）。</summary>
+    private static Nation.Tier MisreadPotential(Nation.Tier actual, IRandomSource rng)
+    {
+        var up = rng.NextDouble() < 0.5;
+        if (actual == Nation.Tier.S) up = false;
+        if (actual == Nation.Tier.G) up = true;
+        return up ? actual + 1 : actual - 1;
+    }
+
+    /// <summary>読み違え用: 本当の段と違う2つのどちらか。</summary>
+    private static InjuryResistanceLevel MisreadInjuryResistance(InjuryResistanceLevel actual, IRandomSource rng)
+    {
+        var others = new[] { InjuryResistanceLevel.Weak, InjuryResistanceLevel.Normal, InjuryResistanceLevel.Strong }
+            .Where(l => l != actual).ToArray();
+        return others[rng.NextInt(0, others.Length)];
     }
 
     /// <summary>

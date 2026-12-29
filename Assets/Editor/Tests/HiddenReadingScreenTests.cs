@@ -78,6 +78,34 @@ namespace KokoSim.EditorTests
             CollectionAssert.AreEqual(new[] { ("投手", "晩成"), ("打撃", "？"), ("守備", "早熟") }, growth.Fields.Select(f => (f.Key, f.Value)).ToArray());
         }
 
+        [TestCase(1.0, TestName = "Insight_Right_NoticeAndScreenAgree")]
+        [TestCase(0.0, TestName = "Insight_Misread_NoticeAndScreenAgree")]
+        public void Insight_NoticeAndScreenAgree(double accuracy)
+        {
+            var p = RosterService.Active[0];
+            var c = new InsightCoefficients
+            {
+                BaseWeeklyProb = 1.0, AccuracyBase = accuracy, AccuracyPerTalentEye = 0, AccuracyMax = 1.0,
+                RecentGrowthTopicProb = 0, HiddenSkillTopicProb = 0, PersonalityTopicProb = 0, PitcherSenseTopicProb = 0,
+                AbilityGrowthAptitudeTopicProb = 0, GrowthTypeTopicProb = 0, PotentialTopicProb = 0.5, InjuryResistanceTopicProb = 1.0,
+            };
+            var words = new Dictionary<string, string> { ["強い"] = "体が強い", ["普通"] = "体の強さは普通", ["弱い"] = "けがをしやすい" };
+            var rng = new Xoshiro256Random(9);
+            var seen = new HashSet<InsightTopic>();
+            for (var week = 0; week < 30; week++)
+            {
+                var notice = InsightModel.Week(new[] { p }, 50, rng, c).Single();
+                var text = KokoSim.Unity.Home.HomeState.InsightText(notice);
+                var hidden = HiddenOf(p.Name);
+                seen.Add(notice.Topic);
+                if (notice.Topic == InsightTopic.Potential)
+                    StringAssert.Contains("才能上限は " + hidden["才能上限"].Value + " くらいかもしれない", text);
+                else
+                    StringAssert.Contains(words[hidden["故障耐性"].Value], text);
+            }
+            CollectionAssert.AreEquivalent(new[] { InsightTopic.Potential, InsightTopic.InjuryResistance }, seen);
+        }
+
         [Test]
         public void KnownPotential_FollowsLaterRises()
         {
