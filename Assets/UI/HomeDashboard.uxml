@@ -103,8 +103,8 @@
           </ui:VisualElement>
 
           <ui:VisualElement name="injury-card" class="hm-card hm-card--inj">
-            <ui:VisualElement class="hm-inj-hd">
-              <ui:Label class="hm-card__title hm-card__title--sm" text="故障者" />
+            <ui:VisualElement class="hm-card__hd">
+              <ui:Label class="hm-card__title" text="故障者" />
               <ui:VisualElement class="hm-card__hd-right">
                 <ui:Label name="injury-count" class="hm-count__n" text="0" />
                 <ui:Label class="hm-count__u f-minor" text="人" />
@@ -119,13 +119,30 @@
         <!-- 中：チーム成績／チーム内ランキング（縦に伸ばす） -->
         <ui:VisualElement class="hm-col hm-col--b">
           <ui:VisualElement name="stats-card" class="hm-card hm-card--stats">
-            <ui:VisualElement name="stats-head" class="hm-st-row hm-st-row--head">
-              <ui:Label class="hm-card__title hm-st-k" text="チーム成績" />
-              <ui:Label class="hm-st-c hm-st-c--th" text="通算" />
-              <ui:Label class="hm-st-c hm-st-c--th hm-st-c--off" text="公式戦" />
-              <ui:Label name="stats-cur-head" class="hm-st-cur hm-st-cur--th acc-bg" text="今大会" />
+            <ui:VisualElement class="hm-card__hd">
+              <ui:Label class="hm-card__title" text="チーム成績" />
             </ui:VisualElement>
-            <ui:VisualElement name="team-stats" />
+            <ui:VisualElement name="stats-body" class="hm-st">
+              <ui:VisualElement class="hm-rk__col">
+                <ui:VisualElement class="hm-st-row hm-st-row--head">
+                  <ui:Label class="hm-st-k hm-rk-k--sec" text="打撃" />
+                  <ui:Label class="hm-st-c hm-st-c--th" text="通算" />
+                  <ui:Label class="hm-st-c hm-st-c--th" text="公式戦" />
+                  <ui:Label class="hm-st-c hm-st-c--th hm-st-c--cur f-body-bd" text="今大会" />
+                </ui:VisualElement>
+                <ui:VisualElement name="stats-bat" />
+              </ui:VisualElement>
+              <ui:VisualElement class="hm-rk__gap" />
+              <ui:VisualElement class="hm-rk__col">
+                <ui:VisualElement class="hm-st-row hm-st-row--head">
+                  <ui:Label class="hm-st-k hm-rk-k--sec" text="投手" />
+                  <ui:Label class="hm-st-c hm-st-c--th" text="通算" />
+                  <ui:Label class="hm-st-c hm-st-c--th" text="公式戦" />
+                  <ui:Label class="hm-st-c hm-st-c--th hm-st-c--cur f-body-bd" text="今大会" />
+                </ui:VisualElement>
+                <ui:VisualElement name="stats-pit" />
+              </ui:VisualElement>
+            </ui:VisualElement>
             <ui:VisualElement name="stats-empty" class="hm-empty">
               <ui:VisualElement class="hm-empty__icon" />
               <ui:VisualElement>
