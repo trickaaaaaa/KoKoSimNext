@@ -80,7 +80,7 @@ namespace KokoSim.Unity.Home
                 team.Add(UiComponents.RankChipLegacy(Tiers.FromDisplayed(overall).ToString()));
                 var num = new Label(Tiers.DisplayPoints(overall).ToString());
                 num.AddToClassList("de-num");
-                num.AddToClassList("f-num");
+                num.AddToClassList("f-num-bd");
                 team.Add(num);
                 rows.Add(Row("チーム総合", team));
 
@@ -107,12 +107,12 @@ namespace KokoSim.Unity.Home
             return row;
         }
 
-        /// <summary>値の文字。記録が無い欄は最弱文字で沈める（キャリアタブの通算成績と同じ扱い）。</summary>
+        /// <summary>値の文字。記録が無い欄は脇役の文字にする（キャリアタブの通算成績と同じ扱い）。</summary>
         private static VisualElement Text(string value, bool has)
         {
             var v = new Label(value);
             v.AddToClassList("de-row__v");
-            v.AddToClassList("f-num");
+            v.AddToClassList(has ? "f-num-bd" : "f-minor");
             if (!has) v.AddToClassList("de-row__v--none");
             return v;
         }

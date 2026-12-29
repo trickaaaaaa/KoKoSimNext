@@ -123,7 +123,9 @@ namespace KokoSim.Unity.Records
                 row.Add(Cell(CupName(e), "rc-th__cup"));
 
                 // 優勝の年は行の面で示す（.rc-th--own）。文字色は足さない＝アクセントを増やさない（UI原則②）。
-                row.Add(Cell(TournamentResultLabel.For(e), "rc-th__res"));
+                var result = Cell(TournamentResultLabel.For(e), "rc-th__res");
+                result.AddToClassList("f-body-bd");
+                row.Add(result);
 
                 var hasChampion = !string.IsNullOrEmpty(e.ChampionName);
                 // 優勝校は記録した時点の名前を持っている＝改名（issue #946）は ID から今の名前へ引き直す。
@@ -210,8 +212,11 @@ namespace KokoSim.Unity.Records
             row.Add(Cell(TournamentKindNames.Of(r.Kind) + " " + r.RoundName, "rc-mt__cup"));
             // 相手校は記録した時点の名前を持っている＝改名（issue #946）は ID から今の名前へ引き直す。
             row.Add(Cell(NationService.DisplayName(r.OpponentId, r.OpponentName), "rc-mt__opp", display: true));
-            row.Add(Cell(r.OwnRuns + "-" + r.OpponentRuns, "rc-mt__score", numeric: true));
+            var score = Cell(r.OwnRuns + "-" + r.OpponentRuns, "rc-mt__score");
+            score.AddToClassList("f-num-bd");
+            row.Add(score);
             var res = Cell(r.Won ? "勝" : r.Lost ? "敗" : "分", "rc-mt__res");
+            res.AddToClassList(r.Won ? "f-body-bd" : "f-minor");
             if (!r.Won) res.AddToClassList("rc-mt__res--dim");
             row.Add(res);
 
@@ -271,7 +276,7 @@ namespace KokoSim.Unity.Records
             return springNewer ? "春 " + spring : "夏 " + summer;
         }
 
-        /// <summary>通算の1行。記録が無い欄は最弱文字で沈める（UI原則⑥「有るものだけが目に入る」）。</summary>
+        /// <summary>通算の1行。記録が無い欄は脇役の文字にする（UI原則⑥「有るものだけが目に入る」）。</summary>
         private static VisualElement SummaryRow(string key, string value, bool has)
         {
             var row = new VisualElement();
@@ -281,6 +286,7 @@ namespace KokoSim.Unity.Records
             row.Add(k);
             var v = new Label(value);
             v.AddToClassList("rc-sum__v");
+            v.AddToClassList(has ? "f-num-bd" : "f-minor");
             if (!has) v.AddToClassList("rc-sum__v--none");
             row.Add(v);
             return row;

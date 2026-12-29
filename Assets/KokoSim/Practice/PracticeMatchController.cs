@@ -129,7 +129,7 @@ namespace KokoSim.Unity.Practice
 
             var overall = new Label(r.Overall.ToString());
             overall.AddToClassList("pm-row__num");
-            overall.AddToClassList("f-num");
+            overall.AddToClassList("f-num-bd");
             row.Add(overall);
 
             var trad = new Label(r.Tradition);
@@ -139,8 +139,9 @@ namespace KokoSim.Unity.Practice
             // 受諾見込み。低い相手は淡色にして「断られやすさ」を一目で拾えるようにする（UI原則⑥）。
             var accept = new Label(r.AcceptPercent + "%");
             accept.AddToClassList("pm-row__num");
-            accept.AddToClassList("f-num");
-            if (r.AcceptPercent < 40) accept.AddToClassList("pm-row__num--weak");
+            var weak = r.AcceptPercent < 40;
+            accept.AddToClassList(weak ? "f-minor" : "f-num-bd");
+            if (weak) accept.AddToClassList("pm-row__num--weak");
             row.Add(accept);
 
             var id = r.SchoolId;
@@ -165,6 +166,7 @@ namespace KokoSim.Unity.Practice
                 {
                     var empty = new Label("左の一覧から相手校を選ぶと、6指標の戦力が表示されます");
                     empty.AddToClassList("pm-empty");
+                    empty.AddToClassList("f-minor");
                     host.Add(empty);
                 }
                 else

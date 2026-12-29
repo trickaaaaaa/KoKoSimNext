@@ -37,7 +37,7 @@
 }
 .pm-kv__k {
     font-size: var(--fs-cap);
-    color: var(--color-muted);
+    color: var(--tx-1);
     margin-right: var(--sp-2);
 }
 .pm-kv__v {
@@ -81,11 +81,11 @@
     margin: 0;
     padding: 0;
     font-size: var(--fs-th);
-    color: var(--color-muted);
+    color: var(--tx-1);
 }
 .pm-th--name { flex-grow: 1; flex-basis: 0; min-width: 0; }
 .pm-th--tier { width: var(--col-pm-tier); flex-shrink: 0; }
-.pm-th--trad { width: var(--col-pm-trad); flex-shrink: 0; }
+.pm-th--trad { width: var(--col-pm-trad); flex-shrink: 0; padding-left: var(--sp-2); }
 .pm-th--num {
     width: var(--col-pm-num);
     flex-shrink: 0;
@@ -137,7 +137,7 @@
     margin-left: var(--sp-1);
     flex-shrink: 0;
     font-size: var(--fs-cap);
-    color: var(--color-muted);
+    color: var(--tx-1);
 }
 .pm-row__tier {
     width: var(--col-pm-tier);
@@ -146,11 +146,11 @@
 }
 .pm-row__trad {
     margin: 0;
-    padding: 0;
+    padding: 0 0 0 var(--sp-2);
     width: var(--col-pm-trad);
     flex-shrink: 0;
     font-size: var(--fs-cap);
-    color: var(--color-muted);
+    color: var(--tx-1);
 }
 .pm-row__num {
     margin: 0;
@@ -161,7 +161,7 @@
     color: var(--color-chalk);
     -unity-text-align: middle-right;
 }
-.pm-row__num--weak { color: var(--color-muted); }
+.pm-row__num--weak { color: var(--tx-2); }
 
 /* ── 右カラム：6角形と指標 ───────────────────────────────── */
 .pm-radar {
@@ -184,7 +184,7 @@
 }
 .pm-status {
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-1);
     white-space: normal;
     margin-bottom: var(--sp-2);
 }
@@ -207,7 +207,7 @@
 
 .pm-empty {
     font-size: var(--fs-label);
-    color: var(--color-faint);
+    color: var(--tx-2);
     -unity-text-align: middle-center;
     margin-top: var(--sp-4);
     /* 文字サイズ底上げで1行に収まらなくなったためパネル内で折り返す（はみ出し防止） */

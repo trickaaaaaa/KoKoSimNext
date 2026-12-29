@@ -103,7 +103,7 @@
                     <ui:Label class="cr-al__round" text="指名" />
                   </ui:VisualElement>
                   <ui:VisualElement name="cr-alumni" />
-                  <ui:Label name="cr-alumni-empty" class="cr-empty" text="" />
+                  <ui:Label name="cr-alumni-empty" class="cr-empty f-minor" text="" />
                 </ui:VisualElement>
               </ui:VisualElement>
 

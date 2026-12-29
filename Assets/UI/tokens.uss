@@ -215,7 +215,7 @@
     --col-mem-hand: 92px;   /* 投打 */
     /* 成績1列（打率・本・点・防・回・奪の6列・issue #1849）。幅を決めるのは数値（.333 / 10.50 / 17 2/3）で、
        見出しは1〜2文字。6列ぶんなので1列を詰める（右ペインに6列＋氏名が収まるよう実測して決めた）。 */
-    --col-mem-stat: 58px;
+    --col-mem-stat: 63px;   /* 太字の「1.000」まで */
 
     /* 大会展望：出場校の名簿（甲子園。左＝49代表の一覧／右＝選んだ1校）。
        見出しとデータが同一変数を参照する（横ずれの構造対策）。 */
@@ -282,7 +282,7 @@
     --col-tl-year: 52px;     /* 年表の暦年（4桁・右揃え） */
     --col-tl-rail: 12px;     /* 年表の縦軸（節点の丸の直径） */
     --col-cr-year: 56px;     /* 教え子名鑑 年（4桁＋余白） */
-    --col-cr-no: 52px;       /* 教え子名鑑 当時の背番号（数値・右揃え） */
+    --col-cr-no: 58px;       /* 教え子名鑑 当時の背番号（数値・右揃え） */
     --col-cr-round: 96px;    /* 教え子名鑑 指名順位（「2位指名」） */
     --col-cr-rec-k: 116px;   /* 通算成績の項目名（「最高成績」が最長） */
     --col-cr-post-year: 120px;/* 歴任校 就任年（退任済みは「2029-2031」が最長・実測107.4pt＋余白。issue #980） */
@@ -302,7 +302,7 @@
     --col-rc-mt-cup: 212px;  /* 戦績 大会と回戦（「地区予選 リーグ第2戦」が最長・#1500） */
     --col-rc-mt-score: 72px; /* 戦績 スコア（「12-10」右揃え） */
     --col-rc-mt-res: 56px;   /* 戦績 勝敗（「勝」「敗」「分」右揃え） */
-    --col-rc-sum-k: 116px;   /* 監督の通算 項目名（「甲子園出場」） */
+    --col-rc-sum-k: 122px;   /* 監督の通算 項目名（「直近の甲子園」が最長） */
 
     /* デバッグ試合の球場一覧（issue #905）。行高は FM 型データ画面の基準 32px。 */
     --h-dm-row: 32px;
@@ -679,7 +679,11 @@ Button.tp-cta,
 .pd2-scope__item--on,
 .lean-row__word--high,
 .tool-btn,
-.pd2-analytics-btn {
+.pd2-analytics-btn,
+.tp-back,
+.tm-btn,
+.dlg-btn,
+.choice-btn {
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
 }
 

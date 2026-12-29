@@ -469,6 +469,7 @@ namespace KokoSim.Unity.Tournament
         {
             var l = new Label(text);
             l.AddToClassList("tp-note");
+            l.AddToClassList("f-minor");
             return l;
         }
 
@@ -493,7 +494,7 @@ namespace KokoSim.Unity.Tournament
             sub.Add(win);
             var score = new Label(m.WinnerScore + " － " + m.LoserScore);
             score.AddToClassList("tp-mscore");
-            score.AddToClassList("f-num");
+            score.AddToClassList("f-num-bd");
             sub.Add(score);
             if (m.MercyEnded)
             {
@@ -814,7 +815,7 @@ namespace KokoSim.Unity.Tournament
             top.AddToClassList("tp-pcard__top");
             var no = new Label(n.Number);
             no.AddToClassList("tp-pcard__no");
-            no.AddToClassList("f-num");   // 背番号は純数値＝コンデンス体（決定2-B）
+            no.AddToClassList("f-num-bd");
             top.Add(no);
             var nm = new Label(n.Name);
             nm.AddToClassList("tp-pcard__nm");
@@ -834,6 +835,7 @@ namespace KokoSim.Unity.Tournament
 
             var stat = new Label(n.StatLine);
             stat.AddToClassList("tp-pcard__stat");
+            stat.AddToClassList("f-num-bd");
             card.Add(stat);
 
             var blurb = new Label(Kinsoku.Apply(n.Blurb));
@@ -866,7 +868,7 @@ namespace KokoSim.Unity.Tournament
             var row = new VisualElement();
             row.AddToClassList("tp-mrow");
             var no = Cell(m.Number, "tp-mc--no");
-            no.AddToClassList("f-num");   // 背番号はコンデンス数字（UI原則③）
+            no.AddToClassList("f-num-bd");
             row.Add(no);
             row.Add(Cell(m.Name, "tp-mc--name"));
             var gradeCell = new VisualElement();
@@ -883,11 +885,11 @@ namespace KokoSim.Unity.Tournament
             return row;
         }
 
-        /// <summary>成績の1セル（6列共通）。数字だけのセルなのでコンデンス数字（.f-num・UI原則③）。</summary>
+        /// <summary>成績の1セル（6列共通）。</summary>
         private static Label StatCell(string text)
         {
             var l = UiComponents.SetInnings(Cell("", "tp-mc--st"), text);
-            l.AddToClassList("f-num");
+            l.AddToClassList(UiComponents.ValueClass(text));
             return l;
         }
 

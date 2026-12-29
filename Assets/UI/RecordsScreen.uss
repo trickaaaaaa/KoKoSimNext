@@ -45,12 +45,12 @@
 .rc-th--head .rc-th__school,
 .rc-th--head .rc-th__cup,
 .rc-th--head .rc-th__res,
-.rc-th--head .rc-th__champ { font-size: var(--fs-cap); color: var(--tx-3); }
+.rc-th--head .rc-th__champ { font-size: var(--fs-cap); color: var(--tx-1); }
 .rc-th__year {
     width: var(--col-rc-th-year);
     flex-shrink: 0;
     font-size: var(--fs-num);
-    color: var(--tx-2);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
 }
@@ -59,7 +59,7 @@
     width: var(--col-rc-th-school);
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--tx-2);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
     overflow: hidden;
@@ -68,7 +68,7 @@
     width: var(--col-rc-th-cup);
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--tx-2);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
 }
@@ -92,7 +92,7 @@
     overflow: hidden;
 }
 /* 優勝校がまだ確定していない年（決勝が未消化のまま年を跨いだ進行）。 */
-.rc-th__champ--none { color: var(--tx-3); }
+.rc-th__champ--none { color: var(--tx-2); }
 /* 自校が優勝した年の行は面で沈めて目立たせる（線を足さない＝UI原則④）。 */
 .rc-th--own { background-color: var(--sf-inset); }
 
@@ -102,7 +102,7 @@
     width: var(--col-rc-sum-k);
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--tx-2);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
 }
@@ -116,19 +116,19 @@
     padding: 0;
     -unity-text-align: middle-right;
 }
-/* 記録がまだ無い欄（0勝0敗・未出場）は最弱文字で沈める＝「有る」ものだけが目に入る。 */
-.rc-sum__v--none { color: var(--tx-3); }
+/* 記録がまだ無い欄（0勝0敗・未出場）は脇役の文字にする＝「有る」ものだけが目に入る。 */
+.rc-sum__v--none { color: var(--tx-2); }
 
 /* ── 個人記録（部門 / 1位 / 2位 / 3位。各セルは RecordCell） ─────── */
 .rc-rr { flex-direction: row; align-items: center; height: 32px; flex-shrink: 0; }
 .rc-rr--head { height: 26px; border-bottom-width: 1px; border-bottom-color: var(--color-line-soft); }
 .rc-rr--head .rc-rr__cat,
-.rc-rr--head .rc-rr__th { font-size: var(--fs-cap); color: var(--tx-3); }
+.rc-rr--head .rc-rr__th { font-size: var(--fs-cap); color: var(--tx-1); }
 .rc-rr__cat {
     width: var(--col-rc-cat);
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--tx-2);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
 }
@@ -154,7 +154,7 @@
     height: 28px;
     flex-shrink: 0;
     font-size: var(--fs-cap);
-    color: var(--tx-3);
+    color: var(--tx-1);
     margin: var(--sp-2) 0 0 0;
     padding: 0;
     -unity-text-align: lower-left;
@@ -168,14 +168,14 @@
 .rc-mt--head .rc-mt__cup,
 .rc-mt--head .rc-mt__opp,
 .rc-mt--head .rc-mt__score,
-.rc-mt--head .rc-mt__res { font-size: var(--fs-cap); color: var(--tx-3); }
+.rc-mt--head .rc-mt__res { font-size: var(--fs-cap); color: var(--tx-1); }
 /* 押せる行（詳細のある試合）だけホバーで面を沈める。詳細の無い行は何も起きない。 */
 .rc-mt--open:hover { background-color: var(--color-row-hover); }
 .rc-mt__date {
     width: var(--col-rc-mt-date);
     flex-shrink: 0;
     font-size: var(--fs-num);
-    color: var(--tx-2);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
 }
@@ -184,7 +184,7 @@
     width: var(--col-rc-mt-school);
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--tx-2);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
     overflow: hidden;
@@ -193,7 +193,7 @@
     width: var(--col-rc-mt-cup);
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--tx-2);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
     overflow: hidden;
@@ -228,13 +228,13 @@
     -unity-text-align: middle-right;
 }
 /* 負け・引き分けは一段沈める（勝ちだけが墨のまま＝有る強さが目に入る）。 */
-.rc-mt__res--dim { color: var(--tx-3); }
+.rc-mt__res--dim { color: var(--tx-2); }
 /* 年ごとの見出し。 */
 .rc-mt__year {
     height: 28px;
     flex-shrink: 0;
     font-size: var(--fs-cap);
-    color: var(--tx-3);
+    color: var(--tx-1);
     margin: var(--sp-2) 0 0 0;
     padding: 0;
     -unity-text-align: lower-left;

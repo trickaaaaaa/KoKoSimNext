@@ -180,7 +180,7 @@ namespace KokoSim.Unity.Tournament
 
             var num = new Label(s.Text);
             num.AddToClassList("brk-score");
-            num.AddToClassList("f-num");   // スコアは純数値＝コンデンス体
+            num.AddToClassList(s.IsWinner || s.IsManager ? "f-num-bd" : "f-minor");
             if (s.IsManager) num.AddToClassList("brk-score--fav");
             else if (!s.IsWinner) num.AddToClassList("brk-score--out");
             box.Add(num);

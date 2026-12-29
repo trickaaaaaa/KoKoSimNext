@@ -44,7 +44,7 @@
 .mn-kv__k {
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-1);
     margin-right: var(--sp-2);
 }
 /* 金額と内訳は1行に並べる（内訳を下段に置くと4枠ぶんの行が縦に効いて施設台帳が入らない）。 */
@@ -64,7 +64,7 @@
     flex-shrink: 0;
 }
 .mn-kv__v .nu-num { font-size: 26px; color: var(--color-chalk); }
-.mn-kv__v .nu-unit { font-size: var(--fs-label); color: var(--color-chalk); }
+.mn-kv__v .nu-unit { font-size: var(--fs-label); }
 /* 差引がマイナスの年は本当の警告（部費が減り続ける）なので警告色を許す（UI原則②）。 */
 .mn-kv--neg .nu-num,
 .mn-kv--neg .nu-unit { color: var(--color-warn); }
@@ -73,7 +73,7 @@
 .mn-kv__note {
     width: 100%;
     font-size: var(--fs-cap);
-    color: var(--color-muted);
+    color: var(--tx-1);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -96,7 +96,7 @@
 }
 .mn-th {
     font-size: var(--fs-th);
-    color: var(--color-muted);
+    color: var(--tx-1);
 }
 .mn-th--name { width: var(--col-fc-name); flex-shrink: 0; }
 .mn-th--lv   { width: var(--col-fc-lv); flex-shrink: 0; }
@@ -131,7 +131,7 @@
     flex-shrink: 1;
     min-width: 0;
     font-size: var(--fs-cap);
-    color: var(--color-muted);
+    color: var(--tx-1);
     -unity-text-align: middle-right;
 }
 /* 固定幅の列には必ず flex-shrink: 0（可変列に幅を奪われて列がずれる）。 */
@@ -149,7 +149,7 @@
 }
 .mn-cell--lv .mn-lv-text {
     font-size: var(--fs-cap);
-    color: var(--color-muted);
+    color: var(--tx-1);
     margin-left: var(--sp-1);
 }
 .mn-cell--eff {
@@ -160,8 +160,7 @@
     color: var(--color-chalk);
     white-space: normal;
 }
-/* 次の1段は「まだ持っていない」ぶんなので一段弱く出す（いまの効果と読み違えない）。 */
-.mn-cell--eff-next { color: var(--color-muted); }
+.mn-cell--none { color: var(--tx-2); }
 .mn-cell--cost {
     width: var(--col-fc-cost);
     flex-shrink: 0;
@@ -174,10 +173,10 @@
 /* 数字は他セルと同寸にする（当時の Oswald は同じ px でも行が高く、ここだけ 19px だと
    費用セル43px が行の背を決めていた＝実測。表として揃えるのは大きさでなく右揃えと桁）。 */
 .mn-cell--cost Label { font-size: var(--fs-cap); color: var(--color-chalk); }
-.mn-cell--cost .nu-unit { font-size: var(--fs-cap); color: var(--color-chalk); }
+.mn-cell--cost .nu-unit { font-size: var(--fs-cap); color: var(--tx-2); }
 /* 買えない額（資金不足）は数字そのものを弱め、押せないボタンと意味を揃える。 */
 .mn-cell--cost-off .nu-num,
-.mn-cell--cost-off .nu-unit { color: var(--color-faint); }
+.mn-cell--cost-off .nu-unit { color: var(--tx-2); }
 .mn-cell--act {
     width: var(--col-fc-act);
     flex-shrink: 0;
@@ -205,12 +204,12 @@
     padding-left: 10px; padding-right: 10px;
     padding-top: 2px; padding-bottom: 2px;
     font-size: var(--fs-cap);
-    color: var(--color-muted);
+    color: var(--tx-2);
 }
 /* 最大レベルの行はボタンを置かず、到達した事実だけを静かに出す。 */
 .mn-maxed {
     font-size: var(--fs-cap);
-    color: var(--color-muted);
+    color: var(--tx-2);
     -unity-text-align: middle-right;
 }
 
@@ -231,17 +230,20 @@
 }
 .mn-total__k {
     font-size: var(--fs-cap);
-    color: var(--color-muted);
+    color: var(--tx-1);
     margin-right: var(--sp-2);
 }
-.mn-total__v {
+.mn-total__v,
+.mn-total__max {
     font-size: var(--fs-cap);
     color: var(--color-chalk);
-    margin-right: var(--sp-4);
+    margin-right: 0;
+    padding-right: 0;
 }
+.mn-total__max { margin-left: 0; margin-right: var(--sp-4); padding-left: 0; }
 .mn-status {
     font-size: var(--fs-label);
-    color: var(--color-muted);
+    color: var(--tx-1);
     flex-shrink: 0;
 }
 .mn-status--warn { color: var(--color-warn); }

@@ -27,7 +27,7 @@
 .cr-ident__name { font-size: 30px; color: var(--tx-1); margin: 0; padding: 0; }
 .cr-ident__status { margin-left: var(--sp-3); }
 .cr-ident__spacer { flex-grow: 1; }
-.cr-ident__post { font-size: var(--fs-body); color: var(--tx-2); margin: 0; padding: 0; }
+.cr-ident__post { font-size: var(--fs-body); color: var(--tx-1); margin: 0; padding: 0; }
 
 /* ── 上下2段（1段＝カードの横並び。等幅は共通 card 側の col/half 修飾子が持つ） ── */
 .cr-scroll { flex-grow: 1; min-height: 0; }
@@ -43,7 +43,7 @@
     width: var(--col-cr-rec-k);
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--tx-2);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
 }
@@ -57,8 +57,8 @@
     padding: 0;
     -unity-text-align: middle-right;
 }
-/* 記録がまだ無い欄（0勝0敗・未出場）は最弱文字で沈める＝「有る」ものだけが目に入る。 */
-.cr-rec__v--none { color: var(--tx-3); }
+/* 記録がまだ無い欄（0勝0敗・未出場）は脇役の文字にする＝「有る」ものだけが目に入る。 */
+.cr-rec__v--none { color: var(--tx-2); }
 
 /* ── 教え子名鑑（年 / 当時の背番号 / 名前 / 指名順位） ───────────── */
 .cr-al { flex-direction: row; align-items: center; height: 32px; flex-shrink: 0; }
@@ -66,12 +66,12 @@
 .cr-al--head .cr-al__year,
 .cr-al--head .cr-al__no,
 .cr-al--head .cr-al__name,
-.cr-al--head .cr-al__round { font-size: var(--fs-cap); color: var(--tx-3); }
+.cr-al--head .cr-al__round { font-size: var(--fs-cap); color: var(--tx-1); }
 .cr-al__year {
     width: var(--col-cr-year);
     flex-shrink: 0;
     font-size: var(--fs-num);
-    color: var(--tx-2);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
 }
@@ -79,7 +79,7 @@
     width: var(--col-cr-no);
     flex-shrink: 0;
     font-size: var(--fs-num);
-    color: var(--tx-2);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
     -unity-text-align: middle-right;
@@ -99,7 +99,7 @@
     width: var(--col-cr-round);
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--tx-2);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
     -unity-text-align: middle-right;
@@ -112,12 +112,12 @@
 .cr-post--head .cr-post__school,
 .cr-post--head .cr-post__term,
 .cr-post--head .cr-post__wl,
-.cr-post--head .cr-post__ko { font-size: var(--fs-cap); color: var(--tx-3); }
+.cr-post--head .cr-post__ko { font-size: var(--fs-cap); color: var(--tx-1); }
 .cr-post__year {
     width: var(--col-cr-post-year);
     flex-shrink: 0;
     font-size: var(--fs-num);
-    color: var(--tx-2);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
 }
@@ -135,7 +135,7 @@
     width: var(--col-cr-post-term);
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--tx-2);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
     -unity-text-align: middle-right;
@@ -153,7 +153,7 @@
     width: var(--col-cr-post-wl);
     flex-shrink: 0;
     font-size: var(--fs-label);
-    color: var(--tx-2);
+    color: var(--tx-1);
     margin: 0;
     padding: 0;
     -unity-text-align: middle-right;
@@ -162,7 +162,7 @@
 /* 空状態（まだ勲章が無い）。表のヘッダごと伏せるので、ここは一言だけ。 */
 .cr-empty {
     font-size: var(--fs-label);
-    color: var(--tx-3);
+    color: var(--tx-2);
     margin: 0;
     padding: var(--sp-3) 0;
 }

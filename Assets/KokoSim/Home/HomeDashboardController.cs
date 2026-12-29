@@ -494,10 +494,10 @@ namespace KokoSim.Unity.Home
             row.AddToClassList("nt-row");
             if (c.ActiveIndex == _ntPick) row.AddToClassList("nt-row--on");
 
-            var no = new Label(c.Number); no.AddToClassList("nt-c-no"); row.Add(no);
+            var no = new Label(c.Number); no.AddToClassList("nt-c-no"); no.AddToClassList("f-num-bd"); row.Add(no);
             var name = new Label(c.Name); name.AddToClassList("nt-c-name"); row.Add(name);
 
-            var mental = new Label(c.Mental.ToString()); mental.AddToClassList("nt-c-mental"); row.Add(mental);
+            var mental = new Label(c.Mental.ToString()); mental.AddToClassList("nt-c-mental"); mental.AddToClassList("f-num-bd"); row.Add(mental);
             row.Add(TierCell(c.StarterTier));
             row.Add(TierCell(c.BenchTier));
             var state = new Label(c.TeamState); state.AddToClassList("nt-c-state"); row.Add(state);
@@ -571,6 +571,7 @@ namespace KokoSim.Unity.Home
                     var none = new Label("なし");
                     none.AddToClassList("nt-skill");
                     none.AddToClassList("nt-skill--none");
+                    none.AddToClassList("f-minor");
                     skills.Add(none);
                 }
             }
@@ -593,7 +594,7 @@ namespace KokoSim.Unity.Home
             var e = new VisualElement();
             e.AddToClassList("nt-fact");
             var k = new Label(key); k.AddToClassList("nt-fact__k");
-            var v = new Label(value); v.AddToClassList("nt-fact__v");
+            var v = new Label(value); v.AddToClassList("nt-fact__v"); v.AddToClassList(UiComponents.ValueClass(value));
             e.Add(k); e.Add(v);
             return e;
         }
@@ -651,7 +652,7 @@ namespace KokoSim.Unity.Home
 
             var power = new Label(KokoSim.Engine.Nation.Tiers.DisplayPoints(r.Strength).ToString());
             power.AddToClassList("xt-c-power");
-            power.AddToClassList("f-num");   // 純数値セル＝コンデンス体（書体3役, 設計書16）
+            power.AddToClassList("f-num-bd");
             row.Add(power);
 
             var id = r.SchoolId;
@@ -690,7 +691,7 @@ namespace KokoSim.Unity.Home
             var e = new VisualElement();
             e.AddToClassList("xt-fact");
             var k = new Label(key); k.AddToClassList("xt-fact__k");
-            var v = new Label(value); v.AddToClassList("xt-fact__v"); v.AddToClassList("f-num");
+            var v = new Label(value); v.AddToClassList("xt-fact__v"); v.AddToClassList("f-num-bd");
             e.Add(k); e.Add(v);
             return e;
         }

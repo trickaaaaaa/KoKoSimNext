@@ -223,6 +223,7 @@ namespace KokoSim.Unity.Scout
                 // 段1（寸評だけ）・未契約＝ランクそのものが無い。雑音のランクを色付きで出さず「？」で通す。
                 var none = new Label("？");
                 none.AddToClassList("sc-cell--none");
+                none.AddToClassList("f-minor");
                 est.Add(none);
             }
             row.Add(est);
@@ -345,7 +346,7 @@ namespace KokoSim.Unity.Scout
             row.Add(k);
             var v = new Label(value);
             v.AddToClassList("sc-scout__val");
-            if (isMinus) v.AddToClassList("sc-scout__val--minus");
+            if (isMinus) { v.AddToClassList("sc-scout__val--minus"); v.AddToClassList("f-minor"); }
             row.Add(v);
             return row;
         }
@@ -365,6 +366,7 @@ namespace KokoSim.Unity.Scout
             {
                 var note = new Label("スカウト網 Lv2 以上で打・守・走・投のランクが見える。");
                 note.AddToClassList("sc-est__none");
+                note.AddToClassList("f-minor");
                 note.style.whiteSpace = WhiteSpace.Normal;
                 host.Add(note);
                 return;
@@ -405,6 +407,7 @@ namespace KokoSim.Unity.Scout
             cell.AddToClassList("sc-est__col");
             var l = new Label("？");
             l.AddToClassList("sc-est__none");
+            l.AddToClassList("f-minor");
             cell.Add(l);
             return cell;
         }
@@ -438,6 +441,7 @@ namespace KokoSim.Unity.Scout
             var known = !string.IsNullOrEmpty(value);
             var v = new Label(known ? value : "？");
             v.AddToClassList("sc-hidden__val");
+            v.AddToClassList(known ? "f-body-bd" : "f-minor");
             if (!known) v.AddToClassList("sc-hidden__val--unknown");
             item.Add(v);
             return item;
