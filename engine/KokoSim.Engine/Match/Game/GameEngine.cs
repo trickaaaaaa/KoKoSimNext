@@ -657,6 +657,10 @@ public static partial class GameEngine
         var offenseExtraPressure = offenseTeam.ExtraPressure;
         var defenseExtraPressure = defenseTeam.ExtraPressure;
 
+        // お見合いの起きやすさは守備側の結束で動く（設計書23 §3.4 ⑥）。結束は半回の途中で動かないので頭で1回だけ掛ける。U=50 なら同一参照。
+        var mixupFielding = Cohesion.ApplyFlyMixup(ctx.Fielding, Cohesion.FlyMixupMultiplier(defense.CohesionValue(ctx.Cohesion), ctx.Cohesion));
+        if (!ReferenceEquals(mixupFielding, ctx.Fielding)) ctx = ctx with { Fielding = mixupFielding };
+
         // 打席の途中で試合を打ち切る場面か（サヨナラ＝規定回以降の裏／コールド＝規定回未満の裏・issue #2516）。
         var truncate = truncateAtWalkoff || truncateAtMercy;
         // 打ち切りに要る得点（サヨナラ＝勝ち越しの1点／コールド＝点差に届く点数）。走者の得点の数え止めに使う。
@@ -3786,6 +3790,8 @@ public static partial class GameEngine
             RangeM = play?.RangeM,
             HangTimeSeconds = play?.HangTimeSeconds,
             FoulFly = play?.FoulFly ?? false,
+            MixupBy = play?.MixupBy,
+            MixupWith = play?.MixupWith,
             FieldedBySourceId = fieldedBy is { } pos ? defense.PlayerAtPosition(pos)?.SourceId : null,
             AverageMarginSeconds = play?.AverageMarginSeconds,
             AverageResponsible = play?.AverageResponsible,

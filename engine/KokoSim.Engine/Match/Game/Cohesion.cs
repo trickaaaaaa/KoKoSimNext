@@ -146,6 +146,11 @@ public sealed record CohesionCoefficients
 
     /// <summary>効き先⑤: 上の倍率が <see cref="EventWeightCap"/> に達する U（これ以下は頭打ち）。</summary>
     public double EventWeightFloorU { get; init; } = 15.0;
+
+    /// <summary>
+    /// 効き先⑥: フライのお見合いの起きやすさに掛ける倍率 1 + k×(50−U)/50 の k（オーナー決定 2026-12-30: U=30 で3割増・U=70 で3割減）。
+    /// </summary>
+    public double FlyMixupPerCohesion { get; init; } = 0.75;
 }
 
 /// <summary>
@@ -237,6 +242,26 @@ public static class Cohesion
             ThrowErrorBaseProb = c.ThrowErrorBaseProb * mult,
             ReceiveErrorBaseProb = c.ReceiveErrorBaseProb * mult,
             OutfieldFumbleBaseProb = c.OutfieldFumbleBaseProb * mult,
+        };
+
+    /// <summary>
+    /// 効き先⑥: フライのお見合い（設計書14 P3-17）の起きやすさに掛ける倍率。声の掛け合いの失敗なので、技術（捕球）に加えて結束で動く。
+    /// U=50 で恒等。AI校にも U0 で効く。
+    /// </summary>
+    public static double FlyMixupMultiplier(double u, CohesionCoefficients c)
+        => Math.Max(0.0, 1.0 + c.FlyMixupPerCohesion * (Neutral - u) / 50.0);
+
+    /// <summary>
+    /// 効き先⑥: 上の倍率を守備係数へ適用する。基準・捕球の傾き・下限・上限を同じ倍率で伸縮する＝起きる割合そのものが倍率ぶん動く。
+    /// mult=1.0 は恒等（同一参照を返す）。
+    /// </summary>
+    public static FieldingCoefficients ApplyFlyMixup(FieldingCoefficients c, double mult)
+        => mult == 1.0 ? c : c with
+        {
+            FlyMixupBaseProb = c.FlyMixupBaseProb * mult,
+            FlyMixupCatchingSlope = c.FlyMixupCatchingSlope * mult,
+            FlyMixupMinProb = c.FlyMixupMinProb * mult,
+            FlyMixupMaxProb = Math.Min(1.0, c.FlyMixupMaxProb * mult),
         };
 
     /// <summary>

@@ -851,6 +851,8 @@ namespace KokoSim.Unity.Match
             // フェンスの跳ね返りを待つ外野手は、捕るまでフェンス側を向く（issue #2395）。下の「もうすぐ投げる」より先に見る
             // ＝捕る前から内野を向かない
             else if (want < 0 && pos == _caromRole && TryCaromWatchYaw(_caromHitAt, _caromHitPoint, _caromCatchAt, cur.Pos, t, out pending)) targetYaw = pending;
+            // お見合いで止まった2人は落下点を向く（§4.5-㊺）。下の「いま球がある方」だと、球が高い間は本塁を向いて相手と目が合わない
+            else if (want < 0 && TryMixupYaw(pos, t, cur.Pos, out pending)) targetYaw = pending;
             else if (want < 0 && TryPendingThrowYaw(pos, t, out pending)) targetYaw = pending;
             // 停止中、まだ生きている球（飛んでいる／転がっている／保持中）があればその方向を向く。
             // 追いつけず立ち止まった野手が本塁（≈カメラの向き）へフォールバックし、打球を見送るはずの
@@ -875,7 +877,7 @@ namespace KokoSim.Unity.Match
             float handbackFrom = 0f;   // 走りへ返すつなぎで退場する捕球の収録を回す速さ（0＝止める）
             // 球が死んだ後は守備位置ごとの「立って待つ」へ替える（issue #978）。止まっている野手だけ
             // 走りながら投げて流れ終えた野手も、構えへしゃがまず立って待つ（issue #3288）
-            var postIdle = postHr || (want < 0 && (RunningThrowSettled(pos, t) || StepThrowSettled(pos, t) || FlyCallStands(pos, t))) ? PostHomeRunIdleClip(pos) : null;
+            var postIdle = postHr || (want < 0 && (RunningThrowSettled(pos, t) || StepThrowSettled(pos, t) || FlyCallStands(pos, t) || MixupStands(pos, t))) ? MixupIdleClip(pos) ?? PostHomeRunIdleClip(pos) : null;
             var idleClip = postIdle
                 ?? (watchingHr ? HomeRunWatchIdleClip() ?? IdleClipFor(pos) : IdleClipFor(pos));
             bool keepStride = want < 0 && st.Ladder >= 0 && FlyCallKeepsStride(pos, t);
@@ -2052,6 +2054,8 @@ namespace KokoSim.Unity.Match
                 // フェンスに当たるまでの転がりの終点は捕球ではない（この後の跳ね返りを捕る・issue #2395）
                 if (!isThrow && play.FenceHitAt is { } wallAt && Mathf.Abs((float)(wallAt - seg.T1)) < 1e-3f && !missBy.HasValue
                     && HasSegmentFrom(play, wallAt)) continue;
+                // お見合い: すぐ横に2人いるが、どちらも捕らずに落ちる（design-18 §4.5-㊺）
+                if (!isThrow && play.MixupLandAt is { } mixAt && Mathf.Abs((float)(mixAt - seg.T1)) < 0.05f) continue;
 
                 // 受け手。送球は engine が知っている（E1）＝推定しない。無ければ従来どおり最近傍へ落とす
                 FieldPosition who;
@@ -7001,6 +7005,7 @@ namespace KokoSim.Unity.Match
             PoseStepOnBag(t);    // 走り抜けながらすくい、塁を踏む
             PoseStepThrow(t);    // 二塁を踏みながら投げる遊撃手（軸足をベースに固定する）
             PoseFlyCall(t);      // 落下点に入って、両手を広げて声をかける
+            PoseFlyMixup(t);     // お見合い: 手前で止まって顔を見合わせる
             ApplyPoseBlend(t);   // 収録の切り替わりをつなぐ。フェンスの離しと球はこの後＝描かれている体で見る
             StepTakeBall(t);     // 二塁を踏みながら投げる野手が、グラブから球をつかむ手
             // フェンス際の離しは、体の動きが全部済んだ後にもう一度見る。Tick の側はポーズが進むコマ（1/12秒）だけなので、

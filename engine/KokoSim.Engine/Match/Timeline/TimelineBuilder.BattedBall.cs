@@ -816,6 +816,17 @@ public static partial class TimelineBuilder
 
                     var from = new TimelinePoint(fielder.Location.X, fielder.Location.Z);
 
+                    // お見合い: 2人とも落下点の手前で止まり、球が間に落ちてから近いほうが拾いに行く
+                    if (play.MixupBy is { } mixBy && play.MixupWith is { } mixWith && (a.Position == mixBy || a.Position == mixWith))
+                    {
+                        var otherAt = Find(fielders, a.Position == mixBy ? mixWith : mixBy)?.Location;
+                        moves.AddRange(PlanMixupLegs(a.Position, fielder, from,
+                            otherAt is { } o ? new TimelinePoint(o.X, o.Z) : from, landing, landAt,
+                            isBallFielder ? (ballFielderTarget, fieldedAt, ReachMFor(fielder, fieldingCoeff, fielderReachM)) : null));
+                        if (isBallFielder) ballFielderMoved = true;
+                        continue;
+                    }
+
                     // 打球を追うレッグ（Issue #336②→#1591・表示専用）: 抜けた打球に最も近かった内野手（と反対側の2人目）は、
                     // 反応時間（実測 ReactionDelaySeconds）の後、打球の最接近点を越えて打球の進行方向へ数歩流れる。
                     // 捕れない打球なので判定は動かさず、体だけが打球を追う。表の役割（待機・塁カバー等）が何であれ
@@ -1536,6 +1547,9 @@ public static partial class TimelineBuilder
                 BareHandPickup = bareHandPickup,
                 ReachLeftM = play.ReachLeftM,
                 NearMissBy = play.ThroughInfield ? play.ClosestInfielderRole : null,
+                MixupBy = play.MixupBy,
+                MixupWith = play.MixupWith,
+                MixupLandAt = play.MixupBy is null ? null : landAt,
                 FenceHitAt = play.Carom is { } fenceHit ? ContactAt + fenceHit.HitAtSeconds : null,
                 FenceHitPoint = play.Carom is { } fenceAt ? new TimelinePoint(fenceAt.HitPoint.X, fenceAt.HitPoint.Z) : null,
                 HomeRunStyle = play.HomeRunStyle,

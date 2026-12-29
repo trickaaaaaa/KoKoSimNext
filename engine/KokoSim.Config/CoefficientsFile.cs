@@ -1033,6 +1033,14 @@ public static class CoefficientsLoader
         public double CatchReachFactor { get; set; } = D.CatchReachFactor;
         public double OutfieldCatchReachFactor { get; set; } = D.OutfieldCatchReachFactor;
         public double OutfielderPriorityBackM { get; set; } = D.OutfielderPriorityBackM;
+        public double FlyMixupBaseProb { get; set; } = D.FlyMixupBaseProb;
+        public double FlyMixupCatchingSlope { get; set; } = D.FlyMixupCatchingSlope;
+        public double FlyMixupMinProb { get; set; } = D.FlyMixupMinProb;
+        public double FlyMixupMaxProb { get; set; } = D.FlyMixupMaxProb;
+        public double FlyMixupInfieldMult { get; set; } = D.FlyMixupInfieldMult;
+        public double FlyMixupReachGapSeconds { get; set; } = D.FlyMixupReachGapSeconds;
+        public double FlyMixupMinHangSeconds { get; set; } = D.FlyMixupMinHangSeconds;
+        public double FlyMixupHesitateSeconds { get; set; } = D.FlyMixupHesitateSeconds;
         public double WallCatchZoneM { get; set; } = D.WallCatchZoneM;
         public double WallCatchPenaltySeconds { get; set; } = D.WallCatchPenaltySeconds;
         public double ThrowTransferSeconds { get; set; } = D.ThrowTransferSeconds;
@@ -1170,6 +1178,14 @@ public static class CoefficientsLoader
             CatchReachFactor = CatchReachFactor,
             OutfieldCatchReachFactor = OutfieldCatchReachFactor,
             OutfielderPriorityBackM = OutfielderPriorityBackM,
+            FlyMixupBaseProb = FlyMixupBaseProb,
+            FlyMixupCatchingSlope = FlyMixupCatchingSlope,
+            FlyMixupMinProb = FlyMixupMinProb,
+            FlyMixupMaxProb = FlyMixupMaxProb,
+            FlyMixupInfieldMult = FlyMixupInfieldMult,
+            FlyMixupReachGapSeconds = FlyMixupReachGapSeconds,
+            FlyMixupMinHangSeconds = FlyMixupMinHangSeconds,
+            FlyMixupHesitateSeconds = FlyMixupHesitateSeconds,
             WallCatchZoneM = WallCatchZoneM,
             WallCatchPenaltySeconds = WallCatchPenaltySeconds,
             ThrowTransferSeconds = ThrowTransferSeconds,
@@ -3002,6 +3018,7 @@ public static class CoefficientsLoader
         public double ErrorStreakCap { get; set; } = D.ErrorStreakCap;
         public double ErrorStreakFloorU { get; set; } = D.ErrorStreakFloorU;
         public double TrainingPerCohesion { get; set; } = D.TrainingPerCohesion;
+        public double FlyMixupPerCohesion { get; set; } = D.FlyMixupPerCohesion;
         public double EventWeightCap { get; set; } = D.EventWeightCap;
         public double EventWeightFloorU { get; set; } = D.EventWeightFloorU;
 
@@ -3045,6 +3062,7 @@ public static class CoefficientsLoader
             ErrorStreakCap = ErrorStreakCap,
             ErrorStreakFloorU = ErrorStreakFloorU,
             TrainingPerCohesion = TrainingPerCohesion,
+            FlyMixupPerCohesion = FlyMixupPerCohesion,
             EventWeightCap = EventWeightCap,
             EventWeightFloorU = EventWeightFloorU,
         };

@@ -353,6 +353,10 @@ public sealed record PlayTimeline
 
     /// <summary>内野を抜けた打球に、最も惜しく迫った内野手（<c>FieldingPlay.ClosestInfielderRole</c> の写し。表示専用）。抜けていなければ null。</summary>
     public FieldPosition? NearMissBy { get; init; }
+    /// <summary>お見合いした2人（捕るはずだった野手と、もう1人）と、球が落ちた時刻[s]。null＝お見合いではない。</summary>
+    public FieldPosition? MixupBy { get; init; }
+    public FieldPosition? MixupWith { get; init; }
+    public double? MixupLandAt { get; init; }
 
     /// <summary>
     /// 打球がフェンスに当たった時刻と点（<c>FieldingPlay.Carom</c> の写し・表示専用・issue #2395）。当たっていなければ null。

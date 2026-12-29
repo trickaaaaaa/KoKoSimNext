@@ -70,6 +70,9 @@ public sealed record FieldingPlay
     /// </summary>
     public double? FieldedX { get; init; }
     public double? FieldedZ { get; init; }
+    /// <summary>お見合いした2人（捕るはずだった野手と、もう1人）。null＝お見合いではない。結果は安打で、絵と実況に使う。</summary>
+    public FieldPosition? MixupBy { get; init; }
+    public FieldPosition? MixupWith { get; init; }
     /// <summary>
     /// 転がりがフェンスまで届いたか（issue fence-carom-and-over-the-head-cues）。
     /// <see cref="ExtraBaseResolver.RollPath.ReachedFence"/> の写し＝新規計算も乱数消費もゼロの観測値。
@@ -472,7 +475,9 @@ public static class FieldingResolver
         var naturalLanding = ground.LandingPosition;
         var naturalRange = Math.Sqrt(naturalLanding.X * naturalLanding.X + naturalLanding.Z * naturalLanding.Z);
         var lineDriveWallPenalty = coeff.WallCatchPenalty(FenceDistanceAt(field, fenceDist, naturalLanding) - naturalRange);
-        if (flightSamples is { Count: > 0 }
+        // お見合い: 2人がほぼ同時に着ける高いフライは、まれにどちらも捕りに行かず間に落ちる（捕る判定より先に決める）
+        var mixup = DrawFlyMixup(fielders, ground, naturalLanding, naturalRange, lineDriveWallPenalty, coeff, rng);
+        if (mixup is null && flightSamples is { Count: > 0 }
             && TryLineDriveCatch(fielders, flightSamples, ground.HangTimeSeconds, ground.ApexHeightM, lineDriveWallPenalty, coeff) is { } ldc)
         {
             var catchMargin = ldc.BudgetSeconds - ldc.ReachSeconds;
@@ -579,6 +584,10 @@ public static class FieldingResolver
             // 捕るのは「予算内に届く野手の中で最速」（通り道のライナー捕球と同じ基準・issue #1243）。
             var (catcher, reach, catchBudget) = BestAirCatcher(
                 fielders, landing, ground.HangTimeSeconds, coeff.WallCatchPenalty(FenceDistanceAt(field, fenceDist, landing) - range), coeff);
+            // お見合い: 間に落ちて安打。ためらってから拾う
+            if (mixup is { } mix)
+                return Hit(Base, ground, landing, fenceDist, field, batter, fielders, coeff, runnerTime, rng, coeff.FlyMixupHesitateSeconds)
+                    with { IsFly = true, MixupBy = mix.By.Position, MixupWith = mix.With.Position };
             // 捕球余裕（正=余裕あり、負=間に合わず）。判定オーバーレイ「フェア」（Issue #328②）の表示だけでなく、
             // フライ落球の難度連動（issue #532）にも使う＝平凡な飛球ほど落球確率が下限へ落ちる物理量。
             var catchMargin = catchBudget - reach;
@@ -1767,13 +1776,14 @@ public static class FieldingResolver
         IReadOnlyList<Fielder> fielders,
         FieldingCoefficients coeff,
         double runnerTime,
-        IRandomSource rng)
+        IRandomSource rng,
+        double hesitateSeconds = 0.0)
     {
         var roll = ExtraBaseResolver.ComputeRoll(
             landing, ground.LandingVelocity, ground.HangTimeSeconds, fenceDistanceM, coeff, field);
         var v = ground.LandingVelocity;
         // 絵のための観測（issue #2278）。値の写しだけ＝判定・乱数は不変。
-        return HitFromRoll(baseOf, roll, field, batter, fielders, coeff, runnerTime, rng)
+        return HitFromRoll(baseOf, roll, field, batter, fielders, coeff, runnerTime, rng, hesitateSeconds)
             with { LandingHorizontalSpeedMps = Math.Sqrt(v.X * v.X + v.Z * v.Z) };
     }
 
@@ -1790,9 +1800,11 @@ public static class FieldingResolver
         IReadOnlyList<Fielder> fielders,
         FieldingCoefficients coeff,
         double runnerTime,
-        IRandomSource rng)
+        IRandomSource rng,
+        double hesitateSeconds = 0.0)
     {
         var (retriever, retrieveAt) = ExtraBaseResolver.Retrieve(fielders, roll, coeff);
+        retrieveAt += hesitateSeconds;   // お見合いのためらい（転がった先で拾う）
 
         // 外野手のファンブル（issue #811 / design-14 P1-6 追記）: 回収点でのボール速度（速いほど難度が
         // 上がる・止まった球ではほぼ発生しない）と外野手の Catching から判定する。既定0では一切ロールを
@@ -2337,6 +2349,35 @@ public static class FieldingResolver
             taken = (f, reach, budget);
         }
         return taken;
+    }
+
+    /// <summary>
+    /// お見合いが起きたか（2人の野手。先が捕るはずだった者）。高いフライで、捕る野手とほぼ同時に落下点へ着ける野手がもう1人いるときだけ抽選する。
+    /// 確率は2人の捕球の平均で決まる（低いほど起きやすい）。対象の打球が無い・<see cref="FieldingCoefficients.FlyMixupBaseProb"/>=0 のときは乱数を引かない。
+    /// </summary>
+    private static (Fielder By, Fielder With)? DrawFlyMixup(
+        IReadOnlyList<Fielder> fielders, BallisticIntegrator.GroundResult ground, Vector3D landing, double rangeM, double wallPenaltySeconds,
+        FieldingCoefficients coeff, IRandomSource rng)
+    {
+        if (coeff.FlyMixupBaseProb <= 0.0 || ground.CrossedFence || ground.HangTimeSeconds < coeff.FlyMixupMinHangSeconds
+            || ground.ApexHeightM / Math.Max(rangeM, 1e-6) <= coeff.LinerApexRangeRatio) return null;
+        var (catcher, reach, budget) = BestAirCatcher(fielders, landing, ground.HangTimeSeconds, wallPenaltySeconds, coeff);
+        if (reach > budget) return null;
+        Fielder? other = null;
+        var nearest = double.MaxValue;
+        foreach (var f in fielders)
+        {
+            if (f.Position == catcher.Position) continue;
+            var r = AirReachTime(f, landing, coeff);
+            if (r > CatchTimeBudget(ground.HangTimeSeconds, f, coeff) - wallPenaltySeconds || Math.Abs(r - reach) > coeff.FlyMixupReachGapSeconds || r >= nearest) continue;
+            nearest = r;
+            other = f;
+        }
+        if (other is null) return null;
+        var catching = (catcher.Attributes.Catching + other.Attributes.Catching) / 2.0;
+        var prob = MathUtil.Clamp(coeff.FlyMixupBaseProb - (catching - 50.0) * coeff.FlyMixupCatchingSlope, coeff.FlyMixupMinProb, coeff.FlyMixupMaxProb);
+        if (!IsOutfield(catcher.Position) && !IsOutfield(other.Position)) prob *= coeff.FlyMixupInfieldMult;
+        return MathUtil.Chance(prob, rng) ? (catcher, other) : null;
     }
 
     private static Fielder NearestInfielder(IReadOnlyList<Fielder> fielders, Vector3D target)
