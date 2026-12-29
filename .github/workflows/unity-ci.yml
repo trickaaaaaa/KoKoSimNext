@@ -76,7 +76,7 @@ jobs:
             exit 1
           fi
           echo "OK: 生成物は追跡されていません"
-      - name: Every asset has its .meta
+      - name: Every asset has its own .meta and GUID
         if: always()
         run: python3 tools/check-unity-meta.py
       - name: No text under 14px
