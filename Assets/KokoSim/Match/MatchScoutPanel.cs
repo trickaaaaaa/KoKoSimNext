@@ -452,7 +452,7 @@ namespace KokoSim.Unity.Match
             card.Add(UiComponents.RankChip(Tiers.FromStrength(v).ToString(), RankChipSize.Small));
             var num = new Label(v.ToString());
             num.AddToClassList("mscout-fcard__v");
-            num.AddToClassList("f-num");
+            num.AddToClassList("f-num-bd");
             card.Add(num);
             return card;
         }

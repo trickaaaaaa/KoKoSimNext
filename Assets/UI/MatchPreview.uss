@@ -93,7 +93,7 @@ Label {
     flex-shrink: 0;
     -unity-text-align: middle-center;
     font-size: 26px;
-    color: var(--hm-tx-3);
+    color: var(--tb-sub);
     padding-top: 24px;
 }
 .mp-card__rule {
@@ -235,7 +235,7 @@ Label {
 }
 .mp-col__sub {
     font-size: 14px;
-    color: var(--ms-tx-3);
+    color: var(--tx-1);
     margin-left: 10px;
 }
 
@@ -290,7 +290,7 @@ Label {
 .mp-row__meta {
     flex-shrink: 0;
     font-size: 14px;
-    color: var(--ms-tx-3);
+    color: var(--tx-1);
     white-space: nowrap;
 }
 .mp-lineup__fill { flex-grow: 1; }
@@ -304,7 +304,7 @@ Label {
 }
 .mp-row__ord--sp {
     font-size: 14px;
-    color: var(--ms-tx-3);
+    color: var(--tx-1);
 }
 
 /* 戦力比較：上段にレーダー2つ（重ねない）、下段に左右対比の棒グラフ。 */
@@ -339,7 +339,7 @@ Label {
     height: 16px;
     -unity-text-align: middle-center;
     font-size: 14px;
-    color: var(--ms-tx-3);
+    color: var(--tx-1);
 }
 .mp-radar__team {
     position: absolute;
@@ -390,7 +390,7 @@ Label {
     width: 40px;
     flex-shrink: 0;
     font-size: 20px;
-    color: var(--hm-tx-3);
+    color: var(--tx-1);
 }
 .mp-bar__num--own { -unity-text-align: middle-right; margin-right: 10px; }
 .mp-bar__num--opp { -unity-text-align: middle-left; margin-left: 10px; }
@@ -423,7 +423,7 @@ Label {
     margin: 0 10px;
     -unity-text-align: middle-center;
     font-size: 14px;
-    color: var(--ms-tx-2);
+    color: var(--tx-1);
 }
 /* 高いほう（同点は両方）＝濃く・太く。低いほう＝棒を薄く・数値を細く淡く。 */
 .mp-bar__num--hi-opp { color: var(--ms-ink); }

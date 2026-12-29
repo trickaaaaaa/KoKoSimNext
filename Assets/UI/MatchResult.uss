@@ -83,14 +83,13 @@
     padding: 0;
 }
 .mres-line__stat { width: 52px; flex-shrink: 0; -unity-text-align: middle-center; margin: 0; padding: 0; }
-.mres-line__h { font-size: 14px; color: var(--ms-tx-3); }
-.mres-line__h--sum { color: var(--ms-ink); }
+.mres-line__h { font-size: 14px; color: var(--tx-1); }
 .mres-line__name { font-size: 17px; color: var(--ms-ink); }
-.mres-line__name--lose { color: var(--ms-tx-2); }
+.mres-line__name--lose { color: var(--tx-2); }
 /* 9字以上の校名（SchoolNames.IsLong）は14px＝10字で140pxで欄に収まる（#3015） */
 .mres-line__name--long { font-size: 14px; }
 .mres-line__runs { font-size: 20px; }
-.mres-line__x { font-size: 17px; color: var(--mr-muted); }
+.mres-line__x { font-size: 17px; color: var(--tx-2); }
 .mres-line__sum { font-size: 26px; color: var(--ms-ink); }
 .mres-line__v { font-size: 17px; color: var(--ms-ink); }
 
@@ -137,7 +136,7 @@
 }
 .mres-block__title {
     font-size: 14px;
-    color: var(--ms-tx-2);
+    color: var(--tx-1);
     margin: 22px 0 8px 0;
     padding: 0;
 }
@@ -154,7 +153,7 @@
 }
 .mres-tr--head { min-height: 30px; border-bottom-color: var(--mr-rule); }
 .mres-tr--total { border-top-width: 1.5px; border-top-color: var(--ms-ink); border-bottom-width: 0; }
-.mres-th { font-size: 14px; color: var(--ms-tx-3); -unity-text-align: middle-right; }
+.mres-th { font-size: 14px; color: var(--tx-1); -unity-text-align: middle-right; }
 .mres-th--center { -unity-text-align: middle-center; }
 .mres-c-name.mres-th { -unity-text-align: middle-left; }
 .mres-c-pname.mres-th { -unity-text-align: middle-left; }
@@ -195,17 +194,17 @@
 .mres-name { font-size: 16px; letter-spacing: 0.96px; color: var(--ms-ink); }   /* 0.06em */
 .mres-total__label { font-size: 14px; color: var(--ms-ink); padding-left: 6px; }
 .mres-num { font-size: 16px; }
-.mres-zero { color: var(--mr-zero); }
+.mres-zero { color: var(--tx-2); }
 .mres-ink { color: var(--ms-ink); }
 .mres-hr { color: var(--mr-hr); }
-.mres-line__runs.mres-zero { color: var(--mr-zero); }
+.mres-line__runs.mres-zero { color: var(--tx-2); }
 
 /* 守備位置チップ（試合画面の .mside-pos の色をそのまま使う。幅だけ列に合わせる） */
 .mres-pos { margin-left: 0; }
 .mres-pos--w2 { width: 30px; }
 .mres-pos--w3 { width: 40px; }
 .mres-pos--multi { height: auto; min-height: 22px; padding: 3px 0; }   /* 4つ以上は欄の幅（3字）で折り返す。行が伸びる */
-.mres-pos--entry { background-color: var(--ms-chip); color: var(--ms-tx-2); }
+.mres-pos--entry { background-color: var(--ms-chip); color: var(--tx-1); }
 
 /* 打席結果の札（高さ26px・角丸6px・13px。枠は内側1px） */
 .mres-pa {
@@ -219,5 +218,5 @@
 .mres-pa--hr   { background-color: var(--mr-hr);         color: var(--color-on-fill); }
 .mres-pa--walk { background-color: var(--mr-pa-walk-bg); color: var(--mr-pa-walk-tx); border-width: 1px; border-color: var(--mr-pa-walk-edge); }
 .mres-pa--err  { background-color: var(--mr-pa-err-bg);  color: var(--mr-pa-err-tx);  border-width: 1px; border-color: var(--mr-pa-err-edge); }
-.mres-pa--other { color: var(--mr-muted); }
+.mres-pa--other { color: var(--tx-2); }
 .mres-pa--none  { color: var(--mr-rule); }

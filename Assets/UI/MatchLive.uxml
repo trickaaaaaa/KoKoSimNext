@@ -215,7 +215,7 @@
                                 <ui:VisualElement name="pm-away-name-row" class="tmo-team__name-row" />
                                 <ui:Label name="pm-away-score" class="tmo-team__score f-display" text="0" />
                             </ui:VisualElement>
-                            <ui:Label class="tmo-score-sep f-body" text="–" />
+                            <ui:Label class="tmo-score-sep f-minor" text="–" />
                             <ui:VisualElement class="tmo-team tmo-team--home">
                                 <ui:VisualElement name="pm-home-name-row" class="tmo-team__name-row" />
                                 <ui:Label name="pm-home-score" class="tmo-team__score f-display" text="0" />
@@ -241,9 +241,9 @@
                                     <ui:Label name="pm-to-cur-text" class="tmo-to__text f-body" text="残り3回" />
                                 </ui:VisualElement>
                                 <ui:VisualElement class="tmo-to__row tmo-to__row--other">
-                                    <ui:Label name="pm-to-oth-side" class="tmo-to__side f-body" text="攻撃" />
+                                    <ui:Label name="pm-to-oth-side" class="tmo-to__side f-minor" text="攻撃" />
                                     <ui:VisualElement name="pm-to-oth-dots" class="tmo-to__dots" />
-                                    <ui:Label name="pm-to-oth-text" class="tmo-to__text f-body" text="攻撃時に使用" />
+                                    <ui:Label name="pm-to-oth-text" class="tmo-to__text f-minor" text="攻撃時に使用" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
                         </ui:Button>
@@ -370,7 +370,7 @@
                             <ui:Label text="背番号順" class="sx-colhead__note" />
                             <ui:VisualElement class="sx-spacer" />
                             <ui:Label name="msub-ins-count" text="0" class="sx-colhead__count f-num-bd" />
-                            <ui:Label text="人" class="sx-colhead__unit" />
+                            <ui:Label text="人" class="sx-colhead__unit f-minor" />
                         </ui:VisualElement>
                         <ui:ScrollView name="msub-in-scroll" mode="Vertical" class="sx-scroll">
                             <ui:VisualElement name="msub-in-rows" />
@@ -398,7 +398,7 @@
                 <ui:VisualElement class="sx-foot">
                     <ui:VisualElement name="msub-note" class="sx-note" />
                     <ui:VisualElement class="sx-spacer" />
-                    <ui:Button name="msub-cancel" text="やめる" class="sx-btn sx-btn--ghost" />
+                    <ui:Button name="msub-cancel" text="やめる" class="sx-btn sx-btn--ghost f-body-bd" />
                     <ui:Button name="msub-ok" text="" class="sx-btn sx-btn--line" />
                     <ui:Button name="msub-commit" text="" class="sx-btn sx-btn--go" />
                 </ui:VisualElement>
