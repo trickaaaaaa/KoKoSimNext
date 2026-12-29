@@ -1477,6 +1477,7 @@ public static class CoefficientsLoader
         public double DoublePlaySelfForceRelayTransferSeconds { get; set; } = D.DoublePlaySelfForceRelayTransferSeconds;
         public double SelfForceFielderSprintSpeedMps { get; set; } = D.SelfForceFielderSprintSpeedMps;
         public double StepThrowReleaseSeconds { get; set; } = D.StepThrowReleaseSeconds;
+        public double StepThrowTurnBackReleaseSeconds { get; set; } = D.StepThrowTurnBackReleaseSeconds;
         public double StepThrowMinHoldSeconds { get; set; } = D.StepThrowMinHoldSeconds;
         public double SelfForceFielderAccelMps2 { get; set; } = D.SelfForceFielderAccelMps2;
         public double SelfForceRunUpRetention { get; set; } = D.SelfForceRunUpRetention;
@@ -1695,6 +1696,7 @@ public static class CoefficientsLoader
             DoublePlaySelfForceRelayTransferSeconds = DoublePlaySelfForceRelayTransferSeconds,
             SelfForceFielderSprintSpeedMps = SelfForceFielderSprintSpeedMps,
             StepThrowReleaseSeconds = StepThrowReleaseSeconds,
+            StepThrowTurnBackReleaseSeconds = StepThrowTurnBackReleaseSeconds,
             StepThrowMinHoldSeconds = StepThrowMinHoldSeconds,
             SelfForceFielderAccelMps2 = SelfForceFielderAccelMps2,
             SelfForceRunUpRetention = SelfForceRunUpRetention,

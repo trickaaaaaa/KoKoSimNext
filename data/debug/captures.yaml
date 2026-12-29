@@ -2054,6 +2054,13 @@ captures:
     manager: home
     video: {from: catch-0.5, to: release+1.0, fps: 30}
 
+  # 二塁手の同じ動き。一塁と逆へ走ってきた勢いを、突き出した足で受け止めてから投げる（design-18 §4.5-㊶）
+  - id: dp-443-step-throw-video
+    name: "併殺 4-4-3 の踏みながら投げる動き（連番）"
+    scenario: dp-443-lab
+    manager: home
+    video: {from: catch-0.5, to: release+1.0, fps: 30}
+
   # ブラウザ版で内野手の足が滑る件（#1323）。上の連番をビルドと同じ索引だけの読み方で撮り、slip を並べて比べる
   - id: dp-663-run-catalog-1323
     name: "併殺 6-6-3 の走り込み（ビルドと同じ索引だけの読み方・issue #1323）"
