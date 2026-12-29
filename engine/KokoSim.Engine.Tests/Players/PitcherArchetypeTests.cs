@@ -276,19 +276,22 @@ public sealed class PitcherArchetypeTests
     /// 「守備型チームは技巧派が生きる／守備が穴なら本格派が要る」という編成の駆け引きの土台を固定する。
     /// </summary>
     [Fact]
-    [Trait("Category", "Heavy")]   // 型3種×守備2水準×1500試合のフルエンジン実測
+    [Trait("Category", "Heavy")]   // 型3種×（守備が弱い8000試合＋強い1500試合）のフルエンジン実測
     public void PowerPitchers_StrikeOutMore_AndDependLessOnDefense()
     {
         const int games = 1500;
+        // 奪三振率の差は1500試合だと約0.24ポイント揺れる。実力値は対軟投派 3.2〜3.4・対技巧派 2.7〜2.8（14000試合・2026-12-30）で、
+        // 3.0・2.5 の境目に揺れだけで触れた。線は変えず、奪三振率を見る側の試合数で解く
+        const int strikeoutGames = 8000;
         const int weakDefense = 20;
         const int strongDefense = 90;
         var ctx = YamlContext();
 
-        var power = MeasureArchetype(PitcherArchetype.Power, ctx, games, weakDefense);
+        var power = MeasureArchetype(PitcherArchetype.Power, ctx, strikeoutGames, weakDefense);
         var powerStrong = MeasureArchetype(PitcherArchetype.Power, ctx, games, strongDefense);
-        var finesse = MeasureArchetype(PitcherArchetype.Finesse, ctx, games, weakDefense);
+        var finesse = MeasureArchetype(PitcherArchetype.Finesse, ctx, strikeoutGames, weakDefense);
         var finesseStrong = MeasureArchetype(PitcherArchetype.Finesse, ctx, games, strongDefense);
-        var softToss = MeasureArchetype(PitcherArchetype.SoftToss, ctx, games, weakDefense);
+        var softToss = MeasureArchetype(PitcherArchetype.SoftToss, ctx, strikeoutGames, weakDefense);
         var softTossStrong = MeasureArchetype(PitcherArchetype.SoftToss, ctx, games, strongDefense);
 
         // ① 速球＝空振りが取れる: 本格派の奪三振率が技巧派・軟投派を明確に上回る。
