@@ -640,7 +640,8 @@ public static class ScoutModel
         return h;
     }
 
-    private static double AxisValue(ScoutField field, PlayerStrength s) => field switch
+    /// <summary>探す分野に効く力（守備走塁＝守備力と走力の平均）。おまかせは0。候補の選抜と、スカウト画面の部員の並びが使う。</summary>
+    public static double AxisValue(ScoutField field, PlayerStrength s) => field switch
     {
         ScoutField.Pitching => s.Pitching,
         ScoutField.Batting => s.Batting,

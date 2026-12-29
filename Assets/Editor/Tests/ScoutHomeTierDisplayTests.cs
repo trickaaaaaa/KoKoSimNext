@@ -14,9 +14,9 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
-        public void RivalLabel_D_At49Point6_IsSameRank()
+        public void RivalWord_D_At49Point6_IsSameRank()
         {
-            Assert.AreEqual("D（同格）", ScoutState.RivalLabel(Tier.D, ScoutState.HomeTierOf(49.6)));
+            Assert.AreEqual("同格", ScoutState.RivalWord(Tier.D, ScoutState.HomeTierOf(49.6)));
         }
     }
 }

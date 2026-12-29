@@ -51,13 +51,6 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static bool FieldChoosable => ScoutMilestones.CanChooseField(Current, GameClock.YearIndex);
 
-        /// <summary>
-        /// 候補リストを待っている時期か（契約済みで、夏の大会の頃〜第24週の前）。スカウト画面はこの間、
-        /// 入部済みの1年生でなく「リストは秋口に届く」を出す（issue #1064）。
-        /// </summary>
-        public static bool AwaitingList
-            => ScoutMilestones.AwaitingList(Calendar, GameClock.Week, GameClock.YearIndex, Slots, Current);
-
         /// <summary>解禁されている枠数（スカウト網の契約段から。0＝スカウトできない）。</summary>
         public static int Slots => ManagerService.ContractEffects.ScoutSlots;
 
@@ -144,7 +137,6 @@ namespace KokoSim.Unity.Shell
             if (asked == ScoutPromiseKind.None) return;
             if (!ScoutPromiseService.Raise(p, () => UpdateResponse(p))) return;
             NavigatePending = true;
-            _landOnCandidates = true;
             _returnSelection = index;
         }
 
@@ -163,7 +155,6 @@ namespace KokoSim.Unity.Shell
         /// <summary>節目の会話を読み終えたらスカウト画面へ移る待ち（ホームが会話の消化後に見る）。</summary>
         public static bool NavigatePending { get; private set; }
 
-        private static bool _landOnCandidates;
 
         /// <summary>
         /// 新チーム発足の流れ（引退→主将指名→背番号決定）が終わった直後に呼ぶ。スカウトの一年の入口の会話
@@ -206,7 +197,6 @@ namespace KokoSim.Unity.Shell
             SelectedField = ScoutField.Omakase;
             if (!ScoutPitchService.Raise()) return false;
             NavigatePending = true;
-            _landOnCandidates = true;
             return true;
         }
 
@@ -224,7 +214,6 @@ namespace KokoSim.Unity.Shell
             if (id == null || EventService.Scheduler.Find(id) == null) return;
             EventService.PushMilestone(id);
             NavigatePending = true;
-            _landOnCandidates = true;
         }
 
         /// <summary>待ちを下ろして、スカウト画面へ移ってよいか返す（ホームが会話を読み終えたとき呼ぶ）。</summary>
@@ -232,14 +221,6 @@ namespace KokoSim.Unity.Shell
         {
             var was = NavigatePending;
             NavigatePending = false;
-            return was;
-        }
-
-        /// <summary>スカウト画面が開いた直後に呼ぶ。候補タブから始めるか（分野選びは上部帯なのでタブ不問）。</summary>
-        public static bool TakeLandOnCandidates()
-        {
-            var was = _landOnCandidates;
-            _landOnCandidates = false;
             return was;
         }
 
@@ -297,7 +278,7 @@ namespace KokoSim.Unity.Shell
         {
             Current = s.Scouting;
             SelectedField = s.ScoutFieldSelection;
-            NavigatePending = false; _landOnCandidates = false; _returnSelection = -1;
+            NavigatePending = false; _returnSelection = -1;
             ScoutPromiseTracker.Reset();
         }
 
@@ -306,7 +287,7 @@ namespace KokoSim.Unity.Shell
         {
             Current = null;
             SelectedField = ScoutField.Omakase;
-            NavigatePending = false; _landOnCandidates = false; _returnSelection = -1;
+            NavigatePending = false; _returnSelection = -1;
             ScoutPromiseTracker.Reset();
         }
     }

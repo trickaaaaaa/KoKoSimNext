@@ -5326,3 +5326,173 @@ screens:
       - show: TournamentPreview
       - wait: 20
       - shot: {name: 01-bracket, h: 2000}
+
+  # ── スカウト画面（2026-12-29 の作り直し・設計書06 §3.6）: 契約なし・届く前・候補・入部予定者・決着後 ──
+  - id: scout-board-lv3
+    name: "スカウト画面: 段3（4つの力＋11の能力）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - call: EventService.Clear()
+      - show: ScoutScreen
+      - wait: 5
+      - shot: 01-plans
+      - call: ManagerService.Contracts.SetLevel("scouting", 3)
+      - set: {ManagerService.Manager.Funds: 2000, ManagerService.Manager.Fame: 55}
+      - advance_to_week: 21
+      - call: EventService.Clear()
+      - show: ScoutScreen
+      - wait: 5
+      - shot: 02-waiting
+      - advance_to_week: 28
+      - show: HomeDashboard
+      - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
+      - wait: 5
+      - show: ScoutScreen
+      - wait: 8
+      # 口説いている子2人（手応えの良し悪し・4回訪問＋約束あり）と、いちばん長い名前
+      - set: {ScoutService.Current.Candidates.1.Visits: 1, ScoutService.Current.Candidates.1.Targeted: true, ScoutService.Current.Candidates.1.Response: Cold}
+      - set: {ScoutService.Current.Candidates.4.Player.Name: 小笠原　龍之介, ScoutService.Current.Candidates.3.Visits: 4, ScoutService.Current.Candidates.3.Targeted: true, ScoutService.Current.Candidates.3.Response: Eager, ScoutService.Current.Candidates.3.Promised: true, ScoutService.Current.Candidates.3.Promise: PlayAsFreshman}
+      - call: Select(0)
+      - wait: 5
+      - shot: 03-candidates
+      - hover: sc-row-6
+      - wait: 5
+      - shot: 03b-peek
+      - leave: sc-row-6
+      - advance_to_week: 47
+      - show: HomeDashboard
+      - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
+      - wait: 5
+      - show: ScoutScreen
+      - wait: 8
+      - shot: 04-incoming
+      - call: SelectTab(Candidates)
+      - wait: 5
+      - shot: 05-resolved
+
+  - id: scout-board-lv2
+    name: "スカウト画面: 段2（4つの力）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - call: EventService.Clear()
+      - show: ScoutScreen
+      - wait: 5
+      - shot: 01-plans
+      - call: ManagerService.Contracts.SetLevel("scouting", 2)
+      - set: {ManagerService.Manager.Funds: 2000, ManagerService.Manager.Fame: 55}
+      - advance_to_week: 21
+      - call: EventService.Clear()
+      - show: ScoutScreen
+      - wait: 5
+      - shot: 02-waiting
+      - advance_to_week: 28
+      - show: HomeDashboard
+      - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
+      - wait: 5
+      - show: ScoutScreen
+      - wait: 8
+      # 口説いている子2人（手応えの良し悪し・4回訪問＋約束あり）と、いちばん長い名前
+      - set: {ScoutService.Current.Candidates.1.Visits: 1, ScoutService.Current.Candidates.1.Targeted: true, ScoutService.Current.Candidates.1.Response: Cold}
+      - set: {ScoutService.Current.Candidates.4.Player.Name: 小笠原　龍之介, ScoutService.Current.Candidates.3.Visits: 4, ScoutService.Current.Candidates.3.Targeted: true, ScoutService.Current.Candidates.3.Response: Eager, ScoutService.Current.Candidates.3.Promised: true, ScoutService.Current.Candidates.3.Promise: PlayAsFreshman}
+      - call: Select(0)
+      - wait: 5
+      - shot: 03-candidates
+      - advance_to_week: 47
+      - show: HomeDashboard
+      - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
+      - wait: 5
+      - show: ScoutScreen
+      - wait: 8
+      - shot: 04-incoming
+      - call: SelectTab(Candidates)
+      - wait: 5
+      - shot: 05-resolved
+
+  - id: scout-board-lv1
+    name: "スカウト画面: 段1（寸評だけ）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - call: EventService.Clear()
+      - show: ScoutScreen
+      - wait: 5
+      - shot: 01-plans
+      - call: ManagerService.Contracts.SetLevel("scouting", 1)
+      - set: {ManagerService.Manager.Funds: 2000, ManagerService.Manager.Fame: 55}
+      - advance_to_week: 21
+      - call: EventService.Clear()
+      - show: ScoutScreen
+      - wait: 5
+      - shot: 02-waiting
+      - advance_to_week: 28
+      - show: HomeDashboard
+      - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
+      - wait: 5
+      - show: ScoutScreen
+      - wait: 8
+      # 口説いている子2人（手応えの良し悪し・4回訪問＋約束あり）と、いちばん長い名前
+      - set: {ScoutService.Current.Candidates.1.Visits: 1, ScoutService.Current.Candidates.1.Targeted: true, ScoutService.Current.Candidates.1.Response: Cold}
+      - set: {ScoutService.Current.Candidates.4.Player.Name: 小笠原　龍之介, ScoutService.Current.Candidates.3.Visits: 4, ScoutService.Current.Candidates.3.Targeted: true, ScoutService.Current.Candidates.3.Response: Eager, ScoutService.Current.Candidates.3.Promised: true, ScoutService.Current.Candidates.3.Promise: PlayAsFreshman}
+      - call: Select(0)
+      - wait: 5
+      - shot: 03-candidates
+      - advance_to_week: 47
+      - show: HomeDashboard
+      - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
+      - wait: 5
+      - show: ScoutScreen
+      - wait: 8
+      - shot: 04-incoming
+      - call: SelectTab(Candidates)
+      - wait: 5
+      - shot: 05-resolved
+
+  - id: scout-board-wide
+    name: "スカウト画面: 段3・16:10 の画面で狭くなる幅"
+    size: {w: 1518, h: 949}
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - call: EventService.Clear()
+      - show: ScoutScreen
+      - wait: 5
+      - shot: 01-plans
+      - call: ManagerService.Contracts.SetLevel("scouting", 3)
+      - set: {ManagerService.Manager.Funds: 2000, ManagerService.Manager.Fame: 55}
+      - advance_to_week: 21
+      - call: EventService.Clear()
+      - show: ScoutScreen
+      - wait: 5
+      - shot: 02-waiting
+      - advance_to_week: 28
+      - show: HomeDashboard
+      - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
+      - wait: 5
+      - show: ScoutScreen
+      - wait: 8
+      # 口説いている子2人（手応えの良し悪し・4回訪問＋約束あり）と、いちばん長い名前
+      - set: {ScoutService.Current.Candidates.1.Visits: 1, ScoutService.Current.Candidates.1.Targeted: true, ScoutService.Current.Candidates.1.Response: Cold}
+      - set: {ScoutService.Current.Candidates.4.Player.Name: 小笠原　龍之介, ScoutService.Current.Candidates.3.Visits: 4, ScoutService.Current.Candidates.3.Targeted: true, ScoutService.Current.Candidates.3.Response: Eager, ScoutService.Current.Candidates.3.Promised: true, ScoutService.Current.Candidates.3.Promise: PlayAsFreshman}
+      - call: Select(0)
+      - wait: 5
+      - shot: 03-candidates
+      - hover: sc-row-6
+      - wait: 5
+      - shot: 03b-peek
+      - leave: sc-row-6
+      - advance_to_week: 47
+      - show: HomeDashboard
+      - call: EventService.Clear()
+      - call: ScoutService.TakeNavigation()
+      - wait: 5
+      - show: ScoutScreen
+      - wait: 8
+      - shot: 04-incoming
+      - call: SelectTab(Candidates)
+      - wait: 5
+      - shot: 05-resolved

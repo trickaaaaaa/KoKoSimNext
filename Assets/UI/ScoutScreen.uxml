@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- スカウト画面（設計書04 §2.1 受動枠 ／ §2.4 スカウト・issue #587, #867）。
-     レイアウトは左に一覧・右に選んだ1人の詳細（オーナー決定2026-11-09・ワイヤー案A＝
-     監督選択のB案と同じマスターディテール）。
-     スカウト網は、未契約で候補リストの生成前なら上部帯の「スカウトと契約する」から結ぶ（既存の契約→分野の会話・issue #1594）。
-     段の見直しは夏の入口の会話・年度末の更新、経営タブは見るだけ。
+<!-- スカウト画面（設計書06 §3.6・設計書04 §2.1/§2.4）。2026-12-29 に一から作り直した（オーナー決定）。
+     上の帯＝タブ・枠・探す分野・次の節目までの週。本体は時期で入れ替わる（ScoutBoard が組む）:
+     契約していない＝3つの段／届く前＝探す分野／候補＝枠のカード＋候補の表／入部予定者＝全員の表。
      上部は共通トップバー（Components/TopBar.uxml）を単一ソースとして使う。 -->
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Template name="TopBar" src="Components/TopBar.uxml" />
@@ -12,143 +10,11 @@
     <Style src="Components/components.uss" />
     <Style src="Components/scorebook.uss" />
     <Style src="ScoutScreen.uss" />
-    <ui:VisualElement class="root ui-root sbk">
-
+    <ui:VisualElement class="root ui-root sbk sc-root">
       <ui:Instance template="TopBar" class="topbar-slot" />
-
-      <ui:VisualElement class="sc-main">
-
-        <!-- 見出し（新聞の柱見出し＝RuleHead・設計書16 §5） -->
-        <ui:VisualElement class="sc-masthead">
-          <ui:VisualElement class="rule-head">
-            <ui:VisualElement class="rule-head__rule" />
-            <ui:Label class="rule-head__text f-display" text="スカウト" />
-          </ui:VisualElement>
-        </ui:VisualElement>
-
-        <!-- ===== 共通の上部帯（オーナー決定2026-11-09・ワイヤー案A） ===== -->
-        <ui:VisualElement name="sc-topband" class="sc-topband">
-          <ui:Label name="sc-net" class="sc-topband__item" text="" />
-          <ui:VisualElement class="sc-topband__sep" />
-          <ui:Label class="sc-topband__label" text="探す分野" />
-          <ui:VisualElement name="sc-field-tabs" class="sc-field-tabs" />
-          <ui:VisualElement class="sc-topband__sep" />
-          <ui:Label name="sc-slots" class="sc-topband__item" text="" />
-          <ui:VisualElement class="sc-topband__spacer" />
-          <ui:Label name="sc-milestone" class="sc-topband__item" text="" />
-          <ui:Button name="sc-contract" class="tp-cta sc-contract" text="スカウトと契約する" />
-        </ui:VisualElement>
-
-        <ui:VisualElement class="sc-split">
-
-          <!-- ===== 左：名簿（入部予定者 / スカウト候補のタブ切替） ===== -->
-          <ui:VisualElement class="sc-split__left">
-            <ui:VisualElement name="sc-tabs" class="sc-tabs" />
-            <ui:VisualElement class="nb-plate sc-plate">
-              <ui:VisualElement class="nb-plate__shadow" />
-              <ui:VisualElement class="nb-plate__front">
-
-                <ui:VisualElement class="plate-header plate-header--grass">
-                  <ui:Label name="sc-list-title" class="plate-header__title" text="入部予定者" />
-                  <ui:Label name="sc-list-sub" class="plate-header__sub" text="" />
-                </ui:VisualElement>
-
-                <ui:VisualElement class="row-well sc-well">
-                  <ui:VisualElement name="sc-thead" class="sc-thead">
-                    <ui:Label class="sc-th sc-th--name" text="氏名" />
-                    <ui:Label name="sc-th-2" class="sc-th sc-th--hand" text="投打" />
-                    <ui:Label name="sc-th-3" class="sc-th sc-th--est" text="事前の見立て" />
-                    <ui:Label name="sc-th-4" class="sc-th sc-th--unknown" text="？" />
-                    <ui:Label name="sc-th-5" class="sc-th sc-th--visits" text="訪問" />
-                    <ui:VisualElement class="sc-thead__gutter" />
-                  </ui:VisualElement>
-                  <ui:ScrollView name="sc-scroll" mode="Vertical" vertical-scroller-visibility="AlwaysVisible" class="sc-scroll">
-                    <ui:VisualElement name="sc-rows" />
-                  </ui:ScrollView>
-                  <ui:Label name="sc-empty" class="sc-empty f-minor" text="" />
-                </ui:VisualElement>
-
-              </ui:VisualElement>
-            </ui:VisualElement>
-          </ui:VisualElement>
-
-          <!-- ===== 右：選んだ1人の見立て ===== -->
-          <ui:ScrollView mode="Vertical" class="sc-split__right scroll">
-
-            <ui:VisualElement name="sc-detail" class="sc-detail">
-
-              <ui:VisualElement class="sc-head">
-                <ui:Label name="sc-name" class="sc-name f-display" text="" />
-                <ui:Label name="sc-sub" class="sc-sub" text="" />
-              </ui:VisualElement>
-
-              <!-- スカウト候補を見ているときだけ出す（issue #867）。入部の見込み（%）は出さない。 -->
-              <ui:VisualElement name="sc-scout-card" class="card">
-                <ui:VisualElement class="card__hd card__hd--tight">
-                  <ui:Label class="card__hd-title" text="寸評" />
-                  <ui:Label name="sc-scout-note" class="card__hd-sub" text="" />
-                </ui:VisualElement>
-                <ui:VisualElement class="card__body">
-                  <ui:Label name="sc-blurb" class="sc-blurb" text="" />
-                  <ui:VisualElement name="sc-scout" class="sc-scout" />
-                  <ui:VisualElement class="sc-scout__actions">
-                    <ui:Button name="sc-visit" class="tool-btn" text="訪問する" />
-                    <ui:Label name="sc-scout-status" class="sc-scout__status" text="" />
-                  </ui:VisualElement>
-                </ui:VisualElement>
-              </ui:VisualElement>
-
-              <!-- 見立てと隠しパラメータは横並び（片方だけだと項目4つに対して幅が余りすぎる）。
-                   スカウト候補では「わかっていること」（隠し素質）は出さない（issue #867・オーナー決定2）。 -->
-              <ui:VisualElement class="sc-row2">
-                <ui:VisualElement name="sc-est-card" class="card card--half">
-                  <ui:VisualElement class="card__hd card__hd--tight">
-                    <ui:Label class="card__hd-title" text="事前の見立て" />
-                    <ui:Label name="sc-est-note" class="card__hd-sub" text="" />
-                  </ui:VisualElement>
-                  <ui:VisualElement class="card__body">
-                    <ui:VisualElement name="sc-est" class="sc-est" />
-                  </ui:VisualElement>
-                </ui:VisualElement>
-
-                <ui:VisualElement name="sc-hidden-card" class="card card--half sc-card-last">
-                  <ui:VisualElement class="card__hd card__hd--tight">
-                    <ui:Label class="card__hd-title" text="わかっていること" />
-                  </ui:VisualElement>
-                  <ui:VisualElement class="card__body">
-                    <ui:VisualElement name="sc-hidden" class="sc-hidden" />
-                  </ui:VisualElement>
-                </ui:VisualElement>
-              </ui:VisualElement>
-
-              <!-- 個別能力（段3だけ・issue #867）。 -->
-              <ui:VisualElement name="sc-detail-card" class="card">
-                <ui:VisualElement class="card__hd card__hd--tight">
-                  <ui:Label class="card__hd-title" text="個別能力" />
-                </ui:VisualElement>
-                <ui:VisualElement class="card__body">
-                  <ui:VisualElement name="sc-detail-abilities" class="sc-detail-abilities" />
-                </ui:VisualElement>
-              </ui:VisualElement>
-
-              <!-- スカウト評（入部予定者のときだけ・受動枠の見立てから起こす一言） -->
-              <ui:VisualElement name="sc-comment-card" class="card">
-                <ui:VisualElement class="card__hd card__hd--tight">
-                  <ui:Label class="card__hd-title" text="スカウト評" />
-                </ui:VisualElement>
-                <ui:VisualElement class="card__body">
-                  <ui:Label name="sc-comment" class="sc-comment" text="" />
-                </ui:VisualElement>
-              </ui:VisualElement>
-
-            </ui:VisualElement>
-
-            <ui:Label name="sc-detail-empty" class="sc-detail-empty f-minor" text="" />
-
-          </ui:ScrollView>
-
-        </ui:VisualElement>
-
+      <ui:VisualElement name="sc-main" class="sc-main">
+        <ui:VisualElement name="sc-band" class="sc-band" />
+        <ui:VisualElement name="sc-body" class="sc-body" />
       </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

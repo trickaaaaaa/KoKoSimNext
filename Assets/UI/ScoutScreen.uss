@@ -1,247 +1,350 @@
-/* ═══════════════════════════════════════════════════════════════════════
-   ScoutScreen.uss — スカウト画面（設計書04 §2.1 / 06 §3.6・issue #587）の画面固有スタイル。
-   スキンは scorebook.uss（ルートの .sbk・設計書22）。器の .card は KokoSimTheme.uss、
-   それ以外の共通部品（.nb-plate / .plate-header / .row-well / .row-panel / .tool-btn）は components.uss。
-   ここに置くのは「左右2ペイン分割」と「予定者一覧の列合わせ」だけ。
-   ═══════════════════════════════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════════════════════════
+   ScoutScreen.uss — スカウト画面（設計書06 §3.6・2026-12-29 オーナー決定「B 枠と表」）の画面固有スタイル。
+   地とカードはホームと同じ（--hm-ground／--hm-card・角丸14・黒い帯の見出し）。
+   列の幅は見出しと行で同じクラス（sc-c-* / sc-i-* / sc-ax）を付けて揃える。
+   16:10 の画面では論理の横幅が約 1518px まで狭くなる。表の余りは寸評の列が吸う。
+   ═══════════════════════════════════════════════════════════════ */
 
-.sc-main {
-    flex-grow: 1;
-    padding-left: var(--sp-4);
-    padding-right: var(--sp-4);
-    padding-top: var(--sp-3);
-    padding-bottom: var(--sp-1);
-}
+.sbk.sc-root { background-color: var(--hm-ground); }
+.sc-main Label { margin: 0; padding: 0; }
+.sc-main { flex-grow: 1; min-height: 0; padding: 16px 24px; }
+.sc-body { flex-grow: 1; flex-basis: 0; min-height: 0; }
+.sc-spacer { flex-grow: 1; }
 
-.sc-masthead {
+/* ── 上の帯: タブ・枠・探す分野・次の節目までの週 ── */
+.sc-band {
+    flex-direction: row;
+    align-items: center;
     flex-shrink: 0;
-    margin-bottom: var(--sp-2);
+    height: 60px;
+    margin-bottom: 12px;
+    padding: 0 24px 0 14px;
+    border-radius: 14px;
+    background-color: var(--sbk-ink);
 }
+.sc-band__title { font-size: 24px; color: var(--color-on-fill); }
+.sc-band__item { flex-direction: row; align-items: center; flex-shrink: 0; margin-left: 32px; }
+.sc-main .sc-band__key { font-size: 17px; color: var(--hm-on-accent-1); margin-right: 10px; }
+.sc-band__val { font-size: 19px; color: var(--color-on-fill); }
+.sc-main .sc-band__num { font-size: 24px; color: var(--color-on-fill); margin-left: 5px; }
+.sc-band__unit { font-size: 17px; color: var(--hm-on-accent-1); }
+.sc-band__weeks { font-size: 32px; color: var(--color-on-fill); }
+.sc-main .sc-band__wk { font-size: 17px; color: var(--color-on-fill); margin-left: 5px; }
+.sc-ticks { flex-direction: row; flex-shrink: 0; width: 300px; margin-left: 18px; }
+.sc-tick {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 10px;
+    margin-right: 2px;
+    border-radius: 2px;
+    background-color: var(--sc-band-dim);
+}
+.sc-tick--done { background-color: var(--hm-tx-3); }
+.sc-tick--now { background-color: var(--color-on-fill); }
 
-/* ── 共通の上部帯（オーナー決定2026-11-09・ワイヤー案A）。
-   スカウト網の段・探す分野・枠の使用状況・次の節目を1行に並べる。スカウト網の変更は夏の会話（「スカウトと契約する」）だけ。経営タブは見るだけ。 */
-.sc-topband {
+.sc-seg {
     flex-direction: row;
     align-items: center;
     flex-shrink: 0;
     height: 40px;
-    margin-bottom: var(--sp-2);
-    padding-left: var(--sp-2);
-    padding-right: var(--sp-2);
-    border-bottom-width: 1px;
-    border-bottom-color: var(--divider);
+    padding: 0 4px;
+    border-radius: 9px;
+    background-color: var(--sc-band-dim);
 }
-.sc-topband__item { font-size: var(--fs-label); color: var(--ink); }
-.sc-topband__label {
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-    margin-left: var(--sp-3);
-    margin-right: var(--sp-2);
-}
-.sc-topband__sep {
-    width: 1px;
-    height: 20px;
-    margin-left: var(--sp-3);
-    background-color: var(--divider);
-}
-.sc-topband__spacer { flex-grow: 1; }
-/* 主ボタンは1画面1つ（UI原則②）。未契約で今年のリストに間に合うときだけ出る。tp-cta の寸法を上部帯（高さ40px）に収める。 */
-Button.sc-contract {
-    min-width: 0;
-    font-size: var(--fs-label);
+.sc-main Button.sc-seg__opt {
+    height: 32px;
+    margin: 0;
+    padding: 0 18px;
+    border-width: 0;
+    border-radius: 7px;
+    font-size: 18px;
     letter-spacing: 0;
-    padding: var(--sp-1) var(--sp-4);
-    margin-left: var(--sp-3);
+    -unity-text-align: middle-center;
+    color: var(--hm-on-accent-1);
+    background-color: rgba(0, 0, 0, 0);
 }
-.sc-field-tabs { flex-shrink: 0; }
+.sc-main Button.sc-seg__opt:hover { color: var(--color-on-fill); }
+.sc-main Button.sc-seg__opt--on,
+.sc-main Button.sc-seg__opt--on:hover { color: var(--tx-1); background-color: var(--color-on-fill); }
 
-/* ── マスターディテール（監督選択のB案）: 左=予定者一覧 / 右=選んだ1人の見立て。
-   比率は選手一覧（46:54・#1533）に合わせる＝タブを移っても目線の位置が変わらない。 */
-.sc-split { flex-direction: row; flex-grow: 1; min-height: 0; }
-.sc-split__left { flex-grow: 0; flex-shrink: 0; width: 46%; }
-.sc-split__right {
-    flex-grow: 0;
+/* ── カード（枠・探す分野・契約の段で共通の器） ── */
+.sc-cards { flex-direction: row; flex-shrink: 0; height: 228px; margin-bottom: 12px; }
+.sc-columns { flex-direction: row; flex-grow: 1; flex-basis: 0; min-height: 0; }
+.sc-card {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+    margin-right: 12px;
+    border-radius: 14px;
+    background-color: var(--hm-card);
+    overflow: hidden;
+}
+.sc-card--last { margin-right: 0; }
+.sc-card--empty {
+    align-items: center;
+    justify-content: center;
+    border-width: 2px;
+    border-color: var(--hm-tx-4);
+    background-color: rgba(0, 0, 0, 0);
+}
+.sc-card__vacant { font-size: 22px; color: var(--tx-2); }
+.sc-frame {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    border-width: 2px;
+    border-radius: 14px;
+    border-color: var(--sbk-ink);
+}
+.sc-frame--row { border-radius: 0; left: -6px; }
+.sc-frame--pick { border-width: 4px; }
+
+/* ── 枠のカード（口説いている子） ── */
+.sc-card__hd {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
     flex-shrink: 0;
-    width: 54%;
-    padding-left: var(--sp-4);
+    height: 42px;
+    padding: 0 14px 0 16px;
+    background-color: var(--sbk-ink);
 }
+.sc-card__name { font-size: 21px; color: var(--color-on-fill); }
+.sc-card__from { font-size: 15px; color: var(--hm-on-accent-1); }
+.sc-card--fresh .sc-card__hd { background-color: var(--sbk-card); border-bottom-width: 2px; border-bottom-color: var(--sbk-ink); }
+.sc-card--fresh .sc-card__name,
+.sc-card--fresh .sc-card__from { color: var(--tx-1); }
+.sc-card__body { flex-grow: 1; padding: 8px 14px 10px 16px; }
+.sc-card__axes { flex-direction: row; align-items: center; justify-content: space-between; flex-shrink: 0; height: 44px; }
+.sc-card__axis { flex-direction: row; align-items: center; flex-shrink: 0; }
+.sc-main .sc-card__axisname { font-size: 15px; color: var(--tx-1); margin-right: 2px; }
+.sc-card__blurb { flex-shrink: 0; height: 44px; font-size: 18px; color: var(--tx-1); -unity-text-align: middle-left; }
+.sc-card__line { flex-direction: row; align-items: center; flex-shrink: 0; height: 32px; }
+.sc-card__line--resp { border-top-width: 1px; border-top-color: var(--hm-line); }
+.sc-card__path { font-size: 17px; color: var(--tx-1); }
+.sc-main .sc-card__rivalkey { font-size: 15px; color: var(--tx-1); margin-right: 6px; }
+.sc-main .sc-card__rival { font-size: 16px; color: var(--tx-1); margin-left: 5px; }
+.sc-card__resp { font-size: 18px; color: var(--tx-1); }
+.sc-card__resp.f-minor { color: var(--tx-2); }
+.sc-card__notice { font-size: 15px; color: var(--tx-1); }
+.sc-card__foot { flex-direction: row; align-items: flex-end; flex-shrink: 0; height: 50px; }
+.sc-card__done { flex-shrink: 0; height: 50px; justify-content: space-around; }
+.sc-card__dots { flex-direction: row; align-items: center; height: 28px; }
+.sc-main .sc-card__visits { font-size: 15px; color: var(--tx-1); margin-left: 2px; margin-right: 2px; }
+.sc-card__result { height: 40px; font-size: 19px; color: var(--tx-1); -unity-text-align: middle-right; }
+.sc-card__result.f-minor { color: var(--tx-2); }
+.sc-main Button.sc-visit {
+    flex-shrink: 0;
+    height: 40px;
+    margin: 0;
+    padding: 0 14px;
+    border-width: 0;
+    border-radius: 8px;
+    font-size: 17px;
+    letter-spacing: 0;
+    color: var(--color-on-fill);
+    background-color: var(--sbk-ink);
+}
+.sc-main Button.sc-visit:hover { background-color: var(--tx-1); }
 
-/* 名簿のタブ（入部予定者 / スカウト候補）。共通部品 .seg-tabs の器に載せる。 */
-.sc-tabs { flex-shrink: 0; margin-bottom: var(--sp-2); }
-
-/* 左ペインは高さいっぱいに伸ばし、中の一覧だけがスクロールする（カードごと流れない）。 */
-.sc-plate { flex-grow: 1; flex-shrink: 1; min-height: 0; }
-.sc-plate .nb-plate__front { flex-grow: 1; flex-shrink: 1; min-height: 0; }
-.sc-well { flex-grow: 1; flex-shrink: 1; min-height: 0; }
-.sc-scroll { flex-grow: 1; flex-shrink: 1; min-height: 0; }
-
-/* ── 予定者一覧の見出し行。列幅はデータ行と同じトークンを参照する（横ずれの構造的対策）。 */
+/* ── 表（候補・入部予定者） ── */
+.sc-panel {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    border-radius: 14px;
+    background-color: var(--hm-card);
+    overflow: hidden;
+}
+.sc-panel--empty { align-items: center; justify-content: center; }
 .sc-thead {
     flex-direction: row;
     align-items: center;
-    height: var(--h-thead);
     flex-shrink: 0;
-    padding-left: 17px;
-    padding-right: 17px;
+    height: 36px;
+    padding: 0 14px 0 16px;
+    background-color: var(--sbk-ink);
+}
+.sc-thead--tall { height: 44px; }
+.sc-th { font-size: 16px; color: var(--color-on-fill); }
+.sc-th--lead { font-size: 18px; color: var(--color-on-fill); }
+.sc-th--axis { font-size: 18px; -unity-text-align: middle-center; }
+.sc-row {
+    flex-direction: row;
+    align-items: center;
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    max-height: 62px;
+    padding: 0 14px 0 10px;
     border-bottom-width: 1px;
-    border-bottom-color: var(--divider);
+    border-bottom-color: var(--hm-line);
+    border-left-width: 6px;
+    border-left-color: rgba(0, 0, 0, 0);
 }
-.sc-thead__gutter { width: var(--scrollbar-w); flex-shrink: 0; }
-.sc-th {
-    font-size: var(--fs-th);
-    color: var(--tx-1);
-    margin: 0;
-    padding: 0;
-}
-.sc-th--name    { width: var(--col-sc-name); flex-shrink: 0; }
-.sc-th--hand    { width: var(--col-sc-hand); flex-shrink: 0; }
-.sc-th--est     { flex-grow: 1; flex-basis: 0; min-width: 0; }
-.sc-th--unknown { width: var(--col-sc-unknown); flex-shrink: 0; -unity-text-align: middle-right; }
-.sc-th--visits  { width: var(--col-sc-visits); flex-shrink: 0; -unity-text-align: middle-right; }
+.sc-row--can:hover, .sc-panel--tier3 .sc-row:hover { background-color: var(--hm-slot); }
+.sc-row--chase, .sc-row--chase:hover, .sc-panel--tier3 .sc-row--chase:hover { background-color: var(--sc-chase); border-left-color: var(--sbk-ink); }
+.sc-row Label { color: var(--tx-1); }
+.sc-row Label.f-minor { color: var(--tx-2); }
+.sc-fit { flex-direction: row; align-items: center; overflow: hidden; }
 
-/* ── 予定者1行（.row-panel の中身）。 */
-.sc-cell { margin: 0; padding: 0; }
-.sc-cell--name    { width: var(--col-sc-name); flex-shrink: 0; font-size: var(--fs-body); }
-.sc-cell--hand    { width: var(--col-sc-hand); flex-shrink: 0; font-size: var(--fs-label); color: var(--tx-1); }
-.sc-cell--est     { flex-grow: 1; flex-basis: 0; min-width: 0; }
-.sc-cell--unknown {
-    width: var(--col-sc-unknown);
+/* 4つの力: 隣どうしに集めて、表の主役にする */
+.sc-axes { flex-direction: row; align-items: center; align-self: stretch; flex-shrink: 0; margin-right: 14px; }
+.sc-axes--zone { background-color: var(--sc-zone); }
+.sc-ax { width: 72px; flex-shrink: 0; flex-direction: row; align-items: center; justify-content: center; }
+.sc-panel--tier2 .sc-ax { width: 92px; }
+
+/* 横幅の余りは、力の列のほかで等分に吸う（見出しと行で同じ指定なので揃う） */
+.sc-c-name { width: 142px; flex-grow: 1; flex-shrink: 0; }
+.sc-c-hand { width: 74px; flex-grow: 1; flex-shrink: 0; font-size: 16px; }
+.sc-c-home { width: 74px; flex-grow: 1; flex-shrink: 0; font-size: 16px; }
+.sc-c-path { width: 74px; flex-grow: 1; flex-shrink: 0; font-size: 16px; }
+/* 縮められる子が1つだけだと、配置計算がその子の幅の指定を0とみなす（Yoga の近道）。
+   寸評だけにならないよう、競合の列にも縮みを許し、min-width で実際には縮めない */
+.sc-c-rival { width: 64px; min-width: 64px; flex-grow: 1; flex-shrink: 1; flex-direction: row; align-items: center; font-size: 16px; }
+.sc-c-blurb { flex-grow: 1; flex-shrink: 1; flex-basis: 336px; min-width: 0; }
+.sc-c-best { width: 184px; flex-shrink: 0; flex-direction: row; align-items: center; }
+.sc-best { flex-direction: row; align-items: center; flex-shrink: 0; margin-right: 12px; }
+.sc-main .sc-best__t { font-size: 15px; margin-right: 3px; }
+.sc-name { font-size: 19px; }
+.sc-blurb { font-size: 16px; }
+.sc-main .sc-rival__word { font-size: 15px; margin-left: 5px; }
+/* 見えるものが少ない段（Lv1・Lv2）は行が高い。寸評を大きくする */
+.sc-panel--tier1 .sc-blurb, .sc-panel--tier2 .sc-blurb { font-size: 18px; }
+.sc-panel--tier1 .sc-c-blurb, .sc-panel--tier2 .sc-c-blurb { flex-basis: 440px; }
+.sc-panel--tier1 .sc-name, .sc-panel--tier2 .sc-name { font-size: 20px; }
+
+/* 余りの吸い方は候補の表と同じ */
+.sc-i-name { width: 184px; flex-grow: 1; flex-shrink: 0; }
+.sc-i-name__t { font-size: 21px; }
+.sc-i-hand { width: 88px; flex-grow: 1; flex-shrink: 0; font-size: 17px; }
+.sc-i-ax { width: 72px; flex-grow: 1; flex-shrink: 0; flex-direction: row; align-items: center; justify-content: center; }
+.sc-main .sc-i-pot { width: 176px; flex-grow: 1; flex-shrink: 0; margin-left: 20px; }
+.sc-i-grow { width: 100px; flex-grow: 1; flex-shrink: 0; }
+.sc-i-pers { width: 128px; flex-grow: 1; flex-shrink: 0; }
+.sc-i-inj { width: 84px; min-width: 84px; flex-grow: 1; flex-shrink: 1; }
+.sc-i-val { font-size: 17px; }
+.sc-i-note { width: 268px; flex-grow: 1; flex-shrink: 1; min-width: 0; font-size: 15px; }
+.sc-panel--incoming .sc-th { font-size: 16px; }
+
+/* ── 行に乗せたときの内訳 ── */
+.sc-peek {
+    position: absolute;
+    right: 32px;
+    width: 640px;
+    border-width: 2px;
+    border-radius: 12px;
+    border-color: var(--sbk-ink);
+    background-color: var(--sbk-card);
+    overflow: hidden;
+}
+.sc-main .sc-peek__hd {
     flex-shrink: 0;
-    -unity-text-align: middle-right;
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-}
-/* 訪問の丸ドット（スカウト候補だけ・issue #867）。入部予定者の行では空のまま。 */
-.sc-cell--visits {
-    width: var(--col-sc-visits);
-    flex-shrink: 0;
-    -unity-text-align: middle-right;
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-}
-
-/* 空状態。行が無いときは見出し行と一覧を伏せ、この一文だけを上に出す。 */
-.sc-empty {
-    flex-shrink: 0;
-    padding: var(--sp-4);
-    white-space: normal;
-    font-size: var(--fs-label);
-    color: var(--tx-2);
-    white-space: normal;
-}
-
-/* ── 右ペイン ───────────────────────────────────────────── */
-.sc-head { flex-shrink: 0; margin-bottom: var(--sp-3); }
-.sc-name { font-size: var(--fs-page); color: var(--ink); }
-.sc-sub { font-size: var(--fs-label); color: var(--tx-1); margin-top: 2px; }
-
-/* 見立て・隠しパラメータの横並び（等幅は共通部品 .card--half が持つ）。 */
-.sc-row2 { flex-direction: row; flex-shrink: 0; }
-.sc-card-last { margin-right: 0; }
-
-/* 見立て表: 4軸を縦に並べる。 */
-.sc-est { flex-direction: column; }
-.sc-est__row { flex-direction: row; align-items: center; height: 34px; }
-.sc-est__label {
-    width: 92px;
-    flex-shrink: 0;
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-    margin: 0;
-    padding: 0;
-}
-.sc-est__col {
-    width: 84px;
-    flex-shrink: 0;
-    flex-direction: row;
-    align-items: center;
-    margin: 0;
-    padding: 0;
-}
-/* 未契約で見立てが無いときの「？」。淡く出す（分からないことは警告ではない・UI原則②）。 */
-.sc-est__none { font-size: var(--fs-body); color: var(--tx-2); margin: 0; padding: 0; }
-.sc-cell--none { font-size: var(--fs-label); color: var(--tx-2); margin: 0; padding: 0; }
-
-/* 隠しパラメータ: 判明していれば値、していなければ「？」。？は淡く出す
-   （警告色を使わない＝分からないことは警告ではない・UI原則②）。 */
-.sc-hidden { flex-direction: column; }
-.sc-hidden__item {
-    flex-direction: row;
-    align-items: center;
     height: 34px;
+    padding: 0 16px;
+    font-size: 18px;
+    -unity-text-align: middle-left;
+    color: var(--color-on-fill);
+    background-color: var(--sbk-ink);
 }
-.sc-hidden__key {
-    width: 112px;
-    flex-shrink: 0;
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-    margin: 0;
-    padding: 0;
-}
-.sc-hidden__val { font-size: var(--fs-body); color: var(--ink); margin: 0; padding: 0; }
-.sc-hidden__val--unknown { color: var(--tx-2); }
-
-.sc-comment {
-    font-size: var(--fs-body);
-    color: var(--ink);
-    white-space: normal;
-}
-
-.sc-detail-empty {
-    padding: var(--sp-4);
-    font-size: var(--fs-label);
-    color: var(--tx-2);
-    white-space: normal;
-}
-
-/* ── スカウトカード（スカウト候補を見ているときだけ出す・issue #867） ────
-   入部の見込み（%）は出さない（オーナー決定）。寸評・競合校・訪問回数から読ませる。 */
-.sc-blurb {
-    font-size: var(--fs-body);
-    color: var(--ink);
-    white-space: normal;
-    margin-bottom: var(--sp-2);
-}
-.sc-scout { flex-direction: column; }
-.sc-scout__row { flex-direction: row; align-items: center; height: 30px; }
-.sc-scout__key {
-    width: 108px;
-    flex-shrink: 0;
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-    margin: 0;
-    padding: 0;
-}
-.sc-scout__val { font-size: var(--fs-body); color: var(--ink); margin: 0; padding: 0; }
-/* 不利に効いている行は淡く（警告色は使わない＝口説くのが難しいのは警告ではない・UI原則②）。 */
-.sc-scout__val--minus { color: var(--tx-2); }
-
-.sc-scout__actions {
+.sc-peek__cols { flex-direction: row; padding: 2px 8px; }
+.sc-peek__col { flex-grow: 1; flex-basis: 0; padding: 0 8px; }
+.sc-peek__axis {
     flex-direction: row;
     align-items: center;
-    margin-top: var(--sp-3);
+    justify-content: space-between;
+    height: 40px;
+    border-bottom-width: 2px;
+    border-bottom-color: var(--sbk-ink);
 }
-.sc-scout__actions .tool-btn { margin-right: var(--sp-2); }
-.sc-scout__status {
-    font-size: var(--fs-label);
-    color: var(--tx-1);
-    white-space: normal;
-    flex-shrink: 1;
-}
+.sc-peek__axisname { font-size: 17px; color: var(--tx-1); }
+.sc-peek__row { flex-direction: row; align-items: center; justify-content: space-between; height: 26px; }
+.sc-peek__row__t { font-size: 15px; color: var(--tx-1); }
 
-/* ── 個別能力（段3だけ・issue #867）。ランクチップを横に並べる簡易グリッド。 */
-.sc-detail-abilities { flex-direction: row; flex-wrap: wrap; }
-.sc-detail-abilities__item {
+/* ── 候補が届く前: 探す分野 ── */
+.sc-pick__hd {
+    flex-shrink: 0;
+    height: 60px;
+    font-size: 28px;
+    -unity-text-align: middle-center;
+    color: var(--tx-1);
+    background-color: var(--sbk-rule);
+}
+.sc-pick:hover .sc-pick__hd { background-color: var(--hm-tx-4); }
+.sc-pick--on .sc-pick__hd, .sc-pick--on:hover .sc-pick__hd { color: var(--color-on-fill); background-color: var(--sbk-ink); }
+.sc-pick__body { flex-grow: 1; flex-basis: 0; min-height: 0; padding: 8px 20px 10px 20px; }
+.sc-pick__row {
     flex-direction: row;
     align-items: center;
-    width: 50%;
-    height: 30px;
+    flex-grow: 1;
+    flex-basis: 0;
+    max-height: 54px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--hm-line);
 }
-.sc-detail-abilities__key {
-    width: 72px;
+.sc-pick__name { font-size: 20px; color: var(--tx-1); }
+.sc-pick__num { width: 40px; font-size: 21px; color: var(--tx-1); -unity-text-align: middle-right; }
+
+/* カードの中の小見出し（墨の下線） */
+.sc-main .sc-sec {
     flex-shrink: 0;
-    font-size: var(--fs-label);
+    height: 38px;
+    font-size: 17px;
     color: var(--tx-1);
-    margin: 0;
-    padding: 0;
+    -unity-text-align: middle-left;
+    border-bottom-width: 2px;
+    border-bottom-color: var(--sbk-ink);
 }
+
+/* ── 契約していない: 3つの段 ── */
+.sc-plan__hd { flex-direction: row; align-items: center; flex-shrink: 0; height: 56px; padding: 0 20px; background-color: var(--sbk-ink); }
+.sc-plan__title { font-size: 23px; color: var(--color-on-fill); }
+.sc-plan__cost { font-size: 30px; color: var(--color-on-fill); }
+.sc-main .sc-plan__unit { font-size: 16px; color: var(--hm-on-accent-1); margin-left: 5px; }
+.sc-plan__body { padding: 8px 20px; }
+.sc-plan__nums { flex-direction: row; align-items: center; height: 88px; }
+.sc-plan__num { flex-direction: row; align-items: center; margin-right: 56px; }
+.sc-plan__numkey { font-size: 19px; color: var(--tx-1); }
+.sc-main .sc-plan__numval { font-size: 50px; color: var(--tx-1); margin-left: 12px; margin-right: 6px; }
+.sc-plan__blurb { height: 56px; font-size: 18px; color: var(--tx-1); -unity-text-align: middle-left; }
+.sc-plan__axes { flex-direction: row; align-items: center; justify-content: space-between; height: 64px; }
+.sc-plan__abilities { flex-direction: row; flex-wrap: wrap; padding-top: 6px; }
+.sc-plan__abilities .sc-named { width: 24%; height: 40px; }
+.sc-named { flex-direction: row; align-items: center; }
+.sc-main .sc-named__t { font-size: 16px; color: var(--tx-1); margin-right: 4px; }
+.sc-contractfoot { flex-direction: row; align-items: center; justify-content: center; flex-shrink: 0; height: 84px; }
+.sc-contractfoot__closed { font-size: 19px; color: var(--tx-1); }
+
+/* ── ランクの文字（大きさは場所で決める） ── */
+.sc-main .grade.sc-g { margin: 0; padding: 0; flex-shrink: 0; }
+.sc-main .grade.sc-g--32 { min-width: 32px; width: 32px; height: 32px; }
+.sc-main .grade.sc-g--30 { min-width: 30px; width: 30px; height: 30px; }
+.sc-main .grade.sc-g--26 { min-width: 26px; width: 26px; height: 26px; }
+.sc-main .grade.sc-g--24 { min-width: 24px; width: 24px; height: 24px; }
+.sc-main .grade.sc-g--22 { min-width: 22px; width: 22px; height: 22px; }
+.sc-main .grade.sc-g--20 { min-width: 20px; width: 20px; height: 20px; }
+/* 行の文字色の指定に負けないように、画像の下の字は透明のままにする */
+.sc-main .sc-row .grade.sc-g { color: rgba(0, 0, 0, 0); }
+
+/* ── アイコン（枠＝野球帽・訪問＝足あと・スカウト網の段＝メダル）。元の絵は Images/scout/src~ の SVG ── */
+.sc-ic {
+    flex-shrink: 0;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position-x: center;
+    background-position-y: center;
+}
+.sc-ic--slot-on { background-image: url("project:///Assets/UI/Images/scout/slot-on.png"); }
+.sc-ic--slot-off { background-image: url("project:///Assets/UI/Images/scout/slot-off.png"); }
+.sc-ic--visit-on { background-image: url("project:///Assets/UI/Images/scout/visit-on.png"); }
+.sc-ic--visit-off { background-image: url("project:///Assets/UI/Images/scout/visit-off.png"); }
+.sc-ic--net-1 { background-image: url("project:///Assets/UI/Images/scout/net-1.png"); }
+.sc-ic--net-2 { background-image: url("project:///Assets/UI/Images/scout/net-2.png"); }
+.sc-ic--net-3 { background-image: url("project:///Assets/UI/Images/scout/net-3.png"); }
+.sc-ic--at-band { width: 36px; height: 36px; margin-right: 4px; }
+.sc-ic--at-net { width: 42px; height: 42px; margin-right: 8px; }
+.sc-ic--at-vacant { width: 84px; height: 84px; }
+.sc-ic--at-visit { width: 20px; height: 28px; margin-right: 4px; }
+.sc-ic--left { scale: -1 1; }
