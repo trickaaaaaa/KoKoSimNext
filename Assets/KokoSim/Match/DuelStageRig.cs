@@ -6381,10 +6381,12 @@ namespace KokoSim.Unity.Match
                     _batHeldValid = true;
                     _swingPathSet = false;   // 次のスイングへ振る面を持ち越さない
                 }
-                if (freezeHeld) axis = _batHeldAxis;
+                float topBack = freezeHeld && _batter.FadeDuration > 1e-4f ? Smooth(Mathf.Clamp01(_batter.FadeRemaining / _batter.FadeDuration)) : 0f;   // 見逃して構えへ戻る間、トップの形を減らす
+                if (freezeHeld) axis = SwingTopAxis(topBack);
                 var grip = (lh + rh) * 0.5f;
                 // バントの握り点はノブ側の手（両手の中点はバットの真ん中あたりになりノブが合わない。issue #1087）
                 if (buntHands) grip = Vector3.Lerp(grip, knobHand, buntFlat);
+                if (freezeHeld) grip = SwingPullGrip(grip, topBack);
                 if (!onIdleLoop && battingClip && _batHeldValid) { grip = SwingExtendGrip(grip); axis = SwingPathAxis(); grip += _swingFrom * _swingReach; }
                 // スイング面を**バット単体**へ掛ける（SwingPlaneBatOnly。腕は収録のまま動かさない）。
                 // 傾きは握り点まわりの回転＝ノブは手に残るので離れない。持ち上げは平行移動なので
