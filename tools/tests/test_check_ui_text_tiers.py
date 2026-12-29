@@ -9,8 +9,8 @@ SPEC.loader.exec_module(M)
 
 
 class CheckUiTextTiersTests(unittest.TestCase):
-    def test_the_repository_is_at_its_limits(self):
-        self.assertEqual(M.over(M.scan(), M.PENDING), ({}, {}))
+    def test_the_repository_uses_only_the_two_text_colours(self):
+        self.assertEqual({f: bad for f, bad in M.scan().items() if bad}, {})
 
     def test_faint_gray_and_per_screen_names_are_found(self):
         self.assertEqual(M.uss(".a { color: var(--tx-3); }"), [".a: --tx-3"])
@@ -28,10 +28,6 @@ class CheckUiTextTiersTests(unittest.TestCase):
         self.assertEqual(len(M.uss(".b:disabled .name { color: var(--tx-3); }")), 1)
         self.assertEqual(len(M.uss(".b:disabled, .c { color: var(--tx-3); }")), 1)
         self.assertEqual(len(M.uss(".b:disabled { color: var(--sbk-sub); }")), 1)
-
-    def test_limits_catch_both_directions(self):
-        self.assertEqual(M.over({"a.uss": ["x"]}, {}), ({"a.uss": ["x"]}, {}))
-        self.assertEqual(M.over({"a.uss": []}, {"a.uss": 2}), ({}, {"a.uss": (0, 2)}))
 
 
 if __name__ == "__main__":

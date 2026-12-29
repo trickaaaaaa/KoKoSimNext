@@ -49,7 +49,7 @@ USSカスタムプロパティ（`--var`）で、以下を**1ファイルに集�
   ランクS〜Gの色は C# の `RankPalette.cs` が正（色覚対応・文字併記前提。変数は持たない・#3030）。
   **データ画面はこの上に design-22「スコアブック」の読み替えが乗る**（画面ルートの `.sbk` の中だけ。
   紙色 `--sbk-paper` #F2EFE8／白カード `--sbk-card`／淡い線 `--sbk-rule` #D9D4C8・`--sbk-rule-soft` #ECE8DF／
-  文字 `--sbk-text` #1D1B18・`--sbk-sub` #5B5A50・`--sbk-info` #4F4A42／選択の墨 `--sbk-ink` #2F2C27。
+  文字 `--sbk-text`（＝`--tx-1`）#1D1B18・脇役 `--tx-2` #5B5A50／選択の墨 `--sbk-ink` #2F2C27。
   定義は `Components/scorebook.uss`）。試合中の画面（`.sbk` を付けない）は上の昼NBのまま。
 - **タイポグラフィ**: フォント指定（SDF丸ゴ `KokoSimFont`）と、見出し／本文／数値の**サイズ段階**
   （例 `--fs-page` 18 / `--fs-body` 16 / `--fs-label` 13 / `--fs-cap` 11 / `--fs-num-lg` 22）。

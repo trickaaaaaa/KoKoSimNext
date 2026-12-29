@@ -29,6 +29,6 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <ui:Label name="ts-version" text="v0.1.0" class="f-body ts-version" />
+        <ui:Label name="ts-version" text="v0.1.0" class="f-minor ts-version" />
     </ui:VisualElement>
 </ui:UXML>

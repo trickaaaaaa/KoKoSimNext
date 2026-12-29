@@ -65,7 +65,7 @@
 
 .sss-root .sss-choice__aim {
     font-size: var(--fs-cap);
-    color: var(--sbk-sub);
+    color: var(--tx-1);
     white-space: normal;
     -unity-text-align: middle-center;
 }

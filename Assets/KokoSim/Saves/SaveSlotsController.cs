@@ -72,6 +72,7 @@ namespace KokoSim.Unity.Saves
                 _titleBtn.Add(new LineIcon(LineIcon.Kind.ChevronLeft) { Stroke = 2.2f });
                 var titleText = new Label("タイトルへ戻る");
                 titleText.AddToClassList("ss-title-btn__txt");
+                titleText.AddToClassList("f-body-bd");
                 _titleBtn.Add(titleText);
             }
 
@@ -175,6 +176,7 @@ namespace KokoSim.Unity.Saves
         {
             var g = new Label(text);
             g.AddToClassList("ss-set__group");
+            g.AddToClassList("f-body-bd");
             if (first) g.AddToClassList("ss-set__group--first");
             host.Add(g);
         }
@@ -358,7 +360,7 @@ namespace KokoSim.Unity.Saves
             if (host == null) return;
             host.Clear();
             host.Add(Text(used.ToString(), "ss-count__n", "f-num-bd"));
-            host.Add(Text("/ " + total + " 枠を使用中", "ss-count__rest", "f-body"));
+            host.Add(Text("/ " + total + " 枠を使用中", "ss-count__rest", "f-minor"));
         }
 
         /// <summary>つづきからの地に敷く内野のダイヤモンドの線画（ゲーム内では外す）。</summary>

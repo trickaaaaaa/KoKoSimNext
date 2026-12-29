@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """文字の色が「黒（--tx-1）」と「脇役の灰色（--tx-2）」以外の灰色になっている所を探す（issue #3445・文字の強弱）。
 
-  python3 tools/check-ui-text-tiers.py    # 上限を超えていれば一覧を出して終了コード1
+  python3 tools/check-ui-text-tiers.py    # 1か所でもあれば一覧を出して終了コード1
 
 文字は3段: 主役＝太字・黒／本文＝中太・黒／脇役＝標準・灰色。薄い灰色は白地で 4.5:1 に届かないので、文字には使わない。
 見る所: USS の `color: var(--…)`。薄い灰色（LIGHT）と、画面ごとの別名（ALIAS）を数える。
 ALLOWED: 薄くしてよいもの（使えない項目・データが足りない値・絵の記号）。足すときは理由を添える。
-PENDING: まだ直していないファイルの残りの数（④のまとまりで0にする）。増やさない。
 """
 import pathlib
 import re
@@ -24,9 +23,6 @@ ALLOWED = [re.compile(p) for p in (
     r"__x$", r"__del$", r"-arrow$", r"__icon$", r"-star$",      # 絵の記号（×・矢印・星）
     r"--empty$",                                                 # 空のマス
 )]
-PENDING = {
-    "Components/SaveSlotCard.uss": 10, "DebugMatchSetup.uss": 4, "NewGameSetup.uss": 1, "SaveSlots.uss": 10, "StartStrengthSelect.uss": 1, "TitleScreen.uss": 3,
-}
 
 
 def uss(text):
@@ -46,21 +42,11 @@ def scan(root=None):
     return {str(f.relative_to(root)): uss(f.read_text(encoding="utf-8")) for f in sorted(root.rglob("*.uss"))}
 
 
-def over(found, pending):
-    """上限を超えたファイルと、上限が余っているファイル（直したら下げる）。"""
-    more = {f: b for f, b in found.items() if len(b) > pending.get(f, 0)}
-    less = {f: (len(found.get(f, [])), n) for f, n in pending.items() if len(found.get(f, [])) < n}
-    return more, less
-
-
 if __name__ == "__main__":
-    result = scan()
-    more, less = over(result, PENDING)
-    for f, bad in more.items():
-        print(f"{f}: {len(bad)} か所（上限 {PENDING.get(f, 0)}）")
+    result = {f: bad for f, bad in scan().items() if bad}
+    for f, bad in result.items():
+        print(f"{f}: {len(bad)} か所")
         for b in bad:
             print(f"  {b}")
-    for f, (now, limit) in less.items():
-        print(f"{f}: {limit} → {now} に減った。PENDING を下げる")
-    print(f"黒と脇役の灰色のほかの灰色 {sum(map(len, result.values()))} か所（まだ直していない画面）")
-    sys.exit(1 if more or less else 0)
+    print(f"黒と脇役の灰色のほかの灰色 {sum(map(len, result.values()))} か所")
+    sys.exit(1 if result else 0)

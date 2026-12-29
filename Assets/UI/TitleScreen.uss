@@ -84,7 +84,7 @@
     right: 24px;
     bottom: 16px;
     font-size: var(--fs-cap);
-    color: var(--day-tx-3);
+    color: var(--tx-2);
 }
 
 /* ── スコアブック（design-22 G3） ── */
@@ -92,7 +92,7 @@
 .sbk .ts-title { color: var(--sbk-text); }
 
 .sbk .ts-menu-item { color: var(--sbk-text); }
-.sbk .ts-menu-item:hover { color: var(--sbk-sub); }
-.sbk .ts-version { color: var(--sbk-sub); }
+.sbk .ts-menu-item:hover { color: var(--tx-2); }
+.sbk .ts-version { color: var(--tx-2); }
 .sbk .ts-menu-item--cta { color: var(--color-cta); }
 .sbk .ts-menu-item--cta:hover { color: var(--color-cta-hi); }

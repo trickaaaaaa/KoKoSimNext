@@ -22,8 +22,6 @@
 
     /* 文字 */
     --sbk-text: #1D1B18;           /* 本文 */
-    --sbk-sub: #5B5A50;            /* 補足（= --tx-2） */
-    --sbk-info: #4F4A42;           /* 学年・投打 */
     --sbk-lose: #7A756C;           /* 負けている数値 */
 
     /* 差し色と比較相手 */
@@ -300,7 +298,7 @@
     /* 文字（--ink は文字色として残す。枠は下で個別に淡色へ） */
     --ink: #1D1B18;
     --tx-1: #1D1B18; --color-chalk: #1D1B18;
-    --tx-2: #5B5A50; --color-muted: #5B5A50; --day-tx-2: #5B5A50;   /* 脇役の灰色。切り替えの枠の地 #DED8CB の上でも 4.9:1（#3445） */
+    --tx-2: #5B5A50; --color-muted: #5B5A50;   /* 脇役の灰色。切り替えの枠の地 #DED8CB の上でも 4.9:1（#3445） */
     --tx-3: #8A857A; --color-faint: #8A857A; --day-tx-3: #8A857A;
     /* 線 */
     --color-line: #E3DFD5; --color-line-soft: #ECE8DF; --divider: #D9D4C8;

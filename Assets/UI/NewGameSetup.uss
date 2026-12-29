@@ -43,7 +43,7 @@
     margin: 0;
     padding: 0;
     font-size: var(--fs-body);
-    color: var(--color-muted);
+    color: var(--tx-1);
 }
 
 /* 2つ目のラベル（県内地区）は左に間を空けて塊を分ける（線でなく余白で区切る＝UI原則④）。 */
