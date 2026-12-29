@@ -73,6 +73,7 @@ namespace KokoSim.Unity.Match
             if (!EnsureMessenger(run)) return false;
             HbStop();   // 死球の場面の途中なら畳む（球・バット・投手の打ち切りを戻してから姿勢を控える。issue #3306）
             WpStop();   // 汗をぬぐう途中なら畳む（issue #3312）
+            PwStop();   // 本塁打を振り返っている途中なら畳む（issue #3471）
             Repaint(_messenger, _offenseColors);   // 伝令は攻撃側の選手
 
             _otBatterSnap = Snapshot(_batter);

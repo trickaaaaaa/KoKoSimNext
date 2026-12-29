@@ -504,6 +504,31 @@ captures:
     duel_seconds: 40.0
     video: {from: start, to: end, fps: 2}
 
+  # ── 「打った瞬間」の本塁打を投手が振り返る（issue #3471）。見送りの1.8秒と、守備ビューへの切り替わりまで撮る ──
+  - id: hr-nodoubt-left-3471
+    name: "打った瞬間の本塁打を投手が振り返る（左翼・issue #3471）"
+    scenario: hr-nodoubt-left-lab
+    manager: away
+    view: rig
+    duel_seconds: 23.0
+    video: {from: start, to: end, fps: 30}
+
+  - id: hr-nodoubt-center-3471
+    name: "打った瞬間の本塁打を投手が振り返る（中堅・issue #3471）"
+    scenario: hr-nodoubt-center-lab
+    manager: away
+    view: rig
+    duel_seconds: 17.0
+    video: {from: start, to: end, fps: 30}
+
+  - id: hr-nodoubt-right-3471
+    name: "打った瞬間の本塁打を投手が振り返る（右翼・issue #3471）"
+    scenario: hr-nodoubt-right-lab
+    manager: away
+    view: rig
+    duel_seconds: 20.0
+    video: {from: start, to: end, fps: 30}
+
   - id: rattled-1178
     name: "投手が動揺している間、頭上で渦巻きが回り、投げる前に汗が飛ぶ（issue #1178・後攻＝自校の投手）"
     scenario: pitcher-rattled-lab

@@ -69,6 +69,19 @@ public sealed class CaromScenarioTests
         Assert.NotNull(ArrivalAtFence(play, field, fielder, 1.05));
     }
 
+    /// <summary>「打った瞬間」の本塁打を投手が振り返る場面（issue #3471）。左・中・右へ打ち分けている。</summary>
+    [Theory]
+    [InlineData("hr-nodoubt-left-lab", -45, -15)]
+    [InlineData("hr-nodoubt-center-lab", -10, 10)]
+    [InlineData("hr-nodoubt-right-lab", 15, 45)]
+    public void FirstBatter_HitsANoDoubtHomeRun(string id, double fromDeg, double toDeg)
+    {
+        var (play, _, result) = FirstPlay(id);
+        Assert.True(result == PlateAppearanceResult.HomeRun && play.HomeRun == HomeRunStyle.NoDoubt, $"打った瞬間の本塁打でない（{result}・{play.HomeRun}）＝seed を選び直す");
+        var end = play.Ball.Select(s => s.At(s.T1 - s.T0)).MaxBy(b => b.X * b.X + b.Y * b.Y);   // いちばん遠くへ行った所
+        Assert.InRange(Math.Atan2(end.X, end.Y) * 180 / Math.PI, fromDeg, toDeg);
+    }
+
     private static (PlaybackPlay Play, FieldGeometry Field, PlateAppearanceResult Result) FirstPlay(string id)
     {
         Assert.True(DebugScenarioLoader.LoadFromRepoOrEmpty().TryGet(id, out var def));

@@ -765,6 +765,31 @@ scenarios:
     outs: 0
     seed: 20280217
 
+  - id: hr-nodoubt-left-lab
+    name: 「打った瞬間」の本塁打を投手が振り返る（左翼・1回表無死・issue #3471）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 20328443
+  - id: hr-nodoubt-center-lab
+    name: 「打った瞬間」の本塁打を投手が振り返る（中堅・1回表無死・issue #3471）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 20311081
+  - id: hr-nodoubt-right-lab
+    name: 「打った瞬間」の本塁打を投手が振り返る（右翼・1回表無死・issue #3471）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 20313402
+
   # 外野前ヒットで二塁走者が還り、外野手→中継→本塁と送球してセーフになる場面（issue #1854）。判定に合わせる遅れを
   # 中継の内野手が全部持たず、外野手の握り替え・送球の球速・中継の握り替えへ散らす絵の確認用。force: Single で打球を単打に固定し、
   # 最初の打席が「中継して本塁セーフ」になるシードをシードで固定する。チームは呼び出し側シード 1 で組む前提
