@@ -38,6 +38,10 @@ namespace KokoSim.Unity.Match
             public float HandFromFaceM;
             /// <summary>グラブの手と、帽子の中心の距離[m]。</summary>
             public float GloveToCapM;
+            /// <summary>腰・左右のつま先・頭の位置（ステージの中の座標[m]）と、右を正とした腰の横ずれ[m]（両足の真ん中から）。</summary>
+            public Vector3 Hips, LeftToe, RightToe, Head; public float HipSideM;
+            /// <summary>左右のひざの曲がり[度]（0＝伸び切り）。</summary>
+            public float LeftKneeDeg, RightKneeDeg;
         }
 
         private SkinnedMeshRenderer _wpSuit; private Mesh _wpBake; private readonly int[][] _wpRing = new int[2][]; private readonly float[] _wpRing0 = new float[2];
@@ -68,6 +72,11 @@ namespace KokoSim.Unity.Match
             p.Throwing = MeasureWipeArm(WpArmOf(false), forehead); p.Glove = MeasureWipeArm(WpArmOf(true), forehead);
             var hand = (rh.position + an.GetBoneTransform(HumanBodyBones.RightMiddleProximal).position) * 0.5f - head.position;
             p.HandFromFaceM = new Vector2(Vector3.Dot(hand, hr), Vector3.Dot(hand, hu) - 0.03f).magnitude;
+            Vector3 At(HumanBodyBones b) => _root.transform.InverseTransformPoint(an.GetBoneTransform(b).position);
+            float Knee(HumanBodyBones a, HumanBodyBones b, HumanBodyBones c) => 180f - Vector3.Angle(At(a) - At(b), At(c) - At(b));
+            p.Hips = At(HumanBodyBones.Hips); p.Head = At(HumanBodyBones.Head); p.LeftToe = At(HumanBodyBones.LeftToes); p.RightToe = At(HumanBodyBones.RightToes);
+            var across = Vector3.ProjectOnPlane(p.RightToe - p.LeftToe, Vector3.up).normalized; p.HipSideM = Vector3.Dot(p.Hips - (p.LeftToe + p.RightToe) * 0.5f, across);
+            p.LeftKneeDeg = Knee(HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot); p.RightKneeDeg = Knee(HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot);
             if (WpFindCap())
             {
                 p.CapOffsetDeg = Quaternion.Angle(_wpCap.localRotation, _wpCapHomeR);
