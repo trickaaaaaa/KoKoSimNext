@@ -1946,6 +1946,7 @@ namespace KokoSim.Unity.Match
             float gripW = 1f - BuntBatFlatWeight();
             // 【試作】トップで体を開き戻す。頭・握りより先（体ごと回すので、後の補正が回した後の体に当たり直す）
             ApplyBatterTopOpen();
+            PlantBatterLegs();   // 軸足を踏んだ所に留め、前ひざの壁で腰と頭を後ろに残す（§4.5-㊱）。上体の補正より先
             // 膝も同じ重みで切る（窓がスイング用の時刻表＝Bunt_Loop の毎周で膝が揺れる・issue #1660）。
             // 左打者は鏡映親で見せている＝膝の回しを裏返す
             DuelBatterPose.Apply(_batter.Animator, _cal, poseT, aim, gripW, kneeWeight: gripW, mirrored: _batter.Mirrored, torsoWeight: gripW);
@@ -5998,7 +5999,11 @@ namespace KokoSim.Unity.Match
                 // 捕手は捕球ポーズで据え置いた後にここへ来る＝止めた姿勢と待機（構え）の頭が
                 // 離れているので、ハードカットだと跳ぶ。構え直しもクロスフェードで作る
                 if ((a == _batter && a.IdleClip == _batterOwnIdle) || a == _catcher)
+                {
                     CrossfadeActorToClip(a, a.IdleClip, 0f, a.IdleEndAt, CrossfadeSeconds, 0f, null, stoppedAt);
+                    // 待機の置き場所へ、この1枚から戻す（次のコマまで待つと、戻り始めの1枚だけ体が横へ10cm跳ぶ）
+                    if (a.RebaseXZWhileIdle) { var lp = a.Go.transform.localPosition; a.Go.transform.localPosition = new Vector3(a.BasePos.x, lp.y, a.BasePos.z); }
+                }
                 else
                     SetActorClip(a, a.IdleClip, 0f, a.IdleEndAt);   // 一発物（結果分岐）→待機ループへ復帰
                 return;

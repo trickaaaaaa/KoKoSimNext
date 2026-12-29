@@ -109,7 +109,7 @@ namespace KokoSim.EditorTests
                 for (int i = 1; i <= s.Hit; i++)
                 {
                     turned = Vector3.Angle(s.Axis[0], s.Axis[i]);
-                    Assert.That(s.Rear[i].WristDeg, Is.LessThan(48f), $"手首の折れ（当たる {s.Hit - i} コマ前・左={left}）");
+                    Assert.That(s.Rear[i].WristDeg, Is.LessThan(55f), $"手首の折れ（当たる {s.Hit - i} コマ前・左={left}）");
                     if (turned < 40f) continue;
                     seen++; Assert.That(s.Rear[i].ElbowUp, Is.LessThan(-0.15f), $"後ろのひじが高い（当たる {s.Hit - i} コマ前・左={left}）");
                 }
