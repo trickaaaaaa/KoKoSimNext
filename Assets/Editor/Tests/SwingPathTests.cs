@@ -117,7 +117,7 @@ namespace KokoSim.EditorTests
             }
         }
 
-        /// <summary>振り終わりは、球の高さ・コース・空振りかどうかによらず同じ形。左打者は鏡写し。</summary>
+        /// <summary>通常の振り終わりは、球の高さ・コース・空振りかどうかによらず同じ形。左打者は鏡写し（内角の引っ張りと流し打ちは <see cref="SwingFinishTests"/>）。</summary>
         [Test]
         public void EverySwingEndsInTheSameShape()
         {

@@ -80,6 +80,7 @@ namespace KokoSim.Unity.Match
             BatGripWeightForTest = w;
             var axis = (_gripBatR * Vector3.up).normalized;
             DropRearElbow();   // 手の向きは前腕から決めるので、ひじを先に置く
+            SettleArms(_gripBatP + axis * (GripKnobMarginM + 0.04f - _cal.BatLengthM * 0.5f), _gripBatP + axis * (GripKnobMarginM + 0.12f - _cal.BatLengthM * 0.5f));
 
             // 両手の並び: 下の手（骨の左手）をグリップエンド側、上の手をそのすぐ上へ。1つの拳に重ねない
             float knob = -_cal.BatLengthM * 0.5f; var along = new float[2]; float width = 0f;
@@ -94,7 +95,7 @@ namespace KokoSim.Unity.Match
                 width = Mathf.Max(width, (ix.position - lt.position).magnitude + GripSkinM);
             }
             {
-                float c = (along[0] + along[1]) * 0.5f; float lowest = knob + GripKnobMarginM + width * 0.5f;
+                float c = SwingFinishAlong((along[0] + along[1]) * 0.5f); float lowest = knob + GripKnobMarginM + width * 0.5f;
                 along[0] = Mathf.Max(lowest, c - width * 0.5f); along[1] = along[0] + width;
             }
             // 手の向きを先に決める（腕が届くかは手の向きしだい）。届かないときは両手を軸に沿って寄せて間隔を守る
@@ -147,7 +148,7 @@ namespace KokoSim.Unity.Match
                 var g = st[s]; var hd = g.Hd;
                 var on = _gripBatP + axis * (along[s] + shift);
                 var wrist = on + g.Off - g.PalmToWrist;
-                DuelIk.TwoBoneIk(g.Ua, g.La, hd, Vector3.Lerp(g.Pos0, wrist, w), 0f);
+                DuelIk.TwoBoneIk(g.Ua, g.La, hd, Vector3.Lerp(g.Pos0, wrist, w), 0f, ElbowPole(s == 0, (g.La.position - g.Ua.position).normalized));
                 // 前腕のひねり: 手の回りの半分を前腕に持たせる。手首に残る分が上限を超えるなら、超えた分も前腕へ（手首でねじれて見えない）
                 hd.rotation = g.R;
                 {

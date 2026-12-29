@@ -2938,6 +2938,7 @@ namespace KokoSim.Unity.Match
             // 毎回 t=0.00 だった）。構えの真偽はコントローラが予約と実指示の両方から決める。
             // isBuntAttempt はこの下の一発物（当てる/空振り）の差し替えにだけ使う。
             _pendingBatted = batted;
+            ChooseSwingFinish(batted, pitch);   // 内角の引っ張り／流しで振り終わりを変える（issue #3473）
             // リリースの再同期は**ポーズと向きだけ**合わせ、立ち位置は据え置く。
             //
             // `SeekActor` は BasePos へ巻き戻して60fpsで積分し直すが、実再生は12fpsコマ打ち。
@@ -4351,10 +4352,17 @@ namespace KokoSim.Unity.Match
                 // ポーズ補正は**そのコマでポーズを書き直した体にだけ**当てる（Actor.PoseAdvanced）。
                 // 「コマが進んだ」と「ポーズを書き直した」は別物で、据え置き・恒久停止・間引きは
                 // 進んでも書き直さない＝相対回転の補正が同じポーズへ積み上がる（issue #368 実害）
+                SwingFinishClock();   // 当たった後の時計（引っ張り／流し・issue #3473）
                 if (_batter != null && _batter.PoseAdvanced && !_standingPreview)
+                {
                     FixBatterPose();   // 収録の破綻を骨へ当て直す（バット整列より前＝詰めた手から軸を採る）
+                    SwingFinishBody();
+                    ReturnSwingFinish();   // ファウルのあと、振り終わりの形から構えへ
+                }
                 AlignBat();            // バットは骨から毎コマ組み直す純関数＝二度当てが無いので常に呼ぶ
+                ReturnSwingBat();
                 ApplyBatGrip();        // 両手の握り（#3308）。バットは動かさず手だけ直す
+                RememberSwingFinish();
                 if (_catcher != null && _catcher.PoseAdvanced)
                 {
                     FixCatcherPose();      // ミットを実着弾点へ寄せる（5方向クリップの残差を吸収）

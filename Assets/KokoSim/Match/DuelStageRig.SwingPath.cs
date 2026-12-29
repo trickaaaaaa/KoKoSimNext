@@ -73,11 +73,11 @@ namespace KokoSim.Unity.Match
             float u = Mathf.InverseLerp(_swingContact, SwingEndSec, t), w = 1f - Mathf.Pow(1f - u, _swingEase);
             _swingSlot = 1f - Ssr(_swingContact, _swingContact + SwingSlotReleaseSec, t);
             _swingReach = _swingReachAtContact * (1f - Ssr(_swingContact, _swingContact + 0.16f, t));
-            float yaw = SwingFinishYawDeg * Mathf.Deg2Rad, el = SwingFinishElevDeg * Mathf.Deg2Rad;
+            float yaw = FnYaw * Mathf.Deg2Rad, el = FnElev * Mathf.Deg2Rad;   // 引っ張り／流しで変わる（issue #3473）
             var finish = _root.transform.TransformDirection(new Vector3(Mathf.Cos(yaw) * Mathf.Cos(el) * (_batter.Mirrored ? -1f : 1f), Mathf.Sin(el), Mathf.Sin(yaw) * Mathf.Cos(el)));
-            var full = Quaternion.AngleAxis(SwingWrapDeg, _swingNormal) * _swingFrom;
-            return (Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(full, finish), Smooth(w))
-                * Quaternion.AngleAxis(SwingWrapDeg * w, _swingNormal) * _swingFrom).normalized;
+            var full = Quaternion.AngleAxis(FnWrap, _swingNormal) * _swingFrom;
+            return SwingFinishAxis((Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(full, finish), Smooth(w))
+                * Quaternion.AngleAxis(FnWrap * w, _swingNormal) * _swingFrom).normalized);
         }
 
         private Vector3 SwingDownAxis(float t, float contact)
@@ -112,7 +112,7 @@ namespace KokoSim.Unity.Match
             const int n = 32; float total = 0f; var prev = held;
             for (int i = 1; i <= n; i++) { var a = Bend(i / (float)n); total += Vector3.Angle(prev, a); prev = a; }
             float seconds = Mathf.Clamp(SwingAccelPow * total / SwingPeakDegPerSec, SwingDownMinSec, SwingDownMaxSec);
-            _swingEase = Mathf.Clamp(SwingAccelPow * total / seconds * ((SwingEndSec - _swingContact) / Mathf.Max(0.1f, loading ? _batter.SpeedAfterSwitch : _batter.Speed)) / SwingWrapDeg, 1f, 1.5f);
+            _swingEase = Mathf.Clamp(SwingAccelPow * total / seconds * ((SwingEndSec - _swingContact) / Mathf.Max(0.1f, loading ? _batter.SpeedAfterSwitch : _batter.Speed)) / FnWrap, 1f, 1.5f);
             float s = Mathf.Clamp01(1f - left / seconds);
             if (s <= 0f) return held;
             _swingSlot = Smooth(Mathf.Clamp01(s / SwingSlotBy));
@@ -154,7 +154,7 @@ namespace KokoSim.Unity.Match
             if (c <= 0f || t <= c) return SwingTopGrip(grip);
             c += SwingExtendAfterSec; if (t <= c) return grip;   // 当たる瞬間の1枚（当たる時刻より半コマまで後）では動かさない
             float k = SwingExtendWeight * Ssr(c, c + 0.10f, t) * (1f - Ssr(c + 0.14f, c + 0.26f, t));
-            if (k <= 0f) return grip;
+            if (k <= 0f) return SwingFinishGrip(grip);
             var an = _batter.Animator;
             var l = an.GetBoneTransform(HumanBodyBones.LeftUpperArm).position; var r = an.GetBoneTransform(HumanBodyBones.RightUpperArm).position; var mid = (l + r) * 0.5f;
             var elbow = an.GetBoneTransform(HumanBodyBones.LeftLowerArm).position; var hand = an.GetBoneTransform(HumanBodyBones.LeftHand).position;
@@ -162,7 +162,7 @@ namespace KokoSim.Unity.Match
             front = Vector3.Slerp(front, _root.transform.forward, SwingExtendForward).normalized;
             float arm = (Vector3.Distance(l, elbow) + Vector3.Distance(elbow, hand)) * SwingExtendReach + SwingExtendHandM, dy = Mathf.Lerp(grip.y - mid.y, -SwingExtendDropM, Ssr(c, c + 0.12f, t)), halfWidth = Vector3.Distance(l, r) * 0.5f;
             float d = Mathf.Sqrt(Mathf.Max(0.05f, arm * arm - halfWidth * halfWidth - dy * dy));
-            return Vector3.Lerp(grip, mid + front * d + Vector3.up * dy, k);
+            return SwingFinishGrip(Vector3.Lerp(grip, mid + front * d + Vector3.up * dy, k));
         }
 
         /// <summary>検査用: 打撃の収録の時刻・絵の上で当たる時刻・いまの握りと、当たる瞬間の握りの実測値・狙う点（ステージの座標）。</summary>
@@ -193,6 +193,7 @@ namespace KokoSim.Unity.Match
         /// <summary>振り終わりへ向けて再生を緩める。急に止まると、振り切った勢いが見えない。</summary>
         private float SwingFollowStep(Actor a, float step, float adv)
         {
+            if (SwingFinishStep(a, step, out float styled)) return styled;
             if (a.Clip != _swingMissClip || _swingAnchorClip <= 0f || a.HoldSeconds <= 0f || a.Time <= SwingEaseFromSec) return adv;
             float u = Smooth(Mathf.InverseLerp(SwingEaseFromSec, a.EndAt, a.Time));
             return step * Mathf.Lerp(a.Speed, Mathf.Min(a.Speed, SwingEaseToSpeed), u);
