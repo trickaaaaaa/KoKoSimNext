@@ -312,12 +312,27 @@ namespace KokoSim.Unity.Players
         private static VisualElement BuildHidden(HiddenParam h)
         {
             var row = HiddenRow(h.Key, h.Known ? h.Value : null);
-            if (h.Axes == null) return row;
+            if (h.Axes == null && h.Fields == null) return row;
+
+            var block = new VisualElement();
+            block.Add(row);
+            if (h.Fields != null)
+            {
+                // 成長タイプの行は、その下に分野ごとの見立てを横に並べる（issue #3455）
+                var fields = Box("pl-hidfields");
+                foreach (var f in h.Fields)
+                {
+                    var cell = Box("pl-hidfields__c");
+                    cell.Add(Text(f.Key, "pl-hid__k", "f-body"));
+                    cell.Add(HiddenValue(f.Known ? f.Value : null));
+                    fields.Add(cell);
+                }
+                block.Add(fields);
+                return block;
+            }
 
             // 性格の行は、その下に4軸の見立てを並べる（設計書23 §4・issue #935）。見誤ることもあるので値は出さず、
             // 高い側か低い側かの言葉だけ（未判明は「？」）
-            var block = new VisualElement();
-            block.Add(row);
             var axes = Box("pl-axes");
             foreach (var a in h.Axes)
                 axes.Add(HiddenRow(a.AxisName, a.SeenHigh is { } high ? (high ? a.HighWord : a.LowWord) : null));
@@ -329,9 +344,12 @@ namespace KokoSim.Unity.Players
         {
             var row = Box("pl-hid");
             row.Add(Text(key, "pl-hid__k", "f-body"));
-            row.Add(value != null ? Text(value, "pl-hid__v", "f-body-bd") : Text("？", "pl-hid__unknown", "f-minor"));
+            row.Add(HiddenValue(value));
             return row;
         }
+
+        private static Label HiddenValue(string value)
+            => value != null ? Text(value, "pl-hid__v", "f-body-bd") : Text("？", "pl-hid__unknown", "f-minor");
 
         private static VisualElement BuildSkill(SkillInfo s)
         {

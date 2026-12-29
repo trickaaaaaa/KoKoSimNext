@@ -91,6 +91,15 @@ internal static class DevelopingPlayerSaves
             .Add("growthJitter", p.SelfGrowthJitter)
             .Add("persKnown", p.PersonalityReading.KnownMask)
             .Add("persHigh", p.PersonalityReading.HighMask)
+            // 隠しパラメータの見立て（issue #3455・版上げ不要）。キーが無い旧セーブは「まだ分からない」で読み、
+            // 1年生は入部予定者の見立てから補う（IncomingClass.CarryOverTo）。
+            .Add("knownPersonality", p.PersonalityKnown)
+            .Add("knownPotential", p.PotentialKnown)
+            .Add("knownInjuryRes", p.InjuryResistanceKnown)
+            .Add("knownGrowthType", p.GrowthTypeKnown)
+            .Add("growthReadPitching", EnumJson.WriteNullable(p.PitchingGrowthReading))
+            .Add("growthReadBatting", EnumJson.WriteNullable(p.BattingGrowthReading))
+            .Add("growthReadDefense", EnumJson.WriteNullable(p.DefenseGrowthReading))
             .Add("isCaptain", p.IsCaptain)
             .Add("isRetired", p.IsRetired)
             .Add("num", p.UniformNumber)
@@ -229,6 +238,13 @@ internal static class DevelopingPlayerSaves
             SelfGrowthJitter = PersonalitySaveMigration.DevelopingSelfGrowthJitter(o),
             PersonalityReading = o.Has("persKnown")
                 ? new PersonalityReading(o.Int("persKnown"), o.Int("persHigh")) : default,
+            PersonalityKnown = o.Has("knownPersonality") && o.Bool("knownPersonality"),
+            PotentialKnown = o.Has("knownPotential") && o.Bool("knownPotential"),
+            InjuryResistanceKnown = o.Has("knownInjuryRes") && o.Bool("knownInjuryRes"),
+            GrowthTypeKnown = o.Has("knownGrowthType") && o.Bool("knownGrowthType"),
+            PitchingGrowthReading = o.Has("growthReadPitching") ? EnumJson.ReadNullable<GrowthType>(o.Str("growthReadPitching")) : null,
+            BattingGrowthReading = o.Has("growthReadBatting") ? EnumJson.ReadNullable<GrowthType>(o.Str("growthReadBatting")) : null,
+            DefenseGrowthReading = o.Has("growthReadDefense") ? EnumJson.ReadNullable<GrowthType>(o.Str("growthReadDefense")) : null,
             InjuryResistance = o.Double("injuryRes"),
             // --- set 可の可変状態 ---
             Id = o.Int("id"),

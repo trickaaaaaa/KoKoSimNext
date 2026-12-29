@@ -169,6 +169,25 @@ public static class ProspectScouting
         };
     }
 
+    /// <summary>
+    /// 入部前に判明した隠しパラメータを本人へ移す（issue #3455）。下見で分かった内容は正しいので、性格は4軸とも本当の側で埋める
+    /// ＝選手画面のタイプ名が、スカウト画面で見えていた名前と同じになる。判明していない項目には触れない。何度呼んでも同じ。
+    /// </summary>
+    public static void CarryOver(ProspectReport report, DevelopingPlayer p)
+    {
+        if (report.KnowsGrowthType) p.GrowthTypeKnown = true;
+        if (report.KnowsPotential) p.PotentialKnown = true;
+        if (report.KnowsInjuryResistance) p.InjuryResistanceKnown = true;
+        if (!report.KnowsPersonality) return;
+        p.PersonalityKnown = true;
+        foreach (var axis in new[]
+        {
+            Players.PersonalityAxis.Leadership, Players.PersonalityAxis.Receptiveness,
+            Players.PersonalityAxis.Diligence, Players.PersonalityAxis.Selflessness,
+        })
+            p.PersonalityReading = p.PersonalityReading.With(axis, Players.Personalities.High(p.PersonalityAxisValue(axis)));
+    }
+
     private static double Noisy(double actual, double sd, IRandomSource rng)
         => MathUtil.Clamp(actual + rng.NextGaussian(0, sd), 0.0, 100.0);
 }

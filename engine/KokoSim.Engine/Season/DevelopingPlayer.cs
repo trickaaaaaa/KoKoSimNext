@@ -217,6 +217,63 @@ public sealed class DevelopingPlayer
         _ => GrowthType,
     };
 
+    // ===== 隠しパラメータの見立て（issue #3455）。選手画面の「隠しパラメータ（推定）」に出す =====
+
+    /// <summary>
+    /// 才能上限が分かっているか（スカウトの下見で判明した子）。値は持たない＝分かっている選手には<b>今の</b>上限を見せる
+    /// （大覚醒や素質の見出しで後から上がる。<see cref="HiddenParameters.Potential"/>）。
+    /// </summary>
+    public bool PotentialKnown { get; set; }
+
+    /// <summary>故障耐性が分かっているか（スカウトの下見で判明した子）。</summary>
+    public bool InjuryResistanceKnown { get; set; }
+
+    /// <summary>基本の成長タイプ（<see cref="GrowthType"/>）が分かっているか（スカウトの下見で判明した子）。</summary>
+    public bool GrowthTypeKnown { get; set; }
+
+    /// <summary>
+    /// 性格が入部前に分かっているか（スカウトの下見で判明した子）。このとき <see cref="PersonalityReading"/> は4軸とも本当の側で、
+    /// 後から来る読み違えの気づきで変わらない（<see cref="InsightModel"/>）。
+    /// </summary>
+    public bool PersonalityKnown { get; set; }
+
+    /// <summary>気づきで見立てた投球分野の成長タイプ（読み違えもあり得る。null＝まだ分からない）。</summary>
+    public GrowthType? PitchingGrowthReading { get; set; }
+    /// <summary>気づきで見立てた打撃分野の成長タイプ。</summary>
+    public GrowthType? BattingGrowthReading { get; set; }
+    /// <summary>気づきで見立てた守備分野の成長タイプ。</summary>
+    public GrowthType? DefenseGrowthReading { get; set; }
+
+    /// <summary>気づき（<see cref="InsightModel"/>）の分野名（"pitching"/"batting"/"defense"）から、成長タイプの見立てを引く。</summary>
+    public GrowthType? GrowthTypeReading(string field) => field switch
+    {
+        "pitching" => PitchingGrowthReading,
+        "batting" => BattingGrowthReading,
+        "defense" => DefenseGrowthReading,
+        _ => null,
+    };
+
+    /// <summary>成長タイプの見立てを、分野ごとに記録する（新しい見立てで上書き）。</summary>
+    public void SetGrowthTypeReading(string field, GrowthType shown)
+    {
+        switch (field)
+        {
+            case "pitching": PitchingGrowthReading = shown; break;
+            case "batting": BattingGrowthReading = shown; break;
+            case "defense": DefenseGrowthReading = shown; break;
+            default: throw new ArgumentOutOfRangeException(nameof(field), field, "成長タイプの分野ではない");
+        }
+    }
+
+    /// <summary>性格の軸の値（①統率は <see cref="Leadership"/>）。</summary>
+    public int PersonalityAxisValue(Players.PersonalityAxis axis) => axis switch
+    {
+        Players.PersonalityAxis.Leadership => Leadership,
+        Players.PersonalityAxis.Receptiveness => Receptiveness,
+        Players.PersonalityAxis.Diligence => Diligence,
+        _ => Selflessness,
+    };
+
     /// <summary>
     /// 逸材（隠しフラグ, Issue #114 / OPEN-QUESTIONS Q20）。素質固定能力（足）の才能上限圧縮・
     /// trainability 減衰を免除される稀な外れ値＝「規格外の俊足」等。生成時に低確率でロールする
@@ -557,6 +614,13 @@ public sealed class DevelopingPlayer
             Selflessness = Selflessness,
             SelfGrowthJitter = SelfGrowthJitter,
             PersonalityReading = PersonalityReading,
+            PersonalityKnown = PersonalityKnown,
+            PotentialKnown = PotentialKnown,
+            InjuryResistanceKnown = InjuryResistanceKnown,
+            GrowthTypeKnown = GrowthTypeKnown,
+            PitchingGrowthReading = PitchingGrowthReading,
+            BattingGrowthReading = BattingGrowthReading,
+            DefenseGrowthReading = DefenseGrowthReading,
             IsCaptain = IsCaptain,
             IsRetired = IsRetired,
             UniformNumber = UniformNumber,

@@ -121,10 +121,15 @@
 
 .pl-hidden { flex-grow: 1; flex-basis: 0; min-height: 0; margin-top: 18px; }
 .pl-hidden__list { padding-top: 6px; }
-.pl-hid { flex-direction: row; justify-content: space-between; align-items: center; height: 28px; flex-shrink: 0; }
+.pl-hid { flex-direction: row; justify-content: space-between; align-items: center; height: 27px; flex-shrink: 0; }
 .pl-hid__k { font-size: 16px; color: var(--tx-1); }
 .pl-hid__v { font-size: 17px; color: var(--tx-1); }
 .pl-hid__unknown { font-size: 17px; }
+/* 成長タイプの分野ごとの見立て（投手・打撃・守備を1行に） */
+.pl-hidfields { flex-direction: row; justify-content: space-between; align-items: center; height: 25px; flex-shrink: 0; padding-left: 16px; }
+.pl-hidfields__c { flex-direction: row; align-items: center; }
+.pl-hidfields .pl-hid__k, .pl-hidfields .pl-hid__v, .pl-hidfields .pl-hid__unknown { font-size: 15px; }
+.pl-paper .pl-hidfields .pl-hid__k { margin-right: 6px; }
 /* 性格の4軸の見立て（「統率　人を引っ張る」が入る幅が要るので1列） */
 .pl-axes { padding-left: 16px; }
 .pl-axes .pl-hid { height: 25px; }
