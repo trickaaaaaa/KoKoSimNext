@@ -80,7 +80,9 @@ namespace KokoSim.Unity.Match
         private Quaternion _finHead; private bool _finHeadSet;          // 当たった瞬間の顔の向き
         private Quaternion[] _finPose; private Vector3 _finHips, _finBatP; private Quaternion _finHipsR, _finBatR; private bool _finPoseSet;   // 最後に描いた形（構えへ戻る間に消していく）
 
-        private bool FnActive => _swingSide != SwingSide.Center && _batter != null && _batter.Clip == _swingHitClip && _swingPathSet && _swingAnchorClip > 0f && _batter.Time >= _swingContact - 1e-4f;
+        /// <summary>振って、当たる瞬間を過ぎている（空振りも。見逃しは含まない）。</summary>
+        private bool SwungThrough => _batter != null && _batter.Clip == _swingHitClip && _swingPathSet && _swingAnchorClip > 0f && _batter.Time >= _swingContact - 1e-4f;
+        private bool FnActive => _swingSide != SwingSide.Center && SwungThrough;
         private bool FnOn => _finT >= 0f && FnActive;
         private bool StayOn => _swingSide == SwingSide.Oppo && _batter.Mirrored && FnOn;   // 左打者の流し
 
@@ -269,10 +271,10 @@ namespace KokoSim.Unity.Match
             ? Smooth(Mathf.Clamp01(_batter.FadeRemaining / _batter.FadeDuration)) : 0f;
         private bool BatterOnSwing => _batter.Clip == _swingHitClip;
 
-        /// <summary>振り終わりの形を控える（バットと握りを組み終えた後）。ファウルのあと構えへ戻るとき、ここから少しずつ戻す。</summary>
+        /// <summary>振り終わりの形を控える（バットと握りを組み終えた後）。空振り・ファウルのあと構えへ戻るとき、ここから少しずつ戻す。通常の振り終わりも同じ。</summary>
         private void RememberSwingFinish()
         {
-            if (!FnOn || !_batter.PoseAdvanced) return;
+            if (!SwungThrough || !_batter.PoseAdvanced || !_batter.Go.activeSelf || _standingPreview) return;
             var an = _batter.Animator; _finPose ??= new Quaternion[(int)HumanBodyBones.LastBone];
             for (int i = 0; i < _finPose.Length; i++) { var b = an.GetBoneTransform((HumanBodyBones)i); if (b != null) _finPose[i] = b.localRotation; }
             // 腰とバットはステージの座標で控える（構えと打撃の収録で体の台の向きが違い、台から見た向きのままだと戻り始めに体が半回転する）
@@ -281,21 +283,22 @@ namespace KokoSim.Unity.Match
             _finBatP = _root.transform.InverseTransformPoint(_bat.transform.position); _finBatR = back * _bat.transform.rotation; _finPoseSet = true;
         }
 
-        /// <summary>構えへ戻る間、控えた形を残しながら体を戻す。クロスフェードは収録どうしの間なので、そのままだと戻り始めの1コマで形が跳ぶ。</summary>
+        /// <summary>
+        /// 構えへ戻る間、控えた形を残しながら体とバットを戻す。クロスフェードは収録どうしの間なので、そのままだと戻り始めの1コマで形が跳ぶ。
+        /// バットを組んだ後・握る前に呼ぶ（戻し途中の手からバットを組むと、握りの計算のぶんだけバットが動く）。
+        /// </summary>
         private void ReturnSwingFinish()
         {
+            if (!_finPoseSet || _batter == null || _bat == null || _standingPreview) return;
+            if (!_batter.Go.activeSelf) { _finPoseSet = false; return; }   // 守備ビューの間は打者を隠している＝バットは地面に置いたまま（LayBatOnGround）
+            if (!_batter.PoseAdvanced) return;
+            if (!BatterOnSwing && _batter.FadeRemaining <= 0f) _finPoseSet = false;   // 戻り切った。次の打席や足上げの取りやめへ持ち越さない
             float k = FnReturn; if (k <= 0f) return;
-            var an = _batter.Animator; var hips = an.GetBoneTransform(HumanBodyBones.Hips); var turned = Quaternion.Slerp(hips.rotation, _root.transform.rotation * _finHipsR, k);
+            var an = _batter.Animator; var root = _root.transform; var hips = an.GetBoneTransform(HumanBodyBones.Hips); var turned = Quaternion.Slerp(hips.rotation, root.rotation * _finHipsR, k);
             for (int i = 0; i < _finPose.Length; i++) { var b = an.GetBoneTransform((HumanBodyBones)i); if (b != null) b.localRotation = Quaternion.Slerp(b.localRotation, _finPose[i], k); }
             hips.rotation = turned;
-            hips.position = Vector3.Lerp(hips.position, _root.transform.TransformPoint(_finHips), k);
-        }
-
-        /// <summary><see cref="ReturnSwingFinish"/> のバットのぶん（向きを組んだ後・握る前）。</summary>
-        private void ReturnSwingBat()
-        {
-            float k = _batter != null && _batter.PoseAdvanced ? FnReturn : 0f; if (k <= 0f || _bat == null) return;
-            _bat.transform.SetPositionAndRotation(Vector3.Lerp(_bat.transform.position, _root.transform.TransformPoint(_finBatP), k), Quaternion.Slerp(_bat.transform.rotation, _root.transform.rotation * _finBatR, k));
+            hips.position = Vector3.Lerp(hips.position, root.TransformPoint(_finHips), k);
+            _bat.transform.SetPositionAndRotation(Vector3.Lerp(_bat.transform.position, root.TransformPoint(_finBatP), k), Quaternion.Slerp(_bat.transform.rotation, root.rotation * _finBatR, k));
         }
 
         /// <summary>検査用: いまの球の振り終わりの種類と、当たってからの秒（負＝まだ・通常の形）。</summary>

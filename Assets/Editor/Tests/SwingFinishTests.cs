@@ -14,7 +14,7 @@ namespace KokoSim.EditorTests
     public class SwingFinishTests
     {
         private const float Pose = 1f / DuelStageRig.PoseFps, Flight = 0.45f;
-        private DuelStageRig _rig;
+        private DuelStageRig _rig; private Frame _stance;   // 振る前の構え
 
         [TearDown]
         public void DisposeRig() { _rig?.Dispose(); _rig = null; }
@@ -38,7 +38,7 @@ namespace KokoSim.EditorTests
             _rig = new DuelStageRig();
             if (!_rig.Available) { _rig.Dispose(); _rig = null; Assert.Ignore("DuelStageRig が組めない（素体/クリップ未導入の端末）"); }
             _rig.EnsureSize(320, 180); _rig.SetHandedness(left, false); for (int i = 0; i < 24; i++) _rig.Tick(Pose);
-            _rig.OnPitchWindup(Flight); for (float t = 0f; t < DuelStageRig.WindupSeconds - 1e-4f; t += 1f / 60f) _rig.Tick(1f / 60f);
+            _stance = Read(0f); _rig.OnPitchWindup(Flight); for (float t = 0f; t < DuelStageRig.WindupSeconds - 1e-4f; t += 1f / 60f) _rig.Tick(1f / 60f);
             float m = left ? 1f : -1f, x = side * m;   // 右打者の内角・引っ張りは三塁側（−）
             _rig.OnPitchReleased(-1f, outcome, new DuelPitchFlight(x, height, x, height, Flight, 0.4f, 0.1f, 135f), spray is { } deg ? Ball(deg * m) : null);
             var l = new List<Frame>();
@@ -135,6 +135,18 @@ namespace KokoSim.EditorTests
             if (!left) { Assert.That(Moved(oppo, 5).x, Is.GreaterThan(0.12f), "右の流し: 後ろの足が流れる"); return; }
             Assert.That(oppo[^1].Axis.x, Is.LessThan(0.6f), "左の流し: バットの先が一塁側まで返っていない"); Assert.That(oppo[^1].Axis.z, Is.GreaterThan(0f), "左の流し: 先は投手側に残る");
             for (int i = hit + 3; i < oppo.Count; i++) Assert.That(oppo[i].RearArmpit, Is.LessThan(62f), $"左の流し: 後ろの脇が開いた（当たって {oppo[i].T:F2} 秒）");
+        }
+
+        /// <summary>
+        /// 通常の振り終わりからも、構えへ跳ばずに戻る（空振り・ファウル）。前は、戻り始めの1コマで頭が32cm・バットの先が112cm跳び、腰が半回転していた。
+        /// </summary>
+        [Test]
+        public void TheNormalFinishAlsoReturnsSmoothly([Values(false, true)] bool left, [Values(DuelPitchOutcome.FoulContact, DuelPitchOutcome.SwingMiss)] DuelPitchOutcome outcome)
+        {
+            var l = Record(outcome, left, null, 0f, 0.75f, 2.6f); int back = l.FindIndex(f => f.T > 0f && !f.OnSwing); Assert.That(back, Is.GreaterThan(0), "前提: 構えへ戻るところまで録れている");
+            for (int b = 0; b < Bones.Length; b++) Assert.That(Vector3.Distance(l[back].P[b], l[back - 1].P[b]), Is.LessThan(0.10f), $"{Bones[b]} が戻り始めの1コマで跳んだ");
+            Assert.That(Vector3.Distance(l[back].Sweet, l[back - 1].Sweet), Is.LessThan(0.20f), "バットが戻り始めの1コマで跳んだ");
+            for (int b = 0; b < 6; b++) Assert.That(Vector3.Distance(l[^1].P[b], _stance.P[b]), Is.LessThan(0.08f), $"{Bones[b]} が構えに戻っていない");
         }
 
         /// <summary>ファウルのあと、振り終わりの形から構えへ跳ばずに戻り、次の球の構えは通常の球のあとと同じになる。</summary>
