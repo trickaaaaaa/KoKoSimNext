@@ -1311,7 +1311,7 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         private void ApplyMatchGrowth(GameResult detail, bool managerWasAway, bool official)
         {
-            MatchGrowthModel.Apply(detail, managerWasAway, RosterService.Roster,
+            MatchGrowthModel.Apply(detail, managerWasAway, RosterService.Roster, official ? Kind : (TournamentKind?)null,
                 GameClock.Week, GrowthCalendar, GrowthStages, GrowthTraining);
             // 試合で守った位置の適性が少し育つ（issue #1636 案A）。守ったアウト数に比例・練習試合は半分。
             MatchGrowthModel.ApplyFieldingAptitude(detail, managerWasAway, official, RosterService.Roster,

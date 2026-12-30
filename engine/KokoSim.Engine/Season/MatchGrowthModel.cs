@@ -17,9 +17,11 @@ public static class MatchGrowthModel
     /// 出場の定義: 打撃ラインで打席1以上（打席に立たなかった守備要員は対象外）、
     /// または投手ラインで打者1人以上と対戦。捕手リードは実際に守った位置（<see cref="BattingLine.Positions"/>）に
     /// 捕手が入っている選手のみ伸びる（<see cref="BattingLine.Position"/> は表示専用で、途中出場は仮の位置・issue #3001）。
+    /// <para>精神力だけは大会の格（<paramref name="kind"/>・null＝練習試合）で量が増える（issue #3447）。出番の長さでは変えない
+    /// （代打の1打席でもフル出場と同じ・オーナー決定 2026-12-30）。</para>
     /// </summary>
     public static void Apply(
-        GameResult detail, bool managerIsAway, IReadOnlyList<DevelopingPlayer> roster,
+        GameResult detail, bool managerIsAway, IReadOnlyList<DevelopingPlayer> roster, TournamentKind? kind,
         int week, SeasonCalendar calendar, GrowthStageTable stages, TrainingCoefficients c)
     {
         var batting = managerIsAway ? detail.AwayBatting : detail.HomeBatting;
@@ -35,7 +37,7 @@ public static class MatchGrowthModel
             if (line.SourceId is not { } id || line.PlateAppearances <= 0) continue;
             if (!byId.TryGetValue(id, out var dp) || !grown.Add(id)) continue;
             var stage = StageWithCaptain(dp, stages, calendar, week, c);
-            GrowMentalAndBaserunning(dp, stage, c);
+            GrowMentalAndBaserunning(dp, stage, kind, c);
             if (line.Positions.Contains(FieldPosition.Catcher)) GrowLead(dp, stage, c);
             ApplyBattingExperience(dp, 1.0, stage, c);
         }
@@ -45,7 +47,7 @@ public static class MatchGrowthModel
             if (line.SourceId is not { } id || line.BattersFaced <= 0) continue;
             if (!byId.TryGetValue(id, out var dp) || !grown.Add(id)) continue;
             var stage = StageWithCaptain(dp, stages, calendar, week, c);
-            GrowMentalAndBaserunning(dp, stage, c);
+            GrowMentalAndBaserunning(dp, stage, kind, c);
         }
     }
 
@@ -179,10 +181,14 @@ public static class MatchGrowthModel
         return false;
     }
 
-    private static void GrowMentalAndBaserunning(DevelopingPlayer dp, double stageCoef, TrainingCoefficients c)
+    /// <summary>
+    /// 精神力と走塁判断を1試合ぶん伸ばす。精神力には大会の格の倍率（<see cref="TrainingCoefficients.MatchSuccessStageMult"/>＝活躍のボーナスと同じ
+    /// 県1.5・地区と神宮2・甲子園3）が掛かる＝勝ち進んだ学校の選手ほど育つ（オーナー決定 2026-12-30・issue #3447 のA案）。走塁判断には掛けない。
+    /// </summary>
+    private static void GrowMentalAndBaserunning(DevelopingPlayer dp, double stageCoef, TournamentKind? kind, TrainingCoefficients c)
     {
         dp.Mental = GrowScalar(dp.Mental, dp.MentalCap, exp => dp.MentalExp = exp, dp.MentalExp,
-            c.MatchMentalExp * stageCoef, c);
+            c.MatchMentalExp * c.MatchSuccessStageMult(kind) * stageCoef, c);
         DevelopmentModel.ApplyExp(dp, AbilityKind.Baserunning, c.MatchBaserunningExp * stageCoef, c);
     }
 

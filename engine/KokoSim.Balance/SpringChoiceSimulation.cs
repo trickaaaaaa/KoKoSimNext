@@ -457,7 +457,7 @@ public static class SpringChoiceSimulation
         private void AfterMatch(GameResult detail, bool away, School opponent, double selfStrength, TournamentKind kind,
             int year, int week)
         {
-            MatchGrowthModel.Apply(detail, away, _roster, week, _cal, _stages, _training);
+            MatchGrowthModel.Apply(detail, away, _roster, kind, week, _cal, _stages, _training);
             MatchGrowthModel.ApplyFieldingAptitude(detail, away, true, _roster, week, _cal, _stages, _training);
             MatchGrowthModel.ApplySuccess(detail, away, _roster, kind, week, _cal, _stages, _training);
             MatchConditionModel.Apply(detail, away, _roster, _form);
