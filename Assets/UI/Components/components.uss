@@ -2454,8 +2454,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     padding: 7px 15px;
     margin: 0 0 var(--sp-2) 0;
 }
-.choice-btn:hover,
-.choice-btn--selected {
+.choice-btn:hover {
     border-width: 2px;
     padding: 6px 14px;
     background-color: var(--sf-card);

@@ -1325,8 +1325,7 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     margin: 0 0 var(--sp-3) 0;
 }
 /* hover・選択は枠が2px に太る＝太った分だけ padding を1px詰めて文字を動かさない（.choice-btn と同じ作法）。 */
-.ev__choices .choice-btn:hover,
-.ev__choices .choice-btn--selected { padding: 11px 19px; }
+.ev__choices .choice-btn:hover { padding: 11px 19px; }
 .ev__hint--none { display: none; }
 /* 会話を飛ばす（issue #1496）。「クリックで次へ」の左に同じ大きさの文字で置く。飛ばせない会話・最後の行では消す。 */
 .ev__skip {
