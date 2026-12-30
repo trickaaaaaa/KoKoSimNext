@@ -23,7 +23,7 @@ namespace KokoSim.Unity.Match
         private bool BuntRecovering => _batter.Clip == _buntMissClip && _batter.Time >= RecoverFrom;
 
         private bool IsBuntClip(AnimationClip c)
-            => c != null && (c == _buntLoopClip || c == _buntMissClip || c == _buntIdleToStanceClip);
+            => c != null && (c == _buntLoopClip || c == _buntHitClip || c == _buntMissClip || c == _buntIdleToStanceClip);
 
         /// <summary>控えた形（<see cref="KeepBuntPose"/>）から次の動きへつないでいる途中か。</summary>
         private bool BuntReturning => BuntEaseLeft > 0f;
@@ -88,13 +88,14 @@ namespace KokoSim.Unity.Match
         private void PlaceBatterInRecovery(bool fresh = false)
         {
             if (_batter?.Animator == null || !_batter.Go.activeSelf || _standingPreview || (!fresh && !_batter.PoseAdvanced)) return;
-            if (BuntRecovering || BuntReturning) GroundFix(_batter);
+            if (BuntRecovering || BuntReturning || _batter.Clip == _buntHitClip) GroundFix(_batter);
         }
 
         /// <summary>構え直しの進み（決まった速さ）と、入りのつなぎの時計。</summary>
         private float BuntRecoverStep(float step, float adv)
         {
             if (_easeFrom == null && _easeTo != null && _batter.Clip == _easeTo) _easeLeft = Mathf.Max(0f, _easeLeft - step);
+            if (_batter.Clip == _buntHitClip) { _buntRunT += step; return step * BuntRunSpeed; }
             if (!BuntRecovering) return adv;
             return _batter.EndAt < RecoverTo ? step * Mathf.Clamp01((_batter.EndAt - _batter.Time) / 0.25f + 0.04f) : step * RecoverSpeed;   // 打球を見る所では、止まる手前で緩める
         }

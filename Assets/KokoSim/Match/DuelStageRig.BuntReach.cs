@@ -58,7 +58,7 @@ namespace KokoSim.Unity.Match
         private void ScheduleBunt(DuelPitchOutcome outcome)
         {
             _swingCountdown = -1f; _batterPreLoaded = false; _buntRuns = outcome == DuelPitchOutcome.InPlayContact;
-            _buntActIn = _buntRuns ? _ballArrival + BuntFoulPause : outcome == DuelPitchOutcome.FoulContact ? _ballArrival + BuntFoulPause : _ballFlight + BuntMissPause;
+            _buntActIn = _buntRuns ? _ballArrival + (_buntSafety ? 0.03f : BuntFoulPause) : outcome == DuelPitchOutcome.FoulContact ? _ballArrival + BuntFoulPause : _ballFlight + BuntMissPause;
         }
 
         /// <summary>予約の時計。毎コマ、体を動かす前に呼ぶ。</summary>
@@ -68,6 +68,7 @@ namespace KokoSim.Unity.Match
             if (_buntActIn < 0f || _batter?.Animator == null) return;
             _buntActIn -= dt; if (_buntActIn > 0f) return;
             _buntActIn = -1f; if (!IsBuntClip(_batter.Clip) || BuntRecovering) return;
+            if (_buntRuns && _buntSafety && _buntHitClip != null) { StartBuntRun(); return; }
             if (_buntRuns) EaseBuntInto(_buntMissClip, RecoverFrom, BuntWatchTo, BuntWatchHoldSeconds, RecoverFadeIn); else BeginBuntRecovery();
         }
 
@@ -101,6 +102,7 @@ namespace KokoSim.Unity.Match
             float reachL = (Vector3.Distance(lu.position, ll.position) + Vector3.Distance(ll.position, lh.position)) * BuntArmStretch, reachR = (Vector3.Distance(ru.position, rl.position) + Vector3.Distance(rl.position, rh.position)) * BuntArmStretch;
             Vector3 Short(Vector3 from, Vector3 at, float reach) { var d = at - from; return d.magnitude <= reach ? Vector3.zero : d.normalized * (d.magnitude - reach); }
             Vector3 lean = Short(ru.position, rt, reachR); lean += Short(lu.position + lean, lt, reachL); lean = Vector3.ClampMagnitude(lean, BuntHipMaxM);
+            if (_buntSafety) lean += SafetyBody(w);
             if (lean.sqrMagnitude > 1e-8f)
             {
                 var f = new Transform[] { B(HumanBodyBones.LeftFoot), B(HumanBodyBones.RightFoot) }; Vector3 p0 = f[0].position, p1 = f[1].position; Quaternion q0 = f[0].rotation, q1 = f[1].rotation;

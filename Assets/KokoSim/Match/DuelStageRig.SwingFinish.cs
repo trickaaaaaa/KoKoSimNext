@@ -98,7 +98,7 @@ namespace KokoSim.Unity.Match
         /// <summary>この球の振り終わりを決める（リリースで1回）。打球もコースも無い球＝空振りなどは通常の形。</summary>
         private void ChooseSwingFinish(PlaybackBallSegment batted, DuelPitchFlight? pitch)
         {
-            _swingSide = SwingSide.Center; _finT = -1f; _finHeadSet = false; _finPoseSet = false; _easeTo = null;
+            _swingSide = SwingSide.Center; _finT = -1f; _finHeadSet = false; if (!BuntReturning) { _finPoseSet = false; _easeTo = null; }   // セーフティは、リリースをまたいで構えに入る
             if (batted == null || pitch == null || _batter == null) return;
             var a = batted.At(0.0); var b = batted.At(System.Math.Min(0.5, batted.T1 - batted.T0));
             float dx = (float)(b.X - a.X), dy = (float)(b.Y - a.Y); if (dx * dx + dy * dy < 0.01f) return;
@@ -308,7 +308,7 @@ namespace KokoSim.Unity.Match
             hips.rotation = turned;
             hips.position = Vector3.Lerp(hips.position, root.TransformPoint(_finHips), k);
             if (BuntReturning) StepFeetBack(an, k); else LiftReturningFoot(an, k);
-            BringBatAround(an, k);
+            if (!RunningToFirst) BringBatAround(an, k);
         }
 
         /// <summary>振って戻るのにかける時間[秒]。見逃しの戻り（<see cref="CrossfadeSeconds"/>）と同じ長さだと、肩の上から構えまでバットが振り回されて見える。</summary>
@@ -330,7 +330,7 @@ namespace KokoSim.Unity.Match
             Vector3 toGrip = _bat.transform.position - toAxis * down, fromGrip = root.TransformPoint(_finBatP) - fromAxis * down, a = neck + W(ReturnBendA), b = neck + W(ReturnBendB);
             if (BuntReturning)
             {
-                if (_batter.Clip != _batter.IdleClip || _batter.Clip == _buntLoopClip || _easeFrom == _buntMissClip) { _bat.transform.SetPositionAndRotation(Vector3.Lerp(_bat.transform.position, root.TransformPoint(_finBatP), k), Quaternion.FromToRotation(up, Vector3.Slerp(toAxis, fromAxis, k))); KeepHandsOnBat(k); return; }
+                if (_batter.Clip != _batter.IdleClip || _batter.Clip == _buntLoopClip || _easeFrom == _buntMissClip) { _bat.transform.SetPositionAndRotation(Vector3.Lerp(_bat.transform.position, root.TransformPoint(_finBatP), k) + SafetyBatRound(k), Quaternion.FromToRotation(up, Vector3.Slerp(toAxis, fromAxis, k))); KeepHandsOnBat(k); return; }
                 a = neck + W(BuntReturnBendA); b = neck + W(BuntReturnBendB);
             }
             var grip = k * k * k * fromGrip + 3f * k * k * u * a + 3f * k * u * u * b + u * u * u * toGrip;

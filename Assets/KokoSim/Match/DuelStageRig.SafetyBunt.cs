@@ -1,0 +1,104 @@
+using UnityEngine;
+
+namespace KokoSim.Unity.Match
+{
+    // セーフティバントの形（送りバントとは別の絵）。
+    // 送りバントは早くから腰を落として正面を向くが、セーフティは奇襲＝球が離れるころにすっとバットを出し、腰は高いまま、当てながら一塁へ走り出す。
+    public sealed partial class DuelStageRig
+    {
+        /// <summary>いまの構えがセーフティか（送りバント・スクイズの構えと、腰の高さと当てた後が違う）。</summary>
+        private bool _buntSafety;
+        /// <summary>送りバントの構えより腰を高く保つ量と、当てるまでに一塁のほうへ体を運ぶ量[m]。</summary>
+        private const float SafetyRiseM = 0.13f, SafetyGoM = 0.06f;
+
+        private Vector3 SafetyBody(float w)
+        {
+            float t = _ballT >= 0f ? _ballT : _buntAimSeconds, go = _buntAim != BuntAim.None && _buntAimSeconds > 0f ? Ssr(0.35f * _buntAimSeconds, _buntAimSeconds, t) : 0f;
+            return _root.transform.TransformVector(Vector3.up * (SafetyRiseM * w) + ToFirst() * (SafetyGoM * go));
+        }
+
+        /// <summary>打席から一塁への向き（ステージの向き。左右どちらの打席からも同じ）。</summary>
+        private static Vector3 ToFirst() => new Vector3(1f, 0f, 1f).normalized;
+
+        /// <summary>打つ構えからバットを出す途中で、胸の前へふくらませる量[m]（まっすぐ出すと、前腕が胸に埋まる）。<paramref name="k"/> はつなぎの残り（1→0）。</summary>
+        private Vector3 SafetyBatRound(float k) => _buntSafety && _batter.Clip == _buntLoopClip ? _root.transform.forward * (0.10f * 4f * k * (1f - k)) : Vector3.zero;
+
+        // ---- 当てたあとの走り出し ----
+        private const float BuntRunFrom = 0.55f, BuntRunTo = 1.80f, BuntRunSpeed = 0.88f, BuntRunBlend = 0.22f;
+        /// <summary>バットを離す時と、握り直しにかける時間（走り出してから[秒]）、離すときに外へ逃がす速さ[m/s]、引く間に持つ手を体から離す量[m]。</summary>
+        private const float BatReleaseAt = 0.26f, BatTurnSeconds = 0.20f, BatAwaySpeed = 0.7f, BatClearM = 0.12f;
+        private float _buntRunT, _batDropT = -1f; private Vector3 _batDropP, _batDropV, _batHandWas, _batHoldOff; private Quaternion _batDropR;
+
+        /// <summary>当てたあと、一塁へ走り出しているか（バットは <see cref="RunWithBat"/> が置く）。</summary>
+        private bool RunningToFirst => _batter != null && _batter.Clip != null && _batter.Clip == _buntHitClip && _batter.Go.activeSelf;
+
+        private void StartBuntRun()
+        {
+            _buntRunT = 0f; _batDropT = -1f; _batHoldNew = true;
+            EaseBuntInto(_buntHitClip, BuntRunFrom, BuntRunTo, BuntWatchHoldSeconds, BuntRunBlend);
+        }
+
+        /// <summary>走り出しながら体を一塁（どちらの打席からも約45度）へ回す[度]。収録は27度のほうへ走る。左打者は鏡写しで三塁のほうへ走ってしまうので、大きく回す（鏡の中の向き）。</summary>
+        private float BuntRunTurn() => (_batter.Mirrored ? -72f : 18f) * Ssr(0f, 0.35f, _buntRunT);
+
+        /// <summary>
+        /// 走り出しのバット。上の手（バットの真ん中寄りを持つ手）で握ったまま一歩出て、腕の振りで離し、重さで落として寝かせる。
+        /// 下の手（グリップの端）で持つと、右打者ではバットが走る先に横たわり、体が通り抜ける。骨を混ぜ終えた後に呼ぶ。
+        /// </summary>
+        private void RunWithBat(bool fresh = false)
+        {
+            if (!RunningToFirst || _bat == null || _batter.Animator == null || _standingPreview) { _batDropT = -1f; return; }
+            bool posed = fresh || _batter.PoseAdvanced; var an = _batter.Animator; var root = _root.transform; float half = Mathf.Max(0.1f, _cal.BatLengthM) * 0.5f;
+            var hand = an.GetBoneTransform(HumanBodyBones.RightHand);
+            if (posed)
+            {   // バットを引く間は、持つ手を体から離す（収録の手は腰をかすめるので、グリップの側が胴に入る）
+                Transform upper = an.GetBoneTransform(HumanBodyBones.RightUpperArm), lower = an.GetBoneTransform(HumanBodyBones.RightLowerArm); var turned = hand.rotation;
+                float open = Ssr(0f, 0.10f, _buntRunT) * (1f - Ssr(0.16f, BatReleaseAt + 0.04f, _buntRunT));
+                DuelIk.TwoBoneIk(upper, lower, hand, hand.position + root.TransformVector(AwayFromRun() * (BatClearM * open)), 0f, (lower.position - upper.position).normalized); hand.rotation = turned;
+            }
+            var fist = HandCenter(hand, an.GetBoneTransform(HumanBodyBones.RightMiddleProximal), FistGripT);
+            float held = 1f - Ssr(BatReleaseAt, BatReleaseAt + 0.10f, _buntRunT);
+            if (posed && held > 0f) DuelBatterPose.FixFingers(an, false, held * Ssr(0f, BatTurnSeconds, _buntRunT));
+            _bat.SetActive(true);
+            if (_buntRunT < BatReleaseAt)
+            {
+                if (!posed) return;
+                _batDropT = -1f; float k = Ssr(0f, BatTurnSeconds, _buntRunT), along = _finHandOnBat[1].y; var from = root.rotation * _finBatR * Vector3.up;
+                var thumb = (an.GetBoneTransform(HumanBodyBones.RightIndexProximal).position - an.GetBoneTransform(HumanBodyBones.RightLittleProximal).position).normalized;
+                if (_batHoldNew) { _batHoldNew = false; _batHoldOff = root.InverseTransformVector(root.TransformPoint(_finBatP) - (fist - from * along)); _batHandWas = root.InverseTransformPoint(fist); }
+                // 先に先端を下げて、グリップを胸の前へ起こす。横に向けたまま手を引くとグリップの側が腹を、下げる方角が悪いと先端が踏み出す脚を、グリップが持つ腕を通り抜ける（方角は9コースのすき間を測って決めた）
+                var hang = (Vector3.down * 0.92f + root.TransformDirection(Quaternion.Euler(0f, _batter.Mirrored ? 160f : 124f, 0f) * Vector3.forward) * 0.81f).normalized;
+                var axis = Vector3.Slerp(Vector3.Slerp(from, hang, Ssr(0f, 0.11f, _buntRunT)), thumb, Ssr(0.08f, BatTurnSeconds + 0.02f, _buntRunT)).normalized;   // 親指の側へバットの先が出る
+                _bat.transform.SetPositionAndRotation(fist - axis * along + root.TransformVector(_batHoldOff) * (1f - k), Quaternion.FromToRotation(Vector3.up, axis));
+                var at = root.InverseTransformPoint(fist); _batDropV = Vector3.ClampMagnitude((at - _batHandWas) * PoseFps, 2.5f); _batHandWas = at;
+                return;
+            }
+            if (_batDropT < 0f) { _batDropP = root.InverseTransformPoint(_bat.transform.position); _batDropR = Quaternion.Inverse(root.rotation) * _bat.transform.rotation; _batDropV = Vector3.ProjectOnPlane(_batDropV, Vector3.up) * 0.5f + AwayFromRun() * BatAwaySpeed; }
+            _batDropT = _buntRunT - BatReleaseAt; float fall = Mathf.Sqrt(Mathf.Max(0.01f, 2f * (_batDropP.y - GroundBatHeightM) / 9.8f)), t = Mathf.Min(_batDropT, fall); var up = (_batDropR * Vector3.up).normalized;
+            var way = Vector3.Slerp(up, Vector3.ProjectOnPlane(up, Vector3.up).normalized, Ssr(0f, 1.2f * fall, _batDropT)).normalized; var p = _batDropP + _batDropV * t;
+            p.y = Mathf.Max(_batDropP.y - 4.9f * _batDropT * _batDropT, GroundBatHeightM + half * Mathf.Abs(way.y));   // 先が先に着いて、そこから寝る
+            _bat.transform.SetPositionAndRotation(root.TransformPoint(p), root.rotation * Quaternion.FromToRotation(Vector3.up, way));
+        }
+        private bool _batHoldNew;
+
+        /// <summary>一塁への道から見て、バットを持つ手の側（ステージの向き）。</summary>
+        private Vector3 AwayFromRun() => new Vector3(1f, 0f, -1f).normalized * (_batter.Mirrored ? -1f : 1f);
+
+        /// <summary>検査用: 走り出しのあいだ、バットの芯と脚・胴の骨との一番近い距離[m]。<paramref name="arm"/> はグリップの側と、持つ腕（手首のそばは除く）の骨。走り出していなければ負。</summary>
+        internal float RunBatToBodyForTest(out float arm)
+        {
+            arm = 9f; if (!RunningToFirst) return -1f;
+            var an = _batter.Animator; Vector3 B(HumanBodyBones b) => an.GetBoneTransform(b).position; var bat = _bat.transform; float half = Mathf.Max(0.1f, _cal.BatLengthM) * 0.5f, near = 9f;
+            void Bone(Vector3 a, Vector3 b) { for (int i = 0; i <= 24; i++) for (int j = 0; j <= 12; j++) near = Mathf.Min(near, Vector3.Distance(bat.position + bat.up * Mathf.Lerp(-half, half, i / 24f), Vector3.Lerp(a, b, j / 12f))); }
+            Bone(B(HumanBodyBones.Hips), B(HumanBodyBones.Neck));
+            Bone(B(HumanBodyBones.LeftUpperLeg), B(HumanBodyBones.LeftLowerLeg)); Bone(B(HumanBodyBones.LeftLowerLeg), B(HumanBodyBones.LeftFoot));
+            Bone(B(HumanBodyBones.RightUpperLeg), B(HumanBodyBones.RightLowerLeg)); Bone(B(HumanBodyBones.RightLowerLeg), B(HumanBodyBones.RightFoot));
+            Vector3 hand = B(HumanBodyBones.RightHand), elbow = B(HumanBodyBones.RightLowerArm), shoulder = B(HumanBodyBones.RightUpperArm); float grip = Vector3.Dot(hand - bat.position, bat.up) - 0.12f;
+            for (int i = 0; i <= 16; i++) for (int j = 0; j <= 16; j++)
+            {
+                var on = bat.position + bat.up * Mathf.Lerp(-half, grip, i / 16f); arm = Mathf.Min(arm, Vector3.Distance(on, Vector3.Lerp(shoulder, elbow, j / 16f)), Vector3.Distance(on, Vector3.Lerp(elbow, hand, 0.6f * j / 16f)));
+            }
+            return near;
+        }
+    }
+}
