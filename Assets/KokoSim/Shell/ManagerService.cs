@@ -249,6 +249,19 @@ namespace KokoSim.Unity.Shell
             }
         }
 
+        /// <summary>
+        /// 終わった大会の順位で名声を上げる（issue #3524・設計書04 §1.2）。相手の強さは見ない。その場で入り、年度末の総括とは別枠。
+        /// 返すのは会話の最後の行に出す1文（「ベスト8、名声 ＋2！」）。上がらなければ null。乱数を引かない。
+        /// </summary>
+        public static string ApplyPlacingFame(TournamentKind kind, IReadOnlyList<BracketMatch> matches)
+        {
+            if (TournamentPlacingFame.Of(kind, matches, NationService.ManagerSchoolId, CareerCoeff) is not { } award) return null;
+            var before = Manager.Fame;
+            Manager.Fame = MathUtil.Clamp(Manager.Fame + award.Fame, 0.0, 100.0);
+            var gained = System.Math.Round(Manager.Fame - before);
+            return gained >= 1.0 ? award.Placing + "、名声 ＋" + gained.ToString("0") + "！" : null;   // 上限の100で止まったら出さない
+        }
+
         /// <summary>今年度の教え子のプロ入りの名声（年度末の総括で入る・表示・デバッグ用。消費しない）。</summary>
         public static double PendingDraftFame => _pendingDraftFame;
 

@@ -1239,6 +1239,13 @@ namespace KokoSim.Unity.Home
                     Tiers.DisplayPoints(OpponentRank.ProfileOf(opponent).Overall));
         }
 
+        /// <summary>大会名の頭の「2028年 」を外す（会話の中では今年の話とわかる）。</summary>
+        internal static string TitleWithoutYear(string title)
+        {
+            var i = title.IndexOf("年 ", System.StringComparison.Ordinal);
+            return i < 0 ? title : title.Substring(i + 2);
+        }
+
         private void PushMatchFeed(PlayerMatchOutcome o, (int Own, int Opponent)? strength)
         {
             var verb = o.ManagerWon ? "○ 勝利" : "● 敗戦";
@@ -1272,7 +1279,10 @@ namespace KokoSim.Unity.Home
                     strength?.Own ?? 0, strength?.Opponent ?? int.MinValue, o.IsChampion, GameSession.Current.Kind);
             var salt = GameSession.Current.TournamentDay * 31 + o.ManagerScore * 7 + o.OpponentScore;
             var talkStart = KokoSim.Unity.Shell.EventService.Mark();
-            KokoSim.Unity.Shell.EventService.PushUncapped(eventId, null, null, salt);
+            // この試合で大会が終わり、順位で名声が上がったら、最後の行に出す（issue #3524）。
+            var wrapUp = GameSession.Current.PendingTournamentWrapUp;
+            KokoSim.Unity.Shell.EventService.PushUncapped(eventId, null,
+                wrapUp?.PlacingFameLine == null ? null : KokoSim.Unity.Shell.PresentedEffect.Good(TitleWithoutYear(wrapUp.Title) + wrapUp.PlacingFameLine), salt);
             // 勝ちの会話の直後にMVPの会話を続ける（大会の締めの会話より前・issue #1745）。最終行にご褒美の中身。
             if (mvp != null)
             {

@@ -68,6 +68,12 @@ namespace KokoSim.Unity.Shell
         public int LeagueBlockNumber { get; set; }
         public int LeagueRank { get; set; }
 
+        /// <summary>
+        /// この大会の順位で上がった名声の1文（「ベスト8、名声 ＋2！」・issue #3524）。上がらなかった大会は null。
+        /// 名声そのものは大会が終わった時点で足し終えている＝ここは試合後の会話の最後の行に出すだけ。
+        /// </summary>
+        public string PlacingFameLine { get; set; }
+
         /// <summary>大会そのものが終わる日（大会内経過日）。自校が先に敗退しても決勝（最終節）の日を持つ＝続く県大会の開幕日の材料（issue #2362）。</summary>
         public int LastDay { get; set; }
 
@@ -1772,6 +1778,9 @@ namespace KokoSim.Unity.Shell
                 LastDay = TournamentDate.LastDayOf(TournamentEntry.Schedule, runner),
                 StartOffsetDays = TournamentStartOffsetDays,
             };
+            // 順位の名声（issue #3524）。大会を抜けるこの1か所で足す＝同じ大会で2回入らない。出場校決定戦は順位が無い。
+            if (!PendingTournamentWrapUp.IsRegionalPlayoff)
+                PendingTournamentWrapUp.PlacingFameLine = ManagerService.ApplyPlacingFame(Kind, runner.BuildBracketView().Matches);
             if (league != null && league.ManagerBlockIndex >= 0)
             {
                 // 表示専用の読み取り（乱数は引かない）。通過メッセージの「第N ブロック M位」に使う。

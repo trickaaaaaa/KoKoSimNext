@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 namespace KokoSim.Engine.Career;
 
 /// <summary>監督キャリアの係数（設計書04 §1, YAML駆動）。</summary>
@@ -63,6 +64,18 @@ public sealed record CareerCoefficients
     /// 1.0 だと春に出るだけで名声が伸び続ける（出場と辞退の差が5年で +7.9。0.5 で +3.0・設計書05 春季 §9.4）。センバツは春季大会ではない＝割り引かない。
     /// </summary>
     public double FameSpringWinFactor { get; init; } = 0.5;
+    // 大会の順位の名声（issue #3524・2026-12-31 オーナー決定）。並びは {ベスト8, ベスト4, 準優勝, 優勝}。相手の強さに関係なく、
+    // 大会が終わったその場で入る＝年度末の逓減・年間上限（FameGainCeiling / FameSeasonRiseCap）は通さない（TournamentPlacingFame）。
+    /// <summary>夏の県大会の順位の名声。</summary>
+    public IReadOnlyList<double> FamePlacingSummer { get; init; } = new[] { 2.0, 3.0, 4.0, 6.0 };
+    /// <summary>秋の県大会の順位の名声。</summary>
+    public IReadOnlyList<double> FamePlacingAutumn { get; init; } = new[] { 1.0, 2.0, 3.0, 4.0 };
+    /// <summary>春の県大会の順位の名声。</summary>
+    public IReadOnlyList<double> FamePlacingSpring { get; init; } = new[] { 1.0, 1.0, 2.0, 3.0 };
+    /// <summary>地区大会（秋・春）と神宮大会の順位の名声。</summary>
+    public IReadOnlyList<double> FamePlacingRegional { get; init; } = new[] { 2.0, 3.0, 4.0, 6.0 };
+    /// <summary>甲子園・センバツの順位の名声。</summary>
+    public IReadOnlyList<double> FamePlacingKoshien { get; init; } = new[] { 4.0, 6.0, 8.0, 10.0 };
     public double FameDecay { get; init; } = 0.80;
 
     // 2026-08-26（案C+D）: 上の加算だけだと ①名声のレンジが強さ60台で使い切られ（定常＝勝数×20 で、
