@@ -539,6 +539,7 @@ namespace KokoSim.Unity.Debugging
                         _anchors["flight_end"] = s.T1;
                 }
                 if (play.Judgements.Count > 0) _anchors["judgement"] = play.Judgements[0].T;
+                if (play.OutfieldFumbleAt is { } fumbledAt) _anchors["fumble"] = fumbledAt;   // 失策にならないファンブル（#3527）には「エラー」の印が無い
             }
 
             /// <summary>"release-0.2" / "flight_end" / "1.5" を再生の時計[s]へ。</summary>
