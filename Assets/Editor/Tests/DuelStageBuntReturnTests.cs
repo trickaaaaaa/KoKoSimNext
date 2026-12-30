@@ -180,6 +180,7 @@ namespace KokoSim.EditorTests
         /// <summary>
         /// セーフティは奇襲（オーナー指摘 2026-12-31「不恰好」。旧は投げる前に送りバントと同じ深い構えに入り終え、当てたあとは走りかけの形で固まった）。
         /// 投げる直前まで打つ構えのまま、当てたらすぐ一塁へ走る。左打者も一塁へ向かう（鏡写しのままだと三塁へ走る・#1141）。
+        /// 当てる形はオーナーのお手本の写真から: 右打者は右足を斜め後ろへ引き、右足→左足の線を一塁へ向ける。左打者は腰から一塁のほうへ向けて体を倒しながら当てる。
         /// バットは片手で持ったまま一歩出てから離す（手から離れたバットだけが横へ飛ぶと、浮いて見える）。
         /// </summary>
         [Test]
@@ -197,7 +198,13 @@ namespace KokoSim.EditorTests
             _rig.OnPitchReleased(-1f, DuelPitchOutcome.InPlayContact, new DuelPitchFlight(x, y, x, y, Flight, 0.4f, 0.1f, 138f), null, true); Vector3 met = default, end = default, batWas = default; float ranFor = 0f;
             for (float t = Dt; t < 1.75f; t += Dt)
             {
-                _rig.Tick(Dt); var h = Hips(); if (t < Flight + 0.02f) met = h; end = h; float gap = _rig.RunBatToBodyForTest(out float arm); if (gap < 0f) { batWas = root.InverseTransformPoint(bat.position); continue; }
+                _rig.Tick(Dt); var h = Hips(); if (t < Flight + 0.02f) met = h; end = h;
+                if (t > Flight - Dt * 0.5f && t < Flight + Dt * 0.5f)
+                {
+                    Vector3 F(HumanBodyBones b) => root.InverseTransformPoint(an.GetBoneTransform(b).position); Vector3 front = F(HumanBodyBones.LeftFoot), back = F(HumanBodyBones.RightFoot), d0 = front - back; var hipLine = F(HumanBodyBones.RightUpperLeg) - F(HumanBodyBones.LeftUpperLeg);
+                    if (!left) { Assert.That(Mathf.Atan2(d0.x, d0.z) * Mathf.Rad2Deg, Is.InRange(33f, 55f), "右足→左足の線の向き[度]（一塁は約45）"); Assert.That(new Vector2(d0.x, d0.z).magnitude, Is.GreaterThan(0.5f), "右足を引いた幅[m]"); Assert.That(F(HumanBodyBones.RightToes).y, Is.LessThan(0.04f), "引いた足のつま先が浮いている[m]"); }
+                    else { Assert.That(Mathf.Atan2(hipLine.z, -hipLine.x) * Mathf.Rad2Deg, Is.GreaterThan(28f), "腰の向き[度]（投手が0・一塁が45）"); }
+                } float gap = _rig.RunBatToBodyForTest(out float arm); if (gap < 0f) { batWas = root.InverseTransformPoint(bat.position); continue; }
                 ranFor += Dt; Assert.That(gap, Is.GreaterThan(0.10f), $"走る体がバットを通り抜けている（走り出して {ranFor:F2} 秒）"); Assert.That(arm, Is.GreaterThan(0.045f), $"グリップが持つ腕を通り抜けている（走り出して {ranFor:F2} 秒）");
                 var d = an.GetBoneTransform(HumanBodyBones.RightHand).position - bat.position; if (ranFor < 0.20f) Assert.That((d - bat.up * Mathf.Clamp(Vector3.Dot(d, bat.up), -half, half)).magnitude, Is.LessThan(0.14f), $"一歩出る前にバットが手から離れている（走り出して {ranFor:F2} 秒）");
                 var now = root.InverseTransformPoint(bat.position); var step = now - batWas; batWas = now; if (ranFor > 0.30f) Assert.That(new Vector2(step.x, step.z).magnitude / Dt, Is.LessThan(2.6f), $"離したバットが横へ飛んでいる[m/秒]（走り出して {ranFor:F2} 秒）");

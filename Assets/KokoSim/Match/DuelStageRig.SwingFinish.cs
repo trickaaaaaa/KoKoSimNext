@@ -302,7 +302,7 @@ namespace KokoSim.Unity.Match
             if (!fresh && !_batter.PoseAdvanced) return;
             if (!BatterOnSwing && _batter.FadeRemaining <= 0f && !BuntReturning) _finPoseSet = false;   // 戻り切った。次の打席や足上げの取りやめへ持ち越さない
             float k = FnReturn; if (k <= 0f) return;
-            if (BuntReturning) NoteHandsOnBat();
+            if (BuntReturning) NoteEaseTarget();
             var an = _batter.Animator; var root = _root.transform; var hips = an.GetBoneTransform(HumanBodyBones.Hips); var turned = Quaternion.Slerp(hips.rotation, root.rotation * _finHipsR, k);
             for (int i = 0; i < _finPose.Length; i++) { var b = an.GetBoneTransform((HumanBodyBones)i); if (b != null) b.localRotation = Quaternion.Slerp(b.localRotation, _finPose[i], k); }
             hips.rotation = turned;
