@@ -3206,7 +3206,7 @@ namespace KokoSim.Unity.Match
                 // 夏の最後の打者: 三振で負けが決まったら、対決ビューのまま膝から崩れ落ちる（2026-12-30 オーナー決定）
                 else if (isLast && pt.StrikesAfter >= 3 && (outcome == DuelPitchOutcome.SwingMiss || outcome == DuelPitchOutcome.CalledStrike)
                     && StrikeoutEndsOurSummer())
-                    _duelRig.ArmBatterCollapse(isCalledStrikeout);
+                    _duelRig.ArmBatterCollapse();
             }
 
             // この1球の判定を出す時刻。俯瞰は盤面の投球尺（0.45秒固定）＝着いた瞬間に出し、次の球（pitchIntervalSeconds）まで

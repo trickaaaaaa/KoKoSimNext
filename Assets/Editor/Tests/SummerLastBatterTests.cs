@@ -21,7 +21,7 @@ namespace KokoSim.EditorTests
         private static float Height(DuelStageRig rig, HumanBodyBones bone)
             => rig.BatterAnimator.GetBoneTransform(bone).position.y - rig.StageRoot.position.y;
 
-        /// <summary>球が届いてから1秒以内に膝が着き、うなだれる。左打者でも、見逃しでも同じ。カメラは動かない。次の打席では元の構えに戻る。</summary>
+        /// <summary>一拍おいて膝が着き、うなだれる。左打者でも、見逃しでも同じ。カメラは動かない。次の打席では元の構えに戻る。</summary>
         [TestCase(false, false)]
         [TestCase(true, false)]
         [TestCase(false, true)]
@@ -39,12 +39,12 @@ namespace KokoSim.EditorTests
 
             rig.OnPitchReleased(-1f, called ? DuelPitchOutcome.CalledStrike : DuelPitchOutcome.SwingMiss, new DuelPitchFlight(0f, 0.85f, 0f, 0.85f, 0.45f, 0.4f, 0.1f, 138f),
                 null, false, called);
-            rig.ArmBatterCollapse(called);
+            rig.ArmBatterCollapse();
             Assert.That(rig.BatterCollapsing, Is.False, "球が届くまでは打席に立っている");
             float t = 0f;
             while (!rig.BatterCollapsing && t < 4f) { rig.Tick(Dt); t += Dt; }
             Assert.That(rig.BatterCollapsing, Is.True);
-            if (!called) Assert.That(t, Is.LessThan(0.8f), "空振りなら、球が届いてすぐ崩れる");
+            Assert.That(t, Is.EqualTo(0.45f + 0.5f).Within(0.06f), "空振りでも見逃しでも、球が届いて0.5秒で崩れ始める");
             var toe = rig.BatterAnimator.GetBoneTransform(HumanBodyBones.RightToes);
             for (float u = 0f; u < 0.6f; u += Dt) rig.Tick(Dt);
             var planted = toe.position;

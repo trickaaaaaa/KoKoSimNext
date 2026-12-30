@@ -11,8 +11,8 @@ namespace KokoSim.Unity.Match
     /// </summary>
     public sealed partial class DuelStageRig
     {
-        /// <summary>崩れ始め: 空振りは球が捕手に届いてから、見逃しは球審のコールから[s]。</summary>
-        private const float BcAfterCatchSeconds = 0.20f, BcAfterCallSeconds = 0.20f;
+        /// <summary>球が捕手に届いてから崩れ始めるまで[s]。球審のコールとほぼ同時（オーナー指定・0.2秒では早すぎた）。</summary>
+        private const float BcAfterCatchSeconds = 0.50f;
         /// <summary>崩れ始めてから試合終了へ進むまで[s]。</summary>
         private const float BcTotalSeconds = 2.2f;
         // 段取り（崩れ始めからの秒）: 膝が着く・腰を下ろし始める・両手をついてうなだれる
@@ -31,10 +31,10 @@ namespace KokoSim.Unity.Match
         public bool BatterCollapsing => _bcOn;
 
         /// <summary>負けて終わる三振の球を放した直後に呼ぶ。</summary>
-        public void ArmBatterCollapse(bool calledStrike)
+        public void ArmBatterCollapse()
         {
             if (!Available || _bcOn || _woActive) return;
-            _bcArm = calledStrike ? CallMomentSeconds + BcAfterCallSeconds : _ballArrival + BcAfterCatchSeconds;
+            _bcArm = _ballArrival + BcAfterCatchSeconds;
             PendingResultHoldSeconds = Mathf.Max(PendingResultHoldSeconds, _bcArm + BcTotalSeconds - CallMomentSeconds);
         }
 
