@@ -53,7 +53,8 @@ public sealed class AiMentalModelTests
         }
         var g = MeanFor(25); var d = MeanFor(55); var b = MeanFor(75); var s = MeanFor(92);
         Assert.True(g < d && d < b && b < s, $"G {g:F1} < D {d:F1} < B {b:F1} < S {s:F1} のはず");
-        Assert.True(s - g >= 10.0, $"S−G の差 {s - g:F1} が小さすぎる（校ごとの精神ランクが分かれない）");
+        // 強さの効き 0.5（オーナー決定 2026-12-30・issue #3446）: 強さ67の差が精神力約33の差になる。0.25 なら約17・1.0 なら約60。
+        Assert.InRange(s - g, 27.0, 40.0);
     }
 
     [Fact]
@@ -113,8 +114,33 @@ public sealed class AiMentalModelTests
         var std = MeanFor(SchoolStyle.Standard);
         var def = MeanFor(SchoolStyle.DefensiveMinded);
         var tot = MeanFor(SchoolStyle.TotalBaseball);
-        Assert.True(def > std + 1.5, $"守り勝つ {def:F1} vs 型なし {std:F1}");
-        Assert.True(tot > std + 1.5, $"全員野球 {tot:F1} vs 型なし {std:F1}");
+        // 上乗せ6（オーナー決定 2026-12-30・issue #3446）。付くのはこの2つの校風だけ。
+        Assert.InRange(def - std, 4.0, 8.0);
+        Assert.InRange(tot - std, 4.0, 8.0);
+        foreach (var other in new[] { SchoolStyle.SmallBall, SchoolStyle.PowerHitting, SchoolStyle.AceDependent })
+            Assert.InRange(MeanFor(other) - std, -1.5, 1.5);
+    }
+
+    /// <summary>
+    /// 精神力の差を広げても、学校の総合は動かない（永続ロスターは総合を学校の強さへ合わせて配り直す・issue #3446）。
+    /// ＝強豪が精神力のぶんだけ余計に強くなったり、弱小がさらに弱くなったりしない。
+    /// </summary>
+    [Theory]
+    [InlineData(35.0)]
+    [InlineData(60.0)]
+    [InlineData(80.0)]
+    public void WiderMental_KeepsTheOverall_ByRebalancingTheOtherAbilities(double strength)
+    {
+        (double Mental, double Overall) MeanOf(RosterCoefficients rc)
+        {
+            var nr = new NationRosters(new AiRosterDeps { Roster = rc });
+            var t = Enumerable.Range(1, 40).Select(id => ScoutedTeamProfile.Compute(nr.PeekTeamFor(MakeSchool(id, strength), 1), new TeamStrengthCoefficients())).ToList();
+            return (t.Average(x => x.Mental), t.Average(x => x.Overall));
+        }
+        var flat = MeanOf(new RosterCoefficients { AiMentalStrengthSlope = 0.0 });
+        var now = MeanOf(new RosterCoefficients());
+        Assert.InRange(now.Mental - flat.Mental, (strength - 50) * 0.5 - 3, (strength - 50) * 0.5 + 3);
+        Assert.InRange(now.Overall - flat.Overall, -0.5, 0.5);
     }
 
     [Fact]
