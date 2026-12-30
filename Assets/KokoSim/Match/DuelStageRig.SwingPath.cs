@@ -55,7 +55,7 @@ namespace KokoSim.Unity.Match
             float k = Mathf.InverseLerp(SwingMissPlane, SwingHitContact, contact);
             var v = Vector3.Lerp(SwingGripSpeedAtMiss, SwingGripSpeedAtHit, k); vy = v.y;
             var g = Vector3.Lerp(SwingGripAtMiss, SwingGripAtHit, k) + v * ((drawn - contact) / Mathf.Max(0.1f, _batter.SpeedSwitchAt > 0f ? _batter.SpeedAfterSwitch : _batter.Speed));
-            return new Vector3((g.x - SwingGripMeasuredX + _batter.BasePos.x) * (_batter.Mirrored ? -1f : 1f), g.y, g.z - SwingGripMeasuredZ + _batter.BasePos.z);
+            return new Vector3((g.x - SwingGripMeasuredX + _batter.BasePos.x) * (_batter.Mirrored ? -1f : 1f) + (BatterLegsOff ? 0f : StepInNow(drawn).Hips), g.y, g.z - SwingGripMeasuredZ + _batter.BasePos.z);
         }
 
         private float SwingEndSec => _batter.EndAt > 0f ? _batter.EndAt : SwingFinishSec;

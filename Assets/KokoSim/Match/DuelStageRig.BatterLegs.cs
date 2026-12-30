@@ -36,6 +36,8 @@ namespace KokoSim.Unity.Match
         private float _plantSink; private bool _plantClipSet;         // 収録の足が構えより沈んでいる量[m]
         private (Vector3 Hips, Vector3 Lead, Vector3 Rear, Quaternion RearRot) _legShift;   // このコマで収録から動かした量（ワールド）と、軸足の収録の向き。振り終わりが抜くのに使う
 
+        private (Vector3 Hips, Vector3 Lead) _stepShift;   // そのうち踏み込みのぶん。振り終わりでも残す（抜くと、着いた足が元の場所へ滑る）
+
         /// <summary>検査・見比べ用: 下半身の補正を切る。</summary>
         internal static bool BatterLegsOff;
 
@@ -62,8 +64,9 @@ namespace KokoSim.Unity.Match
                 if (t <= PlantHeelFrom || !_plantClipSet) { _plantClipRot = foot.rotation; _plantSink = _plantToe.y - root.InverseTransformPoint(toe.position).y; _plantClipSet = true; }
                 // 体は軸足に付いて動く（収録どうしの軸足の位置のずれと、つなぎの跳びがここで消える）
                 float over = _plantAnkle.z - root.InverseTransformPoint(foot.position).z + PlantInsideM * Ssr(PlantInFrom, PlantInFull, t);
-                hips = new Vector3(0f, 0f, over * (1f - Ssr(PlantHipsFrom, PlantHipsTo, t)) - LegBackM * Ssr(LegFrom, LegHit, t));
-                lead = new Vector3(0f, _plantSink, over * (1f - Ssr(PlantHipsFrom, PlantLeadTo, t)));
+                var stepIn = StepInNow(t);   // 外角の球は、前の足をホームベース側へ（issue #3479）
+                hips = new Vector3(stepIn.Hips, 0f, over * (1f - Ssr(PlantHipsFrom, PlantHipsTo, t)) - LegBackM * Ssr(LegFrom, LegHit, t));
+                lead = new Vector3(stepIn.Foot, _plantSink, over * (1f - Ssr(PlantHipsFrom, PlantLeadTo, t)));
                 hips.y = BraceRise(an, root, hips, lead, t);
                 lead = LiftFrontFoot(an, root, hips, lead, t, out knee, out kneeW);
                 turn = _plantRot * Quaternion.Inverse(_plantClipRot) * foot.rotation;
@@ -71,14 +74,15 @@ namespace KokoSim.Unity.Match
             }
             else
             {
-                if (!_legReturning) { _legReturning = true; _legHipsGap = _legHips - Local(HumanBodyBones.Hips); _legLeadGap = _legLead - Local(HumanBodyBones.LeftFoot); }
+                if (!_legReturning) { _legReturning = true; _legHipsGap = _legHips - Local(HumanBodyBones.Hips); _legLeadGap = _legLead - Local(HumanBodyBones.LeftFoot); _footReturnM = _liftSet ? new Vector2(_legLead.x - _liftStance.x, _legLead.z - _liftStance.z).magnitude : 0f; }
                 float k = Smooth(Mathf.Clamp01(_batter.FadeRemaining / _batter.FadeDuration));
-                hips = _legHipsGap * k; lead = _legLeadGap * k; drag = _plantDrag * k; turn = Quaternion.Slerp(_plantRot, _plantLastRot, k);
+                hips = _legHipsGap * k; lead = _legLeadGap * k + Vector3.up * FootReturnLift(k); drag = _plantDrag * k; turn = Quaternion.Slerp(_plantRot, _plantLastRot, k);
             }
             // 軸足は、当たるまでつま先を構えで踏んだ所に置いたまま。かかとはつま先を支点に上がる
             var clipRot = foot.rotation; foot.rotation = turn;
             var rear = root.TransformPoint(_plantToe + Vector3.forward * drag) - toe.position;
             _legShift = (root.TransformVector(hips), root.TransformVector(lead), rear, clipRot);
+            var kept = swing ? StepInNow(_batter.Time) : (0f, 0f); _stepShift = (root.TransformVector(new Vector3(kept.Item2, 0f, 0f)), root.TransformVector(new Vector3(kept.Item1, 0f, 0f)));
             DuelBatterTopOpen.ShiftHips(an, _legShift.Hips, _legShift.Lead, rear);
             if (knee is { } dir) PointFrontKnee(an, dir, kneeW);
             _legHips = Local(HumanBodyBones.Hips); _legLead = Local(HumanBodyBones.LeftFoot);
