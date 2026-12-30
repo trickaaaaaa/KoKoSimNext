@@ -381,7 +381,7 @@ namespace KokoSim.Unity.Match
         {
             var a = FielderActor(e.From);
             if (a?.Animator == null || _root == null) return hand;
-            var mitt = _root.transform.InverseTransformPoint(DuelCatcherPose.MittCenter(a.Animator));
+            var mitt = GlovePocketNow(a);
             float span = Mathf.Min(0.16f, 0.4f * Mathf.Max(1e-3f, e.TRelease - e.TFire));
             return Vector3.Lerp(mitt, hand, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(e.TFire, e.TFire + span, t)));
         }

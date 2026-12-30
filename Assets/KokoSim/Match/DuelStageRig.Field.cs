@@ -3735,7 +3735,7 @@ namespace KokoSim.Unity.Match
                 var e = _catchEvents[i];
                 if (!HoldsBall(e.Kind)) continue;
                 glove = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "{0} グラブ距離={1:F2}m 捕球={2:F2}s 保持まで={3}", e.Pos, (CatchGloveNow(e) - p).magnitude, e.TCatch,
+                    "{0} グラブ距離={1:F2}m 捕球={2:F2}s 保持まで={3}", e.Pos, (CatchGloveNow(e, _fieldT) - p).magnitude, e.TCatch,
                     float.IsPositiveInfinity(e.HoldUntil) ? "畳むまで" : e.HoldUntil.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
                 break;
             }
@@ -3804,6 +3804,8 @@ namespace KokoSim.Unity.Match
         /// <summary>EditMode テスト用（issue #2593）: 直近の <see cref="FieldBallPoint"/> で球が手・グラブに収まっていたか。</summary>
         internal bool BallHeldForTest() => _ballHeldNow;
         internal Vector3 BallLocalPointForTest() => _ball == null ? Vector3.zero : _ball.transform.localPosition;
+        /// <summary>EditMode テスト用: 描かれている球の場所（ワールド）。</summary>
+        internal Vector3 BallWorldPointForTest() => _ball == null ? Vector3.zero : _ball.transform.position;
         /// <summary>いまの残像の点の数と、隣り合う点の間の最長距離[m]（点が2つ未満なら0）。</summary>
         internal (int Count, float LongestGapM) TrailForTest()
         {
@@ -4646,6 +4648,7 @@ namespace KokoSim.Unity.Match
                     // 捕球と同時に投げ始める送球（握り替えの窓が短い）は、捕ったコマで球が投げる手へ跳ばないよう
                     // 捕球点から手へ短く運ぶ（issue #2243 F）
                     if (TryExchangeFromCatch(e, t, out var exFrom, out float exW)) h = Vector3.Lerp(exFrom, h, exW);
+                    else h = GloveToThrowingHand(e, t, h);
                     if (IsRunningThrowEvent(e.From, e.TRelease)) h = _rt.BareHand ? ThrowHandNow(e) : RunningThrowBallInHands(e, t, h);
                     if (IsStepThrowEvent(e.From, e.TRelease)) h = StepThrowBallInHands(t, ThrowHandNow(e));
                     h = SlideBallInHands(e, t, h);
@@ -4672,7 +4675,7 @@ namespace KokoSim.Unity.Match
                     return enginePos + (e.HandAtRelease - e.SegStart) * w;
                 }
             }
-            return SlideBouncedBall(SlideHeldBall(BlendToCatchPoint(enginePos, t), t), t);
+            return SlideBouncedBall(BlendToCatchPoint(enginePos, t), t);
         }
 
         /// <summary>
@@ -7351,7 +7354,7 @@ namespace KokoSim.Unity.Match
                 if (t >= e.TCatch)   // 捕ってから次の区間まではグラブに追従
                 {
                     _ballHeldNow = true;
-                    return CatchGloveNow(e) + JuggleOffset(e, t);
+                    return CatchGloveNow(e, t) + JuggleOffset(e, t);
                 }
                 if (t < e.TCatch - CatchBallBlendSeconds) continue;
                 float u = Mathf.InverseLerp(e.TCatch - CatchBallBlendSeconds, e.TCatch, t);
@@ -7374,20 +7377,21 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 捕球後・保持中の球の位置（stage-local）＝**描かれているグラブ（ミット中心）**。
+        /// 捕球後・保持中の球の位置（stage-local）＝**描かれているグラブのくぼみ**（捕った瞬間は手の中心で、短い間に収まる）。
         /// 送球の保持区間で既に「描かれている手」を使っている <see cref="ThrowHandNow"/> と同型
         /// （捕手の <c>TryPutBallInMitt</c>＝球をミットの子にするのと同じ意図。design-18 §4.5-③）。
         /// これが無いと、捕球後は空間固定の <see cref="FieldCatchEvent.Point"/> に球が置き去りになり、
         /// 待機へ戻っていくグラブから球だけが微妙にずれて見える（issue #399 ①）。
         /// アニメータが無い（未生成・破棄済み等）ときだけ、確定済みの捕球点へフォールバックする。
         /// </summary>
-        private Vector3 CatchGloveNow(FieldCatchEvent e)
+        private Vector3 CatchGloveNow(FieldCatchEvent e, float t)
         {
             var a = FielderActor(e.Pos);
             if (a == null || a.Animator == null) return e.Point;
             var hand = a.Animator.GetBoneTransform(HumanBodyBones.LeftHand);
             if (hand == null) return e.Point;
-            return _root.transform.InverseTransformPoint(DuelCatcherPose.MittCenter(a.Animator));
+            var palm = _root.transform.InverseTransformPoint(DuelCatcherPose.MittCenter(a.Animator));
+            return e.BareHand ? palm : Vector3.Lerp(palm, GlovePocketNow(a), Mathf.SmoothStep(0f, 1f, (t - e.TCatch) / PocketSettleSeconds));
         }
 
         /// <summary>
