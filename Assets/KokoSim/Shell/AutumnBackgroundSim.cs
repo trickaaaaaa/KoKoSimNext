@@ -172,5 +172,27 @@ namespace KokoSim.Unity.Shell
             Volatile.Write(ref _done, 0);
             _forceRun = false;
         }
+
+        /// <summary>
+        /// 前の進行の順位を捨てる（新規ゲーム・タイトルへ戻る）。残っていると、秋の大会を戦う前のセンバツの選考が
+        /// 別の進行の順位から21世紀枠を選んでしまう（issue #3497）。走っている分は終わりを待ってから消す
+        /// ＝消した後に積まれない。
+        /// </summary>
+        public static void Clear()
+        {
+            EnsureCompleted();
+            lock (ResultsGate)
+            {
+                Results.Clear();
+                _resultsSeedSet = false;
+            }
+        }
+
+        /// <summary>【検査用】試合を解かずに、他県の順位だけを据える。</summary>
+        internal static void SetResultsForTest(IEnumerable<AutumnPrefectureResult> results)
+        {
+            Clear();
+            lock (ResultsGate) Results.AddRange(results);
+        }
     }
 }

@@ -186,6 +186,7 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static void ResetForNewGame()
         {
+            AutumnBackgroundSim.Clear();   // 他県の秋の順位（static に残る）。全国を作り直す前に、走っている分を待って捨てる
             OpponentRank.Clear();
             GameSeed.RerollForNewGame();
             RosterService.Reset();
