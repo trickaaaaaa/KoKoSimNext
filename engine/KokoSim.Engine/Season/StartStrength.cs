@@ -27,6 +27,9 @@ public enum StartStrength
 /// 才能中心は総合力の上限90に張り付く人数が3人までになるよう抑える（それ以上上げても夏の総合は+2ほどしか動かない）。
 /// 大きい県の強豪は1年生10人では狙いに届かない（8強3割台・優勝5%前後が天井）ことを受け入れる。</para>
 ///
+/// <para>中堅は 72／80／84 だったのを一律 8 下げた（2026-12-30 オーナー決定）。強豪との差がほとんど無く（始めたときの総合は
+/// 中くらいの県で 60 と 62・16強に入る割合は 65% と 69%）、どちらを選んでも同じだったため。下げた後は 46% と 69%。</para>
+///
 /// <para>開始名声は選んだ強さの相応（中堅＝D 帯・強豪＝C 帯の上側）。翌年度からの新入生の質
 /// （<see cref="RosterCoefficients.TalentCenterFromFame"/>）はこの名声で決まるが、名声は1年ぶん減衰してから
 /// 新入生が入る（強豪67→0勝で53・3勝で58）ので、2年目の新入生は1年生より20〜30ほど低い才能中心になる
@@ -46,14 +49,14 @@ public sealed record StartStrengthCoefficients
     /// </summary>
     public int HokkaidoRegionSize { get; init; } = 1;
 
-    /// <summary>中堅の才能中心：小さい県（夏の県大会 8強 約5割）。</summary>
-    public double MiddleTalentCenterSmall { get; init; } = 72.0;
+    /// <summary>中堅の才能中心：小さい県（始めたままの1年生10人で県大会 16強 約5割・8強 約2割）。</summary>
+    public double MiddleTalentCenterSmall { get; init; } = 64.0;
 
-    /// <summary>中堅の才能中心：中くらいの県（夏の8強 約4割）。</summary>
-    public double MiddleTalentCenterMedium { get; init; } = 80.0;
+    /// <summary>中堅の才能中心：中くらいの県（同じ測り方で 16強 約5割・8強 約2割5分）。</summary>
+    public double MiddleTalentCenterMedium { get; init; } = 72.0;
 
-    /// <summary>中堅の才能中心：大きい県（夏の8強 約3割）。</summary>
-    public double MiddleTalentCenterLarge { get; init; } = 84.0;
+    /// <summary>中堅の才能中心：大きい県（同じ測り方で 16強 約2割・8強 約1割）。</summary>
+    public double MiddleTalentCenterLarge { get; init; } = 76.0;
 
     /// <summary>強豪の才能中心：小さい県（夏の8強 約6割・優勝 約1割）。</summary>
     public double StrongTalentCenterSmall { get; init; } = 80.0;
