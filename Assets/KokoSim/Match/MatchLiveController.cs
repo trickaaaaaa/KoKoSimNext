@@ -949,6 +949,8 @@ namespace KokoSim.Unity.Match
             _timeoutScenes.Clear();
             _timeoutSceneOn = false;
             _announcedKey = null;
+            _calledPinchHitter = null;
+            _subTelopVoice = false;
             _pitchBattingChoice = null;
             _signChoice = null;
             _stealChoice = null;
@@ -2523,6 +2525,9 @@ namespace KokoSim.Unity.Match
             if (key != _announcedKey)
             {
                 _announcedKey = key;
+                // 代打は交代テロップと一緒に「〇〇くんにかわりまして」と紹介済み。続けて「バッター、〇〇くん。」とは言わない（issue #3513）
+                if (at.BatterIsPinchHitter && _calledPinchHitter is { } called && called.Name == at.BatterName && called.Number == at.BatterNumber)
+                    return KokoSim.Unity.Audio.MatchAnnouncer.IsPlaying;
                 // 守備位置は打順表のいまの位置（DHの枠は DH）。LiveAtBat.BatterPosition は DH の打者でも
                 // 本来の守備位置のままなので使わない。
                 var snap = _prog.Snapshot();
@@ -2606,15 +2611,14 @@ namespace KokoSim.Unity.Match
             // 交代の下書きを取り消すと engine は再生し直す＝ログが短くなることがある。
             if (_subLogCount > log.Count) _subLogCount = log.Count;
             if (_subLogCount == log.Count) return;
-            var fresh = new List<KokoSim.Engine.Match.Game.SubstitutionEvent>();
-            for (var i = _subLogCount; i < log.Count; i++)
+            var from = _subLogCount;
+            for (var i = from; i < log.Count; i++)
             {
-                fresh.Add(log[i]);
                 PushFeedNote("⇄ " + KokoSim.Engine.Match.Broadcast.SubstitutionTelop.HistoryLine(log[i]), log[i].PlateAppearance);
             }
             _subLogCount = log.Count;
             if (_fastMode || _gameOver || CaptureMode || _subTelop == null) return;
-            foreach (var card in KokoSim.Engine.Match.Broadcast.SubstitutionTelop.Build(fresh)) _subTelopQueue.Enqueue(card);
+            foreach (var card in KokoSim.Engine.Match.Broadcast.SubstitutionTelop.Build(log, from)) _subTelopQueue.Enqueue(card);
             TryBeginSubTelop();
         }
 
@@ -2669,7 +2673,30 @@ namespace KokoSim.Unity.Match
             _subTelop.Show(card, card.TeamIsAway ? _awayDisp : _homeDisp, PitcherHudClearance());
             _subTelopOn = true;
             _subTelopClock = 0f;
+            AnnounceSubstitution(card);
         }
+
+        private bool _subTelopVoice;   // いまの交代テロップと一緒に場内放送を流しているか
+        private KokoSim.Engine.Match.Game.SubstitutionPlayer _calledPinchHitter;   // 「〇〇くんにかわりまして」と紹介し終えた代打
+
+        /// <summary>
+        /// 投手交代と代打を、交代テロップと一緒に放送する（issue #3513）。鳴らさない条件は打席の頭の放送と同じ。テロップは放送が
+        /// 終わるまで残り、クリックで飛ばしたら放送も止める。
+        /// </summary>
+        private void AnnounceSubstitution(KokoSim.Engine.Match.Broadcast.TelopCard card)
+        {
+            _subTelopVoice = false;
+            if (card.Calls.Count == 0 || !KokoSim.Unity.Audio.MatchAnnouncer.Enabled || _fastMode || _speed >= 4f || CaptureMode) return;
+            var clips = new List<string>();
+            foreach (var call in card.Calls) clips.AddRange(call.Clips);
+            if (!KokoSim.Unity.Audio.MatchAnnouncer.Play(clips)) return;
+            _subTelopVoice = true;
+            foreach (var call in card.Calls)
+                if (call.Kind == KokoSim.Engine.Match.Broadcast.SubstitutionCallKind.PinchHit) _calledPinchHitter = call.In;
+        }
+
+        /// <summary>交代テロップを残しておく間か（最低の時間、または放送が終わるまで）。</summary>
+        private bool SubTelopHolding => _subTelopClock < subTelopHoldSeconds || (_subTelopVoice && KokoSim.Unity.Audio.MatchAnnouncer.IsPlaying);
 
         /// <summary>
         /// 盤面右下の投手HUD（.mhud-corner--right）の上端までの高さ＋余白。テロップをこれより上に出す（issue #920・
@@ -2688,6 +2715,9 @@ namespace KokoSim.Unity.Match
         private void EndSubTelop()
         {
             if (!_subTelopOn) return;
+            // 放送の途中でクリックして飛ばした。言い終わった後は止めない（残響の尾が切れる）
+            if (_subTelopVoice && KokoSim.Unity.Audio.MatchAnnouncer.IsPlaying) KokoSim.Unity.Audio.MatchAnnouncer.Stop();
+            _subTelopVoice = false;
             _subTelopOn = false;
             _subTelopClock = 0f;
             _subTelopFreezeRig = false;
@@ -3029,6 +3059,7 @@ namespace KokoSim.Unity.Match
         {
             _subTelopQueue.Clear();
             _subTelopOn = false;
+            _subTelopVoice = false;
             _subTelopClock = 0f;
             _subTelopFreezeRig = false;
             _subTelopPumpAfter = false;
@@ -3854,7 +3885,7 @@ namespace KokoSim.Unity.Match
             if (_subTelopOn)
             {
                 _subTelopClock += Time.deltaTime * _speed;
-                if (_subTelopClock >= subTelopHoldSeconds) EndSubTelop();
+                if (!SubTelopHolding) EndSubTelop();
                 return;
             }
 

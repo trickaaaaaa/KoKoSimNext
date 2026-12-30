@@ -4242,7 +4242,9 @@ public sealed class GameProgress
     {
         var cur = LineupPicture.Of(team);
         var entries = LineupPicture.Diff(prev, cur, team);
-        if (entries.Count > 0) Substitutions.Add(new SubstitutionEvent(inning, isTop, teamIsAway, entries) { PlateAppearance = Log.Count });
+        if (entries.Count == 0) return cur;
+        var (pitcherOut, pitcherIn) = LineupPicture.PitcherChange(prev, cur);
+        Substitutions.Add(new SubstitutionEvent(inning, isTop, teamIsAway, entries) { PlateAppearance = Log.Count, PitcherOut = pitcherOut, PitcherIn = pitcherIn });
         return cur;
     }
 
