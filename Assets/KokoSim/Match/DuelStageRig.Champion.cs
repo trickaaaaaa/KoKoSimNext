@@ -36,8 +36,9 @@ namespace KokoSim.Unity.Match
             (WoStandClipName, WoCheerKind.NumberOne),
             (WoStandClipName, WoCheerKind.NumberOne),
             ("AA_Baseball_Pitcher_Emotion_Victory_Type01", WoCheerKind.Clip),
+            (WoStandClipName, WoCheerKind.Guts),
         };
-        private const int ChJump = 0, ChVictory = 5;
+        private const int ChJump = 0, ChVictory = 5, ChGuts = 6;
         /// <summary>輪で使う種類の数（<see cref="ChVictory"/> は投手だけ）。</summary>
         private const int ChCrowdKinds = 5;
         /// <summary>投手がその場のガッツポーズから、仲間と一緒に跳ぶ動きへ移る時刻[s]。</summary>
@@ -71,7 +72,9 @@ namespace KokoSim.Unity.Match
         /// 優勝の場面を始める（守備側が勝って試合が終わったとき）。<paramref name="benchCount"/>＝勝った側のベンチ入りの人数
         /// （守っている9人を含む）。<paramref name="bench1B"/>＝そのベンチが一塁側か。組めなければ false。
         /// </summary>
-        public bool BeginChampionScene(int benchCount, bool bench1B)
+        public bool BeginChampionScene(int benchCount, bool bench1B) => BeginChampionScene(benchCount, bench1B, duel: false);
+
+        private bool BeginChampionScene(int benchCount, bool bench1B, bool duel)
         {
             if (!Available || _woActive || benchCount <= 0) return false;
             if (!EnsureWalkoffPool()) return false;
@@ -95,6 +98,10 @@ namespace KokoSim.Unity.Match
             _woArmed = false;
             _woActive = true;
             _woChampion = true;
+            _chDuel = duel;
+            _chCatcherUp = false;
+            _chCutT = 0f;
+            _chFromDuel = duel;
             _woHomeRun = false;
             _woBench1B = bench1B;
             _woT = _woTGather = _woTCelebrate = 0f;
@@ -150,7 +157,7 @@ namespace KokoSim.Unity.Match
             {
                 var m = _woMembers[i];
                 m.Phase = Mathf.Repeat(i * 0.37f, 1f);
-                if (m.Winner) m.CheerClip = ChVictory;
+                if (m.Winner) m.CheerClip = duel ? ChGuts : ChVictory;
                 if (m.Fielder) continue;
                 var a = m.A;
                 a.Go.SetActive(true);
@@ -168,9 +175,10 @@ namespace KokoSim.Unity.Match
                 PlaceFielder(a, m.Pos.x, m.Pos.y, m.Yaw);
             }
 
+            if (_errorMark != null) _errorMark.SetActive(false);
+            if (duel) { BeginChampionDuel(); return true; }
             DejectOffense();
             HideBall();
-            if (_errorMark != null) _errorMark.SetActive(false);
             StepChampionCamera();
             return true;
         }
@@ -221,20 +229,21 @@ namespace KokoSim.Unity.Match
         private void StepChampionCamera()
         {
             foreach (var m in _woMembers)
-                if (m.Winner && m.Leg == WoLeg.Cheer && m.CheerClip != ChJump && _woT >= ChPitcherJoinSeconds)
+                if (m.Winner && m.Leg == WoLeg.Cheer && m.CheerClip == ChVictory && _woT >= ChPitcherJoinSeconds)
                 {
                     m.CheerClip = ChJump;
                     StartWoCheer(m);
                 }
             var c = new Vector3(_chCenter.x, 0f, _chCenter.y);
-            if (_woT < ChCloseSeconds)
+            float ct = _woT - _chCutT, close = _chFromDuel ? ChCloseAfterDuelSeconds : ChCloseSeconds;
+            if (ct < close)
             {
-                float u = Mathf.SmoothStep(0f, 1f, _woT / ChCloseSeconds);
+                float u = Mathf.SmoothStep(0f, 1f, ct / close);
                 FramePreview(c + Vector3.Lerp(new Vector3(3.4f, 1.25f, -5.6f), new Vector3(4.6f, 1.6f, -7.4f), u),
                     c + new Vector3(-0.3f * u, 1.30f, 0f), Mathf.Lerp(2.7f, 3.9f, u));
                 return;
             }
-            float k = Mathf.Clamp01((_woT - ChCloseSeconds) / ChPushSeconds);
+            float k = Mathf.Clamp01((ct - close) / ChPushSeconds);
             k = 1f - (1f - k) * (1f - k);   // はじめ速く、だんだんゆっくり
             // 中堅のバックスクリーン（暗い壁）を避け、右中間〜右翼の客席を背負う方位の間で回り込む
             float bearing = Mathf.Lerp(54f, 29f, k) * Mathf.Deg2Rad, dist = Mathf.Lerp(13.5f, 9.5f, k);
@@ -264,7 +273,23 @@ namespace KokoSim.Unity.Match
             float w = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(since / 0.28f));
             float t = Mathf.Repeat(since + m.Phase * cycle, cycle) / cycle * (ChCrouchSeconds + ChAirSeconds + ChRestSeconds);
 
-            float knee = 0f, hop = 0f, pump;
+            ChJumpAt(t, out float knee, out float hop, out float pump);
+            m.HopM = hop * w;
+
+            for (int s = 0; s < 2; s++) BendKnee(an, s == 0, right, knee * w);
+
+            // 突き上げる腕: ほぼ真上（少し前・少し外）。跳ぶ拍に合わせて肘が軽く曲がり伸びる
+            bool both = m.Winner || m.Phase > 0.62f;
+            RaiseArm(an, false, fwd, right, w, 1f, pump);
+            RaiseArm(an, true, fwd, right, w, both ? 0.92f : 0.08f, pump);
+            HbHand(an, false, ChPoint, w);
+            HbHand(an, true, HandShapes.Protect, w);   // 握りこぶし（グラブの手は描かれないので影響しない）
+        }
+
+        /// <summary>跳躍1回の中の時刻から、膝の曲げ[度]・跳ね[m]・腕の拍（−1＝沈む 〜 1＝伸びる）を出す。</summary>
+        private static void ChJumpAt(float t, out float knee, out float hop, out float pump)
+        {
+            knee = hop = pump = 0f;
             if (t < ChCrouchSeconds)
             {
                 float u = t / ChCrouchSeconds;
@@ -278,17 +303,6 @@ namespace KokoSim.Unity.Match
                 knee = ChAirKneeDeg * Mathf.Sin(u * Mathf.PI);
                 pump = Mathf.Sin(u * Mathf.PI);
             }
-            else pump = 0f;
-            m.HopM = hop * w;
-
-            for (int s = 0; s < 2; s++) BendKnee(an, s == 0, right, knee * w);
-
-            // 突き上げる腕: ほぼ真上（少し前・少し外）。跳ぶ拍に合わせて肘が軽く曲がり伸びる
-            bool both = m.Winner || m.Phase > 0.62f;
-            RaiseArm(an, false, fwd, right, w, 1f, pump);
-            RaiseArm(an, true, fwd, right, w, both ? 0.92f : 0.08f, pump);
-            HbHand(an, false, ChPoint, w);
-            HbHand(an, true, HandShapes.Protect, w);   // 握りこぶし（グラブの手は描かれないので影響しない）
         }
 
         /// <summary>膝を曲げる（腿を前へ・すねを後ろへ・足裏の向きは保つ）。</summary>
@@ -311,24 +325,41 @@ namespace KokoSim.Unity.Match
         /// <summary>腕を上げる。<paramref name="lift"/>＝1で頭の上へまっすぐ、小さいほど低く構えて肘を曲げる。</summary>
         private static void RaiseArm(Animator an, bool leftSide, Vector3 fwd, Vector3 right, float w, float lift, float pump)
         {
+            RaiseArmDirs(an, leftSide, fwd, right, lift, pump, out var wantU, out var wantL);
+            AimArm(an, leftSide, right, w, wantU, wantL, lift > 0.6f ? 1f : 0f);
+        }
+
+        /// <summary>外向き＝体の中心から肩へ（鏡映でも正しい側になるよう、骨の位置から取る）。</summary>
+        private static Vector3 ArmOutward(Animator an, bool leftSide, Vector3 right)
+        {
+            var up = an.GetBoneTransform(leftSide ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+            var chest = an.GetBoneTransform(HumanBodyBones.Chest) ?? an.GetBoneTransform(HumanBodyBones.Spine);
+            return right * Mathf.Sign(Vector3.Dot(up.position - chest.position, right));
+        }
+
+        private static void RaiseArmDirs(Animator an, bool leftSide, Vector3 fwd, Vector3 right, float lift, float pump, out Vector3 wantU, out Vector3 wantL)
+        {
+            var outward = ArmOutward(an, leftSide, right);
+            var high = (Vector3.up + fwd * 0.10f + outward * 0.16f).normalized;
+            var low = (Vector3.down * 0.80f + fwd * 0.42f + outward * 0.30f).normalized;   // 低い腕は胸の前で握る
+            wantU = Vector3.Slerp(low, high, lift);
+            var bend = Mathf.Lerp(0.75f, 0.10f, lift) + Mathf.Max(0f, -pump) * 0.35f;     // 沈むときに肘が曲がる
+            wantL = Vector3.Slerp(wantU, (Vector3.up + fwd * 0.45f - outward * 0.28f).normalized, Mathf.Clamp01(bend));
+        }
+
+        /// <summary>上腕と前腕を、決めた向きへ重み <paramref name="w"/> で向ける。<paramref name="clavicle"/>＝肩ごと上げる割合。</summary>
+        private static void AimArm(Animator an, bool leftSide, Vector3 right, float w, Vector3 wantU, Vector3 wantL, float clavicle)
+        {
             var clav = an.GetBoneTransform(leftSide ? HumanBodyBones.LeftShoulder : HumanBodyBones.RightShoulder);
             var up = an.GetBoneTransform(leftSide ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
             var lo = an.GetBoneTransform(leftSide ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
             var hand = an.GetBoneTransform(leftSide ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
             if (up == null || lo == null || hand == null) return;
-            // 外向き＝体の中心から肩へ（鏡映でも正しい側になるよう、骨の位置から取る）
-            var chest = an.GetBoneTransform(HumanBodyBones.Chest) ?? an.GetBoneTransform(HumanBodyBones.Spine);
-            var outward = right * Mathf.Sign(Vector3.Dot(up.position - chest.position, right));
-            if (clav != null && lift > 0.6f)
+            if (clav != null && clavicle > 0f)
             {
                 var c = up.position - clav.position;   // 鎖骨ごと上げる（肩と袖の付け根が折れないように）
-                RotateBoneWorld(clav, c, Vector3.Slerp(c.normalized, (outward + Vector3.up * 0.75f).normalized, 0.8f * w));
+                RotateBoneWorld(clav, c, Vector3.Slerp(c.normalized, (ArmOutward(an, leftSide, right) + Vector3.up * 0.75f).normalized, 0.8f * w * clavicle));
             }
-            var high = (Vector3.up + fwd * 0.10f + outward * 0.16f).normalized;
-            var low = (Vector3.down * 0.80f + fwd * 0.42f + outward * 0.30f).normalized;   // 低い腕は胸の前で握る
-            var wantU = Vector3.Slerp(low, high, lift);
-            var bend = Mathf.Lerp(0.75f, 0.10f, lift) + Mathf.Max(0f, -pump) * 0.35f;     // 沈むときに肘が曲がる
-            var wantL = Vector3.Slerp(wantU, (Vector3.up + fwd * 0.45f - outward * 0.28f).normalized, Mathf.Clamp01(bend));
             var cu = (lo.position - up.position).normalized;
             RotateBoneWorld(up, cu, Vector3.Slerp(cu, wantU, w));
             var cl = (hand.position - lo.position).normalized;

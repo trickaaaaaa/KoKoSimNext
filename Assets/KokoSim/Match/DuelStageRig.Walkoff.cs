@@ -27,7 +27,7 @@ namespace KokoSim.Unity.Match
         // ---- 収録（issue #1176 の割り当て） ----------------------------------------------------
         private const string WoSprintClipName = "AA_Baseball_Defender_Movement_Sprint_Loop";
         /// <summary>喜びの出し方。収録をそのまま流す／立ち姿勢の上でバンザイを手で作る／収録の上半身だけ借りる（下半身は立ち姿勢で止める）。</summary>
-        private enum WoCheerKind { Clip, Banzai, UpperBody, NumberOne }
+        private enum WoCheerKind { Clip, Banzai, UpperBody, NumberOne, Guts }
 
         /// <summary>
         /// 喜ぶ5種類（issue #1195）。勝利の2本はその場で喜ぶ収録そのまま。バンザイは立ち姿勢の収録の上で両腕を骨の後補正で
@@ -499,7 +499,7 @@ namespace KokoSim.Unity.Match
             _woPosedThisTick = StepPoseQuantum(deltaTime);
             _woT += deltaTime;
             StepWalkoffScene(deltaTime);
-            if (_woChampion) StepChampionCamera();
+            if (_woChampion) { PoseChampionCatcher(); StepChampionCamera(); }
         }
 
         private void StepWalkoffScene(float dt)
@@ -651,6 +651,7 @@ namespace KokoSim.Unity.Match
                 case WoCheerKind.Banzai: ApplyWoBanzai(m); break;
                 case WoCheerKind.UpperBody: ApplyWoUpperBody(m); break;
                 case WoCheerKind.NumberOne: ApplyChNumberOne(m); break;
+                case WoCheerKind.Guts: ApplyChGuts(m); break;
             }
         }
 
@@ -719,7 +720,7 @@ namespace KokoSim.Unity.Match
                 ? _woChampion ? Vector2.zero : WoCenter + new Vector2(_woBench1B ? 5f : -5f, 2f)
                 : WoCenter;
             float want = YawToward(m.Pos, target);
-            m.Yaw = Mathf.MoveTowardsAngle(m.Yaw, want, 260f * dt);
+            m.Yaw = WoCheerOf(m).Kind == WoCheerKind.Guts ? ChGutsYaw(m, want) : Mathf.MoveTowardsAngle(m.Yaw, want, 260f * dt);
             PlaceFielder(m.A, m.Pos.x, m.Pos.y, m.Yaw);
             if (m.HopM > 0f)   // 接地の補正（PlaceFielder）のあとに足す＝跳ねが接地に吸われない
             {
@@ -737,6 +738,8 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public void EndWalkoffScene()
         {
+            _chArm = -1f;
+            _chDuel = _chFromDuel = _chCatcherUp = false;
             if (!_woArmed && !_woActive) return;
             bool wasActive = _woActive;
             _woArmed = false;

@@ -2923,6 +2923,7 @@ namespace KokoSim.Unity.Match
             bool isCalledStrikeout, bool batterSwung)
         {
             if (!Available || _pitcher == null) return;
+            _chArm = -1f;
             WpStop();   // 俯瞰から戻った球など、汗をぬぐう途中のまま投げない（issue #3312）
             PwStop();   // 本塁打を振り返っている途中なら畳む（issue #3471）
             PldOnReleaseBegin();   // 撮影用（issue #2246）: 次球の予約で上書きされる前に控える
@@ -4226,7 +4227,9 @@ namespace KokoSim.Unity.Match
             // ポーズだけ進めて、置き場所と向きは場面側が決める
             if (_toActive || _otActive) { TickTimeoutScene(deltaTime); return; }
             // サヨナラの場面（issue #1176）も同じ: ポーズだけ進めて、置き場所と向きは場面が決める
-            if (_woActive) { TickWalkoffScene(deltaTime); return; }
+            // （優勝の三振だけは、はじめの約2秒を対決ビューのまま流す＝球審と打者はいつもの進み方のまま、投手と捕手だけ場面が動かす）
+            if (_woActive && !_chDuel) { TickWalkoffScene(deltaTime); return; }
+            TickChampionArm(deltaTime);
             AdvanceSetGloveWeight(deltaTime);   // セットで握りを隠す補正の効き（issue #927）
             AdvanceSetHeadWeight(deltaTime);    // セットで待つ間の首の補正の効き（issue #912）
             AdvancePitcherSway(deltaTime);      // セットで待つ間の「ゆらっ」
@@ -4321,7 +4324,7 @@ namespace KokoSim.Unity.Match
             WpBefore(deltaTime);   // 動揺した投手の汗ぬぐい（issue #3312）
             PwBefore(deltaTime);   // 本塁打を振り返る投手（issue #3471）
             AdvanceBatterHabit(deltaTime);   // 打者が構え直すしぐさ（§4.5-㊸）
-            StepCatcherAimSlide(deltaTime);   // 捕手の構えの狙いへの寄せ（フルレート・issue #3008）
+            if (!_chCatcherUp) StepCatcherAimSlide(deltaTime);   // 捕手の構えの狙いへの寄せ（フルレート・issue #3008）
 
             // 残差の体寄せの時計（球の時計と別。捕球後の戻りは球がミットの中で消えた後まで続く）。
             // 戻り切ったら止める＝以後 ApplyCatcherResidualShift は書かない（従来の「球死後は素のまま」へ復帰）。
@@ -4337,7 +4340,7 @@ namespace KokoSim.Unity.Match
             bool stepped = StepPoseQuantum(deltaTime);
             if (stepped)
             {
-                GroundFix(_pitcher);   // 投球ループはルートモーションでマウンドを降りるためコマ毎に接地
+                if (!_chDuel) GroundFix(_pitcher);   // 投球ループはルートモーションでマウンドを降りるためコマ毎に接地
                 HoldStretchFoot();              // 一塁手の受けで、ベースに置いた足が滑らないように
                 KeepOutfieldersInsideFence();   // フェンス際の送球で足が面へ入らないように（issue #2451）
                 if (_standingPreview) GroundFix(_batter);
@@ -4369,14 +4372,14 @@ namespace KokoSim.Unity.Match
                 PoseBatterHabit();     // 構え直すしぐさ。バットの行き先を決めて腕を寄せる
                 ApplyBatGrip();        // 両手の握り（#3308）。バットは動かさず手だけ直す
                 RememberSwingFinish();
-                if (_catcher != null && _catcher.PoseAdvanced)
+                if (_catcher != null && _catcher.PoseAdvanced && !_chCatcherUp)
                 {
                     FixCatcherPose();      // ミットを実着弾点へ寄せる（5方向クリップの残差を吸収）
                     FixCatcherBareHand();  // 素手を腰の後ろへ（ミット寄せで胴を倒した後の腰から測る・issue #2244）
                 }
                 FollowDuelCatcherForCapture();
-                RefreshHeldPitcherForSetFixes();   // 静止中に補正の効きが動いたら評価し直す（issue #912）
-                if (_pitcher != null && _pitcher.PoseAdvanced)
+                if (!_chDuel) RefreshHeldPitcherForSetFixes();   // 静止中に補正の効きが動いたら評価し直す（issue #912）
+                if (_pitcher != null && _pitcher.PoseAdvanced && !_chDuel)
                 {
                     FixPitcherPoseFixes();
                     PosePitcherSway();   // グラブ・首の補正の後（両手はひとまとまりで動かす）
@@ -4387,6 +4390,7 @@ namespace KokoSim.Unity.Match
                 SampleBatTrail();      // AlignBat の**後**＝組み上がったバットの端点を採る
             }
             else HbAfter(false, deltaTime);
+            if (_chDuel) StepChampionDuel(deltaTime, stepped);
         }
 
         /// <summary>

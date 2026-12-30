@@ -2882,6 +2882,7 @@ namespace KokoSim.Unity.Match
             if (_duelRig.WalkoffSceneArmedOrActive)
             {
                 _duelRig.StartArmedWalkoffNow();
+                if (_duelRig.ChampionSceneActive) { _duelRig.CutChampionToMound(); ShowDuelCards(false); }   // 三振: 対決ビューからマウンドへ
                 return _duelRig.WalkoffSceneActive;
             }
             if (!DuelPacingActive || !IsWalkoffAtGameEnd()) return false;
@@ -2896,15 +2897,24 @@ namespace KokoSim.Unity.Match
         /// <summary>【試作】守って勝った決勝の終局で、優勝の場面を始める。</summary>
         private bool BeginChampionAtGameEnd()
         {
-            if (!DuelTuning.ChampionSceneProto || _duelRig == null || !_duelRig.Available || !DuelPacingActive || _prog == null) return false;
-            var snap = _prog.Snapshot();
-            bool defenseIsAway = !_shownIsTop;
-            int own = defenseIsAway ? snap.AwayLine.Runs : snap.HomeLine.Runs, opp = defenseIsAway ? snap.HomeLine.Runs : snap.AwayLine.Runs;
-            if (own <= opp) return false;
+            if (!IsChampionDefenseWin(out bool defenseIsAway)) return false;
             if (!_duelRig.BeginChampionScene(_prog.BenchEntryCount(defenseIsAway), DuelStageRig.BenchIsFirstBaseSide(defenseIsAway))) return false;
             KokoSim.Unity.Audio.MatchSfx.PlayCheer();
             ShowDuelCards(false);   // 打者・投手の札は喜びの場面では要らない
             return true;
+        }
+
+        /// <summary>【試作】いま終わった試合が、守っている側の勝ちで優勝が決まる終わり方か。</summary>
+        private bool IsChampionDefenseWin(out bool defenseIsAway)
+        {
+            defenseIsAway = !_shownIsTop;
+            if (!DuelTuning.ChampionSceneProto || _duelRig == null || !_duelRig.Available || !DuelPacingActive || _prog == null) return false;
+            // 最後の球を投げている時点では、エンジンの終局の印（次へ進めたときに立つ）がまだ無い＝回とアウトで判断する。決勝にコールドは無い
+            var snap = _prog.Snapshot();
+            if (!_prog.IsFinished && !(_paConfirmed && _current != null && _current.Inning >= _prog.RegulationInnings
+                && Mathf.Max(_shownOuts, _current.OutsBefore) >= 2)) return false;   // この三振で3アウト目
+            int away = snap.AwayLine.Runs, home = snap.HomeLine.Runs;
+            return defenseIsAway ? away > home : home > away;
         }
 
         private void ShowDuelCards(bool on)
@@ -3121,6 +3131,10 @@ namespace KokoSim.Unity.Match
                     _duelRig.SetHitByPitchInjury(hurt.Site);
                 _duelRig.OnPitchReleased(isLast ? -1f : duelPitchIntervalSeconds, outcome,
                     FlightOf(pt), BattedOf(pt, isLast), isBuntAttempt, isCalledStrikeout, batterSwung);
+                // 優勝を決める三振: 球が捕手に届いた直後から、対決ビューのまま投手がガッツポーズ（2026-12-30 オーナー指摘）
+                if (isLast && pt.StrikesAfter >= 3 && (outcome == DuelPitchOutcome.SwingMiss || outcome == DuelPitchOutcome.CalledStrike)
+                    && IsChampionDefenseWin(out bool champAway))
+                    _duelRig.ArmChampionStrikeout(_prog.BenchEntryCount(champAway), DuelStageRig.BenchIsFirstBaseSide(champAway), isCalledStrikeout);
             }
 
             // この1球の判定を出す時刻。俯瞰は盤面の投球尺（0.45秒固定）＝着いた瞬間に出し、次の球（pitchIntervalSeconds）まで
@@ -5054,7 +5068,7 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>投球チャートを出している（＝対決ビューで、守備フォーカス中でも高速試合でもない）か。</summary>
-        private bool PitchLocationChartShown => _duelOn && !FieldPlayActive && !_fastMode && !(_duelRig?.WalkoffSceneActive ?? false);
+        private bool PitchLocationChartShown => _duelOn && !FieldPlayActive && !_fastMode && !((_duelRig?.WalkoffSceneActive ?? false) && !_duelRig.ChampionInDuelView);
 
         /// <summary>
         /// 判定を出した1球の印を投球チャートへ打つ（issue #1541）。コースの無い球（合成の球＝<see cref="FlightOf"/> が
