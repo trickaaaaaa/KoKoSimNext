@@ -1923,6 +1923,8 @@ namespace KokoSim.Unity.Match
             _sayonaraPending = KokoSim.Unity.Match.Telops.MatchTelopRules.ShouldQueueSayonara(
                 allowWalkoffScene, _fastMode, _sayonaraTelop != null, IsWalkoffAtGameEnd());
             bool walkoffScene = allowWalkoffScene && !_fastMode && (BeginWalkoffAtGameEnd() || BeginChampionAtGameEnd());
+            _defeatOn = allowWalkoffScene && !_fastMode && LastGameLost() && BeginDefeatAtGameEnd();
+            if (_defeatOn) { walkoffScene = true; _sayonaraPending = false; }
             if (!walkoffScene) _duelRig?.EndWalkoffScene();   // 予約だけ残っていたら畳む（委任・高速）
             _championPending = _championTelop != null && OwnTitleWon();
             _endingGame = true;    // SetFastMode の「終局済みなら終局させる」から、もう一度ここへ入らせない（issue #3009）
@@ -2920,6 +2922,27 @@ namespace KokoSim.Unity.Match
                 DuelStageRig.BenchIsFirstBaseSide(false));
         }
 
+        private bool _defeatOn;   // 夏に負けた場面を流している（「ゲームセット」の代わり）
+
+        /// <summary>3年生にとって最後の試合に負けたか（試作: いまは撮影用のスイッチだけ）。</summary>
+        private bool LastGameLost()
+        {
+            if (!LastGameForCapture || _prog == null) return false;
+            var snap = _prog.Snapshot();
+            int own = _managerIsAway ? snap.AwayLine.Runs : snap.HomeLine.Runs, other = _managerIsAway ? snap.HomeLine.Runs : snap.AwayLine.Runs;
+            return own < other;
+        }
+
+        private bool BeginDefeatAtGameEnd()
+        {
+            if (_duelRig == null || !_duelRig.Available || !DuelPacingActive) return false;
+            bool opponentAway = !_managerIsAway;
+            if (!_duelRig.BeginSummerDefeat(_prog.BenchEntryCount(opponentAway), DuelStageRig.BenchIsFirstBaseSide(opponentAway),
+                    _managerIsAway ? _awayColors : _homeColors, _managerIsAway ? _homeColors : _awayColors)) return false;
+            ShowDuelCards(false);
+            return true;
+        }
+
         /// <summary>この試合で自校の優勝が決まったか（決勝に勝った）。</summary>
         private bool OwnTitleWon()
         {
@@ -3868,10 +3891,15 @@ namespace KokoSim.Unity.Match
                 }
             }
             _championPaper?.Tick(Time.deltaTime);
+            if (_defeatOn && _gameSetPending && _duelRig.SummerDefeatDone)
+            {
+                _gameSetPending = false;
+                FinishGameEndHandOff();
+            }
             if (KokoSim.Unity.Match.Telops.MatchTelopRules.CanShowGameSet(_gameSetPending, _scoreCallOn,
                     _homeRunTelop?.IsPlaying ?? false, _gameSetPending && WalkoffReadyForGameSet(),
                     _sayonaraPending, _sayonaraTelop?.IsPlaying ?? false,
-                    ownTitleWon: _championPending || (_championTelop?.IsPlaying ?? false)))
+                    ownTitleWon: _defeatOn || _championPending || (_championTelop?.IsPlaying ?? false)))
             {
                 _gameSetPending = false;
                 ShowGameTelop(KokoSim.Unity.Match.Telops.GameTelopKind.GameSet);
@@ -5142,7 +5170,7 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>投球チャートを出している（＝対決ビューで、守備フォーカス中でも高速試合でもない）か。</summary>
-        private bool PitchLocationChartShown => _duelOn && !FieldPlayActive && !_fastMode && !((_duelRig?.WalkoffSceneActive ?? false) && !_duelRig.ChampionInDuelView);
+        private bool PitchLocationChartShown => _duelOn && !FieldPlayActive && !_fastMode && !(_duelRig?.SummerDefeatActive ?? false) && !((_duelRig?.WalkoffSceneActive ?? false) && !_duelRig.ChampionInDuelView);
 
         /// <summary>
         /// 判定を出した1球の印を投球チャートへ打つ（issue #1541）。コースの無い球（合成の球＝<see cref="FlightOf"/> が

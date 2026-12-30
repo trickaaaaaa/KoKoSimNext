@@ -125,6 +125,9 @@ namespace KokoSim.Unity.Match
         /// <summary>撮影用: この試合を決勝として扱う（1＝県大会・2＝全国大会）。0＝大会の側から渡された物のまま。</summary>
         public static int FinalForCapture;
 
+        /// <summary>撮影用: この試合を、負けたら3年生が引退する試合として扱う。</summary>
+        public static bool LastGameForCapture;
+
         /// <summary>撮影用: 号外に載せる、これまでの優勝（0＝初めて・1＝2度目・2＝3連覇・3＝春夏連覇）。</summary>
         public static int PastForCapture;
 

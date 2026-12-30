@@ -4228,6 +4228,7 @@ namespace KokoSim.Unity.Match
             if (_toActive || _otActive) { TickTimeoutScene(deltaTime); return; }
             // サヨナラの場面（issue #1176）も同じ: ポーズだけ進めて、置き場所と向きは場面が決める
             // （優勝の三振だけは、はじめの約2秒を対決ビューのまま流す＝球審と打者はいつもの進み方のまま、投手と捕手だけ場面が動かす）
+            if (_sdActive) { TickSummerDefeat(deltaTime); return; }   // 夏に負けた場面（喜ぶ相手校は上の2つと同じ物を中で進める）
             if (_woActive && !_chDuel) { TickWalkoffScene(deltaTime); return; }
             TickChampionArm(deltaTime);
             AdvanceSetGloveWeight(deltaTime);   // セットで握りを隠す補正の効き（issue #927）
