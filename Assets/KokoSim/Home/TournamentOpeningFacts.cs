@@ -1,5 +1,6 @@
 using System;
 using System.Text.RegularExpressions;
+using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Nation.Tournaments;
 using KokoSim.Engine.Season;
@@ -26,6 +27,10 @@ namespace KokoSim.Unity.Home
         public string Opponent = "";
         /// <summary>最初の相手の総合ランク。</summary>
         public string OpponentGrade = "";
+        /// <summary>決勝の球場（背景の絵を選ぶ）。地区予選は市営球場。</summary>
+        public Stadium Stadium;
+        /// <summary>背景に添える球場の名前（「決勝　横浜スタジアム」）。名前の無い汎用の球場は空文字＝出さない。</summary>
+        public string StadiumLabel = "";
 
         /// <summary>いまの大会の中身。大会に入っていなければ null。</summary>
         public static TournamentOpeningFacts Current(string season)
@@ -40,12 +45,32 @@ namespace KokoSim.Unity.Home
                 FirstMatch = s.NextMatchDateLabel,
             };
             (facts.GoalLabel, facts.GoalSchools) = GoalOf(s);
+            facts.Stadium = FinalStadium(s.Kind, NationService.PrefectureId, MatchStadium.RegionalHostPrefectureId(s.Year));
+            facts.StadiumLabel = LabelOf(facts.Stadium);
             if (s.Runner.NextOpponent is { } opponent)
             {
                 facts.Opponent = opponent.Name;
                 facts.OpponentGrade = OpponentRank.Of(opponent).ToString();
             }
             return facts;
+        }
+
+        /// <summary>
+        /// その大会の決勝の球場。試合で実際に使う球場の引き方（<see cref="MatchStadium"/>）と同じ所から引く。
+        /// 地区予選は決勝も市営球場で行うので、序盤の球場。
+        /// </summary>
+        /// <param name="hostPrefectureId">秋の地区大会の開催県（ほかの大会では使わない）。</param>
+        public static Stadium FinalStadium(TournamentKind kind, int prefectureId, int? hostPrefectureId)
+        {
+            var district = kind == TournamentKind.AutumnDistrict || kind == TournamentKind.SpringDistrict;
+            return MatchStadium.ForStadium(kind, district ? (int?)null : 1, null, prefectureId, hostPrefectureId);
+        }
+
+        internal static string LabelOf(Stadium stadium)
+        {
+            if (stadium == null || stadium.Id == Stadium.PrefLarge.Id || stadium.Id == Stadium.MunicipalSmall01.Id
+                || stadium.Id == Stadium.MunicipalSmall02.Id) return "";
+            return stadium.Id == Stadium.Koshien.Id ? DisplayNames.Current.Koshien : "決勝　" + stadium.Name;
         }
 
         private static (string, int) GoalOf(GameSession s)

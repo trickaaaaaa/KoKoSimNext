@@ -964,8 +964,6 @@ screens:
       - call: EventService.Clear()
       - show: HomeDashboard
       - wait: 5
-      - click: team-strength-row
-      - wait: 20
       - shot: 04-team-radar
       - show: ManagementScreen
       - wait: 5
@@ -1104,8 +1102,6 @@ screens:
       - call: EventService.Clear()
       - show: HomeDashboard
       - wait: 5
-      - click: team-strength-row
-      - wait: 20
       - shot: 02-team-strength
 
   - id: player-detail-pitcher-sense-1472
@@ -1721,8 +1717,6 @@ screens:
       - call: EventService.Clear()
       - show: HomeDashboard
       - wait: 5
-      - click: team-strength-row
-      - wait: 20
       - shot: 05-team-strength
 
   - id: tournament-end-week-1548
@@ -1782,8 +1776,6 @@ screens:
       - call: EventService.Clear()
       - show: HomeDashboard
       - wait: 5
-      - click: team-strength-row
-      - wait: 20
       - shot: 01-team-strength
       - show: TrainingPlan
       - shot: 02-training-unselected
@@ -3106,7 +3098,7 @@ screens:
 
   # 大会の開幕の幕（2026-12-30 オーナー決定「A 入場行進の幕」）。夏の県大会 → 甲子園 → 秋の地区予選。
   - id: tournament-opening
-    name: "大会の開幕の幕（夏の県大会: 帯が開く途中→全部出た所→閉じたホーム／甲子園／秋の地区予選）"
+    name: "大会の開幕の幕（夏の県大会: 帯が開く途中→全部出た所→閉じたホーム／甲子園／秋の地区予選／ブラウザ体験版＝球場の絵なし）"
     steps:
       - new_game: {seed: 1}
       - boost_roster: {level: 95, cap: 99}
@@ -3138,6 +3130,14 @@ screens:
       - call: StepShowcaseForCapture(1.5)
       - wait: 2
       - shot: 05-autumn-district
+      - call: TournamentOpeningView.HidePhotosForCapture()
+      - advance_to_kind: Autumn
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - call: StepShowcaseForCapture(1.5)
+      - wait: 2
+      - shot: 06-no-photo
+      - call: TournamentOpeningView.ShowPhotosForCapture()
 
   # 「はじめから」の強さ選択と県選択（2026-12-30 オーナー決定「A 目標で選ぶ」「A 地図と県の紹介」）。
   - id: new-game-pick
@@ -3222,44 +3222,6 @@ screens:
       - read: =ManagerTransferService.Pending
       - read: =NationService.ManagerSchoolDisplayName
       - shot: 05-new-school
-
-  # ホームのチームランクを押すと、その場で広がる（2026-12-30 オーナー決定「A ホームに畳む」）。
-  - id: team-rank-panel
-    name: "チームランクのパネル（始めた日→3年目→閉じる→大会中は次の相手を点線で重ねる）"
-    steps:
-      - new_game: {seed: 1}
-      - call: NewTeamService.Skip()
-      - call: EventService.Clear()
-      - show: PlayerList
-      - show: HomeDashboard
-      - wait: 5
-      - click: team-strength-row
-      - wait: 20
-      - shot: 01-first-day
-      - click: tr-close
-      - advance_to_week: {week: 10, year: 3}
-      - call: EventService.Clear()
-      - show: PlayerList
-      - show: HomeDashboard
-      - wait: 5
-      - click: team-strength-row
-      - wait: 20
-      - shot: 02-year3
-      - click: tr-close
-      - wait: 3
-      - shot: 03-closed
-      - advance_to_kind: Summer
-      - call: EventService.Clear()
-      - show: PlayerList
-      - show: HomeDashboard
-      - wait: 3500ms   # 開幕の幕が閉じるのを待つ
-      - show: PlayerList
-      - call: EventService.Clear()
-      - show: HomeDashboard
-      - wait: 5
-      - click: team-strength-row
-      - wait: 20
-      - shot: 04-next-opponent
 
   # 主将を決める画面（2026-12-30 オーナー決定「A 名簿と1人」）。始めた日（公式戦の欄なし）→ 引退の後 → 選び直す → 判子 → 背番号決定へ
   - id: captain-pick
@@ -4064,8 +4026,6 @@ screens:
       - call: EventService.Clear()
       - show: HomeDashboard
       - wait: 5
-      - click: team-strength-row
-      - wait: 20
       - shot: 02-team-strength
       - show: TrainingPlan
       - call: OpenModal(0)
@@ -5107,8 +5067,6 @@ screens:
       - call: EventService.Clear()
       - show: HomeDashboard
       - wait: 5
-      - click: team-strength-row
-      - wait: 20
       - shot: 09-TeamStrength
       - show: MatchPreview
       - wait: 5

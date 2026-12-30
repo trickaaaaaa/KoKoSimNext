@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 大会の開幕の幕（設計書06 §3.10c・2026-12-30 オーナー決定「A 入場行進の幕」）。ホームの全画面の幕。中身は TournamentOpeningView が埋める。 -->
+<!-- 大会の開幕の幕（設計書06 §3.10c・背景は 2026-12-30 オーナー決定「A 決勝の球場」）。ホームの全画面の幕。中身は TournamentOpeningView が埋める。 -->
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <Style src="TournamentOpening.uss" />
-    <ui:VisualElement class="to">
+    <ui:VisualElement name="to-body" class="to">
+        <ui:VisualElement name="to-photo" class="to-photo" />
+        <ui:VisualElement name="to-lines" class="to-lines" />
+        <ui:Label name="to-stadium" class="to-stadium f-display" text="" />
         <ui:VisualElement class="to-band-box">
             <ui:VisualElement name="to-band" class="to-band">
                 <ui:VisualElement class="to-band__line" />

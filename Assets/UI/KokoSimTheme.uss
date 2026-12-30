@@ -615,7 +615,6 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .hm-root .hm-card--side { padding-left: 20px; padding-right: 20px; }
 .hm-root .hm-card--grow { flex-grow: 1; flex-shrink: 1; min-height: 0; margin-bottom: 0; }
 /* 押せるカード（チームランク）。個別指導の枠・今週の出来事の行と同じく乗せたら地の色が変わる。 */
-.hm-root .hm-card--link:hover { background-color: var(--hm-slot); }
 /* 見出しは黒い帯（2026-12-29 オーナー決定）。カードの左右の余白ぶんを負の余白で打ち消し、端から端まで敷く。 */
 .hm-root .hm-card__hd {
     flex-direction: row;

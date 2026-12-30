@@ -40,8 +40,6 @@ namespace KokoSim.Unity.Home
         private System.Action _advanceOnce, _advanceUntilStop;
         // 直近のまとめて進行が止まった理由（ヒーロー帯の文言になる）。次に進めるまで残す。
         private string _stopReason;
-        private VisualElement _tsRow;
-        private EventCallback<ClickEvent> _tsRowClick;
 
         // イベントのノベル提示（issue #609）。本文域（ヒーロー帯＋3カラム）と二者択一で入れ替える。
         private EventNovelView _novel;
@@ -52,7 +50,6 @@ namespace KokoSim.Unity.Home
         private CaptainPickView _captainPick;
         private TournamentOpeningView _opening;
         private TransferOfferPage _transferOffer;
-        private TeamRankPanel _teamRank;
 
         // 年契約の更新モーダル（issue #1034）。会話（ノベル）を読み終えたあとに開く。
         private ContractRenewalPage _renewal;
@@ -83,15 +80,6 @@ namespace KokoSim.Unity.Home
             _dialogNo = Wire("tm-dialog-no", OnMatchNo);
             _resultOk = Wire("tm-result-ok", OnResultOk);
 
-
-            // チームランクのカード → その場で広がる（設計書06 §3.1a）。
-            _teamRank = new TeamRankPanel(_root.Q<VisualElement>("tr-host"));
-            _tsRow = _root.Q<VisualElement>("team-strength-row");
-            if (_tsRow != null)
-            {
-                _tsRowClick = _ => _teamRank?.Open(KokoSim.Unity.Shell.SchoolAccent.ForManager());
-                _tsRow.RegisterCallback(_tsRowClick);
-            }
 
             _hero = _root.Q<VisualElement>("home-hero");
             _dash = _root.Q<VisualElement>("home-dash");
@@ -167,13 +155,10 @@ namespace KokoSim.Unity.Home
             if (_dialogYes != null) _dialogYes.clicked -= OnMatchYes;
             if (_dialogNo != null) _dialogNo.clicked -= OnMatchNo;
             if (_resultOk != null) _resultOk.clicked -= OnResultOk;
-            if (_tsRow != null && _tsRowClick != null) _tsRow.UnregisterCallback(_tsRowClick);
-            _tsRowClick = null;
             if (_novel != null) { _novel.Dispose(); _novel = null; }
             if (_showcase != null) { _showcase.Dispose(); _showcase = null; }
             if (_captainPick != null) { _captainPick.Dispose(); _captainPick = null; }
             if (_opening != null) { _opening.Dispose(); _opening = null; }
-            if (_teamRank != null) { _teamRank.Dispose(); _teamRank = null; }
             if (_renewal != null) { _renewal.Dispose(); _renewal = null; }
             if (_demoEnd != null) { _demoEnd.Close(); _demoEnd.Unbind(); _demoEnd = null; }
 
@@ -803,7 +788,6 @@ namespace KokoSim.Unity.Home
                 _tsRadar.SetData(ts.Radar, ts.OverallGrade);
                 _tsRadar.SetAccent(accent, rings: 4);
             }
-            _teamRank?.Refresh(accent);
         }
 
         // ===== 行ビルダー =====

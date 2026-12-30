@@ -52,6 +52,7 @@ namespace KokoSim.UnityEditorTools
         internal static readonly string[] WebExcludedResourceDirs =
         {
             "Assets/KokoSim/Audio/Vendor/VoiceVox/Resources",
+            KokoSim.Unity.Shell.StadiumPhotos.ResourceDir,   // 大会の開幕の球場の絵（無ければグラウンドの白線にする・2026-12-30 オーナー決定）
         };
 
         /// <summary>ビルドの間だけ隠すフォルダの全部（Windows 体験版と同じもの＋ブラウザ版だけのもの）。</summary>

@@ -6,7 +6,6 @@
     <ui:Template name="TournamentOpening" src="Components/TournamentOpening.uxml" />
     <ui:Template name="ContractRenewal" src="Components/ContractRenewal.uxml" />
     <ui:Template name="TransferOffer" src="Components/TransferOffer.uxml" />
-    <ui:Template name="TeamRankPanel" src="Components/TeamRankPanel.uxml" />
     <Style src="tokens.uss" />
     <Style src="KokoSimTheme.uss" />
     <Style src="Components/components.uss" />
@@ -94,7 +93,7 @@
 
         <!-- 左：チームランク（縦に伸ばす）／故障者 -->
         <ui:VisualElement class="hm-col hm-col--a">
-          <ui:VisualElement name="team-strength-row" class="hm-card hm-card--grow hm-card--link">
+          <ui:VisualElement class="hm-card hm-card--grow">
             <ui:VisualElement class="hm-card__hd">
               <ui:Label class="hm-card__title" text="チームランク" />
               <ui:VisualElement class="hm-card__hd-right">
@@ -216,8 +215,6 @@
           </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- チームランクを押すと、3列の上に広がる（中身は TeamRankPanel） -->
-        <ui:Instance template="TeamRankPanel" name="tr-host" class="tr-host" />
       </ui:VisualElement>
 
       <!-- ===== イベント（ノベル提示・設計書03 §5 / issue #609）=====

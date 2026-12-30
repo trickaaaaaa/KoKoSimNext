@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Season;
 using KokoSim.Unity.Home;
 using KokoSim.Unity.Shell;
@@ -26,6 +29,7 @@ namespace KokoSim.EditorTests
         {
             _panel?.Dispose();
             _panel = null;
+            TournamentOpeningView.ShowPhotosForCapture();
             SaveGameIO.ResetForNewGame();
         }
 
@@ -43,6 +47,7 @@ namespace KokoSim.EditorTests
         {
             Season = "2028年　夏", Name = "明治神宮野球大会（高校の部）全国の部", Schools = 189, GoalLabel = "北信越大会へ",
             GoalSchools = 16, FirstMatch = "10月28日", Opponent = "東海大付属相模原高校", OpponentGrade = "S",
+            Stadium = Stadium.Yokohama, StadiumLabel = "決勝　横浜スタジアム",
         };
 
         private Label L(string name) => _panel.Content.Q<Label>(name);
@@ -125,10 +130,79 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
-        public void LongestTextsFitOnScreen()
+        public void TheBackgroundIsTheStadiumOfTheFinal()
+        {
+            string Of(TournamentKind kind, int prefecture, int? host = null)
+            {
+                var s = TournamentOpeningFacts.FinalStadium(kind, prefecture, host);
+                return StadiumPhotos.NameOf(s.Model) + "/" + TournamentOpeningFacts.LabelOf(s);
+            }
+            Assert.AreEqual("StadiumPhoto_yokohama/決勝　横浜スタジアム", Of(TournamentKind.Summer, 13));
+            Assert.AreEqual("StadiumPhoto_jingu/決勝　明治神宮野球場", Of(TournamentKind.Summer, 12));
+            Assert.AreEqual("StadiumPhoto_koshien/" + DisplayNames.Current.Koshien, Of(TournamentKind.SummerKoshien, 13));
+            Assert.AreEqual("StadiumPhoto_koshien/" + DisplayNames.Current.Koshien, Of(TournamentKind.SenbatsuKoshien, 13));
+            Assert.AreEqual("StadiumPhoto_jingu/決勝　明治神宮野球場", Of(TournamentKind.Jingu, 13));
+            Assert.AreEqual("StadiumPhoto_standard/", Of(TournamentKind.AutumnDistrict, 13), "地区予選は市営球場");
+            StringAssert.StartsWith("StadiumPhoto_standard/決勝　", Of(TournamentKind.Autumn, 13), "秋は保土ケ谷＝専用のモデルが無い");
+        }
+
+        [Test]
+        public void EveryFinalHasItsPicture()
+        {
+            var seen = new HashSet<string>();
+            foreach (TournamentKind kind in System.Enum.GetValues(typeof(TournamentKind)))
+                for (var p = 0; p < 47; p++)
+                {
+                    var stadium = TournamentOpeningFacts.FinalStadium(kind, p, p);
+                    if (!seen.Add(StadiumPhotos.NameOf(stadium.Model))) continue;
+                    var picture = StadiumPhotos.Load(stadium);
+                    Assert.IsNotNull(picture, stadium.Name + " の絵が無い（KokoSim/Duel/球場の全景の絵を焼く）");
+                    Assert.AreEqual((1920, 512), (picture.width, picture.height), stadium.Name);
+                    Object.DestroyImmediate(picture);
+                }
+            Assert.AreEqual(49, seen.Count, "47都道府県（東京は神宮）＋甲子園・神宮・汎用");
+        }
+
+        [Test]
+        public void WithoutThePicture_TheFieldLinesTakeItsPlace()
         {
             Open(Longest());
-            foreach (var l in _panel.Content.Query<Label>().ToList())
+            Assert.IsTrue(Shown("to-stadium"));
+            Assert.IsFalse(Shown("to-lines"));
+            Assert.IsNotNull(_panel.Content.Q("to-photo").style.backgroundImage.value.texture);
+            _panel.Dispose();
+
+            TournamentOpeningView.HidePhotosForCapture();
+            Open(Longest());
+            Assert.IsFalse(Shown("to-stadium"));
+            Assert.IsTrue(Shown("to-lines"));
+            Assert.IsFalse(Shown("to-band"));
+            _panel.Layout();
+            var mound = _panel.Content.Q("to-lines").worldBound;   // マウンドの丸の上端
+            Assert.LessOrEqual(_panel.Content.Q<Label>(className: "to-open").worldBound.yMax, mound.y + mound.height * (1.12f - 0.522f) - 74f, "開幕の字がマウンドに重なる");
+        }
+
+        [Test]
+        public void ThePictureIsThrownAwayWhenTheCurtainCloses()
+        {
+            var view = Open(Longest());
+            var picture = _panel.Content.Q("to-photo").style.backgroundImage.value.texture;
+            for (var t = 0f; t < 4f; t += 1f / 60f) view.Tick(1f / 60f);
+            Assert.IsFalse(view.IsOpen);
+            Assert.IsTrue(picture == null, "絵がメモリに残っている");
+        }
+
+        [Test]
+        public void TheWebTrialLeavesThePicturesOut()
+            => CollectionAssert.Contains(KokoSim.UnityEditorTools.WebDemoBuild.WebExcludedResourceDirs, StadiumPhotos.ResourceDir);
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void LongestTextsFitOnScreen(bool photo)
+        {
+            if (!photo) TournamentOpeningView.HidePhotosForCapture();
+            Open(Longest());
+            foreach (var l in _panel.Content.Query<Label>().ToList().Where(l => l.resolvedStyle.display == DisplayStyle.Flex))
             {
                 var b = l.worldBound;
                 Assert.GreaterOrEqual(b.width + 0.6f, UiPanelForTest.NeededWidth(l), l.name + " が欠ける");
