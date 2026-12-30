@@ -4233,3 +4233,58 @@ captures:
     duel_seconds: 17.0
     video: {from: start, to: end, fps: 24}
     probes: [ReturnThrowDiag]
+
+  # ── ファウルのあと、捕手が新しい球を投手へ投げる（issue #3525）。下の采配カードが、次の振りかぶりで押せなくなるまでの間も見る ──
+  - id: foul-return-3525
+    name: "ファウルのあと、捕手が新しい球を投げ、投手が受けて次の球へ"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: LinerFoul
+    size: {w: 1280, h: 720}
+    game_scale: true
+    duel_seconds: 4.6
+    video: {from: start, to: end, fps: 60}
+    probes: [ReturnThrowDiag]
+
+  - id: foul-big-next-3525
+    name: "大ファウルを守備ビューで見せて対決ビューへ戻ったあと、少し待ってから投げる"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: BigFoul
+    size: {w: 1280, h: 720}
+    game_scale: true
+    duel_seconds: 7.6
+    video: {from: start, to: end, fps: 30}
+    probes: [ReturnThrowDiag]
+
+  # 采配カードを押せる時間の実測（accept-window.txt の1つ目がファウルのあと、2つ目が見逃しのあと）
+  - id: foul-accept-1x-3525
+    name: "ファウルのあと、采配カードを押せる時間：等速（見逃しのあとより短くない）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: LinerFoul
+    view: rig
+    speed: 1
+    duel_seconds: 14
+    duel_frames: false
+    probes: [ReturnThrowDiag]
+  - id: foul-accept-2x-3525
+    name: "ファウルのあと、采配カードを押せる時間：2倍速"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: LinerFoul
+    view: rig
+    speed: 2
+    duel_seconds: 8
+    duel_frames: false
+    probes: [ReturnThrowDiag]
+  - id: foul-accept-big-3525
+    name: "大ファウルを守備ビューで見せて戻ったあと、采配カードを押せる時間"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: BigFoul
+    view: rig
+    speed: 1
+    duel_seconds: 18
+    duel_frames: false
+    probes: [ReturnThrowDiag]

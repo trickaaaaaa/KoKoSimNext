@@ -12,6 +12,7 @@ namespace KokoSim.EditorTests
     {
         private const float Dt = 1f / 60f;
         private const float WithReturn = DuelStageRig.DefaultPitchInterval + DuelStageRig.ReturnThrowExtraSeconds;
+        private const float AfterFoul = DuelStageRig.DefaultPitchInterval + DuelStageRig.FoulReturnExtraSeconds;
         private DuelStageRig _rig;
 
         [SetUp]
@@ -156,20 +157,83 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
-        public void OnlyCaughtPitches_AtNormalSpeed_ShowTheReturn()
+        public void OnlyCaughtPitchesAndFouls_AtNormalSpeed_ShowTheReturn()
         {
             foreach (DuelPitchOutcome o in Enum.GetValues(typeof(DuelPitchOutcome)))
             {
-                bool caught = o is DuelPitchOutcome.Take or DuelPitchOutcome.CalledStrike or DuelPitchOutcome.SwingMiss;
+                bool caught = o is DuelPitchOutcome.Take or DuelPitchOutcome.CalledStrike or DuelPitchOutcome.SwingMiss or DuelPitchOutcome.FoulContact;
                 Assert.That(MatchLiveController.ReturnsBall(o, 1f, false), Is.EqualTo(caught), o + " の球で返球を見せるか");
                 Assert.That(MatchLiveController.ReturnsBall(o, 2f, false), Is.False, "2倍速では返球を見せない");
-                Assert.That(MatchLiveController.ReturnsBall(o, 1f, true), Is.False, "盗塁・挟殺が続く球では返球を見せない");
+                Assert.That(MatchLiveController.ReturnsBall(o, 1f, true), Is.False, "盗塁・挟殺・守備ビューのファウルが続く球では返球を見せない");
+            }
+        }
+
+        /// <summary>ファウルのあとに采配カードを押せる時間は、見逃しのあとより短くない（issue #3525）。</summary>
+        [Test]
+        public void AfterAFoul_ThereIsNoLessTimeToGiveOrders()
+            => Assert.That(MatchLiveController.ReturnThrowExtraFor(DuelPitchOutcome.FoulContact), Is.GreaterThanOrEqualTo(MatchLiveController.ReturnThrowExtraFor(DuelPitchOutcome.CalledStrike)));
+
+        /// <summary>
+        /// ファウルのあと: 投手はセットへ飛ばずに受けるまで見て待ち、球は捕手の右手から出て投手のグラブに入り、振りかぶる前にセットに入る。
+        /// 打球がまだ画面に見えている間は、新しい球を出さない（球は1つしか描かない）。
+        /// </summary>
+        [TestCase(false, "飛んで消える")]
+        [TestCase(true, "飛んで消える")]
+        [TestCase(false, "足元に残る")]     // しばらく画面に見えている
+        [TestCase(false, "打球の記録なし")]
+        public void AfterAFoul_TheCatcherThrowsANewBall(bool left, string kind)
+        {
+            _rig.SetHandedness(false, left);
+            _rig.ResetForNewPlateAppearance();
+            _rig.OnPitchWindup(0.47f);
+            for (int i = 0; i < Mathf.RoundToInt(DuelStageRig.WindupSeconds / Dt); i++) _rig.Tick(Dt);
+            var batted = kind == "打球の記録なし" ? null : kind == "足元に残る"
+                ? new KokoSim.Engine.Match.Timeline.Playback.ArcSegment(0, 0, 0, 1.9, -0.6, 1.2, 0.5)
+                : new KokoSim.Engine.Match.Timeline.Playback.ArcSegment(0, 0, 0, 1.0, -30, 8, 12);
+            _rig.OnPitchReleased(AfterFoul, DuelPitchOutcome.FoulContact, new DuelPitchFlight(0.05f, 0.75f, 0.05f, 0.75f, 0.47f, 0.4f, 0.1f, 135f), batted);
+            Assert.That(_rig.BeginReturnThrow(), Is.True, "ファウルのあとの返球が始まらない");
+            float set = -1f, cut = -1f, received = -1f, shownUntil = 0f, newBall = -1f, step = 0f; bool early = false; Vector3 prev = default; int prevBall = 0;
+            for (int i = 1; i <= Mathf.RoundToInt(AfterFoul / Dt); i++)
+            {
+                _rig.Tick(Dt);
+                float t = i * Dt; var s = _rig.ReturnThrowForTest; var p = _rig.ReturnPoseForTest();
+                if (_rig.BattedBallShowing) { shownUntil = t; if (s.Ball > 0) early = true; }
+                if (s.On && s.Pitcher == 0 && t > 1f && p.PitcherAtSet) Assert.Fail($"{t:F2}秒: 受ける前に投手がセットの姿勢へ飛んだ");
+                if (newBall < 0f && s.Ball > 0) newBall = t;
+                if (received < 0f && s.Ball == 3) received = t;
+                if (set < 0f && s.Pitcher == 3) set = t;
+                if (cut < 0f && _rig.HasCutToNextWindup) cut = t;
+                if (prevBall >= 1 && s.Ball == prevBall && s.Ball == 2) step = Mathf.Max(step, (p.Ball - prev).magnitude);
+                prev = p.Ball; prevBall = s.Ball;
+            }
+            TestContext.WriteLine($"返球: ファウル 打球が見えた{shownUntil:F2} 新しい球{newBall:F2} 受けた{received:F2} セット{set:F2} 振りかぶり{cut:F2} 1コマ{step:F2}m");
+            Assert.That(early, Is.False, "打球が見えている間に新しい球が出た");
+            if (kind == "足元に残る") Assert.That(shownUntil, Is.GreaterThan(1.8f), "まだ見えている打球を、途中で消して新しい球に替えた");
+            Assert.That(received, Is.GreaterThan(newBall).And.LessThan(set));
+            Assert.That(set, Is.LessThan(cut), "セットに入る前に振りかぶった");
+            Assert.That(cut, Is.EqualTo(AfterFoul - DuelStageRig.WindupSeconds).Within(0.05f), "采配カードを押せる時間が、足した間と合わない");
+            Assert.That(step, Is.LessThan(0.6f), "球が飛んでいる間に跳んだ");
+        }
+
+        /// <summary>守備ビューから打席の途中へ戻ったら、投手は球を持ったセットで待つ（投げ終わりの続きを動かさない・勝手に振りかぶらない）。</summary>
+        [Test]
+        public void BackFromTheFieldView_ThePitcherWaitsAtSet([Values(0.3f, 0.9f, 1.8f)] float leftAt)
+        {
+            Pitch(_rig, false, false, DuelPitchOutcome.FoulContact, 0.47f, leftAt);
+            _rig.SettlePitcherAfterFieldView();
+            for (float t = 0f; t < 2.0f; t += Dt)
+            {
+                var p = _rig.ReturnPoseForTest();
+                Assert.That(p.PitcherAtSet, Is.True, $"{t:F2}秒: 投手がセットで止まっていない");
+                Assert.That(p.BallInPitcherHand, Is.True, $"{t:F2}秒: 球が投手の手に無い");
+                Assert.That(_rig.HasCutToNextWindup, Is.False, $"{t:F2}秒: 前の球の予約で振りかぶった");
+                _rig.Tick(Dt);
             }
         }
 
         /// <summary>最後の球（次の球の予約が無い）と、捕手が捕らない球では始まらない。</summary>
         [TestCase(-1f, DuelPitchOutcome.CalledStrike)]
-        [TestCase(WithReturn, DuelPitchOutcome.FoulContact)]
+        [TestCase(WithReturn, DuelPitchOutcome.InPlayContact)]
         [TestCase(WithReturn, DuelPitchOutcome.NotCaught)]
         public void DoesNotStart_WhenTheCatcherHasNoBallToReturn(float nextIn, DuelPitchOutcome outcome)
         {

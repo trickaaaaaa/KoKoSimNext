@@ -2491,6 +2491,21 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
+        /// 打席の途中のプレーを守備ビューで見せて対決ビューへ戻ったとき、投手を球を持ったセット姿勢で立たせる（issue #3525）。
+        /// そのままだと、守備ビューへ移る前の投げ終わりの続きが采配窓の間に動く。画面は切り替わっているので、つなぎは挟まない。
+        /// </summary>
+        public void SettlePitcherAfterFieldView()
+        {
+            if (!Available || _pitcher == null || _toActive || _otActive) return;
+            ResetPitcherToSet();
+            CancelFade(_pitcher);
+            SeekActor(_pitcher, 0f);
+            GroundFix(_pitcher);
+            FixPitcherPoseFixes();
+            HoldBallInHand();
+        }
+
+        /// <summary>
         /// 打席の頭で打者・捕手・球審・投手を待機へ戻し、球を投手の手へ戻す（前打席の一発物が残っていても仕切り直す）。
         ///
         /// **対決ビューを開ける側は、開けると同時にこれを呼ぶこと。**一発物クリップが進むのは
@@ -3979,7 +3994,7 @@ namespace KokoSim.Unity.Match
         private void UpdateBattedBall(float deltaTime)
         {
             _battedT += deltaTime;
-            if (_battedT > BattedMaxSeconds) { HideBall(); return; }
+            if (_battedT > BattedMaxSeconds) { EndBallShow(); return; }
             var p = BattedShownPointAt(_battedT);
             // 一度画面の外へ出た打球は戻さない（issue #1074）。真後ろへの弱い飛球は画面の上へ抜けたあと落ちてきて
             // 上端から入り直し、叩きつけた速いファウルは横の端から入り直して、固定の構図では「画面の端で跳ね返った」
@@ -4144,6 +4159,9 @@ namespace KokoSim.Unity.Match
 
         /// <summary>打球（インプレー・ファウル）を対決ビューで見せている最中か。倍速の球間の調整から打球の再生を外すのに使う（issue #2120）。</summary>
         public bool BattedBallInFlight => _battedT >= 0f;
+
+        /// <summary>打球が対決ビューの画面に見えているか（画面から出たあとは、時計が進んでいても false）。</summary>
+        public bool BattedBallShowing => _battedT >= 0f && !_battedLeftFrame;
 
         /// <summary>検査用: 打球を見せ始めてから <paramref name="t"/> 秒の球の位置（ステージローカル）。打球でなければ null。</summary>
         public Vector3? BattedPointForCapture(float t) => _batted == null ? (Vector3?)null : BattedPointAt(t);
