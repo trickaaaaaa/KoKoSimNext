@@ -355,6 +355,22 @@ public sealed class ChampionExtraTests
         Assert.Contains("五回に七点を奪った。", p.MainText);
     }
 
+    /// <summary>
+    /// 継投で入った投手が打席に立つと、成績の出場の仕方は「スタメン」のまま残る。紙面ではスタメンに数えず、途中出場へ入れる
+    /// （数えるとスタメンが10人並び、その投手が無安打なら「先発全員安打」も消える）。
+    /// </summary>
+    [Fact]
+    public void Rout_DoesNotCountAReliefPitcherWhoBats_AsAStarter()
+    {
+        var starters = Enumerable.Range(1, 9).Select(i => B(i, (FieldPosition)(i % 9), "選手　" + i, 200 + i, hits: i == 4 ? 4 : 1, rbi: i == 4 ? 5 : 1)).ToArray();
+        var g = QuietGame(own: new[] { 4, 0, 0, 0, 7, 0, 2, 1 }) with { HomeBatting = starters.Append(B(9, FieldPosition.Pitcher, "救援　次郎", 221, hits: 0)).ToArray() };
+        var p = Paper(g);
+        Assert.Equal(ChampionLayout.Rout, p.Layout);
+        Assert.Equal(9, p.Feature.Lineup.Count(x => x.Order > 0));
+        Assert.Equal("途中出場", p.Feature.Lineup[9].Name);
+        Assert.Equal("先発全員の12安打", p.Feature.Lead);
+    }
+
     [Theory]
     [InlineData(TournamentKind.SummerKoshien, 2, "夏3連覇", "宮前商工　三年続けて夏の頂点に", 2026, 3)]
     [InlineData(TournamentKind.Autumn, 3, "秋4連覇", "宮前商工　四年続けて神奈川の頂点に", 2025, 4)]

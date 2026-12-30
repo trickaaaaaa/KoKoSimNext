@@ -2899,9 +2899,9 @@ roster:
   lead_cap_mental_corr: 0.15     # Q8(c): リードcapの野球脳相関（名捕手の天井）
   # AI校の精神力・統率・捕手リード（issue ai-school-mental-fixed-50, 2026-08-18）: 旧実装は全員50固定・主将なし。
   # 自校と同じ分布（mental_mean/sd・leadership_*・lead_*）を学校の強さ・校風・学年で寄せて引く（専用Fork＝他の能力ロール不変）
-  ai_mental_strength_slope: 0.25   # 精神力中心 = mental_mean + (School.Strength − 50)×これ（圧縮前の強度。G≈40／D≈47／S≈56）
+  ai_mental_strength_slope: 0.5    # 精神力中心 = mental_mean + (School.Strength − 50)×これ（圧縮前の強度）。2026-12-30 issue #3446 で 0.25→0.5（チームの精神 G39／D57／A70／S77）
   ai_mental_per_grade: 4.0         # 進級ごとに精神力 +これ（3年で +8＝自校の実戦成長の平均像）
-  ai_style_mental_bonus: 3.0       # 校風「守り勝つ」「全員野球」の精神・統率の上乗せ
+  ai_style_mental_bonus: 6.0       # 校風「守り勝つ」「全員野球」の精神・統率の上乗せ（2026-12-30 issue #3446 で 3→6。ほかの校風には付けない）
   # AI校の打撃プロフィール（issue ai-roster-power-top-tier-all-sluggers, 2026-08-18）: 旧実装は全能力を同じ中心で独立に引き
   # 成長も一律なので B/A校は先発全員がスラッガーだった。パワーを希少側にしてミートへ振り替え（打撃指標不変）＋5能力の凸凹配分。
   ai_power_skew: 8.0               # パワー中心 −これ／ミート中心 +これ（.35C+.35P の打撃指標を保つ）

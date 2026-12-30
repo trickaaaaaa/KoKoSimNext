@@ -214,15 +214,26 @@ public static partial class ChampionExtra
         };
     }
 
+    /// <summary>
+    /// スタメン（打順ごとに最初の1人）。継投で入った投手は、打席に立つと出場の仕方が「スタメン」のまま成績に残る
+    /// （<see cref="BoxEntry"/> に継投の区分が無い）ので、区分だけで数えると10人になる。試合結果の画面と同じ決まり。
+    /// </summary>
+    private static List<BattingLine> Starters(Game g)
+    {
+        var seen = new HashSet<int>();
+        return g.OwnBatting.Where(b => b.Entry == BoxEntry.Starter && seen.Add(b.Order)).OrderBy(b => b.Order).ToList();
+    }
+
     private static ChampionFeature RoutFeature(Game g)
     {
-        var top = g.OwnBatting.OrderByDescending(b => b.Entry == BoxEntry.Starter).ThenByDescending(b => b.Rbi).ThenByDescending(b => b.Hits).First();
+        var starters = Starters(g);
+        var top = g.OwnBatting.OrderByDescending(starters.Contains).ThenByDescending(b => b.Rbi).ThenByDescending(b => b.Hits).First();
         var star = new ChampionHero(false, top.SourceId, PlayerNameGenerator.Surname(top.Name), "");   // 決勝の一打より、いちばん打った選手
         var rows = new List<ChampionBatter>();
-        foreach (var b in g.OwnBatting.Where(b => b.Entry == BoxEntry.Starter).OrderBy(b => b.Order))
+        foreach (var b in starters)
             rows.Add(new ChampionBatter(b.Order, PositionMark(b.Positions.Count > 0 ? b.Positions[0] : b.Position), ShortName(g, b.Name), b.AtBats, b.Hits, b.Rbi,
                 b.SourceId == star.PlayerId && b.SourceId is not null));
-        var bench = g.OwnBatting.Where(b => b.Entry != BoxEntry.Starter && b.PlateAppearances > 0).ToList();
+        var bench = g.OwnBatting.Where(b => !starters.Contains(b) && b.PlateAppearances > 0).ToList();
         if (bench.Count > 0) rows.Add(new ChampionBatter(0, "", "途中出場", bench.Sum(b => b.AtBats), bench.Sum(b => b.Hits), bench.Sum(b => b.Rbi), false));
         int hits = g.OwnBatting.Sum(b => b.Hits);
         return new ChampionFeature
@@ -326,7 +337,7 @@ public static partial class ChampionExtra
 
     private static bool EveryStarterHit(Game g)
     {
-        var starters = g.OwnBatting.Where(b => b.Entry == BoxEntry.Starter).ToList();
+        var starters = Starters(g);
         return starters.Count >= RegulationInnings && starters.All(b => b.Hits > 0);
     }
 

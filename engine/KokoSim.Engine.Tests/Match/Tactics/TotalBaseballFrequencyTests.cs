@@ -26,7 +26,9 @@ public sealed class TotalBaseballFrequencyTests
 
     /// <summary>強い学校（A）の投手交代だけの上限と試合数。型なしが1試合0.6回と少なく、本当の倍率が 1.93（6000試合・2026-12-29）と
     /// <see cref="MaxRatio"/> の際にある＝400試合の揺れ（±0.10）で、交代に触らない変更でも赤になった（1.97）。2000試合（揺れ ±0.045）で測り、その2.5倍を見込む。</summary>
-    private const double MaxReliefRatioForA = 2.05;
+    /// <remarks>2.05 → 2.35（オーナー決定 2026-12-30・#3446）: 強豪の投手が動揺しにくくなって型なしの継投が 0.60→0.49 回に減り、割る相手が小さくなった。
+    /// 全員野球の側は 1.16→1.09 回でほぼ同じ。本当の倍率は 2.22（5000試合）。</remarks>
+    private const double MaxReliefRatioForA = 2.35;
     private const int GamesForA = 2000;
 
     [Fact]

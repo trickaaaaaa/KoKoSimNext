@@ -333,8 +333,10 @@ public sealed class MatchAilmentTests
     [Fact]
     public void Cramps_HappenAboutOnceInThreeHotGames()
     {
-        var mean = new[] { 32.0, 33.0, 34.0 }.Average(t => CrampsPerGame(t, 1600));   // 400試合だと 0.38〜0.44 と揺れる（1600試合の実測 0.41）
-        Assert.InRange(mean, 0.25, 0.42);
+        // 1600試合ずつでも ±0.02 ほど揺れる。8000試合ずつの実測は 0.418（2026-12-30・issue #3446 の前後で 0.418／0.419＝差なし）で、
+        // 上限を 0.42 にしていると、関係の無い変更で試合の中身が動いただけで赤くなる
+        var mean = new[] { 32.0, 33.0, 34.0 }.Average(t => CrampsPerGame(t, 1600));
+        Assert.InRange(mean, 0.25, 0.45);
     }
 
     [Theory]

@@ -35,6 +35,8 @@ public sealed class AiSubstitutionFrequencyTests
 
     // 200 試合では ±0.1 揺れて生成の変化だけで E が 0.97 になった（#2056）。400 試合に増やした。
     internal const int GamesPerTier = 400;
+    // A・S の投手交代は1試合0.5回と少なく、目安の下限（0.45）に近い。400試合の揺れ（±0.025）では関係の無い変更で割るので、多く測る（±0.011）。
+    private const int GamesForTopTiers = 2000;
 
     /// <summary>1校1試合あたりの平均交代回数（投手交代/代打/代走/守備固め）。</summary>
     internal readonly record struct Freq(double Relief, double PinchHit, double PinchRun, double DefSub);
@@ -118,7 +120,7 @@ public sealed class AiSubstitutionFrequencyTests
         for (var i = 0; i < TierPoints.Length; i++)
         {
             var (tier, strength) = TierPoints[i];
-            rows.Add((tier, Measure(strength, tierRank: i, GamesPerTier, SeedOf(i))));
+            rows.Add((tier, Measure(strength, tierRank: i, tier is "A" or "S" ? GamesForTopTiers : GamesPerTier, SeedOf(i))));
         }
 
         var table = BuildTable(rows);
@@ -130,7 +132,7 @@ public sealed class AiSubstitutionFrequencyTests
             var outDir = Path.Combine(RepoRoot(), "out");
             Directory.CreateDirectory(outDir);
             var path = Path.Combine(outDir, "ai-sub-frequency.md");
-            File.WriteAllText(path, $"# 敵AI交代頻度（1校1試合あたり・{GamesPerTier}試合×両軍）\n\n{table}\n");
+            File.WriteAllText(path, $"# 敵AI交代頻度（1校1試合あたり・{GamesPerTier}試合×両軍・A と S は{GamesForTopTiers}試合）\n\n{table}\n");
             _out.WriteLine($"written: {path}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -155,7 +157,9 @@ public sealed class AiSubstitutionFrequencyTests
             // B・A・S は下限 0.55（オーナー決定 2026-12-18・#2370 案A）: #2316（動揺の継投を3回まで止める）で B〜S が 0.9→0.66 に下がった
             // （12/03 の水準は先発の23〜35%が3回までに動揺で替わる早すぎる継投で水増しされていた＝#2306 で直した問題）。
             // 采配AIは触らず目安の側で受ける。#2370 で歯止めを先発だけに絞った（救援投手は動揺で替えられる）。C は 0.7 のまま。
-            var floor = tier is "B" or "A" or "S" ? 0.55 : tier is "C" ? 0.7 : 0.8;
+            // B・A・S は下限 0.45（オーナー決定 2026-12-30・#3446）: AI校の精神力を学校の強さで広げたので、強豪の投手が動揺しにくくなり、
+            // 替える場面が減った（5000試合の実測 B 0.63→0.56・A 0.60→0.49・S 0.63→0.48。得点と代打は変わらない）。約8試合に1回の差。
+            var floor = tier is "B" or "A" or "S" ? 0.45 : tier is "C" ? 0.7 : 0.8;
             Assert.True(f.Relief >= floor && f.Relief <= 2.2, $"投手交代が目安({floor:F2}〜2.2)外: {tier}={f.Relief:F2}\n{table}");
         }
 
