@@ -15,6 +15,8 @@ namespace KokoSim.Unity.Match
         /// <summary>撮るときの描画の横幅[px]。試合の画質（<see cref="BaseWidth"/>）のままだと、引き伸ばして粗く見える。</summary>
         private const int PhotoStageWidth = 2048;
         private const float PhotoFlight = 0.45f, PhotoStep = 1f / 60f;
+        /// <summary>撮り始めの刻みの端数[s]。0ちょうどだと、足し算の誤差で進むコマが前後する。</summary>
+        private const float PhotoPhase = 0.002f;
 
         /// <summary>
         /// いま映っている絵（喜びの輪）を写し取る。<paramref name="center"/>／<paramref name="size"/>＝切り取る範囲（絵に対する割合・左下が原点）。
@@ -235,8 +237,10 @@ namespace KokoSim.Unity.Match
             ClearPreviewFrame();
             ApplyCalibration(_cal);
             if (defense != null || offense != null) SetTeamColors(defense, offense);
+            SetRootMotion(_batter, true);   // 優勝の場面（負けた打者のうなだれ）が切ったまま＝踏み込みと腰の回転が抜け、頭が肩に隠れる
             SetHandedness(batterLeft, pitcherLeft);
             ResetForNewPlateAppearance();
+            _acc = PhotoPhase;   // 姿勢の刻み（1/PoseFps）の端数が試合から残っていると、撮る瞬間の形が1コマずれる
             return true;
         }
 

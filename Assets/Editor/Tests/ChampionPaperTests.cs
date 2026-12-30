@@ -217,6 +217,30 @@ namespace KokoSim.EditorTests
 
         // ── 写真 ──
 
+        /// <summary>
+        /// 試合のどこで撮っても、打つ瞬間が同じ形になる。姿勢の刻みの端数を持ち越すと1コマずれ、優勝の場面の後は打者の体の動きが切れたままになる。
+        /// </summary>
+        [Test]
+        public void SwingPhoto_IsTheSameWheneverItIsTaken()
+        {
+            using var rig = new DuelStageRig();
+            if (!rig.Available) Assert.Ignore("DuelStageRig が組めない（素体/クリップ未導入の端末）");
+            rig.EnsureSize(960, 600);
+            var hands = new List<Vector3>();
+            for (int k = 0; k < 8; k++)
+            {
+                for (int i = 0; i < 6; i++) rig.Tick(0.0301f + k * 0.0011f);
+                if (k == 4)
+                {
+                    rig.BeginChampionScene(20, true);
+                    for (int i = 0; i < 60; i++) rig.Tick(0.017f);
+                }
+                foreach (var s in rig.ShootSwingPhotos(90, 133, null, null, false, false, DuelStageRig.SwingThrough)) { s.Release(); Object.DestroyImmediate(s); }
+                hands.Add(rig.BatterAnimator.GetBoneTransform(HumanBodyBones.LeftHand).position);
+            }
+            for (int k = 1; k < hands.Count; k++) Assert.That(Vector3.Distance(hands[k], hands[0]), Is.LessThan(0.02f), k + "回目の手の位置");
+        }
+
         /// <summary>輪が映っている間は、組み直さずにその場で撮る。撮ったら場面を畳む。</summary>
         [Test]
         public void RingPhoto_UsesTheSceneAlreadyOnScreen()

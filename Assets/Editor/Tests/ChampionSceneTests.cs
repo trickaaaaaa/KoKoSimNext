@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Nation.Tournaments;
@@ -102,6 +103,11 @@ namespace KokoSim.EditorTests
                     Assert.That(extra.Area, Is.Not.Empty);
                     Assert.That((extra.Month, extra.Day > 0), Is.EqualTo((7, true)), "夏の県大会の決勝は7月");
                     Assert.That(extra.Grades.Values, Is.All.InRange(1, 3));
+                    var bench = RosterService.Active.Where(p => p.UniformNumber > 0).ToList();
+                    Assert.That(extra.Members.Select(m => m.Number), Is.EquivalentTo(bench.Select(p => p.UniformNumber)), "優勝メンバーの紙面は、背番号のある全員");
+                    Assert.That(extra.Members.Count, Is.InRange(ChampionExtra.MinMembers, 20));
+                    Assert.That(extra.Members.Select(m => m.Name), Is.All.Not.Empty);
+                    Assert.That((extra.HomeArea, extra.TournamentTitle, extra.Year > 2000), Is.EqualTo((extra.Area, "検証の大会", true)));
                     return;
                 }
                 finally { SaveGameIO.ResetForNewGame(); }

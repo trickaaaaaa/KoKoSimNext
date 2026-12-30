@@ -137,6 +137,13 @@ namespace KokoSim.Unity.Match
             if (PastForCapture > 0) (input, national) = (input with { Past = PastSample, Kind = KokoSim.Engine.Season.TournamentKind.SummerKoshien }, true);   // 主役の一面の色違い
             var page = ChampionExtra.Compose(input);
             if (page.Layout != (ChampionLayout)(layout % 100)) Debug.LogError("[優勝の号外] 見本 " + layout + " が " + page.Layout + " になった");
+            if (_duelRig != null && _duelRig.Available && !_duelRig.WalkoffSceneActive)   // 紙の後ろに敷く輪も、本番と同じに
+            {
+                _duelRig.SetTeamColors(_managerIsAway ? _awayColors : _homeColors, _managerIsAway ? _homeColors : _awayColors);
+                _duelRig.BeginChampionScene(20, true);
+                for (int i = 0; i < 600 && !_duelRig.RingIsUp; i++) _duelRig.Tick(1f / 30f);
+                _duelRig.RenderNow();
+            }
             OpenPaper(page, input.Result, national);
         }
 #endif
