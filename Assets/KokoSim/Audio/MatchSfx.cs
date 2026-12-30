@@ -24,7 +24,7 @@ namespace KokoSim.Unity.Audio
         private const float HitByPitchBodyVolume = 0.85f;
         private const float HitByPitchLegVolume = 0.75f;
 
-        // 捕球音の段の境目[km/h]。高校生の球速帯（110〜150）を3つに割る
+        // 捕球音の段の境目[km/h]（画面に出る、四捨五入した球速で見る）。高校生の球速帯（110〜150）を3つに割る
         private const float CatchMidKmh = 120f;
         private const float CatchStrongKmh = 140f;
         // 速い球の捕球音の上限（155km/h）。120km/h 以下は従来の直線のまま、そこから上限へ寄せる（耳で決める値）
@@ -43,15 +43,23 @@ namespace KokoSim.Unity.Audio
         private static readonly Dictionary<string, int> _rotation = new();
 
         /// <summary>
+        /// 捕球音の段。境目は<b>画面に出る球速</b>（四捨五入した数字）で決める＝「140」と出た球は、139.6km/h でも強い音になる
+        /// （オーナー決定 2026-12-30）。丸め方は球速の表示（MatchLiveController）と同じ <see cref="Mathf.RoundToInt"/>。
+        /// </summary>
+        internal static string CatchBank(float kmh)
+        {
+            int shown = Mathf.RoundToInt(kmh);
+            return shown >= CatchStrongKmh ? "catch_strong" : shown >= CatchMidKmh ? "catch_mid" : "catch_light";
+        }
+
+        /// <summary>
         /// 捕手の捕球音。<paramref name="velocityKmh"/> が速いほど強い段・大きい音。
         /// 球速が不明（0以下）なら中くらいで鳴らす。
         /// </summary>
         public static void PlayCatch(float velocityKmh)
         {
             float kmh = velocityKmh > 0f ? velocityKmh : 128f;
-            string bank = kmh >= CatchStrongKmh ? "catch_strong"
-                : kmh >= CatchMidKmh ? "catch_mid"
-                : "catch_light";
+            string bank = CatchBank(kmh);
             float s = Mathf.InverseLerp(100f, 155f, kmh);
             float volume = Mathf.Lerp(0.65f, 1.0f, s);
             if (kmh > CatchMidKmh)
