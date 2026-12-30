@@ -18,15 +18,10 @@
 .tr .tr-close:hover { background-color: var(--sbk-rule-soft); }
 
 .tr-body { flex-grow: 1; min-height: 0; flex-direction: row; padding: 10px 26px 12px 12px; }
-.tr-radar { width: 500px; flex-shrink: 0; margin-right: 18px; color: var(--tx-1); }
+.tr-left { width: 500px; flex-shrink: 0; margin-right: 18px; }
+.tr-radar { flex-grow: 1; min-height: 0; color: var(--tx-1); }
+.tr-next { height: 24px; flex-shrink: 0; font-size: 17px; color: var(--tx-1); -unity-text-align: middle-center; }
 .tr-right { flex-grow: 1; flex-basis: 0; min-width: 0; }
-.tr-compare { height: 48px; flex-shrink: 0; flex-direction: row; align-items: center; justify-content: flex-end; }
-.tr-compare__k { font-size: 16px; color: var(--tx-1); }
-.tr-seg { margin-left: 12px; padding: 3px; flex-direction: row; border-radius: 8px; background-color: var(--sbk-rule-soft); }
-.tr .tr-seg__btn { height: 34px; margin: 0; padding: 0 14px; font-size: 16px; color: var(--tx-1); background-color: rgba(0, 0, 0, 0); border-width: 0; border-radius: 6px; }
-.tr .tr-seg__btn:hover { background-color: var(--sbk-sheet); }
-.tr .tr-seg__btn--on, .tr .tr-seg__btn--on:hover { color: var(--color-on-fill); background-color: var(--sbk-ink); }
-
 .tr-rows { flex-grow: 1; min-height: 0; }
 .tr-row { flex-grow: 1; flex-basis: 0; flex-direction: row; align-items: center; border-top-width: 1px; border-top-color: var(--sbk-rule-soft); }
 .tr-row__k { width: 88px; font-size: 20px; color: var(--tx-1); }

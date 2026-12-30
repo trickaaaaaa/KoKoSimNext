@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 県選択 画面（issue #1410・見た目は 2026-12-30 オーナー決定「A 地図と県の紹介」）。タイトルの「はじめから」から来て、
-     日本地図から本拠地の県を選ぶ。左＝地方ごとに色を分けた地図、右＝県の紹介（高校の数・甲子園へ行ける数・夏の決勝の球場）と
+     日本地図から本拠地の県を選ぶ。左＝地方ごとに色を分けた地図、右＝県の紹介（高校の数・秋の大会の形式・夏の決勝の球場）と
      決定のボタン。北海道・東京は押すと拡大図（北北海道/南北海道・東東京/西東京）に替わり、「全国地図へ」で戻れる。
      地図の部品は NewGame/JapanMapElement.cs（Painter2D）が pms-map の中に入る。
 
@@ -40,9 +40,9 @@
                   <ui:VisualElement name="pms-bar-fill" class="pms-bar__fill" />
                 </ui:VisualElement>
               </ui:VisualElement>
-              <ui:VisualElement class="pms-sec pms-sec--row">
-                <ui:Label name="pms-goal-label" class="pms-sec__k f-body-bd" text="" />
-                <ui:Label name="pms-goal" class="pms-goal f-num-bd" text="" />
+              <ui:VisualElement class="pms-sec">
+                <ui:Label class="pms-sec__k f-body-bd" text="秋の大会" />
+                <ui:VisualElement name="pms-autumn" class="pms-steps" />
               </ui:VisualElement>
               <ui:VisualElement class="pms-sec pms-sec--last">
                 <ui:Label class="pms-sec__k f-body-bd" text="夏の決勝の球場" />

@@ -51,24 +51,16 @@ namespace KokoSim.EditorTests
         }
 
         [Test]
-        public void NextOpponentCanBeOverlaid_OnlyDuringATournament()
+        public void TheNextOpponentIsOverlaid_OnlyDuringATournament()
         {
-            Assert.AreEqual(2, TeamStrengthState.CompareTargets().Count);
+            Assert.IsNull(TeamStrengthState.NextOpponent());
+            _panel = new UiPanelForTest("Assets/UI/Components/TeamRankPanel.uxml", 1552, 574);
+            var panel = new TeamRankPanel(_panel.Content);
+            panel.Open(Color.red);
+            Assert.AreEqual("", _panel.Content.Q<Label>("tr-next").text);
             TournamentEntry.Enter(TournamentKind.Summer);
-            var targets = TeamStrengthState.CompareTargets();
-            Assert.AreEqual(3, targets.Count);
-            var next = GameSession.Current.Runner.NextOpponent;
-            StringAssert.Contains(next.Name, targets[0].Label);
-            Assert.AreEqual(OpponentRank.ProfileOf(next).Overall, targets[0].Profile().Overall, 1e-9);
-            Assert.Greater(targets[1].Profile().Overall, targets[0].Profile().Overall - 100);
-        }
-
-        [Test]
-        public void KoshienSchoolsAreStrongerThanTheStartingTeam()
-        {
-            var koshien = TeamStrengthState.CompareTargets().Last();
-            StringAssert.StartsWith(DisplayNames.Current.Koshien, koshien.Label);
-            Assert.Greater(koshien.Profile().Overall, TeamOverall.Of(RosterService.Active) + 20);
+            panel.Refresh(Color.red);
+            StringAssert.EndsWith(GameSession.Current.Runner.NextOpponent.Name, _panel.Content.Q<Label>("tr-next").text);
         }
 
         [Test]
@@ -82,8 +74,6 @@ namespace KokoSim.EditorTests
             Assert.IsTrue(panel.IsOpen);
             _panel.Layout();
             Assert.AreEqual(6, _panel.Content.Query(className: "tr-row").ToList().Count);
-            panel.Compare(1);
-            Assert.IsTrue(_panel.Content.Q("tr-compare-1").ClassListContains("tr-seg__btn--on"));
             panel.Close();
             Assert.IsFalse(panel.IsOpen);
         }

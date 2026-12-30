@@ -30,13 +30,23 @@ namespace KokoSim.EditorTests
             {
                 var p = PrefectureProfile.Of(i);
                 Assert.AreEqual(NationService.Nation.InPrefecture(i).Count(), p.Schools, p.Name);
-                Assert.AreEqual(i == 0 || i == 12 ? 2 : 1, p.GoalSchools, p.Name + " の夏の代表");
                 Assert.AreNotEqual(p.Name, p.Region);
                 Assert.IsNotEmpty(p.Stadium, p.Name);
             }
             Assert.AreEqual(1f, Enumerable.Range(0, 47).Max(i => PrefectureProfile.Of(i).SchoolsRatio), 1e-6f);
             Assert.AreEqual(47, Enumerable.Range(0, 47).Select(i => PrefectureProfile.Of(i).Stadium == "" ? "" : PrefectureProfile.Of(i).Name).Distinct().Count());
         }
+
+        [TestCase(13, "地区予選=7地区・4校ずつのリーグ戦 県大会へ=各組の上位2校 関東大会へ=上位2校")]
+        [TestCase(22, "地区予選=5地区・勝ち抜き戦 県大会へ=各地区の上位6校 東海大会へ=上位3校")]
+        [TestCase(33, "地区予選=4地区・勝ち抜き戦 県大会へ=合わせて32校 中国大会へ=上位3校")]
+        [TestCase(39, "県大会=予選なし・全校の勝ち抜き戦 九州大会へ=上位2校")]
+        [TestCase(25, "府大会=予選なし・全校の勝ち抜き戦 近畿大会へ=上位2校＋決定戦の勝者")]
+        [TestCase(26, "府大会=予選なし・全校の勝ち抜き戦 近畿大会へ=上位3校")]
+        [TestCase(0, "支部予選=10支部・勝ち抜き戦 全道大会へ=各支部の上位3校 神宮大会へ=優勝校")]
+        [TestCase(12, "地区予選=2地区・勝ち抜き戦 都大会へ=合わせて62校 神宮大会へ=優勝校")]
+        public void AutumnFormat_IsTheOneTheGamePlays(int prefecture, string expected)
+            => Assert.AreEqual(expected, string.Join(" ", PrefectureProfile.Of(prefecture).Autumn.Select(a => a.Label + "=" + a.Text)));
 
         [Test]
         public void EveryRegionHasItsOwnColor()
@@ -59,13 +69,33 @@ namespace KokoSim.EditorTests
             var stadium = _panel.Content.Q<Label>("pms-stadium");
             var name = _panel.Content.Q<Label>("pms-name");
             var ok = _panel.Content.Q<Button>("pms-ok");
+            var steps = _panel.Content.Q("pms-autumn");
             for (var i = 0; i < 47; i++)
             {
                 var p = PrefectureProfile.Of(i);
                 stadium.text = p.Stadium;
                 stadium.EnableInClassList("pms-stadium--long", p.Stadium.Length > 12);
                 name.text = p.Name;
+                steps.Clear();
+                foreach (var (label, text) in p.Autumn)
+                {
+                    var row = new VisualElement();
+                    row.AddToClassList("pms-step");
+                    var k = new Label(label);
+                    k.AddToClassList("pms-step__k");
+                    var v = new Label(text);
+                    v.AddToClassList("pms-step__v");
+                    v.AddToClassList("f-body-bd");
+                    row.Add(k);
+                    row.Add(v);
+                    steps.Add(row);
+                }
                 _panel.Layout();
+                foreach (var row in steps.Children())
+                {
+                    Assert.LessOrEqual(UiPanelForTest.NeededWidth((Label)row[0]), 150f, p.Name);
+                    Assert.LessOrEqual(UiPanelForTest.NeededWidth((Label)row[1]), 316f, p.Name);
+                }
                 Assert.LessOrEqual(UiPanelForTest.NeededWidth(stadium), 466f, p.Stadium);
                 Assert.LessOrEqual(UiPanelForTest.NeededWidth(name), 466f, p.Name);
             }

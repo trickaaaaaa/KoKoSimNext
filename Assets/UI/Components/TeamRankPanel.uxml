@@ -11,12 +11,11 @@
             <ui:Button name="tr-close" class="tr-close f-body-bd" text="閉じる" />
         </ui:VisualElement>
         <ui:VisualElement class="tr-body">
-            <ui:VisualElement name="tr-radar" class="tr-radar" />
+            <ui:VisualElement class="tr-left">
+                <ui:VisualElement name="tr-radar" class="tr-radar" />
+                <ui:Label name="tr-next" class="tr-next f-body-bd" text="" />
+            </ui:VisualElement>
             <ui:VisualElement class="tr-right">
-                <ui:VisualElement class="tr-compare">
-                    <ui:Label class="tr-compare__k f-body-bd" text="点線" />
-                    <ui:VisualElement name="tr-seg" class="tr-seg" />
-                </ui:VisualElement>
                 <ui:VisualElement name="tr-rows" class="tr-rows" />
             </ui:VisualElement>
         </ui:VisualElement>

@@ -127,8 +127,22 @@ namespace KokoSim.Unity.NewGame
             SetText("pms-name", p.Name);
             SetText("pms-schools", p.Schools.ToString());
             _root.Q("pms-bar-fill").style.width = Length.Percent(p.SchoolsRatio * 100f);
-            SetText("pms-goal-label", p.GoalLabel);
-            SetText("pms-goal", p.GoalSchools + "校");
+            var autumn = _root.Q("pms-autumn");
+            autumn.Clear();
+            foreach (var (label, text) in p.Autumn)
+            {
+                var row = new VisualElement();
+                row.AddToClassList("pms-step");
+                var k = new Label(label);
+                k.AddToClassList("pms-step__k");
+                k.AddToClassList("f-body");
+                var v = new Label(text);
+                v.AddToClassList("pms-step__v");
+                v.AddToClassList("f-body-bd");
+                row.Add(k);
+                row.Add(v);
+                autumn.Add(row);
+            }
             SetText("pms-stadium", p.Stadium);
             _root.Q<Label>("pms-stadium").EnableInClassList("pms-stadium--long", p.Stadium.Length > 12);
             if (_ok != null) _ok.text = (_map.Selected != null ? JapanMapElement.LabelOf(_map.Selected) : p.Name) + "で始める";

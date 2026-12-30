@@ -33,9 +33,7 @@
 .pms-card__name { font-size: 62px; color: var(--color-on-fill); }
 .pms-card__body { flex-grow: 1; padding: 14px 30px 0 30px; }
 .pms-sec { flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: var(--sbk-rule-soft); }
-.pms-root .pms-sec { padding: 14px 0 20px 0; }
-.pms-sec--row { flex-direction: row; justify-content: space-between; align-items: center; }
-.pms-root .pms-sec--row { padding: 10px 0; }
+.pms-root .pms-sec { padding: 14px 0 16px 0; }
 .pms-sec--last { border-bottom-width: 0; }
 .pms-sec__k { font-size: 18px; color: var(--tx-1); }
 .pms-count { flex-direction: row; align-items: flex-end; height: 144px; margin-bottom: 6px; }
@@ -44,7 +42,10 @@
 .pms-root .pms-count__u { margin-left: 12px; padding-bottom: 18px; }
 .pms-bar { height: 16px; border-radius: 5px; background-color: var(--sbk-rule-soft); overflow: hidden; }
 .pms-bar__fill { height: 16px; border-radius: 5px; background-color: var(--color-cta); }
-.pms-goal { font-size: 58px; color: var(--tx-1); }
+.pms-steps { margin-top: 6px; }
+.pms-step { height: 38px; flex-direction: row; align-items: center; }
+.pms-step__k { width: 150px; flex-shrink: 0; font-size: 19px; color: var(--tx-1); }
+.pms-step__v { flex-grow: 1; font-size: 22px; color: var(--tx-1); white-space: nowrap; }
 .pms-stadium { font-size: 36px; color: var(--tx-1); white-space: nowrap; }
 .pms-root .pms-stadium { margin-top: 6px; }
 .pms-stadium--long { font-size: 26px; }

@@ -3225,7 +3225,7 @@ screens:
 
   # ホームのチームランクを押すと、その場で広がる（2026-12-30 オーナー決定「A ホームに畳む」）。
   - id: team-rank-panel
-    name: "チームランクのパネル（始めた日→3年目→県のベスト8→甲子園に出る学校→大会中は次の相手→閉じる）"
+    name: "チームランクのパネル（始めた日→3年目→閉じる→大会中は次の相手を点線で重ねる）"
     steps:
       - new_game: {seed: 1}
       - call: NewTeamService.Skip()
@@ -3245,12 +3245,9 @@ screens:
       - click: team-strength-row
       - wait: 20
       - shot: 02-year3
-      - click: tr-compare-1
-      - wait: 3
-      - shot: 03-koshien
       - click: tr-close
       - wait: 3
-      - shot: 04-closed
+      - shot: 03-closed
       - advance_to_kind: Summer
       - call: EventService.Clear()
       - show: PlayerList
@@ -3262,7 +3259,7 @@ screens:
       - wait: 5
       - click: team-strength-row
       - wait: 20
-      - shot: 05-next-opponent
+      - shot: 04-next-opponent
 
   # 主将を決める画面（2026-12-30 オーナー決定「A 名簿と1人」）。始めた日（公式戦の欄なし）→ 引退の後 → 選び直す → 判子 → 背番号決定へ
   - id: captain-pick

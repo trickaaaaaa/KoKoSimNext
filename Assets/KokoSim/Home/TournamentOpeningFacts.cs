@@ -16,7 +16,7 @@ namespace KokoSim.Unity.Home
         public string Name = "";
         /// <summary>出場校の数。</summary>
         public int Schools;
-        /// <summary>勝ち上がった先（「甲子園へ」「関東大会へ」「県大会へ」）。先の決まらない大会は空文字＝出さない。</summary>
+        /// <summary>勝ち上がった先（「関東大会へ」「県大会へ」）。夏の県大会（甲子園へ1校は当たり前）と、先の決まらない大会は空文字＝出さない。</summary>
         public string GoalLabel = "";
         /// <summary>勝ち上がれる学校の数。</summary>
         public int GoalSchools;
@@ -52,8 +52,6 @@ namespace KokoSim.Unity.Home
         {
             switch (s.Kind)
             {
-                case TournamentKind.Summer:
-                    return (DisplayNames.Current.Koshien + "へ", 1);
                 case TournamentKind.AutumnDistrict:
                 case TournamentKind.SpringDistrict:
                     return ("県大会へ", s.Runner is BlockLeagueRunner league

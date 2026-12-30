@@ -57,7 +57,7 @@ namespace KokoSim.EditorTests
             StringAssert.EndsWith(f.Name, s.Title);
             StringAssert.DoesNotContain("年", f.Name, "年は上の段に出す");
             Assert.AreEqual(s.Field.Count, f.Schools);
-            Assert.AreEqual((DisplayNames.Current.Koshien + "へ", 1), (f.GoalLabel, f.GoalSchools));
+            Assert.AreEqual("", f.GoalLabel, "甲子園へ1校は当たり前なので書かない（2026-12-30 オーナー指示）");
             Assert.AreEqual(s.NextMatchDateLabel, f.FirstMatch);
             Assert.AreEqual(s.Runner.NextOpponent.Name, f.Opponent);
             Assert.AreEqual(OpponentRank.Of(s.Runner.NextOpponent).ToString(), f.OpponentGrade);

@@ -26,13 +26,6 @@ namespace KokoSim.Unity.Squad
         public List<TeamSupporter> Supporters = new List<TeamSupporter>();
     }
 
-    /// <summary>6角形に重ねて比べる相手。形は選ばれたときに初めて計算する（よその学校の部員を数えるため）。</summary>
-    public sealed class TeamCompareTarget
-    {
-        public string Label = "";
-        public Func<TeamStrength> Profile;
-    }
-
     /// <summary>ホームの「チームランク」に出す一式。</summary>
     public sealed class TeamStrengthView
     {
@@ -102,34 +95,11 @@ namespace KokoSim.Unity.Squad
                 Grade = Tiers.FromDisplayed(value(r)).ToString(),
             }).ToList();
 
-        /// <summary>6角形に重ねられる相手。次の相手は、大会中で決まっているときだけ。</summary>
-        public static List<TeamCompareTarget> CompareTargets()
+        /// <summary>6角形に点線で重ねる次の相手。大会中で決まっているときだけ（それ以外は null）。</summary>
+        public static School NextOpponent()
         {
-            var list = new List<TeamCompareTarget>();
             var session = GameSession.Current;
-            if (session.InTournament && !session.Runner.Finished && session.Runner.NextOpponent is { } next)
-                list.Add(new TeamCompareTarget { Label = "次の相手 " + next.Name, Profile = () => OpponentRank.ProfileOf(next) });
-            var area = PrefectureNames.JapaneseOf(NationService.PrefectureId);
-            list.Add(new TeamCompareTarget
-            {
-                Label = area + "のベスト8くらい",
-                Profile = () => Average(NationService.PrefectureSchools.OrderByDescending(x => x.Strength).Take(8)),
-            });
-            list.Add(new TeamCompareTarget
-            {
-                Label = DisplayNames.Current.Koshien + "に出る学校くらい",
-                Profile = () => Average(NationService.Nation.Schools.GroupBy(x => x.PrefectureId)
-                    .Select(g => g.OrderByDescending(x => x.Strength).First())),
-            });
-            return list;
-        }
-
-        private static TeamStrength Average(IEnumerable<School> schools)
-        {
-            var p = schools.Select(OpponentRank.ProfileOf).ToList();
-            double Mean(Func<TeamStrength, double> f) => p.Average(f);
-            return new TeamStrength(Mean(x => x.Batting), Mean(x => x.Pitching), Mean(x => x.Defense),
-                Mean(x => x.Mobility), Mean(x => x.Depth), Mean(x => x.Mental), Mean(x => x.Overall));
+            return session.InTournament && !session.Runner.Finished ? session.Runner.NextOpponent : null;
         }
     }
 }
