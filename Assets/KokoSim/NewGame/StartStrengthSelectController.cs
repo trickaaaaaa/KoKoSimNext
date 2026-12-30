@@ -1,4 +1,5 @@
 using KokoSim.Engine.Season;
+using KokoSim.Unity.Components;
 using KokoSim.Unity.Shell;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -31,6 +32,11 @@ namespace KokoSim.Unity.NewGame
 
             var strongAim = _root.Q<Label>("sss-strong-aim");
             if (strongAim != null) strongAim.text = StrongAimText(DisplayNames.Current.Koshien);
+            var strongGoal = _root.Q<Label>("sss-strong-goal");
+            if (strongGoal != null) strongGoal.text = "めざせ" + DisplayNames.Current.Koshien;
+            DrawShape(_weak, "sss-weak-radar", StartStrength.Weak);
+            DrawShape(_middle, "sss-middle-radar", StartStrength.Middle);
+            DrawShape(_strong, "sss-strong-radar", StartStrength.Strong);
 
             if (_back != null) _back.clicked += OnBack;
             _weak?.RegisterCallback<ClickEvent>(OnWeak);
@@ -44,6 +50,20 @@ namespace KokoSim.Unity.NewGame
             _weak?.UnregisterCallback<ClickEvent>(OnWeak);
             _middle?.UnregisterCallback<ClickEvent>(OnMiddle);
             _strong?.UnregisterCallback<ClickEvent>(OnStrong);
+        }
+
+        private static readonly CustomStyleProperty<Color> CardColor = new CustomStyleProperty<Color>("--sss-color");
+
+        /// <summary>始めたときの6つの力の形。強さは形の大きさだけで見せる（数字は出さない）。</summary>
+        private void DrawShape(VisualElement card, string radarName, StartStrength strength)
+        {
+            if (card == null) return;
+            var radar = new RadarChartView(_root.Q(radarName), 0.38f, 1.18f, RadarLabelSize.Large);
+            radar.SetData(TeamRadarAxes.WithoutNumbers(StartStrengthShapes.Of(strength)), "D");
+            card.RegisterCallback<CustomStyleResolvedEvent>(e =>
+            {
+                if (e.customStyle.TryGetValue(CardColor, out var color)) radar.SetAccent(color);
+            });
         }
 
         /// <summary>「強豪」のカードの文。大会名は表示名の表から差し込む（実名を UXML に直書きしない・#1319）。</summary>

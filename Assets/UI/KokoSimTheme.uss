@@ -326,7 +326,6 @@ Button.tp-cta:hover { background-color: var(--color-cta-hi); }
 .hm-root .hm-card--side { padding-left: 20px; padding-right: 20px; }
 .hm-root .hm-card--grow { flex-grow: 1; flex-shrink: 1; min-height: 0; margin-bottom: 0; }
 /* 押せるカード（チームランク）。個別指導の枠・今週の出来事の行と同じく乗せたら地の色が変わる。 */
-.hm-root .hm-card--link:hover { background-color: var(--hm-slot); }
 /* 見出しは黒い帯（2026-12-29 オーナー決定）。カードの左右の余白ぶんを負の余白で打ち消し、端から端まで敷く。 */
 .hm-root .hm-card__hd {
     flex-direction: row;
@@ -665,50 +664,13 @@ Button.tp-cta:hover { background-color: var(--color-cta-hi); }
 .hm-root .fd-text { font-size: 16px; color: var(--hm-tx-1); white-space: normal; }
 
 /* ============================================================ */
-/* 見出しと行の器（チーム総合力パネルが使う。もとは選手詳細 #3454） pd2-* */
+/* ランクのチップの大きさ・選手の部品（pd2-*） */
 /* ============================================================ */
-.pd2-scroll { flex-grow: 1; }
 
-.pd2-head { flex-direction: row; align-items: stretch; background-color: var(--color-panel); border-width: 1px; border-color: var(--color-line); margin: 14px; }
-.pd2-headmain { flex-grow: 1; flex-direction: row; align-items: center; justify-content: space-between; padding: 16px 24px; }
-.pd2-nameline { flex-direction: row; align-items: center; }
-.pd2-name { font-size: 32px; letter-spacing: 2px; color: var(--color-chalk); margin-right: 14px; }
-
-.pd2-meta { flex-direction: row; flex-wrap: wrap; margin-top: 10px; }
-.pd2-meta__i { font-size: 18px; color: var(--tx-1); margin-right: 20px; }
-.pd2-overall { align-items: center; padding-left: 24px; border-left-width: 1px; border-left-color: var(--color-line); }
-.pd2-overall__k { font-size: var(--fs-cap); color: var(--tx-1); letter-spacing: 2px; margin-bottom: 8px; }
-.pd2-overall__chip { flex-direction: row; }
 .grade--sm { font-size: 14px; min-width: 22px; width: 22px; height: 22px; padding: 0; margin-right: 0; }
 .grade--lg { font-size: 28px; min-width: 44px; height: 44px; padding: 6px 12px; margin-right: 0; }
 
-/* --- 行/列レイアウト（カードの器は共通 .card。ここは並べ方の容器だけ）---
-   カード本体・見出し帯・寸法修飾子は .card / .card__hd / .card--* に一本化した（design-19）。
-   選手詳細・チーム総合力はこの容器の中に .card を並べる。 */
-.pd2-row { flex-direction: row; margin-left: 14px; margin-right: 0; margin-bottom: 14px; }
-
-/* --- レーダー / 成長 --- */
-.pd2-radar { flex-grow: 1; min-height: 224px; align-items: center; justify-content: center; padding: 8px; }
-.ts-radar { min-height: 500px; }
-/* 右パネル: 6行をパネル高さ全体へ均等分散。数値を指標名より大きく（ダッシュボード視認性） */
-.ts-factors { flex-grow: 1; justify-content: space-between; padding: 20px 20px; }
-/* 指標行は部品辞書 components.uss の .abil-row（--lg 修飾子）に一本化（issue #3）。 */
-/* 分析コメント（弱点）: パネル最下部 */
-.ts-analysis { border-top-width: 1px; border-top-color: var(--color-line); padding: 16px 20px 6px 20px; }
-.ts-analysis__k { font-size: var(--fs-cap); color: var(--tx-1); letter-spacing: 2px; margin-bottom: 4px; }
-.ts-analysis__t { font-size: 19px; color: var(--color-chalk); white-space: normal; }
-.ts-analysis__row { flex-direction: row; flex-wrap: wrap; }
-.ts-analysis__weak { color: var(--color-chalk); margin-right: 8px; }
-/* レーダー軸ラベルは部品辞書 components.uss の radar-axis 系（--lg 修飾子）に一本化（issue #7）。 */
-/* 総合ランク: チップ＋(値) を1行に（1.5倍拡大） */
-.ts-overall-line { flex-direction: row; align-items: center; }
-.ts-overall-value { font-size: 34px; color: var(--color-chalk); margin-left: 8px; }
 .grade--xl { font-size: 40px; min-width: 60px; height: 60px; padding: 8px 18px; margin-right: 0; }
-
-/* チーム総合力パネル: 精神力の行の右に並べるチーム状態の言葉（issue #935・#1600）。 */
-.tsp-cohesion { width: 164px; flex-shrink: 0; margin-left: var(--sp-3); }
-.tsp-cohesion__k { font-size: var(--fs-cap); color: var(--tx-1); margin: 0; padding: 0; }
-.tsp-cohesion__v { font-size: var(--fs-cap); color: var(--color-chalk); margin: 0; padding: 0; white-space: nowrap; }
 
 /* --- 球種チャート（丸の列・部品 PitchChartView。寸法の基準は 480×310） --- */
 /* 中心のボール（160px の画像を縮めて置く。寸法・位置は部品が決める） */
@@ -762,13 +724,11 @@ Button.tp-cta:hover { background-color: var(--color-cta-hi); }
    PlayerDetail / Tournament / Match 等の残存枠線をまとめて無効化し、角丸12へ統一する。
    枠線を残すのは focus/入力/スコアボード格子（sb-cell）と、意味を持つ左アクセントのみ。
    ═══════════════════════════════════════════════════════════════════════ */
-.pd2-head,
 .vs,
 .stat,
 .day {
     border-width: 0;
 }
-.pd2-head,
 .vs,
 .stat,
 .day { border-radius: var(--radius-card); }
@@ -795,23 +755,6 @@ Button.tp-cta:hover { background-color: var(--color-cta-hi); }
     min-width: 360px;
 }
 
-/* 開幕バナー（全画面センター・フェード。opacity はコントローラが制御） */
-.tm-banner {
-    position: absolute;
-    left: 0; top: 0; right: 0; bottom: 0;
-    background-color: rgba(6, 12, 8, 0.88);
-    align-items: center;
-    justify-content: center;
-    display: none;
-}
-.tm-banner__inner { flex-direction: column; align-items: center; }
-.tm-banner__top { font-size: 40px; color: var(--color-lamp); letter-spacing: 3px; }
-.tm-banner__rule { height: 2px; width: 220px; background-color: var(--color-lamp); margin: 14px 0; }
-/* 開幕バナーは暗幕(0.88)の上の劇的告知＝スコアボードと同じ「暗い島は明色文字」。
-   昼で --color-chalk がインク（暗）へ反転するため、常時明色の --sb-ink-1 を使う。 */
-.tm-banner__name { font-size: 26px; color: var(--sb-ink-1); letter-spacing: 2px; }
-.tm-banner__open { font-size: 34px; color: var(--sb-ink-1); letter-spacing: 8px; margin-top: 18px; }
-
 /* 試合開始ダイアログ */
 .tm-dialog__round { font-size: 19px; color: var(--tx-1); letter-spacing: 2px; }
 .tm-dialog__vs { font-size: 24px; color: var(--color-chalk); margin-top: 6px; }
@@ -831,122 +774,6 @@ Button.tp-cta:hover { background-color: var(--color-cta-hi); }
 .tm-btn--primary { background-color: var(--color-cta); color: var(--color-on-fill); border-width: 0; }
 .tm-btn--ghost { background-color: var(--color-panel-deep); color: var(--color-chalk); border-width: 1px; border-color: var(--color-line); }
 
-/* ===== 新チーム発足：次期主将の指名モーダル（設計書09 §8・案C 左リスト＋右詳細） =====
-   同一document内オーバーレイ（部品辞書の modal-scrim / modal-card を使用）。既定は display:none。
-   列幅はヘッダーとデータ行が同じトークンを参照する（横ずれの構造対策・UI-BUILD-METHOD Step 1）。
-   強調はこのモーダル内で「選択中の行」（--sky。データ画面では墨）と「主要ボタン」（応援団赤）の2箇所だけに絞る（UI原則②）。 */
-/* チーム状態の欄（最長「ちょっとギクシャク」≈150px・issue #2364）の分だけ、共通の --modal-lg-w（900）より50px広い（950）。 */
-/* 幅は候補リストの名前列に最長の6文字（姓3＋名3）が収まる値（issue #2407）。 */
-.nt-card { width: 950px; padding: 20px 24px 18px 24px; }
-
-.nt-hd { flex-direction: row; align-items: center; justify-content: space-between; flex-shrink: 0; }
-.nt-hd__t { font-size: var(--fs-page); color: var(--color-chalk); letter-spacing: 2px; }
-.nt-hd__s { font-size: var(--fs-label); color: var(--tx-1); }
-.nt-lead { font-size: var(--fs-label); color: var(--tx-1); margin-top: 4px; margin-bottom: 12px; flex-shrink: 0; white-space: normal; }
-
-/* 高さは主将指名だけ大きいモーダル共通（--modal-lg-body-h）より高い --modal-nt-body-h（issue #869/#861/#1533）。 */
-.nt-body { flex-direction: row; height: var(--modal-nt-body-h); flex-shrink: 0; }
-
-/* 左：候補リスト */
-.nt-list { flex-grow: 1; flex-basis: 0; min-width: 0; background-color: var(--color-panel); border-radius: var(--radius-card); padding: 6px 8px 8px 8px; }
-.nt-th { flex-direction: row; align-items: center; height: 46px; flex-shrink: 0;
-    border-bottom-width: 1px; border-bottom-color: var(--color-line); }
-.nt-th__c { font-size: var(--fs-cap); color: var(--tx-1); }
-.nt-rows { flex-grow: 1; }
-
-.nt-row { flex-direction: row; align-items: center; height: 32px; flex-shrink: 0; padding-left: 6px;
-    border-left-width: 3px; border-left-color: rgba(0, 0, 0, 0); border-radius: var(--radius-chip); }
-.nt-row:hover { background-color: var(--color-row-hover); }
-.nt-row--on { background-color: var(--color-panel-hover); border-left-color: var(--sky); }
-
-.nt-c-no { width: 34px; flex-shrink: 0; -unity-text-align: middle-right; padding-right: 8px;
-    font-size: var(--fs-label); color: var(--tx-1); }
-.nt-c-name { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: var(--fs-body); color: var(--color-chalk);
-    -unity-text-align: middle-left; }
-.nt-th .nt-c-name { font-size: var(--fs-cap); color: var(--tx-1); }
-
-.nt-c-rank { width: 92px; flex-shrink: 0; flex-direction: row; justify-content: center; align-items: center;
-    -unity-text-align: middle-center; }
-.nt-c-state { width: 156px; flex-shrink: 0; -unity-text-align: middle-center; font-size: var(--fs-cap); color: var(--color-chalk); white-space: nowrap; }
-.nt-th .nt-c-state { color: var(--tx-1); white-space: normal; }
-.nt-th .nt-c-rank { white-space: normal; }
-.nt-c-mental { width: 46px; flex-shrink: 0; -unity-text-align: middle-right; padding-right: 8px;
-    font-size: var(--fs-label); color: var(--color-chalk); }
-
-/* 右：選択中の詳細 */
-.nt-detail { width: var(--modal-lg-detail-w); flex-shrink: 0; margin-left: 12px; background-color: var(--color-panel);
-    border-radius: var(--radius-card); padding: 12px 14px; overflow: hidden; }
-.nt-d__name { font-size: 22px; color: var(--color-chalk); }
-.nt-d__sub { margin-top: 2px; }
-.nt-d__hand { font-size: var(--fs-cap); color: var(--tx-1); }
-.nt-d__radar { height: var(--nt-radar-h); flex-shrink: 0; margin-top: 4px; }
-.nt-d__facts { flex-direction: row; flex-wrap: wrap; margin-top: 6px; flex-shrink: 0; }
-.nt-fact { flex-direction: row; align-items: center; width: 50%; height: 26px; flex-shrink: 0; }
-.nt-fact--wide { width: 100%; }
-.nt-fact__k { font-size: var(--fs-cap); color: var(--tx-1); flex-grow: 1; flex-basis: 0; min-width: 0;
-    -unity-text-align: middle-left; }
-.nt-fact__chip { flex-direction: row; align-items: center; justify-content: flex-end; padding-right: 10px; }
-.nt-fact__v { font-size: var(--fs-label); color: var(--color-chalk); -unity-text-align: middle-right; padding-right: 10px; }
-.nt-d__cap { font-size: var(--fs-cap); color: var(--tx-1); margin-top: 8px; letter-spacing: 1px; }
-.nt-d__skills { flex-direction: row; flex-wrap: wrap; margin-top: 4px; flex-grow: 1; overflow: hidden; }
-.nt-skill { font-size: var(--fs-cap); color: var(--color-chalk); background-color: var(--color-panel-deep);
-    border-radius: var(--radius-chip); padding: 2px 8px; margin-right: 4px; margin-top: 4px; }
-.nt-skill--none { color: var(--tx-2); background-color: rgba(0, 0, 0, 0); padding-left: 0; }
-
-/* 足元：注記＋主要CTA（1画面1つ・大きく。UI原則⑦） */
-.nt-foot { flex-direction: row; align-items: center; justify-content: space-between; margin-top: 14px; flex-shrink: 0; }
-.nt-foot__note { font-size: var(--fs-cap); color: var(--tx-1); flex-grow: 1; flex-basis: 0; min-width: 0; }
-.nt-ok { min-width: 220px; margin-right: 0; }
-
-/* ===== 監督オファー：転任の選択（設計書04 §1.3・issue「監督の転任システムが実ゲームに完全未配線」） =====
-   新チーム発足モーダル（nt-*）と同じ「左リスト＋右詳細」（部品辞書の modal-scrim / modal-card を使用）。
-   列幅はヘッダーとデータ行が同じトークンを参照する（UI-BUILD-METHOD Step 1）。
-   強調はこのモーダル内で「選択中の行」（--sky。データ画面では墨）と「主要ボタン」（応援団赤）の2箇所だけに絞る（UI原則②）。 */
-.xt-card { width: var(--modal-lg-w); padding: 20px 24px 18px 24px; }
-
-.xt-hd { flex-direction: row; align-items: center; justify-content: space-between; flex-shrink: 0; }
-.xt-hd__t { font-size: var(--fs-page); color: var(--color-chalk); letter-spacing: 2px; }
-.xt-lead { font-size: var(--fs-label); color: var(--tx-1); margin-top: 4px; margin-bottom: 12px; flex-shrink: 0; white-space: normal; }
-
-/* 高さは候補10校＋残留の11行がスクロールなしで全部見える値（トークン --modal-lg-body-h。issue #869）。 */
-.xt-body { flex-direction: row; height: var(--modal-lg-body-h); flex-shrink: 0; }
-
-/* 左：候補リスト（残留＋オファー校） */
-.xt-list { flex-grow: 1; flex-basis: 0; min-width: 0; background-color: var(--color-panel); border-radius: var(--radius-card); padding: 6px 8px 8px 8px; }
-.xt-th { flex-direction: row; align-items: center; height: 26px; flex-shrink: 0;
-    border-bottom-width: 1px; border-bottom-color: var(--color-line); }
-.xt-th .xt-th__c { font-size: var(--fs-cap); color: var(--tx-1); }
-.xt-rows { flex-grow: 1; }
-
-.xt-row { flex-direction: row; align-items: center; height: 32px; flex-shrink: 0; padding-left: 6px;
-    border-left-width: 3px; border-left-color: rgba(0, 0, 0, 0); border-radius: var(--radius-chip); }
-.xt-row:hover { background-color: var(--color-row-hover); }
-.xt-row--on { background-color: var(--color-panel-hover); border-left-color: var(--sky); }
-
-.xt-c-name { flex-grow: 1; flex-basis: 0; min-width: 0; margin: 0; padding: 0; -unity-text-align: middle-left; font-size: var(--fs-body); color: var(--color-chalk); }
-.xt-c-pref { width: 90px; flex-shrink: 0; -unity-text-align: middle-left; font-size: var(--fs-label); color: var(--tx-1); }
-.xt-c-rank { width: 46px; flex-shrink: 0; flex-direction: row; justify-content: center; align-items: center; -unity-text-align: middle-center; }
-.xt-c-power { width: 54px; flex-shrink: 0; -unity-text-align: middle-right; padding-right: 8px;
-    font-size: var(--fs-label); color: var(--color-chalk); }
-
-/* 右：選択中の詳細 */
-.xt-detail { width: var(--modal-lg-detail-w); flex-shrink: 0; margin-left: 12px; background-color: var(--color-panel);
-    border-radius: var(--radius-card); padding: 12px 14px; overflow: hidden; }
-.xt-d__name { font-size: 20px; color: var(--color-chalk); }
-.xt-d__sub { font-size: var(--fs-cap); color: var(--tx-1); margin-top: 2px; }
-.xt-d__facts { flex-direction: column; margin-top: 10px; flex-shrink: 0; }
-.xt-fact { flex-direction: row; align-items: center; height: 22px; flex-shrink: 0; }
-.xt-fact__k { font-size: var(--fs-cap); color: var(--tx-1); flex-grow: 1; flex-basis: 0; min-width: 0; }
-.xt-fact__v { font-size: var(--fs-label); color: var(--color-chalk); -unity-text-align: middle-right; padding-right: 2px; }
-
-/* 足元：注記＋主要CTA（1画面1つ・大きく。UI原則⑦） */
-.xt-foot { flex-direction: row; align-items: center; justify-content: space-between; margin-top: 14px; flex-shrink: 0; }
-.xt-foot__note { font-size: var(--fs-cap); color: var(--tx-1); flex-grow: 1; flex-basis: 0; min-width: 0; white-space: normal; }
-.xt-ok { min-width: 200px; margin-right: 0; }
-
-/* ===== 年契約の更新モーダル（設計書04 §1.4a・issue #1034） =====
-   部品辞書の modal-scrim / modal-card / dlg-btn / TierChoice を使う。主ボタンは足元の1つだけ（UI原則②⑦）。
-   本文域は固定高＝ページをめくっても足元のボタンが動かない。 */
 /* 体験版の終了（#1323・配置A）。見出し→校名の2年間→成績の表（32px行）→案内→ボタン。 */
 .de-card { width: 560px; padding: 24px 32px 20px 32px; }
 .de-hd { font-size: var(--fs-page); color: var(--color-chalk); letter-spacing: 2px; margin: 0; padding: 0; }
@@ -965,25 +792,6 @@ Button.tp-cta:hover { background-color: var(--color-cta-hi); }
 .de-card .de-store { align-self: flex-start; margin: var(--sp-3) 0 0 0; min-width: 200px; }
 .de-foot { flex-direction: row; justify-content: space-between; margin-top: var(--sp-4); flex-shrink: 0; }
 .de-foot > Button { margin: 0; }
-
-.crn-card { width: 700px; padding: 20px 24px 18px 24px; }
-.crn-hd { font-size: var(--fs-page); color: var(--color-chalk); letter-spacing: 2px; flex-shrink: 0; margin-bottom: 12px; }
-.crn-body { height: 340px; flex-shrink: 0; }
-.crn-name { font-size: 26px; color: var(--color-chalk); flex-shrink: 0; margin: 0; padding: 0; }
-.crn-sub { font-size: var(--fs-label); color: var(--tx-1); margin: 2px 0 12px 0; padding: 0; flex-shrink: 0; }
-.crn-foot { flex-direction: row; justify-content: flex-end; align-items: center; margin-top: 14px; flex-shrink: 0; }
-
-/* 行内の文字は箱いっぱいに伸ばして上下中央に置く（数字の書体と和文の書体で字面の高さが違い、中央寄せだけだと数字が下へずれる）。 */
-.crn-row { flex-direction: row; align-items: stretch; height: 32px; flex-shrink: 0; }
-.crn-row Label { margin: 0; padding: 0; -unity-text-align: middle-left; }
-.crn-row__name { flex-grow: 1; flex-basis: 0; min-width: 0; font-size: var(--fs-body); color: var(--color-chalk); }
-.crn-row__lv { width: 110px; flex-shrink: 0; font-size: var(--fs-label); color: var(--tx-1); }
-.crn-row__cost { width: 110px; flex-shrink: 0; justify-content: flex-end; align-items: stretch; }
-.crn-row__cost .nu-num { font-size: var(--fs-body); color: var(--color-chalk); -unity-text-align: middle-right; }
-.crn-row__cost .nu-unit { font-size: var(--fs-label); }
-.crn-sep { height: 1px; flex-shrink: 0; background-color: var(--color-line); margin-top: 8px; margin-bottom: 8px; }
-.crn-row .crn-arrow { width: 36px; flex-shrink: 0; -unity-text-align: middle-center; font-size: var(--fs-label); color: var(--tx-1); }
-.crn-warn .nu-num, .crn-warn .nu-unit { color: var(--color-warn); }
 
 /* ═══════════════════════════════════════════════════════════════════════
    design-19 G1 昼スキン上書き（TopBar/nav/CTA）。tokens 反転で全面が昼になった後、
@@ -1221,8 +1029,7 @@ Button.tp-cta:hover { background-color: var(--color-cta-hi); }
     margin: 0 0 var(--sp-3) 0;
 }
 /* hover・選択は枠が2px に太る＝太った分だけ padding を1px詰めて文字を動かさない（.choice-btn と同じ作法）。 */
-.ev__choices .choice-btn:hover,
-.ev__choices .choice-btn--selected { padding: 11px 19px; }
+.ev__choices .choice-btn:hover { padding: 11px 19px; }
 .ev__hint--none { display: none; }
 /* 会話を飛ばす（issue #1496）。「クリックで次へ」の左に同じ大きさの文字で置く。飛ばせない会話・最後の行では消す。 */
 .ev__skip {

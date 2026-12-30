@@ -1,0 +1,46 @@
+/* ═════════════════════════════════════════════════
+   TournamentOpening.uss — 大会の開幕の幕（ホームの全画面の幕・設計書06 §3.10c）
+   上＝決勝の球場の全景、中＝帯（自校の色を C# が流し込む）、下＝暗い地の数字。
+   球場の絵が無いブラウザ体験版（.to--plain）は、自校の色の地にグラウンドの白線を引き、大会名を大きくする。
+   ═════════════════════════════════════════════════ */
+.to-host { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
+
+.to {
+    --to-gold: #E8C76A;
+    --to-gold-pale: #F3DC94;
+    flex-grow: 1;
+}
+.to-photo { position: absolute; left: 0; right: 0; top: 0; height: 424px; background-size: cover; background-position: center bottom; }
+.to-lines { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: none; }
+.to Label { margin: 0; padding: 0; }
+
+.to-stadium { position: absolute; right: 36px; top: 22px; font-size: 26px; color: var(--color-on-fill); background-color: var(--sbk-night); border-radius: 8px; }
+.to .to-stadium { padding: 4px 20px; }
+.to-band-box { position: absolute; left: 0; right: 0; top: 420px; bottom: 236px; }
+.to-band { position: absolute; left: 0; right: 0; top: 0; bottom: 0; padding: 12px 0; justify-content: space-between; }
+.to-band__line { height: 3px; background-color: var(--to-gold); }
+.to-title { flex-grow: 1; align-items: center; justify-content: center; }
+.to-season { font-size: 28px; color: var(--to-gold-pale); letter-spacing: 6px; }
+.to-name { font-size: 78px; color: var(--color-on-fill); letter-spacing: 6px; white-space: nowrap; }
+.to-name--long { font-size: 60px; letter-spacing: 2px; }
+.to-open { font-size: 36px; color: var(--color-on-fill); }
+.to--plain .to-lines { display: flex; }
+.to--plain .to-band-box { top: 70px; bottom: 446px; }   /* マウンドの丸に字を重ねない */
+.to--plain .to-band { display: none; }
+.to--plain .to-season { font-size: 42px; }
+.to--plain .to-name { font-size: 124px; }
+.to--plain .to-name--long { font-size: 76px; }
+.to--plain .to-open { font-size: 68px; }
+
+.to-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 236px; background-color: var(--sbk-night); }
+.to-facts { flex-grow: 1; flex-direction: row; justify-content: center; align-items: center; }
+.to-fact { align-items: center; margin: 0 44px; }
+.to-fact__k { font-size: 24px; color: var(--color-on-fill); }
+.to-fact__v { flex-direction: row; align-items: center; height: 116px; }
+.to-num { font-size: 80px; color: var(--color-on-fill); }
+.to-unit { font-size: 32px; color: var(--color-on-fill); }
+.to .to-unit { margin-left: 8px; padding-top: 30px; }
+.to-opponent { font-size: 60px; color: var(--color-on-fill); white-space: nowrap; }
+.to-opponent--long { font-size: 42px; }
+.to-opponent__rank { margin-left: 16px; }
+.to-opponent__rank .rank-chip { width: 58px; min-width: 58px; height: 64px; padding: 0; margin: 0; flex-shrink: 0; }

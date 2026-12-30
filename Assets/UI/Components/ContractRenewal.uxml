@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 年契約の更新の画面（設計書04 §1.4a・2026-12-30 オーナー決定「A 1枚で全部決める」）。ホームの全画面の幕。中身は ContractRenewalPage が
+     埋める。契約の絵は経営の「カードの棚」と同じ部品なので ManagementScreen.uss を読む。 -->
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="../ManagementScreen.uss" />
+    <Style src="ContractRenewal.uss" />
+    <ui:VisualElement class="cr">
+        <ui:VisualElement class="cr-band">
+            <ui:Label class="cr-band__title f-display" text="年契約の更新" />
+        </ui:VisualElement>
+        <ui:VisualElement class="cr-body">
+            <ui:VisualElement name="cr-cards" class="cr-cards" />
+            <ui:VisualElement class="cr-side">
+                <ui:VisualElement class="cr-paper">
+                    <ui:Label class="cr-paper__title f-display" text="来年度の年額" />
+                    <ui:VisualElement name="cr-rows" />
+                    <ui:VisualElement class="cr-total">
+                        <ui:Label class="cr-total__k f-body-bd" text="合計" />
+                        <ui:VisualElement class="cr-total__box">
+                            <ui:Label name="cr-total" class="cr-total__v f-num-bd" text="" />
+                            <ui:Label class="cr-total__u f-body-bd" text="万円" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="cr-spacer" />
+                    <ui:VisualElement class="cr-fund">
+                        <ui:Label class="cr-fund__k f-body-bd" text="来年度の収支の予測" />
+                        <ui:Label name="cr-net" class="cr-fund__v f-num-bd" text="" />
+                        <ui:Label class="cr-fund__u f-body-bd" text="万円" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="cr-fund">
+                        <ui:Label class="cr-fund__k f-body-bd" text="今年度末の部費の予測" />
+                        <ui:Label name="cr-year-end" class="cr-fund__v f-num-bd" text="" />
+                        <ui:Label class="cr-fund__u f-body-bd" text="万円" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:Button name="cr-ok" class="cr-ok f-body-bd" text="この内容で更新する" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

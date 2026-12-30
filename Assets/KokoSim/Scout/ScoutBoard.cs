@@ -190,15 +190,7 @@ namespace KokoSim.Unity.Scout
 
             var foot = Box("sc-card__foot");
             var done = Box("sc-card__done");
-            var dots = Box("sc-card__dots");
-            for (var i = 0; i < VisitMarks; i++)
-            {
-                var step = Icon(i < r.Visits ? "visit-on" : "visit-off", "visit");
-                step.EnableInClassList("sc-ic--left", i % 2 == 0);   // 左右交互＝歩いてきた足あと
-                dots.Add(step);
-            }
-            if (r.Visits > VisitMarks) dots.Add(Text(r.Visits + "回", "sc-card__visits", "f-num-bd"));
-            done.Add(dots);
+            done.Add(VisitSteps(r.Visits));
             if (!string.IsNullOrEmpty(r.PromiseLabel)) done.Add(UiComponents.PromiseTag(r.PromiseLabel, false));
             foot.Add(done);
             foot.Add(Box("sc-spacer"));
@@ -514,6 +506,20 @@ namespace KokoSim.Unity.Scout
         /// この画面のアイコン（<c>Assets/UI/Images/scout/</c>。枠＝野球帽／訪問＝スパイクの足あと／スカウト網の段＝銅・銀・金のメダル。
         /// 2026-12-29 オーナー決定）。大きさは <paramref name="place"/>（置き場所）で決まる。
         /// </summary>
+        /// <summary>訪問の足あと（お披露目の「スカウトで来た子」でも同じ物を出す）。</summary>
+        internal static VisualElement VisitSteps(int visits)
+        {
+            var dots = Box("sc-card__dots");
+            for (var i = 0; i < VisitMarks; i++)
+            {
+                var step = Icon(i < visits ? "visit-on" : "visit-off", "visit");
+                step.EnableInClassList("sc-ic--left", i % 2 == 0);   // 左右交互＝歩いてきた足あと
+                dots.Add(step);
+            }
+            if (visits > VisitMarks) dots.Add(Text(visits + "回", "sc-card__visits", "f-num-bd"));
+            return dots;
+        }
+
         private static VisualElement Icon(string name, string place) => Box("sc-ic sc-ic--" + name + " sc-ic--at-" + place);
 
         private static Label Text(string text, string classes, string font)

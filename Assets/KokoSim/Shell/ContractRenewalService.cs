@@ -1,66 +1,64 @@
 using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Career;
 using KokoSim.Engine.Season;
 using KokoSim.Unity.Management;
 
 namespace KokoSim.Unity.Shell
 {
+    /// <summary>更新の画面での、その契約の扱い。</summary>
+    public enum RenewalCardState
+    {
+        /// <summary>契約中＝続けるか、やめるかを選ぶ。</summary>
+        Choose,
+        /// <summary>契約していない（新しく契約するのは経営タブ。年度末に始めると、残り1か月分のために1年分を払うことになる）。</summary>
+        Unsigned,
+        /// <summary>スカウト網。変えられるのは夏の大会後だけ（issue #1064）。</summary>
+        Locked,
+    }
+
     /// <summary>選べる段1つ（0＝やめる）。</summary>
-    public sealed class ContractTierOption
+    public sealed class ContractRenewalOption
     {
         public int Level;
         public string Label;
         /// <summary>年額[万円]。</summary>
         public double Cost;
-        /// <summary>効果の1行（経営タブの契約の行と同じ文。未契約の段は空）。</summary>
-        public string Effect;
         public bool Selected;
     }
 
-    /// <summary>更新の1ページ分（系統1つ）。</summary>
+    /// <summary>更新の画面のカード1枚（契約1系統）。</summary>
     public sealed class ContractRenewalCard
     {
+        public string Id;
         public string Name;
-        /// <summary>更新の前に契約していた段。</summary>
-        public int CurrentLevel;
-        public double CurrentCost;
-        public List<ContractTierOption> Options = new List<ContractTierOption>();
+        public RenewalCardState State;
+        /// <summary>いまの段（絵の選び分けに使う）。</summary>
+        public int Level;
+        /// <summary>見出しの右の言葉（「続ける」「やめる」「契約なし」「夏の大会後に決める」）。</summary>
+        public string Status;
+        /// <summary>効果の1行。契約していないものは、最初の段の効果。</summary>
+        public string Effect;
+        /// <summary>来年度の年額[万円]。</summary>
+        public double NextYearCost;
+        public List<ContractRenewalOption> Options = new List<ContractRenewalOption>();
     }
 
-    /// <summary>最終ページの1行（系統1つ分の選択結果）。</summary>
-    public sealed class ContractRenewalSummaryRow
-    {
-        public string Name;
-        public string LevelText;
-        public double Cost;
-        /// <summary>契約中の段から変えたか。</summary>
-        public bool Changed;
-    }
-
-    /// <summary>更新画面の描画材料。ページは「系統ごとのカード」＋最後の確認の1枚。</summary>
+    /// <summary>更新の画面の描画材料。</summary>
     public sealed class ContractRenewalView
     {
-        public string Title;
-        public int PageNumber;
-        public int PageCount;
-        public bool IsSummary;
-        public bool CanGoBack;
-        public ContractRenewalCard Card;
-        public List<ContractRenewalSummaryRow> Rows = new List<ContractRenewalSummaryRow>();
-
-        /// <summary>選んだ段の年額合計[万円]。</summary>
-        public double TotalCost;
-        /// <summary>部費の年間差引[万円]（経営タブの「部費 年間差引」と同じ式）。</summary>
-        public double Net;
-        /// <summary>いまの部費[万円]。</summary>
-        public double Funds;
-        /// <summary>総括のあとの部費の見込み[万円]。</summary>
-        public double ProjectedFunds;
+        public List<ContractRenewalCard> Cards = new List<ContractRenewalCard>();
+        /// <summary>来年度の年額の合計[万円]。選ぶたびに動く。</summary>
+        public double NextYearTotal;
+        /// <summary>来年度の収支の予測[万円]（いまの信頼度と名声のまま、選んだ契約で1年過ごしたとき）。選ぶたびに動く。</summary>
+        public double NextYearNet;
+        /// <summary>今年度の総括のあとの部費の見込み[万円]。やめても今年の年額は引かれるので、選んでも動かない（issue #1298）。</summary>
+        public double YearEndFunds;
     }
 
     /// <summary>
     /// 年契約の更新（issue #1034）。総括（第46週）の前週に会話（events.yaml の contract_renewal）を出し、
-    /// 読み終えたら契約中の年契約を1系統ずつ見せて段を選び直させ、最後に年額合計と部費の見込みを確かめて確定する。
+    /// 読み終えたら全部の年契約を1画面に並べ、契約中のものを続けるかどうか選ばせて確定する。
     /// 判定は engine の <see cref="ContractRenewal"/>、選択の下書きは <see cref="ContractRenewalDraft"/> に1箇所。
     /// 確定するまで契約は変わらず、何も触らず確定すれば従来の自動更新と同じ。
     /// </summary>
@@ -70,7 +68,6 @@ namespace KokoSim.Unity.Shell
         private static readonly CareerCoefficients Career = new CareerCoefficients();
 
         private static ContractRenewalDraft _draft;
-        private static int _page;
 
         /// <summary>更新の待ち（会話を出してから確定するまで立つ）。ホームが会話の消化後に見て、画面を開く。</summary>
         public static bool Pending { get; private set; }
@@ -92,32 +89,12 @@ namespace KokoSim.Unity.Shell
             var draft = new ContractRenewalDraft(ManagerService.ContractList, ManagerService.Contracts);
             if (draft.Defs.Count == 0) return false;
             _draft = draft;
-            _page = 0;
             Pending = true;
             return true;
         }
 
-        /// <summary>カード数＋確認の1枚。</summary>
-        private static int PageCount => _draft == null ? 0 : _draft.Defs.Count + 1;
-
-        private static bool OnSummary => _draft != null && _page >= _draft.Defs.Count;
-
-        public static void Select(int level)
-        {
-            if (_draft == null || OnSummary) return;
-            _draft.SetLevel(_draft.Defs[_page].Id, level);
-        }
-
-        /// <summary>次のページへ。確認ページでは何もしない（確定は <see cref="Confirm"/>）。</summary>
-        public static void Next()
-        {
-            if (_draft != null && !OnSummary) _page++;
-        }
-
-        public static void Back()
-        {
-            if (_page > 0) _page--;
-        }
+        /// <summary>契約中の系統の段を選ぶ（0＝やめる）。</summary>
+        public static void Select(string id, int level) => _draft?.SetLevel(id, level);
 
         /// <summary>選んだ段を契約へ書き戻して待ちを下ろす。上げた段はすぐ効き、やめる・下げるは年度末の予約。第46週の総括はいまの段の年額を引く。</summary>
         public static void Confirm()
@@ -131,7 +108,6 @@ namespace KokoSim.Unity.Shell
         public static void Clear()
         {
             _draft = null;
-            _page = 0;
             Pending = false;
         }
 
@@ -141,59 +117,56 @@ namespace KokoSim.Unity.Shell
             if (_draft == null) return v;
 
             var set = ManagerService.Contracts;
-            var catalog = ManagerService.ContractList;
+            foreach (var def in ManagerService.ContractList.Contracts)
+                if (def.MaxLevel > 0) v.Cards.Add(CardOf(def, set));
+            // 選べるもの → 契約していないもの → スカウト網
+            v.Cards = v.Cards.OrderBy(c => (int)c.State).ToList();
+            v.NextYearTotal = v.Cards.Sum(c => c.NextYearCost);
+
             var m = ManagerService.Manager;
-
-            v.PageCount = PageCount;
-            v.PageNumber = _page + 1;
-            v.IsSummary = OnSummary;
-            v.CanGoBack = _page > 0;
-            v.Title = v.IsSummary ? "年契約の更新" : "年契約の更新 (" + v.PageNumber + "/" + _draft.Defs.Count + ")";
-
-            if (!v.IsSummary)
-            {
-                var def = _draft.Defs[_page];
-                var nowLevel = System.Math.Clamp(set.LevelOf(def.Id), 0, def.MaxLevel);
-                var picked = _draft.LevelOf(def.Id);
-                var card = new ContractRenewalCard
-                {
-                    Name = def.Name,
-                    CurrentLevel = nowLevel,
-                    CurrentCost = def.Tiers[nowLevel].AnnualCost,
-                };
-                for (var lv = 0; lv <= def.MaxLevel; lv++)
-                    card.Options.Add(new ContractTierOption
-                    {
-                        Level = lv,
-                        Label = lv == 0 ? "やめる" : "Lv" + lv,
-                        Cost = def.Tiers[lv].AnnualCost,
-                        Effect = lv == 0 ? "" : ManagementState.ContractEffectText(def.Tiers[lv]),
-                        Selected = lv == picked,
-                    });
-                v.Card = card;
-            }
-
-            foreach (var def in _draft.Defs)
-            {
-                var before = System.Math.Clamp(set.LevelOf(def.Id), 0, def.MaxLevel);
-                var picked = _draft.LevelOf(def.Id);
-                v.Rows.Add(new ContractRenewalSummaryRow
-                {
-                    Name = def.Name,
-                    LevelText = picked == 0 ? "やめる" : "Lv" + picked,
-                    // 総括で引かれる額＝下げた系統はいまの段のまま（解約は年度末・issue #1298）。
-                    Cost = def.Tiers[System.Math.Max(picked, before)].AnnualCost,
-                    Changed = picked != before,
-                });
-            }
-
-            v.TotalCost = _draft.AnnualCost(set);
-            v.Net = CareerEngine.AnnualFundsNet(m.Trust, m.Fame, v.TotalCost, Career, GameSession.Current.CampSkips,
-                GameSession.Current.CampCosts);
-            v.Funds = m.Funds;
-            v.ProjectedFunds = CareerEngine.ProjectedFunds(m.Funds, m.Trust, m.Fame, v.TotalCost, Career, GameSession.Current.CampSkips,
-                GameSession.Current.CampCosts);
+            v.NextYearNet = CareerEngine.AnnualFundsNet(m.Trust, m.Fame, v.NextYearTotal, Career);
+            v.YearEndFunds = CareerEngine.ProjectedFunds(m.Funds, m.Trust, m.Fame, _draft.AnnualCost(set), Career,
+                GameSession.Current.CampSkips, GameSession.Current.CampCosts);
             return v;
         }
+
+        private static ContractRenewalCard CardOf(ContractDef def, ContractSet set)
+        {
+            var now = System.Math.Clamp(set.LevelOf(def.Id), 0, def.MaxLevel);
+            var card = new ContractRenewalCard
+            {
+                Id = def.Id,
+                Name = def.Name,
+                Level = now,
+                Effect = ManagementState.ContractEffectText(def.Tiers[System.Math.Max(1, now)]),
+            };
+            if (def.Id == ScoutPitch.ContractId)
+            {
+                card.State = RenewalCardState.Locked;
+                card.Status = "夏の大会後に決める";
+                card.NextYearCost = def.Tiers[now].AnnualCost;
+                return card;
+            }
+            if (!_draft.Defs.Contains(def))
+            {
+                card.State = RenewalCardState.Unsigned;
+                card.Status = "契約なし";
+                return card;
+            }
+
+            var picked = _draft.LevelOf(def.Id);
+            card.State = RenewalCardState.Choose;
+            card.Status = LabelOf(picked, now);
+            card.NextYearCost = def.Tiers[picked].AnnualCost;
+            for (var lv = def.MaxLevel; lv >= 0; lv--)
+                card.Options.Add(new ContractRenewalOption
+                {
+                    Level = lv, Label = LabelOf(lv, now), Cost = def.Tiers[lv].AnnualCost, Selected = lv == picked,
+                });
+            return card;
+        }
+
+        private static string LabelOf(int level, int now)
+            => level == 0 ? "やめる" : level == now ? "続ける" : level > now ? "上げる" : "下げる";
     }
 }

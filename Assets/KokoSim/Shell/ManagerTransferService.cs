@@ -6,16 +6,24 @@ using KokoSim.Engine.Nation;
 
 namespace KokoSim.Unity.Shell
 {
-    /// <summary>監督オファー一覧の1行（残留 or 移籍先候補1校）。</summary>
+    /// <summary>監督オファーの学校1校（今の学校か、打診の来た学校）。</summary>
     public sealed class TransferOfferRow
     {
-        /// <summary>null＝残留。それ以外は <see cref="TransferCandidate.SchoolId"/>。</summary>
+        /// <summary>null＝今の学校（残留）。それ以外は <see cref="TransferCandidate.SchoolId"/>。</summary>
         public int? SchoolId;
-        public bool IsStay;
         public string SchoolName = "";
         public string PrefectureName = "";
-        public string TierLetter = "";
-        public double Strength;
+        /// <summary>6つの力と総合。いまの部員から出す（よその学校も、転任すれば引き継ぐ部員そのもの）。</summary>
+        public TeamStrength Profile;
+        /// <summary>甲子園に出た回数（「春1回・夏2回」「なし」）。</summary>
+        public string Koshien = "";
+        /// <summary>最後に甲子園へ出た大会（「2027年の夏」）。出たことが無ければ「なし」。</summary>
+        public string LastKoshien = "";
+        /// <summary>部員の数。</summary>
+        public int Players;
+
+        public int Overall => Tiers.DisplayPoints(Profile.Overall);
+        public string TierLetter => Tiers.FromDisplayed(Profile.Overall).ToString();
     }
 
     /// <summary>監督オファー画面に表示する一式（スナップショット）。</summary>
@@ -25,7 +33,10 @@ namespace KokoSim.Unity.Shell
         public string Lead = "";
         /// <summary>残留を選べるか（強制転任は不可＝拒否できない, 設計書04 §1.3）。</summary>
         public bool CanStay;
-        public List<TransferOfferRow> Rows = new List<TransferOfferRow>();
+        /// <summary>今の学校。</summary>
+        public TransferOfferRow Current;
+        /// <summary>打診の来た学校。</summary>
+        public List<TransferOfferRow> Offers = new List<TransferOfferRow>();
     }
 
     /// <summary>
@@ -95,33 +106,54 @@ namespace KokoSim.Unity.Shell
                     break;
             }
 
-            if (view.CanStay)
-            {
-                var self = NationService.ManagerSchool();
-                view.Rows.Add(new TransferOfferRow
-                {
-                    SchoolId = null,
-                    IsStay = true,
-                    SchoolName = NationService.ManagerSchoolDisplayName,
-                    PrefectureName = NationService.PrefectureName(NationService.PrefectureId),
-                    Strength = self.Strength,
-                    TierLetter = Tiers.FromDisplayed(self.Strength).ToString(),
-                });
-            }
+            var own = RosterService.Active;
+            view.Current = Row(NationService.ManagerSchoolId, NationService.ManagerSchoolDisplayName, NationService.PrefectureId,
+                TeamStrengthProfile.Compute(own, TeamStrengthCoeff.Default), own.Count);
+            view.Current.SchoolId = null;
 
             foreach (var c in _candidates)
             {
-                view.Rows.Add(new TransferOfferRow
-                {
-                    SchoolId = c.SchoolId,
-                    // 候補はオファーの時点の校名を持っている＝その後の改名（issue #946）を ID から引き直す。
-                    SchoolName = NationService.DisplayName(c.SchoolId, c.SchoolName),
-                    PrefectureName = NationService.PrefectureName(c.PrefectureId),
-                    Strength = c.Strength,
-                    TierLetter = Tiers.FromDisplayed(c.Strength).ToString(),
-                });
+                var school = NationService.SchoolById(c.SchoolId);
+                if (school == null) continue;
+                // 転任すると引き継ぐ部員そのものから出す＝ここで見た総合が、転任した後の上の帯のチーム総合と同じになる
+                // （対戦相手としての総合 OpponentRank は、試合に出る布陣から出すので数点ずれる）。
+                var arriving = TransferRosterConversion.ToManagerRoster(
+                    NationService.Rosters.PeekRoster(school, GameClock.YearIndex), 1, GameSeed.Master).Players;
+                // 候補はオファーの時点の校名を持っている＝その後の改名（issue #946）を ID から引き直す。
+                view.Offers.Add(Row(c.SchoolId, NationService.DisplayName(c.SchoolId, c.SchoolName), c.PrefectureId,
+                    TeamStrengthProfile.Compute(arriving, TeamStrengthCoeff.Default), arriving.Count));
             }
             return view;
+        }
+
+        private static TransferOfferRow Row(int schoolId, string name, int prefectureId, TeamStrength profile, int players)
+        {
+            var record = GameSession.Current.Records.For(schoolId);
+            return new TransferOfferRow
+            {
+                SchoolId = schoolId,
+                SchoolName = name,
+                PrefectureName = NationService.PrefectureName(prefectureId),
+                Profile = profile,
+                Koshien = KoshienText(record.SpringAppearances, record.SummerAppearances),
+                LastKoshien = LastKoshienText(record.LastSpringYear, record.LastSummerYear),
+                Players = players,
+            };
+        }
+
+        internal static string KoshienText(int spring, int summer)
+        {
+            var parts = new List<string>();
+            if (spring > 0) parts.Add("春" + spring + "回");
+            if (summer > 0) parts.Add("夏" + summer + "回");
+            return parts.Count == 0 ? "なし" : string.Join("・", parts);
+        }
+
+        internal static string LastKoshienText(int? springYear, int? summerYear)
+        {
+            if (springYear == null && summerYear == null) return "なし";
+            // 同じ年なら、春より夏が後
+            return summerYear >= (springYear ?? int.MinValue) ? summerYear + "年の夏" : springYear + "年の春";
         }
 
         /// <summary>

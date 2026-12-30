@@ -27,7 +27,7 @@ namespace KokoSim.Unity.Match
         // ---- 収録（issue #1176 の割り当て） ----------------------------------------------------
         private const string WoSprintClipName = "AA_Baseball_Defender_Movement_Sprint_Loop";
         /// <summary>喜びの出し方。収録をそのまま流す／立ち姿勢の上でバンザイを手で作る／収録の上半身だけ借りる（下半身は立ち姿勢で止める）。</summary>
-        private enum WoCheerKind { Clip, Banzai, UpperBody }
+        private enum WoCheerKind { Clip, Banzai, UpperBody, NumberOne, Guts }
 
         /// <summary>
         /// 喜ぶ5種類（issue #1195）。勝利の2本はその場で喜ぶ収録そのまま。バンザイは立ち姿勢の収録の上で両腕を骨の後補正で
@@ -88,6 +88,8 @@ namespace KokoSim.Unity.Match
         {
             public Actor A;
             public int RunnerIdx = -1;      // 守備ビューの走者（-1＝ベンチから出る役者）
+            public bool Fielder;            // 守備についていた選手（優勝の場面。走り出すまでは守りの姿勢のまま動かす）
+            public bool Straight;           // 体を進む方向へまっすぐ向けて走る（足の左右は場面が置き直す＝優勝の三振の捕手）
             public bool Winner;             // 人だかりの中心（勝ち越しの走者／本塁打の打者）
             public float TakeoverT = float.PositiveInfinity;   // 走者を再生から引き取る時刻（場面の時計）
             public Vector2 Pos, Slot;
@@ -399,22 +401,24 @@ namespace KokoSim.Unity.Match
             var slots = new List<Vector2>();
             var slotCheer = new List<int>();
             int need = _woMembers.Count - 1;
-            for (int ring = 0; ring < WoRingRadius.Length && slots.Count < need; ring++)
+            var radius = _woChampion ? ChRingRadius : WoRingRadius;
+            var capacity = _woChampion ? ChRingCapacity : WoRingCapacity;
+            for (int ring = 0; ring < radius.Length && slots.Count < need; ring++)
             {
-                int n = Mathf.Min(WoRingCapacity[ring], need - slots.Count);
+                int n = Mathf.Min(capacity[ring], need - slots.Count);
                 float off = ring * 17f;   // 輪ごとに角度をずらす（前後の人が重ならない）
                 for (int j = 0; j < n; j++)
                 {
                     float deg = off + 360f * j / n;
                     float r = deg * Mathf.Deg2Rad;
-                    slots.Add(DuelTuning.WalkoffCenter + new Vector2(Mathf.Sin(r), Mathf.Cos(r)) * WoRingRadius[ring]);
+                    slots.Add(WoCenter + new Vector2(Mathf.Sin(r), Mathf.Cos(r)) * radius[ring]);
                     slotCheer.Add(WoCheerForSlot(ring, j, n));
                 }
             }
             var free = new List<WoMember>();
             foreach (var m in _woMembers)
             {
-                if (m.Winner) m.Slot = DuelTuning.WalkoffCenter;
+                if (m.Winner) m.Slot = WoCenter;
                 else free.Add(m);
             }
             // 来る方向（いまの位置。走者は再生の位置）で近い場所を貪欲に割り当てる
@@ -422,13 +426,13 @@ namespace KokoSim.Unity.Match
             {
                 if (free.Count == 0) break;
                 var slot = slots[si];
-                float sa = Mathf.Atan2(slot.x - DuelTuning.WalkoffCenter.x, slot.y - DuelTuning.WalkoffCenter.y);
+                float sa = Mathf.Atan2(slot.x - WoCenter.x, slot.y - WoCenter.y);
                 int bi = 0;
                 float bd = float.PositiveInfinity;
                 for (int i = 0; i < free.Count; i++)
                 {
                     var p = MemberPos(free[i]);
-                    float ma = Mathf.Atan2(p.x - DuelTuning.WalkoffCenter.x, p.y - DuelTuning.WalkoffCenter.y);
+                    float ma = Mathf.Atan2(p.x - WoCenter.x, p.y - WoCenter.y);
                     float d = Mathf.Abs(Mathf.DeltaAngle(sa * Mathf.Rad2Deg, ma * Mathf.Rad2Deg));
                     if (d < bd) { bd = d; bi = i; }
                 }
@@ -442,9 +446,9 @@ namespace KokoSim.Unity.Match
         /// 輪の j 番目（全 n 人）が喜ぶ種類。固定のずらし（乱数なし）で、輪の隣どうしは必ず別の種類にする
         /// （3つ飛びで巡る。輪を一周して戻る最後の人だけ最初の人と重なるので1つ送る）。輪ごとに出だしをずらす。
         /// </summary>
-        private static int WoCheerForSlot(int ring, int j, int n)
+        private int WoCheerForSlot(int ring, int j, int n)
         {
-            int k = WoCheers.Length;
+            int k = _woChampion ? ChCrowdKinds : WoCheers.Length;
             int kind = (ring * 2 + j * 3) % k;
             if (n > 1 && j == n - 1 && kind == (ring * 2) % k) kind = (kind + 1) % k;
             return kind;
@@ -496,6 +500,7 @@ namespace KokoSim.Unity.Match
             _woPosedThisTick = StepPoseQuantum(deltaTime);
             _woT += deltaTime;
             StepWalkoffScene(deltaTime);
+            if (_woChampion) { PoseChampionCatcher(deltaTime); StepChampionCamera(); }
         }
 
         private void StepWalkoffScene(float dt)
@@ -534,7 +539,7 @@ namespace KokoSim.Unity.Match
                         StartWoRun(m, sprint);
                         break;
                     case WoLeg.Wait:
-                        a.Speed = 0f;
+                        if (!m.Fielder) a.Speed = 0f;
                         if (_woT - _woTGather >= m.Delay) StartWoRun(m, sprint);
                         break;
                     case WoLeg.Run:
@@ -615,7 +620,7 @@ namespace KokoSim.Unity.Match
                 return;
             }
             m.Pos += to / dist * stepM;
-            float moveDir = braking ? TimeoutRunMoveDir : WoSprintMoveDir;
+            float moveDir = m.Straight ? 0f : braking ? TimeoutRunMoveDir : WoSprintMoveDir;
             float vClip = braking ? TimeoutRunVClip : WoSprintVClip;
             m.Yaw = Mathf.MoveTowardsAngle(m.Yaw, YawToward(Vector2.zero, to) - moveDir, 540f * dt);
             a.Speed = Mathf.Clamp(speed / vClip, LocoSpeedMin, LocoSpeedMax);
@@ -625,11 +630,11 @@ namespace KokoSim.Unity.Match
         private void StartWoCheer(WoMember m)
         {
             m.Leg = WoLeg.Cheer;
-            var clip = LoadClip(WoCheers[m.CheerClip].Clip);
+            var clip = LoadClip(WoCheerOf(m).Clip);
             if (clip == null) return;
             m.CheerStartT = _woT;
             m.HopM = 0f;
-            m.PoseDirty = WoCheers[m.CheerClip].Kind != WoCheerKind.Clip;
+            m.PoseDirty = WoCheerOf(m).Kind != WoCheerKind.Clip;
             CrossfadeActorToClip(m.A, clip, m.Phase * clip.length, 0f, 0.25f);
             m.A.IdleClip = clip;   // 終わったら頭からもう一度（喜び続ける）
             m.A.Speed = 1f;
@@ -642,10 +647,12 @@ namespace KokoSim.Unity.Match
         {
             m.PoseDirty = false;
             if (m.A?.Animator == null) return;
-            switch (WoCheers[m.CheerClip].Kind)
+            switch (WoCheerOf(m).Kind)
             {
                 case WoCheerKind.Banzai: ApplyWoBanzai(m); break;
                 case WoCheerKind.UpperBody: ApplyWoUpperBody(m); break;
+                case WoCheerKind.NumberOne: ApplyChNumberOne(m); break;
+                case WoCheerKind.Guts: ApplyChGuts(m); break;
             }
         }
 
@@ -711,10 +718,10 @@ namespace KokoSim.Unity.Match
         private void FaceWo(WoMember m, float dt)
         {
             var target = m.Winner
-                ? DuelTuning.WalkoffCenter + new Vector2(_woBench1B ? 5f : -5f, 2f)
-                : DuelTuning.WalkoffCenter;
+                ? _woChampion ? Vector2.zero : WoCenter + new Vector2(_woBench1B ? 5f : -5f, 2f)
+                : WoCenter;
             float want = YawToward(m.Pos, target);
-            m.Yaw = Mathf.MoveTowardsAngle(m.Yaw, want, 260f * dt);
+            m.Yaw = WoCheerOf(m).Kind == WoCheerKind.Guts ? ChGutsYaw(m, want) : Mathf.MoveTowardsAngle(m.Yaw, want, 260f * dt);
             PlaceFielder(m.A, m.Pos.x, m.Pos.y, m.Yaw);
             if (m.HopM > 0f)   // 接地の補正（PlaceFielder）のあとに足す＝跳ねが接地に吸われない
             {
@@ -732,10 +739,15 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public void EndWalkoffScene()
         {
+            _chArm = -1f;
+            _chDuel = _chFromDuel = _chCatcherUp = false;
+            _chRise = null;
+            _chRunW = 0f;
             if (!_woArmed && !_woActive) return;
             bool wasActive = _woActive;
             _woArmed = false;
             _woActive = false;
+            _woChampion = false;
             _woMembers.Clear();
             foreach (var a in _woPool)
             {

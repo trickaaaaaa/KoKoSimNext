@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Template name="TopBar" src="Components/TopBar.uxml" />
+    <ui:Template name="FreshmanShowcase" src="Components/FreshmanShowcase.uxml" />
+    <ui:Template name="CaptainPick" src="Components/CaptainPick.uxml" />
+    <ui:Template name="TournamentOpening" src="Components/TournamentOpening.uxml" />
+    <ui:Template name="ContractRenewal" src="Components/ContractRenewal.uxml" />
+    <ui:Template name="TransferOffer" src="Components/TransferOffer.uxml" />
     <Style src="tokens.uss" />
     <Style src="KokoSimTheme.uss" />
     <Style src="Components/components.uss" />
@@ -88,7 +93,7 @@
 
         <!-- 左：チームランク（縦に伸ばす）／故障者 -->
         <ui:VisualElement class="hm-col hm-col--a">
-          <ui:VisualElement name="team-strength-row" class="hm-card hm-card--grow hm-card--link">
+          <ui:VisualElement class="hm-card hm-card--grow">
             <ui:VisualElement class="hm-card__hd">
               <ui:Label class="hm-card__title" text="チームランク" />
               <ui:VisualElement class="hm-card__hd-right">
@@ -255,16 +260,6 @@
         </ui:VisualElement>
       </ui:VisualElement>
 
-      <!-- 大会モード: 開幕バナー（全画面センター・フェード）。既定は非表示、コントローラが出す。 -->
-      <ui:VisualElement name="tm-banner" class="ui-root tm-banner">
-        <ui:VisualElement class="tm-banner__inner">
-          <ui:Label name="tm-banner-top" class="tm-banner__top" text="2028年　夏" />
-          <ui:VisualElement class="tm-banner__rule" />
-          <ui:Label name="tm-banner-name" class="tm-banner__name" text="選手権神奈川大会" />
-          <ui:Label class="tm-banner__open" text="開　幕" />
-        </ui:VisualElement>
-      </ui:VisualElement>
-
       <!-- 大会モード: 試合開始ダイアログ（はい／いいえ）。 -->
       <ui:VisualElement name="tm-dialog" class="ui-root tm-scrim">
         <ui:VisualElement class="tm-card">
@@ -274,96 +269,6 @@
           <ui:VisualElement class="tm-dialog__btns">
             <ui:Button name="tm-dialog-no" class="tm-btn tm-btn--ghost" text="いいえ" />
             <ui:Button name="tm-dialog-yes" class="tm-btn tm-btn--primary" text="はい" />
-          </ui:VisualElement>
-        </ui:VisualElement>
-      </ui:VisualElement>
-
-      <!-- 新チーム発足: 次期主将の指名（設計書09 §8）。左に候補リスト、右に選択中の詳細（案C）。
-           候補は新最上級生。統率力の生値は出さず、可視情報（総合・精神力・性格・特殊能力）で選ばせる。 -->
-      <ui:VisualElement name="nt-modal" class="ui-root modal-scrim">
-        <ui:VisualElement class="modal-card nt-card">
-          <ui:VisualElement class="nt-hd">
-            <ui:Label class="nt-hd__t" text="新チーム始動" />
-            <ui:Label name="nt-retired" class="nt-hd__s" text="" />
-          </ui:VisualElement>
-          <ui:Label name="nt-lead" class="nt-lead" text="" />
-
-          <ui:VisualElement class="nt-body">
-            <!-- 左: 候補リスト（32px行） -->
-            <ui:VisualElement class="nt-list">
-              <ui:VisualElement class="nt-th">
-                <ui:Label class="nt-c-no nt-th__c" text="背" />
-                <ui:Label class="nt-c-name nt-th__c" text="選手" />
-                <ui:Label class="nt-c-mental nt-th__c" text="精神" />
-                <ui:Label class="nt-c-rank nt-th__c" text="試合に&#10;出したとき" />
-                <ui:Label class="nt-c-rank nt-th__c" text="伝令に&#10;出したとき" />
-                <ui:Label class="nt-c-state nt-th__c" text="主将にすると&#10;チーム状態は" />
-              </ui:VisualElement>
-              <ui:ScrollView name="nt-rows" class="nt-rows" />
-            </ui:VisualElement>
-
-            <!-- 右: 選択中の詳細（レーダー＋可視情報＋特殊能力） -->
-            <ui:VisualElement class="nt-detail">
-              <ui:Label name="nt-d-name" class="nt-d__name" text="" />
-              <ui:VisualElement name="nt-d-sub" class="nt-d__sub" />
-              <ui:VisualElement name="nt-d-radar" class="nt-d__radar" />
-              <ui:VisualElement name="nt-d-facts" class="nt-d__facts" />
-              <ui:Label class="nt-d__cap" text="特殊能力" />
-              <ui:VisualElement name="nt-d-skills" class="nt-d__skills" />
-            </ui:VisualElement>
-          </ui:VisualElement>
-
-          <ui:VisualElement class="nt-foot">
-            <ui:Label name="nt-note" class="nt-foot__note" text="" />
-            <ui:Button name="nt-ok" class="tm-btn tm-btn--primary nt-ok" text="この選手を主将にする" />
-          </ui:VisualElement>
-        </ui:VisualElement>
-      </ui:VisualElement>
-
-      <!-- 監督オファー: 転任の選択（設計書04 §1.3）。左に候補（残留＋オファー校）、右に選択中の詳細。
-           強制転任は残留行が無く候補1件のみ＝拒否できない（設計どおり）。 -->
-      <ui:VisualElement name="xt-modal" class="ui-root modal-scrim">
-        <ui:VisualElement class="modal-card xt-card">
-          <ui:VisualElement class="xt-hd">
-            <ui:Label name="xt-hd-title" class="xt-hd__t f-display" text="" />
-          </ui:VisualElement>
-          <ui:Label name="xt-lead" class="xt-lead" text="" />
-
-          <ui:VisualElement class="xt-body">
-            <!-- 左: 候補リスト（32px行） -->
-            <ui:VisualElement class="xt-list">
-              <ui:VisualElement class="xt-th">
-                <ui:Label class="xt-c-name xt-th__c" text="学校" />
-                <ui:Label class="xt-c-pref xt-th__c" text="県" />
-                <ui:Label class="xt-c-rank xt-th__c" text="格" />
-                <ui:Label class="xt-c-power xt-th__c" text="総合" />
-              </ui:VisualElement>
-              <ui:ScrollView name="xt-rows" class="xt-rows" />
-            </ui:VisualElement>
-
-            <!-- 右: 選択中の詳細 -->
-            <ui:VisualElement class="xt-detail">
-              <ui:Label name="xt-d-name" class="xt-d__name f-display" text="" />
-              <ui:Label name="xt-d-sub" class="xt-d__sub" text="" />
-              <ui:VisualElement name="xt-d-facts" class="xt-d__facts" />
-            </ui:VisualElement>
-          </ui:VisualElement>
-
-          <ui:VisualElement class="xt-foot">
-            <ui:Label name="xt-note" class="xt-foot__note" text="" />
-            <ui:Button name="xt-ok" class="tm-btn tm-btn--primary xt-ok" text="" />
-          </ui:VisualElement>
-        </ui:VisualElement>
-      </ui:VisualElement>
-
-      <!-- 年契約の更新（設計書04 §1.4a）。契約中の系統を1枚ずつめくって段を選び、最後に年額合計と部費の見込みを確かめる。 -->
-      <ui:VisualElement name="cr-modal" class="ui-root modal-scrim">
-        <ui:VisualElement class="modal-card crn-card">
-          <ui:Label name="cr-title" class="crn-hd f-display" text="" />
-          <ui:VisualElement name="cr-body" class="crn-body" />
-          <ui:VisualElement class="crn-foot">
-            <ui:Button name="cr-back" class="dlg-btn dlg-btn--ghost" text="戻る" />
-            <ui:Button name="cr-next" class="dlg-btn dlg-btn--primary" text="次へ" />
           </ui:VisualElement>
         </ui:VisualElement>
       </ui:VisualElement>
@@ -394,5 +299,16 @@
         </ui:VisualElement>
       </ui:VisualElement>
 
+
+      <!-- 新入部員のお披露目（4月の入学式の会話の後）。全画面の幕＝上の帯まで覆うので、必ず最後に置く。既定は非表示。 -->
+      <ui:Instance template="FreshmanShowcase" name="fs-host" class="fs-host" />
+      <!-- 主将を決める画面（全画面の幕・中身は CaptainPickView） -->
+      <ui:Instance template="CaptainPick" name="cp-host" class="cp-host" />
+      <!-- 監督オファー（全画面の幕・中身は TransferOfferPage） -->
+      <ui:Instance template="TransferOffer" name="xo-host" class="xo-host" />
+      <!-- 年契約の更新（全画面の幕・中身は ContractRenewalPage） -->
+      <ui:Instance template="ContractRenewal" name="cr-host" class="cr-host" />
+      <!-- 大会の開幕（全画面の幕・中身は TournamentOpeningView） -->
+      <ui:Instance template="TournamentOpening" name="to-host" class="to-host" />
     </ui:VisualElement>
 </ui:UXML>

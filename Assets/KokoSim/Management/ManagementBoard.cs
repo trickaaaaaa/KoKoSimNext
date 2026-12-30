@@ -97,7 +97,7 @@ namespace KokoSim.Unity.Management
             card.name = "mn-card-" + r.Id;
 
             var top = Box("mn-card__top");
-            var picture = Icon(PictureOf(r), "card");
+            var picture = Icon(PictureOf(r.Id, r.Level), "card");
             picture.EnableInClassList("mn-ic--none", r.Level == 0);   // まだ持っていないものは影だけ
             top.Add(picture);
             var title = Box("mn-card__title");
@@ -127,8 +127,8 @@ namespace KokoSim.Unity.Management
         }
 
         /// <summary>絵の名前。スカウト網はスカウト画面と同じ双眼鏡のメダル（段で色が変わる）。</summary>
-        internal static string PictureOf(FacilityLedgerRow r)
-            => r.Id == KokoSim.Engine.Season.ScoutPitch.ContractId ? "net-" + Math.Max(1, r.Level) : r.Id;
+        internal static string PictureOf(string id, int level)
+            => id == KokoSim.Engine.Season.ScoutPitch.ContractId ? "net-" + Math.Max(1, level) : id;
 
         private static VisualElement Effect(LedgerEffect e)
         {
@@ -209,7 +209,7 @@ namespace KokoSim.Unity.Management
 
         // ── 小道具 ─────────────────────────────────────────
         /// <summary>万円の表記（切り捨て＝見える額が費用以上なら買える・#3094。千の位で区切る）。</summary>
-        private static string Man(double value)
+        internal static string Man(double value)
             => double.Parse(FundsText.Floor(value), CultureInfo.InvariantCulture).ToString("#,0", CultureInfo.InvariantCulture);
 
         private static VisualElement Box(string classes)

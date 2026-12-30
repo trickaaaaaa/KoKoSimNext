@@ -72,7 +72,7 @@ namespace KokoSim.Unity.Home
             // キューから外すのは見終わってから（<see cref="EventService.Complete"/>）＝
             // 途中で他のタブへ移っても会話が消えず、ホームへ戻れば離れた行の続きから読める（issue #2408）。
             var next = EventService.Peek();
-            if (next == null) return false;
+            if (next == null || next.LinesRead) return false;   // 読み終えたお披露目は会話でなく演出が続く
 
             _event = next;
             _line = next.CurrentLine;
@@ -91,6 +91,9 @@ namespace KokoSim.Unity.Home
             if (ShowingChoices) return;
             _line++;
             if (_line < _event.Lines.Count) { RenderLine(); return; }
+
+            // 新入部員のお披露目: 監督のひとことの後に演出が続く。キューから外すのは演出を見終わってから。
+            if (EventService.IsFreshmanShowcase(_event.Id)) { _event.LinesRead = true; Close(); return; }
 
             _event = null;
             EventService.Complete();     // ここで初めてキューから外す（見終わった）
@@ -214,6 +217,7 @@ namespace KokoSim.Unity.Home
             // （先頭は見終わるまでキューに残るので Count は 1 以下＝自分だけ）。
             if (_hint != null)
                 _hint.text = _line + 1 < _event.Lines.Count || EventService.Pending.Count > 1
+                             || EventService.IsFreshmanShowcase(_event.Id)
                     ? "クリックで次へ"
                     : "クリックで閉じる";
             // 3択を出している間は「クリックで次へ」を消す（面を押しても進まないので嘘になる）。

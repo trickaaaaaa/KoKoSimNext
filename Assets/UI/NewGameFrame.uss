@@ -1,0 +1,6 @@
+/* ═════════════════════════════════════════════════
+   NewGameFrame.uss — 「はじめから」の県選択と強さ選択で共通の、上の帯
+   ═════════════════════════════════════════════════ */
+.ngf-band { height: 64px; padding: 0 24px 0 32px; flex-shrink: 0; flex-direction: row; align-items: center; background-color: var(--sbk-night); }
+.ngf-band Label.ngf-band__title { font-size: 30px; color: var(--color-on-fill); flex-grow: 1; }
+.ngf-band .tool-btn { flex-shrink: 0; height: 42px; font-size: 18px; }

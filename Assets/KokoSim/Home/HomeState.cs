@@ -1160,17 +1160,22 @@ namespace KokoSim.Unity.Home
         public bool ReachedMatchDay => GameSession.Current.ReachedMatchDay;
         public bool TournamentFinished => GameSession.Current.Runner?.Finished ?? false;
 
-        /// <summary>開幕バナー上段（例「2028年　夏」）。</summary>
+        /// <summary>開幕の幕の上段（例「2028年　夏」）。</summary>
         public string BannerTop
         {
             get
             {
                 var year = KokoSim.Unity.Shell.SeasonClock.TournamentCalendarYear(GameSession.Current.Kind, KokoSim.Unity.Shell.GameClock.YearIndex);
-                return year + "年　" + TournamentKindNames.Of(GameSession.Current.Kind);
+                // 地区予選は、名前のほうに「地区予選」とあるので季節だけにする。
+                var season = GameSession.Current.Kind switch
+                {
+                    TournamentKind.AutumnDistrict => TournamentKindNames.Of(TournamentKind.Autumn),
+                    TournamentKind.SpringDistrict => TournamentKindNames.Of(TournamentKind.Spring),
+                    var kind => TournamentKindNames.Of(kind),
+                };
+                return year + "年　" + season;
             }
         }
-        /// <summary>開幕バナー中段（大会名）。</summary>
-        public string BannerName => GameSession.Current.Title;
 
         /// <summary>次戦ダイアログ用ラウンド名（例「２回戦」）。</summary>
         public string NextRoundLabel => GameSession.Current.Runner?.RoundName ?? "";

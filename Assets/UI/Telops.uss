@@ -122,3 +122,19 @@
 .tl-sy-root { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
 .tl-sy-dim { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(14, 12, 10, 0.24); }
 .tl-sy-img { position: absolute; left: 50%; top: 50%; width: 476px; height: 171px; margin-left: -238px; margin-top: -85.5px; background-image: url("project:///Assets/UI/Telops/Sayonara/sayonara.png"); }
+
+/* ── 優勝（自校が決勝に勝ったとき・「ゲームセット」の代わり） ── */
+.tl-ch-root { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; align-items: center; justify-content: center; overflow: hidden; }
+.tl-ch-flash { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgb(255, 255, 255); opacity: 0; }
+.tl-ch-group { align-items: center; }
+.tl-ch-img { width: 520px; height: 232px; background-image: url("project:///Assets/UI/Telops/Champion/champion.png"); -unity-background-scale-mode: scale-to-fit; }
+.tl-ch-line {
+    margin-top: var(--sp-1);
+    padding: var(--sp-1) var(--sp-4);
+    font-size: var(--fs-callout);
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/ShipporiMinchoB1-ExtraBold.asset?fileID=11400000&guid=7f2420c220fb74dc88a61dafe12284b0&type=2#ShipporiMinchoB1-ExtraBold");
+    color: var(--sb-ink-1);
+    background-color: var(--sb-face);
+    -unity-text-align: middle-center;
+}
+.tl-ch-line--reward { color: var(--sb-face); background-color: rgb(255, 214, 79); }

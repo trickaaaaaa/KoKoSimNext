@@ -314,7 +314,6 @@
 .abil-row__sub { font-size: var(--fs-cap); color: var(--tx-2); margin-top: 2px; }
 .abil-row .rank-chip { margin-right: var(--sp-3); }
 .abil-row__chip-slot { width: 30px; flex-shrink: 0; margin-right: var(--sp-3); }   /* ランク無しの軸（球速, issue #736）でバー位置をそろえる空き */
-.abil-row--lg .abil-row__chip-slot { margin-right: var(--sp-4); }
 .abil-row__bar {
     flex-grow: 1;
     flex-basis: 0;
@@ -366,14 +365,8 @@
 .abil-row--compact .abil-row__note { height: 32px; }
 
 /* 大（チーム総合力パネル）：指標名を太く、数値を大きく、バーを太くする */
-.abil-row--lg .abil-row__name { width: 182px; }
 /* 内訳subは名前列の中で折り返す。既定の nowrap だと長い内訳（投手力の「球種（エース偏重）」等）が
    固定幅182pxを越えて右隣の数値に重なって描画される（fs-cap 13px化で顕在化した衝突）。 */
-.abil-row--lg .abil-row__sub { white-space: normal; }
-.abil-row--lg .abil-row__label { font-size: var(--fs-body); }
-.abil-row--lg .rank-chip { margin-right: var(--sp-4); }
-.abil-row--lg .abil-row__bar { height: 12px; margin-right: var(--sp-4); }
-.abil-row--lg .abil-row__value { width: 58px; font-size: 34px; }
 
 /* ── NumberBadge：背番号バッジ ─────────────────────────────────────── */
 .num-badge {
@@ -2461,23 +2454,12 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     padding: 7px 15px;
     margin: 0 0 var(--sp-2) 0;
 }
-.choice-btn:hover,
-.choice-btn--selected {
+.choice-btn:hover {
     border-width: 2px;
     padding: 6px 14px;
     background-color: var(--sf-card);
 }
 .choice-btn:active { background-color: var(--sf-card); }
-
-/* ── TierChoice：段の選択肢1行（年契約の更新・issue #1034） ─────────────────
-   .choice-btn の器に「段名｜年額（右揃え）｜効果」を列で並べる。列幅は行どうしで揃える。 */
-.tier-choice { flex-direction: row; align-items: stretch; height: 44px; flex-shrink: 0; margin-bottom: var(--sp-2); }
-.tier-choice Label { margin: 0; padding: 0; -unity-text-align: middle-left; color: var(--ink); }
-.tier-choice__lv { width: 88px; flex-shrink: 0; }
-.tier-choice__cost { width: 96px; flex-shrink: 0; justify-content: flex-end; align-items: stretch; margin-right: var(--sp-4); }
-.tier-choice__cost .nu-num { color: var(--ink); -unity-text-align: middle-right; }
-.tier-choice__cost .nu-unit { color: var(--tx-2); }
-.tier-choice__eff { flex-grow: 1; flex-basis: 0; min-width: 0; white-space: normal; }
 
 /* ===== GrowthChart（成長推移の折れ線・issue #1027） =====
    左＝描画面（縦軸の目盛り＋線）、下＝学年の区切り、右＝凡例（色見本＋名前＋今の値）。

@@ -4031,3 +4031,156 @@ captures:
     duel_seconds: 3.5
     video: {from: start, to: end, fps: 24}
     overrides: {DuelTuning.BatterForceLeftForCapture: true, DuelTuning.SwingSideForCapture: 2}
+  # ── 優勝の場面（2026-12-30）。FinalForCapture でこの試合を決勝として扱う（1＝県大会・2＝甲子園）。守って勝った試合の終わりにマウンドへ集まる。manager で勝った側が自校か相手校かを替える ──
+  - id: champion-strikeout
+    name: "優勝の場面・三振で決着"
+    scenario: game-end-strikeout-lab
+    manager: home
+    teams: {away: "青雲学院高校", home: "宮前商工"}
+    colors: {away: 9051, home: 9052}
+    view: panel
+    duel_seconds: 10.0
+    overrides: {MatchLiveController.FinalForCapture: 1}
+    video: {from: start, to: end, fps: 48}
+  - id: champion-koshien
+    name: "優勝の場面・甲子園の決勝"
+    scenario: game-end-strikeout-lab
+    manager: home
+    teams: {away: "青雲学院高校", home: "宮前商工"}
+    colors: {away: 9051, home: 9052}
+    view: panel
+    duel_seconds: 10.0
+    overrides: {MatchLiveController.FinalForCapture: 2}
+    video: {from: start, to: end, fps: 48}
+  - id: champion-sayonara
+    name: "優勝の場面・サヨナラで優勝（サヨナラ → 優勝の順に出る）"
+    scenario: game-end-walkoff-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    duel_seconds: 23.0
+    overrides: {MatchLiveController.FinalForCapture: 1}
+    video: {from: start, to: end, fps: 6}
+  - id: champion-delegated
+    name: "委任で終えた決勝でも、優勝の場面だけは出る"
+    scenario: game-end-strikeout-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    overrides: {MatchLiveController.FinalForCapture: 1}
+    window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.4), shot, wait(1.6), shot, wait(3), shot, wait(3), shot, wait(2), shot]
+  - id: champion-strikeout-left
+    name: "優勝の場面・三振で決着・左投手"
+    scenario: game-end-strikeout-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: rig
+    duel_seconds: 6.0
+    overrides: {MatchLiveController.FinalForCapture: 1, MatchLiveController.PitcherLeftForceForCapture: true}
+    video: {from: start, to: end, fps: 24}
+  - id: champion-fast
+    name: "高速モードのまま終えた決勝でも、優勝の場面だけは出る（終局処理は1回だけ）"
+    scenario: game-end-strikeout-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    overrides: {MatchLiveController.FinalForCapture: 2}
+    window_calls: [FreezeLiveForCapture(false), EnterFastModeForCapture, wait_until(IsGameOver), expect(EndGameCallsForCapture=1), expect(WalkoffSceneActiveForCapture=True), wait(1.5), shot, wait(8), shot]
+  - id: champion-paper
+    name: "優勝の号外（サヨナラ本塁打で決着 → 優勝 → 号外 → つぎへ）"
+    scenario: game-end-walkoff-hr-lab
+    manager: home
+    teams: {away: "青雲学院高校", home: "宮前商工"}
+    colors: {away: 9051, home: 9052}
+    view: panel
+    overrides: {MatchLiveController.FinalForCapture: 1}
+    window_calls: [FreezeLiveForCapture(false), wait_until(ChampionPaperForCapture), wait(1.6), shot, NextFromPaperForCapture, wait(0.3), expect(ChampionPaperForCapture=False), shot]
+  - id: champion-paper-again
+    name: "優勝の号外・主役の一面（2度目の日本一＝青い帯。見本の試合）"
+    scenario: game-end-strikeout-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    overrides: {MatchLiveController.FinalForCapture: 2, MatchLiveController.PastForCapture: 1}
+    window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.3), OpenPaperSampleForCapture(0), wait(1.3), shot]
+  - id: champion-paper-streak
+    name: "優勝の号外（サヨナラで夏3連覇＝連覇記念の紙面）"
+    scenario: game-end-walkoff-hr-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    overrides: {MatchLiveController.FinalForCapture: 2, MatchLiveController.PastForCapture: 2}
+    window_calls: [FreezeLiveForCapture(false), wait_until(IsGameOver), wait(5), OpenPaperForCapture, wait(1.6), shot]
+  - id: champion-paper-both
+    name: "優勝の号外・主役の一面（春夏連覇＝金の帯。見本の試合）"
+    scenario: game-end-strikeout-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    overrides: {MatchLiveController.FinalForCapture: 2, MatchLiveController.PastForCapture: 3}
+    window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.3), OpenPaperSampleForCapture(0), wait(1.3), shot]
+  - id: champion-papers
+    name: "優勝の号外・勝ち方で形の変わる10枚（見本の試合。全員・球場・地元紙・サヨナラ・大逆転・完封・打線爆発・優勝メンバー・連覇記念・昔の新聞）"
+    scenario: game-end-strikeout-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    overrides: {MatchLiveController.FinalForCapture: 1}
+    window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.3), OpenPaperSampleForCapture(1), wait(1.3), shot, OpenPaperSampleForCapture(2), wait(1.3), shot, OpenPaperSampleForCapture(3), wait(1.3), shot, OpenPaperSampleForCapture(4), wait(1.3), shot, OpenPaperSampleForCapture(5), wait(1.3), shot, OpenPaperSampleForCapture(6), wait(1.3), shot, OpenPaperSampleForCapture(7), wait(1.3), shot, OpenPaperSampleForCapture(8), wait(1.3), shot, OpenPaperSampleForCapture(9), wait(1.3), shot, OpenPaperSampleForCapture(10), wait(1.3), shot]
+  - id: champion-papers-long
+    name: "優勝の号外・勝ち方で形の変わる10枚（割り付けがいちばん苦しい中身: 長い校名・3文字の姓・延長12回・6連覇・1つの回に12点。全員・球場・地元紙・サヨナラ・大逆転・完封・打線爆発・優勝メンバー・連覇記念・昔の新聞）"
+    scenario: game-end-strikeout-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    overrides: {MatchLiveController.FinalForCapture: 1}
+    window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.3), OpenPaperSampleForCapture(101), wait(1.3), shot, OpenPaperSampleForCapture(102), wait(1.3), shot, OpenPaperSampleForCapture(103), wait(1.3), shot, OpenPaperSampleForCapture(104), wait(1.3), shot, OpenPaperSampleForCapture(105), wait(1.3), shot, OpenPaperSampleForCapture(106), wait(1.3), shot, OpenPaperSampleForCapture(107), wait(1.3), shot, OpenPaperSampleForCapture(108), wait(1.3), shot, OpenPaperSampleForCapture(109), wait(1.3), shot, OpenPaperSampleForCapture(110), wait(1.3), shot]
+  - id: champion-papers-720
+    name: "優勝の号外を 1280×720 で（画面の拡大率が1でないときの大見出しと縦書き。主役・全員・地元紙・打線爆発・昔の新聞）"
+    scenario: game-end-strikeout-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    size: {w: 1280, h: 720}
+    game_scale: true
+    overrides: {MatchLiveController.FinalForCapture: 1}
+    window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.3), OpenPaperSampleForCapture(0), wait(1.3), shot, OpenPaperSampleForCapture(1), wait(1.3), shot, OpenPaperSampleForCapture(3), wait(1.3), shot, OpenPaperSampleForCapture(7), wait(1.3), shot, OpenPaperSampleForCapture(10), wait(1.3), shot]
+  - id: champion-papers-1080
+    name: "優勝の号外を 1920×1080 で（画面の拡大率が1でないときの大見出しと縦書き。主役・全員・地元紙・打線爆発・昔の新聞）"
+    scenario: game-end-strikeout-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    size: {w: 1920, h: 1080}
+    game_scale: true
+    overrides: {MatchLiveController.FinalForCapture: 1}
+    window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.3), OpenPaperSampleForCapture(0), wait(1.3), shot, OpenPaperSampleForCapture(1), wait(1.3), shot, OpenPaperSampleForCapture(3), wait(1.3), shot, OpenPaperSampleForCapture(7), wait(1.3), shot, OpenPaperSampleForCapture(10), wait(1.3), shot]
+  - id: summer-last-batter
+    name: "夏の最後の打者・空振り三振で崩れ落ちる"
+    scenario: game-end-strikeout-lab
+    manager: away
+    teams: {away: "宮前商工", home: "青雲学院高校"}
+    colors: {away: 9052, home: 9051}
+    view: panel
+    duel_seconds: 4.0
+    overrides: {MatchLiveController.LastSummerForCapture: true}
+    video: {from: start, to: end, fps: 48}
+  - id: summer-last-batter-left
+    name: "夏の最後の打者・左打者で崩れ落ちる"
+    scenario: game-end-strikeout-lab
+    manager: away
+    teams: {away: "宮前商工", home: "青雲学院高校"}
+    colors: {away: 9052, home: 9051}
+    view: panel
+    duel_seconds: 4.0
+    overrides: {MatchLiveController.LastSummerForCapture: true, MatchLiveController.BatterLeftForCapture: true}
+    video: {from: start, to: end, fps: 48}
+  - id: champion-lineout
+    name: "優勝の場面・内野ライナーで決着"
+    scenario: game-end-groundout-lab
+    manager: home
+    force: InfieldLineOut
+    view: panel
+    duel_seconds: 9.0
+    overrides: {MatchLiveController.FinalForCapture: 1}
+    video: {from: start, to: end, fps: 48}

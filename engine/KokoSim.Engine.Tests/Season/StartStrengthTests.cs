@@ -49,8 +49,11 @@ public sealed class StartStrengthTests
     [Fact]
     public void Values_AreTheDecidedOnes()
     {
-        // 決めた値のまま（issue #2365 案B）。人数の約束そのものは下の CappedShare_… が数える。
-        Assert.Equal(84.0, C.MiddleTalentCenterLarge);
+        // 決めた値のまま（強豪は issue #2365 案B・中堅は 2026-12-30 に一律8下げた）。人数の約束そのものは下の CappedShare_… が数える。
+        Assert.Equal(64.0, C.MiddleTalentCenterSmall);
+        Assert.Equal(72.0, C.MiddleTalentCenterMedium);
+        Assert.Equal(76.0, C.MiddleTalentCenterLarge);
+        Assert.Equal(80.0, C.StrongTalentCenterSmall);
         Assert.Equal(84.0, C.StrongTalentCenterMedium);
         Assert.Equal(86.0, C.StrongTalentCenterLarge);
     }
@@ -164,6 +167,22 @@ public sealed class StartStrengthTests
         // 開始名声は強さ相応＝中堅は D 帯、強豪は C 帯。
         Assert.Equal(Tier.D, Tiers.FromStrength(StartStrengths.Fame(StartStrength.Middle, C)!.Value));
         Assert.Equal(Tier.C, Tiers.FromStrength(StartStrengths.Fame(StartStrength.Strong, C)!.Value));
+    }
+
+    /// <summary>
+    /// 中堅と強豪は、始めたときの総合で見て分かるだけ違う（2026-12-30 オーナー決定）。前は中くらいの県で 2 しか違わず、
+    /// 強さ選択の6角形がほとんど同じ形だった。
+    /// </summary>
+    [Theory]
+    [InlineData(57, 8.0)]
+    [InlineData(80, 5.0)]
+    [InlineData(200, 4.0)]
+    public void Middle_IsVisiblyWeakerThanStrong(int schools, double atLeast)
+    {
+        double Mean(StartStrength level) => Enumerable.Range(0, 200)
+            .Average(i => TeamStrengthProfile.Compute(Build(StartStrengths.TalentCenter(level, C, schools), 0x3012UL + (ulong)i), Team).Overall);
+        var gap = Mean(StartStrength.Strong) - Mean(StartStrength.Middle);
+        Assert.True(gap >= atLeast, $"{schools}校: 差 {gap:F1}");
     }
 
     [Fact]

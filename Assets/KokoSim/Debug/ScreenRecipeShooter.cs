@@ -495,13 +495,16 @@ namespace KokoSim.Unity.Debugging
                 foreach (var sc in NationService.Nation.Schools)
                     if (sc.PrefectureId == NationService.PrefectureId) picks.Add(sc);
                 picks.Sort((a, b) => b.Strength.CompareTo(a.Strength));
-                if (picks.Count > 3) picks.RemoveRange(3, picks.Count - 3);
+                var forced = s.Arg == "forced";
+                var count = forced ? 1 : int.TryParse(s.Arg, out var asked) ? asked : 3;
+                if (picks.Count > count) picks.RemoveRange(count, picks.Count - count);
                 if (picks.Count == 0) { Fail(s, "オファー先が見つからない"); yield break; }
                 var cands = new List<KokoSim.Engine.Career.TransferCandidate>();
                 foreach (var pick in picks)
                     cands.Add(new KokoSim.Engine.Career.TransferCandidate(pick.Id, pick.Name, pick.PrefectureId, pick.DistrictId, pick.Strength, pick.Fame));
                 ManagerTransferService.Open(new KokoSim.Engine.Career.TransferResult(
-                    KokoSim.Engine.Career.TransferEventKind.FreeAgentOffer, cands, CanStay: true));
+                    forced ? KokoSim.Engine.Career.TransferEventKind.ForcedTransfer : KokoSim.Engine.Career.TransferEventKind.FreeAgentOffer,
+                    cands, CanStay: !forced));
                 yield return null;
                 _notes.Add($"transfer_offer: {picks.Count}校");
             }

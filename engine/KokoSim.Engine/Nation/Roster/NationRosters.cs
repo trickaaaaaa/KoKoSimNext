@@ -170,10 +170,15 @@ public sealed class NationRosters
     /// </summary>
     public Team PeekTeamFor(School school, int yearIndex, ModernRules? modernRules = null, int? calendarYear = null)
     {
+        return AiTeamBuilder.Build(PeekRoster(school, yearIndex), school, yearIndex, _deps, modernRules, calendarYear);
+    }
+
+    /// <summary>表示用に、学校の部員を<b>保存せずに</b>覗く（<see cref="PeekTeamFor"/> と同じ作法）。受け取った側は書き換えない。</summary>
+    public AiSchoolRoster PeekRoster(School school, int yearIndex)
+    {
         AiSchoolRoster? r;
         lock (_gate) _rosters.TryGetValue(school.Id, out r);
-        r ??= BootstrapFor(school, yearIndex);
-        return AiTeamBuilder.Build(r, school, yearIndex, _deps, modernRules, calendarYear);
+        return r ?? BootstrapFor(school, yearIndex);
     }
 
     /// <summary>

@@ -1867,11 +1867,16 @@ namespace KokoSim.Unity.Shell
         {
             var byId = (System.Func<int, School>)(id => id == NationService.ManagerSchoolId
                 ? NationService.ManagerSchool() : NationService.SchoolById(id));
+            return KnockoutPlacement.FromMatches(matches, byId).Take(DistrictKnockoutAdvance(kind)).Select(s => s.Id).ToList();
+        }
+
+        /// <summary>勝ち抜き戦の地区予選から、自校の地区で県大会へ進める校の数。</summary>
+        public int DistrictKnockoutAdvance(TournamentKind kind)
+        {
             var myDistrict = NationService.DistrictId ?? 0;
-            var take = kind == TournamentKind.SpringDistrict
+            return kind == TournamentKind.SpringDistrict
                 ? DistrictPlanProvider.SpringAdvanceForDistrict(NationService.PrefectureId, myDistrict, SpringExemptIdsThisYear.ToHashSet())
                 : DistrictPlanProvider.AdvanceForDistrict(NationService.PrefectureId, myDistrict);
-            return KnockoutPlacement.FromMatches(matches, byId).Take(take).Select(s => s.Id).ToList();
         }
 
         /// <summary>

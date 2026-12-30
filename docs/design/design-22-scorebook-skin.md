@@ -102,7 +102,7 @@ supersedes: design-19「デーゲーム・フルNB」の面・枠・影・カー
 |---|---|---|
 | **G0 全画面の書体と調子色** | 既定フォント3箇所と `.f-body*` `.f-num*` を Noto へ。移行レジストリの Plex 指定を Noto へ。調子5色の3面同期。オーダー画面の `.sbk` 内の読み替えを撤去（全体側で済むため） | 全画面スクショで崩れ（はみ出し・行高のずれ）の棚卸し。書体の監査で Plex/Oswald ゼロ |
 | **G1 シェル** | TopBar を紙色化（電光ストリップ撤去）・ナビ・`.card`/行パネル/2択の `.sbk` 版。データ画面のルートへ `sbk` を付ける | 全データ画面が「一応スコアブックになる」・崩れの棚卸し |
-| **G2 主要データ画面** | Home / PlayerList / PlayerDetail / MemberSetting / TeamSetting / TrainingPlan / TeamStrengthPanel | 画面別スクショ承認 |
+| **G2 主要データ画面** | Home / PlayerList / PlayerDetail / MemberSetting / TeamSetting / TrainingPlan | 画面別スクショ承認 |
 | **G3 残りのデータ画面** | Scout / Management / Career / Records / PracticeMatch / TournamentPreview / MatchPreview / MatchResult※ / NewGameSetup / SaveSlots / TitleScreen | 画面別スクショ承認 |
 | **G4 正典の反映** | CLAUDE.md「UI原則」・UI-BUILD-METHOD.md・design-16/19 に置換注記。不要になった旧部品・Plex/Oswald の扱い。メモリ更新 | main へのマージ判断 |
 

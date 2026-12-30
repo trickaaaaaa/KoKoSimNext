@@ -16,13 +16,8 @@ namespace KokoSim.Unity.Shell
         public string Number = "–";
         public string Name = "";
         public int GradeYear;
-        public int Mental;
-        /// <summary>スタメンで主将にしたときの底上げの段階（G〜S。式は engine CaptainEffectTiers）。</summary>
-        public string StarterTier = "G";
-        /// <summary>ベンチで伝令に走らせたときの効きの段階（G〜S）。</summary>
-        public string BenchTier = "G";
-        /// <summary>この選手を主将にした場合のチーム状態の言葉（設計書23 §4・issue #1600）。</summary>
-        public string TeamState = "";
+        /// <summary>主将にしたときの効き目（<see cref="CaptainEffectDisplay.Heads"/> と同じ並び・言葉）。</summary>
+        public CaptainEffect[] Effects = new CaptainEffect[0];
         /// <summary>自動選出された暫定主将か（初期選択に使う）。</summary>
         public bool IsInterim;
     }
@@ -30,8 +25,6 @@ namespace KokoSim.Unity.Shell
     /// <summary>新チーム発足ダイアログに表示する一式（スナップショット）。</summary>
     public sealed class NewTeamView
     {
-        public string Headline = "新チーム始動";
-        public string Lead = "";
         public string RetiredLabel = "";
         /// <summary>新規開始の主将指名か（1年目・ゲーム開始時の1回）。</summary>
         public bool AtGameStart;
@@ -91,6 +84,17 @@ namespace KokoSim.Unity.Shell
             Pending = true;
         }
 
+#if UNITY_EDITOR
+        /// <summary>【撮影用】3年生が <paramref name="retired"/> 人引退した直後の、主将の指名待ちにする。</summary>
+        internal static void OpenForCapture(int retired)
+        {
+            RetiredNames.Clear();
+            for (var i = 0; i < retired; i++) RetiredNames.Add("3年生" + (i + 1));
+            StartedYear = GameClock.YearIndex;
+            Pending = true;
+        }
+#endif
+
         /// <summary>新規開始の主将指名を待っているか（1年目で、今年度の新チームはまだ発足していない）。</summary>
         public static bool AtGameStart => Pending && GameClock.YearIndex == 1 && !IsStartedThisYear;
 
@@ -129,13 +133,6 @@ namespace KokoSim.Unity.Shell
             StartedYear = s.NewTeamStartedYear;
         }
 
-        /// <summary>
-        /// 主将の役割の説明（設計書09 §8.1）。試合に出ている間は全員を底上げし、ベンチからは伝令で一点集中で効く。
-        /// 列の見出し（試合に出したとき／伝令に出したとき／主将にしたときのチーム状態）と対で読ませる。
-        /// </summary>
-        public const string CaptainRoleLead =
-            "主将はチームのまとめ役。試合に出ている間は全員の力を少し底上げし、ベンチからは伝令に走らせるとここ一番で大きく効きます。";
-
         public static NewTeamView BuildView()
         {
             var roster = RosterService.Roster;
@@ -143,8 +140,7 @@ namespace KokoSim.Unity.Shell
             var atStart = AtGameStart;
             var view = new NewTeamView
             {
-                Lead = atStart ? CaptainRoleLead : "3年生が引退しました。" + CaptainRoleLead,
-                RetiredLabel = atStart ? "" : RetiredNames.Count + " 名が引退",
+                RetiredLabel = RetiredNames.Count == 0 ? "" : "3年生 " + RetiredNames.Count + "人が引退",
                 AtGameStart = atStart,
             };
 
@@ -156,10 +152,7 @@ namespace KokoSim.Unity.Shell
                     Number = p.UniformNumber >= 1 ? p.UniformNumber.ToString() : "–",
                     Name = p.Name,
                     GradeYear = p.Grade,
-                    Mental = p.Mental,
-                    StarterTier = CaptainEffectTiers.Starter(p).ToString(),
-                    BenchTier = CaptainEffectTiers.Bench(p).ToString(),
-                    TeamState = ChemistryDisplay.TeamStateWord(ChemistryDisplay.CohesionIfCaptain(p)),
+                    Effects = CaptainEffectDisplay.Of(p),
                     IsInterim = p.IsCaptain,
                 });
             }

@@ -1,43 +1,53 @@
-/* ═══════════════════════════════════════════════════════════════════════
-   PrefectureSelect.uss — 県選択 画面の配置のみ（issue #1410）
-   ───────────────────────────────────────────────────────────────────────
-   器（.card / .rule-head / .tool-btn）は部品辞書のまま。地図の色は JapanMapElement が
-   scorebook.uss のトークン（--sbk-*）を直接引く＝ここに色は置かない（UI原則⑤）。
-   ═══════════════════════════════════════════════════════════════════════ */
+/* ═════════════════════════════════════════════════
+   PrefectureSelect.uss — 県選択 画面（issue #1410・見た目は 2026-12-30 オーナー決定「A 地図と県の紹介」）
+   地方の色はここが唯一の置き場（PrefectureSelectController が --pms-r-* を読んで地図へ渡す）。
+   ═════════════════════════════════════════════════ */
 
 .pms-root { flex-grow: 1; }
-
 .pms-root Label { margin: 0; padding: 0; }
 
-.pms-main {
-    flex-grow: 1;
-    min-height: 0;
-    padding-left: var(--sp-4);
-    padding-right: var(--sp-4);
-    padding-top: var(--sp-3);
-    padding-bottom: var(--sp-4);
+.pms-regions {
+    --pms-r-hokkaido: #A9C7DE;
+    --pms-r-tohoku: #B9D3A6;
+    --pms-r-kanto: #F0C98B;
+    --pms-r-tokyo: #E9B27A;
+    --pms-r-hokushinetsu: #C9BFE0;
+    --pms-r-tokai: #F2DE97;
+    --pms-r-kinki: #EDB1A5;
+    --pms-r-chugoku: #BFD9CF;
+    --pms-r-shikoku: #D9CE9B;
+    --pms-r-kyushu: #E3B5CC;
 }
 
-.pms-masthead {
-    flex-direction: row;
-    align-items: center;
-    flex-shrink: 0;
-    margin-bottom: var(--sp-2);
-}
-.pms-masthead__title { flex-grow: 1; }
+.pms-main { flex-grow: 1; min-height: 0; flex-direction: row; padding: 12px 24px 16px 24px; }
+.pms-map { flex-grow: 1; flex-basis: 0; min-width: 0; min-height: 0; margin-right: 16px; }
 
 /* 拡大図から全国地図へ戻るボタンは拡大図のときだけ出す（既定は隠す・コントローラが切り替える） */
-.pms-masthead .tool-btn { flex-shrink: 0; }
 #pms-zoom-back { display: none; }
 
-.pms-card {
-    flex-grow: 1;
-    flex-shrink: 1;
-    min-height: 0;
-    margin-bottom: 0;
-}
-
-.pms-map {
-    flex-grow: 1;
-    min-height: 0;
-}
+/* ── 右の紹介 ── */
+.pms-side { width: 526px; flex-shrink: 0; margin-top: 12px; }
+.pms-card { flex-grow: 1; min-height: 0; background-color: var(--sbk-card); border-radius: var(--sbk-r-panel); overflow: hidden; }
+.pms-card__head { height: 144px; flex-shrink: 0; padding: 0 30px; justify-content: center; background-color: var(--sbk-ink); }
+.pms-card__region { font-size: 18px; color: var(--color-on-fill); }
+.pms-card__name { font-size: 62px; color: var(--color-on-fill); }
+.pms-card__body { flex-grow: 1; padding: 14px 30px 0 30px; }
+.pms-sec { flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: var(--sbk-rule-soft); }
+.pms-root .pms-sec { padding: 14px 0 16px 0; }
+.pms-sec--last { border-bottom-width: 0; }
+.pms-sec__k { font-size: 18px; color: var(--tx-1); }
+.pms-count { flex-direction: row; align-items: flex-end; height: 144px; margin-bottom: 6px; }
+.pms-count__v { font-size: 108px; color: var(--tx-1); }
+.pms-count__u { font-size: 28px; color: var(--tx-1); }
+.pms-root .pms-count__u { margin-left: 12px; padding-bottom: 18px; }
+.pms-bar { height: 16px; border-radius: 5px; background-color: var(--sbk-rule-soft); overflow: hidden; }
+.pms-bar__fill { height: 16px; border-radius: 5px; background-color: var(--color-cta); }
+.pms-steps { margin-top: 6px; }
+.pms-step { height: 38px; flex-direction: row; align-items: center; }
+.pms-step__k { width: 150px; flex-shrink: 0; font-size: 19px; color: var(--tx-1); }
+.pms-step__v { flex-grow: 1; font-size: 22px; color: var(--tx-1); white-space: nowrap; }
+.pms-stadium { font-size: 36px; color: var(--tx-1); white-space: nowrap; }
+.pms-root .pms-stadium { margin-top: 6px; }
+.pms-stadium--long { font-size: 26px; }
+.pms-ok { height: 80px; flex-shrink: 0; margin: 16px 0 0 0; padding: 0; font-size: 28px; color: var(--color-on-fill); background-color: var(--color-cta); border-width: 0; border-radius: var(--sbk-r-panel); }
+.pms-ok:hover { background-color: var(--color-cta-hi); }
