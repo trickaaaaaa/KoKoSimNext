@@ -4086,6 +4086,15 @@ captures:
     view: panel
     overrides: {MatchLiveController.FinalForCapture: 2}
     window_calls: [FreezeLiveForCapture(false), EnterFastModeForCapture, wait_until(IsGameOver), expect(EndGameCallsForCapture=1), expect(WalkoffSceneActiveForCapture=True), wait(1.5), shot, wait(8), shot]
+  - id: champion-paper
+    name: "優勝の号外（三振で決着 → 優勝 → 号外 → つぎへ。いちばん長い校名が勝ち上がりに1つ）"
+    scenario: game-end-walkoff-hr-lab
+    manager: home
+    teams: {away: "青雲学院高校", home: "宮前商工"}
+    colors: {away: 9051, home: 9052}
+    view: panel
+    overrides: {MatchLiveController.FinalForCapture: 1}
+    window_calls: [FreezeLiveForCapture(false), wait_until(ChampionPaperForCapture), wait(1.6), shot, NextFromPaperForCapture, wait(0.3), expect(ChampionPaperForCapture=False), shot]
   - id: champion-lineout
     name: "優勝の場面・内野ライナーで決着"
     scenario: game-end-groundout-lab

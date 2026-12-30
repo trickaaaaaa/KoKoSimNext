@@ -113,13 +113,13 @@ public static class ChampionExtra
     {
         var d = g.Decisive;
         var ace = g.OwnPitching.OrderByDescending(p => p.Outs).ThenBy(p => p.Runs).FirstOrDefault();
-        bool alone = ace is not null && g.OwnPitching.Count == 1;
+        bool alone = g.CompleteGame;
         ChampionHero Pitcher(string feat) => new(true, ace!.SourceId, PlayerNameGenerator.Surname(ace.Name), feat);
         ChampionHero Batter(PlayLogEntry e, string feat) => new(false, e.BatterSourceId, PlayerNameGenerator.Surname(e.BatterName), feat);
 
         if (g.Walkoff && d is not null)
             return Batter(d, d.Result == PlateAppearanceResult.HomeRun ? "サヨナラ弾" : d.Result.IsHit() ? "サヨナラ打" : "サヨナラ");
-        if (alone && ace!.Runs == 0) return Pitcher(ace.StrikeOuts >= ManyStrikeOuts ? ace.StrikeOuts + "K完封" : "完封");
+        if (alone && g.OppRuns == 0) return Pitcher(ace.StrikeOuts >= ManyStrikeOuts ? ace.StrikeOuts + "K完封" : "完封");
         if (alone && ace!.StrikeOuts >= ManyStrikeOuts) return Pitcher(ace.StrikeOuts + "K完投");
         if (alone && ace!.Runs == 1) return Pitcher("1失点完投");
         if (d is { Result: PlateAppearanceResult.HomeRun })
@@ -198,7 +198,7 @@ public static class ChampionExtra
         if (hero.Pitching)
         {
             var p = g.OwnPitching.First(x => x.SourceId == hero.PlayerId && PlayerNameGenerator.Surname(x.Name) == hero.Surname);
-            bool alone = g.OwnPitching.Count == 1;
+            bool alone = g.CompleteGame;
             s.Add((g.OwnPitching[0] == p ? "先発の" : "") + Person(g, p.Name, p.SourceId, "投手") + "が"
                 + (alone ? Kanji(g.Innings) + "回を一人で投げ切った。" : Kanji(p.Outs / 3) + "回を投げた。"));
             s.Add(p.StrikeOuts > 0
@@ -276,10 +276,15 @@ public static class ChampionExtra
         var first = g.OwnPitching[0];
         string starter = "先発の" + Person(g, first.Name, first.SourceId, "投手");
         string title;
-        if (g.OwnPitching.Count == 1)
+        if (g.CompleteGame)
         {
             s.Add(starter + "は" + (first.Runs == 0 ? "得点を許さず、" : Kanji(first.Runs) + "失点で") + Kanji(g.Innings) + "回を投げ切った。");
             title = PlayerNameGenerator.Surname(first.Name) + "が最後まで";
+        }
+        else if (g.OwnPitching.Count == 1)
+        {
+            s.Add(starter + "は" + Kanji(first.Runs) + "失点だった。");
+            title = "全員で守る";
         }
         else
         {
@@ -473,6 +478,8 @@ public static class ChampionExtra
         public readonly bool Walkoff;
         public readonly IReadOnlyList<PitchingLine> OwnPitching;
         public readonly IReadOnlyList<BattingLine> OwnBatting;
+        /// <summary>1人の投手が、守った回のアウトを全部取った。</summary>
+        public readonly bool CompleteGame;
         public readonly List<Half> Halves = new();
         /// <summary>最後まで守ったリードを取った半回。</summary>
         public readonly Half? GoAhead;
@@ -493,6 +500,7 @@ public static class ChampionExtra
             Walkoff = r.WalkoffWin && !input.OwnIsAway;
             OwnPitching = input.OwnIsAway ? r.AwayPitching : r.HomePitching;
             OwnBatting = input.OwnIsAway ? r.AwayBatting : r.HomeBatting;
+            CompleteGame = OwnPitching.Count == 1 && OwnPitching[0].Outs >= r.InningsPlayed * 3;
 
             int own = 0, opp = 0, order = 0;
             for (int i = 0; i < Math.Max(r.AwayLineScore.Count, r.HomeLineScore.Count); i++)

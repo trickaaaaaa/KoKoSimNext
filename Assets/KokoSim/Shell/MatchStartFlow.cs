@@ -107,6 +107,39 @@ namespace KokoSim.Unity.Shell
                 "試合準備中", null);
         }
 
+        /// <summary>決勝なら、勝ったときに見せる物と号外の材料。決勝でなければ null。</summary>
+        private static ChampionTitle TitleOf(GameSession session, LivePlayerMatch live)
+        {
+            var kind = session.Kind;
+            var title = ChampionTitle.For(kind, session.Title, live.RoundsRemaining, RegionalEntry.IsPlayoff(kind, session.Field));
+            if (title == null) return null;
+            int own = NationService.ManagerSchoolId, pref = NationService.PrefectureId;
+            var record = session.Records.For(own);
+            var (month, day) = session.DateOf(kind, session.Runner.NextMatchDay);
+            int year = SeasonClock.CalendarYear(GameClock.YearIndex, GameClock.Week);
+            var road = new System.Collections.Generic.List<ChampionRoadGame>();
+            foreach (var m in session.Runner.BuildBracketView().Matches)
+            {
+                if (!m.ManagerInvolved || m.IsThirdPlace) continue;
+                bool won = m.WinnerId == own;
+                string name = won ? NationService.DisplayName(m.LoserId, m.LoserName) : NationService.DisplayName(m.WinnerId, m.WinnerName);
+                road.Add(new ChampionRoadGame(m.RoundName, KokoSim.Engine.Nation.SchoolNames.Stem(name), won ? m.WinnerScore : m.LoserScore, won ? m.LoserScore : m.WinnerScore));
+            }
+            var grades = new System.Collections.Generic.Dictionary<int, int>();
+            foreach (var p in RosterService.Active) grades[p.Id] = p.Grade;
+            bool regional = kind is KokoSim.Engine.Season.TournamentKind.Regional or KokoSim.Engine.Season.TournamentKind.SpringRegional;
+            title.Extra = new ChampionTitle.ExtraSource
+            {
+                Kind = kind, OwnName = NationService.ManagerSchoolDisplayName, OpponentName = live.OpponentName,
+                Area = regional ? PrefectureNames.RegionDisplayName(PrefectureNames.RegionOf(pref)) : PrefectureNames.ShortOf(pref),
+                KoshienAppearance = kind == KokoSim.Engine.Season.TournamentKind.Summer
+                    ? AppearanceLabel.For(record.SummerAppearances, record.LastSummerYear, year, record.SummerStreak) : "",
+                WonBefore = (kind == KokoSim.Engine.Season.TournamentKind.SummerKoshien ? record.SummerBestResult : record.SpringBestResult) == BestResult.Champion,
+                Year = year, Month = month, Day = day, Road = road, Grades = grades,
+            };
+            return title;
+        }
+
         /// <summary>大会の1試合を観戦画面へ渡す情報（終わったときの後始末 <c>OnComplete</c> は呼び出し元が足す）。</summary>
         internal static MatchLiveController.LiveMatchRequest TournamentRequest(GameSession session, LivePlayerMatch live)
             => new MatchLiveController.LiveMatchRequest
@@ -124,8 +157,7 @@ namespace KokoSim.Unity.Shell
                 HomeSchoolId = live.ManagerIsAway ? live.OpponentId : NationService.ManagerSchoolId,
                 ManagerTacticalSense = ManagerService.TacticalSenseForAi,
                 Crowd = CrowdTurnouts.For(session.Kind, live.RoundsRemaining),   // issue #705
-                Title = ChampionTitle.For(session.Kind, session.Title, live.RoundsRemaining,
-                    RegionalEntry.IsPlayoff(session.Kind, session.Field)),
+                Title = TitleOf(session, live),
                 // アルプスの応援は甲子園だけ（2026-11-08 監督決定）
                 BrassBand = session.Kind is KokoSim.Engine.Season.TournamentKind.SummerKoshien
                     or KokoSim.Engine.Season.TournamentKind.SenbatsuKoshien,

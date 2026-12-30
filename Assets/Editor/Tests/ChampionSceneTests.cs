@@ -75,6 +75,40 @@ namespace KokoSim.EditorTests
             finally { SaveGameIO.ResetForNewGame(); }
         }
 
+        /// <summary>準決勝を勝って決勝へ進むと、号外の材料に、そこまでの勝ち上がり・日付・学年がそろっている。</summary>
+        [Test]
+        public void TheFinal_CarriesTheRoadSoFar_ForTheExtraPage()
+        {
+            for (ulong seed = 1; seed <= 20; seed++)
+            {
+                SaveGameIO.ResetForNewGame();
+                try
+                {
+                    var field = new List<School> { NationService.ManagerSchool() };
+                    foreach (var s in NationService.Nation.Schools)
+                        if (s.Id != NationService.ManagerSchoolId && field.Count < 4) field.Add(s);
+                    var session = GameSession.Current;
+                    session.EnterTournament(TournamentKind.Summer, "検証の大会", new TournamentRunner(field, field[0], new NationCoefficients(),
+                        new Xoshiro256Random(seed), new TournamentSchedule(), "検証の大会", new PlayerMatchResolver()), field);
+                    session.PlayMatch();
+                    if (!session.LastOutcome.ManagerWon) continue;   // 負けた種は飛ばす
+                    var semifinal = session.LastOutcome;
+                    var extra = MatchStartFlow.TournamentRequest(session, session.BeginMatch()).Title.Extra;
+                    Assert.That(extra, Is.Not.Null);
+                    Assert.That(extra.Road.Count, Is.EqualTo(1));
+                    Assert.That((extra.Road[0].OwnScore, extra.Road[0].OpponentScore), Is.EqualTo((semifinal.ManagerScore, semifinal.OpponentScore)));
+                    Assert.That(semifinal.OpponentName, Does.StartWith(extra.Road[0].Opponent));
+                    Assert.That(extra.KoshienAppearance, Is.EqualTo("初出場"));
+                    Assert.That(extra.Area, Is.Not.Empty);
+                    Assert.That((extra.Month, extra.Day > 0), Is.EqualTo((7, true)), "夏の県大会の決勝は7月");
+                    Assert.That(extra.Grades.Values, Is.All.InRange(1, 3));
+                    return;
+                }
+                finally { SaveGameIO.ResetForNewGame(); }
+            }
+            Assert.Fail("前提: 準決勝を勝つ種が見つからない");
+        }
+
         [Test]
         public void OwnTitle_OnlyWhenTheManagersTeamWinsTheFinal()
         {

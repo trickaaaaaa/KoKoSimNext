@@ -1,0 +1,87 @@
+/* ═════════════════════════════════════════════════
+   ChampionPaper.uss — 優勝の号外（試合の画面にかぶせる全画面の幕・2026-12-30 オーナー決定）
+   スポーツ紙の一面。色つきの大見出しは「数字を飾らない・色は控えめ」（.claude/rules/ui.md 7箇条）の例外＝この紙面の間だけ。
+   寸法は 1600×900 の画面に置いた紙（1376×872）の中の座標
+   ═════════════════════════════════════════════════ */
+.cp-host { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
+.cp {
+    --cp-paper: #FBFAF4;
+    --cp-ink: #111111;
+    --cp-red: #D0101B;
+    --cp-blue: #0B4EA2;
+    --cp-yellow: #FFE100;
+    flex-grow: 1;
+    overflow: hidden;
+    background-color: var(--cp-ink);
+}
+.cp Label { margin: 0; padding: 0; }
+/* 大見出しの書体。使う字だけを実行中に焼く（全部の字を持つ書体の資産は作らない） */
+.cp-dela { -unity-font-definition: url("project:///Assets/UI/Fonts/DelaGothicOne-Regular.ttf"); }
+
+.cp-bg { position: absolute; left: -20px; top: -20px; right: -20px; bottom: -20px; background-size: cover; -unity-background-image-tint-color: rgb(84, 78, 70); }
+.cp-paper { position: absolute; left: 30px; top: 14px; width: 1376px; height: 872px; background-color: var(--cp-paper); overflow: hidden; }
+
+/* 主役の写真と、印刷の網点 */
+.cp-photo { position: absolute; left: 0; top: 62px; width: 946px; height: 646px; background-size: cover; background-position: center; }
+.cp-dots { position: absolute; left: 0; top: 62px; width: 946px; height: 646px; background-image: url("project:///Assets/UI/Images/paper/halftone.png"); background-repeat: repeat; background-size: 4px 4px; opacity: 0.16; }
+.cp-sky { position: absolute; left: 944px; top: 0; width: 306px; height: 708px; background-color: rgb(214, 230, 248); }
+.cp-side { position: absolute; right: 0; top: 0; width: 126px; height: 708px; background-color: var(--cp-red); }
+
+/* 見出し */
+.cp-top { position: absolute; left: 0; top: 0; width: 1070px; height: 66px; flex-direction: row; align-items: center; padding-left: 20px; background-color: var(--cp-ink); }
+.cp-top__t { font-size: 42px; color: rgb(255, 255, 255); }
+.cp .cp-top__t--accent { color: var(--cp-yellow); margin-left: 18px; }
+.cp-side-h { position: absolute; right: 0; top: 20px; width: 126px; align-items: center; }
+.cp-name-h { position: absolute; right: 134px; top: 30px; }
+.cp-feat-h { position: absolute; right: 394px; top: 86px; }
+
+/* 題字 */
+.cp-mast { position: absolute; left: 0; top: 66px; width: 76px; height: 286px; align-items: center; background-color: rgb(255, 255, 255); border-width: 2px; border-left-width: 0; border-color: var(--cp-ink); }
+.cp-mast__extra { width: 74px; font-size: 28px; -unity-text-align: middle-center; color: rgb(255, 255, 255); background-color: var(--cp-red); }
+.cp-mast__name { flex-grow: 1; margin-top: 8px; width: 30px; }
+.cp-mast__date { font-size: 14px; white-space: pre; -unity-text-align: middle-center; color: var(--cp-ink); margin-bottom: 4px; }
+
+/* 記事 */
+.cp-box { position: absolute; padding: 8px; background-color: var(--cp-paper); border-width: 1.5px; border-color: var(--cp-ink); }
+.cp-box--main { left: 10px; top: 466px; width: 330px; height: 234px; padding-right: 50px; }
+.cp-box--sub { right: 134px; top: 500px; width: 252px; height: 200px; padding-right: 50px; }
+.cp-article { flex-grow: 1; font-size: 15px; color: var(--cp-ink); -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/ShipporiMinchoB1-Bold.asset?fileID=11400000&guid=79e45b7605bce4026b70c4d8d01cf21b&type=2#ShipporiMinchoB1-Bold"); }
+.cp-article__in { flex-grow: 1; }
+.cp-turned { position: absolute; -unity-text-align: middle-center; }
+.cp-tag { position: absolute; width: 40px; padding: 9px 7px; background-color: var(--cp-blue); }
+.cp-tag--main { left: 298px; top: 458px; }
+.cp-tag--sub { right: 134px; top: 492px; background-color: var(--cp-ink); }
+
+/* 得点表 */
+.cp-box--score { left: 350px; top: 566px; width: 322px; height: 134px; }
+.cp-score { border-width: 1.5px; border-right-width: 0; border-bottom-width: 0; border-color: var(--cp-ink); margin-bottom: 4px; }
+.cp-score__row { flex-direction: row; height: 27px; }
+.cp-score__c { flex-grow: 1; flex-basis: 0; font-size: 16px; -unity-text-align: middle-center; color: var(--cp-ink); background-color: rgb(255, 255, 255); border-width: 0; border-right-width: 1.5px; border-bottom-width: 1.5px; border-color: var(--cp-ink); }
+.cp-score__c--school { flex-grow: 0; flex-basis: auto; width: 96px; overflow: hidden; }
+.cp-score__c--school.is-long { font-size: 14px; letter-spacing: -1.5px; }
+.cp-score__c--wide { flex-grow: 1.7; }
+.cp-score__c--total { flex-grow: 0; flex-basis: auto; width: 32px; font-size: 20px; border-left-width: 1.5px; background-color: var(--cp-yellow); }
+.cp-note { font-size: 14px; color: var(--cp-ink); overflow: hidden; text-overflow: ellipsis; }
+
+.cp-ring { position: absolute; left: 682px; top: 582px; width: 196px; height: 118px; background-size: cover; border-width: 3px; border-color: rgb(255, 255, 255); }
+
+/* 下段 */
+.cp-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 164px; flex-direction: row; border-top-width: 5px; border-color: var(--cp-ink); background-color: var(--cp-paper); }
+.cp-road { flex-grow: 1; padding: 6px 14px; }
+.cp-road__t { font-size: 23px; color: var(--cp-red); margin-bottom: 3px; }
+.cp-road__row { flex-direction: row; border-width: 1.5px; border-color: var(--cp-ink); }
+.cp-road__g { flex-grow: 1; flex-basis: 0; align-items: center; padding: 5px 0; border-width: 0; border-left-width: 1.5px; border-color: var(--cp-ink); overflow: hidden; }
+.cp-road__g--first { border-left-width: 0; }
+.cp-road__g--final { background-color: var(--cp-yellow); }
+.cp-road__s { font-size: 15px; color: var(--cp-ink); }
+.cp-road__s.is-long { font-size: 14px; letter-spacing: -1px; }
+.cp-road__n { font-size: 27px; color: var(--cp-ink); }
+.cp-ad { width: 426px; margin: 8px 12px 8px 0; flex-direction: row; align-items: center; justify-content: center; border-width: 3px; border-color: rgb(184, 134, 11); }
+.cp-ad__mid { align-items: center; margin: 0 8px; }
+.cp-ad__t { font-size: 38px; color: rgb(138, 17, 25); }
+.cp-ad__n { font-size: 21px; color: var(--cp-ink); }
+.cp-cup { width: 58px; height: 62px; background-size: contain; background-image: url("project:///Assets/UI/Images/practice/cup-1.png"); }
+.cp-cup--national { background-image: url("project:///Assets/UI/Images/records/koshien.png"); }
+
+.cp-next { position: absolute; right: 24px; bottom: 28px; width: 150px; height: 64px; margin: 0; font-size: 24px; color: rgb(255, 255, 255); background-color: rgb(122, 31, 43); border-width: 3px; border-radius: 0; border-color: var(--cp-ink); }
+.cp-next:hover { background-color: rgb(150, 40, 54); }

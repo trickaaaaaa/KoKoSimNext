@@ -1,0 +1,205 @@
+using System;
+using KokoSim.Engine.Nation.Tournaments;
+using KokoSim.Unity.Components;
+using KokoSim.Unity.Match.Telops;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace KokoSim.Unity.Match
+{
+    /// <summary>
+    /// 優勝の号外（2026-12-30 オーナー決定）。喜びの場面のあと、結果画面の前に全画面で1枚見せる。紙が回りながら飛んできて、「つぎへ」で進む。
+    /// 文字は <see cref="ChampionExtra"/>（試合の記録から組む）、写真は <see cref="DuelStageRig.ShootPitcherPhoto"/>／
+    /// <see cref="DuelStageRig.ShootBatterPhoto"/> が撮る。ここは紙面へ割り付けるだけ。
+    /// </summary>
+    public sealed class ChampionPaperView
+    {
+        /// <summary>紙名（仮）。</summary>
+        public const string PaperName = "白球スポーツ";
+        /// <summary>主役の写真の大きさ[px]（紙面の枠 946×646 の2倍弱）。</summary>
+        public const int PhotoWidth = 1720, PhotoHeight = 1174;
+        public const int RingWidth = 588, RingHeight = 354;
+
+        /// <summary>紙が飛んでくる長さ[s]・回る角度[度]・置いたときの傾き[度]。</summary>
+        public const float SpinSeconds = 0.95f;
+        private const float SpinDegrees = 740f, RestDegrees = -0.6f;
+
+        private static readonly Color Ink = new Color32(17, 17, 17, 255), Red = new Color32(208, 16, 27, 255), Blue = new Color32(11, 78, 162, 255),
+            Yellow = new Color32(255, 225, 0, 255);
+
+        private readonly VisualElement _host, _paper;
+        private readonly Action _onNext;
+        private RenderTexture _photo, _ring;
+        private float _t = -1f;
+
+        /// <param name="host">幕の器（<c>cp-host</c>）。</param>
+        /// <param name="onNext">「つぎへ」。</param>
+        public ChampionPaperView(VisualElement host, Action onNext)
+        {
+            _host = host;
+            _onNext = onNext;
+            _paper = host.Q<VisualElement>("cp-paper");
+            host.Q<Button>("cp-next").clicked += () => { if (IsOpen) _onNext?.Invoke(); };
+        }
+
+        public bool IsOpen => _t >= 0f;
+
+        /// <summary>紙面を組んで見せる。写真は無くてもよい（3D を使えない端末では、輪の写真の枠を空ける）。</summary>
+        public void Open(ChampionExtraPage page, string dateLine, bool national, RenderTexture photo, RenderTexture ring)
+        {
+            ReleasePhotos();
+            _photo = photo;
+            _ring = ring;
+            Picture("cp-photo", photo);
+            Picture("cp-ring", ring);
+            Picture("cp-bg", ring);
+            _host.Q("cp-ring").style.display = ring != null ? DisplayStyle.Flex : DisplayStyle.None;
+
+            Text("cp-lead", page.TopLead);
+            Text("cp-accent", page.TopAccent);
+            Text("cp-date", dateLine);
+            float side = Mathf.Min(92f, 660f / NewspaperHeadline.LengthOf(page.SideHeadline));
+            Headline("cp-side-h").SetVertical(page.SideHeadline, side, Yellow, new NewspaperHeadline.Edge(Ink, 7f));
+            float name = Mathf.Min(224f, 450f / Mathf.Max(1f, NewspaperHeadline.LengthOf(page.Hero.Surname)));
+            Headline("cp-name-h").SetVertical(page.Hero.Surname, name, Blue,
+                new NewspaperHeadline.Edge(Red, name * 0.09f), new NewspaperHeadline.Edge(Color.white, name * 0.045f));
+            float feat = Mathf.Min(112f, 500f / Mathf.Max(1f, NewspaperHeadline.LengthOf(page.Hero.Feat)));
+            Headline("cp-feat-h").SetVertical(page.Hero.Feat, feat, Color.white,
+                new NewspaperHeadline.Edge(Ink, feat * 0.15f), new NewspaperHeadline.Edge(Red, feat * 0.08f));
+            Headline("cp-paper-name").SetVertical(PaperName, 29f, Blue);
+            Headline("cp-main-t").SetVertical(page.MainTitle, 25f, Color.white);
+            Headline("cp-sub-t").SetVertical(page.SubTitle, 25f, Color.white);
+            Article("cp-main").SetText(page.MainText);
+            Article("cp-sub").SetText(page.SubText);
+            foreach (var part in new[] { "cp-sub-box", "cp-sub-t" })   // 書くことが無い試合は、空の枠を出さない
+                _host.Q(part).style.display = page.SubText.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+
+            FillScore(page);
+            var battery = page.Batteries.Split('　');
+            Text("cp-battery-1", battery.Length > 0 ? battery[0] : "");
+            Text("cp-battery-2", battery.Length > 1 ? battery[1] : "");
+            Text("cp-long", page.LongHits);
+            FillRoad(page);
+            Text("cp-ad-t", page.Congratulation);
+            Text("cp-ad-school", KokoSim.Unity.Shell.NationService.ManagerSchoolDisplayName + "野球部");
+            foreach (var cup in new[] { "cp-cup-l", "cp-cup-r" }) _host.Q(cup).EnableInClassList("cp-cup--national", national);
+
+            _t = 0f;
+            _host.style.display = DisplayStyle.Flex;
+            _host.BringToFront();
+            Pose(0f);
+        }
+
+        /// <summary>毎フレーム呼ぶ（紙が飛んでくる動き。実時間）。</summary>
+        public void Tick(float deltaTime)
+        {
+            if (_t < 0f || _t >= SpinSeconds) return;
+            _t += deltaTime;
+            Pose(_t);
+        }
+
+        public void Close()
+        {
+            _t = -1f;
+            _host.style.display = DisplayStyle.None;
+            ReleasePhotos();
+        }
+
+        /// <summary>時刻から、紙の大きさ・回転・濃さを出す。</summary>
+        public static void SpinAt(float t, out float scale, out float degrees, out float opacity)
+        {
+            float u = (float)TelopEasing.OutExpo(Mathf.Clamp01(t / SpinSeconds));
+            scale = Mathf.Lerp(0.04f, 1f, u);
+            degrees = Mathf.Lerp(-SpinDegrees, RestDegrees, u);
+            opacity = Mathf.Clamp01(t / 0.12f);
+        }
+
+        private void Pose(float t)
+        {
+            SpinAt(t, out var scale, out var degrees, out var opacity);
+            _paper.style.scale = new Scale(new Vector2(scale, scale));
+            _paper.style.rotate = new Rotate(degrees);
+            _paper.style.opacity = opacity;
+        }
+
+        private void FillScore(ChampionExtraPage page)
+        {
+            var table = _host.Q("cp-score");
+            table.Clear();
+            foreach (var line in new[] { page.Away, page.Home })
+            {
+                var row = new VisualElement();
+                row.AddToClassList("cp-score__row");
+                Cell(row, line.School, "cp-score__c--school").EnableInClassList("is-long", line.School.Length > 5);
+                for (int i = 0; i < line.Innings.Count; i++)
+                    Cell(row, line.Innings[i], page.Away.Innings[i].Length > 1 || page.Home.Innings[i].Length > 1 ? "cp-score__c--wide" : null);
+                Cell(row, line.Total.ToString(), "cp-score__c--total");
+                table.Add(row);
+            }
+
+            static Label Cell(VisualElement row, string text, string kind)
+            {
+                var c = new Label(text);
+                c.AddToClassList("cp-score__c");
+                c.AddToClassList("f-body-bd");
+                if (kind != null) c.AddToClassList(kind);
+                row.Add(c);
+                return c;
+            }
+        }
+
+        private void FillRoad(ChampionExtraPage page)
+        {
+            var row = _host.Q("cp-road");
+            row.Clear();
+            for (int i = 0; i < page.Road.Count; i++)
+            {
+                var g = page.Road[i];
+                var cell = new VisualElement();
+                cell.AddToClassList("cp-road__g");
+                cell.EnableInClassList("cp-road__g--first", i == 0);
+                cell.EnableInClassList("cp-road__g--final", i == page.Road.Count - 1);
+                Add(cell, g.Round, "cp-road__s", false);
+                Add(cell, g.Opponent, "cp-road__s", g.Opponent.Length > 6);
+                Add(cell, g.OwnScore + "-" + g.OpponentScore, "cp-road__n", false);
+                row.Add(cell);
+            }
+
+            static void Add(VisualElement cell, string text, string kind, bool isLong)
+            {
+                var l = new Label(text);
+                l.AddToClassList(kind);
+                l.AddToClassList("f-body-bd");
+                l.EnableInClassList("is-long", isLong);
+                cell.Add(l);
+            }
+        }
+
+        private void Text(string name, string text) => _host.Q<Label>(name).text = text ?? "";
+
+        private void Picture(string name, RenderTexture rt)
+            => _host.Q(name).style.backgroundImage = rt != null ? Background.FromRenderTexture(rt) : new StyleBackground(StyleKeyword.None);
+
+        private NewspaperHeadline Headline(string name) => Child<NewspaperHeadline>(name, null);
+        private VerticalArticle Article(string name) => Child<VerticalArticle>(name, "cp-article__in");
+
+        /// <summary>UXML に置いた枠の中の部品（初回だけ作る）。</summary>
+        private T Child<T>(string name, string kind) where T : VisualElement, new()
+        {
+            var box = _host.Q(name);
+            var e = box.Q<T>();
+            if (e != null) return e;
+            e = new T();
+            if (kind != null) e.AddToClassList(kind);
+            box.Add(e);
+            return e;
+        }
+
+        private void ReleasePhotos()
+        {
+            foreach (var rt in new[] { _photo, _ring })
+                if (rt != null) { rt.Release(); UnityEngine.Object.Destroy(rt); }
+            _photo = _ring = null;
+        }
+    }
+}

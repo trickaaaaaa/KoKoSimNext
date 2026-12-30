@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using KokoSim.Engine.Match.Game;
+using KokoSim.Engine.Nation.Tournaments;
 using KokoSim.Engine.Season;
 
 namespace KokoSim.Unity.Match
@@ -14,6 +17,26 @@ namespace KokoSim.Unity.Match
         public bool IsNational { get; }
         /// <summary>優勝で決まること（夏の県大会＝「甲子園出場決定」）。無ければ空。</summary>
         public string Reward { get; }
+
+        /// <summary>号外の材料（試合の結果のほか）。null＝号外を出さない（試合の画面を単独で開いたときなど）。</summary>
+        public ExtraSource Extra { get; set; }
+
+        /// <summary>号外に載せる、大会の側の情報。</summary>
+        public sealed class ExtraSource
+        {
+            public TournamentKind Kind;
+            public string OwnName = "", OpponentName = "", Area = "", KoshienAppearance = "";
+            public int Year, Month, Day;
+            public bool WonBefore;
+            public IReadOnlyList<ChampionRoadGame> Road = System.Array.Empty<ChampionRoadGame>();
+            public IReadOnlyDictionary<int, int> Grades = new Dictionary<int, int>();
+
+            public ChampionExtraInput With(GameResult result, bool ownIsAway) => new ChampionExtraInput
+            {
+                Result = result, OwnIsAway = ownIsAway, OwnName = OwnName, OpponentName = OpponentName, Kind = Kind, Area = Area, Month = Month, Day = Day,
+                KoshienAppearance = KoshienAppearance, WonBefore = WonBefore, Road = Road, Grades = Grades,
+            };
+        }
 
         public ChampionTitle(string tournament, bool isNational, string reward = "")
         {

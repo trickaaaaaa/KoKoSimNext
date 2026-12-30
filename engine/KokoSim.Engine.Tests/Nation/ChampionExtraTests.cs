@@ -112,6 +112,16 @@ public sealed class ChampionExtraTests
         Assert.Contains("六つの三振を奪い、得点を許さなかった。", p.MainText);
     }
 
+    /// <summary>取ったアウトが足りない（途中から始めた試合など）なら、1人で投げていても完投・完封とは書かない。</summary>
+    [Fact]
+    public void OnePitcherWithTooFewOuts_IsNotACompleteGame()
+    {
+        var g = PitchersGame(11, TwoRuns) with { HomePitching = new[] { P("遠藤　琉生", 1, 1, 0, 1) } };
+        var p = ChampionExtra.Compose(In(g));
+        Assert.DoesNotContain("完", p.Hero.Feat);
+        Assert.DoesNotContain(p.MainText.Concat(p.SubText), s => s.Contains("投げ切った"));
+    }
+
     private static GameResult HomeRunGame(PlateAppearanceResult result) => G(
         new[] { 1, 0, 0, 0, 2, 0, 0, 0, 0 }, new[] { 0, 0, 0, 3, 0, 0, 0, 2 },
         new[] { P("三宅　陸", 101, 24, 5, 4) }, new[] { P("遠藤　琉生", 1, 27, 3, 7) },

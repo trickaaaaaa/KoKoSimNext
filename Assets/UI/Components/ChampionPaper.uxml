@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 優勝の号外（2026-12-30 オーナー決定）。試合の画面にかぶせる全画面の幕。中身は ChampionPaperView が組む。
+     スポーツ紙の一面: 主役の大きな写真に、色つきの縦の大見出しを重ねる。記事・得点表・勝ち上がりは、その試合の記録から作る。 -->
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="ChampionPaper.uss" />
+    <ui:VisualElement name="cp-root" class="cp">
+        <ui:VisualElement name="cp-bg" class="cp-bg" picking-mode="Ignore" />
+        <ui:VisualElement name="cp-paper" class="cp-paper">
+            <ui:VisualElement name="cp-photo" class="cp-photo" />
+            <ui:VisualElement class="cp-dots" picking-mode="Ignore" />
+            <ui:VisualElement class="cp-sky" />
+            <ui:VisualElement class="cp-side" />
+            <ui:VisualElement class="cp-top">
+                <ui:Label name="cp-lead" class="cp-top__t cp-dela" text="" />
+                <ui:Label name="cp-accent" class="cp-top__t cp-top__t--accent cp-dela" text="" />
+            </ui:VisualElement>
+            <ui:VisualElement name="cp-side-h" class="cp-dela cp-side-h" />
+            <ui:VisualElement name="cp-name-h" class="cp-dela cp-name-h" />
+            <ui:VisualElement name="cp-feat-h" class="cp-dela cp-feat-h" />
+            <ui:VisualElement class="cp-mast">
+                <ui:Label class="cp-mast__extra cp-dela" text="号外" />
+                <ui:VisualElement name="cp-paper-name" class="cp-dela cp-mast__name" />
+                <ui:Label name="cp-date" class="cp-mast__date f-body" text="" />
+            </ui:VisualElement>
+            <ui:VisualElement class="cp-box cp-box--main">
+                <ui:VisualElement name="cp-main" class="cp-article" />
+            </ui:VisualElement>
+            <ui:VisualElement name="cp-main-t" class="cp-tag cp-tag--main cp-dela" />
+            <ui:VisualElement name="cp-sub-box" class="cp-box cp-box--sub">
+                <ui:VisualElement name="cp-sub" class="cp-article" />
+            </ui:VisualElement>
+            <ui:VisualElement name="cp-sub-t" class="cp-tag cp-tag--sub cp-dela" />
+            <ui:VisualElement class="cp-box cp-box--score">
+                <ui:VisualElement name="cp-score" class="cp-score" />
+                <ui:Label name="cp-battery-1" class="cp-note f-body" text="" />
+                <ui:Label name="cp-battery-2" class="cp-note f-body" text="" />
+                <ui:Label name="cp-long" class="cp-note f-body" text="" />
+            </ui:VisualElement>
+            <ui:VisualElement name="cp-ring" class="cp-ring" />
+            <ui:VisualElement class="cp-foot">
+                <ui:VisualElement class="cp-road">
+                    <ui:Label class="cp-road__t cp-dela" text="優勝への道" />
+                    <ui:VisualElement name="cp-road" class="cp-road__row" />
+                </ui:VisualElement>
+                <ui:VisualElement class="cp-ad">
+                    <ui:VisualElement name="cp-cup-l" class="cp-cup" />
+                    <ui:VisualElement class="cp-ad__mid">
+                        <ui:Label name="cp-ad-t" class="cp-ad__t cp-dela" text="" />
+                        <ui:Label name="cp-ad-school" class="cp-ad__n f-display" text="" />
+                        <ui:Label class="cp-ad__n f-display" text="後援会・OB会一同" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="cp-cup-r" class="cp-cup" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:Button name="cp-next" class="cp-next f-body-bd" text="つぎへ" />
+    </ui:VisualElement>
+</ui:UXML>
