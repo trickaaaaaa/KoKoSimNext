@@ -276,6 +276,9 @@ namespace KokoSim.Unity.Match
             HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg,
         };
 
+        /// <summary>【テスト用】捕手の立ち位置の基準（ステージの座標）。</summary>
+        internal Vector3 CatcherBaseForTest => _catcher.BasePos;
+
         /// <summary>【テスト用】いまの姿。</summary>
         internal ReturnPose ReturnPoseForTest()
         {
@@ -300,6 +303,10 @@ namespace KokoSim.Unity.Match
             }
             return r;
         }
+
+        /// <summary>【撮影用】返球の段（投手・捕手・球）と、離してからの秒。次の振りかぶりに入ったか。</summary>
+        public string ReturnThrowDiagForCapture() => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+            "on={0} t={1:F2} p={2} c={3} b={4} cut={5} outcome={6}", _rtnOn, _rtnT, _rtnPitcher, _rtnCatcher, _rtnBall, HasCutToNextWindup, _lastPitchOutcome);
 
         /// <summary>【テスト用】返球の段（投手・捕手・球）と、離してからの秒。</summary>
         internal (bool On, float T, int Pitcher, int Catcher, int Ball) ReturnThrowForTest => (_rtnOn, _rtnT, _rtnPitcher, _rtnCatcher, _rtnBall);

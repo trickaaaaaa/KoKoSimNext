@@ -4184,3 +4184,52 @@ captures:
     duel_seconds: 9.0
     overrides: {MatchLiveController.FinalForCapture: 1}
     video: {from: start, to: end, fps: 48}
+
+  # ── 捕手から投手への返球（design-18 §4.5・issue #3296）。連番は view: board なので、等速で見るには fps の半分で再生する ──
+  - id: return-throw
+    name: "返球：捕って打席が続く球のあと、投手が下がりながら受けてセットに入る"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: board
+    size: {w: 1280, h: 720}
+    game_scale: true
+    duel_seconds: 18.0
+    video: {from: start, to: end, fps: 48}
+    probes: [ReturnThrowDiag]
+
+  - id: return-throw-left
+    name: "返球：左投げの投手（鏡映）"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: board
+    size: {w: 1280, h: 720}
+    game_scale: true
+    overrides: {MatchLiveController.PitcherLeftForceForCapture: true}
+    duel_seconds: 12.0
+    video: {from: start, to: end, fps: 24}
+    probes: [ReturnThrowDiag]
+
+  - id: return-throw-2x
+    name: "返球：2倍速では出さず、いままでの間のまま"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: board
+    size: {w: 1280, h: 720}
+    game_scale: true
+    speed: 2
+    duel_seconds: 9.0
+    video: {from: start, to: end, fps: 24}
+    probes: [ReturnThrowDiag]
+
+  - id: return-throw-timeout
+    name: "返球：途中で守備伝令を送っても、球は投手の手・捕手は構えに戻る"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: board
+    size: {w: 1280, h: 720}
+    game_scale: true
+    timeout_at: 9.2   # 2人目の打者への1球目の返球の途中（最初の打者は初球を打つ）
+    timeout_messenger: recorder
+    duel_seconds: 17.0
+    video: {from: start, to: end, fps: 24}
+    probes: [ReturnThrowDiag]

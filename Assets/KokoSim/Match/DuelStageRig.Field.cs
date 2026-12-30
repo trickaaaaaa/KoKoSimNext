@@ -5536,6 +5536,7 @@ namespace KokoSim.Unity.Match
             yield return UmpireTimeClipName;  // 球審のタイム
             yield return PitcherFrontClipName;   // 動揺した投手の汗ぬぐい（issue #3312）
             yield return PitcherTurnClipName;
+            yield return CatcherReturnClipName;   // 捕手から投手への返球（issue #3296）
             yield return BatterIdleToBuntClipName;   // バント構え一式（issue #490）
             yield return BatterBuntLoopClipName;
             yield return BatterBuntHitClipName;

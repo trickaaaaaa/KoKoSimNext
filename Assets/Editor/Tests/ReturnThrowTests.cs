@@ -105,9 +105,10 @@ namespace KokoSim.EditorTests
         {
             var with = new System.Collections.Generic.List<Quaternion[]>(); var without = new System.Collections.Generic.List<Quaternion[]>();
             Pitch(_rig, left, true, DuelPitchOutcome.Take, 0.47f, WithReturn - Dt, t => { if (t > WithReturn - 0.95f) with.Add(_rig.ReturnPoseForTest().Bones); });
-            var plain = NewRig();
+            var plain = NewRig(); var home = new Vector3[2];   // 捕手の立ち位置の基準（返球なし・あり）
             try { Pitch(plain, left, false, DuelPitchOutcome.Take, 0.47f, DuelStageRig.DefaultPitchInterval - Dt, t => { if (t > DuelStageRig.DefaultPitchInterval - 0.95f) without.Add(plain.ReturnPoseForTest().Bones); }); }
-            finally { plain.Dispose(); }
+            finally { home[0] = plain.CatcherBaseForTest; plain.Dispose(); }
+            home[1] = _rig.CatcherBaseForTest;
             float worst = 0f; int at = 0, bone = 0, n = Mathf.Min(with.Count, without.Count);
             Assert.That(n, Is.GreaterThan(40));
             for (int i = 0; i < n; i++)
@@ -118,6 +119,7 @@ namespace KokoSim.EditorTests
                 }
             TestContext.WriteLine($"返球: フォームの差 {worst:F2}°（{at}コマ目・骨{bone}）");
             Assert.That(worst, Is.LessThan(1f), "返球のあとの投球フォームが、いつもと違う");
+            Assert.That((home[1] - home[0]).magnitude, Is.LessThan(0.002f), "返球のあと、捕手の立ち位置の基準がずれている");
         }
 
         /// <summary>途中で場面が切れたら、投手はセット、捕手は構え、球は投手の手へ戻る。</summary>
