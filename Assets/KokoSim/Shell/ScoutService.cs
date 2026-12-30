@@ -257,6 +257,29 @@ namespace KokoSim.Unity.Shell
             return list.Count;
         }
 
+        /// <summary>
+        /// 今年入った部員 <paramref name="p"/> が、スカウトで来た子ならその候補（出身・訪問・寸評・約束）。違えば null。
+        /// 候補の本人はセーブを挟むと名簿の本人と別の実体になるので、見立てに写した安定IDで引く。スカウトで入った子は
+        /// 見立ての末尾に、口説き落とした順で並んでいる（<see cref="ProspectService.AbsorbScouted"/>）。
+        /// 記録は次の秋のリストが出るまで残る。
+        /// </summary>
+        public static ScoutCandidate JoinedCandidateOf(DevelopingPlayer p)
+        {
+            var cls = ProspectService.Current;
+            if (p == null || cls == null || !cls.Joined || Current == null || Current.YearIndex != cls.YearIndex) return null;
+            var nth = -1;
+            foreach (var r in cls.Reports)
+            {
+                if (!r.Recruited) continue;
+                nth++;
+                if (r.PlayerId != p.Id || r.Name != p.Name) continue;
+                foreach (var c in Current.Candidates)
+                    if (c.Succeeded && nth-- == 0) return c.Player.Name == p.Name ? c : null;
+                return null;
+            }
+            return null;
+        }
+
         /// <summary>寮を持っているか（距離の減点が和らぐ）。</summary>
         public static bool HasDorm => ManagerService.Facilities.LevelOf("dorm") > 0;
 
