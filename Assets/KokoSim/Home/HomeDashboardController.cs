@@ -16,12 +16,11 @@ namespace KokoSim.Unity.Home
     {
         private HomeState _state;
         private VisualElement _root;
-        private VisualElement _dialog, _result, _xt;
+        private VisualElement _dialog, _result;
 
         // 新チーム発足（次期主将の指名）モーダルの選択状態。RosterService.Active 内の index を持つ。
 
         // 監督オファー（転任の選択, 設計書04 §1.3）モーダルの選択状態。null＝残留。
-        private int? _xtPick;
 
         // 「部の実力」の6角形（部品辞書 RadarChartView）。総合力パネルと同じ絵をカードサイズで出す。
         private KokoSim.Unity.Components.RadarChartView _tsRadar;
@@ -35,7 +34,7 @@ namespace KokoSim.Unity.Home
         // 登録したハンドラ（OnDisable で念のため外す）。ScreenRouter は同じ GameObject を SetActive で付け外しし、
         // SetActive(true) を受けた UIDocument がツリーを作り直す（無効化で古いツリーとボタンは捨てられる）。
         // 取り直したボタンに付けるので二重登録にはならないが、解除は残してある。
-        private Button _advanceBtn, _dialogYes, _dialogNo, _resultOk, _xtOk;
+        private Button _advanceBtn, _dialogYes, _dialogNo, _resultOk;
         // まとめて進行（ヒーロー帯・issue #1479）。通常週＝次の大会まで／大会中＝次の試合日まで。
         private Button _nextTournamentBtn, _nextMatchBtn;
         private System.Action _advanceOnce, _advanceUntilStop;
@@ -52,6 +51,7 @@ namespace KokoSim.Unity.Home
         private FreshmanShowcaseView _showcase;
         private CaptainPickView _captainPick;
         private TournamentOpeningView _opening;
+        private TransferOfferPage _transferOffer;
 
         // 年契約の更新モーダル（issue #1034）。会話（ノベル）を読み終えたあとに開く。
         private ContractRenewalPage _renewal;
@@ -65,7 +65,6 @@ namespace KokoSim.Unity.Home
 
             _dialog = _root.Q<VisualElement>("tm-dialog");
             _result = _root.Q<VisualElement>("tm-result");
-            _xt = _root.Q<VisualElement>("xt-modal");
             _tsRadar = new KokoSim.Unity.Components.RadarChartView(
                 _root.Q<VisualElement>("hm-radar"), TeamRadarRadius, TeamRadarLabelOffset);
             AddIcon("stats-empty", KokoSim.Unity.Shell.LineIcon.Kind.BarChart);
@@ -82,7 +81,6 @@ namespace KokoSim.Unity.Home
             _dialogYes = Wire("tm-dialog-yes", OnMatchYes);
             _dialogNo = Wire("tm-dialog-no", OnMatchNo);
             _resultOk = Wire("tm-result-ok", OnResultOk);
-            _xtOk = Wire("xt-ok", OnTransferConfirm);
 
 
             // 部の状態「チーム総合力」行 → 6角形の専用パネルへ（行クリックで詳細）。
@@ -99,6 +97,7 @@ namespace KokoSim.Unity.Home
             _showcase = new FreshmanShowcaseView(_root.Q<VisualElement>("fs-host"), OnShowcaseClosed);
             _captainPick = new CaptainPickView(_root.Q<VisualElement>("cp-host"), KokoSim.Unity.Shell.NewTeamService.Confirm, OnCaptainDecided);
             _opening = new TournamentOpeningView(_root.Q<VisualElement>("to-host"), () => TryShowEvent());
+            _transferOffer = new TransferOfferPage(_root.Q<VisualElement>("xo-host"), OnTransferDecided);
             _renewal = new ContractRenewalPage(_root.Q<VisualElement>("cr-host"), OnRenewalClosed);
             _demoEnd = new DemoEndPanel(_root);
             _demoEnd.Bind();
@@ -166,7 +165,6 @@ namespace KokoSim.Unity.Home
             if (_dialogYes != null) _dialogYes.clicked -= OnMatchYes;
             if (_dialogNo != null) _dialogNo.clicked -= OnMatchNo;
             if (_resultOk != null) _resultOk.clicked -= OnResultOk;
-            if (_xtOk != null) _xtOk.clicked -= OnTransferConfirm;
             if (_tsRow != null && _tsRowClick != null) _tsRow.UnregisterCallback(_tsRowClick);
             _tsRowClick = null;
             if (_novel != null) { _novel.Dispose(); _novel = null; }
@@ -504,104 +502,15 @@ namespace KokoSim.Unity.Home
 
         private void ShowTransferOffer()
         {
-            if (_xt == null) return;
-            var view = KokoSim.Unity.Shell.ManagerTransferService.BuildView();
-            if (view.Rows.Count == 0)
-            {
-                // 候補が組めなかった（想定外）＝導線を閉じて通常進行へ戻す。
-                KokoSim.Unity.Shell.ManagerTransferService.Clear();
-                return;
-            }
-
-            _xtPick = view.Rows[0].SchoolId;
-            RenderTransferOffer(view);
-            _xt.style.display = DisplayStyle.Flex;
-            _xt.BringToFront();
+            if (_transferOffer == null || _transferOffer.Open(KokoSim.Unity.Shell.ManagerTransferService.BuildView())) return;
+            // 候補が組めなかった（想定外）＝導線を閉じて通常進行へ戻す。
+            KokoSim.Unity.Shell.ManagerTransferService.Clear();
         }
 
-        private void RenderTransferOffer(KokoSim.Unity.Shell.TransferOfferView view)
-        {
-            SetText("xt-hd-title", view.Headline);
-            SetText("xt-lead", view.Lead);
-            SetText("xt-note", view.CanStay ? "" : "強制転任のため、この赴任先は拒否できません。");
-
-            var rows = _root.Q<ScrollView>("xt-rows");
-            if (rows != null)
-            {
-                rows.Clear();
-                foreach (var r in view.Rows) rows.Add(BuildOfferRow(r));
-            }
-            RenderTransferOfferDetail(view);
-        }
-
-        private VisualElement BuildOfferRow(KokoSim.Unity.Shell.TransferOfferRow r)
-        {
-            var row = new VisualElement();
-            row.AddToClassList("xt-row");
-            if (r.SchoolId == _xtPick) row.AddToClassList("xt-row--on");
-
-            var name = new Label(r.IsStay ? r.SchoolName + "（残留）" : r.SchoolName);
-            name.AddToClassList("xt-c-name");
-            name.AddToClassList("f-display");   // 校名は明朝（書体3役）
-            row.Add(name);
-
-            var pref = new Label(r.PrefectureName); pref.AddToClassList("xt-c-pref"); row.Add(pref);
-
-            var rank = new VisualElement(); rank.AddToClassList("xt-c-rank");
-            rank.Add(UiComponents.RankChip(r.TierLetter, RankChipSize.Small));
-            row.Add(rank);
-
-            var power = new Label(KokoSim.Engine.Nation.Tiers.DisplayPoints(r.Strength).ToString());
-            power.AddToClassList("xt-c-power");
-            power.AddToClassList("f-num-bd");
-            row.Add(power);
-
-            var id = r.SchoolId;
-            row.RegisterCallback<ClickEvent>(_ => OnPickOffer(id));
-            return row;
-        }
-
-        private void OnPickOffer(int? schoolId)
-        {
-            if (_xtPick == schoolId) return;
-            _xtPick = schoolId;
-            RenderTransferOffer(KokoSim.Unity.Shell.ManagerTransferService.BuildView());
-        }
-
-        private void RenderTransferOfferDetail(KokoSim.Unity.Shell.TransferOfferView view)
-        {
-            KokoSim.Unity.Shell.TransferOfferRow picked = null;
-            foreach (var r in view.Rows) if (r.SchoolId == _xtPick) { picked = r; break; }
-            if (picked == null) return;
-
-            SetText("xt-d-name", picked.IsStay ? picked.SchoolName + "（残留）" : picked.SchoolName);
-            SetText("xt-d-sub", picked.PrefectureName);
-
-            var facts = _root.Q<VisualElement>("xt-d-facts");
-            if (facts != null)
-            {
-                facts.Clear();
-                facts.Add(XtFact("総合", KokoSim.Engine.Nation.Tiers.DisplayPoints(picked.Strength).ToString()));
-            }
-
-            if (_xtOk != null) _xtOk.text = picked.IsStay ? "残留する" : "この学校へ赴任する";
-        }
-
-        private static VisualElement XtFact(string key, string value)
-        {
-            var e = new VisualElement();
-            e.AddToClassList("xt-fact");
-            var k = new Label(key); k.AddToClassList("xt-fact__k");
-            var v = new Label(value); v.AddToClassList("xt-fact__v"); v.AddToClassList("f-num-bd");
-            e.Add(k); e.Add(v);
-            return e;
-        }
-
-        private void OnTransferConfirm()
+        private void OnTransferDecided(int? pick)
         {
             // 確定は裏の全シムの完了待ちを含む（issue #1226）。完了はコマをまたいで待ち（ポップアップが動く）、
             // 止まってから確定する＝確定の中の待ちは即返る。
-            var pick = _xtPick;
             KokoSim.Unity.Shell.LoadingJob.Run("準備中", "新しい学校の準備をしています", TransferRoutine(pick));
         }
 
@@ -609,7 +518,7 @@ namespace KokoSim.Unity.Home
         {
             yield return KokoSim.Unity.Shell.LoadingJob.WaitBackgroundIdle();
             if (!KokoSim.Unity.Shell.ManagerTransferService.Confirm(pick)) yield break;
-            if (_xt != null) _xt.style.display = DisplayStyle.None;
+            _transferOffer?.Close();
             Render();
             if (_state.BannerPending) ShowBanner();
             else TryShowEvent();

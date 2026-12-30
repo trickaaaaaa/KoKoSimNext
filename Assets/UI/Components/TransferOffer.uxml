@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 監督オファーの画面（設計書04 §1.3・2026-12-30 オーナー決定「A 今の学校と並べる」）。ホームの全画面の幕。中身は TransferOfferPage が埋める。 -->
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="TransferOffer.uss" />
+    <ui:VisualElement class="xo">
+        <ui:VisualElement class="xo-band">
+            <ui:Label name="xo-title" class="xo-band__title f-display" text="" />
+            <ui:Label name="xo-lead" class="xo-band__lead f-body-bd" text="" />
+        </ui:VisualElement>
+        <ui:VisualElement name="xo-main" class="xo-main" />
+    </ui:VisualElement>
+</ui:UXML>

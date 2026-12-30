@@ -5,6 +5,7 @@
     <ui:Template name="CaptainPick" src="Components/CaptainPick.uxml" />
     <ui:Template name="TournamentOpening" src="Components/TournamentOpening.uxml" />
     <ui:Template name="ContractRenewal" src="Components/ContractRenewal.uxml" />
+    <ui:Template name="TransferOffer" src="Components/TransferOffer.uxml" />
     <Style src="tokens.uss" />
     <Style src="KokoSimTheme.uss" />
     <Style src="Components/components.uss" />
@@ -272,42 +273,6 @@
         </ui:VisualElement>
       </ui:VisualElement>
 
-      <!-- 監督オファー: 転任の選択（設計書04 §1.3）。左に候補（残留＋オファー校）、右に選択中の詳細。
-           強制転任は残留行が無く候補1件のみ＝拒否できない（設計どおり）。 -->
-      <ui:VisualElement name="xt-modal" class="ui-root modal-scrim">
-        <ui:VisualElement class="modal-card xt-card">
-          <ui:VisualElement class="xt-hd">
-            <ui:Label name="xt-hd-title" class="xt-hd__t f-display" text="" />
-          </ui:VisualElement>
-          <ui:Label name="xt-lead" class="xt-lead" text="" />
-
-          <ui:VisualElement class="xt-body">
-            <!-- 左: 候補リスト（32px行） -->
-            <ui:VisualElement class="xt-list">
-              <ui:VisualElement class="xt-th">
-                <ui:Label class="xt-c-name xt-th__c" text="学校" />
-                <ui:Label class="xt-c-pref xt-th__c" text="県" />
-                <ui:Label class="xt-c-rank xt-th__c" text="格" />
-                <ui:Label class="xt-c-power xt-th__c" text="総合" />
-              </ui:VisualElement>
-              <ui:ScrollView name="xt-rows" class="xt-rows" />
-            </ui:VisualElement>
-
-            <!-- 右: 選択中の詳細 -->
-            <ui:VisualElement class="xt-detail">
-              <ui:Label name="xt-d-name" class="xt-d__name f-display" text="" />
-              <ui:Label name="xt-d-sub" class="xt-d__sub" text="" />
-              <ui:VisualElement name="xt-d-facts" class="xt-d__facts" />
-            </ui:VisualElement>
-          </ui:VisualElement>
-
-          <ui:VisualElement class="xt-foot">
-            <ui:Label name="xt-note" class="xt-foot__note" text="" />
-            <ui:Button name="xt-ok" class="tm-btn tm-btn--primary xt-ok" text="" />
-          </ui:VisualElement>
-        </ui:VisualElement>
-      </ui:VisualElement>
-
       <!-- 体験版の終了（Web 体験版 #1323・配置A「中央のカード1枚」）。DemoEndPanel が埋める。ストアのボタンは
            ストアページができるまで出さない（DemoGate.StoreUrl）。 -->
       <ui:VisualElement name="de-modal" class="ui-root modal-scrim">
@@ -339,6 +304,8 @@
       <ui:Instance template="FreshmanShowcase" name="fs-host" class="fs-host" />
       <!-- 主将を決める画面（全画面の幕・中身は CaptainPickView） -->
       <ui:Instance template="CaptainPick" name="cp-host" class="cp-host" />
+      <!-- 監督オファー（全画面の幕・中身は TransferOfferPage） -->
+      <ui:Instance template="TransferOffer" name="xo-host" class="xo-host" />
       <!-- 年契約の更新（全画面の幕・中身は ContractRenewalPage） -->
       <ui:Instance template="ContractRenewal" name="cr-host" class="cr-host" />
       <!-- 大会の開幕（全画面の幕・中身は TournamentOpeningView） -->
