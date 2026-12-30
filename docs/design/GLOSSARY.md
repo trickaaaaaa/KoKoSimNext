@@ -15,6 +15,8 @@
 | 手元の落ち | LateDrop（`PitchDeception.LateDropM`） | ストレートに近い速さのまま、横に逃げずに縦に大きく沈む量[m]。空振りを増やし、当たっても打球を弱くする（フォークを決め球にする・issue #3255）。球種の名前は読まず、ストレートからの外れと飛翔時間の差で決まる |
 | 球質タイプ | PitcherArchetype(Power/Finesse/SoftToss/Balanced/Flamethrower/Pinpoint/BreakingBallArtist) | 本格派/技巧派/軟投派/バランス型＋尖った型の剛腕/精密機械/変化球の魔術師（各3%・issue #908）。実戦の失点が型によらず揃うよう球速・制球・キレの配分だけ振り替える（`data/coefficients.yaml` の `roster: archetype_*`）。投手を比べるときは型の影響を外した地力の合計（`PitcherArchetypes.StrengthSum`）を使う。自校の選手も型と当てた割合（wRole）を `DevelopingPlayer.Archetype`／`ArchetypeWeight` に残し、割合ぶんだけ差し引く（#2535・旧セーブは型なし＝差し引かない） |
 | 足の上げ方 | BatterLegLift(Normal/High/Slide) | 打者が踏み出すときの前足の形: 普通／高く上げる／すり足。見た目だけの個性で、試合の結果には使わない。打者のタイプに寄せて入部時に決まり、卒業まで変わらない（`BatterLegLifts`・design-18 §4.5-㊲）。自校は `DevelopingPlayer.LegLift`、相手校は打者の型と選手IDから引く |
+| 打者の構え | BatterStanceKind（決め方は BatterStances） | 打席で構えたときの形: ふつう Standard／投手へ向ける PointOverHead（頭の上）・PointInFront（体の前）／オープン Open／肩にかつぐ OnShoulder／神主打法 Kannushi／高く HighHands／低く Crouch／クローズド Closed／つま先立ち TipToe／がに股 KneesOut。見た目だけの個性で、試合の結果には使わない。名前から決まる（設計書18 §4.5-㊼） |
+| トップへの入り方 | BatterLoadKind(Standard/Hitch/Quiet/HighLift/Loop/Wrap) | 足を上げるときの手とバットの動き: いまの動き／一度下げて引き上げる（ヒッチ）／ほとんど動かさない／高く振りかぶる／先をぐるっと回す／頭の後ろへ深く入れる。構えとセットで決まる（設計書18 §4.5-㊽） |
 | 投手総合 | PitcherComposite | 球速.40/制球.25/スタミナ.15/キレ.20（TeamStrengthCoefficients）。球速を最大要素にしつつ、他3つの合計(0.60)が球速(0.40)を上回る＝**球速単独では決まらない** |
 | 投手役の導出 | PitcherRoleResolver.LeansPitcher | **選手は「投手である」属性を持たない**（design-01 §1.1a・#366）。投手適性>最良守備適性（＋供給バイアス）で毎回導出する。判定式はこのクラスにしか置かない |
 | 投手寄せ重み / 投手らしさ | PitcherWeight(w) / RoleWeight(wRole) | w＝**バイアス無し**・能力の配分（打撃⇔投球）用。wRole＝**バイアス込み**で判定境界が0.5・持ち物（変化球本数・球質タイプ・投法）用。混ぜると全野手の打撃が下がり帯が動く |

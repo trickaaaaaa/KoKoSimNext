@@ -19,16 +19,16 @@ namespace KokoSim.Unity.Match
         /// <summary>本塁側の逆＝打者の背中側（ステージの x の符号）。</summary>
         private float BatterBack => _batter.Mirrored ? 1f : -1f;
 
-        private float SwingTopWeight(float t) => Ssr(SwingTopFrom, SwingTopFull, t);
+        private float SwingTopWeight(float t) => Ssr(_load.From, _load.Full, t);
 
         /// <summary>トップのバットの向き: 構えの向きから、頭の上へ寝て先が投手側へ入る。</summary>
         private Vector3 SwingTopAxis(float w)
         {
-            float e = SwingTopBatElevDeg * Mathf.Deg2Rad, y = SwingTopBatWrapDeg * Mathf.Deg2Rad;
+            float e = _load.Elev * Mathf.Deg2Rad, y = _load.Wrap * Mathf.Deg2Rad;
             var top = _root.transform.TransformDirection(new Vector3(BatterBack * Mathf.Sin(y) * Mathf.Cos(e), Mathf.Sin(e), Mathf.Cos(y) * Mathf.Cos(e)));
             // 真上を越えて入る（横へ回すと頭に当たる）
             var over = Vector3.Slerp(_batHeldAxis, _root.transform.up, 0.8f).normalized;
-            return Vector3.Slerp(Vector3.Slerp(_batHeldAxis, over, w), Vector3.Slerp(over, top, w), w).normalized;
+            return LoadAxis(Vector3.Slerp(Vector3.Slerp(_batHeldAxis, over, w), Vector3.Slerp(over, top, w), w).normalized);
         }
 
         /// <summary>
@@ -45,7 +45,7 @@ namespace KokoSim.Unity.Match
         {
             float t = _batter.Time, left = SwingSecondsLeft(t, _swingAnchorClip);
             float w = SwingTopWeight(t) * (float.IsPositiveInfinity(left) ? 1f : Smooth(Mathf.InverseLerp(SwingHandsBySec, SwingHandsFromSec, left)));
-            return SwingPullGrip(grip, w);
+            return LoadGrip(SwingPullGrip(grip, w), w);
         }
 
         /// <summary>前の腕の伸びが <see cref="SwingTopLeadReach"/> になる所まで、握りを捕手側へ引く（w=引く強さ）。</summary>
@@ -54,7 +54,7 @@ namespace KokoSim.Unity.Match
             if (w <= 0.001f) return grip;
             var an = _batter.Animator;
             var s = an.GetBoneTransform(HumanBodyBones.LeftUpperArm).position; var e = an.GetBoneTransform(HumanBodyBones.LeftLowerArm).position; var h = an.GetBoneTransform(HumanBodyBones.LeftHand).position;
-            float reach = (Vector3.Distance(s, e) + Vector3.Distance(e, h)) * SwingTopLeadReach + SwingExtendHandM;
+            float reach = (Vector3.Distance(s, e) + Vector3.Distance(e, h)) * _load.Reach + SwingExtendHandM;
             var dir = (-_root.transform.forward + _root.transform.up * 0.10f).normalized; var from = grip - s;
             float b = Vector3.Dot(from, dir), c = from.sqrMagnitude - reach * reach;
             float push = c >= 0f ? 0f : -b + Mathf.Sqrt(b * b - c);
