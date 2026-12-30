@@ -122,7 +122,8 @@ namespace KokoSim.Unity.Match
                 var mid = (mound * 0.72f + up * 0.55f + plate * 0.30f).normalized; var gripMid = Vector3.Lerp(gripLow, grip0, 0.55f) + plate * 0.14f + mound * 0.05f;
                 axis = Vector3.Slerp(Vector3.Slerp(-d, mid, raise), Vector3.Slerp(mid, axis0, raise), raise).normalized;
                 grip = Vector3.Lerp(Vector3.Lerp(gripLow, gripMid, raise), Vector3.Lerp(gripMid, grip0, raise), raise);
-                shift = -up * (0.065f * low + 0.022f * WpBump(1.55f, 2.10f, t)) - plate * (0.05f * low); lean = 29f * low; look = plate * 0.66f + mound * 0.36f - up * 0.80f; lookW = (1f - Ssr(0.72f, 1.15f, t)); hang = 1f - Ssr(0.70f, 1f, raise);
+                shift = -up * (0.065f * low + 0.022f * WpBump(1.55f, 2.10f, t)) - plate * (0.05f * low); lean = 29f * low; look = plate * 0.66f + mound * 0.36f - up * 0.80f; lookW = (1f - Ssr(0.72f, 1.15f, t));
+                float high = Mathf.Clamp01((grip0.y - neck.position.y) / 0.10f); hang = 1f - Ssr(Mathf.Lerp(0.70f, 0.35f, high), Mathf.Lerp(1f, 0.90f, high), raise);   // 手を高く構える打者は、腕が上がり切る前にひじを構えの向きへ返す（後からだと、ひじが裏返る）
             }
 
             // 腰と背骨。前かがみは本塁の側へ
@@ -131,7 +132,8 @@ namespace KokoSim.Unity.Match
             // 脚: 届く高さまで腰を下げてから、足を行き先へ
             float Short(int k) => Vector3.Distance(_bhThigh[k].position, _bhAnkle[k]) - 0.996f * (Vector3.Distance(_bhThigh[k].position, _bhShin[k].position) + Vector3.Distance(_bhShin[k].position, _bhFoot[k].position));
             for (int i = 0; i < 4; i++) for (int k = 0; k < 2; k++) { float far = Short(k); if (far > 0f) hips.position -= up * far; }
-            for (int k = 0; k < 2; k++) { DuelIk.TwoBoneIk(_bhThigh[k], _bhShin[k], _bhFoot[k], _bhAnkle[k], 0f, _bhKnee[k] * 0.6f + plate * 0.4f); _bhFoot[k].rotation = _bhFootRot[k]; }
+            float all = BatterHabitSeconds(_bhKind), kneeW = w * Ssr(0f, 0.25f, t) * (1f - Ssr(all - 0.30f, all, t));   // ひざの向きも少しずつ変える（始まりと終わりの1コマで、ひざが7〜10cm跳ぶ）
+            for (int k = 0; k < 2; k++) { DuelIk.TwoBoneIk(_bhThigh[k], _bhShin[k], _bhFoot[k], _bhAnkle[k], 0f, Vector3.Slerp(_bhKnee[k], (_bhKnee[k] * 0.6f + plate * 0.4f).normalized, kneeW)); _bhFoot[k].rotation = _bhFootRot[k]; }
             // 顔: 足元や本塁を見るときは、体の正面（本塁の側）へ向けてから下げる。投手のほうを向いたまま深くうつむくと、画面にはヘルメットの
             // てっぺんだけが映り、顔がヘルメットに見える（オーナー指摘 2026-12-29）
             if (lookW > 0.001f)

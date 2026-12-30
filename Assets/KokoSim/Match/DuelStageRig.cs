@@ -1507,6 +1507,7 @@ namespace KokoSim.Unity.Match
             GroundFix(_pitcher);
             FixBatterPose();
             AlignBat();
+            PoseBatterStance(true);
             ApplyBatGrip(true);
 
             // 装備（design-18 §3.3: 打者=ヘルメット/守備=帽子）。初期ポーズ評価後に
@@ -2438,6 +2439,7 @@ namespace KokoSim.Unity.Match
                 {
                     FixBatterPose();
                     AlignBat();
+                    PoseBatterStance(true);
                     ApplyBatGrip(true);
                 }
             }
@@ -3277,6 +3279,7 @@ namespace KokoSim.Unity.Match
                 if (_standingPreview) return;   // Tick と同じ条件
                 FixBatterPose();
                 AlignBat();
+                PoseBatterStance(true);
                 ApplyBatGrip(true);
             }
             else if (a == _pitcher)
@@ -4387,6 +4390,7 @@ namespace KokoSim.Unity.Match
                 AlignBat();            // バットは骨から毎コマ組み直す純関数＝二度当てが無いので常に呼ぶ
                 ReturnSwingFinish();   // 空振り・ファウルのあと、振り終わりの形から構えへ
                 SmoothIdleSeam();      // 構えの繰り返しの継ぎ目
+                PoseBatterStance();    // 選手ごとの構えの形
                 PoseBatterHabit();     // 構え直すしぐさ。バットの行き先を決めて腕を寄せる
                 ApplyBatGrip();        // 両手の握り（#3308）。バットは動かさず手だけ直す
                 RememberSwingFinish();
@@ -4723,6 +4727,7 @@ namespace KokoSim.Unity.Match
             SeekActor(_batter, clipTime);
             FixBatterPose();
             AlignBat();
+            PoseBatterStance(true);
             ApplyBatGrip(true);
         }
 
@@ -6436,7 +6441,7 @@ namespace KokoSim.Unity.Match
                 var grip = (lh + rh) * 0.5f;
                 // バントの握り点はノブ側の手（両手の中点はバットの真ん中あたりになりノブが合わない。issue #1087）
                 if (buntHands) grip = Vector3.Lerp(grip, knobHand, buntFlat);
-                if (freezeHeld) grip = SwingPullGrip(grip, topBack);
+                if (freezeHeld) grip = LoadGrip(SwingPullGrip(grip, topBack), topBack);
                 if (!onIdleLoop && battingClip && _batHeldValid) { grip = SwingExtendGrip(grip); axis = SwingPathAxis(); grip += _swingFrom * _swingReach; }
                 // スイング面を**バット単体**へ掛ける（SwingPlaneBatOnly。腕は収録のまま動かさない）。
                 // 傾きは握り点まわりの回転＝ノブは手に残るので離れない。持ち上げは平行移動なので
@@ -7639,6 +7644,7 @@ namespace KokoSim.Unity.Match
             a.PoseAdvanced = true;
             FixBatterPose();
             AlignBat();
+            PoseBatterStance(true);
             ApplyBatGrip(true);
         }
 

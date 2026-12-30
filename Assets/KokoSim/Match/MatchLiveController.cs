@@ -5335,7 +5335,8 @@ namespace KokoSim.Unity.Match
             _duelRig.SetHandedness(batterLeft, pitcherLeft);
             _duelRig.SetPitcherSidearm(DuelPitcherSidearm());   // 投法（issue #1974）
             _duelRig.LegLift = DuelBatterLegLift();             // 打者の足の上げ方（design-18 §4.5-㊲）
-            _duelRig.SetBatterHabit(_atBat is { } bat ? bat.BatterName : _current?.BatterName, gameSeed);   // 打席で構え直す癖（design-18 §4.5-㊸）
+            _duelRig.Stance = BatterStances.For(DuelBatterName());   // 打者の構え（design-18 §4.5-㊼）
+            _duelRig.SetBatterHabit(DuelBatterName(), gameSeed);   // 打席で構え直す癖（design-18 §4.5-㊸）
             _duelRig.SetPitcherHabit(DuelPitcherName(), gameSeed);   // 投げる前にときどき出る癖（design-18 §4.5-㊷）
             ApplyBatFinish();
             ApplyFielderHandedness();
@@ -5397,6 +5398,9 @@ namespace KokoSim.Unity.Match
         /// <summary>いまの投手の名前。左右・投法と同じく采配窓の対戦→確定打席の順に引く。</summary>
         private string DuelPitcherName() => _atBat is { } at ? at.PitcherName : _current?.PitcherName;
 
+        /// <summary>いまの打者の名前。左右・投法と同じく采配窓の対戦→確定打席の順に引く。</summary>
+        private string DuelBatterName() => _atBat is { } at ? at.BatterName : _current?.BatterName;
+
         /// <summary>いまの打者の足の上げ方。左右・投法と同じく采配窓の対戦→確定打席の順に引く。対戦が無ければ普通。</summary>
         private KokoSim.Engine.Players.BatterLegLift DuelBatterLegLift()
             => _atBat is { } at ? at.BatterLegLift : _current?.BatterLegLift ?? KokoSim.Engine.Players.BatterLegLift.Normal;
@@ -5408,6 +5412,7 @@ namespace KokoSim.Unity.Match
                && (_duelRig.HandednessDiffers(batterLeft, pitcherLeft)
                    || _duelRig.PitcherSidearm != DuelPitcherSidearm()
                    || _duelRig.LegLift != DuelBatterLegLift()
+                   || _duelRig.Stance != BatterStances.For(DuelBatterName())
                    || (TryBatFinish(out var finish) && _duelRig.BatFinishForCapture != finish));
 
         /// <summary>
