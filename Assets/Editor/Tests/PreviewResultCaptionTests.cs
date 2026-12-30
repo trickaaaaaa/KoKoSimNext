@@ -38,9 +38,30 @@ namespace KokoSim.EditorTests
                 .SelectMany(p => NationService.Nation.InPrefecture(p).OrderByDescending(s => s.Strength).Take(perPrefecture))
                 .OrderByDescending(s => s.Strength).Select(s => s.Id).ToList();
 
+        /// <summary>他県の秋の県大会の順位（強い順の16校）。21世紀枠の2校はここから選ばれる（試合は解かない）。</summary>
+        private static List<AutumnPrefectureResult> OtherPrefectures()
+            => Enumerable.Range(0, PrefectureNames.JisOrder.Count).Where(p => p != Fukuoka).Select(p =>
+            {
+                var schools = NationService.Nation.InPrefecture(p).OrderByDescending(s => s.Strength).ToList();
+                return new AutumnPrefectureResult(p, PrefectureNames.JapaneseOf(p), PrefectureNames.RegionOf(p),
+                    schools.Take(16).Select(s => s.Id).ToList(), schools.Count);
+            }).ToList();
+
+        /// <summary>前の進行の他県の順位は、新しく始めたら残らない（issue #3497）。</summary>
+        [Test]
+        public void OtherPrefecturesPlacings_DoNotSurviveANewGame()
+        {
+            AutumnBackgroundSim.SetResultsForTest(OtherPrefectures());
+            Assert.AreEqual(46, AutumnBackgroundSim.PrefectureResults.Count, "前提");
+            SaveGameIO.ResetForNewGame();
+            Assert.IsEmpty(AutumnBackgroundSim.PrefectureResults);
+        }
+
         [Test]
         public void Selection_KeepsTheAutumnPlacings_ThroughTheAnnouncementAndASave()
         {
+            var autumn = OtherPrefectures();
+            AutumnBackgroundSim.SetResultsForTest(autumn);
             var mine = Placement("kyushu", 2);
             mine.Insert(1, NationService.ManagerSchoolId);   // 自校は九州大会の準優勝
             var others = PrefectureNames.RegionRomaji.Distinct().Where(r => r != "kyushu")
@@ -50,6 +71,9 @@ namespace KokoSim.EditorTests
             var field = GameSession.Current.PendingSenbatsuFieldIds.ToList();
             Assert.AreEqual(32, field.Count);
             CollectionAssert.Contains(field, NationService.ManagerSchoolId, "前提: 自校が選ばれている");
+            var century = GameSession.Current.SenbatsuCenturyIds;
+            Assert.AreEqual(2, century.Count, "21世紀枠");
+            CollectionAssert.IsSubsetOf(century, autumn.SelectMany(r => r.PlacementIds), "21世紀枠は、用意した他県の順位から選ばれる");
 
             void Check(string when)
             {
