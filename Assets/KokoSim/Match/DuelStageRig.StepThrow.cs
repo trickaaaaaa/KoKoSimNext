@@ -432,7 +432,7 @@ namespace KokoSim.Unity.Match
         {
             var a = FielderActor(_stepThrow.Who);
             if (a?.Animator == null) return hand;
-            var mitt = _root.transform.InverseTransformPoint(DuelCatcherPose.MittCenter(a.Animator));
+            var mitt = GlovePocketNow(a);
             return Vector3.Lerp(mitt, hand, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(StepTakeAt - 0.02f, StepTakeAt + 0.03f, t)));
         }
 

@@ -1221,6 +1221,9 @@ namespace KokoSim.Unity.Match
             // 速度を入れたら**アンカーの逆算も実秒→クリップ秒へ換算し直す**こと（Speed倍する）。
             // 忘れると面通過が球の到達からずれ、絵では「差し替えたら合わなくなった」としか見えない
             public float Speed = 1f;
+            /// <summary>グラブ・ミットのメッシュと、その座標での「くぼみに収まる球の中心」（DuelStageRig.GlovePocket.cs）。</summary>
+            public Transform GloveProp;
+            public Vector3 GlovePocketLocal;
             /// <summary>このクリップ秒に達したら <see cref="Speed"/> を <see cref="SpeedAfterSwitch"/> へ切り替える
             /// （負＝切替なし）。跨ぐコマは切替点で分けて積分する＝境目の誤差を出さない（打者の足上げ→振り出し）。</summary>
             public float SpeedSwitchAt = -1f;
@@ -1551,7 +1554,7 @@ namespace KokoSim.Unity.Match
             // 投手は 2026-07-29 まで**グラブを持っていなかった**（AttachMitt が捕手専用だった）
             // 捕手ミットは野手グラブと別メッシュ（指の区切りが無く縁が厚い＝流用すると捕手に見えない）
             AttachGlove(_catcher, HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal,
-                mound, MittSize, layer, DuelGearMeshes.Mitt(), MittForward);
+                mound, MittSize, layer, DuelGearMeshes.Mitt(), MittForward, pocket: MittPocketBallLocal);
             AttachGlove(_pitcher, HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal,
                 Vector3.zero, GloveSize, layer, DuelGearMeshes.Glove(), GloveForwardForLoaded, GloveLeatherColor);
 
@@ -6541,7 +6544,7 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private void AttachGlove(Actor actor, HumanBodyBones handBone, HumanBodyBones knuckleBone,
             Vector3 gazeLocal, Vector3 size, int layer, Mesh mesh = null, float forward = GloveForward,
-            Color? leather = null)
+            Color? leather = null, Vector3? pocket = null)
         {
             if (actor == null || actor.Animator == null) return;
             var hand = actor.Animator.GetBoneTransform(handBone);
@@ -6600,6 +6603,8 @@ namespace KokoSim.Unity.Match
             {
                 var part = GearMeshPart(c, mesh, "prop-glove", lp, Quaternion.identity, leather ?? LeatherColor, layer);
                 part.GetComponent<MeshRenderer>().sharedMaterial.SetFloat("_UseVertexColor", 1f);
+                actor.GloveProp = part.transform;
+                actor.GlovePocketLocal = pocket ?? GlovePocketForLoaded;
             }
             else
                 GearPart(c, PrimitiveType.Sphere, "prop-glove", lp, size, leather ?? LeatherColor, layer);

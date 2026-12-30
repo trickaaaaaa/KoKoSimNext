@@ -3735,7 +3735,7 @@ namespace KokoSim.Unity.Match
                 var e = _catchEvents[i];
                 if (!HoldsBall(e.Kind)) continue;
                 glove = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "{0} グラブ距離={1:F2}m 捕球={2:F2}s 保持まで={3}", e.Pos, (CatchGloveNow(e) - p).magnitude, e.TCatch,
+                    "{0} グラブ距離={1:F2}m 捕球={2:F2}s 保持まで={3}", e.Pos, (CatchGloveNow(e, _fieldT) - p).magnitude, e.TCatch,
                     float.IsPositiveInfinity(e.HoldUntil) ? "畳むまで" : e.HoldUntil.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
                 break;
             }
@@ -3804,6 +3804,8 @@ namespace KokoSim.Unity.Match
         /// <summary>EditMode テスト用（issue #2593）: 直近の <see cref="FieldBallPoint"/> で球が手・グラブに収まっていたか。</summary>
         internal bool BallHeldForTest() => _ballHeldNow;
         internal Vector3 BallLocalPointForTest() => _ball == null ? Vector3.zero : _ball.transform.localPosition;
+        /// <summary>EditMode テスト用: 描かれている球の場所（ワールド）。</summary>
+        internal Vector3 BallWorldPointForTest() => _ball == null ? Vector3.zero : _ball.transform.position;
         /// <summary>いまの残像の点の数と、隣り合う点の間の最長距離[m]（点が2つ未満なら0）。</summary>
         internal (int Count, float LongestGapM) TrailForTest()
         {
@@ -4646,6 +4648,7 @@ namespace KokoSim.Unity.Match
                     // 捕球と同時に投げ始める送球（握り替えの窓が短い）は、捕ったコマで球が投げる手へ跳ばないよう
                     // 捕球点から手へ短く運ぶ（issue #2243 F）
                     if (TryExchangeFromCatch(e, t, out var exFrom, out float exW)) h = Vector3.Lerp(exFrom, h, exW);
+                    else h = GloveToThrowingHand(e, t, h);
                     if (IsRunningThrowEvent(e.From, e.TRelease)) h = _rt.BareHand ? ThrowHandNow(e) : RunningThrowBallInHands(e, t, h);
                     if (IsStepThrowEvent(e.From, e.TRelease)) h = StepThrowBallInHands(t, ThrowHandNow(e));
                     h = SlideBallInHands(e, t, h);
@@ -4672,7 +4675,7 @@ namespace KokoSim.Unity.Match
                     return enginePos + (e.HandAtRelease - e.SegStart) * w;
                 }
             }
-            return SlideBouncedBall(SlideHeldBall(BlendToCatchPoint(enginePos, t), t), t);
+            return SlideBouncedBall(BlendToCatchPoint(enginePos, t), t);
         }
 
         /// <summary>
@@ -6628,6 +6631,7 @@ namespace KokoSim.Unity.Match
             if (_woArmed || _woActive) EndWalkoffScene();   // 前の試合のサヨナラの場面を持ち越さない（issue #1176）
             // 再入: 前のプレーを先に畳む。畳まないと PlaceFielder に汚された投手・捕手の基準を Snapshot してしまう
             if (_fieldPlay != null) EndFieldPlay();
+            _ballGrowW = 1f;   // 前のプレーの終わりに持っていた球の大きさを持ち越さない
             play = StripPostResolutionReturnMoves(play);
             // 走りながら投げる野手（issue #3288）の通り道を作り直す（捕る・投げる・着く時刻は engine のまま）
             play = RunningThrowPath.Apply(play, out _rt, play.RunningThrowBy is { } rtWho && ThrowsLeftNow(rtWho));
@@ -7043,7 +7047,8 @@ namespace KokoSim.Unity.Match
                     if (onThrow && _trail.Count >= 2) _trailOnThrowFrames++;
                     // 手・グラブに収まっている球には影を落とさない（issue #1081）。本塁打のスタンドの球は
                     // onStand で FieldBallPoint を通らない＝前のコマの値が残らないよう、ここで改めて見る
-                    if (onStand == null && _ballHeldNow) { if (_ballShadow != null) _ballShadow.SetActive(false); }
+                    if (onStand != null) _ballHeldNow = false;
+                    if (_ballHeldNow) { if (_ballShadow != null) _ballShadow.SetActive(false); }
                     else UpdateBallShadow(p.x, p.z);
                 }
                 else
@@ -7062,7 +7067,7 @@ namespace KokoSim.Unity.Match
             if (FieldCameraOverrideForCapture is { } co) FramePreview(co.Pos, co.Look, co.FrameH);
             // びっくりマーク（issue #439 ②）はカメラを動かした後＝このフレームの視点へ正対させる
             UpdateErrorMark(t);
-            if (_ball != null && _ball.activeSelf) ApplyBallReadability();
+            if (_ball != null && _ball.activeSelf) ApplyBallReadability(dt);
         }
 
         // ── エラーのびっくりマーク（issue #439 ②）──
@@ -7351,7 +7356,7 @@ namespace KokoSim.Unity.Match
                 if (t >= e.TCatch)   // 捕ってから次の区間まではグラブに追従
                 {
                     _ballHeldNow = true;
-                    return CatchGloveNow(e) + JuggleOffset(e, t);
+                    return CatchGloveNow(e, t) + JuggleOffset(e, t);
                 }
                 if (t < e.TCatch - CatchBallBlendSeconds) continue;
                 float u = Mathf.InverseLerp(e.TCatch - CatchBallBlendSeconds, e.TCatch, t);
@@ -7374,20 +7379,21 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 捕球後・保持中の球の位置（stage-local）＝**描かれているグラブ（ミット中心）**。
+        /// 捕球後・保持中の球の位置（stage-local）＝**描かれているグラブのくぼみ**（捕った瞬間は手の中心で、短い間に収まる）。
         /// 送球の保持区間で既に「描かれている手」を使っている <see cref="ThrowHandNow"/> と同型
         /// （捕手の <c>TryPutBallInMitt</c>＝球をミットの子にするのと同じ意図。design-18 §4.5-③）。
         /// これが無いと、捕球後は空間固定の <see cref="FieldCatchEvent.Point"/> に球が置き去りになり、
         /// 待機へ戻っていくグラブから球だけが微妙にずれて見える（issue #399 ①）。
         /// アニメータが無い（未生成・破棄済み等）ときだけ、確定済みの捕球点へフォールバックする。
         /// </summary>
-        private Vector3 CatchGloveNow(FieldCatchEvent e)
+        private Vector3 CatchGloveNow(FieldCatchEvent e, float t)
         {
             var a = FielderActor(e.Pos);
             if (a == null || a.Animator == null) return e.Point;
             var hand = a.Animator.GetBoneTransform(HumanBodyBones.LeftHand);
             if (hand == null) return e.Point;
-            return _root.transform.InverseTransformPoint(DuelCatcherPose.MittCenter(a.Animator));
+            var palm = _root.transform.InverseTransformPoint(DuelCatcherPose.MittCenter(a.Animator));
+            return e.BareHand ? palm : Vector3.Lerp(palm, GlovePocketNow(a), Mathf.SmoothStep(0f, 1f, (t - e.TCatch) / PocketSettleSeconds));
         }
 
         /// <summary>
@@ -7395,8 +7401,10 @@ namespace KokoSim.Unity.Match
         /// （監督決定 2026-08-01）。硬式球7.4cmは縦24mの構図で0.8px＝実質見えない。
         /// **位置・軌道は engine の真値のまま**で、触るのはスケールだけ＝当たり所も帯も動かない。
         /// 寄った構図では 1.0 に戻る（近いところで膨らませない）。
+        /// **グラブ・手に収まっている球は実寸**（<see cref="BallGrowth"/>）。飛んでいる球を見失わないための拡大なので、
+        /// 持っている間も掛けるとグラブに対して大きすぎる（オーナー指摘 2026-12-30「ソフトボールかと思った」。引いた構図で最大5倍）。
         /// </summary>
-        private void ApplyBallReadability()
+        private void ApplyBallReadability(float dt)
         {
             if (_camera == null || _ball == null) return;
             var p = _ball.transform.position;
@@ -7405,7 +7413,7 @@ namespace KokoSim.Unity.Match
             if (a.z <= 0f) return;
             float px = Mathf.Abs(b.y - a.y);
             float k = px > 0.001f ? Mathf.Max(1f, BallMinScreenPx / px) : 1f;
-            _ball.transform.localScale = Vector3.one * (BallRealDiameterM * Mathf.Min(k, BallMaxScaleGain));
+            _ball.transform.localScale = Vector3.one * (BallRealDiameterM * Mathf.Lerp(1f, Mathf.Min(k, BallMaxScaleGain), BallGrowth(dt)));
         }
 
         /// <summary>硬式球の実寸[m]。</summary>

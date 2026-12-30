@@ -90,8 +90,6 @@ namespace KokoSim.Unity.Match
         private const float SlPopSideM = 0.35f, SlPopAheadM = 0.80f;
         /// <summary>抜けた球を振り返る角度の上限[度]（体の正面から）。</summary>
         private const float SlLookBackDeg = 85f;
-        /// <summary>グラブの中の球を、くぼみの側へ寄せる量[m]。ミットの中心（手の骨の上）に置くと、薄いグラブの甲から球が透けて出る。</summary>
-        private const float SlBallInPocketM = 0.055f;
 
         /// <summary>検査・見比べ用: このプレーを出さない。</summary>
         internal static bool SlideStopOff;
@@ -441,16 +439,6 @@ namespace KokoSim.Unity.Match
 
         // ── 球 ──
 
-        /// <summary>グラブのくぼみの球の場所（ステージの座標）。</summary>
-        private Vector3 SlidePocket()
-        {
-            var an = _sl.A.Animator; var n = PalmNormal(an.GetBoneTransform(HumanBodyBones.LeftHand), an.GetBoneTransform(HumanBodyBones.LeftMiddleProximal), an.GetBoneTransform(HumanBodyBones.LeftIndexProximal), an.GetBoneTransform(HumanBodyBones.LeftLittleProximal));
-            return _root.transform.InverseTransformPoint(DuelCatcherPose.MittCenter(an) + n * (SlBallInPocketM * MirrorSign(_sl.A)));   // 鏡映の下では外積の向きが裏返る
-        }
-
-        /// <summary>捕ってから投げる手へ渡すまで、球をグラブのくぼみに置く。</summary>
-        private Vector3 SlideHeldBall(Vector3 p, float t) => _sl == null || _sl.Result != SlideResult.Catch || !_ballHeldNow || t < _sl.TCatch || t > _sl.TRelease ? p : Vector3.Lerp(p, SlidePocket(), Ssr(0f, 0.05f, _sl.U(t)));
-
         /// <summary>
         /// 弾いた球: グラブに当たって手前（本塁側・進む先）へ浮き、小さくもう一度弾んで、engine の拾い直す場所へ転がる。
         /// engine のこぼれ方のままだと、滑った体の真下を転がって見えない。
@@ -465,7 +453,7 @@ namespace KokoSim.Unity.Match
 
         /// <summary>送球の予定に入ってからの球: しばらくはグラブの中、立ちながら投げる手へ。</summary>
         private Vector3 SlideBallInHands(FieldThrowEvent e, float t, Vector3 hand)
-            => _sl == null || _sl.Result != SlideResult.Catch || e.From != _sl.Who || Mathf.Abs(e.TRelease - _sl.TRelease) > 1e-3f ? hand : Vector3.Lerp(SlidePocket(), hand, Ssr(0.33f, 0.42f, _sl.U(t)));
+            => _sl == null || _sl.Result != SlideResult.Catch || e.From != _sl.Who || Mathf.Abs(e.TRelease - _sl.TRelease) > 1e-3f ? hand : Vector3.Lerp(GlovePocketNow(_sl.A), hand, Ssr(0.33f, 0.42f, _sl.U(t)));
 
         // ── 検査用 ──
 
