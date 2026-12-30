@@ -2936,9 +2936,8 @@ namespace KokoSim.Unity.Match
         private bool BeginDefeatAtGameEnd()
         {
             if (_duelRig == null || !_duelRig.Available || !DuelPacingActive) return false;
-            bool opponentAway = !_managerIsAway;
-            if (!_duelRig.BeginSummerDefeat(_prog.BenchEntryCount(opponentAway), DuelStageRig.BenchIsFirstBaseSide(opponentAway),
-                    _managerIsAway ? _awayColors : _homeColors, _managerIsAway ? _homeColors : _awayColors)) return false;
+            bool ownDefends = _shownIsTop != _managerIsAway;
+            if (!_duelRig.BeginSummerDefeat(ownDefends, DuelStageRig.BenchIsFirstBaseSide(_managerIsAway), _managerIsAway ? _awayColors : _homeColors)) return false;
             ShowDuelCards(false);
             return true;
         }

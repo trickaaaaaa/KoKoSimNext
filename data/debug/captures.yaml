@@ -4162,7 +4162,7 @@ captures:
     teams: {away: "宮前商工", home: "青雲学院高校"}
     colors: {away: 9052, home: 9051}
     view: panel
-    duel_seconds: 10.6
+    duel_seconds: 9.4
     overrides: {MatchLiveController.LastGameForCapture: true}
     video: {from: start, to: end, fps: 48}
   - id: summer-defeat-walkoff
