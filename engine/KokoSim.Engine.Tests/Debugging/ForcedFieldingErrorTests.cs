@@ -92,10 +92,13 @@ public sealed class ForcedFieldingErrorTests
             // 初球が死球になった打席は、強制が次の打席へ持ち越される（issue #3434 で死球が増え、このシード群にも出る）。
             for (var i = 0; i < 3 && prog.PlayLog[^1].Result == KokoSim.Engine.Match.AtBat.PlateAppearanceResult.HitByPitch; i++) Assert.True(prog.Advance());
             var e = prog.BuildResult().Log.Last();
-            Assert.Equal(KokoSim.Engine.Match.Fielding.FieldingErrorKind.Fumble, e.ErrorKind);
             var play = prog.Current!.Play!;
             Assert.True(play.Fumbled, $"seed {seed}");
-            var err = play.Judgements.First(j => j.Kind == KokoSim.Engine.Match.Timeline.JudgementKind.Error).T;
+            // 走者なしで打者が一塁に止まれば、弾いても失策ではない（issue #3527）。記録と「エラー」の表示は必ずそろう
+            var alone = !e.BaseFirstBefore && !e.BaseSecondBefore && !e.BaseThirdBefore;
+            if (alone && e.BaseFirstAfter) Assert.Null(e.ErrorKind);
+            Assert.Equal(e.ErrorKind == KokoSim.Engine.Match.Fielding.FieldingErrorKind.Fumble, play.Judgements.Any(j => j.Kind == KokoSim.Engine.Match.Timeline.JudgementKind.Error));
+            var err = play.OutfieldFumbleAt!.Value;
             var throwAt = play.Ball.First(b => b is EndpointBallSegment { Kind: KokoSim.Engine.Match.Timeline.BallSegmentKind.Throw }).T0;
             Assert.True(throwAt >= err + delay - 1e-6, $"seed {seed}: 弾いてから {throwAt - err:F2}s で投げた（遅れ {delay}）");
             Assert.Equal(force == ForcedOutcome.LongOutfieldFumble,

@@ -2683,10 +2683,25 @@ public static partial class GameEngine
             // collectMoves は常に true（GameEngine は自校の詳細試合専用＝裏試合は通らない, RNG中立）。
             // 得点帰属（issue #77）に本塁到達 RunnerMove を使うため、観戦しない試合でも moves を収集する。
             // 走塁係数は paBaserunning（設計書17 §6.1, F4）。非強制時は ctx.Baserunning と同一参照＝従来と不変。
+            // 外野手が安打を弾いた球（issue #3527）: 弾かなかった場合を同じ乱数で解き直して比べるので、引いた乱数を控えておく。
+            var fumble = homePlay is not null && res.Play is { ErrorKind: Match.Fielding.FieldingErrorKind.Fumble, UnfumbledResult: not null } ? res.Play : null;
+            var tape = fumble is null ? null : new RandomTape(rng);
+            var cleanBases = fumble is null ? null : new BaseState { First = bases.First, Second = bases.Second, Third = bases.Third };
             var (runs, extraOuts, baseOuts, batterSafeOnFc, errorExtraAdvanceOccurred, runnerMoves) = BaserunningModel.ApplyDetailed(
-                bases, res.Result, batter, outs, paBaserunning, rng, collectMoves: true,
+                bases, res.Result, batter, outs, paBaserunning, tape ?? rng, collectMoves: true,
                 homePlay, r1Start, errorThrowAccuracy, errorKind, r1StealBreak, r2StealBreak, r3StealBreak,
                 plainOut: res.CutOffAtPitchLimit, r2Contact: r2Contact);
+            if (fumble is not null)
+            {
+                var clean = BaserunningModel.ApplyDetailed(
+                    cleanBases!, OutfieldFumbleRule.CleanResult(fumble.UnfumbledResult!.Value), batter, outs, paBaserunning,
+                    tape!.Replay(FumbleReplayStreamId(inning, isTop, log.Count)), collectMoves: true,
+                    homePlay!.Value with { Situation = homePlay.Value.Situation with { BallFieldedAtSeconds = fumble.OutfieldFumbleAtSeconds!.Value } },
+                    r1Start, errorThrowAccuracy, errorKind: null, r1StealBreak, r2StealBreak, r3StealBreak, r2Contact: r2Contact);
+                // だれも余分に進んでいなければ失策ではない（規則 9.12）。印を外せば、失策数・自責点・「エラー」の表示がまとめて付かない。
+                if (!OutfieldFumbleRule.CostABase(new[] { batter, preFirstPlayer, preSecondPlayer, preThirdPlayer }, bases, runnerMoves, cleanBases!, clean.Moves))
+                    res = OutfieldFumbleRule.WithoutError(res);
+            }
             // 外野ゴロ（issue #1130）: 落ちたフライの単打で、待った一塁走者が二塁で封殺された＝打者に安打は付かない
             // （フォースアウトが成立した打球は安打にしない・公認野球規則 9.05(b)）。記録上は野選の凡打として扱う。
             // 走塁の解決は済んでいる＝ここから下の数え方（打者アウトの有無・成績・記録）だけが変わる。
@@ -2928,7 +2943,7 @@ public static partial class GameEngine
             // ため通常は解決できるが、万一 null でもチーム計（AddError相当）は FinishPlateAppearance 側で必ず加算する。
             // ⚠ トンネル（issue #632）は<b>処理野手が回収する外野手</b>なので FielderRole では別人に付く。
             // 失策は抜かれた内野手（ErrorFielderRole）に付ける（他の種別では null＝FielderRole と同じ）。
-            // 外野手のファンブル（issue #811）は <see cref="PlateAppearanceResult.ReachedOnError"/> ではなく
+            // 外野手のファンブル（issue #811。だれかが余分に進んだときだけ印が残っている・#3527）は <see cref="PlateAppearanceResult.ReachedOnError"/> ではなく
             // 安打（Single/Double/Triple）のまま＝「安打＋失策」を両立させるため、Result でなく
             // Play.ErrorKind で判定してチーム失策数・個人失策数に加算する。
             Player? errorFielder = null;
@@ -3961,6 +3976,11 @@ public static partial class GameEngine
     private static ulong TacticsCallStreamId(int inning, bool isTop, int paIndex, ulong salt)
         => PitchStreamId(inning, isTop, paIndex, pitchNumber: 0, salt);
 
+    /// <summary>外野手が弾かなかった場合の解き直しで、控えた乱数が足りないときに使う列（issue #3527）。本流は進めない。</summary>
+    private static ulong FumbleReplayStreamId(int inning, bool isTop, int paIndex)
+        => PitchStreamId(inning, isTop, paIndex, pitchNumber: 0, FumbleReplaySalt);
+
+    private const ulong FumbleReplaySalt = 0xF0B1_3527_0000UL;
     private const ulong CallDefenseSalt = 0xCA1D_0000UL;          // 守備指示（CallDefense）
     private const ulong CallDefenseTimeoutSalt = 0xCA1D_7000UL;   // 守備伝令（CallDefenseTimeout）
     private const ulong CallOffenseTimeoutSalt = 0x0FFE_0000UL;   // 攻撃伝令（CallOffenseTimeout）

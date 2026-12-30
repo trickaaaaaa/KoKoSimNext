@@ -202,6 +202,12 @@ public sealed record FieldingPlay
     /// </summary>
     public double? OutfieldFumbleAtSeconds { get; init; }
 
+    /// <summary>
+    /// 外野手が弾かなかった場合の塁打（同じ打球を、遅れなしの時刻で解いた結果）。失策を付けるかを決めるのに使う（issue #3527）。
+    /// null＝弾いていない。
+    /// </summary>
+    public BattedBallResult? UnfumbledResult { get; init; }
+
     // --- 悪送球を拾い直してアウト（issue #815・表示専用） ---
 
     /// <summary>
@@ -1853,10 +1859,14 @@ public static class FieldingResolver
             FielderThrowAccuracy = retriever.Attributes.ThrowAccuracy,
             // 安打＋失策（issue #811）: Result はそのまま安打（Single/Double/Triple）のまま変えず、
             // 失策だけ外野手に付ける。ErrorAtSeconds は弾いた瞬間（＝遅延前の回収時刻）の写し。
+            // だれも余分に進まなかったら、走塁を解いたあとで GameEngine が失策の印を外す（issue #3527・OutfieldFumbleRule）。
             ErrorKind = fumbled ? FieldingErrorKind.Fumble : null,
             ErrorFielderRole = fumbled ? retriever.Position : null,
             ErrorAtSeconds = fumbled ? retrieveAt : null,
             OutfieldFumbleAtSeconds = fumbled ? retrieveAt : null,
+            UnfumbledResult = fumbled
+                ? ExtraBaseResolver.ResolveBases(roll, retriever, retrieveAt, field, batter, runnerTime, coeff, ballAt: fieldedPoint)
+                : null,
         };
     }
 
