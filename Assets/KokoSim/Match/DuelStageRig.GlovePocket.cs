@@ -56,6 +56,21 @@ namespace KokoSim.Unity.Match
             return hand;
         }
 
+        private float _ballGrowW = 1f;
+
+        /// <summary>
+        /// 球を見やすく拡大する効き（1=いつもどおり、0=実寸）。グラブ・手に入ったら、くぼみへ収まるのと同じ短い間で実寸へ戻し、
+        /// 離れたら同じ速さで元へ。時計を大きく動かしたとき（頭出し）は、その場の値へすぐ合わせる。
+        /// </summary>
+        private float BallGrowth(float dt)
+        {
+            _ballGrowW = Mathf.MoveTowards(_ballGrowW, _ballHeldNow ? 0f : 1f, Mathf.Abs(dt) / PocketSettleSeconds);
+            return _ballGrowW;
+        }
+
+        /// <summary>【テスト用】描かれている球の直径[m]。</summary>
+        internal float BallDrawnDiameterForTest => _ball == null ? 0f : _ball.transform.lossyScale.y;
+
         /// <summary>【テスト用】その野手のグラブのメッシュ。付けていなければ null。</summary>
         internal Transform GlovePropForTest(KokoSim.Engine.Match.Field.FieldPosition pos) => FielderActor(pos)?.GloveProp;
     }

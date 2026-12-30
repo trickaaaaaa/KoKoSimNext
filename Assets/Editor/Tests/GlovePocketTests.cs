@@ -108,6 +108,7 @@ namespace KokoSim.EditorTests
             var verts = glove.GetComponent<MeshFilter>().sharedMesh.vertices;
 
             float nearMin = 9f, nearMax = 0f, lowest = 9f, side = 0f, jump = 0f, jumpAt = 0f;
+            float flying = 0f, heldBig = 0f;
             Vector3 prev = default;
             bool have = false;
             float until = Mathf.Min(tc + 1.6f, fire + 0.25f);   // 投げる手へ移り終わるまで。その後は腕の振りで、手がグラブから速く離れる
@@ -115,11 +116,12 @@ namespace KokoSim.EditorTests
             {
                 _rig.Tick(Dt);           // ゲームと同じ順（体を進めてから、球を置く）
                 _rig.SetFieldTime(t);
-                if (t < tc) continue;
+                if (t < tc) { if (t > tc - 0.3f) flying = Mathf.Max(flying, _rig.BallDrawnDiameterForTest); continue; }
                 var ball = _rig.BallWorldPointForTest();
                 var local = glove.InverseTransformPoint(ball);
                 if (t > tc + 0.08f && t < fire - Dt)
                 {
+                    heldBig = Mathf.Max(heldBig, _rig.BallDrawnDiameterForTest);
                     float near = 9f;
                     foreach (var v in verts) near = Mathf.Min(near, (v - local).sqrMagnitude);
                     near = Mathf.Sqrt(near);
@@ -130,10 +132,12 @@ namespace KokoSim.EditorTests
                 if (have && (local - prev).magnitude > jump) { jump = (local - prev).magnitude; jumpAt = t - tc; }
                 prev = local; have = true;
             }
-            TestContext.WriteLine($"捕球 {tc:F2}s 投げ始め {fire:F2}s／革までの近さ {nearMin * 1000:F0}〜{nearMax * 1000:F0}mm 指の向きの低さ {lowest * 1000:F0}mm 横 {side * 1000:F0}mm／1コマの跳び {jump:F2}m（捕球の {jumpAt:+0.00;-0.00}s）");
+            TestContext.WriteLine($"捕球 {tc:F2}s 投げ始め {fire:F2}s／革までの近さ {nearMin * 1000:F0}〜{nearMax * 1000:F0}mm 指の向きの低さ {lowest * 1000:F0}mm 横 {side * 1000:F0}mm／球 飛ぶ{flying * 100f:F1}cm 持つ{heldBig * 100f:F1}cm／1コマの跳び {jump:F2}m（捕球の {jumpAt:+0.00;-0.00}s）");
             Assert.That(lowest, Is.GreaterThan(-0.03f), "球がグラブの手首寄りにある");
             Assert.That(side, Is.LessThan(0.05f), "球がグラブの横へ外れている");
             Assert.That(nearMax, Is.LessThan(BallRadiusM + 0.012f), "球が革から浮いている");
+            Assert.That(flying, Is.GreaterThan(BallRadiusM * 2f * 1.2f), "前提: 小さい画面なので、飛んでいる球は見やすく拡大されている");
+            Assert.That(heldBig, Is.EqualTo(BallRadiusM * 2f).Within(0.001f), "持っている球が実寸（7.4cm）でない");
             Assert.That(jump, Is.LessThan(0.10f), "持っている球が1コマで跳んだ");
         }
     }

@@ -6631,6 +6631,7 @@ namespace KokoSim.Unity.Match
             if (_woArmed || _woActive) EndWalkoffScene();   // 前の試合のサヨナラの場面を持ち越さない（issue #1176）
             // 再入: 前のプレーを先に畳む。畳まないと PlaceFielder に汚された投手・捕手の基準を Snapshot してしまう
             if (_fieldPlay != null) EndFieldPlay();
+            _ballGrowW = 1f;   // 前のプレーの終わりに持っていた球の大きさを持ち越さない
             play = StripPostResolutionReturnMoves(play);
             // 走りながら投げる野手（issue #3288）の通り道を作り直す（捕る・投げる・着く時刻は engine のまま）
             play = RunningThrowPath.Apply(play, out _rt, play.RunningThrowBy is { } rtWho && ThrowsLeftNow(rtWho));
@@ -7046,7 +7047,8 @@ namespace KokoSim.Unity.Match
                     if (onThrow && _trail.Count >= 2) _trailOnThrowFrames++;
                     // 手・グラブに収まっている球には影を落とさない（issue #1081）。本塁打のスタンドの球は
                     // onStand で FieldBallPoint を通らない＝前のコマの値が残らないよう、ここで改めて見る
-                    if (onStand == null && _ballHeldNow) { if (_ballShadow != null) _ballShadow.SetActive(false); }
+                    if (onStand != null) _ballHeldNow = false;
+                    if (_ballHeldNow) { if (_ballShadow != null) _ballShadow.SetActive(false); }
                     else UpdateBallShadow(p.x, p.z);
                 }
                 else
@@ -7065,7 +7067,7 @@ namespace KokoSim.Unity.Match
             if (FieldCameraOverrideForCapture is { } co) FramePreview(co.Pos, co.Look, co.FrameH);
             // びっくりマーク（issue #439 ②）はカメラを動かした後＝このフレームの視点へ正対させる
             UpdateErrorMark(t);
-            if (_ball != null && _ball.activeSelf) ApplyBallReadability();
+            if (_ball != null && _ball.activeSelf) ApplyBallReadability(dt);
         }
 
         // ── エラーのびっくりマーク（issue #439 ②）──
@@ -7399,8 +7401,10 @@ namespace KokoSim.Unity.Match
         /// （監督決定 2026-08-01）。硬式球7.4cmは縦24mの構図で0.8px＝実質見えない。
         /// **位置・軌道は engine の真値のまま**で、触るのはスケールだけ＝当たり所も帯も動かない。
         /// 寄った構図では 1.0 に戻る（近いところで膨らませない）。
+        /// **グラブ・手に収まっている球は実寸**（<see cref="BallGrowth"/>）。飛んでいる球を見失わないための拡大なので、
+        /// 持っている間も掛けるとグラブに対して大きすぎる（オーナー指摘 2026-12-30「ソフトボールかと思った」。引いた構図で最大5倍）。
         /// </summary>
-        private void ApplyBallReadability()
+        private void ApplyBallReadability(float dt)
         {
             if (_camera == null || _ball == null) return;
             var p = _ball.transform.position;
@@ -7409,7 +7413,7 @@ namespace KokoSim.Unity.Match
             if (a.z <= 0f) return;
             float px = Mathf.Abs(b.y - a.y);
             float k = px > 0.001f ? Mathf.Max(1f, BallMinScreenPx / px) : 1f;
-            _ball.transform.localScale = Vector3.one * (BallRealDiameterM * Mathf.Min(k, BallMaxScaleGain));
+            _ball.transform.localScale = Vector3.one * (BallRealDiameterM * Mathf.Lerp(1f, Mathf.Min(k, BallMaxScaleGain), BallGrowth(dt)));
         }
 
         /// <summary>硬式球の実寸[m]。</summary>
