@@ -182,6 +182,15 @@ captures:
     sign: Bunt
     duel_seconds: 6
     probes: [BatterBodyDiag, BatterClipDiag]
+  # バントのファウルのあと: 1球目は構え直してもう一度バント、2ストライクになった次の球は、ふつうの構えから打つ（issue #3534）
+  - id: bunt-foul-reset-3534
+    name: "バントのファウルのあと、体を起こして構え直す（issue #3534）"
+    scenario: bunt-by-ai-lab
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 22
+    probes: [BatterClipDiag]
   - id: bunt-throw-1089
     name: "バント処理の送球が低く速い（issue #1089）"
     scenario: steal-sign-lab
