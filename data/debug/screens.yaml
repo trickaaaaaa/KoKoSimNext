@@ -5842,3 +5842,45 @@ screens:
       - click: fs-go
       - wait: 5
       - shot: 09-home
+
+  # ── 大会の順位の名声（issue #3524）。鳥取の夏を全勝し、決勝のあとの会話の最後の行に「優勝、名声 ＋6！」が出る ──
+  - id: placing-fame-3524
+    name: "大会が終わったあとの会話の最後の行に、順位で上がった名声が出る（issue #3524）"
+    steps:
+      - new_game: {seed: 1, prefecture: 30}
+      - boost_roster: {level: 95, cap: 99}
+      - advance_weeks: 20
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - call: HomeState.Current.PlayMatch()
+      - call: HomeState.Current.DismissResult()
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - call: HomeState.Current.PlayMatch()
+      - call: HomeState.Current.DismissResult()
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - call: HomeState.Current.PlayMatch()
+      - call: HomeState.Current.DismissResult()
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - call: HomeState.Current.PlayMatch()
+      - call: HomeState.Current.DismissResult()
+      - advance_to_match_day: ""
+      - call: EventService.Clear()
+      - call: HomeState.Current.PlayMatch()
+      - read: =GameSession.Current.InTournament
+      - read: =ManagerService.Manager.Fame
+      - call: HomeState.Current.DismissResult()
+      - show: HomeDashboard
+      - wait: 4000ms
+      - shot: 01-line1
+      - click: ev-novel
+      - wait: 3
+      - shot: 02-line2
+      - click: ev-novel
+      - wait: 3
+      - shot: 03-line3
+      - click: ev-novel
+      - wait: 3
+      - shot: 04-line4

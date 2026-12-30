@@ -4689,6 +4689,11 @@ public static class CoefficientsLoader
         public double FameNationalChampion { get; set; } = D.FameNationalChampion;
         public double FamePerWin { get; set; } = D.FamePerWin;
         public double FameSpringWinFactor { get; set; } = D.FameSpringWinFactor;
+        public List<double> FamePlacingSummer { get; set; } = D.FamePlacingSummer.ToList();
+        public List<double> FamePlacingAutumn { get; set; } = D.FamePlacingAutumn.ToList();
+        public List<double> FamePlacingSpring { get; set; } = D.FamePlacingSpring.ToList();
+        public List<double> FamePlacingRegional { get; set; } = D.FamePlacingRegional.ToList();
+        public List<double> FamePlacingKoshien { get; set; } = D.FamePlacingKoshien.ToList();
         public double FameDecay { get; set; } = D.FameDecay;
         public double FameGainCeiling { get; set; } = D.FameGainCeiling;
         public double FameSeasonRiseCap { get; set; } = D.FameSeasonRiseCap;
@@ -4755,6 +4760,11 @@ public static class CoefficientsLoader
             FameNationalChampion = FameNationalChampion,
             FamePerWin = FamePerWin,
             FameSpringWinFactor = FameSpringWinFactor,
+            FamePlacingSummer = FamePlacingSummer,
+            FamePlacingAutumn = FamePlacingAutumn,
+            FamePlacingSpring = FamePlacingSpring,
+            FamePlacingRegional = FamePlacingRegional,
+            FamePlacingKoshien = FamePlacingKoshien,
             FameDecay = FameDecay,
             FameGainCeiling = FameGainCeiling,
             FameSeasonRiseCap = FameSeasonRiseCap,
