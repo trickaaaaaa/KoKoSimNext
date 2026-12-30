@@ -133,7 +133,7 @@ namespace KokoSim.EditorTests
                 var m = mine[i]; var p = plain[i]; string at = $"{kind} t={m.T:F2}（収録 {m.Clip:F2}）";
                 if (outcome != DuelPitchOutcome.Take && m.OnSwing && Mathf.Abs(m.Clip - m.Contact) < 0.02f) { same++; Assert.That(m.FurthestFrom(p), Is.LessThan(0.002f), "当たる瞬間がふつうの構えと違う " + at); }
                 if (m.OnSwing && m.Clip < m.Contact) { Assert.That(ToSegment(m.LeadGrip, m.Knob, m.Tip), Is.LessThan(0.03f), "下の手がバットから離れた " + at); Assert.That(Vector3.Dot(m.LeadHand - m.Knob, m.Axis), Is.LessThan(0.15f), "手がバットの上を滑った " + at); }
-                Assert.That(m.Gap, Is.GreaterThan(Mathf.Min(0.01f, p.Gap - 0.001f)), "バットがヘルメットに当たる " + at);
+                Assert.That(m.Gap, Is.GreaterThan(0.01f), "バットがヘルメットに当たる " + at);
                 if (i < 2) continue;
                 worst = Mathf.Max(worst, Jerk(mine, i)); plainWorst = Mathf.Max(plainWorst, Jerk(plain, i));
                 Assert.That(Slip(mine, i), Is.LessThan(Slip(plain, i) + 0.04f), "着いた前足が滑った " + at);

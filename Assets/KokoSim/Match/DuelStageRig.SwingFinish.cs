@@ -299,7 +299,41 @@ namespace KokoSim.Unity.Match
             hips.rotation = turned;
             hips.position = Vector3.Lerp(hips.position, root.TransformPoint(_finHips), k);
             LiftReturningFoot(an, k);
-            _bat.transform.SetPositionAndRotation(Vector3.Lerp(_bat.transform.position, root.TransformPoint(_finBatP), k), Quaternion.Slerp(_bat.transform.rotation, root.rotation * _finBatR, k));
+            BringBatAround(an, k);
+        }
+
+        /// <summary>振って戻るのにかける時間[秒]。見逃しの戻り（<see cref="CrossfadeSeconds"/>）と同じ長さだと、肩の上から構えまでバットが振り回されて見える。</summary>
+        internal const float SwingReturnSeconds = 0.60f;
+        // 戻りの道。振り終わりの手は背中側の肩の上にあるので、顔の前（投手側）を通って本塁側へ渡す。首から見た3次の曲線の途中の2点[m]と、渡す間のバットの向き（本塁側・上・投手側）
+        private static readonly Vector3 ReturnBendA = new(-0.40f, -0.06f, 0.44f), ReturnBendB = new(0.38f, -0.18f, 0.44f), ReturnUpright = new(0.05f, 0.95f, 0.25f);
+        /// <summary>バットを起こし切る所と、構えの傾きへ寝かせ始める所（戻りの進みの割合）。起こす前に手を渡すと、先が頭を横切る。</summary>
+        private const float ReturnRaisedBy = 0.42f, ReturnSettleFrom = 0.42f;
+
+        /// <summary>
+        /// 振り終わりの肩の上から、バットを起こして胸の前を通し、構えへ持っていく（issue #3518）。
+        /// 場所と向きをまっすぐ補間すると、バットが頭を突き抜け、腕は胴に埋まる。<paramref name="k"/> は戻りの残り（1→0）。
+        /// </summary>
+        private void BringBatAround(Animator an, float k)
+        {
+            var root = _root.transform; float u = 1f - k, half = Mathf.Max(0.1f, _cal.BatLengthM) * 0.5f, down = half - BhGripUpM;
+            Vector3 up = Vector3.up, plate = root.right * -BatterBack, mound = root.forward; Vector3 W(Vector3 v) => plate * v.x + up * v.y + mound * v.z;
+            Vector3 toAxis = (_bat.transform.rotation * up).normalized, fromAxis = (root.rotation * _finBatR * up).normalized, over = W(ReturnUpright).normalized, neck = an.GetBoneTransform(HumanBodyBones.Neck).position;
+            Vector3 toGrip = _bat.transform.position - toAxis * down, fromGrip = root.TransformPoint(_finBatP) - fromAxis * down, a = neck + W(ReturnBendA), b = neck + W(ReturnBendB);
+            var grip = k * k * k * fromGrip + 3f * k * k * u * a + 3f * k * u * u * b + u * u * u * toGrip;
+            var axis = Vector3.Slerp(Vector3.Slerp(fromAxis, over, Ssr(0f, ReturnRaisedBy, u)), toAxis, Ssr(ReturnSettleFrom, 1f, u)).normalized;
+            _bat.transform.SetPositionAndRotation(grip + axis * down, Quaternion.FromToRotation(up, axis));
+
+            // 腕は、途中だけバットの上へ直に置く（両端の形は収録と振り終わりのまま）
+            float on = Ssr(0f, 0.30f, u) * (1f - Ssr(0.70f, 1f, u)); if (on <= 0.001f) return;
+            // ひじは肩の並びの外・下へ。体は投手のほうから本塁側へ回るので、体から見た向きで決める（真下へ向けると前腕とバットが一直線になり、手がバットの周りを回る）
+            var across = Vector3.ProjectOnPlane(an.GetBoneTransform(HumanBodyBones.RightUpperArm).position - an.GetBoneTransform(HumanBodyBones.LeftUpperArm).position, up).normalized;
+            for (int s = 0; s < 2; s++)
+            {
+                bool lead = s == 0; var ua = an.GetBoneTransform(lead ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm); var la = an.GetBoneTransform(lead ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm); var hd = an.GetBoneTransform(lead ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+                var at = grip + axis * (lead ? -0.04f : 0.04f); at -= (at - ua.position).normalized * 0.07f;   // 手首は、こぶしより肩に近い
+                var elbow = (-up * 0.6f + across * (lead ? -0.7f : 0.7f)).normalized; var turned = hd.rotation;
+                DuelIk.TwoBoneIk(ua, la, hd, Vector3.Lerp(hd.position, at, on), 0f, Vector3.Slerp((la.position - ua.position).normalized, elbow, on)); hd.rotation = turned;
+            }
         }
 
         /// <summary>検査用: いまの球の振り終わりの種類と、当たってからの秒（負＝まだ・通常の形）。</summary>

@@ -6062,7 +6062,8 @@ namespace KokoSim.Unity.Match
                 // 離れているので、ハードカットだと跳ぶ。構え直しもクロスフェードで作る
                 if ((a == _batter && a.IdleClip == _batterOwnIdle) || a == _catcher)
                 {
-                    CrossfadeActorToClip(a, a.IdleClip, 0f, a.IdleEndAt, CrossfadeSeconds, 0f, null, stoppedAt);
+                    bool swung = a == _batter && a.Clip == _swingHitClip && !wasTakeLoad;   // 振ったあとは、バットを胸の前へ回して戻す（issue #3518）
+                    CrossfadeActorToClip(a, a.IdleClip, 0f, a.IdleEndAt, swung ? SwingReturnSeconds : CrossfadeSeconds, 0f, null, stoppedAt);
                     // 待機の置き場所へ、この1枚から戻す（次のコマまで待つと、戻り始めの1枚だけ体が横へ10cm跳ぶ）
                     if (a.RebaseXZWhileIdle) { var lp = a.Go.transform.localPosition; a.Go.transform.localPosition = new Vector3(a.BasePos.x, lp.y, a.BasePos.z); }
                 }

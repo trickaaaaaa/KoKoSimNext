@@ -44,8 +44,9 @@ namespace KokoSim.Unity.Match
         /// <summary>
         /// 見逃し・空振りから構えへ戻る間、前足を浮かせる高さ[m]。着けたままだと、踏み出したぶん（真ん中の球で約23cm・外角で約40cm）地面を滑る
         /// （オーナー指示 2026-12-30）。<paramref name="k"/> は戻りの残り（1→0）。戻り始めと戻り終わりでは地面に着いている。
+        /// 早めに上がって遅めに下りる（山なりだと、ゆっくり戻る空振りのあとに、端の低い所で11cm滑った）。
         /// </summary>
-        private float FootReturnLift(float k) => Mathf.Min(FootReturnLiftMaxM, FootReturnLiftShare * _footReturnM) * 4f * k * (1f - k);
+        private float FootReturnLift(float k) => Mathf.Min(FootReturnLiftMaxM, FootReturnLiftShare * _footReturnM) * 2f * Mathf.Sqrt(k * (1f - k));
 
         /// <summary>
         /// 空振り・ファウルの振り終わりから戻る間の、前足の浮かせ（<see cref="ReturnSwingFinish"/> が姿勢を書き直した後に当てる）。

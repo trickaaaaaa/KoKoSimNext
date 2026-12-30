@@ -27,9 +27,10 @@ namespace KokoSim.EditorTests
 
         private sealed class Frame
         {
-            public float T, Clip; public bool OnSwing; public DuelStageRig.SwingSide Side; public Vector3[] P; public Vector3 Sweet, Axis; public float LeadWrist, RearWrist, RearArmpit, ToeL, ToeR;
+            public float T, Clip; public bool OnSwing; public DuelStageRig.SwingSide Side; public Vector3[] P; public Vector3 Sweet, Axis; public float LeadWrist, RearWrist, RearArmpit, ToeL, ToeR, Gap;
         }
 
+        private SwingTopTests.BatHelmetGap _gap;   // バットとヘルメットのすき間
         private static readonly Vector3 Middle = new(0f, 0.75f, 0f);
 
         /// <summary>1球ぶんを録る。spray＝打球の方向[度]（打者から見て、引っ張りが正）・side＝コース[m]（内角が正）。</summary>
@@ -38,6 +39,7 @@ namespace KokoSim.EditorTests
             _rig = new DuelStageRig();
             if (!_rig.Available) { _rig.Dispose(); _rig = null; Assert.Ignore("DuelStageRig が組めない（素体/クリップ未導入の端末）"); }
             _rig.EnsureSize(320, 180); _rig.SetHandedness(left, false); for (int i = 0; i < 24; i++) _rig.Tick(Pose);
+            var (bat, helmet) = _rig.BatAndHelmetForTest; _gap = new SwingTopTests.BatHelmetGap(bat, helmet);
             _stance = Read(0f); _rig.OnPitchWindup(Flight); for (float t = 0f; t < DuelStageRig.WindupSeconds - 1e-4f; t += 1f / 60f) _rig.Tick(1f / 60f);
             float m = left ? 1f : -1f, x = side * m;   // 右打者の内角・引っ張りは三塁側（−）
             _rig.OnPitchReleased(-1f, outcome, new DuelPitchFlight(x, height, x, height, Flight, 0.4f, 0.1f, 135f), spray is { } deg ? Ball(deg * m) : null);
@@ -60,7 +62,7 @@ namespace KokoSim.EditorTests
             return new Frame
             {
                 T = t, Clip = clip.Time, OnSwing = clip.OnSwingClip, Side = _rig.SwingFinishForTest.Side, P = System.Array.ConvertAll(Bones, P), Sweet = bat.Sweet, Axis = bat.Axis, LeadWrist = Wrist(true), RearWrist = Wrist(false),
-                RearArmpit = Vector3.Angle(P(HumanBodyBones.RightLowerArm) - P(HumanBodyBones.RightUpperArm), Vector3.down), ToeL = P(HumanBodyBones.LeftToes).y, ToeR = P(HumanBodyBones.RightToes).y,
+                RearArmpit = Vector3.Angle(P(HumanBodyBones.RightLowerArm) - P(HumanBodyBones.RightUpperArm), Vector3.down), ToeL = P(HumanBodyBones.LeftToes).y, ToeR = P(HumanBodyBones.RightToes).y, Gap = _gap.Metres(),
             };
         }
 
@@ -147,6 +149,20 @@ namespace KokoSim.EditorTests
             for (int b = 0; b < Bones.Length; b++) Assert.That(Vector3.Distance(l[back].P[b], l[back - 1].P[b]), Is.LessThan(0.10f), $"{Bones[b]} が戻り始めの1コマで跳んだ");
             Assert.That(Vector3.Distance(l[back].Sweet, l[back - 1].Sweet), Is.LessThan(0.20f), "バットが戻り始めの1コマで跳んだ");
             for (int b = 0; b < 6; b++) Assert.That(Vector3.Distance(l[^1].P[b], _stance.P[b]), Is.LessThan(0.08f), $"{Bones[b]} が構えに戻っていない");
+            BringsTheBatAroundTheHead(l, back);
+        }
+
+        /// <summary>
+        /// 戻る間、バットは頭を避けて顔の前を回り、腕も跳ばない（issue #3518）。旧はまっすぐ戻していて、バットが頭を突き抜け、
+        /// ひじが1コマで20cm以上動いて胴に埋まっていた。
+        /// </summary>
+        private static void BringsTheBatAroundTheHead(List<Frame> l, int back)
+        {
+            for (int i = back; i < l.Count; i++)
+            {
+                string at = $"戻り始めて {l[i].T - l[back].T:F2} 秒"; Assert.That(l[i].Gap, Is.GreaterThan(0.08f), $"バットが頭に近すぎる（{at}）");
+                foreach (int b in new[] { 1, 2, 3, 8, 9 }) Assert.That((l[i].P[b] - 2f * l[i - 1].P[b] + l[i - 2].P[b]).magnitude, Is.LessThan(0.15f), $"{Bones[b]} が急に動いた（{at}）");
+            }
         }
 
         /// <summary>ファウルのあと、振り終わりの形から構えへ跳ばずに戻り、次の球の構えは通常の球のあとと同じになる。</summary>
@@ -156,6 +172,7 @@ namespace KokoSim.EditorTests
             var l = Record(DuelPitchOutcome.FoulContact, left, spray, Inside, height, 2.6f); int back = l.FindIndex(f => f.T > 0f && !f.OnSwing); Assert.That(back, Is.GreaterThan(0), "前提: 構えへ戻るところまで録れている");
             for (int b = 0; b < 6; b++) Assert.That(Vector3.Distance(l[back].P[b], l[back - 1].P[b]), Is.LessThan(0.10f), $"{Bones[b]} が戻り始めの1コマで跳んだ");
             Assert.That(Vector3.Distance(l[back].Sweet, l[back - 1].Sweet), Is.LessThan(0.20f), "バットが戻り始めの1コマで跳んだ");
+            BringsTheBatAroundTheHead(l, back);
             var plain = Record(DuelPitchOutcome.FoulContact, left, null, Inside, height, 2.6f);
             for (int b = 0; b < Bones.Length; b++) Assert.That(Vector3.Distance(l[^1].P[b], plain[^1].P[b]), Is.LessThan(0.05f), $"{Bones[b]} が構えに戻っていない");
         }
