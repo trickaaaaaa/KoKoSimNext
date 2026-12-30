@@ -304,6 +304,23 @@ public sealed class MatchMvpTests
         Assert.Null(MatchMvp.RewardText(new MatchMvpReward(false, false, false)));
     }
 
+    /// <summary>会話の最後のご褒美の行は、誰の能力が上がったのかを名前で言う。通知の1行に名前は1回だけ（issue #3522）。</summary>
+    [Theory]
+    [InlineData(true, false, true, "田中　一郎 のミート・パワーに経験値、調子が上がった！", "田中　一郎 が今日のMVP（ミート・パワーに経験値、調子が上がった）")]
+    [InlineData(false, true, false, "田中　一郎 の制球・キレ・スタミナに経験値！", "田中　一郎 が今日のMVP（制球・キレ・スタミナに経験値）")]
+    [InlineData(true, true, true, "田中　一郎 のミート・パワーに経験値、制球・キレ・スタミナに経験値、調子が上がった！",
+        "田中　一郎 が今日のMVP（ミート・パワーに経験値、制球・キレ・スタミナに経験値、調子が上がった）")]
+    [InlineData(false, false, true, "田中　一郎 の調子が上がった！", "田中　一郎 が今日のMVP（調子が上がった）")]
+    [InlineData(false, false, false, null, "田中　一郎 が今日のMVP")]
+    public void ResultLine_StartsWithThePlayersName(bool batting, bool pitching, bool condition, string? line, string feed)
+    {
+        var picked = MatchMvp.Apply(Game(new[] { Bat(1, hits: 3, rbi: 2) }, Array.Empty<PitchingLine>()), false,
+            new[] { Player(1, condition: 0.0) }, TournamentKind.Summer, 10, Calendar, Stages, C)!;
+        var mvp = new MatchMvpResult(picked.Pick with { Name = "田中　一郎" }, new MatchMvpReward(batting, pitching, condition));
+        Assert.Equal(line, MatchMvp.ResultLine(mvp));
+        Assert.Equal(feed, MatchMvp.FeedLine(mvp));
+    }
+
     [Fact]
     public void MvpReward_UsesPitchingGrowthType_NotBasicType()
     {
