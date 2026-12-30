@@ -317,12 +317,18 @@ namespace KokoSim.Unity.Components
         /// </summary>
         private static Color Ink(Color c) => QualitySettings.activeColorSpace == ColorSpace.Linear ? c.gamma : c;
 
+        /// <summary>
+        /// DrawText に渡す字の大きさ。位置は UI の座標のままでよいのに、大きさだけは画面の拡大率を掛けた値で受け取る
+        /// （掛けないと、1600×900 以外の画面で字が重なる・間が空く。撮影レシピ champion-papers-720／-1080 で見る）。
+        /// </summary>
+        private static float Pixels(MeshGenerationContext ctx, float size) => size * ctx.visualElement.scaledPixelsPerPoint;
+
         /// <summary><paramref name="at"/>＝升の左上。</summary>
         public static void Draw(MeshGenerationContext ctx, FontAsset font, char c, Vector2 at, float size, Color color)
         {
             if (font == null) return;
             float scale = size / font.faceInfo.pointSize;
-            ctx.DrawText(c.ToString(), new Vector2(at.x, at.y + EmAscent * size - font.faceInfo.ascentLine * scale), size, Ink(color), font);
+            ctx.DrawText(c.ToString(), new Vector2(at.x, at.y + EmAscent * size - font.faceInfo.ascentLine * scale), Pixels(ctx, size), Ink(color), font);
         }
 
         /// <summary>1字の横の送り（字の大きさに対する割合）。</summary>
@@ -349,7 +355,7 @@ namespace KokoSim.Unity.Components
             float scale = size / font.faceInfo.pointSize;
             var at = new Vector2(center.x - (m.horizontalBearingX + m.width * 0.5f) * scale,
                 center.y + (m.horizontalBearingY - m.height * 0.5f) * scale - font.faceInfo.ascentLine * scale);
-            ctx.DrawText(c.ToString(), at, size, Ink(color), font);
+            ctx.DrawText(c.ToString(), at, Pixels(ctx, size), Ink(color), font);
         }
     }
 }

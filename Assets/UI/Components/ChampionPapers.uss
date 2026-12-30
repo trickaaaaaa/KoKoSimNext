@@ -160,7 +160,7 @@
 .cpp-rout__row .cpp-rout__c--hits { font-size: 29px; color: var(--cp-red); }
 .cpp-rout__row--head .cpp-rout__c--hits { font-size: 15px; color: var(--cp-ink); }
 .cpp-rout__score { padding: 8px 12px; border-top-width: 4px; border-color: var(--cp-ink); }
-.cpp-rout__line { font-size: 15px; color: var(--cp-ink); overflow: hidden; }
+.cpp-rout__line { font-size: 15px; color: var(--cp-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 優勝メンバー */
 .cpp-members { background-color: rgb(251, 245, 227); }

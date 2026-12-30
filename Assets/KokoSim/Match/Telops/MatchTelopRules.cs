@@ -79,6 +79,12 @@ namespace KokoSim.Unity.Match.Telops
             => inning >= regulationInnings && outsBefore >= 2 && (isTop ? homeRuns > awayRuns : awayRuns > homeRuns);
 
         /// <summary>
+        /// 専用の全画面テロップが終わったら結果画面へ進むか。「ゲームセット」だけ。「プレイボール」を見せている間に委任で試合を終えると、
+        /// その文字が消えるときにはもう試合が終わっている＝ここで進むと、優勝の場面と号外を飛ばしてしまう。
+        /// </summary>
+        public static bool TelopEndsTheMatch(GameTelopKind kind, bool gameOver) => gameOver && kind == GameTelopKind.GameSet;
+
+        /// <summary>
         /// 「優勝」のテロップを今出してよいか。得点・ホームラン・サヨナラの表示が済み、喜びの場面があれば輪ができてから。
         /// </summary>
         public static bool CanPlayChampion(bool gameSetPending, bool championPending, bool scoreCallOn, bool homeRunPlaying,

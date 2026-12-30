@@ -1959,6 +1959,7 @@ namespace KokoSim.Unity.Match
             _inningBreakClock = 0f;
             _afterInningBreak = null;
             SetVisible(_inningBreak, false);
+            HideGameTelop();   // 「プレイボール」の間に委任で終わったとき、優勝の場面やゲームセットに重ねない
             ClearSubTelop();   // 交代テロップも同じ（明けるのを待つと結果画面への遷移を人質に取る）
             ClearTimeoutScene();
             _finalResult = result;
@@ -3895,7 +3896,7 @@ namespace KokoSim.Unity.Match
                     // 判定とは別の器になり、窓では _gameTelopOn の間は初球を投げさせない（下）ので、ここへ来ることは通常無いはず。
                     if (_stage == LiveStage.Pitch || _stage == LiveStage.Play) { _gameTelopOn = false; _gameTelopClock = 0f; }
                     else HideGameTelop();
-                    if (_gameOver) FinishGameEndHandOff();
+                    if (KokoSim.Unity.Match.Telops.MatchTelopRules.TelopEndsTheMatch(_gameTelopKind, _gameOver)) FinishGameEndHandOff();
                     // プレイボールと重なって待たせていたタイブレーク（場面ジャンプで10回表から始めたとき）。
                     else if (showTieBreakNext) { _tieBreakTelopPending = false; ShowGameTelop(KokoSim.Unity.Match.Telops.GameTelopKind.TieBreak); }
                 }

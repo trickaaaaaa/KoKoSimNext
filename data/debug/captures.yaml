@@ -4135,6 +4135,26 @@ captures:
     view: panel
     overrides: {MatchLiveController.FinalForCapture: 1}
     window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.3), OpenPaperSampleForCapture(101), wait(1.3), shot, OpenPaperSampleForCapture(102), wait(1.3), shot, OpenPaperSampleForCapture(103), wait(1.3), shot, OpenPaperSampleForCapture(104), wait(1.3), shot, OpenPaperSampleForCapture(105), wait(1.3), shot, OpenPaperSampleForCapture(106), wait(1.3), shot, OpenPaperSampleForCapture(107), wait(1.3), shot, OpenPaperSampleForCapture(108), wait(1.3), shot, OpenPaperSampleForCapture(109), wait(1.3), shot, OpenPaperSampleForCapture(110), wait(1.3), shot]
+  - id: champion-papers-720
+    name: "優勝の号外を 1280×720 で（画面の拡大率が1でないときの大見出しと縦書き。主役・全員・地元紙・打線爆発・昔の新聞）"
+    scenario: game-end-strikeout-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    size: {w: 1280, h: 720}
+    game_scale: true
+    overrides: {MatchLiveController.FinalForCapture: 1}
+    window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.3), OpenPaperSampleForCapture(0), wait(1.3), shot, OpenPaperSampleForCapture(1), wait(1.3), shot, OpenPaperSampleForCapture(3), wait(1.3), shot, OpenPaperSampleForCapture(7), wait(1.3), shot, OpenPaperSampleForCapture(10), wait(1.3), shot]
+  - id: champion-papers-1080
+    name: "優勝の号外を 1920×1080 で（画面の拡大率が1でないときの大見出しと縦書き。主役・全員・地元紙・打線爆発・昔の新聞）"
+    scenario: game-end-strikeout-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    size: {w: 1920, h: 1080}
+    game_scale: true
+    overrides: {MatchLiveController.FinalForCapture: 1}
+    window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.3), OpenPaperSampleForCapture(0), wait(1.3), shot, OpenPaperSampleForCapture(1), wait(1.3), shot, OpenPaperSampleForCapture(3), wait(1.3), shot, OpenPaperSampleForCapture(7), wait(1.3), shot, OpenPaperSampleForCapture(10), wait(1.3), shot]
   - id: champion-lineout
     name: "優勝の場面・内野ライナーで決着"
     scenario: game-end-groundout-lab
