@@ -1,6 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
+using KokoSim.Engine.Nation;
+using KokoSim.Engine.Season;
 using KokoSim.Unity.Players;
+using KokoSim.Unity.Shell;
 
 namespace KokoSim.Unity.Home
 {
@@ -61,6 +64,26 @@ namespace KokoSim.Unity.Home
         public static List<PlayerRow> Freshmen()
             => new PlayerListState().BuildView().Rows.Where(r => r.GradeYear == 1).OrderBy(r => r.Index).ToList();
 
+        /// <summary>この部員がスカウトで来た子なら、思い出す手がかりと交わした約束。違えば null。</summary>
+        public static ScoutRecall Scouted(PlayerRow row)
+        {
+            var p = new PlayerListState().At(row.Index);
+            var c = ScoutService.JoinedCandidateOf(p);
+            if (c == null) return null;
+            var recall = new ScoutRecall
+            {
+                Hometown = PrefectureNames.JapaneseOf(c.PrefectureId),
+                Visits = c.Visits,
+                Blurb = ScoutModel.BlurbText(c, ScoutBlurbPhrasesProvider.Default),
+            };
+            if (p.PromiseStatus == ScoutPromiseStatus.None) return recall;
+            recall.Promise = ScoutPromises.Label(p.Promise);
+            recall.PromiseBroken = p.PromiseStatus == ScoutPromiseStatus.Broken;
+            recall.PromiseNote = p.PromiseStatus == ScoutPromiseStatus.Active ? ScoutPromises.DeadlineLabel(p.Promise)
+                : recall.PromiseBroken ? "破った" : "守った";   // 寮の約束は入部した日に決着している
+            return recall;
+        }
+
         /// <summary>
         /// その部員の一番の武器＝画面に出る個別能力のうち最も高いもの（同点は並びの先）。守備位置や投手向きは示さない。
         /// </summary>
@@ -71,5 +94,18 @@ namespace KokoSim.Unity.Home
                 if (best == null || a.Value > best.Value) best = a;
             return best;
         }
+    }
+
+    /// <summary>スカウトで来た子を思い出す手がかり（秋から冬にスカウト画面で見ていた物）と、交わした約束。</summary>
+    public sealed class ScoutRecall
+    {
+        public string Hometown = "";
+        public int Visits;
+        public string Blurb = "";
+        /// <summary>約束の短い名前（約束が無ければ空）。</summary>
+        public string Promise = "";
+        /// <summary>約束の期限。決着していれば「守った」「破った」。</summary>
+        public string PromiseNote = "";
+        public bool PromiseBroken;
     }
 }

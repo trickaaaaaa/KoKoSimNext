@@ -47,7 +47,7 @@
 .fs-line--head { height: 44px; border-bottom-width: 2px; border-bottom-color: var(--ink); }
 .fs--drop .fs-line--head { opacity: 0; }
 .fs-head__t { font-size: 17px; color: var(--tx-1); }
-.fs-c-name { width: 232px; flex-shrink: 0; }
+.fs-c-name { width: 256px; flex-shrink: 0; }
 .fs-c-power { flex-grow: 1; flex-basis: 0; min-width: 0; }
 .fs-rows { flex-shrink: 0; }
 .fs-row { border-bottom-width: 1px; border-bottom-color: var(--sbk-rule-soft); background-color: var(--sbk-card); }
@@ -55,6 +55,7 @@
 .fs-row__shine { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; }
 .fx-shine { position: absolute; left: 0; top: 0; bottom: 0; width: 200%; }
 .fs-row--done .fs-row__shine { display: none; }
+.fs-row__who { flex-direction: row; align-items: center; }
 .fs-row__name { font-size: 24px; color: var(--tx-1); white-space: nowrap; }
 .fs-row__power { flex-direction: row; align-items: center; }
 .fs-row__power .rank-chip { min-width: 28px; width: 28px; height: 31px; padding: 0; margin: 0; flex-shrink: 0; }
@@ -70,6 +71,31 @@
 .fs-top__name { font-size: 46px; color: var(--tx-1); white-space: nowrap; }
 .fs-top__tb { font-size: 20px; color: var(--tx-1); white-space: nowrap; }
 .fs .fs-top__tb { margin-left: 22px; padding-bottom: 8px; }
+
+/* スカウトで来た子の印と、思い出す手がかり（出身・訪問の足あと・寸評・約束） */
+.fs-scouted { height: 26px; font-size: 14px; color: var(--color-on-fill); background-color: var(--sbk-ink); border-radius: var(--sbk-r-tag); -unity-text-align: middle-center; white-space: nowrap; flex-shrink: 0; }
+.fs .fs-scouted { margin-left: 8px; padding: 0 7px; }
+.fs-scouted--big { height: 30px; font-size: 18px; }
+.fs .fs-scouted--big { margin-left: 0; padding: 0 10px; }
+/* 横が狭い画面で寸評がいちばん長いときだけ2行になる */
+.fs-from { min-height: 40px; flex-direction: row; flex-wrap: wrap; align-items: center; }
+.fs-from__pref { font-size: 20px; color: var(--tx-1); white-space: nowrap; flex-shrink: 0; }
+.fs .fs-from__pref { margin-left: 12px; margin-right: 10px; }
+.fs-from__blurb { font-size: 19px; color: var(--tx-1); white-space: nowrap; flex-shrink: 0; }
+.fs .fs-from__blurb { margin-left: 12px; }
+.fs .sc-card__visits { font-size: 18px; color: var(--tx-1); margin-right: 4px; }
+.fs-board .sc-card__visits { color: var(--color-on-fill); }
+.fs-recall { flex-shrink: 0; display: none; }
+.fs-promise { flex-direction: row; align-items: center; height: 48px; margin-top: 2px; padding: 0 14px 0 0; background-color: var(--sbk-rule-soft); border-radius: var(--sbk-r-tag); }
+.fs-promise__k { width: 72px; height: 48px; font-size: 20px; color: var(--color-on-fill); background-color: var(--sbk-ink); -unity-text-align: middle-center; border-top-left-radius: var(--sbk-r-tag); border-bottom-left-radius: var(--sbk-r-tag); }
+.fs-promise__v { font-size: 30px; color: var(--tx-1); white-space: nowrap; flex-grow: 1; }
+.fs .fs-promise__v { margin-left: 18px; }
+.fs-promise__note { font-size: 20px; color: var(--tx-1); white-space: nowrap; }
+.fs-promise--broken { background-color: var(--sbk-injury-bg); }
+.fs-promise--broken .fs-promise__k { background-color: var(--sbk-injury-fg); }
+.fs-promise--broken .fs-promise__v, .fs-promise--broken .fs-promise__note { color: var(--sbk-injury-fg); }
+.fs-board .fs-scouted { color: var(--sbk-ink); background-color: var(--sbk-card); }
+.fs-board .fs-from__pref, .fs-board .fs-from__blurb { color: var(--color-on-fill); }
 
 /* 開く場面 */
 .fs-board { position: absolute; left: 0; top: 0; right: 0; bottom: 0; padding: 16px 26px; overflow: hidden; background-color: var(--fx-night); }
@@ -89,6 +115,8 @@
 /* 能力の紙 */
 .fs-sheet { flex-grow: 1; min-height: 0; padding: 16px 26px; }
 .fs-powers { flex-direction: row; height: 180px; flex-shrink: 0; margin-top: 8px; padding-top: 10px; border-top-width: 2px; border-top-color: var(--ink); }
+/* 手がかりと約束の分だけ、4つの力の下の空きを詰める＝特殊能力の行数を減らさない */
+.fs-sheet--scouted .fs-powers { height: 154px; margin-top: 6px; }
 .fs-power { flex-grow: 1; flex-basis: 0; min-width: 0; }
 .fs-power__k { font-size: 20px; height: 28px; color: var(--tx-1); }
 .fs-power__row { flex-direction: row; align-items: center; }

@@ -5552,6 +5552,76 @@ screens:
       - wait: 5
       - shot: 02-older
 
+  # スカウトで来た子（印・出身・訪問の足あと・寸評）と、交わした約束。本物の週送りで4月まで進める。
+  # 約束は 4番／無し／1年から試合に出す（いちばん長い名前）／寮（寮が無いので入部した日に破れる）
+  - id: freshman-showcase-scouted
+    name: "新入部員のお披露目にスカウトで来た子がいる（名札の印→開いた場面→能力の紙と約束）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: ManagerService.Contracts.SetLevel("scouting", 3)
+      - advance_to_week: 26
+      - set: {ManagerService.Manager.Fame: 100}
+      - set: {ScoutService.Current.Candidates.1.Targeted: true, ScoutService.Current.Candidates.1.Preference: Prestige, ScoutService.Current.Candidates.1.RivalTier: G, ScoutService.Current.Candidates.1.Visits: 3, ScoutService.Current.Candidates.1.Promise: Cleanup, ScoutService.Current.Candidates.1.Promised: true}
+      - set: {ScoutService.Current.Candidates.3.Targeted: true, ScoutService.Current.Candidates.3.Preference: Prestige, ScoutService.Current.Candidates.3.RivalTier: G, ScoutService.Current.Candidates.3.Visits: 2}
+      - set: {ScoutService.Current.Candidates.5.Targeted: true, ScoutService.Current.Candidates.5.Preference: Prestige, ScoutService.Current.Candidates.5.RivalTier: G, ScoutService.Current.Candidates.5.Visits: 6, ScoutService.Current.Candidates.5.Promise: PlayAsFreshman, ScoutService.Current.Candidates.5.Promised: true}
+      - set: {ScoutService.Current.Candidates.7.Targeted: true, ScoutService.Current.Candidates.7.Preference: Prestige, ScoutService.Current.Candidates.7.RivalTier: G, ScoutService.Current.Candidates.7.Visits: 4, ScoutService.Current.Candidates.7.Promise: Dorm, ScoutService.Current.Candidates.7.Promised: true}
+      - call: EventService.Clear()
+      - advance_to_week: {week: 0, year: 2}
+      - read: =ProspectService.Current.Reports.-1.Recruited
+      - call: EventService.Clear()
+      - call: EventService.PushFreshmanShowcase()
+      - show: HomeDashboard
+      - wait: 10
+      - call: StepShowcaseForCapture(0)
+      - click: ev-novel
+      - wait: 5
+      - call: StepShowcaseForCapture(2.45)
+      - wait: 2
+      - shot: 01-lit
+      - call: StepShowcaseForCapture(3)
+      - wait: 2
+      - shot: 02-list
+      - click: .fs-scouted[0]
+      - wait: 2
+      - call: StepShowcaseForCapture(1.0)
+      - wait: 2
+      - shot: 03-reel
+      - call: StepShowcaseForCapture(1.0)
+      - wait: 2
+      - shot: 04-gem
+      - call: StepShowcaseForCapture(3)
+      - wait: 2
+      - shot: 05-sheet-1
+      - click: .fs-scouted[1]
+      - wait: 2
+      - call: StepShowcaseForCapture(2.6)
+      - wait: 2
+      - call: StepShowcaseForCapture(2)
+      - wait: 2
+      - shot: 06-sheet-2
+      - click: .fs-scouted[2]
+      - wait: 2
+      - call: StepShowcaseForCapture(2.6)
+      - wait: 2
+      - call: StepShowcaseForCapture(2)
+      - wait: 2
+      - shot: 07-sheet-3
+      - click: .fs-scouted[3]
+      - wait: 2
+      - call: StepShowcaseForCapture(2.6)
+      - wait: 2
+      - call: StepShowcaseForCapture(2)
+      - wait: 2
+      - shot: 08-sheet-4
+      - click: fs-row-0
+      - wait: 2
+      - call: StepShowcaseForCapture(2.6)
+      - wait: 2
+      - call: StepShowcaseForCapture(2)
+      - wait: 2
+      - shot: 09-not-scouted
+
   # 新入部員の顔見せの演出（2026-12-30 オーナー決定）。監督のひとこと → 名札が降る → 虹 → 1人を開く → 能力の紙 → 全員見た後。
   # 時計は StepShowcaseForCapture で進める＝撮るたびに同じ場面になる
   - id: freshman-showcase

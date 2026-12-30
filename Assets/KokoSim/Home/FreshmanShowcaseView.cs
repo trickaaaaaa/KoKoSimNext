@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using KokoSim.Unity.Audio;
 using KokoSim.Unity.Components;
 using KokoSim.Unity.Players;
+using KokoSim.Unity.Scout;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -40,6 +41,7 @@ namespace KokoSim.Unity.Home
         private readonly List<Track> _tracks = new List<Track>();
         private readonly HashSet<int> _seen = new HashSet<int>();   // 見終わった行
         private List<PlayerRow> _people = new List<PlayerRow>();
+        private readonly List<ScoutRecall> _scouted = new List<ScoutRecall>();   // 行と同じ並び。スカウトの子でなければ null
         private PlayerDetailState _details;
 
         private Phase _phase = Phase.Closed;
@@ -126,6 +128,8 @@ namespace KokoSim.Unity.Home
             _people = FreshmanShowcasePlan.Freshmen();
             if (_people.Count == 0) return false;
             _details = new PlayerDetailState();
+            _scouted.Clear();
+            foreach (var p in _people) _scouted.Add(FreshmanShowcasePlan.Scouted(p));
             _seen.Clear();
             _current = _want = -1;
             _rolling = false;
@@ -209,7 +213,10 @@ namespace KokoSim.Unity.Home
                 shine.pickingMode = PickingMode.Ignore;
                 shine.Add(row.Shine);
                 row.Root.Add(shine);
-                row.Root.Add(Text(_people[j].Name, "fs-c-name", "fs-row__name", "f-display"));
+                var who = Box("fs-c-name", "fs-row__who");
+                who.Add(Text(_people[j].Name, "fs-row__name", "f-display"));
+                if (_scouted[j] != null) who.Add(Text("スカウト", "fs-scouted", "f-body-bd"));
+                row.Root.Add(who);
                 for (var k = 0; k < 4; k++)
                 {
                     var cell = row.Powers[k] = Box("fs-c-power", "fs-row__power");
@@ -333,7 +340,9 @@ namespace KokoSim.Unity.Home
         internal void Show(int j)
         {
             if (_phase != Phase.Main || j < 0 || j >= _rows.Count || j == _current) return;
-            if (_rolling) Finish(false);   // 回っている途中で次へ移った＝前の部員は見終わったことにする
+            // 回っている途中で次へ移った＝前の部員は見終わったことにする。約束のある部員だけは、約束を見るまで終わらない。
+            if (_rolling && _scouted[_current]?.Promise.Length > 0) _rolling = false;
+            else if (_rolling) Finish(false);
             Clear();
             CenterList(0f);
             _one.style.translate = new Translate(0f, 0f);
@@ -352,6 +361,7 @@ namespace KokoSim.Unity.Home
             _boardRays.Rainbow = false;
             _board.Q<Label>("fs-board-name").text = "";
             _board.Q<Label>("fs-board-tb").text = "";
+            FillRecall(_board.Q("fs-board-recall"), null, false);
             _reels.Clear();
             _gem.Clear();
             foreach (var label in PowerLabels)
@@ -382,6 +392,7 @@ namespace KokoSim.Unity.Home
             _boardRays.Rainbow = true;
             _board.Q<Label>("fs-board-name").text = v.Name;
             _board.Q<Label>("fs-board-tb").text = v.ThrowsBats;
+            FillRecall(_board.Q("fs-board-recall"), _scouted[_current], false);
             _reels.Clear();
             var powers = _people[_current].Powers;
             for (var k = 0; k < 4; k++)
@@ -454,6 +465,8 @@ namespace KokoSim.Unity.Home
             _sheet.style.display = DisplayStyle.Flex;
             _sheet.Q<Label>("fs-name").text = v.Name;
             _sheet.Q<Label>("fs-tb").text = v.ThrowsBats;
+            var promise = FillRecall(_sheet.Q("fs-recall"), _scouted[_current], true);
+            _sheet.EnableInClassList("fs-sheet--scouted", _scouted[_current] != null);
 
             var pour = new List<VisualElement>();
             var powers = _sheet.Q("fs-powers");
@@ -491,7 +504,14 @@ namespace KokoSim.Unity.Home
             // 降りてくる間は中身が欄の外へはみ出す＝送りの棒が一瞬出るので、着くまで隠す。
             skills.verticalScrollerVisibility = fresh ? ScrollerVisibility.Hidden : ScrollerVisibility.Auto;
             if (!fresh) return;
-            At(pour.Count * 0.024f + 0.35f, () => skills.verticalScrollerVisibility = ScrollerVisibility.Auto);
+            var landed = pour.Count * 0.024f + 0.35f;
+            At(landed, () => skills.verticalScrollerVisibility = ScrollerVisibility.Auto);
+            if (promise != null)
+            {
+                // 能力が全部降りてから、最後に約束を置く＝忘れていた約束に目が行く
+                Stamp(promise, landed, 2.2f, 0.26f);
+                At(landed + 0.12f, () => { MatchSfx.PlayShowcaseStop(); Shake(6f, 0.14f); });
+            }
             for (var i = 0; i < pour.Count; i++)
             {
                 var e = pour[i];
@@ -501,6 +521,31 @@ namespace KokoSim.Unity.Home
                     e.style.opacity = Mathf.Clamp01(u * 2f);
                 });
             }
+        }
+
+        /// <summary>
+        /// スカウトで来た子の手がかり（印・出身・訪問の足あと・寸評）と、その下に約束。スカウトの子でなければ場所ごと畳む。
+        /// 約束の行を返す（<paramref name="withPromise"/> が偽か、約束が無ければ null）。
+        /// </summary>
+        private static VisualElement FillRecall(VisualElement recall, ScoutRecall r, bool withPromise)
+        {
+            recall.Clear();
+            recall.style.display = r != null ? DisplayStyle.Flex : DisplayStyle.None;
+            if (r == null) return null;
+            var from = Box("fs-from");
+            from.Add(Text("スカウト", "fs-scouted", "fs-scouted--big", "f-body-bd"));
+            from.Add(Text(r.Hometown, "fs-from__pref", "f-body-bd"));
+            from.Add(ScoutBoard.VisitSteps(r.Visits));
+            from.Add(Text(r.Blurb, "fs-from__blurb", "f-body"));
+            recall.Add(from);
+            if (!withPromise || r.Promise.Length == 0) return null;
+            var line = Box("fs-promise");
+            line.EnableInClassList("fs-promise--broken", r.PromiseBroken);
+            line.Add(Text("約束", "fs-promise__k", "f-body-bd"));
+            line.Add(Text(r.Promise, "fs-promise__v", "f-display"));
+            line.Add(Text(r.PromiseNote, "fs-promise__note", "f-body-bd"));
+            recall.Add(line);
+            return line;
         }
 
         private void FillAbilities(string host, List<AbilityBar> bars, List<VisualElement> pour)
