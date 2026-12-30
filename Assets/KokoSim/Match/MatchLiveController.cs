@@ -69,6 +69,8 @@ namespace KokoSim.Unity.Match
             public bool BrassBand;
             /// <summary>この試合に勝てば優勝になる大会（決勝だけ。null＝決勝ではない）。優勝の場面とテロップに使う（表示専用）。</summary>
             public ChampionTitle Title;
+            /// <summary>負けたら3年生が引退する試合か（夏の県大会・夏の甲子園）。</summary>
+            public bool LastSummerGame;
             public System.Action<GameResult> OnComplete;
         }
 
@@ -994,6 +996,7 @@ namespace KokoSim.Unity.Match
             // 大会/タウンフローからの実試合を観戦するライブ要求があればそれを消費する（一度きり）。
             var req = Pending;
             Pending = null;
+            _lastSummerGame = LastSummerForCapture;
             _title = FinalForCapture == 0 ? null : FinalForCapture == 2 ? new ChampionTitle("夏の甲子園", true)
                 : new ChampionTitle("選手権神奈川大会", false, "甲子園出場決定");
             if (_title != null) _title.Extra = ExtraForCapture();
@@ -1013,6 +1016,7 @@ namespace KokoSim.Unity.Match
                 _homePrior = PregameHomePrior(_awaySchoolId, _homeSchoolId);
                 _crowd = req.Crowd;
                 _title = req.Title;
+                _lastSummerGame = req.LastSummerGame;
                 KokoSim.Unity.Audio.MatchBrassBand.Begin(req.BrassBand, req.AwaySchoolId, req.HomeSchoolId);
                 KokoSim.Unity.Audio.MatchSfx.IsKoshienMatch = req.BrassBand;   // 応援が鳴る＝甲子園
                 // 掲示板の校名はエンジンの観測データ（LiveLineScore.Name）から出るのでここでは埋めない。
@@ -1923,8 +1927,6 @@ namespace KokoSim.Unity.Match
             _sayonaraPending = KokoSim.Unity.Match.Telops.MatchTelopRules.ShouldQueueSayonara(
                 allowWalkoffScene, _fastMode, _sayonaraTelop != null, IsWalkoffAtGameEnd());
             bool walkoffScene = allowWalkoffScene && !_fastMode && (BeginWalkoffAtGameEnd() || BeginChampionAtGameEnd());
-            _defeatOn = allowWalkoffScene && !_fastMode && LastGameLost() && BeginDefeatAtGameEnd();
-            if (_defeatOn) { walkoffScene = true; _sayonaraPending = false; }
             if (!walkoffScene) _duelRig?.EndWalkoffScene();   // 予約だけ残っていたら畳む（委任・高速）
             _championPending = _championTelop != null && OwnTitleWon();
             _endingGame = true;    // SetFastMode の「終局済みなら終局させる」から、もう一度ここへ入らせない（issue #3009）
@@ -2922,26 +2924,6 @@ namespace KokoSim.Unity.Match
                 DuelStageRig.BenchIsFirstBaseSide(false));
         }
 
-        private bool _defeatOn;   // 夏に負けた場面を流している（「ゲームセット」の代わり）
-
-        /// <summary>3年生にとって最後の試合に負けたか（試作: いまは撮影用のスイッチだけ）。</summary>
-        private bool LastGameLost()
-        {
-            if (!LastGameForCapture || _prog == null) return false;
-            var snap = _prog.Snapshot();
-            int own = _managerIsAway ? snap.AwayLine.Runs : snap.HomeLine.Runs, other = _managerIsAway ? snap.HomeLine.Runs : snap.AwayLine.Runs;
-            return own < other;
-        }
-
-        private bool BeginDefeatAtGameEnd()
-        {
-            if (_duelRig == null || !_duelRig.Available || !DuelPacingActive) return false;
-            bool ownDefends = _shownIsTop != _managerIsAway;
-            if (!_duelRig.BeginSummerDefeat(ownDefends, DuelStageRig.BenchIsFirstBaseSide(_managerIsAway), _managerIsAway ? _awayColors : _homeColors)) return false;
-            ShowDuelCards(false);
-            return true;
-        }
-
         /// <summary>この試合で自校の優勝が決まったか（決勝に勝った）。</summary>
         private bool OwnTitleWon()
         {
@@ -2982,11 +2964,22 @@ namespace KokoSim.Unity.Match
             ShowDuelCards(false);
         }
 
+        private bool _lastSummerGame;   // 負けたら3年生が引退する試合
+
         /// <summary>いま投げている球が三振なら自校の優勝が決まるか（守っているとき）。</summary>
         private bool StrikeoutWinsTitle()
         {
-            if (_title == null || _prog == null || !_paConfirmed || _current == null || !DuelPacingActive) return false;
-            if (_current.IsTop == _managerIsAway) return false;   // 自校の攻撃中
+            if (_title == null || _current == null || _current.IsTop == _managerIsAway) return false;   // 決勝でない・自校の攻撃中
+            return StrikeoutEndsGame();
+        }
+
+        /// <summary>いま投げている球が三振なら、自校の夏が終わるか（負けたら3年生が引退する大会で、攻めているとき）。</summary>
+        private bool StrikeoutEndsOurSummer()
+            => _lastSummerGame && _current != null && _current.IsTop == _managerIsAway && StrikeoutEndsGame();
+
+        private bool StrikeoutEndsGame()
+        {
+            if (_prog == null || !_paConfirmed || _current == null || !DuelPacingActive) return false;
             var snap = _prog.Snapshot();
             return KokoSim.Unity.Match.Telops.MatchTelopRules.StrikeoutEndsGame(_current.IsTop, _current.Inning, _prog.RegulationInnings,
                 Mathf.Max(_shownOuts, _current.OutsBefore), snap.AwayLine.Runs, snap.HomeLine.Runs);
@@ -3210,6 +3203,10 @@ namespace KokoSim.Unity.Match
                 if (isLast && pt.StrikesAfter >= 3 && (outcome == DuelPitchOutcome.SwingMiss || outcome == DuelPitchOutcome.CalledStrike)
                     && StrikeoutWinsTitle())
                     _duelRig.ArmChampionStrikeout(_prog.BenchEntryCount(_managerIsAway), DuelStageRig.BenchIsFirstBaseSide(_managerIsAway), isCalledStrikeout);
+                // 夏の最後の打者: 三振で負けが決まったら、対決ビューのまま膝から崩れ落ちる（2026-12-30 オーナー決定）
+                else if (isLast && pt.StrikesAfter >= 3 && (outcome == DuelPitchOutcome.SwingMiss || outcome == DuelPitchOutcome.CalledStrike)
+                    && StrikeoutEndsOurSummer())
+                    _duelRig.ArmBatterCollapse(isCalledStrikeout);
             }
 
             // この1球の判定を出す時刻。俯瞰は盤面の投球尺（0.45秒固定）＝着いた瞬間に出し、次の球（pitchIntervalSeconds）まで
@@ -3890,15 +3887,10 @@ namespace KokoSim.Unity.Match
                 }
             }
             _championPaper?.Tick(Time.deltaTime);
-            if (_defeatOn && _gameSetPending && _duelRig.SummerDefeatDone)
-            {
-                _gameSetPending = false;
-                FinishGameEndHandOff();
-            }
             if (KokoSim.Unity.Match.Telops.MatchTelopRules.CanShowGameSet(_gameSetPending, _scoreCallOn,
                     _homeRunTelop?.IsPlaying ?? false, _gameSetPending && WalkoffReadyForGameSet(),
                     _sayonaraPending, _sayonaraTelop?.IsPlaying ?? false,
-                    ownTitleWon: _defeatOn || _championPending || (_championTelop?.IsPlaying ?? false)))
+                    ownTitleWon: _championPending || (_championTelop?.IsPlaying ?? false)))
             {
                 _gameSetPending = false;
                 ShowGameTelop(KokoSim.Unity.Match.Telops.GameTelopKind.GameSet);
@@ -5169,7 +5161,7 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>投球チャートを出している（＝対決ビューで、守備フォーカス中でも高速試合でもない）か。</summary>
-        private bool PitchLocationChartShown => _duelOn && !FieldPlayActive && !_fastMode && !(_duelRig?.SummerDefeatActive ?? false) && !((_duelRig?.WalkoffSceneActive ?? false) && !_duelRig.ChampionInDuelView);
+        private bool PitchLocationChartShown => _duelOn && !FieldPlayActive && !_fastMode && !((_duelRig?.WalkoffSceneActive ?? false) && !_duelRig.ChampionInDuelView);
 
         /// <summary>
         /// 判定を出した1球の印を投球チャートへ打つ（issue #1541）。コースの無い球（合成の球＝<see cref="FlightOf"/> が
@@ -5362,6 +5354,7 @@ namespace KokoSim.Unity.Match
             else return false;
             pitcherLeft = throws == Handedness.Left || PitcherLeftForceForCapture;
             batterLeft = bats.EffectiveBats(throws) == Handedness.Left;   // engine と同じ打席側（issue #1019）
+            batterLeft |= BatterLeftForCapture;
             return true;
         }
 
