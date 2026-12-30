@@ -67,6 +67,24 @@ public static class HomePlayResolver
         => HomeParams(c) with { SuccessBias = c.SqueezeHomeSuccessBias };
 
     /// <summary>
+    /// 内野ゴロで三塁走者が本塁を突くタッチの勝負の、走り出しの遅れ[s]と係数束（2026-12-31 オーナー指摘「余裕のあるアウトばかり」）。
+    /// 判定は走者を <see cref="BaserunningCoefficients.HomeSuccessBias"/>（1.24秒）だけ有利にして解くが、絵の走者はその分遅れて見え、
+    /// 本塁のアウトのほとんどで捕手が球を持って1秒以上待っていた。走り出しの遅れ
+    /// （<see cref="BaserunningCoefficients.ThirdRunnerGrounderDelay"/>）を、有利にしている秒の分だけ早める＝<b>判定の差は変わらず</b>、
+    /// 絵の走者だけが早く着く。重盗で走っていた走者は元から遅れが無いので変わらない。
+    /// </summary>
+    public static (double StartDelaySeconds, BasePlayParams Params) HomeGrounderRace(
+        BaserunningCoefficients c, bool stealBreak, bool contactPlay, Tactics.DefenseDepth infield)
+    {
+        var delay = c.ThirdRunnerGrounderDelay(stealBreak, contactPlay, infield);
+        var earlier = Math.Min(delay, c.HomeSuccessBias);
+        return (delay - earlier, HomeParams(c) with
+        {
+            SuccessBias = c.HomeSuccessBias - earlier, OutfieldSuccessBias = c.OutfieldHomeSuccessBias - earlier,
+        });
+    }
+
+    /// <summary>
     /// 外野で処理した球を本塁へ投げる本塁レースの持ち替え秒（issue #1870 案A）。外野（<see cref="FieldGeometry.OutfieldBoundaryM"/>
     /// より遠く）で処理した球だけ <see cref="BaserunningCoefficients.HomeThrowHoldSeconds"/>、それ以外は null（＝従来の
     /// <see cref="BaserunningCoefficients.OutfieldTransferSeconds"/>）。判定（<see cref="Margin(Player,int,HomePlaySituation,FieldGeometry,BaserunningCoefficients,in BasePlayParams,double,double?)"/>）と

@@ -129,6 +129,47 @@ public sealed class ContactPlayTests
         Assert.True(stayed > 20);
     }
 
+    /// <summary>走り出しを早めても、本塁の勝負の差（見込み）は変わらない＝絵の走者だけが早く着く。</summary>
+    [Theory]
+    [InlineData(false, false, DefenseDepth.In)]
+    [InlineData(false, false, DefenseDepth.Normal)]
+    [InlineData(false, true, DefenseDepth.In)]
+    [InlineData(false, true, DefenseDepth.Normal)]
+    [InlineData(true, false, DefenseDepth.In)]
+    public void StartingEarlier_KeepsTheRaceTheSame(bool stealBreak, bool contact, DefenseDepth depth)
+    {
+        var (delay, race) = HomePlayResolver.HomeGrounderRace(C, stealBreak, contact, depth);
+        var judged = C.ThirdRunnerGrounderDelay(stealBreak, contact, depth);
+        Assert.True(delay <= judged);
+        foreach (var z in new[] { 20.0, 37.0, 50.0 })
+        {
+            var at = new HomePlaySituation(new Vector3D(-8, 0, z), 1.2, 35.0);
+            Assert.Equal(HomePlayResolver.Margin(Average(), 3, at, Field, C, judged), HomePlayResolver.Margin(Average(), 3, at, Field, C, race, delay), 9);
+        }
+    }
+
+    /// <summary>本塁のアウトは、タッチが間に合うぎりぎりの物が多い。直す前は、ほとんどで捕手が球を持って1秒以上待っていた。</summary>
+    [Fact]
+    public void OutsAtHome_AreClose()
+    {
+        var gaps = new List<double>();
+        var rng = new Xoshiro256Random(45);
+        for (var i = 0; i < 1500; i++)
+        {
+            var at = new HomePlaySituation(new Vector3D(-8, 0, 26 + i % 12), 1.1 + i % 5 * 0.1, new Player { ArmStrength = 50 }.ToFielder().ThrowSpeedMps);
+            var home = new HomePlayContext(Field, at, new TacticsCoefficients(), 0.5, DefenseDepth.In, IsFly: false);
+            var (_, _, _, _, _, moves) = BaserunningModel.ApplyDetailed(new BaseState { Third = Average() }, PlateAppearanceResult.InPlayOut, new Player(), 0, C, rng, collectMoves: true, home, r3Contact: true);
+            if (moves.FirstOrDefault(m => m.FromBase == 3 && m.ToBase == 4 && m.Out) is not { } dead) continue;
+            var ball = HomePlayResolver.ResolveThrowPath(at, new Vector3D(0, 0, 0), C).ArriveAtSeconds;
+            gaps.Add(HomePlayResolver.RunnerTimeSeconds(dead.Runner, 3, 4, Field, C, dead.ExtraStartDelaySeconds) - ball);
+        }
+        gaps.Sort();
+        _out.WriteLine($"アウト {gaps.Count} 本 まん中 {gaps[gaps.Count / 2]:F2}秒 最大 {gaps[^1]:F2}秒");
+        Assert.True(gaps.Count > 200);
+        Assert.True(gaps[0] >= C.HomeTagSeconds - 1e-9, "タッチが間に合わないのにアウトになっている");
+        Assert.True(gaps[gaps.Count / 2] < 0.7, "アウトの余裕がありすぎる");
+    }
+
     /// <summary>撮影の場面（contact-*-lab）が狙いどおりになる。指示なしなら三塁に残り、アウトは打者の1つだけ。</summary>
     [Theory]
     [InlineData("contact-grounder-lab", 1, 0)]

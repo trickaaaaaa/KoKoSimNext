@@ -1404,14 +1404,14 @@ public static class BaserunningModel
                 // 内野前進＝本塁で時間の勝負。ゴロ走者は打球を読んでから走る分だけ遅い（delay）。
                 // 際どければ自重（三塁残留＝無得点）、行けば生還 or 憤死。
                 // 重盗で本塁へ走っていた三塁走者は打球を読む遅れが無い（issue #1138）。
-                var delay = coeff.ThirdRunnerGrounderDelay(r3StealBreak, r3Contact, Tactics.DefenseDepth.In);
-                var prob = HomePlayResolver.SuccessProbability(r3, 3, hi.Situation, hi.Field, coeff, delay);
+                var (delay, raceParams) = HomePlayResolver.HomeGrounderRace(coeff, r3StealBreak, r3Contact, Tactics.DefenseDepth.In);
+                var prob = HomePlayResolver.SuccessProbability(r3, 3, hi.Situation, hi.Field, coeff, raceParams, delay);
                 if (r3Contact || HomeSendDecision.ShouldSend(prob, currentOuts, hi.Aggression, hi.Tactics))   // ゴロゴーは見込みによらず走る
                 {
-                    var backHomeMargin = HomePlayResolver.Margin(r3, 3, hi.Situation, hi.Field, coeff, delay);
+                    var backHomeMargin = HomePlayResolver.Margin(r3, 3, hi.Situation, hi.Field, coeff, raceParams, delay);
                     var backHomeCloseCall = Math.Abs(backHomeMargin) < coeff.CloseCallMarginSeconds;
                     var (backHomeOutcome, backHomeLate, backHomeScatter) = HomePlayResolver.ResolveWithWildThrowVerdict(
-                        r3, 3, hi.Situation, hi.Field, coeff, HomePlayResolver.HomeParams(coeff), rng, delay);
+                        r3, 3, hi.Situation, hi.Field, coeff, raceParams, rng, delay);
                     // 守備は本塁へ投げた＝この打球の送球はこの1本（打者を一塁で刺す送球は無い）。打者は野選で生きる／
                     // 本塁で刺したときだけ捕手の一塁転送と競う（満塁の本塁封殺と同じ作法）。
                     homeThrowUsed = true;
@@ -1477,8 +1477,8 @@ public static class BaserunningModel
             // 確実に打者を取る（1点は渡すが追加アウトのリスクを負わない）。
             else if (home is { IsFly: false } hn && extraOuts == 0 && hn.InfieldDepth == Tactics.DefenseDepth.Normal)
             {
-                var delay = coeff.ThirdRunnerGrounderDelay(r3StealBreak, r3Contact, hn.InfieldDepth);
-                var prob = HomePlayResolver.SuccessProbability(r3, 3, hn.Situation, hn.Field, coeff, delay);
+                var (delay, raceParams) = HomePlayResolver.HomeGrounderRace(coeff, r3StealBreak, r3Contact, hn.InfieldDepth);
+                var prob = HomePlayResolver.SuccessProbability(r3, 3, hn.Situation, hn.Field, coeff, raceParams, delay);
                 if (r3Contact || HomeSendDecision.ShouldSend(prob, currentOuts, hn.Aggression, hn.Tactics))
                 {
                     if (prob > coeff.NormalDepthHomeThrowMaxRunnerSuccess)
@@ -1491,10 +1491,10 @@ public static class BaserunningModel
                     }
                     else
                     {
-                        var backHomeMargin = HomePlayResolver.Margin(r3, 3, hn.Situation, hn.Field, coeff, delay);
+                        var backHomeMargin = HomePlayResolver.Margin(r3, 3, hn.Situation, hn.Field, coeff, raceParams, delay);
                         var backHomeCloseCall = Math.Abs(backHomeMargin) < coeff.CloseCallMarginSeconds;
                         var (backHomeOutcome, backHomeLate, backHomeScatter) = HomePlayResolver.ResolveWithWildThrowVerdict(
-                            r3, 3, hn.Situation, hn.Field, coeff, HomePlayResolver.HomeParams(coeff), rng, delay);
+                            r3, 3, hn.Situation, hn.Field, coeff, raceParams, rng, delay);
                         // 守備は本塁へ投げた＝この打球の送球はこの1本（打者を一塁で刺す送球は無い）。打者は野選で生きる／
                         // 本塁で刺したときだけ捕手の一塁転送と競う（前進・満塁の本塁封殺と同じ作法）。
                         homeThrowUsed = true;
