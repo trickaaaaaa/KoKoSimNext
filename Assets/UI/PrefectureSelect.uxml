@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 県選択 画面（issue #1410）。タイトルの「はじめから」から来て、日本地図から本拠地の県を選ぶ。
-     選ぶと新規ゲーム設定画面（NewGameSetup）へ。北海道・東京は押すと拡大図（北北海道/南北海道・東東京/西東京）に替わり、
-     「全国地図へ」で戻れる。地図の部品は NewGame/JapanMapElement.cs（Painter2D）が pms-map の中に入る。
+<!-- 県選択 画面（issue #1410・見た目は 2026-12-30 オーナー決定「A 地図と県の紹介」）。タイトルの「はじめから」から来て、
+     日本地図から本拠地の県を選ぶ。左＝地方ごとに色を分けた地図、右＝県の紹介（高校の数・甲子園へ行ける数・夏の決勝の球場）と
+     決定のボタン。北海道・東京は押すと拡大図（北北海道/南北海道・東東京/西東京）に替わり、「全国地図へ」で戻れる。
+     地図の部品は NewGame/JapanMapElement.cs（Painter2D）が pms-map の中に入る。
 
      共通ナビ（TopBar）は出さない: タイトル画面・新規ゲーム設定と同じ理由（シェルサービスが未初期化）。 -->
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
@@ -9,24 +10,48 @@
     <Style src="KokoSimTheme.uss" />
     <Style src="Components/components.uss" />
     <Style src="Components/scorebook.uss" />
+    <Style src="NewGameFrame.uss" />
     <Style src="PrefectureSelect.uss" />
 
     <ui:VisualElement class="root ui-root pms-root sbk">
+      <ui:VisualElement class="ngf-band">
+        <ui:Label name="pms-title" class="ngf-band__title f-display" text="プレイする県を選ぶ" />
+        <ui:Button name="pms-zoom-back" class="tool-btn f-body-md" text="◀ 全国地図へ" />
+        <ui:Button name="pms-back" class="tool-btn f-body-md" text="◀ タイトルへ" />
+      </ui:VisualElement>
+
       <ui:VisualElement class="pms-main">
+        <ui:VisualElement name="pms-map" class="pms-map" />
 
-        <ui:VisualElement class="pms-masthead">
-          <ui:VisualElement class="rule-head pms-masthead__title">
-            <ui:VisualElement class="rule-head__rule" />
-            <ui:Label name="pms-title" class="rule-head__text f-display" text="プレイする県を選ぶ" />
+        <ui:VisualElement class="pms-side">
+          <ui:VisualElement class="pms-card">
+            <ui:VisualElement class="pms-card__head">
+              <ui:Label name="pms-region" class="pms-card__region f-body-bd" text="" />
+              <ui:Label name="pms-name" class="pms-card__name f-display" text="" />
+            </ui:VisualElement>
+            <ui:VisualElement class="pms-card__body">
+              <ui:VisualElement class="pms-sec">
+                <ui:Label class="pms-sec__k f-body-bd" text="高校の数" />
+                <ui:VisualElement class="pms-count">
+                  <ui:Label name="pms-schools" class="pms-count__v f-num-bd" text="" />
+                  <ui:Label class="pms-count__u f-body-bd" text="校" />
+                </ui:VisualElement>
+                <ui:VisualElement class="pms-bar">
+                  <ui:VisualElement name="pms-bar-fill" class="pms-bar__fill" />
+                </ui:VisualElement>
+              </ui:VisualElement>
+              <ui:VisualElement class="pms-sec pms-sec--row">
+                <ui:Label name="pms-goal-label" class="pms-sec__k f-body-bd" text="" />
+                <ui:Label name="pms-goal" class="pms-goal f-num-bd" text="" />
+              </ui:VisualElement>
+              <ui:VisualElement class="pms-sec pms-sec--last">
+                <ui:Label class="pms-sec__k f-body-bd" text="夏の決勝の球場" />
+                <ui:Label name="pms-stadium" class="pms-stadium f-display" text="" />
+              </ui:VisualElement>
+            </ui:VisualElement>
           </ui:VisualElement>
-          <ui:Button name="pms-zoom-back" class="tool-btn f-body-md" text="◀ 全国地図へ" />
-          <ui:Button name="pms-back" class="tool-btn f-body-md" text="◀ タイトルへ" />
+          <ui:Button name="pms-ok" class="pms-ok f-body-bd" text="" />
         </ui:VisualElement>
-
-        <ui:VisualElement class="card pms-card">
-          <ui:VisualElement name="pms-map" class="pms-map" />
-        </ui:VisualElement>
-
       </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

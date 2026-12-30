@@ -30,13 +30,23 @@ namespace KokoSim.Unity.NewGame
 
         private readonly Label _tip = new Label();
         private MapView _view;
-        private MapFeature _hover_;
+        private MapFeature _hover_, _selected;
 
         /// <summary>区画を決定した（クリック）。</summary>
         public event Action<MapFeature> Picked;
 
+        /// <summary>乗せている区画が替わった（外れたら null）。</summary>
+        public event Action<MapFeature> HoverChanged;
+
         /// <summary>いま乗せている区画（無ければ null）。</summary>
         public MapFeature Hovered => _hover_;
+
+        /// <summary>選んである区画（墨で塗る）。無ければ null。</summary>
+        public MapFeature Selected
+        {
+            get => _selected;
+            set { _selected = value; MarkDirtyRepaint(); }
+        }
 
         /// <summary>区画の塗り色。null を返した区画は既定の陸の色（勢力図マップ・issue #1494）。</summary>
         public Func<MapFeature, Color?> FillOf { get; set; }
@@ -66,6 +76,7 @@ namespace KokoSim.Unity.NewGame
         public void SetView(MapView view)
         {
             _view = view;
+            _selected = null;
             SetHover(null, default);
             MarkDirtyRepaint();
         }
@@ -129,6 +140,7 @@ namespace KokoSim.Unity.NewGame
             if (_hover_ == f) return;
             _hover_ = f;
             MarkDirtyRepaint();
+            HoverChanged?.Invoke(f);
         }
 
 #if UNITY_EDITOR
@@ -180,9 +192,10 @@ namespace KokoSim.Unity.NewGame
             {
                 var hovered = ReferenceEquals(f, _hover_);
                 if (hovered != (pass == 1)) continue;
-                var custom = FillOf?.Invoke(f);
+                var selected = ReferenceEquals(f, _selected);
+                var custom = selected ? (Color?)null : FillOf?.Invoke(f);
                 // 色で塗り分けた区画は、乗せても塗りを墨で潰さず枠だけ墨にする（何色かを読めなくしない）
-                p2d.fillColor = custom.HasValue ? custom.Value : hovered ? _hover : (f.Split == 1 ? _landAlt : _land);
+                p2d.fillColor = custom.HasValue ? custom.Value : hovered || selected ? _hover : (f.Split == 1 ? _landAlt : _land);
                 p2d.strokeColor = hovered ? _hover : _line;
                 p2d.lineWidth = hovered && custom.HasValue ? LineWidth * 2f : LineWidth;
                 p2d.lineJoin = LineJoin.Round;
