@@ -27,7 +27,7 @@ public sealed class OutfieldHomeHoldTests
 
     /// <summary>移す前の margin（外野手の持ち替え 0.60・校正項 1.41）。</summary>
     private static double MarginBefore(Player runner, int fromBase, HomePlaySituation s)
-        => HomePlayResolver.DefenseTimeSeconds(s, Home, C.HomeTagSeconds, C)
+        => HomePlayResolver.DefenseTimeSeconds(s, Home, HomePlayResolver.ExpectedHomeTagSeconds(s, C), C)
            - HomePlayResolver.RunnerTimeSeconds(runner, fromBase, 4, Field, C) + C.HomeSuccessBias;
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class OutfieldHomeHoldTests
         var runner = new Player();
         var s = At(70.0);
         var p = HomePlayResolver.HomeParams(C);
-        var expected = HomePlayResolver.DefenseTimeSeconds(s, Home, p.TagSeconds, C, 0.2)
+        var expected = HomePlayResolver.DefenseTimeSeconds(s, Home, HomePlayResolver.ExpectedHomeTagSeconds(s, C), C, 0.2)
                        - HomePlayResolver.RunnerTimeSeconds(runner, 2, 4, Field, C) + C.HomeSuccessBias;
         Assert.Equal(expected, HomePlayResolver.Margin(runner, 2, s, Field, C, p, transferSecondsOverride: 0.2), 12);
     }
@@ -80,7 +80,7 @@ public sealed class OutfieldHomeHoldTests
 
     /// <summary>移す前のタッチアップの margin（外野手の持ち替え 0.60・校正項 tag_up_success_bias）。</summary>
     private static double TagUpMarginBefore(Player runner, HomePlaySituation s)
-        => HomePlayResolver.DefenseTimeSeconds(s, Home, C.HomeTagSeconds, C)
+        => HomePlayResolver.DefenseTimeSeconds(s, Home, HomePlayResolver.ExpectedHomeTagSeconds(s, C), C)
            - HomePlayResolver.TagUpRunnerTimeSeconds(runner, 3, 4, s, Field, C) + C.TagUpSuccessBias;
 
     /// <summary>犠飛のタッチアップ（外野で捕ったフライ）も持ち替えを延ばし、守備50なら margin は移す前と同じ（issue #2225 案A'）。</summary>

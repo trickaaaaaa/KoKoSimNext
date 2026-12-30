@@ -104,6 +104,12 @@ public sealed record BallSegment
     public string? ToBase { get; init; }
 
     /// <summary>
+    /// 本塁のタッチの送球で、球が届いてからタッチし終えるまでの秒（判定が使った、その1本の値・issue #3550）。
+    /// null＝判定の値が無い送球（従来どおり <see cref="Game.BaserunningCoefficients.HomeTagSeconds"/> とみなす）。
+    /// </summary>
+    public double? TagSeconds { get; init; }
+
+    /// <summary>
     /// この区間の球を捕り損ねる野手（issue #812・表示専用）。悪送球が一塁手のそばを抜けていく区間に付く。
     /// 非null の区間は<b>誰も捕らない</b>（3D は終点で捕球の芝居を組まない）。代わりにこの野手が
     /// <see cref="MissFraction"/> の瞬間に「届かない／弾く」芝居をする。

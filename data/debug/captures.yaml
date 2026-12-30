@@ -4354,3 +4354,27 @@ captures:
     attempts: 1
     cards: [run-contact]
     video: {from: release-0.6, to: end, fps: 15}
+  - id: home-offline-out-3550
+    name: "本塁返球が一塁側へ約3mそれ、捕手が戻ってタッチアウト（issue #3550）"
+    scenario: home-offline-out-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: judgement-2.6, to: end, fps: 30}
+    probes: [TagOutDiag, FielderDiag, FieldCatchDiag]
+  - id: home-offline-out-third-3550
+    name: "本塁返球が三塁側へ約1.5mそれてタッチアウト（issue #3550）"
+    scenario: home-offline-out-third-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: judgement-2.6, to: end, fps: 30}
+    probes: [TagOutDiag, FielderDiag, FieldCatchDiag]
+  - id: home-offline-safe-3550
+    name: "本塁返球が一塁側へ約3.4mそれ、タッチがあと0.2秒間に合わずセーフ（issue #3550）"
+    scenario: home-offline-safe-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: judgement-2.6, to: end, fps: 30}
+    probes: [TagOutDiag, FielderDiag, FieldCatchDiag]

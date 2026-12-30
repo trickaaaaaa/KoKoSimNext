@@ -94,8 +94,9 @@ namespace KokoSim.Unity.Match
         /// <summary>検査・見比べ用: このプレーを出さない。</summary>
         internal static bool SlideStopOff;
 
-        /// <summary>結末。捕る・グラブで弾く・グラブの先を抜ける（どれも engine が決めた結果の写しで、ここでは決めない）。</summary>
-        internal enum SlideResult { Catch, Fumble, Miss }
+        /// <summary>結末。捕る・グラブで弾く・グラブの先を抜ける（どれも engine が決めた結果の写しで、ここでは決めない）。
+        /// ほかに、横へそれた送球を捕った捕手が本塁へ滑り込むタッチ（<see cref="PlanOffLineTag"/>・issue #3550）にも同じ体を使う。</summary>
+        internal enum SlideResult { Catch, Fumble, Miss, Tag }
 
         private sealed class SlideTrack
         {
@@ -108,6 +109,8 @@ namespace KokoSim.Unity.Match
             public float Pace;
             /// <summary>滑り終わって、片ひざのまま球を目で探す秒。</summary>
             public float Hold;
+            /// <summary>捕った後（タッチした後）に滑る距離[m]。</summary>
+            public float Glide = SlGlideM;
             public float GlidePace => Mathf.Max(1f, Pace);
             /// <summary>捕る時刻からの秒 u。捕った後は、投げる・拾い直す時刻に合わせて伸び縮みする。</summary>
             public float U(float t) { float u = (t - TCatch) * (t > TCatch ? GlidePace : 1f); return u <= SlStop ? u : SlStop + Mathf.Max(0f, (u - SlStop) / GlidePace - Hold) * Pace; }
@@ -248,14 +251,15 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>滑る体と通り道を用意して <see cref="_sl"/> に置く。at＝球の場所、shortM＝グラブの先に空ける距離。</summary>
-        private SlideTrack StartSlide(PlaybackPlay play, Actor a, FieldPosition who, SlideResult result, float tc, Vector2 at, Vector2 dir, float ballH, float shortM, float pace)
+        private SlideTrack StartSlide(PlaybackPlay play, Actor a, FieldPosition who, SlideResult result, float tc, Vector2 at, Vector2 dir, float ballH, float shortM, float pace,
+            Vector2? sideDir = null, float glide = SlGlideM)
         {
             BakeSlideStop(); if (_slRot == null) return null;
-            float flip = MirrorSign(a), t0 = tc - SlTrackSec; var home = -at.normalized; var side = (home - dir * Vector2.Dot(home, dir)).normalized; var hips = a.Animator.GetBoneTransform(HumanBodyBones.Hips);
+            float flip = MirrorSign(a), t0 = tc - SlTrackSec; var home = -at.normalized; var side = sideDir ?? (home - dir * Vector2.Dot(home, dir)).normalized; var hips = a.Animator.GetBoneTransform(HumanBodyBones.Hips);
             var s = new SlideTrack
             {
                 A = a, Who = who, Result = result, TCatch = tc, TRelease = float.PositiveInfinity, Pace = pace, Dir = dir,
-                P0 = SlFielderAt(play, who, t0), V0 = (SlFielderAt(play, who, t0 + 0.05f) - SlFielderAt(play, who, t0 - 0.05f)) / 0.1f, Pc = at - dir * (SlReachM + shortM) - side * SlSideM, Vc = 2f * SlGlideM / SlStop,
+                P0 = SlFielderAt(play, who, t0), V0 = (SlFielderAt(play, who, t0 + 0.05f) - SlFielderAt(play, who, t0 - 0.05f)) / 0.1f, Pc = at - dir * (SlReachM + shortM) - side * SlSideM, Vc = 2f * glide / SlStop, Glide = glide,
                 Ahead = new Vector3(dir.x * flip, 0f, dir.y), Home = new Vector3(side.x * flip, 0f, side.y),
                 // グラブの中心の高さは球に合わせ、下の縁が地面に着く低さまで
                 Ball = new Vector3(at.x * flip, Mathf.Clamp(ballH, 0.12f, SlMaxBallM), at.y),
@@ -279,7 +283,7 @@ namespace KokoSim.Unity.Match
                 float k = 1f + u / SlTrackSec, k2 = k * k, k3 = k2 * k;   // 両端の位置と速度を合わせる3次曲線
                 p = s.P0 * (2f * k3 - 3f * k2 + 1f) + s.V0 * (SlTrackSec * (k3 - 2f * k2 + k)) + s.Pc * (3f * k2 - 2f * k3) + s.Dir * (s.Vc * SlTrackSec * (k3 - k2));
             }
-            else { float k = Mathf.Clamp01(u / SlStop); p = s.Pc + s.Dir * (SlGlideM / s.GlidePace * (2f * k - k * k)); }
+            else { float k = Mathf.Clamp01(u / SlStop); p = s.Pc + s.Dir * (s.Glide / s.GlidePace * (2f * k - k * k)); }
             float back = Ssr(s.BackFrom, s.BackTo, _fieldT); x = Mathf.Lerp(p.x, x, back); z = Mathf.Lerp(p.y, z, back);
         }
 
@@ -317,12 +321,12 @@ namespace KokoSim.Unity.Match
                 float ct = SlClipKeys[0].y; for (int i = 1; i < SlClipKeys.Length; i++) if (u >= SlClipKeys[i - 1].x) ct = Mathf.Lerp(SlClipKeys[i - 1].y, SlClipKeys[i].y, Mathf.InverseLerp(SlClipKeys[i - 1].x, SlClipKeys[i].x, u));
                 float fk = Mathf.Clamp(ct / SlBakeStep, 0f, SlBakeFrames - 1.001f); int k0 = (int)fk; float kf = fk - k0;
                 for (int i = 1; i < s.T.Length; i++) if (s.T[i] != null) s.T[i].localRotation = Quaternion.Slerp(_slRot[k0][i], _slRot[k0 + 1][i], kf);
-                float open = Ssr(-0.44f, -0.06f, u), rise = Ssr(0.12f, 0.52f, u), ground = s.A.GroundY; var place = s.A.Go.transform.localPosition;
+                float open = Ssr(-0.44f, -0.06f, u), rise = s.Result == SlideResult.Tag ? Ssr(SlOutFrom, SlOutTo, u) : Ssr(0.12f, 0.52f, u), ground = s.A.GroundY; var place = s.A.Go.transform.localPosition;
                 hips.rotation = root.rotation * Quaternion.Euler(0f, s.Yaw + s.HomeSign * SlHipsOpenDeg * open, 0f) * Quaternion.Slerp(_slHipsRot[k0], _slHipsRot[k0 + 1], kf);
                 hips.position = root.TransformPoint(new Vector3(place.x, ground + Mathf.Lerp(_slHipsPos[k0].y, _slHipsPos[k0 + 1].y, kf), place.z));
 
                 // 骨盤ごと傾け、脚は元の向きに残してから進む向きへ戻す
-                float tip = open * (1f - Ssr(0.12f, 0.45f, u)); var ul = B(HumanBodyBones.LeftUpperLeg); var ur = B(HumanBodyBones.RightUpperLeg); var (kl, kr) = (ul.rotation, ur.rotation); var legs = Quaternion.AngleAxis(-s.HomeSign * SlLegsBackDeg * open, up);
+                float tip = open * (1f - (s.Result == SlideResult.Tag ? rise : Ssr(0.12f, 0.45f, u))); var ul = B(HumanBodyBones.LeftUpperLeg); var ur = B(HumanBodyBones.RightUpperLeg); var (kl, kr) = (ul.rotation, ur.rotation); var legs = Quaternion.AngleAxis(-s.HomeSign * SlLegsBackDeg * open, up);
                 hips.rotation = Quaternion.AngleAxis(SlPelvisDeg * tip, Vector3.Cross(up, dir)) * Quaternion.AngleAxis(SlPelvisSideDeg * tip, Vector3.Cross(up, side)) * hips.rotation; ul.rotation = legs * kl; ur.rotation = legs * kr;
                 if (u < -0.2f)   // 滑り出しで跳ね上がらない
                 {
@@ -395,9 +399,9 @@ namespace KokoSim.Unity.Match
             Transform ra = B(HumanBodyBones.RightUpperArm), re = B(HumanBodyBones.RightLowerArm), rh = B(HumanBodyBones.RightHand), rm = B(HumanBodyBones.RightMiddleProximal), ri = B(HumanBodyBones.RightIndexProximal), rl = B(HumanBodyBones.RightLittleProximal);
             if (la == null || le == null || lh == null || ra == null || re == null || rh == null || lm == null || li == null || ll == null || rm == null || ri == null || rl == null) return;
 
-            var ball = root.TransformPoint(new Vector3(s.Ball.x, s.A.GroundY + s.Ball.y, s.Ball.z)); bool caught = s.Result == SlideResult.Catch; float take = caught ? Ssr(0.05f, 0.34f, u) : 0f, reach = Ssr(-0.40f, -0.03f, u) * (caught ? 1f : 1f - Ssr(0.22f, 0.50f, u));
+            var ball = root.TransformPoint(new Vector3(s.Ball.x, s.A.GroundY + s.Ball.y, s.Ball.z)); bool caught = s.Result == SlideResult.Catch, tag = s.Result == SlideResult.Tag; float take = caught ? Ssr(0.05f, 0.34f, u) : 0f, reach = Ssr(-0.40f, -0.03f, u) * (caught ? 1f : 1f - (tag ? Ssr(SlOutFrom, SlOutTo, u) : Ssr(0.22f, 0.50f, u)));
             var ready = hips.position + dir * SlReachM + side * SlSideM; ready.y = ball.y; var chest = (la.position + ra.position) * 0.5f + (dir + side).normalized * 0.26f - up * 0.16f;
-            var target = Vector3.Lerp(Vector3.Lerp(ready, ball, s.Result == SlideResult.Miss ? 0f : Ssr(-0.12f, 0f, u) * (1f - Ssr(0f, 0.05f, u))), chest, take);
+            var target = Vector3.Lerp(Vector3.Lerp(ready, ball, s.Result == SlideResult.Miss ? 0f : Ssr(-0.12f, 0f, u) * (tag ? 1f : 1f - Ssr(0f, 0.05f, u))), chest, take);   // タッチは、触った走者へグラブを当て続ける
             if (s.Result == SlideResult.Fumble) target += (up * 0.10f - dir * 0.12f) * (Ssr(0f, 0.07f, u) * (1f - Ssr(0.10f, 0.26f, u)));   // 球に弾かれて、グラブが戻される
             if (s.Result == SlideResult.Miss) target += dir * (0.10f * Ssr(-0.12f, 0f, u));   // 届かない球へ、腕を伸ばし切る
             var palmUp = (up + dir * 0.25f).normalized; var palmIn = (up * 0.55f - side * 0.55f - dir * 0.45f).normalized; var palm = take < 0.5f ? Vector3.Slerp(side, palmUp, take * 2f) : Vector3.Slerp(palmUp, palmIn, take * 2f - 1f);
@@ -429,6 +433,7 @@ namespace KokoSim.Unity.Match
             bool caught = s.Result == SlideResult.Catch; float w = Ssr(SlLookFrom, SlLookFrom + 0.22f, u) * (1f - (caught ? Ssr(0.36f, 0.56f, u) : Ssr(0.56f, SlOutTo, u))); if (w <= 0.001f) return;
             var an = s.A.Animator; var head = an.GetBoneTransform(HumanBodyBones.Head); var neck = an.GetBoneTransform(HumanBodyBones.Neck); if (head == null) return;
             var b = PlaybackEvaluator.BallAt(_fieldPlay, caught ? s.TCatch + Mathf.Min(u, -0.02f) : s.StepT); var seen = s.Ball; if (b.HasValue) { seen = SlideBouncedBall(new Vector3((float)b.Value.X, (float)b.Value.H, (float)b.Value.Y), s.StepT); seen.x *= MirrorSign(s.A); }
+            if (s.Result == SlideResult.Tag) seen = s.Ball;   // 球は自分のグラブの中＝触る所（走者）を見る
             var look = Vector3.Lerp(_root.transform.TransformPoint(seen), DuelCatcherPose.MittCenter(an), caught ? Ssr(-0.05f, 0.03f, u) : 0f) - head.position; var flat = Vector3.ProjectOnPlane(look, up); if (flat.sqrMagnitude < 1e-4f) return;
             if (!caught) { var front = _root.transform.TransformDirection(s.Ahead + s.Home * 0.6f).normalized; float off = Vector3.SignedAngle(front, flat, up); if (Mathf.Abs(off) > SlLookBackDeg) flat = Quaternion.AngleAxis(Mathf.Sign(off) * SlLookBackDeg, up) * front * flat.magnitude; }   // 後ろへ抜けた球は、首の回る所まで
             float pitch = Mathf.Min(Mathf.Atan2(-Vector3.Dot(look, up), flat.magnitude) * Mathf.Rad2Deg, SlFaceDownDeg); var to = Quaternion.AngleAxis(pitch, Vector3.Cross(up, flat.normalized)) * flat.normalized;

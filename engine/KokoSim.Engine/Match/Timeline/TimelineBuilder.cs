@@ -3451,7 +3451,8 @@ public static partial class TimelineBuilder
     /// </summary>
     public static PlayTimeline AppendBackHomeThrows(
         PlayTimeline timeline, FieldingPlay play, FieldGeometry field, double homeArriveAnchor, bool runnerOut,
-        BaserunningCoefficients? coefficients = null, bool forceAtHome = false)
+        BaserunningCoefficients? coefficients = null, bool forceAtHome = false,
+        ThrowScatterModel.Scatter? tagScatter = null)
     {
         var c = coefficients ?? new BaserunningCoefficients();
         var fieldPoint = FieldPointOf(play);
@@ -3477,7 +3478,11 @@ public static partial class TimelineBuilder
             .TransferFactor(c.TransferFieldingSlope, c.TransferFactorMin);
         var releaseAt = path.ReleaseAtSeconds;
         // タッチ完了で判定と合わせる（issue #1870 案C）: 球の到着をこの時刻と比べれば、タッチ完了を走者の到着と比べたのと同じ。
-        var tagAnchor = homeArriveAnchor - c.HomeTagSeconds;
+        // タッチの秒は判定がその1本に使った値（捕った位置で変わる・issue #3550）。判定の値が無い送球（封殺・送球を他へ使った生還）は従来の秒。
+        var lateralM = (tagScatter?.LateralCm ?? 0.0) / 100.0;
+        var tagSeconds = tagScatter is { } ts
+            ? HomeTagModel.TagSeconds(situation.BallFieldedPoint, lateralM, ts.VerticalCm, c) : c.HomeTagSeconds;
+        var tagAnchor = homeArriveAnchor - tagSeconds;
 
         // 中継: カットマン位置は陣形ルールが実際に配置した中継野手と同一座標ソースにする（#136）。
         // 陣形は送球先を知らず中継を二塁寄りに置くので、判定と同じ理論位置（捕球点→本塁の直線上）へ引き直す。
@@ -3534,7 +3539,7 @@ public static partial class TimelineBuilder
                 Distance(fieldPoint, cutoff ?? Home), new Players.FielderAttributes { ArmStrength = WeakFielderPhysical }.ThrowSpeedMps, c);
             caps = (caps with { Leg1Slowdown = Math.Max(0.0, weakLeg1 - leg1) }).Scaled(TagWaitSpreadScale);
             homeArrive += TagWaitSpread(homeArrive, homeArriveAnchor, caps, cutoff is not null,
-                Math.Max(TagWaitMinSeconds, c.HomeTagSeconds));
+                tagScatter is null ? Math.Max(TagWaitMinSeconds, c.HomeTagSeconds) : tagSeconds);
         }
         var plan = PlanThrowChain(releaseAt, homeArrive, leg1, leg2, relayHold, cutoff is not null, caps);
 
@@ -3542,6 +3547,13 @@ public static partial class TimelineBuilder
         AddThrowChain(ball, throwFrom, Home, cutoff, plan,
             play.FielderRole, FindCutoffFielderRole(timeline),
             CoverRoleAt(timeline, Home, FieldPosition.Catcher), "home");
+        var moves = timeline.Moves;
+        if (tagScatter is { } scatter)
+        {
+            ball[^1] = ball[^1] with { ThrowScatter = scatter, TagSeconds = tagSeconds };
+            if (Math.Abs(lateralM) > c.HomeTagGloveReachM)
+                moves = AddOffLineCatch(timeline, ball, HomeTagModel.CatchOffset(situation.BallFieldedPoint, lateralM), scatter.VerticalCm, tagSeconds);
+        }
 
         var captions = new List<TimelineCaption>(timeline.Captions)
         {
@@ -3561,12 +3573,65 @@ public static partial class TimelineBuilder
             }
         }
 
-        var duration = Math.Max(timeline.Duration, homeArrive + 1.0);
+        var duration = Math.Max(timeline.Duration, homeArrive + Math.Max(1.0, tagSeconds + 0.3));
         // 本塁の封殺（満塁のフォース）は、球が着いて捕手が踏んだ瞬間に「アウト」（走者の到着を待たない・issue #2623）。
         var homeJudgements = runnerOut && forceAtHome
             ? RetimeForceOutToThrowArrive(timeline.Runners, timeline.Judgements, Home, homeArrive)
             : timeline.Judgements;
-        return timeline with { Ball = ball, Captions = captions, Duration = duration, Judgements = homeJudgements };
+        return timeline with { Ball = ball, Moves = moves, Captions = captions, Duration = duration, Judgements = homeJudgements };
+    }
+
+    /// <summary>捕手がずれた球へ動き出すまで（最後の送球が手を離れてから）[s]と、横へ動く速さ[m/s]。</summary>
+    private const double OffLineReactSeconds = 0.20, OffLineRunMps = 5.0;
+
+    /// <summary>横で捕ってから、戻り始めるまで[s]。</summary>
+    private const double OffLineTurnSeconds = 0.03;
+
+    /// <summary>ずれた球を捕るとき・タッチするときの、捕手の体と球（本塁）の間[m]。</summary>
+    private const double OffLineBodyGapM = 0.60, OffLineTagGapM = 0.65;
+
+    /// <summary>
+    /// グラブが届く幅より横へずれた本塁への送球を、捕手が動いて捕り、球を持って戻る絵にする（issue #3550）。最後の送球の終点を
+    /// 捕る位置へ移し、その後へ「球を持って本塁へ戻る」運びを足す。運びの長さは判定のタッチの秒＝運び終えた時がタッチの済む時。
+    /// 戻り値は捕手の動きを足した野手のレッグ。表示専用・乱数不使用。
+    /// </summary>
+    private static IReadOnlyList<FielderMove> AddOffLineCatch(
+        PlayTimeline timeline, List<BallSegment> ball, Core.Vector3D offset, double verticalCm, double tagSeconds)
+    {
+        var last = ball[^1];
+        if (last.ToRole is not { } catcher) return timeline.Moves;
+        var len = Math.Sqrt(offset.X * offset.X + offset.Z * offset.Z);
+        var (ux, uz) = (offset.X / len, offset.Z / len);
+        var spot = new TimelinePoint(offset.X, offset.Z);
+        var stand = new TimelinePoint(ux * (len - OffLineBodyGapM), uz * (len - OffLineBodyGapM));
+        var tagStand = new TimelinePoint(ux * OffLineTagGapM, uz * OffLineTagGapM);
+
+        // 横のずれは終点そのものへ移した＝逸れには縦だけ残す。
+        ball[^1] = last with { To = spot, ThrowScatter = new ThrowScatterModel.Scatter(0.0, verticalCm) };
+        ball.Add(new BallSegment
+        {
+            Kind = BallSegmentKind.Carry, T0 = last.T1, T1 = last.T1 + tagSeconds, From = spot, To = Home,
+            FromRole = catcher, ToRole = catcher, ToBase = "home",
+        });
+
+        // 送球が手を離れてから動き出す。球の届くまでに走り切れない遠さなら、その分だけ早く出る。先のレッグが残っていれば終わってから。
+        var moves = new List<FielderMove>(timeline.Moves);
+        moves.RemoveAll(m => m.Role == catcher && m.T0 >= last.T0);
+        var free = 0.0;
+        foreach (var m in moves) if (m.Role == catcher) free = Math.Max(free, m.T1);
+        var from = FielderPositionAt(timeline with { Moves = moves }, catcher, last.T0);
+        var runSeconds = Distance(from, stand) / OffLineRunMps;
+        var arrive = last.T1 - 0.05;
+        var go = Math.Max(free, Math.Min(last.T0 + OffLineReactSeconds, arrive - runSeconds));
+        moves.Add(new FielderMove { Role = catcher, T0 = Math.Min(go, arrive - 0.05), T1 = arrive, To = stand, Task = FielderTask.CoverBase });
+        // 戻りは切り返して加速し、止まらずにタッチへ突っ込む（オーナー指摘「もっと必死に」）。前半の4割で2割だけ進み、残りを一気に詰める。
+        var back0 = last.T1 + OffLineTurnSeconds;
+        var back1 = last.T1 + Math.Max(OffLineTurnSeconds + 0.10, tagSeconds);
+        var backMid = back0 + (back1 - back0) * 0.4;
+        var mid = new TimelinePoint(stand.X + (tagStand.X - stand.X) * 0.2, stand.Z + (tagStand.Z - stand.Z) * 0.2);
+        moves.Add(new FielderMove { Role = catcher, T0 = back0, T1 = backMid, To = mid, Task = FielderTask.CoverBase, Profile = MoveProfile.Linear });
+        moves.Add(new FielderMove { Role = catcher, T0 = backMid, T1 = back1, To = tagStand, Task = FielderTask.CoverBase, Profile = MoveProfile.Linear });
+        return moves;
     }
 
     /// <summary>
@@ -3598,9 +3663,9 @@ public static partial class TimelineBuilder
     /// </summary>
     public static PlayTimeline AppendHomeSafeFieldersChoice(
         PlayTimeline timeline, FieldingPlay play, FieldGeometry field, double homeArriveAnchor,
-        BaserunningCoefficients? coefficients = null)
+        BaserunningCoefficients? coefficients = null, ThrowScatterModel.Scatter? tagScatter = null)
     {
-        var tl = AppendBackHomeThrows(timeline, play, field, homeArriveAnchor, runnerOut: false, coefficients);
+        var tl = AppendBackHomeThrows(timeline, play, field, homeArriveAnchor, runnerOut: false, coefficients, tagScatter: tagScatter);
         var batterArrive = tl.Duration;
         foreach (var leg in tl.Runners)
             if (leg.Label == "打") { batterArrive = leg.T1; break; }

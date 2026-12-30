@@ -48,7 +48,15 @@ public static class ThrowScatterAssigner
         foreach (var i in Enumerable.Range(0, ball.Count).OrderBy(i => ball[i].T0))
         {
             var seg = ball[i];
-            if (seg.Kind != BallSegmentKind.Throw || seg.MissedBy is not null || seg.ThrowScatter is not null) continue;
+            if (seg.Kind != BallSegmentKind.Throw || seg.MissedBy is not null) continue;
+            if (seg.ThrowScatter is not null)
+            {
+                // 組み立てるときに判定の逸れを載せ終えた送球（本塁のタッチ・issue #3550）: 同じ逸れを別の送球へもう一度割り当てない。
+                if (seg.TagSeconds is not null)
+                    for (var k = 0; k < queue.Count; k++)
+                        if (!used[k] && queue[k].Base == 4) { used[k] = true; break; }
+                continue;
+            }
             var target = BaseOf(seg.To, field);
             ThrowScatterModel.Scatter? s = null;
             if (target is { } b)

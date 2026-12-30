@@ -164,8 +164,9 @@ public static class PlayTimelineAdapter
             foreach (var s in t.Ball)
             {
                 if (s.Kind != BallSegmentKind.Throw) continue;
-                if (Math.Sqrt(s.To.X * s.To.X + s.To.Z * s.To.Z) > HomeThrowReachM) continue;
-                if (s.T1 <= leg.T1 && s.T1 >= leg.T1 - tag) { ballFirst = true; break; }
+                // 判定のタッチの秒を持つ送球（issue #3550）は、捕った位置が本塁から離れていても本塁のタッチの送球
+                if (s.TagSeconds is null && Math.Sqrt(s.To.X * s.To.X + s.To.Z * s.To.Z) > HomeThrowReachM) continue;
+                if (s.T1 <= leg.T1 && s.T1 >= leg.T1 - (s.TagSeconds ?? tag)) { ballFirst = true; break; }
             }
             if (!ballFirst) continue;
             legs ??= new List<RunnerLeg>(t.Runners);
@@ -264,7 +265,7 @@ public sealed record EndpointBallSegment : PlaybackBallSegment
             _startSpeed = s.Kind == BallSegmentKind.Roll ? s.StartSpeedMps : null,
             _endSpeed = s.Kind == BallSegmentKind.Flight ? s.EndSpeedMps : null,
             // 送球の投げ手／受け手（Issue E1）。座標と違って**推定できない**値なので素通しする
-            FromRole = s.FromRole, ToRole = s.ToRole, ToBase = s.ToBase,
+            FromRole = s.FromRole, ToRole = s.ToRole, ToBase = s.ToBase, TagSeconds = s.TagSeconds,
             // 捕り損ね（issue #812）
             MissedBy = s.MissedBy, MissAfter = (s.T1 - s.T0) * Math.Clamp(s.MissFraction, 0.0, 1.0), WildThrow = s.WildThrow,
             // 送球の逸れ（issue #859）。悪送球（MissedBy）は外れ方を別に持つので載せない
@@ -280,6 +281,9 @@ public sealed record EndpointBallSegment : PlaybackBallSegment
     public double ScatterLateralM { get; init; }
     /// <inheritdoc cref="ScatterLateralM"/>
     public double ScatterVerticalM { get; init; }
+
+    /// <summary>本塁のタッチの送球で、球が届いてからタッチし終えるまでの秒（<see cref="BallSegment.TagSeconds"/> の写し・issue #3550）。</summary>
+    public double? TagSeconds { get; init; }
 
     /// <summary>逸れがあるか（受け手が合わせる必要があるか）。</summary>
     public bool HasScatter => ScatterLateralM != 0.0 || ScatterVerticalM != 0.0;

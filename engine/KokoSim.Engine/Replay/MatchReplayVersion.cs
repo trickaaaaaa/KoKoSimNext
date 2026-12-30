@@ -42,8 +42,9 @@ public static class MatchReplayVersion
     /// 8: 外野手が安打を弾いても、だれも余分に進まなければ失策にしないようにした（起きる試合が少なく指紋に出ないことがある・issue #3527）。
     /// 9: 内野が普通の守備位置のとき、ゴロで三塁走者が本塁へ走り出すまでの遅れを1.55→0.90秒にした（issue #3520）。
     /// 10: 采配AIが、1アウト三塁で相手の内野が前進のとき、半分の割合でゴロゴーを出すようにした（issue #3521）。
+    /// 11: 本塁への送球の横のずれを距離で伸ばし、タッチの秒を捕った位置で決めるようにした（issue #3550）。
     /// </summary>
-    public const int Schema = 10;
+    public const int Schema = 11;
 
     private static readonly Lazy<string> Probe = new(Compute, LazyThreadSafetyMode.ExecutionAndPublication);
 

@@ -539,6 +539,24 @@ public sealed record BaserunningCoefficients
     /// 増分(0.17)を <see cref="HomeSuccessBias"/>・<see cref="OutfieldHomeSuccessBias"/>・<see cref="TagUpSuccessBias"/>
     /// から同じだけ引いて margin は不変。絵の矛盾ガードも球の到着でなくタッチ完了（到着＋この秒）で見る。</summary>
     public double HomeTagSeconds { get; init; } = 0.45;
+    // 本塁への送球の横のずれと、捕ってタッチし終えるまでの秒（issue #3550・2026-12-31 オーナー決定・HomeTagModel）。安打・内野ゴロ・
+    // タッチアップの本塁のタッチだけが使う。平均はおよそ HomeTagSeconds（0.45秒）になる。スクイズ・フォースは HomeTagSeconds のまま。
+    /// <summary>送球精度50の、横のずれの標準偏差[度]。外野の平均61mから約1.6m。</summary>
+    public double HomeThrowMissAngleDeg { get; init; } = 1.5;
+    /// <summary>タッチの位置にぴったり届いた球の、捕ってからタッチし終えるまで[s]。</summary>
+    public double HomeTagOnTargetSeconds { get; init; } = 0.20;
+    /// <summary>体を動かさずにグラブが届く横の幅[m]。</summary>
+    public double HomeTagGloveReachM { get; init; } = 0.6;
+    /// <summary>届く幅いっぱいで捕ったとき、タッチへ戻すまでに余分にかかる秒[s]（内側は幅に比例）。</summary>
+    public double HomeTagReachSeconds { get; init; } = 0.20;
+    /// <summary>届く幅より外で捕ったとき、捕手がタッチへ戻る速さ[m/s]。</summary>
+    public double HomeTagReturnMps { get; init; } = 8.0;
+    /// <summary>三塁線の側へずれた球の、横のずれでかかる秒に掛ける倍率（走者が来る側＝戻らずに触れる）。</summary>
+    public double HomeTagThirdSideFactor { get; init; } = 0.5;
+    /// <summary>高い球で余分にかかる秒[s/cm]（ミットを下ろす）。</summary>
+    public double HomeTagHighSecPerCm { get; init; } = 0.002;
+    /// <summary>低い球（ショートバウンド）で余分にかかる秒[s/cm]（捕り直す）。</summary>
+    public double HomeTagLowSecPerCm { get; init; } = 0.006;
     /// <summary>margin→生還確率の logistic 幅[s]。</summary>
     public double HomeMarginScale { get; init; } = 0.25;
     /// <summary>生還確率バイアス[s]（憤死頻度・得点帯を現実値へ寄せる校正項）。

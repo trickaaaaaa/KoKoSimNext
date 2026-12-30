@@ -43,6 +43,10 @@ public sealed class PictureVsVerdictTests
     /// 生還してよいのはその切り替えの間に滑り込んだ走者だけで、判定の物理は
     /// <c>BaserunningHomePlayTests.DoubleTag_*</c>・<c>HomePlayResolverTests.DoubleTag*</c> で固定している。</para>
     /// </summary>
+    /// <summary>本塁への送球の、その1本のタッチの秒（捕った位置で変わる・issue #3550）。</summary>
+    private static double HomeTag(PlayTimeline tl)
+        => tl.Ball.LastOrDefault(b => b.Kind == BallSegmentKind.Throw && b.ToBase == "home")?.TagSeconds ?? C.HomeTagSeconds;
+
     [Fact]
     public void HomeThrow_NeverArrivesBeforeAScoringRunner()
     {
@@ -54,14 +58,15 @@ public sealed class PictureVsVerdictTests
         {
             var throwAt = ThrowArrival(tl, "home");
             if (throwAt is not { } ta) continue;
+            var tag = HomeTag(tl);
             if (tl.Runners.Any(l => l.OutAtEnd && IsHome(l.To))) { skippedPlays++; continue; }
 
             foreach (var leg in tl.Runners)
             {
                 if (leg.OutAtEnd || !IsHome(leg.To) || Dist(leg.From, leg.To) < 0.5) continue;
                 checkedRunners++;
-                if (ta + C.HomeTagSeconds < leg.T1 - 1e-6)
-                    bad.Add($"{tl.Result}: タッチが {leg.T1 - ta - C.HomeTagSeconds:F2}s 先に済んでいる"
+                if (ta + tag < leg.T1 - 1e-6)
+                    bad.Add($"{tl.Result}: タッチが {leg.T1 - ta - tag:F2}s 先に済んでいる"
                             + $"（{leg.Label} 到達{leg.T1:F2} 球{ta:F2}）");
             }
         }
@@ -93,8 +98,8 @@ public sealed class PictureVsVerdictTests
             if (arrivals.Count < 2) continue;
 
             multi++;
-            Assert.True(ta + C.HomeTagSeconds >= arrivals.Max() - 1e-6,
-                $"{tl.Result}: タッチ({ta + C.HomeTagSeconds:F2}) が最後の生還({arrivals.Max():F2}) より前＝先頭走者に付いている");
+            Assert.True(ta + HomeTag(tl) >= arrivals.Max() - 1e-6,
+                $"{tl.Result}: タッチ({ta + HomeTag(tl):F2}) が最後の生還({arrivals.Max():F2}) より前＝先頭走者に付いている");
         }
         Assert.True(multi >= 10, $"複数生還のプレーが {multi} 件しかない＝テストが空回り");
     }
