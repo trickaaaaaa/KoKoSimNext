@@ -4297,3 +4297,21 @@ captures:
     duel_seconds: 18
     duel_frames: false
     probes: [ReturnThrowDiag]
+
+  # ── ゴロゴー（issue #3521）。押せる場面（1死三塁）の手札 → 押したところ → 数秒後。いちばん狭い画面でも12枚が収まるか ──
+  - id: contact-card-3521
+    name: "采配カード「ゴロゴー」：1死三塁で押す"
+    scenario: squeeze-home-lab
+    manager: away
+    view: panel
+    attempts: 1
+    cards: [run-contact]
+  - id: contact-card-narrow-3521
+    name: "采配カード「ゴロゴー」：1280×720 でも12枚が収まる"
+    scenario: squeeze-home-lab
+    manager: away
+    view: panel
+    size: {w: 1280, h: 720}
+    game_scale: true
+    attempts: 1
+    cards: [run-contact]

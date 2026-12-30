@@ -319,6 +319,13 @@ def field_card(field, hm, key, side):
         arrow(d, M(-14.5, 14.5), M(-2.5, 2.5), aw, YELLOW)
         p = M(6, 11)
         stroke(d, [M(1.0, 1.5), p], 2.6 * S); ball(d, *p, 8 * S)
+    elif key == "contact":
+        # ゴロゴー: 三塁走者がホームへ。ゴロは2回弾んで内野へ（スクイズの短い1本線と見分ける）
+        arrow(d, M(-14.5, 14.5), M(-2.5, 2.5), aw, YELLOW)
+        a, b, c = M(1.6, 1.4), M(8.5, 6.5), M(13.5, 14.5)
+        def hop(p, q, h, n=14):
+            return [(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n - h * 4 * (i / n) * (1 - i / n)) for i in range(n + 1)]
+        stroke(d, hop(a, b, 15 * S) + hop(b, c, 9 * S)[1:], 2.6 * S); ball(d, *c, 8 * S)
     elif key == "buntshift":
         for sg in (-1, 1):
             arrow(d, M(sg * 18, 25), M(sg * 7.5, 10), aw)
@@ -383,7 +390,7 @@ def main():
         ("攻撃・サイン（7枚）", "off", [("swing", "積極/的に", P("swing", "impact", "off")), ("take", "待て", P("take", "palm", "off")),
             ("bunt", "バント", P("bunt", None, "off", height=.84, wmax=.98)), ("safety", "セーフティ/バント", P("bunt", "tofirst", "off", height=.68, wmax=.94)),
             ("squeeze", "スク/イズ", F("squeeze", "off")), ("hitrun", "エンド/ラン", F("hitrun", "off")), ("steal", "盗塁", F("steal", "off"))]),
-        ("攻撃・姿勢（4枚）＋盗塁の三盗の場面", "off", [("work", "待球策", P("stance", "count", "off")), ("ground", "転がせ", P("swing", "ground", "off", height=.60, wmax=.56)),
+        ("攻撃・姿勢（5枚）＋盗塁の三盗の場面", "off", [("contact", "ゴロゴー", F("contact", "off")), ("work", "待球策", P("stance", "count", "off")), ("ground", "転がせ", P("swing", "ground", "off", height=.60, wmax=.56)),
             ("slug", "長打/狙い", P("swing", "fly", "off", height=.64, wmax=.60)), ("put", "当てに/行け", P("stance", "liner", "off", height=.62, wmax=.6)), ("steal-third", "三盗", F("steal-third", "off"))]),
         ("守備・サイン（1枚）と陣形（4枚）", "def", [("pitchout", "ウエ/スト", P("pitchout", "out", "def", height=.80, wmax=.62)),
             ("infield-in", "内野/前進", F("infield-in", "def")), ("outfield-in", "外野/前進", F("outfield-in", "def")), ("outfield-deep", "外野/後退", F("outfield-deep", "def")),
