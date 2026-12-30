@@ -45,6 +45,14 @@ public sealed record SubstitutionEvent(int Inning, bool IsTopHalf, bool TeamIsAw
     /// 打席の結果と時系列で並べるときに使う（高速試合の速報・issue #2968。伝令の <see cref="TimeoutEvent.PlateAppearance"/> と同じ意味）。
     /// </summary>
     public int PlateAppearance { get; init; }
+
+    /// <summary>
+    /// この交代で投手が代わったとき、直前まで「今の投手」だった選手（代わっていなければ null）。別の守備位置に残っても入る
+    /// ＝<see cref="SubstitutionEntry.Out"/> は「退いた選手」なので、残った投手の名前はそちらからは取れない（場内放送・issue #3513）。
+    /// </summary>
+    public SubstitutionPlayer? PitcherOut { get; init; }
+    /// <summary>この交代で新しく投手になった選手（代わっていなければ null）。</summary>
+    public SubstitutionPlayer? PitcherIn { get; init; }
 }
 
 /// <summary>
@@ -96,6 +104,10 @@ internal sealed class LineupPicture
     }
 
     private static SubstitutionPlayer Ref(Player p) => new(p.SourceId, p.UniformNumber, p.Name);
+
+    /// <summary>投手が代わっていれば (前の投手, 新しい投手)、代わっていなければ (null, null)。</summary>
+    public static (SubstitutionPlayer? Out, SubstitutionPlayer? In) PitcherChange(LineupPicture prev, LineupPicture cur)
+        => cur._pitcherKey.Equals(prev._pitcherKey) ? (null, null) : (Ref(prev._pitcher), Ref(cur._pitcher));
 
     /// <summary>
     /// 前の写し <paramref name="prev"/> から今の写し <paramref name="cur"/> への変化を交代の列にする（変化なしは空）。

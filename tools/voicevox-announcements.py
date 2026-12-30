@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """場内放送（ウグイス嬢・issue #919）の音声部品を VOICEVOX で生成する。
 
-声: VOICEVOX:九州そら（ノーマル）。文面は「4番、キャッチャー、田中くん。」、代打は「バッター、田中くん。」。
-部品は3種類で、ゲームが順につないで鳴らす（engine の PaAnnouncement が並びを決める）:
+声: VOICEVOX:九州そら（ノーマル）。文面は「4番、キャッチャー、田中くん。」。交代は「ピッチャー、田中くんにかわりまして、鈴木くん。」
+「バッター、田中くんにかわりまして、鈴木くん。」「代打いたしました、田中くんにかわりまして、ピッチャー、鈴木くん。」（issue #3513）。
+部品はゲームが順につないで鳴らす（engine の PaAnnouncement が並びを決める）:
   order_1 .. order_9       「1番、」〜「9番、」
   pos_p / pos_c / pos_1b / pos_2b / pos_3b / pos_ss / pos_lf / pos_cf / pos_rf / pos_dh
                            「ピッチャー、」〜「ライト、」「指名打者、」
   batter                   「バッター、」
+  sub_ph / sub_pr          「代打いたしました、」「代走いたしました、」
+  kaw_xxxxxxxx             「田中くんにかわりまして、」（苗字ごとに1本。engine の SubstitutionCall.ReplacedClip と同じ規則）
   sei_xxxxxxxx             「田中くん。」（苗字ごとに1本。名前の途中につなぎ目を作らない）
 苗字の部品名は苗字の UTF-8 の FNV-1a 32bit を16進8桁にしたもの（engine の PaAnnouncement.SurnameClip と同じ規則。
 engine のテスト SurnameClip_UsesFnv1aOfUtf8_SameAsTheGeneratorScript が既知値で固定している）。
@@ -54,6 +57,8 @@ FIXED = [("order_%d" % n, "よばん、" if n == 4 else "%d番、" % n) for n in
     ("pos_rf", "ライト、"),
     ("pos_dh", "しめいだしゃ、"),
     ("batter", "バッター、"),
+    ("sub_ph", "代打いたしました、"),
+    ("sub_pr", "代走いたしました、"),
 ]
 
 # 苗字の読みの上書き（VOICEVOX が誤読するもの）。値はカタカナ。
@@ -83,6 +88,10 @@ def fnv1a32(s):
 
 def surname_clip(surname):
     return "sei_%08x" % fnv1a32(surname)
+
+
+def replaced_clip(surname):
+    return "kaw_%08x" % fnv1a32(surname)
 
 
 def surnames():
@@ -126,7 +135,7 @@ def query(text, merge=False):
     q["prePhonemeLength"] = 0.0
     q["postPhonemeLength"] = 0.05
     if merge:
-        q = one_word(q)
+        q = one_word(q, keep_last=text.endswith("にかわりまして、"))
     if text.endswith("くん。"):
         lower_kun(q)
     return q
@@ -146,10 +155,13 @@ def lower_kun(q):
             m["pitch"] += d
 
 
-def one_word(q):
+def one_word(q, keep_last=False):
     """読みを指定した苗字（READINGS）が2つのアクセント句に割れたら1語にまとめる（「モテ/ギクン」→「モテギクン」）。
-    アクセント核は最初の句の位置。まとめた後の音の高さは /mora_pitch で付け直す。"""
-    ap = q["accent_phrases"]
+    アクセント核は最初の句の位置。まとめた後の音の高さは /mora_pitch で付け直す。
+    keep_last: 最後の句（「カワリマシテ」）はまとめずに残す。"""
+    ap, rest = q["accent_phrases"], []
+    if keep_last:
+        ap, rest = ap[:-1], ap[-1:]
     if len(ap) < 2:
         return q
     merged = dict(ap[0])
@@ -157,8 +169,8 @@ def one_word(q):
     merged["accent"] = ap[0]["accent"]
     merged["pause_mora"] = ap[-1].get("pause_mora")
     merged["is_interrogative"] = ap[-1].get("is_interrogative", False)
-    q["accent_phrases"] = json.loads(post("/mora_pitch", {"speaker": SPEAKER}, [merged]))
-    q["kana"] = "".join(m["text"] for m in merged["moras"]) + "(1語)"
+    q["accent_phrases"] = json.loads(post("/mora_pitch", {"speaker": SPEAKER}, [merged] + rest))
+    q["kana"] = "".join(m["text"] for a in [merged] + rest for m in a["moras"]) + "(1語)"
     return q
 
 
@@ -210,6 +222,7 @@ def main():
     for s in names:
         reading = READINGS.get(s)
         jobs.append((surname_clip(s), (reading or s) + "くん。", s))
+        jobs.append((replaced_clip(s), (reading or s) + "くんにかわりまして、", s))
 
     report = []
     made = 0

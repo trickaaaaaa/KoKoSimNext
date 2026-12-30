@@ -18,7 +18,11 @@ public sealed record TelopRow(string Kind, string Order, int Number, string Name
 }
 
 /// <summary>交代テロップ1枚（1チームぶん。同じ間合いの交代はまとめて1枚）。</summary>
-public sealed record TelopCard(bool TeamIsAway, IReadOnlyList<TelopRow> Rows);
+public sealed record TelopCard(bool TeamIsAway, IReadOnlyList<TelopRow> Rows)
+{
+    /// <summary>この1枚と一緒に流す場内放送（投手交代・代打。無ければ空・issue #3513）。</summary>
+    public IReadOnlyList<SubstitutionCall> Calls { get; init; } = System.Array.Empty<SubstitutionCall>();
+}
 
 /// <summary>
 /// 交代のログ（<see cref="SubstitutionEvent"/>）から交代テロップと実況履歴の1行を組む（issue #920）。
@@ -27,6 +31,19 @@ public sealed record TelopCard(bool TeamIsAway, IReadOnlyList<TelopRow> Rows);
 /// </summary>
 public static class SubstitutionTelop
 {
+    /// <summary>
+    /// 交代の記録 <paramref name="log"/> の <paramref name="from"/> 件目から後（まだ知らせていない分）を、チームごとに1枚へまとめ、
+    /// 一緒に流す場内放送も付ける。放送は前の投手や代打をさかのぼって決めるので、記録を全部渡す。
+    /// </summary>
+    public static IReadOnlyList<TelopCard> Build(IReadOnlyList<SubstitutionEvent> log, int from)
+    {
+        var fresh = new List<SubstitutionEvent>();
+        for (var i = from; i < log.Count; i++) fresh.Add(log[i]);
+        var cards = new List<TelopCard>();
+        foreach (var card in Build(fresh)) cards.Add(card with { Calls = SubstitutionCall.Of(log, from, card.TeamIsAway) });
+        return cards;
+    }
+
     /// <summary>
     /// 同じ間合いに積まれた交代（<paramref name="events"/>）をチームごとに1枚へまとめる。並びは最初に交代した順。
     /// 同じ選手が続けて動いた（入ってから守備位置を入れ替えた等）ときは1行にまとめ、最後の位置を出す。
