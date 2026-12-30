@@ -82,7 +82,7 @@ namespace KokoSim.Unity.Match
             if (_fieldCast.Count == 0) return false;
             foreach (var a in _woPool) Repaint(a, _defenseColors);   // 喜ぶのは守っていた側
             HbStop();
-            WpStop();
+            WpStop(); RtnStop();
             PwStop();
 
             _woNoPlay = _fieldPlay == null;

@@ -2462,6 +2462,7 @@ namespace KokoSim.Unity.Match
             // 投手は打者・捕手・球審と違って「待機クリップ」が無い（1本のクリップを
             // 振りかぶり〜フォロースルーまで頭出し無しで使い回す）ので、SetActorClip の
             // 頭出しでは跳ぶ・向きが飛ぶ（design-18 §4.5-③）。クロスフェードで寄せる。
+            RtnStop();   // 返球の途中なら、捕手と球も元へ戻す（issue #3296）
             // カットバック予約（_cutCountdown）が残っていると寄せた
             // 直後に別クリップ内時刻へまた跳ぶので、寄せる前に破棄する。
             //
@@ -2511,6 +2512,7 @@ namespace KokoSim.Unity.Match
             // 同じ打席に続けて入る次の打者が、最初の1コマだけ体がねじれて足の交差した姿勢で映った
             HbStop();
             WpStop();   // 汗をぬぐう途中なら畳む（issue #3312）
+            RtnStop();  // 返球の途中なら畳む（issue #3296）
             PwStop();   // 本塁打を振り返っている途中なら畳む（issue #3471）
             EndBatterCollapse();
             ResetBatterToStance();
@@ -2931,6 +2933,7 @@ namespace KokoSim.Unity.Match
             _chArm = -1f;
             WpStop();   // 俯瞰から戻った球など、汗をぬぐう途中のまま投げない（issue #3312）
             PwStop();   // 本塁打を振り返っている途中なら畳む（issue #3471）
+            RtnStop();  // 前の球の返球が終わる前に次の球が来たら畳む（issue #3296）
             PldOnReleaseBegin();   // 撮影用（issue #2246）: 次球の予約で上書きされる前に控える
             // 足上げの予約がまだ発火していない（到達の長い球は予約がリリース間際になり、フレームの刻みでリリースが先に来る）。
             // このままだと合わせ直しの相手が無く、構えから打撃クリップの頭を2倍速で振る＝足上げの無いスイングになる。
@@ -4083,6 +4086,7 @@ namespace KokoSim.Unity.Match
         {
             if (!Available) return;
             PwStop();   // 本塁打を振り返っている途中なら畳む（issue #3471）
+            RtnStop();
             _cutCountdown = -1f;
             _umpireCallCountdown = -1f;
             _catchCountdown = -1f;        // 終局後に発火すると止めた姿勢が別のクリップへ変わる
@@ -4181,6 +4185,7 @@ namespace KokoSim.Unity.Match
         /// <summary>飛翔を打ち切って球を隠す（俯瞰へ切り替わる時＝盤面側が球を描くので二重に見えない。#330）。</summary>
         public void HideBall()
         {
+            RtnStop();   // 返球の途中で俯瞰・守備ビューへ渡る（issue #3296）
             _ballT = -1f;
             _catcherShiftT = -1f;   // 俯瞰へ渡る＝対決ビューの芝居は打ち切り（体寄せの戻りも止める）
             _ballHeld = false;
@@ -4251,6 +4256,7 @@ namespace KokoSim.Unity.Match
                 {
                     // フォロースルー姿勢から次球の投球開始位置へ戻る。ここも姿勢差が大きいので
                     // 頭出しだけだと跳ぶ（差し替え前からのハードカット）。同じクロスフェードで繋ぐ
+                    RtnHandOver();   // 返球を受けてセットで待っていた投手を、投球へ渡す（issue #3296）
                     CrossfadeActorTo(_pitcher, _cutClipTime, CrossfadeSeconds);
                     GroundFix(_pitcher);
                     RefixPoseAtFadeStart(_pitcher);
@@ -4328,6 +4334,7 @@ namespace KokoSim.Unity.Match
             UpdateBall(deltaTime);
             HbBefore(deltaTime);   // 死球の場面の切り替え（issue #3306）。骨を動かす前
             WpBefore(deltaTime);   // 動揺した投手の汗ぬぐい（issue #3312）
+            RtnBefore(deltaTime);  // 捕手から投手への返球（issue #3296）
             PwBefore(deltaTime);   // 本塁打を振り返る投手（issue #3471）
             AdvanceBatterHabit(deltaTime);   // 打者が構え直すしぐさ（§4.5-㊸）
             if (!_chCatcherUp) StepCatcherAimSlide(deltaTime);   // 捕手の構えの狙いへの寄せ（フルレート・issue #3008）
@@ -4396,10 +4403,11 @@ namespace KokoSim.Unity.Match
                     WpAfter();   // 汗をぬぐう腕・頭・帽子（issue #3312）
                     PwAfter();   // 本塁打を振り返る足腰・顔（issue #3471）
                 }
+                RtnAfter(true);             // 返球のつなぎ・足・球（issue #3296）
                 HbAfter(true, deltaTime);   // 死球の場面の骨の補正（issue #3306）。AlignBat の後＝バットも上書きする
                 if (!_bcOn) SampleBatTrail();      // AlignBat の**後**＝組み上がったバットの端点を採る
             }
-            else HbAfter(false, deltaTime);
+            else { RtnAfter(false); HbAfter(false, deltaTime); }
             if (_chDuel) StepChampionDuel(deltaTime, stepped);
         }
 
@@ -7187,6 +7195,7 @@ namespace KokoSim.Unity.Match
             }
             if (_pitcherMirror != null && _pitcherLeft != pitcherLeft)
             {
+                RtnStop();  // 鏡映を裏返す前に、返球の途中の姿勢と球を戻す（issue #3296）
                 WpStop();   // 鏡映を裏返す前に、汗をぬぐう途中の帽子と姿勢を戻す（issue #3312）
                 PwStop();   // 本塁打を振り返っている途中なら畳む（issue #3471）
                 _pitcherLeft = pitcherLeft;

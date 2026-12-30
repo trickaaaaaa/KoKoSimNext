@@ -3147,6 +3147,7 @@ namespace KokoSim.Unity.Match
             _pendingFoulFlight = pt.Kind == KokoSim.Engine.Match.AtBat.PitchKind.Foul ? pt.FoulFlight : null;
 
             _pitchBallVisible = _pendingFoulFlight == null && !(isLast && play != null);
+            _returnThrowNow = false;
             if (_pitchBallVisible)
                 _view.SetPlay(PitchPlaybackFactory.PitchOnly(q.First, q.Second, q.Third));
             else
@@ -3197,8 +3198,14 @@ namespace KokoSim.Unity.Match
                 _duelRig.TimingPitcherKey = DuelTimingPitcherKey();   // 次球の足上げの見込みを投手ごとに（issue #2246）
                 if (outcome == DuelPitchOutcome.HitByPitch && HitByPitchInjury() is { Injury: { } hurt })
                     _duelRig.SetHitByPitchInjury(hurt.Site);
-                _duelRig.OnPitchReleased(isLast ? -1f : duelPitchIntervalSeconds, outcome,
+                _returnThrowNow = !isLast && ReturnsBallAfter(outcome, q);
+                _duelRig.OnPitchReleased(isLast ? -1f : DuelPitchInterval, outcome,
                     FlightOf(pt), BattedOf(pt, isLast), isBuntAttempt, isCalledStrikeout, batterSwung);
+                if (_returnThrowNow && !_duelRig.BeginReturnThrow())
+                {
+                    _returnThrowNow = false;   // 始められなかった＝いままでの間へ戻す（予約済みの振りかぶりも同じだけ早める）
+                    _duelRig.ShiftNextRelease(-DuelStageRig.ReturnThrowExtraSeconds);
+                }
                 // 優勝を決める三振: 球が捕手に届いた直後から、対決ビューのまま投手がガッツポーズ（2026-12-30 オーナー指摘）
                 if (isLast && pt.StrikesAfter >= 3 && (outcome == DuelPitchOutcome.SwingMiss || outcome == DuelPitchOutcome.CalledStrike)
                     && StrikeoutWinsTitle())
@@ -3214,6 +3221,23 @@ namespace KokoSim.Unity.Match
             // 捕る前に「ストライク」が出る（2026-08-01 実測・DuelStageRig.CallMomentSeconds の項）。
             _pitchCallAt = DuelPacingActive ? _duelRig.CallMomentSeconds : BoardPitchCallSeconds;
         }
+
+        private bool _returnThrowNow;   // この球のあと、捕手が投げ返しているか（issue #3296）
+
+        /// <summary>この球を離してから次の球を離すまで[s]。返球を見せる球だけ長い。リグの予約と試合の時計は、必ずこの同じ値を使う。</summary>
+        private float DuelPitchInterval => duelPitchIntervalSeconds + (_returnThrowNow ? DuelStageRig.ReturnThrowExtraSeconds : 0f);
+
+        /// <summary>
+        /// この球のあとに捕手の返球を見せるか（オーナー承認 2026-12-26・issue #3296）。捕手が捕って打席が続く球だけ。
+        /// ファウル・打球・死球・後逸と、この球で盗塁や挟殺が起きるとき、2倍速以上のときは、いままでの間のまま。
+        /// </summary>
+        private bool ReturnsBallAfter(DuelPitchOutcome outcome, QueuedPitch q)
+            => ReturnsBall(outcome, _speed, playFollows: q.Live?.StealPlay != null || q.Live?.SqueezeRundownPlay != null) && _duelRig.CanReturnThrow;
+
+        /// <summary>返球を見せる球の条件（<see cref="ReturnsBallAfter"/> の判断だけ・検査用に分けてある）。</summary>
+        internal static bool ReturnsBall(DuelPitchOutcome outcome, float speed, bool playFollows)
+            => speed <= 1f && !playFollows
+               && outcome is DuelPitchOutcome.Take or DuelPitchOutcome.CalledStrike or DuelPitchOutcome.SwingMiss;
 
         /// <summary>
         /// この球で打席が終わるか。<b>打席が確定していないうちは常に false</b>——1球進行では投げた球が
@@ -4092,7 +4116,7 @@ namespace KokoSim.Unity.Match
                         // 投手はリリースの時点で「duelPitchIntervalSeconds 後に次を投げる」前提で振りかぶりを
                         // 予約済み。下で時計を接触時刻へ巻き戻すので、次のリリースまでの残りが変わった分だけ
                         // 予約もずらす（issue #770）。
-                        var releaseRemainBefore = duelPitchIntervalSeconds - _pitchClock;
+                        var releaseRemainBefore = DuelPitchInterval - _pitchClock;
                         // 「ファール」の判定は守備ビューで見せるための物（issue #1134）。ここは対決の構図のまま
                         // 球審コール（ShowPitchCall）が出る経路なので、外して二重に出さない。
                         _view.SetPlay(_pendingFoulFlight with { Judgements = System.Array.Empty<PlaybackJudgement>() });
@@ -4111,7 +4135,7 @@ namespace KokoSim.Unity.Match
                         _pendingFoulFlight = null;
                         if (DuelPacingActive && !FoulReleaseShiftDisabledForCapture)
                         {
-                            var releaseRemainAfter = duelPitchIntervalSeconds - _pitchClock;
+                            var releaseRemainAfter = DuelPitchInterval - _pitchClock;
                             _duelRig?.ShiftNextRelease(releaseRemainAfter - releaseRemainBefore);
                         }
                     }
@@ -4119,7 +4143,7 @@ namespace KokoSim.Unity.Match
                 if (_pitchCallDone)
                 {
                     TryPreResolveNextPitch();   // 次の球の振りかぶりに入ったら、その球を先に解決（issue #696）
-                    var interval = DuelPacingActive ? duelPitchIntervalSeconds : pitchIntervalSeconds;
+                    var interval = DuelPacingActive ? DuelPitchInterval : pitchIntervalSeconds;
                     if (_foulFlightHoldSeconds is { } hold) interval = Mathf.Max(interval, hold);
                     if (_pitchClock < interval) return;
 
