@@ -951,11 +951,10 @@ namespace KokoSim.Unity.Match
         // 見逃し三振専用のコール（issue #533）。無い環境ではnull＝UmpireStrikeClipNameのままフォールバック
         public const string UmpireStrikeOutClipName = "AA_Baseball_Umpire_Crouch_Strike_Out_Type01";
         public const string BatterHbpClipName = "AA_Baseball_Batter_Hit_ByPitch_Type01";
-        // バント構え（issue #490）。購入パック（AA）に既存の4クリップ。無い環境では黙って通常の
+        // バント構え（issue #490）。購入パック（AA）に既存の3クリップ。無い環境では黙って通常の
         // 打撃クリップへフォールバックする（他の一発物クリップと同じ「無いものはnull」流儀）。
         public const string BatterIdleToBuntClipName = "AA_Baseball_Batter_Idle_To_Bunt";
         public const string BatterBuntLoopClipName = "AA_Baseball_Batter_Bunt_Loop";
-        public const string BatterBuntHitClipName = "AA_Baseball_Batter_Bunt_Hitting";
         public const string BatterBuntMissClipName = "AA_Baseball_Batter_Bunt_Miss";
 
         /// <summary>
@@ -1081,7 +1080,7 @@ namespace KokoSim.Unity.Match
         private AnimationClip _pendingUmpireClip;
         // バント構え一式（issue #490）。無い環境ではすべてnull＝バント指示が出ても通常の打撃構えのまま
         // （他の一発物クリップと同じ「無いものは待機のまま」流儀）。
-        private AnimationClip _buntIdleToStanceClip, _buntLoopClip, _buntHitClip, _buntMissClip;
+        private AnimationClip _buntIdleToStanceClip, _buntLoopClip, _buntMissClip;
         private AnimationClip _batterOwnIdle;   // 自作Rokokoの打撃クリップ（構えだけ使う。無い環境ならnull）
 
         // 捕球クリップ（5方向）。CatchAnchors と同じ並び。取れなかったものはnull＝選択から外れる
@@ -1450,7 +1449,6 @@ namespace KokoSim.Unity.Match
             // 通常の打撃構え・スイングで代用する（他の一発物と同じ「無いものは待機のまま」流儀）。
             _buntIdleToStanceClip = LoadClip(BatterIdleToBuntClipName);
             _buntLoopClip = LoadClip(BatterBuntLoopClipName);
-            _buntHitClip = LoadClip(BatterBuntHitClipName);
             _buntMissClip = LoadClip(BatterBuntMissClipName);
             _catchClips = new AnimationClip[CatchAnchors.Length];
             for (int i = 0; i < CatchAnchors.Length; i++) _catchClips[i] = LoadClip(CatchAnchors[i].Clip);
@@ -1685,6 +1683,7 @@ namespace KokoSim.Unity.Match
             bool squared = ease && IsBuntClip(_batter.Clip) && (wasIdling || _batter.Clip == _buntIdleToStanceClip);
             _batter.IdleClip = want;
             _batter.IdleEndAt = endAt;
+            if (squared && _buntActIn >= 0f) return;   // 当てる・空振りの途中（終わったら、差し替えた待機へ戻る）
             if (squared) { BeginBuntReturn(leadSeconds); return; }
             if (!wasIdling) return;
             SetActorClip(_batter, want, 0f, endAt);
@@ -1827,7 +1826,7 @@ namespace KokoSim.Unity.Match
             float W(AnimationClip clip, float time)
             {
                 if (clip == null) return 0f;
-                if (clip == _buntLoopClip || clip == _buntHitClip || clip == _buntMissClip) return 1f;
+                if (clip == _buntLoopClip || clip == _buntMissClip) return 1f;
                 if (clip == _buntIdleToStanceClip && clip.length > 1e-4f)
                     return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(time / clip.length));
                 return 0f;
@@ -1859,9 +1858,6 @@ namespace KokoSim.Unity.Match
         }
 
         private bool _buntKnobIsLeft = true;
-        /// <summary>バントで最後に両手から採ったバット軸（当てた後はこれで止めて運ぶ。issue #1087）。</summary>
-        private Vector3 _buntHeldAxis;
-        private bool _buntHeldValid;
 
         /// <summary>
         /// バントのバット軸（ノブ→バレル。issue #1087）: ノブ側の手→もう一方の手の線。両手が
@@ -1898,7 +1894,7 @@ namespace KokoSim.Unity.Match
             if (clip != null && clip == _batterOwnIdle && _batterOwnIdle != _swingMissClip)
                 return _cal.IdleYawDeg;
             if (clip != null && clip == _buntIdleToStanceClip) return _cal.BuntTransitionYawDeg;
-            if (clip != null && (clip == _buntLoopClip || clip == _buntHitClip || clip == _buntMissClip))
+            if (clip != null && (clip == _buntLoopClip || clip == _buntMissClip))
                 return _cal.BuntYawDeg;
             return _cal.BatterYawDeg;
         }
@@ -2446,6 +2442,7 @@ namespace KokoSim.Unity.Match
                 }
             }
             _batTrailSwing = false;   // 打席の仕切り直し＝バット軌跡の武装も持ち越さない（issue #444）
+            _buntAim = BuntAim.None; _buntActIn = -1f;   // 前の球へ出したバットの行き先も持ち越さない（issue #3535）
             _safetySquareCountdown = -1f;
             _swingCountdown = -1f;   // 打席をまたいで「幽霊スイング」を引き継がない
             _swingPendingIsLoad = false;
@@ -2673,23 +2670,6 @@ namespace KokoSim.Unity.Match
         /// <summary>【撮影・検査用】いまの打者の再生倍率 ÷ 足上げの基準倍率（LoadSpeed）。足上げの途中の減速を見る（issue #2246）。</summary>
         internal float BatterLoadRatioForCapture
             => _batter == null ? float.NaN : _batter.Speed / Mathf.Max(0.1f, _cal.LoadSpeed);
-
-        /// <summary>
-        /// バント（issue #490）の面通過・当てのクリップ内時刻。<see cref="SwingMissPlane"/>/
-        /// <see cref="SwingHitContact"/> と同じ役割。当て（Bunt_Hitting）は右手速度のピーク 0.55〜0.65 で、
-        /// 空振り（Bunt_Miss）はピーク 0.4〜0.5 で実測済み（2026-11-22・<c>DuelMotionSpike.RunClipSpeedProbe</c>）＝仮置きの値と整合。
-        /// </summary>
-        private const float BuntMissPlane = 0.50f;
-        private const float BuntHitContact = 0.55f;
-
-        /// <summary>
-        /// バントを当てた後（インプレー・ファウル）に打ち切る時刻[クリップ秒]。**当てた形（収まり）で止める**
-        /// （issue #1141 オーナー決定）。スイングと同じ <see cref="SwingFinishSec"/>(1.433) だと、当ててから約0.9秒先の
-        /// 一塁への走り出しまで再生し、左打者は鏡映で**三塁へ走って見えた**。打者走者の一塁への走りは守備ビューが担当する。
-        /// 実測（Bunt_Hitting len=1.83・0.05s刻み）: 右手速度は 0.55〜0.65 でピーク（当て）→0.7 で落ち着く／
-        /// 腰の速度は 0.65 から加速（走り出し）。0.70 は走り出しの手前＝当てた後の収まり。
-        /// </summary>
-        private const float BuntHitFinishSec = 0.70f;
 
         /// <summary>
         /// スイングを打ち切る時刻[クリップ秒]。**振り抜いた所で止める**（2026-07-31 監督判断
@@ -3060,7 +3040,7 @@ namespace KokoSim.Unity.Match
         {
             // 球審: ストライク（見逃し・空振り）でコールを予約、それ以外は前球の予約をキャンセル（#333）
             // バットを球へ向けるのは当たる球だけ。空振りで向けると「当たっているのに空振り」になる
-            _buntFoul = isBuntAttempt && outcome == DuelPitchOutcome.FoulContact;
+            AimBunt(isBuntAttempt || _batterBunting, outcome, batterSwung);
             _batAimsBall = outcome == DuelPitchOutcome.InPlayContact
                 || outcome == DuelPitchOutcome.FoulContact;
             _umpireCallCountdown = -1f;
@@ -3111,11 +3091,8 @@ namespace KokoSim.Unity.Match
 
             // バント/セーフティバント/スクイズの指示が出ていて、かつバント用クリップが揃っている球だけ
             // 一発物をバント用へ差し替える（issue #490）。無い環境では通常の打撃クリップのまま（フォールバック）。
-            bool useBunt = isBuntAttempt && _buntHitClip != null && _buntMissClip != null;
-            var missClip = useBunt ? _buntMissClip : _swingMissClip;
-            var missAnchor = useBunt ? BuntMissPlane : SwingMissPlane;
-            var hitClip = useBunt ? _buntHitClip : _swingHitClip;
-            var hitAnchor = useBunt ? BuntHitContact : SwingHitContact;
+            bool useBunt = isBuntAttempt && _buntLoopClip != null && _buntMissClip != null;
+            var missClip = _swingMissClip; var missAnchor = SwingMissPlane; var hitClip = _swingHitClip; var hitAnchor = SwingHitContact;
 
             _lastPitchOutcome = outcome;   // 撮影用の見逃しの記録（issue #1078）
             _lastBatterSwung = batterSwung;
@@ -3125,15 +3102,15 @@ namespace KokoSim.Unity.Match
                 // 打ち切りだけで据え置きが無いと、打ち切った瞬間に待機へ戻る
                 case DuelPitchOutcome.SwingMiss:
                     // 空振り専用の収録が無いので同じスイングを使う（バントは Bunt_Miss を使う）
-                    SetSwing(missClip, missAnchor, flight, useBunt ? RecoverTo : EffectiveSwingFinishSec(), useBunt ? 0f : SwingFinishHoldSeconds);
+                    if (useBunt) ScheduleBunt(outcome); else SetSwing(missClip, missAnchor, flight, EffectiveSwingFinishSec(), SwingFinishHoldSeconds);
                     break;
                 // 当てる球は判定面でなく**捌く瞬間**（_ballArrival＝判定面の ContactAheadM 手前）で合わせる。
                 // flight を渡すと、前で捌くぶんバットが遅れて着く（0.30m/40m·s⁻¹ ≒ 8ms）
                 case DuelPitchOutcome.FoulContact:
-                    SetSwing(hitClip, hitAnchor, _ballArrival, useBunt ? BuntFoulFinishSec : EffectiveSwingFinishSec(), useBunt ? BuntFoulHoldSeconds : SwingFinishHoldSeconds);
+                    if (useBunt) ScheduleBunt(outcome); else SetSwing(hitClip, hitAnchor, _ballArrival, EffectiveSwingFinishSec(), SwingFinishHoldSeconds);
                     break;
                 case DuelPitchOutcome.InPlayContact:
-                    SetSwing(hitClip, hitAnchor, _ballArrival, useBunt ? EffectiveBuntHitFinishSec() : EffectiveSwingFinishSec(), SwingFinishHoldSeconds);
+                    if (useBunt) ScheduleBunt(outcome); else SetSwing(hitClip, hitAnchor, _ballArrival, EffectiveSwingFinishSec(), SwingFinishHoldSeconds);
                     break;
                 // 見逃し（Take／CalledStrike）: 旧 #291 は待機のまま何もしなかった（呆然と見送る）。
                 // 実物は見逃す球でも足を上げてトップを作り、振らないと決めて止める＝同じ打撃クリップの
@@ -3161,8 +3138,10 @@ namespace KokoSim.Unity.Match
                 // NotCaught（暴投・捕逸・振り逃げ。issue #525）。打者が振ったかは分類でなく batterSwung が持つ
                 // ＝振り逃げ（ほぼ空振り三振）で打者のスイングが消えないようにする。見送りなら待機のまま
                 case DuelPitchOutcome.NotCaught:
-                    if (batterSwung)
-                        SetSwing(missClip, missAnchor, flight, useBunt ? RecoverTo : EffectiveSwingFinishSec(), useBunt ? 0f : SwingFinishHoldSeconds);
+                    if (batterSwung && useBunt)
+                        ScheduleBunt(outcome);
+                    else if (batterSwung)
+                        SetSwing(missClip, missAnchor, flight, EffectiveSwingFinishSec(), SwingFinishHoldSeconds);
                     else if (!_batterBunting)
                         SetTakeLoad(flight);   // 振らない暴投・捕逸もタイミングだけは取る
                     break;
@@ -3290,6 +3269,7 @@ namespace KokoSim.Unity.Match
                 FixBatterPose();
                 PlaceBatterInRecovery(true);
                 AlignBat();
+                ReachBunt(true);
                 ReturnSwingFinish(true);
                 PoseBatterStance(true);
                 ApplyBatGrip(true);
@@ -3659,12 +3639,12 @@ namespace KokoSim.Unity.Match
                 arrival = (float)KokoSim.Engine.Match.Timeline.Playback.PitchFlightPath.SecondsToDepth(ReleaseVector(), flight, planeZ);
                 if (arrival < flight) arrival = flight;   // 捕球面が本塁より前（較正の異常値）なら延長しない
             }
-            else if (meetsBat && ContactAheadM > 0f)
+            else if (meetsBat && (_ballIsBunt ? BuntContactAheadM : ContactAheadM) > 0f)
             {
                 // 打つ球は**判定面より前で捌く**（下の ContactAheadM の項）。球は投手側(+z)から来るので
                 // 前で当てる＝判定面より**手前の時刻**で止める。捕球面の延長と同じ式（深さ→時刻）を使う
                 float t = (float)KokoSim.Engine.Match.Timeline.Playback.PitchFlightPath.SecondsToDepth(
-                    ReleaseVector(), flight, ContactAheadM);
+                    ReleaseVector(), flight, _ballIsBunt ? BuntContactAheadM : ContactAheadM);
                 if (t > 0f && t < flight) arrival = t;
             }
             _ballArrival = arrival;
@@ -4300,6 +4280,8 @@ namespace KokoSim.Unity.Match
                 }
             }
 
+            TickBunt(deltaTime);   // バントで球が着いたあとの動き（issue #3535）
+
             // セーフティバントの構え直し（リリースの直前。issue #1658）
             if (_safetySquareCountdown >= 0f)
             {
@@ -4404,7 +4386,7 @@ namespace KokoSim.Unity.Match
                 }
                 PlaceBatterInRecovery();
                 AlignBat();            // バットは骨から毎コマ組み直す純関数＝二度当てが無いので常に呼ぶ
-                KeepBarrelHandOnBat();
+                ReachBunt();           // バントのバットを球へ届かせる（issue #3535）
                 PoseBatInRecovery();
                 ReturnSwingFinish();   // 空振り・ファウルのあと、振り終わりの形から構えへ
                 SmoothIdleSeam();      // 構えの繰り返しの継ぎ目
@@ -5946,7 +5928,7 @@ namespace KokoSim.Unity.Match
                     adv = toSwitch + Mathf.Max(0f, realLeft) * a.Speed;
                 }
             }
-            if (a == _batter) adv = BuntRecoverStep(step, BuntFoulStep(SwingFollowStep(a, step, adv)));   // 振り終わりへ向けて緩める
+            if (a == _batter) adv = BuntRecoverStep(step, SwingFollowStep(a, step, adv));   // 振り終わりへ向けて緩める
             a.Time += adv;
             float end = a.EndAt > 0f && a.EndAt < a.Clip.length ? a.EndAt : a.Clip.length;
             if (a.Time >= end)
@@ -6280,15 +6262,6 @@ namespace KokoSim.Unity.Match
             return v;
         }
 
-        private static float EffectiveBuntHitFinishSec()
-        {
-            float v = BuntHitFinishSec;
-#if UNITY_EDITOR
-            if (DuelTuning.BuntHitFinishOverrideForCapture > 0f) v = DuelTuning.BuntHitFinishOverrideForCapture;
-#endif
-            return v;
-        }
-
         /// <summary>空振りで球の下を通す量[m]。0だと**真ん中の球を空振りしたとき当たったように見える**。</summary>
         private const float BatMissUnderM = 0.20f;
 
@@ -6424,20 +6397,9 @@ namespace KokoSim.Unity.Match
                 Vector3 knobHand = Vector3.zero;
                 if (buntHands)
                 {
-                    // 当てた後（Bunt_Hitting の走り出し）は両手がバットから離れて交差する＝握り線を軸に使うと
-                    // 1コマ50〜70°暴れる（実測）。当てた瞬間の軸とノブ側の手のまま止めて運ぶ（旧の真横固定と同じく
-                    // 安定）。構えへ戻るクロスフェードの間は止めた軸から握り線へ補間する＝構え直しで飛ばない
-                    bool afterContact = _batter.Clip == _buntHitClip && _batter.Time >= BuntHitContact;
-                    bool fadingFromHit = _batter.FadeRemaining > 0f && _batter.FadeDuration > 1e-4f
-                                         && _batter.FadeFromClip == _buntHitClip;
-                    if (!afterContact && !fadingFromHit) _buntKnobIsLeft = BuntKnobIsLeft(lh, rh);
+                    _buntKnobIsLeft = BuntKnobIsLeft(lh, rh);
                     knobHand = _buntKnobIsLeft ? lh : rh;
                     var handAxis = BuntHandAxis(knobHand, _buntKnobIsLeft ? rh : lh);
-                    if (afterContact && _buntHeldValid) handAxis = _buntHeldAxis;
-                    else if (fadingFromHit && _buntHeldValid)
-                        handAxis = Vector3.Slerp(_buntHeldAxis, handAxis,
-                            1f - Mathf.Clamp01(_batter.FadeRemaining / _batter.FadeDuration)).normalized;
-                    else { _buntHeldAxis = handAxis; _buntHeldValid = true; }
                     axis = Vector3.Slerp(axis, handAxis, buntFlat).normalized;
                 }
                 // 構えのバットを立てる（焼いた向きを足上げ〜トップも運ぶので、ここで立てればトップも立つ。§4.5-㉗）

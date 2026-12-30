@@ -229,7 +229,6 @@ namespace KokoSim.EditorTools
                     new { name = "bunt-in-start", clip = KokoSim.Unity.Match.DuelStageRig.BatterIdleToBuntClipName, t = 0.00f, desired = new Vector3(0f, 0f, 1f) },
                     new { name = "bunt-in-end",   clip = KokoSim.Unity.Match.DuelStageRig.BatterIdleToBuntClipName, t = 0.99f, desired = new Vector3(0f, 0f, 1f) },
                     new { name = "bunt-loop",     clip = KokoSim.Unity.Match.DuelStageRig.BatterBuntLoopClipName,   t = 0.50f, desired = new Vector3(0f, 0f, 1f) },
-                    new { name = "bunt-hit",      clip = KokoSim.Unity.Match.DuelStageRig.BatterBuntHitClipName,   t = 0.10f, desired = new Vector3(0f, 0f, 1f) },
                     new { name = "bunt-miss",     clip = KokoSim.Unity.Match.DuelStageRig.BatterBuntMissClipName,  t = 0.10f, desired = new Vector3(0f, 0f, 1f) },
                 };
 

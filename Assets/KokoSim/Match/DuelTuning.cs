@@ -467,9 +467,6 @@ namespace KokoSim.Unity.Match
 
         /// <summary>【実測プローブ用】<see cref="DuelStageRig.SwingFinishSec"/> を差し替える（負＝既定のまま）。</summary>
         internal static float SwingFinishOverrideForCapture = -1f;
-
-        /// <summary>【実測プローブ用】<see cref="DuelStageRig.BuntHitFinishSec"/> を差し替える（負＝既定のまま）。</summary>
-        internal static float BuntHitFinishOverrideForCapture = -1f;
 #endif
     }
 }

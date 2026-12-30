@@ -287,6 +287,7 @@ namespace KokoSim.Unity.Match
             var hips = an.GetBoneTransform(HumanBodyBones.Hips); var back = Quaternion.Inverse(_root.transform.rotation);
             _finHips = _root.transform.InverseTransformPoint(hips.position); _finHipsR = back * hips.rotation;
             _finBatP = _root.transform.InverseTransformPoint(_bat.transform.position); _finBatR = back * _bat.transform.rotation; _finPoseSet = true;
+            for (int s = 0; s < 2; s++) _finHandOnBat[s] = HandOnBat(s);
             for (int s = 0; s < 2; s++) _finFeet[s] = _root.transform.InverseTransformPoint(an.GetBoneTransform(s == 0 ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot).position);
         }
 
@@ -301,6 +302,7 @@ namespace KokoSim.Unity.Match
             if (!fresh && !_batter.PoseAdvanced) return;
             if (!BatterOnSwing && _batter.FadeRemaining <= 0f && !BuntReturning) _finPoseSet = false;   // 戻り切った。次の打席や足上げの取りやめへ持ち越さない
             float k = FnReturn; if (k <= 0f) return;
+            if (BuntReturning) NoteHandsOnBat();
             var an = _batter.Animator; var root = _root.transform; var hips = an.GetBoneTransform(HumanBodyBones.Hips); var turned = Quaternion.Slerp(hips.rotation, root.rotation * _finHipsR, k);
             for (int i = 0; i < _finPose.Length; i++) { var b = an.GetBoneTransform((HumanBodyBones)i); if (b != null) b.localRotation = Quaternion.Slerp(b.localRotation, _finPose[i], k); }
             hips.rotation = turned;
@@ -328,7 +330,7 @@ namespace KokoSim.Unity.Match
             Vector3 toGrip = _bat.transform.position - toAxis * down, fromGrip = root.TransformPoint(_finBatP) - fromAxis * down, a = neck + W(ReturnBendA), b = neck + W(ReturnBendB);
             if (BuntReturning)
             {
-                if (_batter.Clip != _batter.IdleClip || _batter.Clip == _buntLoopClip || _easeFrom == _buntMissClip) { _bat.transform.SetPositionAndRotation(Vector3.Lerp(_bat.transform.position, root.TransformPoint(_finBatP), k), Quaternion.FromToRotation(up, Vector3.Slerp(toAxis, fromAxis, k))); return; }
+                if (_batter.Clip != _batter.IdleClip || _batter.Clip == _buntLoopClip || _easeFrom == _buntMissClip) { _bat.transform.SetPositionAndRotation(Vector3.Lerp(_bat.transform.position, root.TransformPoint(_finBatP), k), Quaternion.FromToRotation(up, Vector3.Slerp(toAxis, fromAxis, k))); KeepHandsOnBat(k); return; }
                 a = neck + W(BuntReturnBendA); b = neck + W(BuntReturnBendB);
             }
             var grip = k * k * k * fromGrip + 3f * k * k * u * a + 3f * k * u * u * b + u * u * u * toGrip;

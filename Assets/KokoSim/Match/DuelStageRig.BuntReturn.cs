@@ -9,32 +9,27 @@ namespace KokoSim.Unity.Match
     {
         /// <summary>構えを急にやめるとき（札の取り消しなど）に、ふつうの構えへ直に戻る時間[秒]。</summary>
         internal const float BuntReturnSeconds = 0.55f;
-        /// <summary>バントのファウルを、当てた形で止めておく時間[秒]。振り抜いた後（<see cref="SwingFinishHoldSeconds"/>）と違って見せる形が無いので、長いと固まって見える。</summary>
-        private const float BuntFoulHoldSeconds = 0.12f;
-
         // 構え直し: 空振りの収録（Bunt_Miss・4.13秒）の後半に入っている、体を起こす→手を下げて力を抜く→踏み直す→手を上げる、を使う。
         // 当てた形から構えへまっすぐつなぐと、当てる動きを逆に再生したように見える（2026-12-31 オーナー指摘）。
         private const float RecoverFrom = 1.40f, RecoverTo = 3.45f, RecoverSpeed = 1.4f;
-        /// <summary>空振りのあと、体を起こし始めるまで（収録ではほぼ止まっている）の速さ。</summary>
-        private const float RecoverWaitSpeed = 2.2f;
         private const float RecoverFadeIn = 0.55f, RecoverFadeOut = 0.45f;
         /// <summary>構えへの移行（Idle_To_Bunt）に入るつなぎ[秒]。踏み替えがあるので、構えへ直に入るとき（<see cref="CrossfadeSeconds"/>）より長く取る。</summary>
         private const float SquareFadeSeconds = 0.45f;
         /// <summary>次の球までこれだけ[秒]あれば、構え直しを最後まで見せる。</summary>
         internal const float RecoverNeedsSeconds = 2.0f;
         private AnimationClip _easeFrom, _easeTo;   // 控えた形からつないでいる所
-        private float _easeLeft;      // 構え直しへの入り（収録の歩みを止めたくないので、混ぜる仕組み＝クロスフェードは使わず、控えた形からだけつなぐ）
+        private float _easeLeft, _easeSeconds = 1f;      // 構え直しへの入り（収録の歩みを止めたくないので、混ぜる仕組み＝クロスフェードは使わず、控えた形からだけつなぐ）
 
         private bool BuntRecovering => _batter.Clip == _buntMissClip && _batter.Time >= RecoverFrom;
 
         private bool IsBuntClip(AnimationClip c)
-            => c != null && (c == _buntLoopClip || c == _buntHitClip || c == _buntMissClip || c == _buntIdleToStanceClip);
+            => c != null && (c == _buntLoopClip || c == _buntMissClip || c == _buntIdleToStanceClip);
 
         /// <summary>控えた形（<see cref="KeepBuntPose"/>）から次の動きへつないでいる途中か。</summary>
         private bool BuntReturning => BuntEaseLeft > 0f;
         /// <summary>つなぎの残り（1→0・まっすぐ）。</summary>
         private float BuntEaseLeft => _easeTo == null || _batter.Clip != _easeTo ? 0f
-            : _easeTo == _buntMissClip ? Mathf.Clamp01(_easeLeft / RecoverFadeIn)
+            : _easeFrom == null ? Mathf.Clamp01(_easeLeft / _easeSeconds)
             : _batter.FadeFromClip == _easeFrom && _batter.FadeRemaining > 0f && _batter.FadeDuration > 1e-4f ? Mathf.Clamp01(_batter.FadeRemaining / _batter.FadeDuration) : 0f;
 
         /// <summary>戻り始める前に、いま画面に出ている形を控える。収録を差し替えると骨が書き直されるので、その前に呼ぶ。</summary>
@@ -62,12 +57,15 @@ namespace KokoSim.Unity.Match
             RefixPoseAtFadeStart(_batter);
         }
 
-        /// <summary>構え直しを始める。前の足を踏んでいる所に合わせて置き、そこからは収録の歩みのまま動かす。</summary>
-        private void BeginBuntRecovery()
+        /// <summary>構え直しを始める。</summary>
+        private void BeginBuntRecovery() => EaseBuntInto(_buntMissClip, RecoverFrom, RecoverTo, 0f, RecoverFadeIn);
+
+        /// <summary>収録の途中 <paramref name="from"/> 秒から始める。前の足を踏んでいる所に合わせて置き、そこからは収録の歩みのまま動かす。</summary>
+        private void EaseBuntInto(AnimationClip clip, float from, float endAt, float hold, float seconds)
         {
             KeepBuntPose(); var foot = _finFeet[0];
-            SetActorClip(_batter, _buntMissClip, RecoverFrom, RecoverTo); _batter.Speed = 1f; _batter.SpeedSwitchAt = -1f; _batter.HoldSeconds = 0f;
-            _easeFrom = null; _easeTo = _buntMissClip; _easeLeft = RecoverFadeIn;
+            SetActorClip(_batter, clip, from, endAt); _batter.Speed = 1f; _batter.SpeedSwitchAt = -1f; _batter.HoldSeconds = hold;
+            _easeFrom = null; _easeTo = clip; _easeLeft = _easeSeconds = seconds;
             SyncBatterYaw(); GroundFix(_batter);
             var now = _root.transform.InverseTransformPoint(_batter.Animator.GetBoneTransform(HumanBodyBones.LeftFoot).position);
             if (_finPoseSet) _batter.Go.transform.localPosition += new Vector3(foot.x - now.x, 0f, foot.z - now.z);
@@ -78,9 +76,8 @@ namespace KokoSim.Unity.Match
         {
             var was = _batter.Clip; if (_batter.IdleClip == null) return false;
             if (was == _buntIdleToStanceClip && was != null && _batter.IdleClip == _buntLoopClip) { EaseBatterTo(_buntLoopClip, 0f, _batter.IdleEndAt, 0.2f, _batter.Time); return true; }
-            if (was == null || (was != _buntHitClip && was != _buntMissClip)) return false;
+            if (was == null || was != _buntMissClip) return false;
             _batTrailSwing = false; _batterPreLoaded = false; float at = _batter.Time;
-            if (was == _buntHitClip && _buntMissClip != null) { BeginBuntRecovery(); return true; }
             bool again = _batter.IdleClip == _buntLoopClip;
             if (again && _buntIdleToStanceClip != null) EaseBatterTo(_buntIdleToStanceClip, 0f, 0f, SquareFadeSeconds, at);
             else EaseBatterTo(_batter.IdleClip, 0f, _batter.IdleEndAt, RecoverFadeOut, at);
@@ -94,13 +91,12 @@ namespace KokoSim.Unity.Match
             if (BuntRecovering || BuntReturning) GroundFix(_batter);
         }
 
-        /// <summary>構え直しの進み。空振りは待ちを短く、体を起こすところからは決まった速さで。</summary>
+        /// <summary>構え直しの進み（決まった速さ）と、入りのつなぎの時計。</summary>
         private float BuntRecoverStep(float step, float adv)
         {
-            if (_batter.Clip != _buntMissClip || _batter.Time < BuntMissPlane + 0.05f) return adv;
-            if (_batter.Time < RecoverFrom) return step * RecoverWaitSpeed;
-            _easeLeft = Mathf.Max(0f, _easeLeft - step);
-            return step * RecoverSpeed;
+            if (_easeFrom == null && _easeTo != null && _batter.Clip == _easeTo) _easeLeft = Mathf.Max(0f, _easeLeft - step);
+            if (!BuntRecovering) return adv;
+            return _batter.EndAt < RecoverTo ? step * Mathf.Clamp01((_batter.EndAt - _batter.Time) / 0.25f + 0.04f) : step * RecoverSpeed;   // 打球を見る所では、止まる手前で緩める
         }
 
         // 構え直しの間のバットの向き（収録の秒 → 本塁側・上・投手側）。胸の前で寝かせた所から、先を下げて持ち、体の前を通して立てる
@@ -131,32 +127,17 @@ namespace KokoSim.Unity.Match
             _bat.transform.SetPositionAndRotation(Vector3.Lerp(_bat.transform.position, center, k), Quaternion.FromToRotation(Vector3.up, axis));
         }
 
-        /// <summary>
-        /// バントのファウルで止める時刻[クリップ秒]。前へ飛んだ球（<see cref="BuntHitFinishSec"/>＝一塁へ走り出す手前）まで流すと、
-        /// 走りかけの形で片手がバットから離れたまま止まる。ファウルは当てた形の近くで、緩めながら止める。
-        /// </summary>
-        private const float BuntFoulFinishSec = 0.60f;
-        private bool _buntFoul; private Vector3 _barrelHandOnBat; private bool _barrelHandSet;
         private readonly Vector3[] _finFeet = new Vector3[2];   // 左, 右（ステージの座標）
 
-        private bool BuntFouling => _buntFoul && _batter.Clip == _buntHitClip;
+        private readonly Vector3[] _finHandOnBat = new Vector3[2], _newHandOnBat = new Vector3[2];   // 左, 右の手の場所（バットから見た）
 
-        /// <summary>ファウルのとき、当ててから止まるまでを緩める（当たる時刻は動かさない）。</summary>
-        private float BuntFoulStep(float adv)
-        {
-            float left = BuntFoulFinishSec - _batter.Time; if (!BuntFouling || _batter.Time < BuntHitContact || left <= 0f) return adv;
-            return Mathf.Min(adv, Mathf.Max(adv * left / (BuntFoulFinishSec - BuntHitContact), 0.004f));
-        }
+        private Vector3 HandOnBat(int s) => Quaternion.Inverse(_bat.transform.rotation) * (_batter.Animator.GetBoneTransform(s == 0 ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand).position - _bat.transform.position);
+        private void NoteHandsOnBat() { for (int s = 0; s < 2; s++) _newHandOnBat[s] = HandOnBat(s); }
 
-        /// <summary>ファウルのとき、バットの先のほうを支える手を、当てたときの場所に添えたままにする（収録では、走り出しに合わせて離れていく）。</summary>
-        private void KeepBarrelHandOnBat()
+        /// <summary>つなぐ間も、両手をバットの上に置く（骨だけ混ぜると、腕の曲がりが違う形どうしの途中で手がバットから離れる）。</summary>
+        private void KeepHandsOnBat(float k)
         {
-            if (_batter == null || _bat == null || !BuntFouling || !_batter.PoseAdvanced || _standingPreview) { if (_batter == null || !BuntFouling) _barrelHandSet = false; return; }
-            var an = _batter.Animator; bool left = !_buntKnobIsLeft; var hand = an.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand); var bat = _bat.transform; var back = Quaternion.Inverse(bat.rotation);
-            if (_batter.Time <= BuntHitContact || !_barrelHandSet) { _barrelHandOnBat = back * (hand.position - bat.position); _barrelHandSet = true; return; }
-            var turned = hand.rotation;
-            DuelIk.TwoBoneIk(an.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm), an.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm), hand, bat.position + bat.rotation * _barrelHandOnBat, 0f);
-            hand.rotation = turned;
+            for (int s = 0; s < 2; s++) PlaceBuntHand(s, _bat.transform.position + _bat.transform.rotation * Vector3.Lerp(_newHandOnBat[s], _finHandOnBat[s], k));
         }
 
         /// <summary>戻る間の足。前へ出たぶんを、捕手側の足・投手側の足の順に踏み直して戻す（両足いっぺんに寄せると、地面を滑って見える）。</summary>
