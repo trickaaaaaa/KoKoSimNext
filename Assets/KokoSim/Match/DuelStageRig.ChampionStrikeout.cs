@@ -114,18 +114,86 @@ namespace KokoSim.Unity.Match
             }
         }
 
-        /// <summary>立ち上がった捕手の両腕（ポーズを書き直したコマだけ・場面が切り替わってからも続く）。</summary>
+        /// <summary>手を上げて走る間に残す、肩の左右のひねりと胴の横揺れの割合。走りの収録は腕を振る前提なので、そのままだと胴だけがくねる。</summary>
+        private const float ChArmsUpSwayKeep = 0.2f, ChArmsUpHipKeep = 0.3f;
+
+        /// <summary>
+        /// 立ち上がった捕手の両腕（ポーズを書き直したコマだけ・場面が切り替わってからも続く）。手を上げている間は腕を振らないので、
+        /// 肩は進む方向へ向けたまま保ち、手のひらも前へ向けておく（収録のひねりを残すと、胴がくねりミットが回る）。
+        /// </summary>
         private void PoseChampionCatcher()
         {
             if (!_chFromDuel || !_chCatcherUp || !_woPosedThisTick || !_catcher.PoseAdvanced) return;
             float w = Ssr(ChCatcherRiseAt + 0.04f, ChCatcherRiseAt + 0.32f, _woT) * (1f - Ssr(ChCatcherArmsDownAt, ChCatcherArmsDownAt + 0.45f, _woT));
             if (w <= 0f) return;
+            WoMember m = null;
+            foreach (var x in _woMembers) if (x.A == _catcher) { m = x; break; }
+            if (m == null) return;
             var an = _catcher.Animator;
-            var fwd = FaceForward(an, _catcher);
+            var to = m.Slot - m.Pos;
+            var fwd = to.sqrMagnitude > 0.04f ? _root.transform.TransformDirection(new Vector3(to.x, 0f, to.y)).normalized : FaceForward(an, _catcher);
             var right = Vector3.Cross(Vector3.up, fwd).normalized;
-            float pump = 0.6f * Mathf.Sin(_woT * 2f * Mathf.PI * 2.6f);
-            RaiseArm(an, false, fwd, right, w, 0.95f, pump);
-            RaiseArm(an, true, fwd, right, w, 0.95f, pump);
+            SteadyHips(an, right, w * (1f - ChArmsUpHipKeep));
+            SteadyTorso(an, fwd, right, w * (1f - ChArmsUpSwayKeep));
+            for (int s = 0; s < 2; s++)
+            {
+                RaiseArm(an, s == 1, fwd, right, w, 0.95f, 0f);
+                PalmForward(an, s == 1, right, w);
+            }
+        }
+
+        /// <summary>腰のひねりと左右の傾きを <paramref name="w"/> の割合で戻す。脚は向きを保つ＝足の運びは収録のまま。</summary>
+        private static void SteadyHips(Animator an, Vector3 right, float w)
+        {
+            var hips = an.GetBoneTransform(HumanBodyBones.Hips);
+            var rl = an.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            var ll = an.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            var spine = an.GetBoneTransform(HumanBodyBones.Spine);
+            Quaternion r0 = rl.rotation, l0 = ll.rotation, s0 = spine.rotation;
+            var line = (rl.position - ll.position).normalized;
+            hips.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(line, right), w) * hips.rotation;
+            rl.rotation = r0;
+            ll.rotation = l0;
+            spine.rotation = s0;
+        }
+
+        /// <summary>肩の並びを進む方向と直角へ、胴の横の傾きを真っすぐへ戻す（前への傾きと頭の向きは収録のまま）。<paramref name="w"/>＝戻す割合。</summary>
+        private static void SteadyTorso(Animator an, Vector3 fwd, Vector3 right, float w)
+        {
+            var head = an.GetBoneTransform(HumanBodyBones.Head);
+            var hips = an.GetBoneTransform(HumanBodyBones.Hips);
+            var ra = an.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            var la = an.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            var headRot = head.rotation;
+            for (int i = 0; i < ChTorso.Length; i++)
+            {
+                var b = an.GetBoneTransform(ChTorso[i]);
+                if (b == null) continue;
+                float share = w / (ChTorso.Length - i);   // 残りを、残った骨の数で割って受け持つ
+                var line = ra.position - la.position;
+                line.y = 0f;
+                float yaw = Vector3.SignedAngle(line, right, Vector3.up);
+                b.rotation = Quaternion.AngleAxis(yaw * share, Vector3.up) * b.rotation;
+                var trunk = (ra.position + la.position) * 0.5f - hips.position;
+                float lean = Mathf.Atan2(Vector3.Dot(trunk, right), trunk.y) * Mathf.Rad2Deg;
+                b.rotation = Quaternion.AngleAxis(lean * share, fwd) * b.rotation;
+            }
+            head.rotation = headRot;
+        }
+
+        /// <summary>上げた手のひらを前へ向ける（前腕の軸まわりに、前腕と手で半分ずつ回す）。</summary>
+        private static void PalmForward(Animator an, bool leftSide, Vector3 right, float w)
+        {
+            var lo = an.GetBoneTransform(leftSide ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+            var hand = an.GetBoneTransform(leftSide ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+            var index = an.GetBoneTransform(leftSide ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal);
+            var little = an.GetBoneTransform(leftSide ? HumanBodyBones.LeftLittleProximal : HumanBodyBones.RightLittleProximal);
+            if (index == null || little == null) return;
+            var axis = (hand.position - lo.position).normalized;
+            var inward = -ArmOutward(an, leftSide, right);   // 手のひらが前なら、人差し指の側が内を向く
+            float roll = Vector3.SignedAngle(Vector3.ProjectOnPlane(index.position - little.position, axis), Vector3.ProjectOnPlane(inward, axis), axis);
+            lo.rotation = Quaternion.AngleAxis(roll * 0.5f * w, axis) * lo.rotation;
+            hand.rotation = Quaternion.AngleAxis(roll * 0.5f * w, axis) * hand.rotation;
         }
 
         // ---- 投手のガッツポーズ --------------------------------------------------------------------
