@@ -4777,6 +4777,8 @@ namespace KokoSim.Unity.Match
             if (_scoreCallOwnName != null) _scoreCallOwnName.text = ownIsAway ? _awayDisp : _homeDisp;
             if (_scoreCallOppName != null) _scoreCallOppName.text = ownIsAway ? _homeDisp : _awayDisp;
             RefreshScoreCallLabels();
+            // 本塁のアップの間は、いつもの高さだと滑り込む走者と捕手を隠す＝足もとより下へ出す（issue #3555）
+            _scoreCall.EnableInClassList("score-call--low", _duelRig is { HomePlayCloseUp: true });
             _scoreCall.style.display = DisplayStyle.Flex;
         }
 
