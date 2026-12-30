@@ -1263,7 +1263,7 @@ screens:
       - read: =EventService.HasPending
       - call: HomeState.Current.DismissResult()
       - show: HomeDashboard
-      - wait: 10
+      - wait: 4000ms   # 大会の開幕の画面が閉じてから会話が出る
       - shot: 01-line1
       - click: ev-novel
       - wait: 3
@@ -1290,7 +1290,7 @@ screens:
       - read: =EventService.HasPending
       - call: HomeState.Current.DismissResult()
       - show: HomeDashboard
-      - wait: 10
+      - wait: 4000ms   # 大会の開幕の画面が閉じてから会話が出る
       - shot: 01-line1
       - click: ev-novel
       - wait: 3
@@ -1317,7 +1317,7 @@ screens:
       - read: =EventService.HasPending
       - call: HomeState.Current.DismissResult()
       - show: HomeDashboard
-      - wait: 10
+      - wait: 4000ms   # 大会の開幕の画面が閉じてから会話が出る
       - shot: 01-line1
       - click: ev-novel
       - wait: 3
@@ -1343,7 +1343,7 @@ screens:
       - call: HomeState.Current.PlayMatch()
       - call: HomeState.Current.DismissResult()
       - show: HomeDashboard
-      - wait: 10
+      - wait: 4000ms   # 大会の開幕の画面が閉じてから会話が出る
       - shot: 01-line1
       - click: ev-novel
       - wait: 3
@@ -1366,7 +1366,7 @@ screens:
       - call: HomeState.Current.PlayMatch()
       - call: HomeState.Current.DismissResult()
       - show: HomeDashboard
-      - wait: 10
+      - wait: 4000ms   # 大会の開幕の画面が閉じてから会話が出る
       - shot: 01-line1
       - click: ev-novel
       - wait: 3

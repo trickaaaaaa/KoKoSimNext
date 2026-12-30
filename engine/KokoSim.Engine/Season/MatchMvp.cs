@@ -336,4 +336,15 @@ public static class MatchMvp
         if (r.Condition) parts.Add("調子が上がった");
         return parts.Count == 0 ? null : string.Join("、", parts);
     }
+
+    /// <summary>
+    /// MVPの会話の最後に出すご褒美の行。選手の名前から始める（名前が無いと、部員全員の能力が上がったように読める・issue #3522）。
+    /// 何も動かなければ null。
+    /// </summary>
+    public static string? ResultLine(MatchMvpResult mvp)
+        => RewardText(mvp.Reward) is { } reward ? mvp.Pick.Name + " の" + reward + "！" : null;
+
+    /// <summary>通知の1行（ご褒美の中身つき）。</summary>
+    public static string FeedLine(MatchMvpResult mvp)
+        => mvp.Pick.Name + " が今日のMVP" + (RewardText(mvp.Reward) is { } reward ? "（" + reward + "）" : "");
 }

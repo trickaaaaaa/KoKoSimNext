@@ -1276,10 +1276,10 @@ namespace KokoSim.Unity.Home
             // 勝ちの会話の直後にMVPの会話を続ける（大会の締めの会話より前・issue #1745）。最終行にご褒美の中身。
             if (mvp != null)
             {
-                var reward = MatchMvp.RewardText(mvp.Reward);
+                var reward = MatchMvp.ResultLine(mvp);
                 KokoSim.Unity.Shell.EventService.PushUncapped(
                     PostgameTalk.MvpEventId, mvp.Pick.Name,
-                    reward == null ? null : KokoSim.Unity.Shell.PresentedEffect.Good(reward + "！"), salt,
+                    reward == null ? null : KokoSim.Unity.Shell.PresentedEffect.Good(reward), salt,
                     new Dictionary<string, string> { { "mvp_deed", MatchMvp.Describe(mvp.Pick) } });
             }
             // 同じ週に先に溜まっていた会話（部員の会話など）より、試合後のひとことを先に開く（issue #1787）。
@@ -1289,11 +1289,10 @@ namespace KokoSim.Unity.Home
         /// <summary>今日のMVPの通知フィード1行（ご褒美の中身つき）。</summary>
         private static FeedItem MvpFeedItem(MatchMvpResult mvp)
         {
-            var reward = MatchMvp.RewardText(mvp.Reward);
             return new FeedItem
             {
                 When = "本日",
-                Text = mvp.Pick.Name + " が今日のMVP" + (reward == null ? "" : "（" + reward + "）"),
+                Text = MatchMvp.FeedLine(mvp),
                 Screen = FeedLinks.Players, PlayerId = mvp.Pick.PlayerId,
             };
         }
