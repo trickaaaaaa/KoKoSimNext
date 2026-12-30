@@ -41,8 +41,9 @@ public static class MatchReplayVersion
     /// 7: 自分で盗塁の指示を出した球は、2ストライクになるまで打者が見送るようにした（采配AIの盗塁は変えない＝指紋に出ない。issue #3523）。
     /// 8: 外野手が安打を弾いても、だれも余分に進まなければ失策にしないようにした（起きる試合が少なく指紋に出ないことがある・issue #3527）。
     /// 9: 内野が普通の守備位置のとき、ゴロで三塁走者が本塁へ走り出すまでの遅れを1.55→0.90秒にした（issue #3520）。
+    /// 10: 采配AIが、1アウト三塁で相手の内野が前進のとき、半分の割合でゴロゴーを出すようにした（issue #3521）。
     /// </summary>
-    public const int Schema = 9;
+    public const int Schema = 10;
 
     private static readonly Lazy<string> Probe = new(Compute, LazyThreadSafetyMode.ExecutionAndPublication);
 

@@ -1110,6 +1110,14 @@ public sealed partial class TeamState
     /// <summary>際どい所を入れる／解く。</summary>
     public void SetPitchAround(bool on) => PitchAround = on;
 
+    /// <summary>
+    /// ゴロゴー（issue #3521）: 内野ゴロなら三塁走者が必ずホームへ走る。その打席の間だけ続き、打席が終わるとエンジンが下ろす。
+    /// </summary>
+    public bool ContactPlay { get; private set; }
+
+    /// <summary>ゴロゴーを入れる／解く。</summary>
+    public void SetContactPlay(bool on) => ContactPlay = on;
+
     private OffensiveSign? _pendingOffensiveSign;
 
     /// <summary>次の打席の攻撃サインを予約する（エンドラン等）。null=解除。1打席限り。</summary>

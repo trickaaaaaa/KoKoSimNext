@@ -1004,6 +1004,11 @@ public static partial class GameEngine
                     if (offense.PromiseGuard?.BlocksBunt(batter) == true
                         && sign is OffensiveSign.SacrificeBunt or OffensiveSign.SafetyBunt or OffensiveSign.Squeeze)
                         sign = OffensiveSign.Swing;
+                    // ゴロゴー（issue #3521）: スクイズ・バントを出した打席では使わない（そちらの解決が先）。
+                    if (ContactPlayRules.IsAvailable(bases.Third is not null, outs)
+                        && sign is not (OffensiveSign.Squeeze or OffensiveSign.SacrificeBunt or OffensiveSign.SafetyBunt)
+                        && offense.Tactics.CallContactPlay(situation, rng.Fork(TacticsCallStreamId(inning, isTop, log.Count, CallContactPlaySalt))))
+                        offense.SetContactPlay(true);
                 }
             }
 
@@ -2323,6 +2328,9 @@ public static partial class GameEngine
             // 打者を1人分余計に飛ばしていた。ここへ一本化したことで両方解消）。
             offense.NextBatter();
             var res = session.Result;
+            // ゴロゴー（issue #3521）: この打席の打球に効かせ、次の打席へは持ち越さない。
+            var contactPlay = offense.ContactPlay && ContactPlayRules.IsAvailable(bases.Third is not null, outs);
+            offense.SetContactPlay(false);
             SyncRunning();
             // FieldingError は野手が捕りにいく打球でだけ効く＝失策が起きなかった打席（三振・四球・外野へ抜けた安打・本塁打等）
             // なら次の打席へ予約を持ち越す（デバッグ経路専用）。
@@ -2692,14 +2700,14 @@ public static partial class GameEngine
             var (runs, extraOuts, baseOuts, batterSafeOnFc, errorExtraAdvanceOccurred, runnerMoves) = BaserunningModel.ApplyDetailed(
                 bases, res.Result, batter, outs, paBaserunning, tape ?? rng, collectMoves: true,
                 homePlay, r1Start, errorThrowAccuracy, errorKind, r1StealBreak, r2StealBreak, r3StealBreak,
-                plainOut: res.CutOffAtPitchLimit, r2Contact: r2Contact);
+                plainOut: res.CutOffAtPitchLimit, r2Contact: r2Contact, r3Contact: contactPlay);
             if (fumble is not null)
             {
                 var clean = BaserunningModel.ApplyDetailed(
                     cleanBases!, OutfieldFumbleRule.CleanResult(fumble.UnfumbledResult!.Value), batter, outs, paBaserunning,
                     tape!.Replay(FumbleReplayStreamId(inning, isTop, log.Count)), collectMoves: true,
                     homePlay!.Value with { Situation = homePlay.Value.Situation with { BallFieldedAtSeconds = fumble.OutfieldFumbleAtSeconds!.Value } },
-                    r1Start, errorThrowAccuracy, errorKind: null, r1StealBreak, r2StealBreak, r3StealBreak, r2Contact: r2Contact);
+                    r1Start, errorThrowAccuracy, errorKind: null, r1StealBreak, r2StealBreak, r3StealBreak, r2Contact: r2Contact, r3Contact: contactPlay);
                 // だれも余分に進んでいなければ失策ではない（規則 9.12）。印を外せば、失策数・自責点・「エラー」の表示がまとめて付かない。
                 if (!OutfieldFumbleRule.CostABase(new[] { batter, preFirstPlayer, preSecondPlayer, preThirdPlayer }, bases, runnerMoves, cleanBases!, clean.Moves))
                     res = OutfieldFumbleRule.WithoutError(res);
@@ -3541,6 +3549,10 @@ public static partial class GameEngine
         if (bases.Second is { } seededSecond) responsible[seededSecond] = defense.CurrentPitcher;
         if (bases.Third is { } seededThird) responsible[seededThird] = defense.CurrentPitcher;
 
+        // 盗塁死などで打席の途中に終わった回の指示を、次の攻撃へ持ち越さない（issue #3521）。三塁に走者がいる所から始まる場面
+        // （シナリオの途中開始）だけは、1球目の前に押した指示を残す。
+        if (!ContactPlayRules.IsAvailable(bases.Third is not null, outs)) offense.SetContactPlay(false);
+
         // 局面スナップショットを半回の頭で更新する（issue #2467）。更新が打席の決着と半回の終わりだけだと、最初の窓
         // （タイブレークの先頭打者の1球目の前）で塁・アウト・表裏が前の半回の「3アウト」のまま残り、交代パネルが
         // 塁上の走者を出さない。走者を置いた後・最初の窓を開く前に入れる（観測のみ・乱数を使わない）。
@@ -3989,6 +4001,7 @@ public static partial class GameEngine
     private const ulong CallDefenseTimeoutSalt = 0xCA1D_7000UL;   // 守備伝令（CallDefenseTimeout）
     private const ulong CallOffenseTimeoutSalt = 0x0FFE_0000UL;   // 攻撃伝令（CallOffenseTimeout）
     private const ulong CallOffenseSalt = 0x0FF5_0000UL;          // 攻撃サイン（CallOffense）
+    private const ulong CallContactPlaySalt = 0x3521_0000UL;      // ゴロゴー（CallContactPlay）
     private const ulong DefensiveSubSalt = 0xD5B0_0000UL;         // 守備固め（CallDefensiveSub, 半イニング頭）
     private const ulong PinchRunSalt = 0x91C2_0000UL;             // 代走（CallPinchRun）
     private const ulong PinchHitSalt = 0x91C3_0000UL;             // 代打（CallPinchHit）

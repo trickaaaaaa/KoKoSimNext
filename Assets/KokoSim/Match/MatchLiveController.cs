@@ -246,6 +246,7 @@ namespace KokoSim.Unity.Match
         // ③際どい所（旧名くさい所・issue #872）。押すとエンジンへ入り、ほかの構えと同じく解除するまで続く（issue #1473）。
         // 表示の点灯は窓ごとにエンジンの実状態へ合わせ直す（エンジン側で解けていれば消灯する）。
         private bool _pitchAroundOn;
+        private bool _contactPlayOn;   // ゴロゴー（issue #3521）
         // バントシフト（issue #1473）＝構え。陣形と同じく、自校が守備の窓ごとに1球の口へ再予約して続ける。
         private bool _defBuntShift;
         // 守備のサイン（issue #1473）＝ウエスト。その1球へ押し込んで自動で解ける。申告敬遠は手札でなくタイムのメニューから（issue #1563）。
@@ -955,6 +956,7 @@ namespace KokoSim.Unity.Match
             _signChoice = null;
             _stealChoice = null;
             _pitchAroundOn = false;
+            _contactPlayOn = false;
             _defSignChoice = null;
             _defBuntShift = false;
             // 方針カードは試合をまたがない（前の試合の前進守備が次の試合に残らないよう明示的に戻す）。
@@ -1460,6 +1462,12 @@ namespace KokoSim.Unity.Match
             RefreshPanel();                                       // HUD（打者・投手・球数）とスタメン列
             _signPad?.SetPhase(_atBat.IsTop == _managerIsAway);   // 攻撃中は打撃指示だけ／守備中は配球指示だけ
             _signPad?.RefreshEnabled();                           // 走者の有無でバント/盗塁の可否が変わる
+            // ゴロゴーは打席が終わるとエンジンが下ろす＝点灯も合わせる（issue #3521）。
+            if (_contactPlayOn && _prog != null && !_prog.ContactPlayOn(_managerIsAway))
+            {
+                _contactPlayOn = false;
+                _signPad?.ClearSelection("contact");
+            }
             // 際どい所の点灯はエンジンの実状態に合わせる（エンジン側で解けていたら消灯する）。
             if (_pitchAroundOn && _prog != null && !_prog.PitchAroundOn(_managerIsAway))
             {
@@ -2096,6 +2104,10 @@ namespace KokoSim.Unity.Match
                     OnSelect = () => { _stealChoice = StartType.Gamble; _signPad?.RefreshEnabled(); },
                     OnClear = () => { _stealChoice = null; _signPad?.RefreshEnabled(); } },
                 // ── 攻撃: 構え（方針・解除するまで続く）──
+                // ゴロゴー（issue #3521）: 内野ゴロなら三塁走者が必ずホームへ。打席の間だけ続き、打席が終わるとエンジンが下ろす
+                new SignDef { Id = "run-contact", Stance = true, Label = "ゴロゴー", CardLabel = "ゴロゴー", Icon = "本", Art = "contact", Offense = true, Group = "contact",
+                    EnabledIf = () => _atBat != null && ContactPlayRules.IsAvailable(_atBat.BaseThird, _atBat.Outs),
+                    OnSelect = () => PushContactPlay(true), OnClear = () => PushContactPlay(false) },
                 new SignDef { Id = "app-work", Stance = true, Label = "待球策", Icon = "粘", Art = "work", Offense = true, Group = "approach",
                     OnSelect = () => PushApproach(BattingApproach.WorkCount),
                     OnClear = () => PushApproach(BattingApproach.Normal) },
@@ -2217,6 +2229,14 @@ namespace KokoSim.Unity.Match
             _pitchAroundOn = on;
             if (_prog == null || ManagerIsOnOffense()) return;
             _prog.SetPitchAround(_managerIsAway, on);
+        }
+
+        // ゴロゴー（issue #3521）は打席の間だけ続く。押した次の1球から効く。自校が攻撃側の窓でだけ入れられる。
+        private void PushContactPlay(bool on)
+        {
+            _contactPlayOn = on;
+            if (_prog == null || !ManagerIsOnOffense()) return;
+            _prog.SetContactPlay(_managerIsAway, on);
         }
 
         // 守備方針を1球の口へ即予約する（issue #492）。押した次の1球から効き、以降は PushPitchTacticsChoice が

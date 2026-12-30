@@ -91,6 +91,8 @@ public sealed class RandomTacticsBrain : ITacticsBrain, IPitchTacticsBrain
 
     // ---- 打席頭の判断 ----
 
+    public bool CallContactPlay(in TacticsSituation s, IRandomSource rng) => On(RandomMoves.Offense) && Chance(rng, Activity);
+
     public OffensiveSign CallOffense(in TacticsSituation s, IRandomSource rng)
     {
         if (!On(RandomMoves.Offense)) return OffensiveSign.Swing;

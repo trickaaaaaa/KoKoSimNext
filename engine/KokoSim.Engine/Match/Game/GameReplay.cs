@@ -160,6 +160,8 @@ public enum GameDecisionKind
     /// 誰を代えるかは、その時点で待っている選手（TeamState.NextToLeave）から決まる。
     /// </summary>
     ForcedSub,
+    /// <summary>ゴロゴー（issue #3521）。OffenseIsAway=**攻撃側**が先攻か。On=入れる／解く。その打席の間だけ続く。</summary>
+    ContactPlay,
 }
 
 /// <summary>復元された進行（状態＋続きを回すための enumerator）。drain して <see cref="GameEngine.BuildResult"/> へ。</summary>
@@ -330,6 +332,9 @@ public static class GameReplay
                     break;
                 case GameDecisionKind.Pitchout:
                     p.OffenseOf(!d.OffenseIsAway).SetPendingPitchout(d.On);
+                    break;
+                case GameDecisionKind.ContactPlay:
+                    p.OffenseOf(d.OffenseIsAway).SetContactPlay(d.On);
                     break;
                 case GameDecisionKind.OffensiveSign:
                     p.OffenseOf(d.OffenseIsAway).SetPendingOffensiveSign(d.Sign);

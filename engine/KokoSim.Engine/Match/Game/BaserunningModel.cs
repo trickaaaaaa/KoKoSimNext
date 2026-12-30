@@ -217,7 +217,7 @@ public static class BaserunningModel
         int currentOuts, BaserunningCoefficients coeff, IRandomSource rng, bool collectMoves = true,
         HomePlayContext? home = null, StartType r1Start = StartType.Normal, int errorThrowAccuracy = 50,
         Fielding.FieldingErrorKind? errorKind = null, bool r1StealBreak = false,
-        bool r2StealBreak = false, bool r3StealBreak = false, bool plainOut = false, bool r2Contact = false)
+        bool r2StealBreak = false, bool r3StealBreak = false, bool plainOut = false, bool r2Contact = false, bool r3Contact = false)
     {
         var mv = collectMoves ? new List<RunnerMove>() : null;
         // 打球の無い凡打（規定球数での打ち切り・issue #1241）: 走者は動かず打者だけがアウト。旧テーブルの併殺・犠飛・野選を引かない（乱数も引かない）。
@@ -228,7 +228,7 @@ public static class BaserunningModel
         // フライの読み（issue #1130）: 2アウト未満のフライで、塁上の走者が打った瞬間に走るか待つかを決める。
         // 読みの乱数は走塁の解決より先に、一塁→二塁→三塁の順で引く（際どい打球だけ・不変条件#2）。
         var flyReads = ReadFlyRunners(result, r1, r2, r3, currentOuts, home, coeff, rng,
-            r1Start, r1StealBreak, r2StealBreak, r3StealBreak, r2Contact);
+            r1Start, r1StealBreak, r2StealBreak, r3StealBreak, r2Contact, r3Contact);
 
         switch (result)
         {
@@ -298,7 +298,7 @@ public static class BaserunningModel
             case PlateAppearanceResult.InPlayOut:
             {
                 var returnWild = new ReturnWild();
-                var (runs, outs, homeOuts, batterSafeOnFc) = ApplyInPlayOut(bases, batter, r1, r2, r3, currentOuts, coeff, rng, mv, home, r1Start, r1StealBreak, r2StealBreak, r3StealBreak, flyReads, returnWild, r2Contact);
+                var (runs, outs, homeOuts, batterSafeOnFc) = ApplyInPlayOut(bases, batter, r1, r2, r3, currentOuts, coeff, rng, mv, home, r1Start, r1StealBreak, r2StealBreak, r3StealBreak, flyReads, returnWild, r2Contact, r3Contact);
                 // 戻し送球の悪送球（issue #2360・判断事項③A）: 抜けた走者より後ろの走者も1つずつ進む。フライの走塁（タッチアップ等）を
                 // 全部解いた後に押し上げる＝途中で塁を動かして後段の判断と食い違わない（安打の悪送球と同じ形）。
                 PushRunnersBehindReturnWild(bases, returnWild, currentOuts + outs + (batterSafeOnFc ? 0 : 1),
@@ -362,7 +362,7 @@ public static class BaserunningModel
     private static FlyReads? ReadFlyRunners(
         PlateAppearanceResult result, Player? r1, Player? r2, Player? r3, int currentOuts, HomePlayContext? home,
         BaserunningCoefficients coeff, IRandomSource rng,
-        StartType r1Start, bool r1StealBreak, bool r2StealBreak, bool r3StealBreak, bool r2Contact = false)
+        StartType r1Start, bool r1StealBreak, bool r2StealBreak, bool r3StealBreak, bool r2Contact = false, bool r3Contact = false)
     {
         if (home is not { FlyRead: { } fr } h) return null;
         // 失策出塁はフライの落球だけ（issue #2569）。FlyRead はフェアの飛球だけに載るので、ゴロの失策・悪送球・トンネルは null＝従来どおり。
@@ -378,6 +378,9 @@ public static class BaserunningModel
         FlyRunnerRead? Read(Player? runner, int baseNo, bool committed, bool nextBaseFree)
         {
             if (runner is null || committed) return null;
+            // ゴロゴー（issue #3521）: 打った瞬間に走るので、すぐ捕られる低い当たり（ライナー）では飛び出している＝戻りの勝負になる。
+            // 高い飛球は見てから戻れる＝いつもどおり読む。乱数を引かない。
+            if (baseNo == 3 && r3Contact && fr.LandAtSeconds <= coeff.ContactPlayLinerMaxSeconds) return new FlyRunnerRead(FlyRunnerStart.Go, 0.0);
             // 内野の打球（ポップ・内野のライナー）は塁に付いて動かない（「ライナーは止まれ」）＝読みの乱数を引かない。
             if (range < coeff.FlyHalfwayMinRangeM) return new FlyRunnerRead(FlyRunnerStart.Hold, 0.0);
             if (FlyReadModel.ReadGo(fr.CatchMarginSeconds, runner, currentOuts, coeff, rng))
@@ -1084,7 +1087,8 @@ public static class BaserunningModel
         BaseState bases, Player batter, Player? r1, Player? r2, Player? r3, int currentOuts,
         BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv, HomePlayContext? home = null,
         StartType r1Start = StartType.Normal, bool r1StealBreak = false,
-        bool r2StealBreak = false, bool r3StealBreak = false, FlyReads? reads = null, ReturnWild? returnWild = null, bool r2Contact = false)
+        bool r2StealBreak = false, bool r3StealBreak = false, FlyReads? reads = null, ReturnWild? returnWild = null, bool r2Contact = false,
+        bool r3Contact = false)
     {
         // 一・二塁のエンドラン（issue #2617）: 二塁走者も投球と同時に走っている。三盗の印（r2StealBreak）と違い、リード上乗せ（6m）は付かない。
         var r2Running = r2StealBreak || r2Contact;
@@ -1134,9 +1138,9 @@ public static class BaserunningModel
             var r1DpDelay = r1Start is StartType.Contact or StartType.Gamble || r1StealBreak
                 ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
             var r2DpDelay = r2Running ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
-            var r3DpDelay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
+            var r3DpDelay = r3StealBreak || r3Contact ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
             // 本塁の勝負（後段）と同じ遅れ。重盗で走っていた三塁走者はゴロを読む遅れが無い（#2998）。
-            var r3HomeDelay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.HomeGrounderDelayFor(R3Depth(home));
+            var r3HomeDelay = coeff.ThirdRunnerGrounderDelay(r3StealBreak, r3Contact, R3Depth(home));
             (extraOuts, batterSafeOnFc, dpTarget, r1AdvanceRecorded, tagOutAtSeconds, dpTagThrown) = ResolveDoublePlay(
                 bases, batter, r1, r2, r3, dp, coeff, rng, mv, r1DpDelay, r2DpDelay, r3DpDelay, currentOuts, dpWild, r3HomeDelay);
             if (extraOuts > 0)
@@ -1302,7 +1306,7 @@ public static class BaserunningModel
             var timePlayRuns = 0;
             if (tagOutAtSeconds is { } tagAt && r3 is not null && !r3RacedBack && home is { } tpHome)
             {
-                var r3Delay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.HomeGrounderDelayFor(R3Depth(home));
+                var r3Delay = coeff.ThirdRunnerGrounderDelay(r3StealBreak, r3Contact, R3Depth(home));
                 if (HomePlayResolver.RunnerTimeSeconds(r3, 3, 4, tpHome.Field, coeff, r3Delay) < tagAt)
                 {
                     timePlayRuns = 1;
@@ -1326,7 +1330,7 @@ public static class BaserunningModel
             if (r3Forced && home is { IsFly: false } hforce && extraOuts == 0
                 && (hforce.InfieldDepth == Tactics.DefenseDepth.In || hforce.RunEndsGame))
             {
-                var delay = coeff.HomeGrounderStartDelaySeconds;
+                var delay = coeff.ThirdRunnerGrounderDelay(stealBreak: false, r3Contact, Tactics.DefenseDepth.In);
                 // 本塁はフォース＝捕手は捕ってベースを踏むだけ（issue #2447）。タッチ用の秒と校正項（HomeParams）で解くと
                 // 走者が約1.6秒得をして、送球が先に着いてもセーフになっていた。二塁封殺と同じ作りのフォース用で解く。
                 var forceHomeParams = HomePlayResolver.HomeForceParams(coeff);
@@ -1400,14 +1404,14 @@ public static class BaserunningModel
                 // 内野前進＝本塁で時間の勝負。ゴロ走者は打球を読んでから走る分だけ遅い（delay）。
                 // 際どければ自重（三塁残留＝無得点）、行けば生還 or 憤死。
                 // 重盗で本塁へ走っていた三塁走者は打球を読む遅れが無い（issue #1138）。
-                var delay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.HomeGrounderStartDelaySeconds;
-                var prob = HomePlayResolver.SuccessProbability(r3, 3, hi.Situation, hi.Field, coeff, delay);
-                if (HomeSendDecision.ShouldSend(prob, currentOuts, hi.Aggression, hi.Tactics))
+                var (delay, raceParams) = HomePlayResolver.HomeGrounderRace(coeff, r3StealBreak, r3Contact, Tactics.DefenseDepth.In);
+                var prob = HomePlayResolver.SuccessProbability(r3, 3, hi.Situation, hi.Field, coeff, raceParams, delay);
+                if (r3Contact || HomeSendDecision.ShouldSend(prob, currentOuts, hi.Aggression, hi.Tactics))   // ゴロゴーは見込みによらず走る
                 {
-                    var backHomeMargin = HomePlayResolver.Margin(r3, 3, hi.Situation, hi.Field, coeff, delay);
+                    var backHomeMargin = HomePlayResolver.Margin(r3, 3, hi.Situation, hi.Field, coeff, raceParams, delay);
                     var backHomeCloseCall = Math.Abs(backHomeMargin) < coeff.CloseCallMarginSeconds;
                     var (backHomeOutcome, backHomeLate, backHomeScatter) = HomePlayResolver.ResolveWithWildThrowVerdict(
-                        r3, 3, hi.Situation, hi.Field, coeff, HomePlayResolver.HomeParams(coeff), rng, delay);
+                        r3, 3, hi.Situation, hi.Field, coeff, raceParams, rng, delay);
                     // 守備は本塁へ投げた＝この打球の送球はこの1本（打者を一塁で刺す送球は無い）。打者は野選で生きる／
                     // 本塁で刺したときだけ捕手の一塁転送と競う（満塁の本塁封殺と同じ作法）。
                     homeThrowUsed = true;
@@ -1473,9 +1477,9 @@ public static class BaserunningModel
             // 確実に打者を取る（1点は渡すが追加アウトのリスクを負わない）。
             else if (home is { IsFly: false } hn && extraOuts == 0 && hn.InfieldDepth == Tactics.DefenseDepth.Normal)
             {
-                var delay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.HomeGrounderDelayFor(hn.InfieldDepth);
-                var prob = HomePlayResolver.SuccessProbability(r3, 3, hn.Situation, hn.Field, coeff, delay);
-                if (HomeSendDecision.ShouldSend(prob, currentOuts, hn.Aggression, hn.Tactics))
+                var (delay, raceParams) = HomePlayResolver.HomeGrounderRace(coeff, r3StealBreak, r3Contact, hn.InfieldDepth);
+                var prob = HomePlayResolver.SuccessProbability(r3, 3, hn.Situation, hn.Field, coeff, raceParams, delay);
+                if (r3Contact || HomeSendDecision.ShouldSend(prob, currentOuts, hn.Aggression, hn.Tactics))
                 {
                     if (prob > coeff.NormalDepthHomeThrowMaxRunnerSuccess)
                     {
@@ -1487,10 +1491,10 @@ public static class BaserunningModel
                     }
                     else
                     {
-                        var backHomeMargin = HomePlayResolver.Margin(r3, 3, hn.Situation, hn.Field, coeff, delay);
+                        var backHomeMargin = HomePlayResolver.Margin(r3, 3, hn.Situation, hn.Field, coeff, raceParams, delay);
                         var backHomeCloseCall = Math.Abs(backHomeMargin) < coeff.CloseCallMarginSeconds;
                         var (backHomeOutcome, backHomeLate, backHomeScatter) = HomePlayResolver.ResolveWithWildThrowVerdict(
-                            r3, 3, hn.Situation, hn.Field, coeff, HomePlayResolver.HomeParams(coeff), rng, delay);
+                            r3, 3, hn.Situation, hn.Field, coeff, raceParams, rng, delay);
                         // 守備は本塁へ投げた＝この打球の送球はこの1本（打者を一塁で刺す送球は無い）。打者は野選で生きる／
                         // 本塁で刺したときだけ捕手の一塁転送と競う（前進・満塁の本塁封殺と同じ作法）。
                         homeThrowUsed = true;

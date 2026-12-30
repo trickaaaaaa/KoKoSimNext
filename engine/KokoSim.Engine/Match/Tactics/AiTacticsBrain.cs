@@ -71,6 +71,9 @@ public sealed class AiTacticsBrain : ITacticsBrain, IPitchTacticsBrain, IExplain
         return MathUtil.Chance(_optimalProb, rng) ? sign : OffensiveSign.Swing;
     }
 
+    /// <summary>ゴロゴーは学校の強さ・校風によらず同じ割合で使う（issue #3521・オーナー決定）。</summary>
+    public bool CallContactPlay(in TacticsSituation s, IRandomSource rng) => _inner.CallContactPlay(s, rng);
+
     public DefensiveTactics CallDefense(in TacticsSituation s, IRandomSource rng)
     {
         var d = TierGateDefense(_inner.CallDefense(s, rng));

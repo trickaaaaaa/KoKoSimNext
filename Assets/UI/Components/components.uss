@@ -1865,6 +1865,7 @@
 .tcard__pic--hitrun { background-image: url("project:///Assets/UI/Images/cards/card-hitrun.png"); }
 .tcard__pic--steal { background-image: url("project:///Assets/UI/Images/cards/card-steal.png"); }
 .tcard__pic--steal-third { background-image: url("project:///Assets/UI/Images/cards/card-steal-third.png"); }
+.tcard__pic--contact { background-image: url("project:///Assets/UI/Images/cards/card-contact.png"); }
 .tcard__pic--work { background-image: url("project:///Assets/UI/Images/cards/card-work.png"); }
 .tcard__pic--ground { background-image: url("project:///Assets/UI/Images/cards/card-ground.png"); }
 .tcard__pic--slug { background-image: url("project:///Assets/UI/Images/cards/card-slug.png"); }

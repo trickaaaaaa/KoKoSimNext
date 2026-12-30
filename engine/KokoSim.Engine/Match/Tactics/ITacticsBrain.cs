@@ -17,6 +17,12 @@ public interface ITacticsBrain
     /// </summary>
     OffensiveSign CallOffense(in TacticsSituation s, IRandomSource rng);
 
+    /// <summary>
+    /// ゴロゴーを出すか（自軍攻撃時、サインの直後に1回・issue #3521）。三塁に走者がいて1アウト以下のときだけ問い合わせる。
+    /// スクイズ・バントのサインを出した打席では問い合わせない。乱数は専用の枝から引く＝ほかの判断はずれない。
+    /// </summary>
+    bool CallContactPlay(in TacticsSituation s, IRandomSource rng) => false;
+
     /// <summary>守備指示（自軍守備時、打席開始前に1回。方針＝常時設定の反映）。</summary>
     DefensiveTactics CallDefense(in TacticsSituation s, IRandomSource rng);
 
