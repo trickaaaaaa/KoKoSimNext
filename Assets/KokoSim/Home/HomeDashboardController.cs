@@ -52,6 +52,7 @@ namespace KokoSim.Unity.Home
         private CaptainPickView _captainPick;
         private TournamentOpeningView _opening;
         private TransferOfferPage _transferOffer;
+        private TeamRankPanel _teamRank;
 
         // 年契約の更新モーダル（issue #1034）。会話（ノベル）を読み終えたあとに開く。
         private ContractRenewalPage _renewal;
@@ -83,11 +84,12 @@ namespace KokoSim.Unity.Home
             _resultOk = Wire("tm-result-ok", OnResultOk);
 
 
-            // 部の状態「チーム総合力」行 → 6角形の専用パネルへ（行クリックで詳細）。
+            // チームランクのカード → その場で広がる（設計書06 §3.1a）。
+            _teamRank = new TeamRankPanel(_root.Q<VisualElement>("tr-host"));
             _tsRow = _root.Q<VisualElement>("team-strength-row");
             if (_tsRow != null)
             {
-                _tsRowClick = _ => KokoSim.Unity.Shell.ScreenRouter.Instance?.ShowDeferred("TeamStrength");
+                _tsRowClick = _ => _teamRank?.Open(KokoSim.Unity.Shell.SchoolAccent.ForManager());
                 _tsRow.RegisterCallback(_tsRowClick);
             }
 
@@ -171,6 +173,7 @@ namespace KokoSim.Unity.Home
             if (_showcase != null) { _showcase.Dispose(); _showcase = null; }
             if (_captainPick != null) { _captainPick.Dispose(); _captainPick = null; }
             if (_opening != null) { _opening.Dispose(); _opening = null; }
+            if (_teamRank != null) { _teamRank.Dispose(); _teamRank = null; }
             if (_renewal != null) { _renewal.Dispose(); _renewal = null; }
             if (_demoEnd != null) { _demoEnd.Close(); _demoEnd.Unbind(); _demoEnd = null; }
 
@@ -800,6 +803,7 @@ namespace KokoSim.Unity.Home
                 _tsRadar.SetData(ts.Radar, ts.OverallGrade);
                 _tsRadar.SetAccent(accent, rings: 4);
             }
+            _teamRank?.Refresh(accent);
         }
 
         // ===== 行ビルダー =====

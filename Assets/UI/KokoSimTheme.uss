@@ -954,50 +954,13 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 .hm-root .fd-text { font-size: 16px; color: var(--hm-tx-1); white-space: normal; }
 
 /* ============================================================ */
-/* 見出しと行の器（チーム総合力パネルが使う。もとは選手詳細 #3454） pd2-* */
+/* ランクのチップの大きさ・選手の部品（pd2-*） */
 /* ============================================================ */
-.pd2-scroll { flex-grow: 1; }
 
-.pd2-head { flex-direction: row; align-items: stretch; background-color: var(--color-panel); border-width: 1px; border-color: var(--color-line); margin: 14px; }
-.pd2-headmain { flex-grow: 1; flex-direction: row; align-items: center; justify-content: space-between; padding: 16px 24px; }
-.pd2-nameline { flex-direction: row; align-items: center; }
-.pd2-name { font-size: 32px; letter-spacing: 2px; color: var(--color-chalk); margin-right: 14px; }
-
-.pd2-meta { flex-direction: row; flex-wrap: wrap; margin-top: 10px; }
-.pd2-meta__i { font-size: 18px; color: var(--tx-1); margin-right: 20px; }
-.pd2-overall { align-items: center; padding-left: 24px; border-left-width: 1px; border-left-color: var(--color-line); }
-.pd2-overall__k { font-size: var(--fs-cap); color: var(--tx-1); letter-spacing: 2px; margin-bottom: 8px; }
-.pd2-overall__chip { flex-direction: row; }
 .grade--sm { font-size: 14px; min-width: 22px; width: 22px; height: 22px; padding: 0; margin-right: 0; }
 .grade--lg { font-size: 28px; min-width: 44px; height: 44px; padding: 6px 12px; margin-right: 0; }
 
-/* --- 行/列レイアウト（カードの器は共通 .card。ここは並べ方の容器だけ）---
-   カード本体・見出し帯・寸法修飾子は .card / .card__hd / .card--* に一本化した（design-19）。
-   選手詳細・チーム総合力はこの容器の中に .card を並べる。 */
-.pd2-row { flex-direction: row; margin-left: 14px; margin-right: 0; margin-bottom: 14px; }
-
-/* --- レーダー / 成長 --- */
-.pd2-radar { flex-grow: 1; min-height: 224px; align-items: center; justify-content: center; padding: 8px; }
-.ts-radar { min-height: 500px; }
-/* 右パネル: 6行をパネル高さ全体へ均等分散。数値を指標名より大きく（ダッシュボード視認性） */
-.ts-factors { flex-grow: 1; justify-content: space-between; padding: 20px 20px; }
-/* 指標行は部品辞書 components.uss の .abil-row（--lg 修飾子）に一本化（issue #3）。 */
-/* 分析コメント（弱点）: パネル最下部 */
-.ts-analysis { border-top-width: 1px; border-top-color: var(--color-line); padding: 16px 20px 6px 20px; }
-.ts-analysis__k { font-size: var(--fs-cap); color: var(--tx-1); letter-spacing: 2px; margin-bottom: 4px; }
-.ts-analysis__t { font-size: 19px; color: var(--color-chalk); white-space: normal; }
-.ts-analysis__row { flex-direction: row; flex-wrap: wrap; }
-.ts-analysis__weak { color: var(--color-chalk); margin-right: 8px; }
-/* レーダー軸ラベルは部品辞書 components.uss の radar-axis 系（--lg 修飾子）に一本化（issue #7）。 */
-/* 総合ランク: チップ＋(値) を1行に（1.5倍拡大） */
-.ts-overall-line { flex-direction: row; align-items: center; }
-.ts-overall-value { font-size: 34px; color: var(--color-chalk); margin-left: 8px; }
 .grade--xl { font-size: 40px; min-width: 60px; height: 60px; padding: 8px 18px; margin-right: 0; }
-
-/* チーム総合力パネル: 精神力の行の右に並べるチーム状態の言葉（issue #935・#1600）。 */
-.tsp-cohesion { width: 164px; flex-shrink: 0; margin-left: var(--sp-3); }
-.tsp-cohesion__k { font-size: var(--fs-cap); color: var(--tx-1); margin: 0; padding: 0; }
-.tsp-cohesion__v { font-size: var(--fs-cap); color: var(--color-chalk); margin: 0; padding: 0; white-space: nowrap; }
 
 /* --- 球種チャート（丸の列・部品 PitchChartView。寸法の基準は 480×310） --- */
 /* 中心のボール（160px の画像を縮めて置く。寸法・位置は部品が決める） */
@@ -1053,7 +1016,6 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
    ═══════════════════════════════════════════════════════════════════════ */
 .tp-team,
 .tp-lead,
-.pd2-head,
 .vs,
 .stat,
 .day {
@@ -1061,7 +1023,6 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
 }
 .tp-team,
 .tp-lead,
-.pd2-head,
 .vs,
 .stat,
 .day { border-radius: var(--radius-card); }

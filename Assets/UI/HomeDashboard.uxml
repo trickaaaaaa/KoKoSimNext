@@ -6,6 +6,7 @@
     <ui:Template name="TournamentOpening" src="Components/TournamentOpening.uxml" />
     <ui:Template name="ContractRenewal" src="Components/ContractRenewal.uxml" />
     <ui:Template name="TransferOffer" src="Components/TransferOffer.uxml" />
+    <ui:Template name="TeamRankPanel" src="Components/TeamRankPanel.uxml" />
     <Style src="tokens.uss" />
     <Style src="KokoSimTheme.uss" />
     <Style src="Components/components.uss" />
@@ -215,6 +216,8 @@
           </ui:VisualElement>
         </ui:VisualElement>
 
+        <!-- チームランクを押すと、3列の上に広がる（中身は TeamRankPanel） -->
+        <ui:Instance template="TeamRankPanel" name="tr-host" class="tr-host" />
       </ui:VisualElement>
 
       <!-- ===== イベント（ノベル提示・設計書03 §5 / issue #609）=====

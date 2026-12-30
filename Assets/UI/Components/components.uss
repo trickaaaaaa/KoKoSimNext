@@ -314,7 +314,6 @@
 .abil-row__sub { font-size: var(--fs-cap); color: var(--tx-2); margin-top: 2px; }
 .abil-row .rank-chip { margin-right: var(--sp-3); }
 .abil-row__chip-slot { width: 30px; flex-shrink: 0; margin-right: var(--sp-3); }   /* ランク無しの軸（球速, issue #736）でバー位置をそろえる空き */
-.abil-row--lg .abil-row__chip-slot { margin-right: var(--sp-4); }
 .abil-row__bar {
     flex-grow: 1;
     flex-basis: 0;
@@ -366,14 +365,8 @@
 .abil-row--compact .abil-row__note { height: 32px; }
 
 /* 大（チーム総合力パネル）：指標名を太く、数値を大きく、バーを太くする */
-.abil-row--lg .abil-row__name { width: 182px; }
 /* 内訳subは名前列の中で折り返す。既定の nowrap だと長い内訳（投手力の「球種（エース偏重）」等）が
    固定幅182pxを越えて右隣の数値に重なって描画される（fs-cap 13px化で顕在化した衝突）。 */
-.abil-row--lg .abil-row__sub { white-space: normal; }
-.abil-row--lg .abil-row__label { font-size: var(--fs-body); }
-.abil-row--lg .rank-chip { margin-right: var(--sp-4); }
-.abil-row--lg .abil-row__bar { height: 12px; margin-right: var(--sp-4); }
-.abil-row--lg .abil-row__value { width: 58px; font-size: 34px; }
 
 /* ── NumberBadge：背番号バッジ ─────────────────────────────────────── */
 .num-badge {

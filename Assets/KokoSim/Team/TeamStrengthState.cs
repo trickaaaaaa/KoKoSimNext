@@ -2,82 +2,134 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Nation;
-using KokoSim.Unity.Players; // AbilityBar / RadarAxis を共用
-using KokoSim.Unity.Shell;   // RosterService（共有ロスター）/ RankPalette（ランク色の単一ソース）
+using KokoSim.Engine.Season;
+using KokoSim.Unity.Players; // RadarAxis／選手の4つの力
+using KokoSim.Unity.Shell;
 
 namespace KokoSim.Unity.Squad
 {
-    /// <summary>チーム総合力パネルに表示する一式（スナップショット）。</summary>
+    /// <summary>その力を支えている選手1人。</summary>
+    public sealed class TeamSupporter
+    {
+        public string Name = "";
+        public string Grade = "";
+        public int Value;
+    }
+
+    /// <summary>6つの力の1行。</summary>
+    public sealed class TeamFactorRow
+    {
+        public string Label = "";
+        public string Grade = "";
+        public int Value;
+        /// <summary>この力を支えている選手（上から3人）。</summary>
+        public List<TeamSupporter> Supporters = new List<TeamSupporter>();
+    }
+
+    /// <summary>6角形に重ねて比べる相手。形は選ばれたときに初めて計算する（よその学校の部員を数えるため）。</summary>
+    public sealed class TeamCompareTarget
+    {
+        public string Label = "";
+        public Func<TeamStrength> Profile;
+    }
+
+    /// <summary>ホームの「チームランク」に出す一式。</summary>
     public sealed class TeamStrengthView
     {
         public string OverallGrade = "D";
         public int OverallValue;
-        public List<AbilityBar> Factors = new List<AbilityBar>();
         public List<RadarAxis> Radar = new List<RadarAxis>();
-        public string AnalysisWeak = "";   // 強調表示部（弱点: X・Y）
-        public string AnalysisAdvice = ""; // 通常表示部（◯強化が課題）
-        /// <summary>チーム状態の言葉（精神力の行に並べる・設計書23 §4・issue #1600）。数字は出さない。</summary>
-        public string TeamState = "";
+        public List<TeamFactorRow> Factors = new List<TeamFactorRow>();
     }
 
     /// <summary>
-    /// チーム総合力（6指標）の状態（設計決定 2026-07-18）。共有ロスター（RosterService）を
-    /// エンジンの <see cref="TeamStrengthProfile"/> に通して 6指標＋総合ランクへ整形するだけ。
-    /// 表示専用＝ゲームバランスには影響しない（総合を加重平均へ切替える③は別ステップ）。
-    /// 重みは既定係数（data/coefficients.yaml team_strength: と同値）を使う。
-    /// バー色はランク連動（RankPalette）。数値の色は画面側で1色統一する。
+    /// 自校の総合力（6つの力）の状態。共有ロスターをエンジンの <see cref="TeamStrengthProfile"/> に通して整えるだけ
+    /// ＝表示専用でゲームバランスには影響しない。ホームのチームランクのカードと、押すと広がるパネルが使う（設計書06 §3.1a）。
     /// </summary>
     public sealed class TeamStrengthState
     {
-        private static readonly TeamStrengthCoefficients Coeff = TeamStrengthCoeff.Default;
+        private const int Shown = 3;
 
         public TeamStrengthView BuildView()
         {
-            var s = TeamStrengthProfile.Compute(RosterService.Active, Coeff);
-            var v = new TeamStrengthView
+            var s = TeamStrengthProfile.Compute(RosterService.Active, TeamStrengthCoeff.Default);
+            return new TeamStrengthView
             {
                 OverallValue = Tiers.DisplayPoints(s.Overall),
                 OverallGrade = Tiers.FromDisplayed(s.Overall).ToString(),
+                Radar = TeamRadarAxes.Of(s),
             };
-
-            // レーダーの頂点順（上から時計回り）＝右の指標バー順。両者を1対1に揃える。
-            Add(v, "打撃力", s.Batting);
-            Add(v, "投手力", s.Pitching);
-            Add(v, "守備力", s.Defense);
-            Add(v, "機動力", s.Mobility);
-            Add(v, "選手層", s.Depth);
-            Add(v, "精神力", s.Mental);
-
-            BuildAnalysis(v);
-            v.TeamState = ChemistryDisplay.CurrentTeamStateWord();
-            return v;
         }
 
-        private static void Add(TeamStrengthView v, string label, double value)
+        /// <summary>広がったパネルの中身（6つの力と、支えている選手）。</summary>
+        public TeamStrengthView BuildDetail()
         {
-            var iv = Tiers.DisplayPoints(value);
-            var pct = Clamp01((float)(value / 100.0));
-            var grade = Tiers.FromDisplayed(value).ToString();
-            v.Factors.Add(new AbilityBar
+            var view = BuildView();
+            var s = TeamStrengthProfile.Compute(RosterService.Active, TeamStrengthCoeff.Default);
+            var roster = RosterService.Active;
+            var rows = new PlayerListState().BuildView().Rows;
+
+            // 選手層＝レギュラー9人と、いちばんの投手を除いた残り。守る位置では分けない（位置はプレイヤーが決める）。
+            var regulars = roster.OrderByDescending(p => p.AverageLevel()).Take(9).Select(p => p.Id).ToHashSet();
+            var ace = rows.OrderByDescending(r => r.Powers[3].Value).Select(r => roster[r.Index].Id).FirstOrDefault();
+            var bench = rows.Where(r => roster[r.Index].Id != ace && !regulars.Contains(roster[r.Index].Id)).ToList();
+
+            view.Factors = new List<TeamFactorRow>
             {
-                Label = label,
-                Value = iv,
-                Grade = grade,
-                Pct = pct,
-            });
-            v.Radar.Add(new RadarAxis { Label = label, Value01 = pct, ValueText = iv.ToString() });
+                Row("打撃力", s.Batting, Top(rows, r => r.Powers[0].Value)),
+                Row("投手力", s.Pitching, Top(rows, r => r.Powers[3].Value)),
+                Row("守備力", s.Defense, Top(rows, r => r.Powers[2].Value)),
+                Row("機動力", s.Mobility, Top(rows, r => r.Powers[1].Value)),
+                Row("選手層", s.Depth, Top(bench, r => Math.Max(r.Powers[0].Value, r.Powers[3].Value))),
+                Row("精神力", s.Mental, Top(rows, r => Tiers.DisplayPoints(roster[r.Index].Mental))),
+            };
+            return view;
         }
 
-        // 最も低い2指標を弱点として指摘する自動コメント（強調部と助言部に分割）。
-        private static void BuildAnalysis(TeamStrengthView v)
+        private static TeamFactorRow Row(string label, double value, List<TeamSupporter> supporters) => new TeamFactorRow
         {
-            var weak = v.Factors.OrderBy(f => f.Value).Take(2).ToList();
-            if (weak.Count < 2) return;
-            var theme = weak[0].Label.Replace("力", ""); // 「打撃力」→「打撃」
-            v.AnalysisWeak = $"弱点: {weak[0].Label}・{weak[1].Label}";
-            v.AnalysisAdvice = $"{theme}強化が課題";
+            Label = label,
+            Value = Tiers.DisplayPoints(value),
+            Grade = Tiers.FromDisplayed(value).ToString(),
+            Supporters = supporters,
+        };
+
+        private static List<TeamSupporter> Top(IEnumerable<PlayerRow> rows, Func<PlayerRow, int> value)
+            => rows.OrderByDescending(value).ThenBy(r => r.Index).Take(Shown).Select(r => new TeamSupporter
+            {
+                Name = r.Name,
+                Value = value(r),
+                Grade = Tiers.FromDisplayed(value(r)).ToString(),
+            }).ToList();
+
+        /// <summary>6角形に重ねられる相手。次の相手は、大会中で決まっているときだけ。</summary>
+        public static List<TeamCompareTarget> CompareTargets()
+        {
+            var list = new List<TeamCompareTarget>();
+            var session = GameSession.Current;
+            if (session.InTournament && !session.Runner.Finished && session.Runner.NextOpponent is { } next)
+                list.Add(new TeamCompareTarget { Label = "次の相手 " + next.Name, Profile = () => OpponentRank.ProfileOf(next) });
+            var area = PrefectureNames.JapaneseOf(NationService.PrefectureId);
+            list.Add(new TeamCompareTarget
+            {
+                Label = area + "のベスト8くらい",
+                Profile = () => Average(NationService.PrefectureSchools.OrderByDescending(x => x.Strength).Take(8)),
+            });
+            list.Add(new TeamCompareTarget
+            {
+                Label = DisplayNames.Current.Koshien + "に出る学校くらい",
+                Profile = () => Average(NationService.Nation.Schools.GroupBy(x => x.PrefectureId)
+                    .Select(g => g.OrderByDescending(x => x.Strength).First())),
+            });
+            return list;
         }
 
-        private static float Clamp01(float x) => Math.Max(0f, Math.Min(1f, x));
+        private static TeamStrength Average(IEnumerable<School> schools)
+        {
+            var p = schools.Select(OpponentRank.ProfileOf).ToList();
+            double Mean(Func<TeamStrength, double> f) => p.Average(f);
+            return new TeamStrength(Mean(x => x.Batting), Mean(x => x.Pitching), Mean(x => x.Defense),
+                Mean(x => x.Mobility), Mean(x => x.Depth), Mean(x => x.Mental), Mean(x => x.Overall));
+        }
     }
 }
