@@ -333,7 +333,7 @@ namespace KokoSim.Unity.Match
         private static void RaiseArm(Animator an, bool leftSide, Vector3 fwd, Vector3 right, float w, float lift, float pump)
         {
             RaiseArmDirs(an, leftSide, fwd, right, lift, pump, out var wantU, out var wantL);
-            AimArm(an, leftSide, right, w, wantU, wantL, lift > 0.6f ? 1f : 0f);
+            AimArm(an, leftSide, fwd, right, w, wantU, wantL, lift > 0.6f ? 1f : 0f);
         }
 
         /// <summary>外向き＝体の中心から肩へ（鏡映でも正しい側になるよう、骨の位置から取る）。</summary>
@@ -351,24 +351,52 @@ namespace KokoSim.Unity.Match
             var low = (Vector3.down * 0.80f + fwd * 0.42f + outward * 0.30f).normalized;   // 低い腕は胸の前で握る
             wantU = Vector3.Slerp(low, high, lift);
             var bend = Mathf.Lerp(0.75f, 0.10f, lift) + Mathf.Max(0f, -pump) * 0.35f;     // 沈むときに肘が曲がる
-            wantL = Vector3.Slerp(wantU, (Vector3.up + fwd * 0.45f - outward * 0.28f).normalized, Mathf.Clamp01(bend));
+            var bent = Vector3.up + fwd * Mathf.Lerp(0.45f, 0.10f, lift) - outward * Mathf.Lerp(0.28f, 0.50f, lift);   // 高く上げた腕の肘は、前でなく頭の上へ曲がる
+            wantL = Vector3.Slerp(wantU, bent.normalized, Mathf.Clamp01(bend));
         }
 
-        /// <summary>上腕と前腕を、決めた向きへ重み <paramref name="w"/> で向ける。<paramref name="clavicle"/>＝肩ごと上げる割合。</summary>
-        private static void AimArm(Animator an, bool leftSide, Vector3 right, float w, Vector3 wantU, Vector3 wantL, float clavicle)
+        /// <summary>
+        /// 肘の曲がる面の軸（右腕も左腕も、外・上・前で書いた同じ式）。下ろした腕を前へ曲げるときは内向き、真上に上げた腕を頭の上へ
+        /// 曲げるときは前向き。まっすぐに近い腕は向きが決まらないので、その間を上げ具合でつなぐ。
+        /// </summary>
+        private static Vector3 ElbowAxis(Vector3 u, Vector3 l, Vector3 outward, Vector3 fwd)
+        {
+            Vector3 C(Vector3 v) => new Vector3(Vector3.Dot(v, outward), v.y, Vector3.Dot(v, fwd));
+            Vector3 a = C(u), b = C(l);
+            float raised = Mathf.Clamp01((a.y + 1f) * 0.5f);
+            var c = Vector3.Cross(a, b) + Vector3.Lerp(Vector3.left, Vector3.forward, raised) * 0.12f;
+            return (outward * c.x + Vector3.up * c.y + fwd * c.z).normalized;
+        }
+
+        /// <summary>上腕の向きと肘の軸から、親のローカル空間の向きを作る（鏡映の下でも同じ式で効く）。</summary>
+        private static Quaternion ElbowFrame(Transform bone, Vector3 along, Vector3 axis)
+            => Quaternion.LookRotation(bone.parent.InverseTransformDirection(along), bone.parent.InverseTransformDirection(axis));
+
+        /// <summary>
+        /// 上腕と前腕を、決めた向きへ重み <paramref name="w"/> で向ける。<paramref name="clavicle"/>＝肩ごと上げる割合。
+        ///
+        /// <para>人の体と同じ動かし方にする: 肩は「上腕の向き」と「肘の曲がる面」をそろえて回し、肘はその面の中でだけ曲げる。
+        /// 前腕と手は立ち姿勢のときの関係のまま＝手首がねじれない。下ろした腕を最短の回転で真上へ向けると、ほぼ真逆への回転で
+        /// 軸が定まらず、手のひらとグラブが裏返った（2026-12-30 オーナー指摘）。</para>
+        /// </summary>
+        private static void AimArm(Animator an, bool leftSide, Vector3 fwd, Vector3 right, float w, Vector3 wantU, Vector3 wantL, float clavicle)
         {
             var clav = an.GetBoneTransform(leftSide ? HumanBodyBones.LeftShoulder : HumanBodyBones.RightShoulder);
             var up = an.GetBoneTransform(leftSide ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
             var lo = an.GetBoneTransform(leftSide ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
             var hand = an.GetBoneTransform(leftSide ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
             if (up == null || lo == null || hand == null) return;
+            var outward = ArmOutward(an, leftSide, right);
             if (clav != null && clavicle > 0f)
             {
                 var c = up.position - clav.position;   // 鎖骨ごと上げる（肩と袖の付け根が折れないように）
-                RotateBoneWorld(clav, c, Vector3.Slerp(c.normalized, (ArmOutward(an, leftSide, right) + Vector3.up * 0.75f).normalized, 0.8f * w * clavicle));
+                RotateBoneWorld(clav, c, Vector3.Slerp(c.normalized, (outward + Vector3.up * 0.75f).normalized, 0.8f * w * clavicle));
             }
-            var cu = (lo.position - up.position).normalized;
-            RotateBoneWorld(up, cu, Vector3.Slerp(cu, wantU, w));
+            var u0 = (lo.position - up.position).normalized;
+            var l0 = (hand.position - lo.position).normalized;
+            var from = ElbowFrame(up, u0, ElbowAxis(u0, l0, outward, fwd));
+            var to = ElbowFrame(up, wantU, ElbowAxis(wantU, wantL, outward, fwd));
+            up.localRotation = Quaternion.Slerp(Quaternion.identity, to * Quaternion.Inverse(from), w) * up.localRotation;
             var cl = (hand.position - lo.position).normalized;
             RotateBoneWorld(lo, cl, Vector3.Slerp(cl, wantL, w));
             // 手首は前腕の延長へ

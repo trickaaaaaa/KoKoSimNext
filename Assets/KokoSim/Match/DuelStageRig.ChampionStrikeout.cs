@@ -238,7 +238,7 @@ namespace KokoSim.Unity.Match
             head.rotation = headRot;
         }
 
-        /// <summary>上げた手のひらを前へ向ける（前腕の軸まわりに、前腕と手で半分ずつ回す）。</summary>
+        /// <summary>上げた手のひらを前へ向ける（走りの収録で前腕が回るぶんを戻す）。前腕だけで回す＝手首はねじらない。</summary>
         private static void PalmForward(Animator an, bool leftSide, Vector3 right, float w)
         {
             var lo = an.GetBoneTransform(leftSide ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
@@ -249,8 +249,7 @@ namespace KokoSim.Unity.Match
             var axis = (hand.position - lo.position).normalized;
             var inward = -ArmOutward(an, leftSide, right);   // 手のひらが前なら、人差し指の側が内を向く
             float roll = Vector3.SignedAngle(Vector3.ProjectOnPlane(index.position - little.position, axis), Vector3.ProjectOnPlane(inward, axis), axis);
-            lo.rotation = Quaternion.AngleAxis(roll * 0.5f * w, axis) * lo.rotation;
-            hand.rotation = Quaternion.AngleAxis(roll * 0.5f * w, axis) * hand.rotation;
+            lo.rotation = Quaternion.AngleAxis(roll * w, axis) * lo.rotation;
         }
 
         // ---- 投手のガッツポーズ --------------------------------------------------------------------
@@ -359,7 +358,7 @@ namespace KokoSim.Unity.Match
                     l = Vector3.Slerp(l, jl, jump);
                     clav = Mathf.Lerp(clav, 1f, jump);
                 }
-                AimArm(an, glove, right, w, u, l, clav);
+                AimArm(an, glove, fwd, right, w, u, l, clav);
             }
             HbHand(an, false, HandShapes.Protect, w * (1f - jump));   // 握りこぶし → 跳ぶときに人差し指を立てる
             if (jump > 0f) HbHand(an, false, ChPoint, jump);

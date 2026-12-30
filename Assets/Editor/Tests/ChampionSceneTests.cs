@@ -193,6 +193,32 @@ namespace KokoSim.EditorTests
             Assert.That(high, Is.GreaterThan(0.20f), "頭の上まで突き上げる");
         }
 
+        /// <summary>
+        /// 両手を上げた投手の手は、手のひらが前＝人差し指の側が頭の側を向く（腕を最短で真上へ回すと裏返り、グラブが逆を向いた）。左投げも同じ。
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Strikeout_RaisedHandsAreNotTurnedInsideOut(bool left)
+        {
+            var rig = StrikeoutCaught(left);
+            Until(rig, 1.55f);
+            for (int i = 0; i < 24; i++)
+            {
+                rig.Tick(Pose);
+                var head = Bone(rig, Pitcher, HumanBodyBones.Head);
+                foreach (var glove in new[] { false, true })
+                {
+                    var hand = Bone(rig, Pitcher, glove ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+                    var thumbSide = Bone(rig, Pitcher, glove ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal)
+                        - Bone(rig, Pitcher, glove ? HumanBodyBones.LeftLittleProximal : HumanBodyBones.RightLittleProximal);
+                    var inward = head - hand; inward.y = 0f;
+                    thumbSide.y = 0f;
+                    Assert.That(hand.y, Is.GreaterThan(head.y), "前提: 手を上げている");
+                    Assert.That(Vector3.Angle(thumbSide, inward), Is.LessThan(75f), $"{(glove ? "グラブ" : "投げる手")}の人差し指の側が頭の側を向く");
+                }
+            }
+        }
+
         /// <summary>捕手のミットは、立ち上がるまで捕った場所から動かない（場面の始まりで構えの位置へ跳んでいた）。</summary>
         [TestCase(false)]
         [TestCase(true)]
