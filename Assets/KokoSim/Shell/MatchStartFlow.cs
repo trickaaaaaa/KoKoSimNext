@@ -166,6 +166,7 @@ namespace KokoSim.Unity.Shell
                 ManagerTacticalSense = ManagerService.TacticalSenseForAi,
                 Crowd = CrowdTurnouts.For(session.Kind, live.RoundsRemaining),   // issue #705
                 Title = TitleOf(session, live),
+                LastSummerGame = session.Kind is KokoSim.Engine.Season.TournamentKind.Summer or KokoSim.Engine.Season.TournamentKind.SummerKoshien,
                 // アルプスの応援は甲子園だけ（2026-11-08 監督決定）
                 BrassBand = session.Kind is KokoSim.Engine.Season.TournamentKind.SummerKoshien
                     or KokoSim.Engine.Season.TournamentKind.SenbatsuKoshien,
