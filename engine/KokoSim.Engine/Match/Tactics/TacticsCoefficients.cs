@@ -31,6 +31,9 @@ public sealed record TacticsCoefficients
     public int SacBuntMaxBehind { get; init; } = 4;
     public int SacBuntMaxAhead { get; init; } = 4;
 
+    /// <summary>1アウト三塁・相手の内野が前進のとき、采配AIがゴロゴーを出す確率（issue #3521・オーナー決定 2026-12-31）。</summary>
+    public double ContactPlayProb { get; init; } = 0.50;
+
     public int SqueezeFromInning { get; init; } = 8;
     public double SqueezeProb { get; init; } = 0.28;
     /// <summary>相手の内野が前進（本塁で刺しにくる）のとき、スクイズの確率に掛ける倍率（設計書12 §5.2・issue #1491）。1.0＝読まない。</summary>

@@ -1442,6 +1442,7 @@ tactics:
   sac_bunt_max_above_lineup_mean: 8.0   # 打線の平均パワーをこれだけ超える打者には打たせる（表示能力。打線の中で比べる＝強さによらず送る）
   sac_bunt_max_behind: 4
   sac_bunt_max_ahead: 4
+  contact_play_prob: 0.50          # ゴロゴー: 1アウト三塁・相手の内野が前進のとき、采配AIが出す確率（issue #3521）
   squeeze_from_inning: 8
   squeeze_prob: 0.28
   squeeze_vs_infield_in_factor: 0.6    # 相手の内野が前進のときスクイズ確率に掛ける倍率（設計書12 §5.2・#1491）

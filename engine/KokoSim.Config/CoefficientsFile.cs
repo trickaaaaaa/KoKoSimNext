@@ -3109,6 +3109,7 @@ public static class CoefficientsLoader
         public double SacBuntMaxAboveLineupMean { get; set; } = D.SacBuntMaxAboveLineupMean;
         public int SacBuntMaxBehind { get; set; } = D.SacBuntMaxBehind;
         public int SacBuntMaxAhead { get; set; } = D.SacBuntMaxAhead;
+        public double ContactPlayProb { get; set; } = D.ContactPlayProb;
         public int SqueezeFromInning { get; set; } = D.SqueezeFromInning;
         public double SqueezeProb { get; set; } = D.SqueezeProb;
         public double SqueezeVsInfieldInFactor { get; set; } = D.SqueezeVsInfieldInFactor;
@@ -3287,6 +3288,7 @@ public static class CoefficientsLoader
             SacBuntMaxAboveLineupMean = SacBuntMaxAboveLineupMean,
             SacBuntMaxBehind = SacBuntMaxBehind,
             SacBuntMaxAhead = SacBuntMaxAhead,
+            ContactPlayProb = ContactPlayProb,
             SqueezeFromInning = SqueezeFromInning,
             SqueezeProb = SqueezeProb,
             SqueezeVsInfieldInFactor = SqueezeVsInfieldInFactor,

@@ -72,6 +72,13 @@ public sealed class StandardTacticsBrain : ITacticsBrain, IPitchTacticsBrain
         return OffensiveSign.Swing;
     }
 
+    /// <summary>
+    /// ゴロゴーは1アウト・相手の内野が前進のときだけ（issue #3521・2026-12-31 オーナー決定「半分」）。測ると得をするのはこの場面だけ＝
+    /// 0アウトでは逆に点が入りにくくなり、普通の守備では指示がなくても走るので差が出ない。
+    /// </summary>
+    public bool CallContactPlay(in TacticsSituation s, IRandomSource rng)
+        => s.OnThird is not null && s.Outs == 1 && s.OpponentInfield == DefenseDepth.In && rng.NextDouble() < _c.ContactPlayProb;
+
     private double SqueezeInfieldFactor(DefenseDepth infield) => infield switch
     {
         DefenseDepth.In => _c.SqueezeVsInfieldInFactor,

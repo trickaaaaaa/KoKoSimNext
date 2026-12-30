@@ -1004,6 +1004,11 @@ public static partial class GameEngine
                     if (offense.PromiseGuard?.BlocksBunt(batter) == true
                         && sign is OffensiveSign.SacrificeBunt or OffensiveSign.SafetyBunt or OffensiveSign.Squeeze)
                         sign = OffensiveSign.Swing;
+                    // ゴロゴー（issue #3521）: スクイズ・バントを出した打席では使わない（そちらの解決が先）。
+                    if (ContactPlayRules.IsAvailable(bases.Third is not null, outs)
+                        && sign is not (OffensiveSign.Squeeze or OffensiveSign.SacrificeBunt or OffensiveSign.SafetyBunt)
+                        && offense.Tactics.CallContactPlay(situation, rng.Fork(TacticsCallStreamId(inning, isTop, log.Count, CallContactPlaySalt))))
+                        offense.SetContactPlay(true);
                 }
             }
 
@@ -3996,6 +4001,7 @@ public static partial class GameEngine
     private const ulong CallDefenseTimeoutSalt = 0xCA1D_7000UL;   // 守備伝令（CallDefenseTimeout）
     private const ulong CallOffenseTimeoutSalt = 0x0FFE_0000UL;   // 攻撃伝令（CallOffenseTimeout）
     private const ulong CallOffenseSalt = 0x0FF5_0000UL;          // 攻撃サイン（CallOffense）
+    private const ulong CallContactPlaySalt = 0x3521_0000UL;      // ゴロゴー（CallContactPlay）
     private const ulong DefensiveSubSalt = 0xD5B0_0000UL;         // 守備固め（CallDefensiveSub, 半イニング頭）
     private const ulong PinchRunSalt = 0x91C2_0000UL;             // 代走（CallPinchRun）
     private const ulong PinchHitSalt = 0x91C3_0000UL;             // 代打（CallPinchHit）

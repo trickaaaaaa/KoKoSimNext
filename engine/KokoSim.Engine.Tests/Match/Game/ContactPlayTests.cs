@@ -129,6 +129,21 @@ public sealed class ContactPlayTests
         Assert.True(stayed > 20);
     }
 
+    /// <summary>采配AIが使うのは、1アウト三塁・相手の内野が前進のときだけで、半分の割合。</summary>
+    [Theory]
+    [InlineData(1, DefenseDepth.In, true, true)]
+    [InlineData(0, DefenseDepth.In, true, false)]
+    [InlineData(1, DefenseDepth.Normal, true, false)]
+    [InlineData(1, DefenseDepth.In, false, false)]
+    public void AiUsesIt_OnlyWithOneOutAgainstTheInfieldIn(int outs, DefenseDepth infield, bool onThird, bool uses)
+    {
+        var s = new TacticsSituation(8, 9, outs, 0, null, null, onThird ? Average() : null, Average(), Average(), Average(), 50, false, 3, 3, false) { OpponentInfield = infield };
+        var rng = new Xoshiro256Random(9);
+        var brain = new StandardTacticsBrain();
+        var n = Enumerable.Range(0, 4000).Count(_ => brain.CallContactPlay(s, rng));
+        if (uses) Assert.InRange(n, 1850, 2150); else Assert.Equal(0, n);
+    }
+
     /// <summary>走り出しを早めても、本塁の勝負の差（見込み）は変わらない＝絵の走者だけが早く着く。</summary>
     [Theory]
     [InlineData(false, false, DefenseDepth.In)]
