@@ -4119,6 +4119,22 @@ captures:
     view: panel
     overrides: {MatchLiveController.FinalForCapture: 2, MatchLiveController.PastForCapture: 3, MatchLiveController.HeroMirroredForCapture: true}
     window_calls: [FreezeLiveForCapture(false), wait_until(IsGameOver), wait(5), OpenPaperForCapture, wait(1.6), shot]
+  - id: champion-papers
+    name: "優勝の号外・勝ち方で形の変わる10枚（見本の試合。全員・球場・地元紙・サヨナラ・大逆転・完封・打線爆発・優勝メンバー・連覇記念・昔の新聞）"
+    scenario: game-end-strikeout-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    overrides: {MatchLiveController.FinalForCapture: 1}
+    window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.3), OpenPaperSampleForCapture(1), wait(1.3), shot, OpenPaperSampleForCapture(2), wait(1.3), shot, OpenPaperSampleForCapture(3), wait(1.3), shot, OpenPaperSampleForCapture(4), wait(1.3), shot, OpenPaperSampleForCapture(5), wait(1.3), shot, OpenPaperSampleForCapture(6), wait(1.3), shot, OpenPaperSampleForCapture(7), wait(1.3), shot, OpenPaperSampleForCapture(8), wait(1.3), shot, OpenPaperSampleForCapture(9), wait(1.3), shot, OpenPaperSampleForCapture(10), wait(1.3), shot]
+  - id: champion-papers-long
+    name: "優勝の号外・勝ち方で形の変わる10枚（割り付けがいちばん苦しい中身: 長い校名・3文字の姓・延長12回・6連覇・1つの回に12点。全員・球場・地元紙・サヨナラ・大逆転・完封・打線爆発・優勝メンバー・連覇記念・昔の新聞）"
+    scenario: game-end-strikeout-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    overrides: {MatchLiveController.FinalForCapture: 1}
+    window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.3), OpenPaperSampleForCapture(101), wait(1.3), shot, OpenPaperSampleForCapture(102), wait(1.3), shot, OpenPaperSampleForCapture(103), wait(1.3), shot, OpenPaperSampleForCapture(104), wait(1.3), shot, OpenPaperSampleForCapture(105), wait(1.3), shot, OpenPaperSampleForCapture(106), wait(1.3), shot, OpenPaperSampleForCapture(107), wait(1.3), shot, OpenPaperSampleForCapture(108), wait(1.3), shot, OpenPaperSampleForCapture(109), wait(1.3), shot, OpenPaperSampleForCapture(110), wait(1.3), shot]
   - id: champion-lineout
     name: "優勝の場面・内野ライナーで決着"
     scenario: game-end-groundout-lab

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using KokoSim.Engine.Nation.Tournaments;
 using KokoSim.Unity.Components;
 using KokoSim.Unity.Match.Telops;
@@ -12,7 +13,7 @@ namespace KokoSim.Unity.Match
     /// 文字は <see cref="ChampionExtra"/>（試合の記録から組む）、写真は <see cref="DuelStageRig.ShootPitcherPhoto"/>／
     /// <see cref="DuelStageRig.ShootBatterPhoto"/> が撮る。ここは紙面へ割り付けるだけ。
     /// </summary>
-    public sealed class ChampionPaperView
+    public sealed partial class ChampionPaperView
     {
         /// <summary>紙名（仮）。</summary>
         public const string PaperName = "白球スポーツ";
@@ -35,9 +36,11 @@ namespace KokoSim.Unity.Match
             _ => (Yellow, Ink, Blue, Red, Red),                         // 初めて: 赤い帯に青い名前
         };
 
-        private readonly VisualElement _host, _paper;
+        private readonly VisualElement _host;
+        private VisualElement _paper;
         private readonly Action _onNext;
-        private RenderTexture _photo, _ring;
+        private IReadOnlyList<RenderTexture> _shots;
+        private RenderTexture _ring;
         private float _t = -1f;
 
         /// <param name="host">幕の器（<c>cp-host</c>）。</param>
@@ -46,21 +49,40 @@ namespace KokoSim.Unity.Match
         {
             _host = host;
             _onNext = onNext;
-            _paper = host.Q<VisualElement>("cp-paper");
+            foreach (ChampionLayout layout in Enum.GetValues(typeof(ChampionLayout))) host.Q(PageName(layout)).AddToClassList("cpp");
             host.Q<Button>("cp-next").clicked += () => { if (IsOpen) _onNext?.Invoke(); };
         }
 
         public bool IsOpen => _t >= 0f;
 
-        /// <summary>紙面を組んで見せる。写真は無くてもよい（3D を使えない端末では、輪の写真の枠を空ける）。</summary>
-        public void Open(ChampionExtraPage page, string dateLine, bool national, RenderTexture photo, RenderTexture ring)
+        /// <summary>
+        /// 紙面を組んで見せる。<paramref name="shots"/>＝その紙面に使う写真・<paramref name="ring"/>＝喜びの輪の写し（紙の後ろにも敷く）。
+        /// 写真は無くてもよい（3D を使えない端末では、写真の枠を空ける）。渡した写真は、閉じるときにここで捨てる。
+        /// </summary>
+        public void Open(ChampionExtraPage page, bool national, IReadOnlyList<RenderTexture> shots, RenderTexture ring)
         {
             ReleasePhotos();
-            _photo = photo;
+            _shots = shots;
             _ring = ring;
-            Picture("cp-photo", photo);
-            Picture("cp-ring", ring);
-            Picture("cp-bg", ring);
+            Picture(_host.Q("cp-bg"), ring);
+            foreach (ChampionLayout layout in Enum.GetValues(typeof(ChampionLayout)))
+                _host.Q(PageName(layout)).EnableInClassList("cpp--on", layout == page.Layout);
+            _paper = _host.Q(PageName(page.Layout));
+            if (page.Layout == ChampionLayout.Hero) FillHero(page, national);
+            else FillPage(_paper, page, shots);
+
+            _t = 0f;
+            _host.style.display = DisplayStyle.Flex;
+            _host.BringToFront();
+            Pose(0f);
+        }
+
+        /// <summary>主役の一面。</summary>
+        private void FillHero(ChampionExtraPage page, bool national)
+        {
+            Picture(_host.Q("cp-photo"), Shot(_shots, 0));
+            Picture(_host.Q("cp-ring"), _ring);
+            var ring = _ring;
             _host.Q("cp-ring").style.display = ring != null ? DisplayStyle.Flex : DisplayStyle.None;
 
             var root = _host.Q("cp-root");
@@ -70,7 +92,7 @@ namespace KokoSim.Unity.Match
 
             Text("cp-lead", page.TopLead);
             Text("cp-accent", page.TopAccent);
-            Text("cp-date", dateLine);
+            Text("cp-date", page.Date.Year + "年\n" + page.Date.Month + "月" + page.Date.Day + "日");
             float side = Mathf.Min(92f, 660f / NewspaperHeadline.LengthOf(page.SideHeadline));
             Headline("cp-side-h").SetVertical(page.SideHeadline, side, c.Side, new NewspaperHeadline.Edge(c.SideEdge, 7f));
             float name = Mathf.Min(224f, 450f / Mathf.Max(1f, NewspaperHeadline.LengthOf(page.Hero.Surname)));
@@ -87,7 +109,7 @@ namespace KokoSim.Unity.Match
             foreach (var part in new[] { "cp-sub-box", "cp-sub-t" })   // 書くことが無い試合は、空の枠を出さない
                 _host.Q(part).style.display = page.SubText.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
 
-            FillScore(page);
+            FillScore(_host.Q("cp-score"), page);
             var battery = page.Batteries.Split('　');
             Text("cp-battery-1", battery.Length > 0 ? battery[0] : "");
             Text("cp-battery-2", battery.Length > 1 ? battery[1] : "");
@@ -96,11 +118,6 @@ namespace KokoSim.Unity.Match
             Text("cp-ad-t", page.Congratulation);
             Text("cp-ad-school", KokoSim.Unity.Shell.NationService.ManagerSchoolDisplayName + "野球部");
             foreach (var cup in new[] { "cp-cup-l", "cp-cup-r" }) _host.Q(cup).EnableInClassList("cp-cup--national", national);
-
-            _t = 0f;
-            _host.style.display = DisplayStyle.Flex;
-            _host.BringToFront();
-            Pose(0f);
         }
 
         /// <summary>毎フレーム呼ぶ（紙が飛んでくる動き。実時間）。</summary>
@@ -135,9 +152,8 @@ namespace KokoSim.Unity.Match
             _paper.style.opacity = opacity;
         }
 
-        private void FillScore(ChampionExtraPage page)
+        private static void FillScore(VisualElement table, ChampionExtraPage page)
         {
-            var table = _host.Q("cp-score");
             table.Clear();
             foreach (var line in new[] { page.Away, page.Home })
             {
@@ -190,16 +206,16 @@ namespace KokoSim.Unity.Match
 
         private void Text(string name, string text) => _host.Q<Label>(name).text = text ?? "";
 
-        private void Picture(string name, RenderTexture rt)
-            => _host.Q(name).style.backgroundImage = rt != null ? Background.FromRenderTexture(rt) : new StyleBackground(StyleKeyword.None);
+        private static void Picture(VisualElement box, RenderTexture rt)
+            => box.style.backgroundImage = rt != null ? Background.FromRenderTexture(rt) : new StyleBackground(StyleKeyword.None);
 
-        private NewspaperHeadline Headline(string name) => Child<NewspaperHeadline>(name, null);
-        private VerticalArticle Article(string name) => Child<VerticalArticle>(name, "cp-article__in");
+        private NewspaperHeadline Headline(string name) => Child<NewspaperHeadline>(_host, name, null);
+        private VerticalArticle Article(string name) => Child<VerticalArticle>(_host, name, "cp-article__in");
 
         /// <summary>UXML に置いた枠の中の部品（初回だけ作る）。</summary>
-        private T Child<T>(string name, string kind) where T : VisualElement, new()
+        private static T Child<T>(VisualElement root, string name, string kind) where T : VisualElement, new()
         {
-            var box = _host.Q(name);
+            var box = root.Q(name);
             var e = box.Q<T>();
             if (e != null) return e;
             e = new T();
@@ -210,9 +226,18 @@ namespace KokoSim.Unity.Match
 
         private void ReleasePhotos()
         {
-            foreach (var rt in new[] { _photo, _ring })
-                if (rt != null) { rt.Release(); UnityEngine.Object.Destroy(rt); }
-            _photo = _ring = null;
+            if (_shots != null) foreach (var shot in _shots) Release(shot);
+            Release(_ring);
+            _shots = null;
+            _ring = null;
+
+            static void Release(RenderTexture rt)
+            {
+                if (rt == null) return;
+                rt.Release();
+                if (Application.isPlaying) UnityEngine.Object.Destroy(rt);
+                else UnityEngine.Object.DestroyImmediate(rt);
+            }
         }
     }
 }

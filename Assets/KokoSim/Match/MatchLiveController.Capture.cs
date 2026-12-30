@@ -128,6 +128,18 @@ namespace KokoSim.Unity.Match
         /// <summary>撮影用: 号外に載せる、これまでの優勝（0＝初めて・1＝2度目・2＝3連覇・3＝春夏連覇）。</summary>
         public static int PastForCapture;
 
+#if UNITY_EDITOR
+        /// <summary>撮影用: 見本の試合（<see cref="ChampionPaperSamples"/>）の号外を出す。<paramref name="layout"/>＝<see cref="ChampionLayout"/> の番号（100を足すと、割り付けがいちばん苦しい中身）。</summary>
+        public void OpenPaperSampleForCapture(int layout)
+        {
+            if (_championPaper.IsOpen) _championPaper.Close();
+            var (input, national) = ChampionPaperSamples.For((ChampionLayout)(layout % 100), longest: layout >= 100);
+            var page = ChampionExtra.Compose(input);
+            if (page.Layout != (ChampionLayout)(layout % 100)) Debug.LogError("[優勝の号外] 見本 " + layout + " が " + page.Layout + " になった");
+            OpenPaper(page, input.Result, national);
+        }
+#endif
+
         /// <summary>撮影用: 号外が出ているか・「つぎへ」を押す。</summary>
         public bool ChampionPaperForCapture => _championPaper != null && _championPaper.IsOpen;
         public void NextFromPaperForCapture() => CloseChampionPaper();
@@ -158,6 +170,10 @@ namespace KokoSim.Unity.Match
                     3 => new ChampionPast(0, 0, 0, true, true),
                     _ => ChampionPast.None,
                 },
+                HomeArea = "神奈川", TournamentTitle = national ? "2028年 全国高等学校野球選手権大会" : "2028年 選手権神奈川大会",
+#if UNITY_EDITOR
+                Members = ChampionPaperSamples.Members,
+#endif
                 Area = "神奈川", KoshienAppearance = "初出場", Year = 2028, Month = national ? 8 : 7, Day = national ? 22 : 28,
                 Road = new[]
                 {

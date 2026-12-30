@@ -126,7 +126,12 @@ namespace KokoSim.Unity.Shell
                 road.Add(new ChampionRoadGame(m.RoundName, KokoSim.Engine.Nation.SchoolNames.Stem(name), won ? m.WinnerScore : m.LoserScore, won ? m.LoserScore : m.WinnerScore));
             }
             var grades = new System.Collections.Generic.Dictionary<int, int>();
-            foreach (var p in RosterService.Active) grades[p.Id] = p.Grade;
+            var members = new System.Collections.Generic.List<ChampionMember>();
+            foreach (var p in RosterService.Active)
+            {
+                grades[p.Id] = p.Grade;
+                if (p.UniformNumber > 0) members.Add(new ChampionMember(p.UniformNumber, p.Name, p.Grade));
+            }
             bool regional = kind is KokoSim.Engine.Season.TournamentKind.Regional or KokoSim.Engine.Season.TournamentKind.SpringRegional;
             title.Extra = new ChampionTitle.ExtraSource
             {
@@ -138,6 +143,7 @@ namespace KokoSim.Unity.Shell
                 SpringAppearance = kind == KokoSim.Engine.Season.TournamentKind.Summer && record.LastSpringYear == year,
                 Past = ChampionPast.From(session.History.Entries, kind, yearIndex, session.PostingHistory.CurrentStartYearIndex),
                 Year = year, Month = month, Day = day, Road = road, Grades = grades,
+                HomeArea = PrefectureNames.ShortOf(pref), TournamentTitle = session.Title, Members = members,
             };
             return title;
         }

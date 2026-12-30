@@ -181,6 +181,7 @@ namespace KokoSim.Unity.Components
             _fill = fill;
             _edges = edges ?? System.Array.Empty<Edge>();
             _cells.Clear();
+            _row = null;
             float y = 0f;
             text = text ?? "";
             for (int i = 0; i < text.Length;)
@@ -197,6 +198,59 @@ namespace KokoSim.Unity.Components
             style.width = size;
             style.height = y;
             MarkDirtyRepaint();
+        }
+
+        private string _row;
+        private float _rowSize, _rowWidth;
+        private TextAnchor _rowAlign;
+
+        /// <summary>
+        /// 横の見出しを組む。要素の幅は <paramref name="width"/>。入りきらないときは字と縁を同じ割合で小さくする
+        /// （字の幅は書体を読んでから決まるので、割り付けは描くときに行う）。
+        /// </summary>
+        public void SetHorizontal(string text, float size, float width, TextAnchor align, Color fill, params Edge[] edges)
+        {
+            _fill = fill;
+            _edges = edges ?? System.Array.Empty<Edge>();
+            (_row, _rowSize, _rowWidth, _rowAlign) = (text ?? "", size, width, align);
+            style.width = width;
+            style.height = size;
+            MarkDirtyRepaint();
+        }
+
+        /// <summary>横の見出しの字の大きさと、左端の位置。<paramref name="natural"/>＝<paramref name="size"/> で組んだときの長さ。</summary>
+        public static (float Size, float Left) FitRow(float natural, float size, float width, TextAnchor align)
+        {
+            float k = natural > width ? width / natural : 1f, free = width - natural * k;
+            return (size * k, align == TextAnchor.MiddleRight ? free : align == TextAnchor.MiddleCenter ? free * 0.5f : 0f);
+        }
+
+        private void DrawRow(MeshGenerationContext ctx, FontAsset font)
+        {
+            float em = 0f;
+            foreach (char c in _row) em += NewspaperGlyphs.AdvanceOf(font, c);
+            var (size, left) = FitRow(em * _rowSize, _rowSize, _rowWidth, _rowAlign);
+            float k = size / _rowSize, top = (_rowSize - size) * 0.5f;
+            foreach (var e in _edges)
+            {
+                float r = e.Radius * k;
+                int n = Mathf.Clamp(Mathf.CeilToInt(r * 3.2f), 16, 64);
+                for (int i = 0; i < n; i++)
+                {
+                    float a = i * Mathf.PI * 2f / n;
+                    Row(new Vector2(left + Mathf.Cos(a) * r, top + Mathf.Sin(a) * r), e.Color);
+                }
+            }
+            Row(new Vector2(left, top), _fill);
+
+            void Row(Vector2 at, Color color)
+            {
+                foreach (char c in _row)
+                {
+                    if (c != ' ' && c != '　') NewspaperGlyphs.Draw(ctx, font, c, at, size, color);
+                    at.x += NewspaperGlyphs.AdvanceOf(font, c) * size;
+                }
+            }
         }
 
         /// <summary>空白1つの高さ（字の大きさに対する割合）。</summary>
@@ -223,6 +277,7 @@ namespace KokoSim.Unity.Components
         {
             var font = FontOf(this);
             if (font == null) return;
+            if (_row != null) { DrawRow(ctx, font); return; }
             // 層ごとに全部の字を描く＝隣の字の縁が、手前の字の上に乗らない
             foreach (var e in _edges)
             {
@@ -268,6 +323,18 @@ namespace KokoSim.Unity.Components
             if (font == null) return;
             float scale = size / font.faceInfo.pointSize;
             ctx.DrawText(c.ToString(), new Vector2(at.x, at.y + EmAscent * size - font.faceInfo.ascentLine * scale), size, Ink(color), font);
+        }
+
+        /// <summary>1字の横の送り（字の大きさに対する割合）。</summary>
+        public static float AdvanceOf(FontAsset font, char c)
+        {
+            if (c == '　') return 1f;
+            if (!font.characterLookupTable.TryGetValue(c, out var ch))
+            {
+                font.TryAddCharacters(c.ToString());
+                if (!font.characterLookupTable.TryGetValue(c, out ch)) return 0f;
+            }
+            return ch.glyph.metrics.horizontalAdvance / font.faceInfo.pointSize;
         }
 
         /// <summary>字の絵の中心を <paramref name="center"/> に合わせる。</summary>

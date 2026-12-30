@@ -25,10 +25,11 @@ namespace KokoSim.Unity.Match
         public sealed class ExtraSource
         {
             public TournamentKind Kind;
-            public string OwnName = "", OpponentName = "", Area = "", KoshienAppearance = "";
+            public string OwnName = "", OpponentName = "", Area = "", HomeArea = "", KoshienAppearance = "", TournamentTitle = "";
             public int Year, Month, Day;
             public bool WonBefore, SpringAppearance;
             public ChampionPast Past = ChampionPast.None;
+            public IReadOnlyList<ChampionMember> Members = System.Array.Empty<ChampionMember>();
             public IReadOnlyList<ChampionRoadGame> Road = System.Array.Empty<ChampionRoadGame>();
             public IReadOnlyDictionary<int, int> Grades = new Dictionary<int, int>();
 
@@ -36,6 +37,7 @@ namespace KokoSim.Unity.Match
             {
                 Result = result, OwnIsAway = ownIsAway, OwnName = OwnName, OpponentName = OpponentName, Kind = Kind, Area = Area, Month = Month, Day = Day,
                 KoshienAppearance = KoshienAppearance, WonBefore = WonBefore, SpringAppearance = SpringAppearance, Past = Past, Road = Road, Grades = Grades,
+                Year = Year, HomeArea = HomeArea, TournamentTitle = TournamentTitle, Members = Members,
             };
         }
 

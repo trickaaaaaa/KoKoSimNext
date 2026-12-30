@@ -15,6 +15,8 @@
     background-color: var(--cp-ink);
 }
 .cp Label { margin: 0; padding: 0; }
+.cpp { display: none; }
+.cpp--on { display: flex; }
 /* 大見出しの書体。使う字だけを実行中に焼く（全部の字を持つ書体の資産は作らない） */
 .cp-dela { -unity-font-definition: url("project:///Assets/UI/Fonts/DelaGothicOne-Regular.ttf"); }
 

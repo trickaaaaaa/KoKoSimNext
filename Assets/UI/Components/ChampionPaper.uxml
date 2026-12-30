@@ -2,6 +2,7 @@
 <!-- 優勝の号外（2026-12-30 オーナー決定）。試合の画面にかぶせる全画面の幕。中身は ChampionPaperView が組む。
      スポーツ紙の一面: 主役の大きな写真に、色つきの縦の大見出しを重ねる。記事・得点表・勝ち上がりは、その試合の記録から作る。 -->
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Template name="ChampionPapers" src="ChampionPapers.uxml" />
     <Style src="ChampionPaper.uss" />
     <ui:VisualElement name="cp-root" class="cp">
         <ui:VisualElement name="cp-bg" class="cp-bg" picking-mode="Ignore" />
@@ -53,6 +54,7 @@
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:Instance template="ChampionPapers" class="cpp-host" picking-mode="Ignore" />
         <ui:Button name="cp-next" class="cp-next f-body-bd" text="つぎへ" />
     </ui:VisualElement>
 </ui:UXML>

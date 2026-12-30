@@ -2959,66 +2959,6 @@ namespace KokoSim.Unity.Match
             ShowDuelCards(false);
         }
 
-        /// <summary>
-        /// 優勝の号外を見せる（「優勝」のテロップのあと）。写真はここで撮る＝3D を使えない端末では写真なしの紙面になる。
-        /// 材料が無い・紙面を組めなかったときは false＝呼び元がそのまま結果画面へ進む（優勝の記録を止めない）。
-        /// </summary>
-        private bool OpenChampionPaper()
-        {
-            if (_championPaper == null || _title?.Extra is not { } source || _finalResult == null) return false;
-            ChampionExtraPage page;
-            try { page = ChampionExtra.Compose(source.With(_finalResult, _managerIsAway)); }
-            catch (System.Exception e)
-            {
-                Debug.LogError("[優勝の号外] 紙面を組めなかった。結果画面へ進む。\n" + e);
-                return false;
-            }
-            RenderTexture photo = null, ring = null;
-            if (_duelRig != null && _duelRig.Available)
-            {
-                if (_duelRig.WalkoffSceneActive) ring = _duelRig.CopyStage(ChampionPaperView.RingWidth, ChampionPaperView.RingHeight, new Vector2(0.5f, 0.46f), 0.54f);
-                photo = ShootHero(page.Hero);
-                _duelColorsOffenseIsTop = null;   // 写真のために塗り替えた＝次に描くときは塗り直す
-                _duelRig.FreezeForGameEnd();
-            }
-            _championTelop?.Hide();
-            _championPaper.Open(page, source.Year + "年\n" + source.Month + "月" + source.Day + "日", _title.IsNational, photo, ring);
-            KokoSim.Unity.Audio.MatchSfx.PlayShowcaseLit();
-            return true;
-        }
-
-        /// <summary>主役の写真を撮る。利き腕・打席・投法は、その選手の打席の記録から取る。</summary>
-        private RenderTexture ShootHero(ChampionHero hero)
-        {
-            bool flip = HeroMirroredForCapture;
-            var own = _managerIsAway ? _awayColors : _homeColors;
-            var opponent = _managerIsAway ? _homeColors : _awayColors;
-            const int w = ChampionPaperView.PhotoWidth, h = ChampionPaperView.PhotoHeight;
-            foreach (var e in _finalResult.Log)
-            {
-                if (hero.Pitching && e.IsTop != _managerIsAway && e.PitcherSourceId == hero.PlayerId)
-                    return _duelRig.ShootPitcherPhoto(w, h, own, opponent, (e.PitcherThrows == Handedness.Left) != flip,
-                        e.PitcherStyle != ThrowingStyle.Overhand, _prog.BenchEntryCount(_managerIsAway));
-                if (!hero.Pitching && e.IsTop == _managerIsAway && e.BatterSourceId == hero.PlayerId)
-                {
-                    bool pitcherLeft = e.PitcherThrows == Handedness.Left;
-                    _duelRig.LegLift = e.BatterLegLift;
-                    _duelRig.SetBatFinish(KokoSim.Engine.Nation.BatFinishes.For(e.BatterSourceId, e.BatterName));
-                    return _duelRig.ShootBatterPhoto(w, h, own, opponent,
-                        (e.BatterBats == Handedness.Switch ? !pitcherLeft : e.BatterBats == Handedness.Left) != flip, pitcherLeft);
-                }
-            }
-            return hero.Pitching ? _duelRig.ShootPitcherPhoto(w, h, own, opponent, false, false, _prog.BenchEntryCount(_managerIsAway))
-                : _duelRig.ShootBatterPhoto(w, h, own, opponent, false, false);
-        }
-
-        /// <summary>号外の「つぎへ」: 結果画面へ進む。</summary>
-        private void CloseChampionPaper()
-        {
-            _championPaper.Close();
-            FinishGameEndHandOff();
-        }
-
         /// <summary>いま投げている球が三振なら自校の優勝が決まるか（守っているとき）。</summary>
         private bool StrikeoutWinsTitle()
         {

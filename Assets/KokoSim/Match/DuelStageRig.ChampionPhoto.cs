@@ -86,6 +86,145 @@ namespace KokoSim.Unity.Match
         /// <summary>当たってから撮るまで[s]（バットを振り切って止まるところ）。</summary>
         private const float BatterPhotoAfterContact = 0.36f;
 
+        // ── 紙面ごとの構図 ──
+
+        /// <summary>
+        /// 写真の構図。カメラと注視点（ステージのローカル座標）・縦に収める実寸[m]で1枚描き、そのうち <see cref="Center"/> を中心に
+        /// 縦 <see cref="Size"/> の範囲を切り出す（どちらも、縦に収める実寸を1とした割合。<see cref="Center"/> は絵の中心からのずれ）。
+        /// </summary>
+        private readonly struct PhotoFrame
+        {
+            public readonly Vector3 Camera, Look;
+            public readonly float Height, Size;
+            public readonly Vector2 Center;
+            /// <summary>0でなければ、写す選手の腰がこの位置（切り出した絵の中の割合・左下が原点）へ来るように切り出す（<see cref="Center"/> は使わない）。</summary>
+            public readonly Vector2 HipsAt;
+            public PhotoFrame(Vector3 camera, Vector3 look, float height, float size, Vector2 center, Vector2 hipsAt = default)
+            {
+                Camera = camera; Look = look; Height = height; Size = size; Center = center; HipsAt = hipsAt;
+            }
+
+            /// <summary>左右を入れ替えた構図（左投げ・左打ち）。</summary>
+            public PhotoFrame Mirrored() => new PhotoFrame(new Vector3(-Camera.x, Camera.y, Camera.z), new Vector3(-Look.x, Look.y, Look.z), Height, Size,
+                new Vector2(-Center.x, Center.y), HipsAt == default ? default : new Vector2(1f - HipsAt.x, HipsAt.y));
+        }
+
+        /// <summary>輪の中心（マウンド）。</summary>
+        private static readonly Vector3 Ring = new Vector3(0f, 0f, 18.4f);
+        private static readonly Vector3 TeamCamera = Ring + new Vector3(-4.5f, 1.5f, -9f), TeamLook = Ring + new Vector3(0f, 1.45f, 0f);
+        private static readonly PhotoFrame TeamFrame = new PhotoFrame(TeamCamera, TeamLook, 3.6f, 0.7145f, new Vector2(0f, 0.134f));
+        private static readonly PhotoFrame StreakFrame = new PhotoFrame(TeamCamera, TeamLook, 3.6f, 0.4997f, new Vector2(0f, 0.06f));
+        private static readonly PhotoFrame SkyFrame = new PhotoFrame(Ring + new Vector3(-2f, 11f, -9f), Ring + new Vector3(0f, 0.8f, 0f), 6.6f, 0.863f, Vector2.zero);
+        private static readonly PhotoFrame StadiumFrame = new PhotoFrame(new Vector3(-4.5f, 1.8f, -13f), new Vector3(9f, 6.5f, 60f), 28f, 0.4785f, new Vector2(0f, -0.2607f));
+        private static readonly PhotoFrame SwingFrame = new PhotoFrame(new Vector3(-2.4f, 1.35f, 9.5f), new Vector3(-0.72f, 1.20f, 0.1f), 2.55f, 1f, new Vector2(0.0146f, 0f));
+        // 投げ方（上手・横手）で体の出る所が違うので、真横からの写真は腰の位置に合わせて切り出す
+        private static readonly Vector3 SideCamera = new Vector3(-9f, 1.5f, 16.5f), SideLook = new Vector3(0f, 1.25f, 16.5f);
+        private static readonly PhotoFrame StrideFrame = new PhotoFrame(SideCamera, SideLook, 3.0f, 0.58f, default, new Vector2(0.58f, 0.40f));
+        private static readonly PhotoFrame ReleaseFrame = new PhotoFrame(SideCamera, SideLook, 3.0f, 0.6f, default, new Vector2(0.58f, 0.46f));
+
+        /// <summary>優勝の輪の写し方。</summary>
+        public enum RingView { Team, Streak, Sky }
+
+        /// <summary>輪の写真を撮る頃合い（全員がそろってから[s]）。</summary>
+        private const float RingPhotoAt = 0.7f, SkyPhotoAt = 1.6f;
+
+        /// <summary>
+        /// マウンドの輪の写真。いまその場面が映っていれば、そのまま撮る（組み直しは0.2秒かかる）。サヨナラや委任で終えた試合では、輪を組み直して撮る。
+        /// </summary>
+        public RenderTexture ShootRingPhoto(int width, int height, TeamColors own, TeamColors opponent, int benchCount, RingView view)
+        {
+            if (!Available) return null;
+            if (!RingIsUp)
+            {
+                if (!BeginPhoto(own, opponent, batterLeft: false, pitcherLeft: false)) return null;
+                if (!BeginChampionScene(Mathf.Max(benchCount, 9), true)) return null;
+                float at = view == RingView.Sky ? SkyPhotoAt : RingPhotoAt;
+                for (int i = 0; i < 600 && WalkoffCelebrateSeconds < at; i++) Tick(1f / 30f);
+            }
+            var photo = ShootFrame(width, height, view == RingView.Sky ? SkyFrame : view == RingView.Streak ? StreakFrame : TeamFrame, _pitcher);
+            EndWalkoffScene();
+            return photo;
+        }
+
+        /// <summary>マウンドの輪が、もう全員そろって映っているか。</summary>
+        internal bool RingIsUp => _woActive && _woChampion && !_chDuel && WalkoffCelebrateSeconds >= RingPhotoAt;
+
+        /// <summary>スタンドまで入れた引きの写真（自校が守っている）。</summary>
+        public RenderTexture ShootStadiumPhoto(int width, int height, TeamColors own, TeamColors opponent, bool throwsLeft, bool sidearm)
+        {
+            if (!BeginPhoto(own, opponent, batterLeft: false, throwsLeft)) return null;
+            SetPitcherSidearm(sidearm);
+            OnPitchReleased(-1f, DuelPitchOutcome.SwingMiss, PhotoPitch());
+            for (int i = 0; i < 11; i++) Tick(1f / 30f);
+            EnsureFieldCast();
+            PlaceFieldCastAtDefault();
+            SetFieldCastVisible(true);
+            for (int i = 0; i < 2; i++) Tick(PhotoStep);
+            var photo = ShootFrame(width, height, StadiumFrame, _pitcher);
+            SetFieldCastVisible(false);
+            HideBall();
+            return photo;
+        }
+
+        /// <summary>真横から撮った投手。<paramref name="release"/>＝腕を振り切るところ（既定は、足を踏み出して腕を上げたところ）。</summary>
+        public RenderTexture ShootPitcherSidePhoto(int width, int height, TeamColors own, TeamColors opponent, bool throwsLeft, bool sidearm, bool release)
+        {
+            if (!BeginPhoto(own, opponent, batterLeft: false, throwsLeft)) return null;
+            SetPitcherSidearm(sidearm);
+            OnPitchWindup(PhotoFlight);
+            for (float t = 0f; t < WindupSeconds - (release ? 0.02f : 0.10f); t += PhotoStep) Tick(PhotoStep);
+            var f = release ? ReleaseFrame : StrideFrame;
+            return ShootFrame(width, height, throwsLeft ? f.Mirrored() : f, _pitcher);
+        }
+
+        /// <summary>打者の連続写真を撮る時刻（球を離してから[s]。当たるのは <see cref="PhotoFlight"/>）。</summary>
+        public static readonly float[] SwingSequence = { 0.20f, 0.40f, 0.48f, 0.80f };
+        /// <summary>バットを体の前へ振り抜いたところ（当たる瞬間は、顔が肩に隠れる選手がいる）・振り切ったところ。</summary>
+        public const float SwingThrough = 0.48f, SwingFollow = 0.56f;
+
+        /// <summary>投手の側から見た打者の写真を、時刻ごとに1枚ずつ撮る。</summary>
+        public RenderTexture[] ShootSwingPhotos(int width, int height, TeamColors own, TeamColors opponent, bool batsLeft, bool pitcherLeft, params float[] at)
+        {
+            if (!BeginPhoto(opponent, own, batsLeft, pitcherLeft)) return null;
+            OnPitchWindup(PhotoFlight);
+            for (float t = 0f; t < WindupSeconds; t += PhotoStep) Tick(PhotoStep);
+            var ball = new KokoSim.Engine.Match.Timeline.Playback.ArcSegment(0, 0, 0, 1.0, batsLeft ? 12f : -12f, 34f, 24f);
+            OnPitchReleased(-1f, DuelPitchOutcome.InPlayContact, PhotoPitch(), ball);
+            HoldBatterFinish(3f);
+            var photos = new RenderTexture[at.Length];
+            float now = 0f;
+            for (int k = 0; k < at.Length; k++)
+            {
+                for (; now < at[k]; now += PhotoStep) Tick(PhotoStep);
+                photos[k] = ShootFrame(width, height, batsLeft ? SwingFrame.Mirrored() : SwingFrame, _batter);
+            }
+            HideBall();
+            return photos;
+        }
+
+        /// <summary>構図どおりに描いて切り出し、試合の構図と画質へ戻す。</summary>
+        private RenderTexture ShootFrame(int width, int height, PhotoFrame f, Actor hero)
+        {
+            int w = _rtW, h = _rtH;
+            FramePreview(f.Camera, f.Look, f.Height);
+            EnsureSize(PhotoStageWidth, PhotoFrameStageHeight);
+            RenderNow();
+            float aspect = Target.width / (float)Target.height;
+            var size = new Vector2(f.Size * width / height / aspect, f.Size);
+            var center = new Vector2(0.5f + f.Center.x / aspect, 0.5f + f.Center.y);
+            if (f.HipsAt != default) center = PhotoPoint(hero, HumanBodyBones.Hips) - Vector2.Scale(f.HipsAt - new Vector2(0.5f, 0.5f), size);
+            var head = PhotoPoint(hero, HumanBodyBones.Head);
+            HeroInPhotoForCapture = new Vector2((head.x - center.x) / size.x + 0.5f, (head.y - center.y) / size.y + 0.5f);
+            var photo = CopyRegion(width, height, new Rect(center - size * 0.5f, size));
+            ClearPreviewFrame();
+            ApplyCalibration(_cal);
+            EnsureSize(w, h);
+            return photo;
+        }
+
+        /// <summary>構図を決めて撮るときの描画の高さ[px]（横は <see cref="PhotoStageWidth"/>）。</summary>
+        private const int PhotoFrameStageHeight = 1400;
+
         private static DuelPitchFlight PhotoPitch() => new DuelPitchFlight(0f, 0.85f, 0f, 0.85f, PhotoFlight, 0.4f, 0.1f, 138f);
 
         private bool BeginPhoto(TeamColors defense, TeamColors offense, bool batterLeft, bool pitcherLeft)

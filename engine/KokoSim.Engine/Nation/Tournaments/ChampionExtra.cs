@@ -65,6 +65,11 @@ public sealed record ChampionExtraInput
     public required TournamentKind Kind { get; init; }
     /// <summary>大会の土地（県大会＝「神奈川」・地区大会＝「関東」）。全国大会では使わない。</summary>
     public string Area { get; init; } = "";
+    /// <summary>自校の県（「神奈川」）。地元紙の版に使う。</summary>
+    public string HomeArea { get; init; } = "";
+    /// <summary>大会の正式な名前（「2028年 全国高等学校野球選手権大会」）。</summary>
+    public string TournamentTitle { get; init; } = "";
+    public int Year { get; init; }
     public int Month { get; init; }
     public int Day { get; init; }
     /// <summary>夏の県大会だけ: 今回の甲子園が何年ぶり何回目か（<see cref="AppearanceLabel.For"/>。初めてなら「初出場」）。</summary>
@@ -77,12 +82,17 @@ public sealed record ChampionExtraInput
     public bool SpringAppearance { get; init; }
     /// <summary>自校の選手ID → 学年（1〜3）。分からない選手は載せない。</summary>
     public IReadOnlyDictionary<int, int> Grades { get; init; } = new Dictionary<int, int>();
+    /// <summary>自校のベンチ入り（背番号のある選手）。</summary>
+    public IReadOnlyList<ChampionMember> Members { get; init; } = Array.Empty<ChampionMember>();
     /// <summary>決勝より前の勝ち上がり（1回戦から順に）。</summary>
     public IReadOnlyList<ChampionRoadGame> Road { get; init; } = Array.Empty<ChampionRoadGame>();
 }
 
-/// <summary>号外の主役。写真と大見出しに使う。</summary>
-public sealed record ChampionHero(bool Pitching, int? PlayerId, string Surname, string Feat);
+/// <summary>号外の主役。写真と大見出しに使う。<see cref="Standout"/>＝1人で試合を決めたと言える働き。</summary>
+public sealed record ChampionHero(bool Pitching, int? PlayerId, string Surname, string Feat)
+{
+    public bool Standout { get; init; }
+}
 
 /// <summary>得点表の1行。<see cref="Innings"/> は回ごとの表示（攻めなかった裏は「×」）。</summary>
 public sealed record ChampionLine(string School, IReadOnlyList<string> Innings, int Total);
@@ -90,6 +100,11 @@ public sealed record ChampionLine(string School, IReadOnlyList<string> Innings, 
 /// <summary>号外の紙面（文字だけ）。</summary>
 public sealed record ChampionExtraPage
 {
+    public ChampionLayout Layout { get; init; }
+    /// <summary>紙面の形ごとの大見出しと数字。</summary>
+    public ChampionFeature Feature { get; init; } = new();
+    public (int Year, int Month, int Day) Date { get; init; }
+    public bool OwnIsAway { get; init; }
     public required string TopLead { get; init; }
     public required string TopAccent { get; init; }
     public required string SideHeadline { get; init; }
@@ -114,7 +129,7 @@ public sealed record ChampionExtraPage
 /// <para>読み取り専用の純関数＝乱数に触れない。記録に無いことは書かない（打席の外の得点で流れが追えない試合は、その文を省く）。
 /// 言い回しは新聞の記事に寄せ、ゲームの内側の言葉は使わない。</para>
 /// </summary>
-public static class ChampionExtra
+public static partial class ChampionExtra
 {
     /// <summary>「○K」と書く奪三振の数。</summary>
     public const int ManyStrikeOuts = 10;
@@ -130,11 +145,34 @@ public static class ChampionExtra
         var g = new Game(input);
         var hero = PickHero(g);
         var (lead, accent) = TopLine(g, hero);
+        var layout = PickLayout(g, hero);
+        var feature = FeatureOf(g, hero, layout);
         var (mainTitle, main) = MainArticle(g, hero);
         var (subTitle, sub) = hero.Pitching ? ScoringArticle(g) : PitchingArticle(g);
+        switch (layout)
+        {
+            case ChampionLayout.Comeback:
+                (mainTitle, main) = ComebackArticle(g);
+                (subTitle, sub) = PitchingArticle(g);
+                break;
+            case ChampionLayout.Team or ChampionLayout.Local or ChampionLayout.Vintage:
+                (mainTitle, main) = FlowArticle(g);
+                (subTitle, sub) = PitchingArticle(g);
+                break;
+            case ChampionLayout.Rout:
+                main = RoutArticle(g, feature);
+                break;
+            case ChampionLayout.Shutout:
+                main = ShutoutArticle(g);
+                break;
+        }
         var road = input.Road.Append(new ChampionRoadGame("決勝", g.Opp, g.OwnRuns, g.OppRuns)).ToList();
         return new ChampionExtraPage
         {
+            Layout = layout,
+            Feature = feature,
+            Date = (input.Year, input.Month, input.Day),
+            OwnIsAway = input.OwnIsAway,
             TopLead = lead,
             TopAccent = accent,
             SideHeadline = SideHeadline(g),
@@ -160,8 +198,8 @@ public static class ChampionExtra
         var d = g.Decisive;
         var ace = g.OwnPitching.OrderByDescending(p => p.Outs).ThenBy(p => p.Runs).FirstOrDefault();
         bool alone = g.CompleteGame;
-        ChampionHero Pitcher(string feat) => new(true, ace!.SourceId, PlayerNameGenerator.Surname(ace.Name), feat);
-        ChampionHero Batter(PlayLogEntry e, string feat) => new(false, e.BatterSourceId, PlayerNameGenerator.Surname(e.BatterName), feat);
+        ChampionHero Pitcher(string feat, bool standout = true) => new(true, ace!.SourceId, PlayerNameGenerator.Surname(ace.Name), feat) { Standout = standout };
+        ChampionHero Batter(PlayLogEntry e, string feat, bool standout = true) => new(false, e.BatterSourceId, PlayerNameGenerator.Surname(e.BatterName), feat) { Standout = standout };
 
         if (g.Walkoff && d is not null)
             return Batter(d, d.Result == PlateAppearanceResult.HomeRun ? "サヨナラ弾" : d.Result.IsHit() ? "サヨナラ打" : "サヨナラ");
@@ -172,21 +210,21 @@ public static class ChampionExtra
             return Batter(d, d.RunsScored switch { 4 => "決勝満塁弾", 1 => "決勝弾", var n => "決勝" + n + "ラン" });
 
         var star = g.OwnBatting.OrderByDescending(b => b.HomeRuns).ThenByDescending(b => b.Rbi).ThenByDescending(b => b.Hits).FirstOrDefault();
-        ChampionHero Star(string feat) => new(false, star!.SourceId, PlayerNameGenerator.Surname(star.Name), feat);
+        ChampionHero Star(string feat, bool standout = true) => new(false, star!.SourceId, PlayerNameGenerator.Surname(star.Name), feat) { Standout = standout };
         if (star is not null && star.HomeRuns >= 2) return Star(star.HomeRuns + "本塁打");
         if (star is not null && star.Rbi >= ManyHits) return Star(star.Rbi + "打点");
         var slugger = g.OwnBatting.OrderByDescending(b => b.Hits).ThenByDescending(b => b.Rbi).FirstOrDefault();
         if (slugger is not null && slugger.Hits >= ManyHits)
-            return new ChampionHero(false, slugger.SourceId, PlayerNameGenerator.Surname(slugger.Name), slugger.Hits + "安打");
-        if (alone) return Pitcher("完投");
+            return new ChampionHero(false, slugger.SourceId, PlayerNameGenerator.Surname(slugger.Name), slugger.Hits + "安打") { Standout = true };
+        if (alone) return Pitcher("完投", standout: false);
         // 早い回の一打で大きく離れた試合は、その一打より、よく打った選手か投手を主役にする
         bool close = d is not null && (g.OwnRuns - g.OppRuns <= CloseMargin || d.Inning * 2 > g.Innings);
-        if (d is not null && d.Result.IsHit() && close) return Batter(d, "決勝打");
-        if (star is not null && star.Rbi >= 3) return Star(star.Rbi + "打点");
+        if (d is not null && d.Result.IsHit() && close) return Batter(d, "決勝打", standout: false);
+        if (star is not null && star.Rbi >= 3) return Star(star.Rbi + "打点", standout: false);
         if (slugger is not null && slugger.Hits >= 3)
             return new ChampionHero(false, slugger.SourceId, PlayerNameGenerator.Surname(slugger.Name), slugger.Hits + "安打");
-        if (ace is not null) return Pitcher(ace.StrikeOuts >= ManyStrikeOuts ? ace.StrikeOuts + "奪三振" : "好投");
-        return d is not null ? Batter(d, "決勝点") : new ChampionHero(false, null, g.Own, "");
+        if (ace is not null) return Pitcher(ace.StrikeOuts >= ManyStrikeOuts ? ace.StrikeOuts + "奪三振" : "好投", standout: ace.StrikeOuts >= ManyStrikeOuts);
+        return d is not null ? Batter(d, "決勝点", standout: false) : new ChampionHero(false, null, g.Own, "");
     }
 
     // ── 見出し ──
@@ -263,13 +301,19 @@ public static class ChampionExtra
 
     // ── 記事 ──
 
+    /// <summary>記事の書き出し（いつ・どこで・何対何・どんな優勝か）。</summary>
+    private static string Opening(Game g)
+        => Stage(g.In) + "の決勝は" + Kanji(g.In.Day) + "日に行われ、" + g.Own + "が" + g.Opp + "を"
+            + (g.Innings > RegulationInnings ? "延長" + Kanji(g.Innings) + "回、" : "") + Kanji(g.OwnRuns) + "―" + Kanji(g.OppRuns) + "で下し、" + Achievement(g.In) + "。";
+
+    /// <summary>決勝点が誰の何だったか（安打でない・言い切れないときは null）。</summary>
+    private static string? DecisiveSentence(Game g) => g.Decisive is { } d && d.Result.IsHit()
+        ? Person(g, d.BatterName, d.BatterSourceId, PositionName(d.BatterPosition)) + "の" + (d.Result == PlateAppearanceResult.HomeRun ? "本塁打" : "適時打") + "が決勝点になった。"
+        : null;
+
     private static (string Title, IReadOnlyList<string> Text) MainArticle(Game g, ChampionHero hero)
     {
-        var s = new List<string>
-        {
-            Stage(g.In) + "の決勝は" + Kanji(g.In.Day) + "日に行われ、" + g.Own + "が" + g.Opp + "を" + Kanji(g.OwnRuns) + "―" + Kanji(g.OppRuns)
-                + "で下し、" + Achievement(g.In) + "。",
-        };
+        var s = new List<string> { Opening(g) };
         if (hero.Pitching)
         {
             var p = g.OwnPitching.First(x => x.SourceId == hero.PlayerId && PlayerNameGenerator.Surname(x.Name) == hero.Surname);
@@ -325,7 +369,7 @@ public static class ChampionExtra
         if (first.Own) s.Add("打線は" + InningKanji(first.Inning) + "に" + Kanji(first.Runs) + "点を先制した。");
         else if (turn is not null)
         {
-            s.Add("打線は" + InningKanji(first.Inning) + "に先制を許したが、" + InningKanji(turn.Inning) + "に" + Kanji(turn.Runs) + "点を取って"
+            s.Add("打線は" + InningKanji(first.Inning) + "に先制を許したが、" + (turn.Inning == first.Inning ? "その裏" : InningKanji(turn.Inning)) + "に" + Kanji(turn.Runs) + "点を取って"
                 + (turn.OwnAfter > turn.OppAfter ? "逆転した。" : "追いついた。"));
         }
         var goAhead = g.GoAhead;
@@ -335,9 +379,7 @@ public static class ChampionExtra
             s.Add((tied is not null ? InningKanji(tied.Inning) + (tied.OppAfter == tied.OwnAfter ? "に追いつかれたものの、" : "に勝ち越されたが、") : "")
                 + InningKanji(goAhead.Inning) + "に" + Kanji(goAhead.Runs) + "点を取って" + (tied is { } t && t.OppAfter > t.OwnAfter ? "逆転した。" : "勝ち越した。"));
         }
-        if (g.Decisive is { } d && d.Result.IsHit())
-            s.Add(Person(g, d.BatterName, d.BatterSourceId, PositionName(d.BatterPosition)) + "の"
-                + (d.Result == PlateAppearanceResult.HomeRun ? "本塁打" : "適時打") + "が決勝点になった。");
+        if (DecisiveSentence(g) is { } decisive) s.Add(decisive);
         var added = g.Halves.Where(h => h.Own && h.Runs > 0 && goAhead is not null && h.Order > goAhead.Order).Sum(h => h.Runs);
         if (added > 0) s.Add("その後も" + Kanji(added) + "点を加えた。");
         if (goAhead is not null)
@@ -565,6 +607,9 @@ public static class ChampionExtra
         public readonly List<Half> Halves = new();
         /// <summary>最後まで守ったリードを取った半回。</summary>
         public readonly Half? GoAhead;
+        /// <summary>いちばん離された半回と、その点差（一度も負けていなければ null・0）。</summary>
+        public readonly Half? Worst;
+        public readonly int WorstDeficit;
         /// <summary>決勝点の打席（打席の外の得点だった・記録と点が合わないときは null）。</summary>
         public readonly PlayLogEntry? Decisive;
         /// <summary>自校が守って終わった試合の、最後のアウトの打席。</summary>
@@ -598,6 +643,8 @@ public static class ChampionExtra
                 }
             }
             GoAhead = Halves.LastOrDefault(h => h.Own && h.OwnBefore <= h.OppBefore && h.OwnAfter > h.OppAfter);
+            foreach (var h in Halves)
+                if (h.OppAfter - h.OwnAfter > WorstDeficit) (Worst, WorstDeficit) = (h, h.OppAfter - h.OwnAfter);
             Decisive = FindDecisive();
             var last = r.Log.Count > 0 ? r.Log[r.Log.Count - 1] : null;
             if (last is not null && last.IsTop != input.OwnIsAway && !Walkoff && last.RunsScored == 0
