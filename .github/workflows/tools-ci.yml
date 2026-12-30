@@ -11,11 +11,13 @@ on:
     paths:
       - "tools/**"
       - "Assets/UI/**.uss"   # 色の直書きの検査（issue #2651）
+      - "data/stadiums/*.obj"   # 球場の部品の形の検査（issue #3553）
       - ".github/workflows/tools-ci.yml"
   pull_request:
     paths:
       - "tools/**"
       - "Assets/UI/**.uss"   # 色の直書きの検査（issue #2651）
+      - "data/stadiums/*.obj"   # 球場の部品の形の検査（issue #3553）
       - ".github/workflows/tools-ci.yml"
   workflow_dispatch:
 
