@@ -2322,6 +2322,7 @@ namespace KokoSim.Unity.Match
             float kLoad = Mathf.Max(0.1f, _cal.LoadSpeed);
             float seek = _preLoadStartClip;
             PldOnPreLoadFire(null, seek, kLoad);   // 撮影用（issue #2246）
+            _stepInM = 0f;   // コースはまだ分からない。前の球の踏み込みを残さない（リリースで決め直す）
             StartSwing(_swingMissClip, TakeLoadStopSec, seek, TakeLoadStopSec, kLoad, TakeLoadHoldSeconds, isLoad: true);
             _batterPreLoaded = true;
         }
@@ -2950,6 +2951,7 @@ namespace KokoSim.Unity.Match
             // 毎回 t=0.00 だった）。構えの真偽はコントローラが予約と実指示の両方から決める。
             // isBuntAttempt はこの下の一発物（当てる/空振り）の差し替えにだけ使う。
             _pendingBatted = batted;
+            ChooseStepIn(pitch, isBuntAttempt || _batterBunting);
             ChooseSwingFinish(batted, pitch);   // 内角の引っ張り／流しで振り終わりを変える（issue #3473）
             // リリースの再同期は**ポーズと向きだけ**合わせ、立ち位置は据え置く。
             //

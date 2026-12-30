@@ -172,7 +172,7 @@ namespace KokoSim.Unity.Match
             }
             // 当たるまで軸足を留めていた補正を抜く（振り終わりの足は、収録の位置から測った表で置く）
             float free = BatterLegsOff ? 0f : Ssr(0f, FnUnplantSec, t);
-            hips.position -= _legShift.Hips * free; ankle[0] -= _legShift.Lead * free; ankle[1] -= _legShift.Rear * free; rot[1] = Quaternion.Slerp(rot[1], _legShift.RearRot, free);
+            hips.position -= (_legShift.Hips - _stepShift.Hips) * free; ankle[0] -= (_legShift.Lead - _stepShift.Lead) * free; ankle[1] -= _legShift.Rear * free; rot[1] = Quaternion.Slerp(rot[1], _legShift.RearRot, free);
 
             // 突っ張った前の足の上へ伸び上がりながら、腕と一緒に腰を運ぶ（腕が止まってから足だけ動くと、別の動作に見える）
             hips.rotation = Yaw(stay ? FnStayHip * wall : f.HipTurn * w) * hips.rotation;
@@ -298,6 +298,7 @@ namespace KokoSim.Unity.Match
             for (int i = 0; i < _finPose.Length; i++) { var b = an.GetBoneTransform((HumanBodyBones)i); if (b != null) b.localRotation = Quaternion.Slerp(b.localRotation, _finPose[i], k); }
             hips.rotation = turned;
             hips.position = Vector3.Lerp(hips.position, root.TransformPoint(_finHips), k);
+            LiftReturningFoot(an, k);
             _bat.transform.SetPositionAndRotation(Vector3.Lerp(_bat.transform.position, root.TransformPoint(_finBatP), k), Quaternion.Slerp(_bat.transform.rotation, root.rotation * _finBatR, k));
         }
 
