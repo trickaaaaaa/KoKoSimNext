@@ -453,4 +453,14 @@
         <ui:VisualElement picking-mode="Ignore" name="sy-dim" class="tl-sy-dim" />
         <ui:VisualElement picking-mode="Ignore" name="sy-image" class="tl-sy-img" />
     </ui:VisualElement>
+
+    <!-- 優勝（自校が決勝に勝ったとき。「ゲームセット」の代わり）。中央に出てからスタンドの上へ寄る。中身は ChampionTelopView が動かす。 -->
+    <ui:VisualElement name="champion-telop" class="tl-ch-root" picking-mode="Ignore">
+        <ui:VisualElement picking-mode="Ignore" name="ch-flash" class="tl-ch-flash" />
+        <ui:VisualElement picking-mode="Ignore" name="ch-group" class="tl-ch-group">
+            <ui:VisualElement picking-mode="Ignore" class="tl-ch-img" />
+            <ui:Label picking-mode="Ignore" name="ch-tournament" class="tl-ch-line" text="" />
+            <ui:Label picking-mode="Ignore" name="ch-reward" class="tl-ch-line tl-ch-line--reward" text="" />
+        </ui:VisualElement>
+    </ui:VisualElement>
 </ui:UXML>

@@ -33,6 +33,9 @@ namespace KokoSim.Unity.Match
         /// <summary>対決ビューのまま喜びの場面を流しているか（札や投球チャートはまだ残す）。</summary>
         public bool ChampionInDuelView => _woActive && _chDuel;
 
+        /// <summary>検査用: 優勝の場面が始まってからの秒数。</summary>
+        internal float ChampionSceneSecondsForCapture => _woT;
+
         /// <summary>
         /// 優勝を決める三振の球を放した直後に呼ぶ。球が捕手に届いたら（見逃しはコールに合わせて）対決ビューのまま喜びを始める。
         /// </summary>

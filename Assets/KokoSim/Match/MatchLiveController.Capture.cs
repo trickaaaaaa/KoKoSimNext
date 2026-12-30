@@ -121,6 +121,9 @@ namespace KokoSim.Unity.Match
         /// <summary>撮影専用（issue #1178）: 対決ビューの投手を左投手として立たせる。既定 false＝従来と完全一致。</summary>
         public static bool PitcherLeftForceForCapture;
 
+        /// <summary>撮影用: この試合を決勝として扱う（1＝県大会・2＝全国大会）。0＝大会の側から渡された物のまま。</summary>
+        public static int FinalForCapture;
+
         /// <summary>撮影専用（issue #2591）: 守備の9人を全員左投げとして立たせる（左投げの走りの前後比較用）。既定 false＝従来と完全一致。</summary>
         public static bool FieldersLeftForceForCapture;
 

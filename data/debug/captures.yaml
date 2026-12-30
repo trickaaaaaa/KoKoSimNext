@@ -4031,42 +4031,67 @@ captures:
     duel_seconds: 3.5
     video: {from: start, to: end, fps: 24}
     overrides: {DuelTuning.BatterForceLeftForCapture: true, DuelTuning.SwingSideForCapture: 2}
-  # ── 優勝の場面（2026-12-30 試作）。守って勝った試合の終わりにマウンドへ集まる。manager で勝った側が自校か相手校かを替える ──
+  # ── 優勝の場面（2026-12-30）。FinalForCapture でこの試合を決勝として扱う（1＝県大会・2＝甲子園）。守って勝った試合の終わりにマウンドへ集まる。manager で勝った側が自校か相手校かを替える ──
   - id: champion-strikeout
-    name: "優勝の場面・三振で決着（試作）"
+    name: "優勝の場面・三振で決着"
     scenario: game-end-strikeout-lab
     manager: home
     teams: {away: "青雲学院高校", home: "宮前商工"}
     colors: {away: 9051, home: 9052}
     view: panel
     duel_seconds: 10.0
-    overrides: {DuelTuning.ChampionSceneProto: true}
+    overrides: {MatchLiveController.FinalForCapture: 1}
     video: {from: start, to: end, fps: 48}
+  - id: champion-koshien
+    name: "優勝の場面・甲子園の決勝"
+    scenario: game-end-strikeout-lab
+    manager: home
+    teams: {away: "青雲学院高校", home: "宮前商工"}
+    colors: {away: 9051, home: 9052}
+    view: panel
+    duel_seconds: 10.0
+    overrides: {MatchLiveController.FinalForCapture: 2}
+    video: {from: start, to: end, fps: 48}
+  - id: champion-sayonara
+    name: "優勝の場面・サヨナラで優勝（サヨナラ → 優勝の順に出る）"
+    scenario: game-end-walkoff-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    duel_seconds: 23.0
+    overrides: {MatchLiveController.FinalForCapture: 1}
+    video: {from: start, to: end, fps: 6}
+  - id: champion-delegated
+    name: "委任で終えた決勝でも、優勝の場面だけは出る"
+    scenario: game-end-strikeout-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    overrides: {MatchLiveController.FinalForCapture: 1}
+    window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.4), shot, wait(1.6), shot, wait(3), shot, wait(3), shot, wait(2), shot]
   - id: champion-strikeout-left
-    name: "優勝の場面・三振で決着・左投手（試作）"
+    name: "優勝の場面・三振で決着・左投手"
     scenario: game-end-strikeout-lab
     manager: home
     colors: {away: 9051, home: 9052}
     view: rig
     duel_seconds: 6.0
-    overrides: {DuelTuning.ChampionSceneProto: true, MatchLiveController.PitcherLeftForceForCapture: true}
+    overrides: {MatchLiveController.FinalForCapture: 1, MatchLiveController.PitcherLeftForceForCapture: true}
     video: {from: start, to: end, fps: 24}
-  - id: champion-strikeout-look
-    name: "優勝の場面・見逃し三振で決着（試作）"
+  - id: champion-fast
+    name: "高速モードのまま終えた決勝でも、優勝の場面だけは出る（終局処理は1回だけ）"
     scenario: game-end-strikeout-lab
-    manager: away
-    sign: ForceTake
+    manager: home
     colors: {away: 9051, home: 9052}
-    view: rig
-    duel_seconds: 6.5
-    overrides: {DuelTuning.ChampionSceneProto: true}
-    video: {from: start, to: end, fps: 12}
+    view: panel
+    overrides: {MatchLiveController.FinalForCapture: 2}
+    window_calls: [FreezeLiveForCapture(false), EnterFastModeForCapture, wait_until(IsGameOver), expect(EndGameCallsForCapture=1), expect(WalkoffSceneActiveForCapture=True), wait(1.5), shot, wait(8), shot]
   - id: champion-lineout
-    name: "優勝の場面・内野ライナーで決着（試作）"
+    name: "優勝の場面・内野ライナーで決着"
     scenario: game-end-groundout-lab
     manager: home
     force: InfieldLineOut
     view: panel
     duel_seconds: 9.0
-    overrides: {DuelTuning.ChampionSceneProto: true}
+    overrides: {MatchLiveController.FinalForCapture: 1}
     video: {from: start, to: end, fps: 48}
