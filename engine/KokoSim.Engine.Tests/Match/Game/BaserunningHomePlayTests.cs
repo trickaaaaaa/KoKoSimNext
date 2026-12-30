@@ -32,7 +32,7 @@ public sealed class BaserunningHomePlayTests
     public void WithHomeContext_ContestedPlay_ProducesBothScoresAndHomeOuts()
     {
         // 接戦帯（浅い当たり・積極送り）を多数試行 → 生還と憤死の両方が出る。憤死は追加アウト＋本塁Outレッグ。
-        var home = Context(distanceM: 15, fieldedAt: 0.7, arm: 60, aggression: 1.0);
+        var home = Context(distanceM: 15, fieldedAt: 0.85, arm: 60, aggression: 1.0);
         var rng = new Xoshiro256Random(5);
         int scored = 0, homeOuts = 0, outMoves = 0;
         for (var i = 0; i < 2000; i++)
@@ -168,7 +168,7 @@ public sealed class BaserunningHomePlayTests
     {
         // 逸れ幅を極端に大きくして回収が絶対に間に合わない境界を固定する（design-12 §3.8の回収レースが
         // 「逸れ幅が十分大きければ結局セーフ」という極限で従来の二値モデルへ縮退することの契約）。
-        var home = Context(distanceM: 15, fieldedAt: 0.7, arm: 60, aggression: 1.0);
+        var home = Context(distanceM: 15, fieldedAt: 0.85, arm: 60, aggression: 1.0);
         var coeff = C with { RelayThrowErrorBaseProb = 1.0, WildThrowScatterSigmaM = 500.0 };
         var rng = new Xoshiro256Random(5);
         int scored = 0, homeOuts = 0;
@@ -191,7 +191,7 @@ public sealed class BaserunningHomePlayTests
     {
         // design-12 §3.8の核心: 悪送球が確定しても「毎回即セーフ」にはしない。逸れ幅が小さければ
         // 受け手自身がすぐ拾い直し、アウトのまま残るケースが（逸れ幅が大きい場合と比べて）相応に増える。
-        var home = Context(distanceM: 15, fieldedAt: 0.7, arm: 60, aggression: 1.0); // 生還・憤死の両方が出る接戦
+        var home = Context(distanceM: 15, fieldedAt: 0.85, arm: 60, aggression: 1.0); // 生還・憤死の両方が出る接戦
         var coeff = C with { RelayThrowErrorBaseProb = 1.0, WildThrowScatterSigmaM = 0.05 };
         var rng = new Xoshiro256Random(5);
         int homeOuts = 0;
@@ -209,7 +209,7 @@ public sealed class BaserunningHomePlayTests
     public void WildThrow_Disabled_MatchesPreExistingBehavior_NoOutsEliminated()
     {
         // 悪送球を無効にする(RelayThrowErrorBaseProb=0)と、憤死が1件以上出る（見ているのはこれだけ）。
-        var home = Context(distanceM: 15, fieldedAt: 0.7, arm: 60, aggression: 1.0);
+        var home = Context(distanceM: 15, fieldedAt: 0.85, arm: 60, aggression: 1.0);
         var coeff = C with { RelayThrowErrorBaseProb = 0.0 };
         var rng = new Xoshiro256Random(5);
         int homeOuts = 0;

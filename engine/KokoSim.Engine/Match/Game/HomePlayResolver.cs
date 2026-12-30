@@ -49,14 +49,16 @@ public static class HomePlayResolver
     /// <param name="OutfieldHoldSeconds">外野で処理した球のときだけ使う外野手の捕球→送球[s]（issue #1870 案A・
     /// 犠飛のタッチアップは issue #2225 案A'）。null＝使わない（三塁・二塁など、本塁へ投げない係数束）。</param>
     /// <param name="OutfieldSuccessBias">外野で処理した球のときだけ使う校正項[s]（<paramref name="OutfieldHoldSeconds"/> と組）。</param>
+    /// <param name="TagByCatchSpot">タッチの秒を、送球のずれ（捕った位置）で決めるか（issue #3550・<see cref="HomeTagModel"/>）。
+    /// 真なら <paramref name="TagSeconds"/> は使わない。本塁の安打・内野ゴロ・タッチアップだけ。</param>
     public readonly record struct BasePlayParams(
         int TargetBase, Vector3D TargetPoint, double TagSeconds, double SuccessBias, double MarginScale,
-        double? OutfieldHoldSeconds = null, double OutfieldSuccessBias = 0.0);
+        double? OutfieldHoldSeconds = null, double OutfieldSuccessBias = 0.0, bool TagByCatchSpot = false);
 
     /// <summary>本塁レースの係数束。外野で処理した球は持ち替えと校正項を外野用に替える（issue #1870 案A）。</summary>
     public static BasePlayParams HomeParams(BaserunningCoefficients c)
         => new(4, new Vector3D(0, 0, 0), c.HomeTagSeconds, c.HomeSuccessBias, c.HomeMarginScale,
-            c.HomeThrowHoldSeconds, c.OutfieldHomeSuccessBias);
+            c.HomeThrowHoldSeconds, c.OutfieldHomeSuccessBias, TagByCatchSpot: true);
 
     /// <summary>
     /// スクイズの本塁の勝負（issue #2304）。<see cref="HomeParams"/> と同じ秒で、偏りだけスクイズ用
@@ -64,7 +66,7 @@ public static class HomePlayResolver
     /// 本塁送球で校正した値で、投手の走り出しを実物（マウンドの約1.8m前）に戻すと、スクイズでは足の遅い走者でも本塁で刺されなくなった。
     /// </summary>
     public static BasePlayParams SqueezeHomeParams(BaserunningCoefficients c)
-        => HomeParams(c) with { SuccessBias = c.SqueezeHomeSuccessBias };
+        => HomeParams(c) with { SuccessBias = c.SqueezeHomeSuccessBias, TagByCatchSpot = false };
 
     /// <summary>
     /// 内野ゴロで三塁走者が本塁を突くタッチの勝負の、走り出しの遅れ[s]と係数束（2026-12-31 オーナー指摘「余裕のあるアウトばかり」）。
@@ -341,7 +343,7 @@ public static class HomePlayResolver
         in BasePlayParams p, double extraStartDelaySeconds = 0.0, double? transferSecondsOverride = null)
     {
         var (transfer, bias) = HoldAndBias(s, p, transferSecondsOverride);
-        return DefenseTimeSeconds(s, p.TargetPoint, p.TagSeconds, c, transfer)
+        return DefenseTimeSeconds(s, p.TargetPoint, ExpectedTagSeconds(s, p, c), c, transfer)
                - RunnerTimeSeconds(runner, fromBase, p.TargetBase, field, c, extraStartDelaySeconds) + bias;
     }
 
@@ -380,7 +382,48 @@ public static class HomePlayResolver
     /// </param>
     /// <param name="Scatter">この勝負の送球が実際に逸れた量（issue #859）。判定の遅れ・悪送球の判定に使った値そのもので、
     /// 絵は受け手をこの値へ寄せて描く。勝負を抽選しない経路では null。</param>
-    public readonly record struct RaceVerdict(bool Safe, double RunnerDelaySeconds, ThrowScatterModel.Scatter? Scatter = null);
+    /// <param name="WildTestScatter">悪送球かどうかを見る逸れ。本塁のタッチは横のずれが距離で伸びる（issue #3550）ので、伸ばす前の値を別に持つ
+    /// ＝悪送球の割合は変わらない。null なら <paramref name="Scatter"/> と同じ。</param>
+    public readonly record struct RaceVerdict(
+        bool Safe, double RunnerDelaySeconds, ThrowScatterModel.Scatter? Scatter = null, ThrowScatterModel.Scatter? WildTestScatter = null)
+    {
+        /// <summary>悪送球かどうかを見る逸れ。</summary>
+        public ThrowScatterModel.Scatter? ForWildTest => WildTestScatter ?? Scatter;
+    }
+
+    /// <summary>本塁へ最後に投げた距離[m]（中継なら中継の野手から）。</summary>
+    private static double FinalThrowDistanceM(HomePlaySituation s, in BasePlayParams p, BaserunningCoefficients c)
+    {
+        var dx = s.BallFieldedPoint.X - p.TargetPoint.X;
+        var dz = s.BallFieldedPoint.Z - p.TargetPoint.Z;
+        var dist = Math.Sqrt(dx * dx + dz * dz);
+        return NeedsRelay(dist, s.OutfielderThrowSpeedMps, c) ? dist * c.CutoffFractionFromHome : dist;
+    }
+
+    /// <summary>本塁のタッチの勝負で読む、タッチの秒の期待値（送球のずれは距離・送球精度で変わる・issue #3550）。</summary>
+    public static double ExpectedHomeTagSeconds(HomePlaySituation s, BaserunningCoefficients c)
+        => ExpectedTagSeconds(s, HomeParams(c), c);
+
+    /// <summary>この勝負のタッチの秒の期待値。</summary>
+    private static double ExpectedTagSeconds(HomePlaySituation s, in BasePlayParams p, BaserunningCoefficients c)
+        => p.TagByCatchSpot
+            ? HomeTagModel.ExpectedTagSeconds(s.BallFieldedPoint, FinalThrowDistanceM(s, p, c), FinalThrowAccuracy(s, p.TargetPoint, c), c)
+            : p.TagSeconds;
+
+    /// <summary>
+    /// 本塁のタッチの送球1本（issue #3550）: 横のずれを距離に応じて引き、捕った位置からタッチし終えるまでの秒を返す。
+    /// 乱数は <see cref="SampleThrowScatter"/> と同じ2つ。
+    /// </summary>
+    private static (ThrowScatterModel.Scatter Scatter, double TagSeconds, ThrowScatterModel.Scatter WildTest) SampleHomeThrow(
+        HomePlaySituation s, in BasePlayParams p, BaserunningCoefficients c, IRandomSource rng)
+    {
+        var accuracy = FinalThrowAccuracy(s, p.TargetPoint, c);
+        var sigmaCm = ThrowScatterModel.SigmaCmForAccuracy(accuracy);
+        var raw = ThrowScatterModel.Sample(sigmaCm, rng);
+        var lateralM = raw.LateralCm / sigmaCm * HomeTagModel.LateralSigmaM(accuracy, FinalThrowDistanceM(s, p, c), c);
+        return (new ThrowScatterModel.Scatter(lateralM * 100.0, raw.VerticalCm),
+            HomeTagModel.TagSeconds(s.BallFieldedPoint, lateralM, raw.VerticalCm, c), raw);
+    }
 
     /// <summary>
     /// 送球1本の逸れを引き、判定へ足す秒（ゼロ平均のゆらぎ）を返す（issue #859）。送球精度ごとの期待遅れは
@@ -451,6 +494,16 @@ public static class HomePlayResolver
         Player runner, int fromBase, HomePlaySituation s, FieldGeometry field, BaserunningCoefficients c,
         in BasePlayParams p, IRandomSource rng, double extraStartDelaySeconds = 0.0, double? transferSecondsOverride = null)
     {
+        if (p.TagByCatchSpot)
+        {
+            // 本塁のタッチ（issue #3550）: 捕った位置からタッチし終えるまでの、その本の秒で勝負する。絵も同じ秒＝出遅れもこの秒で測る。
+            var (homeScatter, tagSeconds, wildTest) = SampleHomeThrow(s, p, c, rng);
+            var (hold, homeBias) = HoldAndBias(s, p, transferSecondsOverride);
+            var gap = DefenseTimeSeconds(s, p.TargetPoint, tagSeconds, c, hold)
+                - RunnerTimeSeconds(runner, fromBase, p.TargetBase, field, c, extraStartDelaySeconds);
+            return DrawRace(gap + homeBias, p.MarginScale, gap, QuickHandlingSeconds(s, p.TargetPoint, c, transferSecondsOverride), rng, homeScatter)
+                with { WildTestScatter = wildTest };
+        }
         // 送球1本の逸れ（issue #859）: その本の実際の遅れと期待値の差を守備側へ足す（ゼロ平均）。塁へ投げた野手の精度で引く
         // （中継なら中継に入った野手・issue #2360）。
         var (scatter, noise) = SampleThrowScatter(FinalThrowAccuracy(s, p.TargetPoint, c), c, rng);
@@ -550,9 +603,9 @@ public static class HomePlayResolver
         if (race.Safe)
         {
             // 走者が勝った勝負でも逸れる（issue #2327・既定0＝撮影用）。勝負に使った同じ逸れで決める（乱数を足さない）。
-            if (c.WildThrowOnSafeHomeRaceProb > 0.0 && race.Scatter is { } safeScatter
+            if (c.WildThrowOnSafeHomeRaceProb > 0.0 && race.ForWildTest is { } safeScatter
                 && IsWildThrow(FinalThrowAccuracy(s, p.TargetPoint, c), c.WildThrowOnSafeHomeRaceProb, c.WildThrowAccuracySlope, safeScatter))
-                return (HomeThrowOutcome.SafeOnWildThrow, 0.0, race.Scatter);
+                return (HomeThrowOutcome.SafeOnWildThrow, 0.0, race.ForWildTest);
             return (HomeThrowOutcome.Safe, 0.0, race.Scatter);
         }
         return ResolveWildThrowAfter(race, s, p, c, rng, Margin(runner, fromBase, s, field, c, p, extraStartDelaySeconds));
@@ -570,14 +623,14 @@ public static class HomePlayResolver
     {
         // 悪送球かどうかは、勝負に使った同じ1本の逸れで決める（issue #859: 送球は1本＝逸れも1つ）。
         var accuracy = FinalThrowAccuracy(s, p.TargetPoint, c);
-        var wild = race.Scatter is { } sc ? IsWildThrow(accuracy, c, sc) : IsWildThrow(accuracy, c, rng);
+        var wild = race.ForWildTest is { } sc ? IsWildThrow(accuracy, c, sc) : IsWildThrow(accuracy, c, rng);
         if (!wild) return (HomeThrowOutcome.OutAtHome, race.RunnerDelaySeconds, race.Scatter);
 
         var recovery = SampleRecoveryPenaltySeconds(s, p.TargetPoint, p.TargetBase, c, rng);
         var penalizedMargin = margin + recovery;
         var stillSafe = MathUtil.Chance(MathUtil.Logistic(penalizedMargin / p.MarginScale), rng);
         return stillSafe
-            ? (HomeThrowOutcome.SafeOnWildThrow, 0.0, race.Scatter)
+            ? (HomeThrowOutcome.SafeOnWildThrow, 0.0, race.ForWildTest)
             : (HomeThrowOutcome.OutAtHome, race.RunnerDelaySeconds, race.Scatter);
     }
 
@@ -630,7 +683,7 @@ public static class HomePlayResolver
     /// （<see cref="BaserunningCoefficients.TagUpOutfieldSuccessBias"/>）を使う（issue #2225 案A'）。</summary>
     public static BasePlayParams TagUpHomeParams(BaserunningCoefficients c)
         => new(4, new Vector3D(0, 0, 0), c.HomeTagSeconds, c.TagUpSuccessBias, c.TagUpMarginScale,
-            c.HomeThrowHoldSeconds, c.TagUpOutfieldSuccessBias);
+            c.HomeThrowHoldSeconds, c.TagUpOutfieldSuccessBias, TagByCatchSpot: true);
 
     /// <summary>タッチアップ（二塁→三塁）のレース係数束（design-14 P3-11）。送球先=三塁・タッチは三塁レースと
     /// 同軸（<see cref="BaserunningCoefficients.ThirdTagSeconds"/>）、幅はタッチアップ共通、バイアスだけ塁固有。</summary>
@@ -659,7 +712,7 @@ public static class HomePlayResolver
         Player runner, int fromBase, HomePlaySituation s, FieldGeometry field, BaserunningCoefficients c, in BasePlayParams p)
     {
         var (transfer, bias) = HoldAndBias(s, p, null);
-        return DefenseTimeSeconds(s, p.TargetPoint, p.TagSeconds, c, transfer)
+        return DefenseTimeSeconds(s, p.TargetPoint, ExpectedTagSeconds(s, p, c), c, transfer)
                - TagUpRunnerTimeSeconds(runner, fromBase, p.TargetBase, s, field, c) + bias;
     }
 
@@ -674,6 +727,15 @@ public static class HomePlayResolver
         Player runner, int fromBase, HomePlaySituation s, FieldGeometry field, BaserunningCoefficients c,
         in BasePlayParams p, IRandomSource rng)
     {
+        if (p.TagByCatchSpot)
+        {
+            // 本塁のタッチ（issue #3550。ResolveRace と同じ）。
+            var (homeScatter, tagSeconds, wildTest) = SampleHomeThrow(s, p, c, rng);
+            var (hold, homeBias) = HoldAndBias(s, p, null);
+            var gap = DefenseTimeSeconds(s, p.TargetPoint, tagSeconds, c, hold) - TagUpRunnerTimeSeconds(runner, fromBase, p.TargetBase, s, field, c);
+            return DrawRace(gap + homeBias, p.MarginScale, gap, QuickHandlingSeconds(s, p.TargetPoint, c), rng, homeScatter)
+                with { WildTestScatter = wildTest };
+        }
         // 送球1本の逸れ（issue #859。ResolveRace と同じ）。
         var (scatter, noise) = SampleThrowScatter(FinalThrowAccuracy(s, p.TargetPoint, c), c, rng);
         // TagUpMargin と同じ式・同じ加算順に、逸れのゆらぎを足す（出遅れの扱いは ResolveRace と同じ）。

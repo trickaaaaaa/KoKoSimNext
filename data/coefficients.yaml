@@ -972,6 +972,15 @@ baserunning:
   throw_scatter_catching_relief_slope: 0.004
   throw_scatter_catching_relief_min_factor: 0.60
   home_tag_seconds: 0.45                      # issue #1139: 0.12→0.28（捕手ブロック込みでやや長め）。issue #1870 案C: 0.28→0.45（ブロック・スイープタッチの現実の長さ）。どちらも home_success_bias/outfield_home_success_bias/tag_up_success_bias から増分を差し引いてmargin不変
+  # 本塁への送球の横のずれと、捕ってタッチし終えるまでの秒（issue #3550・オーナー決定 2026-12-31。安打・内野ゴロ・タッチアップの本塁だけ）
+  home_throw_miss_angle_deg: 1.5   # 本塁への送球の横のずれの標準偏差[度]（送球精度50。外野の平均61mから約1.6m）
+  home_tag_on_target_seconds: 0.20   # ぴったり届いた球の、捕ってからタッチし終えるまで
+  home_tag_glove_reach_m: 0.6   # 体を動かさずにグラブが届く横の幅
+  home_tag_reach_seconds: 0.20   # 届く幅いっぱいで捕ったとき余分にかかる秒
+  home_tag_return_mps: 8.0   # 届く幅より外で捕ったとき、捕手がタッチへ戻る速さ
+  home_tag_third_side_factor: 0.5   # 三塁線の側へずれた球の、横のずれの秒に掛ける倍率
+  home_tag_high_sec_per_cm: 0.002   # 高い球
+  home_tag_low_sec_per_cm: 0.006   # 低い球（ショートバウンド）
   home_grounder_start_delay_seconds: 1.55    # ゴロ凡打の三塁走者は打球を読んでから走る＝遅い(G1)
   home_grounder_normal_depth_start_delay_seconds: 0.90  # issue #3520: 内野が普通の守備位置のときの遅れ。前進守備（上）と分ける
   # 通常守備（G1）で三塁走者の生還見込み(P_r3_safe)がこれを超えたら守備は本塁を狙わず一塁で確実に打者を取る

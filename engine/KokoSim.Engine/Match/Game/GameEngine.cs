@@ -3217,7 +3217,8 @@ public static partial class GameEngine
                 {
                     timeline = Match.Timeline.TimelineBuilder.AppendBackHomeThrows(
                         timeline, bhPlay, ctx.Field, o.T1, runnerOut: true, paBaserunning,
-                        forceAtHome: runnerMoves.Any(m => m.ToBase == 4 && m.Out && m.Force));
+                        forceAtHome: runnerMoves.Any(m => m.ToBase == 4 && m.Out && m.Force),
+                        tagScatter: runnerMoves.FirstOrDefault(m => m.ToBase == 4 && m.Out && !m.Force)?.ThrowScatter);
                     homeThrowAdded = true;
                     // 本封→一封（issue #741）: 本塁封殺のあと捕手が一塁へ転送した。打者の生死は判定どおり。
                     if (runnerMoves.Any(m => m.HomeForceRelay || m.HomeRelaySkipped))
@@ -3237,7 +3238,7 @@ public static partial class GameEngine
                 {
                     // 本塁へ投げてセーフ＝打者は野選で一塁セーフ（一塁へは投げていない）。issue #1240。
                     timeline = Match.Timeline.TimelineBuilder.AppendHomeSafeFieldersChoice(
-                        timeline, bhPlay, ctx.Field, fcHome.T1, paBaserunning);
+                        timeline, bhPlay, ctx.Field, fcHome.T1, paBaserunning, SafeAtHomeScatter(runnerMoves));
                     homeThrowAdded = true;
                 }
                 else if (safeAtHome is { } s && (bhPlay.RangeM > Field.FieldGeometry.OutfieldBoundaryM || bhPlay.ThroughInfield)
@@ -3249,7 +3250,7 @@ public static partial class GameEngine
                     // ここで本塁への演出用送球を描くと、実際にアウトを取った送球が下のブロックで
                     // 握りつぶされてしまう（issue outfield-hit-home-safe-and-third-out-throw-missing）。
                     timeline = Match.Timeline.TimelineBuilder.AppendBackHomeThrows(
-                        timeline, bhPlay, ctx.Field, s.T1, runnerOut: false, paBaserunning);
+                        timeline, bhPlay, ctx.Field, s.T1, runnerOut: false, paBaserunning, tagScatter: SafeAtHomeScatter(runnerMoves));
                     homeThrowAdded = true;
                 }
             }
@@ -3886,6 +3887,13 @@ public static partial class GameEngine
         }
         return (null, safeAtHome);
     }
+
+    /// <summary>
+    /// 本塁のタッチの勝負に勝って還った走者の、送球の逸れ（issue #3550）。勝負をしていない生還・悪送球（後ろへ抜けた球）は null
+    /// ＝絵は従来の秒のまま。
+    /// </summary>
+    private static Match.Fielding.ThrowScatterModel.Scatter? SafeAtHomeScatter(IReadOnlyList<RunnerMove> moves)
+        => moves.Any(m => m.WildThrowBy is not null) ? null : moves.LastOrDefault(m => m.ToBase == 4 && !m.Out && m.ThrowScatter is not null)?.ThrowScatter;
 
     /// <summary>
     /// 本塁以外（三塁等）で憤死した走者がこの打球にいるか（issue

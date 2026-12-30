@@ -302,6 +302,17 @@ public static class CameraPlanBuilder
     private static double? PendingOutTime(PlaybackPlay play)
     {
         if (play.Ball.Count == 0) return null;
+        // 横へそれた本塁への送球を捕って、戻ってタッチするプレー（issue #3550）: 最後の区間は捕手が球を持って戻る運び。
+        // 走者の結末とタッチが済むまで（間に合わなかったセーフも）本塁に据える。打者走者が一塁へ戻る動きへ流れない。
+        if (play.Ball[play.Ball.Count - 1] is EndpointBallSegment { Kind: BallSegmentKind.Carry, ToBase: "home" } back
+            && play.Ball.Count >= 2 && play.Ball[play.Ball.Count - 2] is EndpointBallSegment { TagSeconds: not null })
+        {
+            var done = back.T1;
+            foreach (var runner in play.Runners)
+                if (runner.Segs.Count > 0 && runner.Segs[runner.Segs.Count - 1] is var final && Math.Abs(final.To.X) + Math.Abs(final.To.Y) < 0.5)
+                    done = Math.Max(done, final.T1);
+            return done;
+        }
         var ballEnd = LastBallEndTime(play);
         var at = PlaybackEvaluator.BallAt(play, ballEnd);
         if (!at.HasValue) return null;

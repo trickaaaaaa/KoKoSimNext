@@ -176,12 +176,14 @@ public sealed class ContactPlayTests
             var (_, _, _, _, _, moves) = BaserunningModel.ApplyDetailed(new BaseState { Third = Average() }, PlateAppearanceResult.InPlayOut, new Player(), 0, C, rng, collectMoves: true, home, r3Contact: true);
             if (moves.FirstOrDefault(m => m.FromBase == 3 && m.ToBase == 4 && m.Out) is not { } dead) continue;
             var ball = HomePlayResolver.ResolveThrowPath(at, new Vector3D(0, 0, 0), C).ArriveAtSeconds;
-            gaps.Add(HomePlayResolver.RunnerTimeSeconds(dead.Runner, 3, 4, Field, C, dead.ExtraStartDelaySeconds) - ball);
+            var gap = HomePlayResolver.RunnerTimeSeconds(dead.Runner, 3, 4, Field, C, dead.ExtraStartDelaySeconds) - ball;
+            var tag = HomeTagModel.TagSeconds(at.BallFieldedPoint, dead.ThrowScatter!.Value.LateralCm / 100.0, dead.ThrowScatter!.Value.VerticalCm, C);
+            Assert.True(gap >= tag - 1e-9, $"タッチ（{tag:F2}秒）が間に合わないのにアウトになっている（{gap:F2}秒）");
+            gaps.Add(gap);
         }
         gaps.Sort();
         _out.WriteLine($"アウト {gaps.Count} 本 まん中 {gaps[gaps.Count / 2]:F2}秒 最大 {gaps[^1]:F2}秒");
         Assert.True(gaps.Count > 200);
-        Assert.True(gaps[0] >= C.HomeTagSeconds - 1e-9, "タッチが間に合わないのにアウトになっている");
         Assert.True(gaps[gaps.Count / 2] < 0.7, "アウトの余裕がありすぎる");
     }
 

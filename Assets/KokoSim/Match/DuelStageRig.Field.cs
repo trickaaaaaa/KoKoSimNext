@@ -703,7 +703,8 @@ namespace KokoSim.Unity.Match
             }
             // 走りながら投げる野手は、捕った後は前を向いて走る（球は自分の手の中）。球の向きで段を選ぶと、握り替えの長い
             // 野手ほど投げる直前に背走の収録へ替わり、前へ進みながら脚だけ後ろへ走った（守備60以下の約7割・issue #3291）
-            else if (moving && !RunningThrowInHand(pos, t) && !(_step.Active && pos == _step.Who && t >= _step.TCatch))
+            // 横で捕った捕手がタッチへ戻るときも同じ（球は手の中・issue #3550）
+            else if (moving && !RunningThrowInHand(pos, t) && !OffLineReturning(pos, t) && !(_step.Active && pos == _step.Who && t >= _step.TCatch))
             {
                 var ball = LookTargetOf(_fieldPlay, pos, t);
                 if (ball.HasValue)
@@ -804,6 +805,8 @@ namespace KokoSim.Unity.Match
                     float err = Mathf.Abs(Mathf.Log(speed / (table[i].VClip * m)));
                     if (err < best - 1e-4f) { best = err; want = i; wantTable = table; mul = m; }
                 }
+                // 横で捕って戻る捕手（issue #3550）: 歩きの段を使わず、踏み出しから走りの脚を速く回す
+                if (OffLineReturning(pos, t)) { want = 1; wantTable = LocoLadder; mul = Mathf.Max(mul, OffLineLegRate); }
                 // 足と地面の食い違い。1.0=一致 / >1=地面のほうが速い（前へ滑る）/
                 // <1=足のほうが速い（後ろへ滑る＝ムーンウォーク）。**絵で見えるのはこの比**であって
                 // 「クランプに当たったコマ数」ではない（当たっても比が1に近ければ見えない）
@@ -829,7 +832,7 @@ namespace KokoSim.Unity.Match
             //    engine のサンプルは捕球と送球が同じ瞬間だが、実データは球を持って待つ場面がある。
             //    そこで本塁向きへ流すと、捕球中に開いておいた向きが投げる前に捨てられる
             float pending;
-            float yawRate = FielderYawRateDegPerSec;
+            float yawRate = OffLineReturning(pos, t) ? OffLineTurnDegPerSec : FielderYawRateDegPerSec;
             // 本塁打で球が死んだ後の待機（issue #978）。外野手は着弾点を少し見てから打者走者へ、
             // 内野手は打者走者を目で追う。#921 の見送り（球が飛んでいる間）より後の時刻だけ効く
             bool postHr = want < 0 && InPostHomeRunIdle(pos, t);
@@ -1603,6 +1606,14 @@ namespace KokoSim.Unity.Match
         private (FieldPosition Fielder, float CatchT, float TailEnd, float Until) _holdFollow
             = (FieldPosition.Pitcher, 0f, -1f, -1f);
 
+        /// <summary>横へそれた本塁への送球を捕って、タッチへ戻っている捕手か（issue #3550）。</summary>
+        private bool OffLineReturning(FieldPosition pos, float t)
+        {
+            for (int i = 0; i < _catchEvents.Count; i++)
+                if (_catchEvents[i].OffLine && _catchEvents[i].Pos == pos && t >= _catchEvents[i].TCatch) return true;
+            return false;
+        }
+
         /// <summary>この捕球予定が、収録を流し切る対象か。</summary>
         private bool IsHoldFollow(FieldCatchEvent e)
             => _holdFollow.TailEnd > 0f && e.Pos == _holdFollow.Fielder
@@ -1730,6 +1741,8 @@ namespace KokoSim.Unity.Match
             public bool AdditiveBlend;
             public Vector3 EngineAtCatch;   // AdditiveBlend のとき、TCatch の engine の球位置（stage-local）。捕球点との差が寄せる量
             public float HoldUntil;   // 捕球点に球を留めておく終わり（次のセグメントが始まるまで）
+            public float HomeTagSeconds;   // 本塁のタッチの送球で、判定が使ったタッチの秒（0＝本塁のタッチでない・issue #3550）
+            public bool OffLine;           // 本塁から横へ離れて捕った＝捕ったら向き直って走って戻り、最後にタッチする（同）
             public float FielderGapM; // 捕球の瞬間の「野手の立ち位置 → 球の終点」の水平距離（実測用）
             public float PulledM;     // 捕球点を engine の終点から**軌跡に沿って**遡らせた量[m]
             public float RewoundS, RewoundM, EndH;
@@ -1825,6 +1838,11 @@ namespace KokoSim.Unity.Match
             public float Shifted;       // 判定（走者の到達）からタッチの瞬間を後ろへずらした量[s]（実測用。逸れ無しは 0）
             public float Head;          // 収録の頭を捨てる量[s]（逸れを捕る形を見せた後の短い猶予に収める時だけ。issue #979）
             public Vector3 RunnerAt;    // タッチの瞬間の走者の位置（体を向ける先）
+            public bool OffLine;        // 横で捕って戻った捕手のタッチ（issue #3550。間があれば滑り込む＝PlanOffLineTag）
+            public float TCatch;        // 球を捕った時刻
+            public bool HomeOut;        // 本塁のタッチアウト（走者の足がベースに届く手前で触る。HomeOutBack・issue #3550）
+            public int Runner;          // 触られる走者（play.Runners の添字）
+            public float RunnerT1;      // その走者が本塁へ着く時刻＝アウトの時刻
             /// <summary>タッチの瞬間の「野手の立ち位置 → 走者」の水平距離[m]（実測用）。
             /// 収録のグラブは体から <c>|gh|</c>＝0.446m の所にあるので、これが大きいほど
             /// 「腕は伸びているのに走者に届いていない」絵になる。**絵ではカメラの狙い外しと
@@ -2408,6 +2426,9 @@ namespace KokoSim.Unity.Match
                         || Mathf.Abs((float)eb.ScatterLateralM) >= ThrowScatterShownLateralM
                         || bodyShift.magnitude > ThrowScatterShownBodyShiftM),
                     ScatterRecoverySeconds = scattered ? (float)eb.ScatterRecoverySeconds : 0f,
+                    // 本塁のタッチの送球（issue #3550）: 判定がその1本に使ったタッチの秒と、横へ動いて捕ったか
+                    HomeTagSeconds = isThrow && eb?.TagSeconds != null ? (float)eb.TagSeconds.Value : 0f,
+                    OffLine = isThrow && eb?.TagSeconds != null && new Vector2((float)end.X, (float)end.Y).magnitude > OffLineCatchM,
                     Pos = who,
                     TCatch = tc,
                     // 送球の捕球は構えてから捕るまでを短く切る（issue #859）。頭上・掬う収録は捕る1秒前から
@@ -2956,6 +2977,7 @@ namespace KokoSim.Unity.Match
                         // 送球を受けた一塁手は、プレーの終わりまで投球前の構えへ戻さない（この後は投げも動きもしない場面だけ）
                         if (e.Stretch) { st.CatchUntil = float.MaxValue; a.HoldSeconds = float.MaxValue; }
                         // 走りながら投げる野手（issue #3288）: 捕った直後に走りへ返す（収録の速さは捕った後も保つ＝足が体の速さに付いていく）
+                        if (e.OffLine) st.CatchUntil = e.TCatch + OffLineCatchHoldSeconds;   // すぐ向き直って走る（issue #3550）
                         if (IsRunningCatch(e.Pos, e.TCatch)) { st.CatchUntil = e.TCatch + RunningCatchTailSeconds; a.SpeedAfterSwitch = clipRate; }
                         st.CatchEvent = i;
                         // **グラブが球の来る方を向くように体を回す**。走る向きを速度ベクトルへ
@@ -3054,8 +3076,9 @@ namespace KokoSim.Unity.Match
             // 1人目だけ。2人目は球を持ったまま向き直るだけ＝逸れの遅れをもう一度足さない。
             // 走者は先行→後続の順に並ぶ（engine の RunnerMove の順）ので、先に見た方が1人目。
             var catchesUsedForTag = new HashSet<int>();
-            foreach (var r in play.Runners)
+            for (int ri = 0; ri < play.Runners.Count; ri++)
             {
+                var r = play.Runners[ri];
                 float t1;
                 bool outAtEnd, closeCall, force;
                 if (!RunnerFinal(r, out t1, out outAtEnd, out closeCall, out force, out _)) continue;
@@ -3079,7 +3102,7 @@ namespace KokoSim.Unity.Match
                     if (c.TCatch > t1 + 1e-3f) continue;       // タッチより後に捕る球は関係ない
                     if (lateTag && c.TCatch >= t1) continue;   // セーフで球が走者より後なら、タッチにいく間が無い
                     var d = new Vector2(c.Point.x, c.Point.z) - bag;
-                    if (d.magnitude > TagReceiverRadiusM) continue;
+                    if (!c.OffLine && d.magnitude > TagReceiverRadiusM) continue;   // 横へそれた本塁の送球は遠くで捕ってから戻る（issue #3550）
                     float dtc = t1 - c.TCatch;
                     if (dtc < bestDt) { bestDt = dtc; best = i; }
                 }
@@ -3090,7 +3113,23 @@ namespace KokoSim.Unity.Match
                 // 球を持ってからタッチまでの猶予。足りなければ再生倍率で詰める（頭出しは負にしない）。
                 float avail = Mathf.Max(1e-3f, t1 - recv.TCatch);
                 float tTag = t1, tagStart, rate, head = 0f;
-                if (lateTag)
+                if (recv.HomeTagSeconds > 0f && firstTagOnCatch)
+                {
+                    // 本塁のタッチの送球（issue #3550）: タッチの秒は判定がその1本に使った値。アウトは走者が着く瞬間、セーフは間に合わなかった瞬間に触れる。
+                    if (lateTag)
+                    {
+                        tTag = recv.TCatch + recv.HomeTagSeconds;
+                        if (tTag <= t1) continue;
+                    }
+                    // 横で捕ったら、走って戻った最後だけがタッチの芝居。その場で捕ったら、捕った形をひとコマ見せてからすぐ下ろす。
+                    float window = recv.OffLine ? OffLineTagRunUpSeconds : tTag - recv.TCatch - HomeTagShowSeconds;
+                    window = Mathf.Clamp(window, 0.12f, DefenderTagOut.Moment);
+                    rate = Mathf.Clamp(DefenderTagOut.Moment / window, 1f, recv.OffLine ? OffLineTagMaxRate : HomeTagMaxRate);
+                    tagStart = tTag - window;
+                    head = Mathf.Max(0f, DefenderTagOut.Moment - window * rate);
+                    _tagRateMax = Mathf.Max(_tagRateMax, rate);
+                }
+                else if (lateTag)
                 {
                     // タッチの瞬間＝捕球＋判定のタッチ秒。走者の到着より後でなければ（＝間に合う）芝居を作らない。
                     tTag = recv.TCatch + HomeTagSecondsF;
@@ -3125,6 +3164,7 @@ namespace KokoSim.Unity.Match
                 var stand = PlaybackEvaluator.FielderAt(play, recv.Pos, tTag).Pos;
                 float gap = new Vector2(bag.x - (float)stand.X, bag.y - (float)stand.Y).magnitude;
 
+                bool homeOut = outAtEnd && recv.HomeTagSeconds > 0f && bag.magnitude <= HomeBagRadiusM;
                 _tagEvents.Add(new FieldTagEvent
                 {
                     Pos = recv.Pos,
@@ -3133,7 +3173,11 @@ namespace KokoSim.Unity.Match
                     Rate = rate,
                     Head = head,
                     Shifted = tTag - t1,
-                    RunnerAt = new Vector3(bag.x, 0f, bag.y),
+                    // 本塁のアウトは、ベースの手前（走者の来る側）で触る
+                    RunnerAt = homeOut ? new Vector3(-HomeOutContactM * 0.7071f, 0f, HomeOutContactM * 0.7071f) : new Vector3(bag.x, 0f, bag.y),
+                    HomeOut = homeOut, Runner = ri, RunnerT1 = t1,
+                    OffLine = recv.OffLine && firstTagOnCatch,
+                    TCatch = recv.TCatch,
                     GapM = gap,
                 });
             }
@@ -3699,7 +3743,33 @@ namespace KokoSim.Unity.Match
                 sb.AppendLine(string.Format(ci, "{0}\t{1:F2}\t{2:F2}\t{3:F2}\t{4:F2}\t{5:F3}\t{6}\t{7:F2}\t{8:F2}",
                     e.Pos, e.TTag, e.TStart, (DefenderTagOut.Moment - e.Head) / e.Rate, e.Rate, e.GapM,
                     e.Fired ? "済" : "未", e.Head, e.Shifted));
+            foreach (var e in _tagEvents)
+                if (e.HomeOut && HomeOutGapForTest(out float toe, out float glove))
+                    sb.AppendLine(string.Format(ci, "本塁アウト\tアウトまで={0:F2}s\t足先=手前{1:F2}m\tグラブと足先={2:F2}m", e.RunnerT1 - _fieldT, toe, glove));
             return sb.ToString();
+        }
+
+        /// <summary>検査・実測用（issue #3550）: 本塁でアウトになる走者の足先が、本塁の中心の何m手前にあるか（負＝越えた）と、足先とグラブの水平距離[m]。</summary>
+        internal bool HomeOutGapForTest(out float toeShortM, out float gloveM)
+        {
+            toeShortM = 0f; gloveM = 0f;
+            foreach (var e in _tagEvents)
+            {
+                if (!e.HomeOut || e.Runner >= _runnerCast.Count) continue;
+                var run = _runnerCast[e.Runner]?.Animator; var tag = FielderActor(e.Pos)?.Animator;
+                if (run == null || tag == null) return false;
+                toeShortM = float.MaxValue; var at = Vector3.zero;
+                foreach (var b in new[] { HumanBodyBones.LeftToes, HumanBodyBones.RightToes })
+                {
+                    var bone = run.GetBoneTransform(b); if (bone == null) continue;
+                    var p = _root.transform.InverseTransformPoint(bone.position);
+                    float d = (p.z - p.x) * 0.7071f; if (d < toeShortM) { toeShortM = d; at = p; }
+                }
+                var m = _root.transform.InverseTransformPoint(DuelCatcherPose.MittCenter(tag));
+                gloveM = new Vector2(m.x - at.x, m.z - at.z).magnitude;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -5021,6 +5091,19 @@ namespace KokoSim.Unity.Match
         /// <summary>レッグの終点を本塁と見なす半径[m]（本塁は原点）。</summary>
         private const float HomeBagRadiusM = 0.5f;
 
+        /// <summary>本塁への送球を、本塁からこの距離[m]より離れて捕ったら「横で捕った」とみなす（判定のグラブの届く幅と同じ・issue #3550）。</summary>
+        private const float OffLineCatchM = 0.6f;
+        /// <summary>本塁のアウトで触る点（本塁の中心から三塁線の側へ[m]。ベースの角は約0.3m）と、走者を下げる量[m]・下げ始める秒（アウトの何秒前か）。</summary>
+        private const float HomeOutContactM = 0.40f, HomeOutBackM = 1.15f, HomeOutBlendSeconds = 3.0f;
+        /// <summary>横で捕った捕手が、捕った形を見せてから向き直るまで[s]（issue #3550）。</summary>
+        private const float OffLineCatchHoldSeconds = 0.03f;
+        /// <summary>横から戻った捕手の、タッチの芝居の長さ[s]（走って戻る脚を見せる分を先に取る）。</summary>
+        private const float OffLineTagRunUpSeconds = 0.30f;
+        /// <summary>横から戻る捕手の、切り返しの速さ[度/秒]と、脚を回す速さの下限（収録の倍率）。必死に戻る＝小刻みに速く回す。</summary>
+        private const float OffLineTurnDegPerSec = 1500f, OffLineLegRate = 1.35f;
+        /// <summary>その場で捕った本塁のタッチで、捕った形を見せる秒と、収録を速める上限。</summary>
+        private const float HomeTagShowSeconds = 0.04f, HomeTagMaxRate = 1.6f, OffLineTagMaxRate = 2.2f;
+
         /// <summary>
         /// タッチの受け手が球を持ってからタッチするまでに使える時間が <see cref="TagOutAnchor.Moment"/> に
         /// 足りないとき、再生倍率をここまで上げて間に合わせる（一塁駆け抜けの <c>OverrunDecelEndsAt</c> と同じ作法）。
@@ -5193,6 +5276,30 @@ namespace KokoSim.Unity.Match
             }
         }
 
+        /// <summary>この走者が、本塁でタッチアウトになるか（<see cref="HomeOutBack"/> の対象）。</summary>
+        private bool IsHomeOutRunner(int runner)
+        {
+            foreach (var e in _tagEvents) if (e.HomeOut && e.Runner == runner) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// 本塁でタッチアウトになる走者を、三塁線の手前へ下げる量（stage-local・issue #3550）。engine は「走者の体の中心が本塁に着いた時＝アウト」で
+        /// 位置を出すが、足から滑るので、その時には足がベースの上を越えていて、触るのが間に合わなかったように見えた（オーナー指摘「セーフに見える」）。
+        /// 触られる瞬間に、足先がベースの手前のグラブへ当たる所まで下げ、触られたあともベースへ届かせない。時刻と判定は変えない。
+        /// </summary>
+        private Vector2 HomeOutBack(int runner, float t)
+        {
+            foreach (var e in _tagEvents)
+            {
+                if (!e.HomeOut || e.Runner != runner) continue;
+                // 遠くにいる間は下げない（三塁を回る所などの位置を変えない）
+                float near = Ssr(e.RunnerT1 - HomeOutBlendSeconds, e.RunnerT1 - HomeOutBlendSeconds * 0.4f, t);
+                return new Vector2(-0.7071f, 0.7071f) * (HomeOutBackM * near);
+            }
+            return Vector2.zero;
+        }
+
         /// <summary>この走者が最後に止まる時刻と、その塁でどうなったか。</summary>
         private static bool RunnerFinal(
             PlaybackRunner r, out float t1, out bool outAtEnd, out bool closeCall, out bool force, out bool returning)
@@ -5257,6 +5364,7 @@ namespace KokoSim.Unity.Match
 
             Vector2 cur;
             if (!RunnerXZ(r, t, out cur)) return;
+            cur += HomeOutBack(idx, t);
 
             // 到達の予定。**絶対時刻で判定する**（途中の時刻から再生しても同じ絵）
             float t1;
@@ -5301,7 +5409,8 @@ namespace KokoSim.Unity.Match
                 }
                 else
                 {
-                    var an = SelectArrive(closeCall, outAtEnd, force, returning);
+                    // 本塁のアウトは、足がまっすぐベースへ向く滑り込み（失敗の収録は、足が進む向きから約50度ずれて左へ流れる。issue #3550）
+                    var an = IsHomeOutRunner(idx) ? ArriveSlideSafe : SelectArrive(closeCall, outAtEnd, force, returning);
                     float tStart = t1 - an.Touch;
                     if (t >= tStart)
                     {
@@ -6605,6 +6714,11 @@ namespace KokoSim.Unity.Match
             if (play.Judgements != null)
                 foreach (var j in play.Judgements)
                     if (j.Kind == JudgementKind.Error) return play;
+            // 本塁への送球を横へ動いて捕り、戻ってタッチする捕手（issue #3550）も本編＝剥がさない
+            EndpointBallSegment homeTag = null;
+            if (play.Ball != null)
+                foreach (var b in play.Ball)
+                    if (b is EndpointBallSegment { TagSeconds: not null } h) homeTag = h;
             var resAt = play.ResAt;
             var filtered = new Dictionary<FieldPosition, IReadOnlyList<PlaybackMove>>();
             var changed = false;
@@ -6617,7 +6731,8 @@ namespace KokoSim.Unity.Match
                     // 走りながら掬った後に勢いのまま運ぶ移動（RunOut。issue #1079）は定位置への戻りではない＝
                     // 捕球の瞬間（決着の後）に始まっても剥がさない。剥がすと野手が捕球点に残り、送球の始点
                     // （運んで止まった点）から最大4m離れた所で投げていた
-                    if (m.T0 >= resAt && m.Profile != MoveProfile.RunOut) { changed = true; continue; }
+                    bool tagging = homeTag != null && kv.Key == homeTag.ToRole && m.T0 >= homeTag.T0 - 1e-6 && m.T0 <= homeTag.T1 + homeTag.TagSeconds;
+                    if (m.T0 >= resAt && m.Profile != MoveProfile.RunOut && !tagging) { changed = true; continue; }
                     kept.Add(m);
                 }
                 if (kept.Count > 0) filtered[kv.Key] = kept;
@@ -6711,6 +6826,7 @@ namespace KokoSim.Unity.Match
             BuildFieldTagPlan(play);           // ⚠ 捕球の後（タッチする野手を捕球の予定表から引く。issue #489）
             BuildBaseCallPlan(play);           // 塁審のアウト／セーフの演技（issue #1595）
             PlanSlideStop(play);               // ⚠ 捕球・送球の後（予定表から引く）。内野手の逆シングルのスライディング捕球（design-18 §4.5-㊵）
+            PlanOffLineTag(play);              // ⚠ 滑って捕る内野手の後（同じ滑り込みの体を使う。先に決まっていれば出さない・issue #3550）
             PlanHomeRunStandHit(play);         // 本塁打の球が外野スタンドに当たる点（issue #704）
             _hrWatchPoint = HomeRunWatchPoint(play);   // 外野手が見送る先（issue #921）
             _hrDeadT = HomeRunDeadTime(play);          // ⚠ PlanHomeRunStandHit の後（当たった時刻を使う。issue #978）

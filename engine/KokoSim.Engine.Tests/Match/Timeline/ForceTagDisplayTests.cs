@@ -136,7 +136,7 @@ public sealed class ForceTagDisplayTests
     {
         // 三塁走者のみ（一・二塁は空）＝フォースではない、単打の本塁突入（F2の時間の勝負）。
         var home = new HomePlayContext(
-            Field, new HomePlaySituation(new Vector3D(0, 0, 15), 0.7, new Player { ArmStrength = 60 }.ToFielder().ThrowSpeedMps),
+            Field, new HomePlaySituation(new Vector3D(0, 0, 15), 0.85, new Player { ArmStrength = 60 }.ToFielder().ThrowSpeedMps),
             new TacticsCoefficients(), 1.0, DefenseDepth.Normal, IsFly: false);
         var rng = new Xoshiro256Random(5);
         int found = 0;

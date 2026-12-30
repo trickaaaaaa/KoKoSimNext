@@ -37,7 +37,10 @@ public class ThrowScatterJudgedPictureTests
         var race = HomePlayResolver.ResolveRace(
             new Player(), 2, s, Field, C, HomePlayResolver.HomeParams(C), new Xoshiro256Random(7));
         var expected = ThrowScatterModel.Sample(ThrowScatterModel.SigmaCmForAccuracy(50), new Xoshiro256Random(7));
-        Assert.Equal(expected, race.Scatter);
+        // 本塁のタッチ（issue #3550）は、横のずれだけを距離に応じて伸ばす。悪送球かどうかは伸ばす前の値で見る。
+        Assert.Equal(expected, race.ForWildTest);
+        Assert.Equal(expected.VerticalCm, race.Scatter!.Value.VerticalCm);
+        Assert.Equal(HomeTagModel.LateralSigmaM(50, 60.0, C) * 100.0 * expected.LateralCm / ThrowScatterModel.SigmaCmForAccuracy(50), race.Scatter!.Value.LateralCm, 9);
     }
 
     [Fact]
