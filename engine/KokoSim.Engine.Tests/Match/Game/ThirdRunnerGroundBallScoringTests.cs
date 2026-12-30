@@ -93,7 +93,8 @@ public sealed class ThirdRunnerGroundBallScoringTests
     // ===== C: 併殺なしの通常の内野ゴロ（home.InfieldDepth=Normal）は本塁の時間の勝負で決める =====
 
     private static (int runs, int homeOuts) GrounderR3(
-        DefenseDepth depth, Player runner, double distanceM, double fieldedAt, int trials = 3000, ulong seed = 5, int arm = 50)
+        DefenseDepth depth, Player runner, double distanceM, double fieldedAt, int trials = 3000, ulong seed = 5, int arm = 50,
+        BaserunningCoefficients? coeff = null)
     {
         var rng = new Xoshiro256Random(seed);
         int runs = 0, homeOuts = 0;
@@ -104,10 +105,58 @@ public sealed class ThirdRunnerGroundBallScoringTests
                 new HomePlaySituation(new Vector3D(0, 0, distanceM), fieldedAt, new Player { ArmStrength = arm }.ToFielder().ThrowSpeedMps),
                 new TacticsCoefficients(), 0.5, depth, IsFly: false);
             var (r, _, baseOuts, _, _, _) = BaserunningModel.ApplyDetailed(
-                bases, PlateAppearanceResult.InPlayOut, new Player(), currentOuts: 0, C, rng, collectMoves: false, home);
+                bases, PlateAppearanceResult.InPlayOut, new Player(), currentOuts: 0, coeff ?? C, rng, collectMoves: false, home);
             runs += r; homeOuts += baseOuts.Home;
         }
         return (runs, homeOuts);
+    }
+
+    // 守備の標準位置へ飛んだゴロ（issue #3520）。二塁手・遊撃手へのゴロなら、平均の脚の三塁走者は必ず本塁へ走る。
+    // 捕る時刻は強い当たり（0.9秒）から普通の当たり（1.4秒）まで。直す前は1.1秒までの当たりで三塁に残っていた。
+    [Theory]
+    [InlineData(FieldPosition.SecondBase, 0.9)]
+    [InlineData(FieldPosition.SecondBase, 1.1)]
+    [InlineData(FieldPosition.SecondBase, 1.4)]
+    [InlineData(FieldPosition.Shortstop, 0.9)]
+    [InlineData(FieldPosition.Shortstop, 1.1)]
+    [InlineData(FieldPosition.Shortstop, 1.4)]
+    public void NormalDepth_GrounderToMiddleInfielder_AverageRunnerAlwaysGoesHome(FieldPosition position, double fieldedAt)
+    {
+        var (went, trials) = WentHome(position, fieldedAt);
+        Assert.Equal(trials, went);
+    }
+
+    // 前進守備は1.55秒のまま＝普通の守備の遅れをいくつにしても、前進守備の結果は1件も変わらない（issue #3520）。
+    [Fact]
+    public void InfieldIn_IsNotAffectedByTheNormalDepthDelay()
+    {
+        var avg = new Player { Speed = 50, Baserunning = 50 };
+        Assert.Equal(C.HomeGrounderStartDelaySeconds, C.HomeGrounderDelayFor(DefenseDepth.In));
+        Assert.True(C.HomeGrounderDelayFor(DefenseDepth.Normal) < C.HomeGrounderDelayFor(DefenseDepth.In),
+            "普通の守備のほうが、三塁走者は早く走り出せるはず");
+        var slowRead = C with { HomeGrounderNormalDepthStartDelaySeconds = C.HomeGrounderStartDelaySeconds };
+        Assert.Equal(
+            GrounderR3(DefenseDepth.In, avg, distanceM: 26, fieldedAt: 1.2, coeff: slowRead),
+            GrounderR3(DefenseDepth.In, avg, distanceM: 26, fieldedAt: 1.2));
+    }
+
+    private static (int went, int trials) WentHome(FieldPosition position, double fieldedAt)
+    {
+        const int trials = 500;
+        var at = Field.StandardAlignment().First(f => f.Position == position).Location;
+        var rng = new Xoshiro256Random(3520);
+        var went = 0;
+        for (var i = 0; i < trials; i++)
+        {
+            var bases = new BaseState { Third = new Player { Speed = 50, Baserunning = 50 } };
+            var home = new HomePlayContext(Field,
+                new HomePlaySituation(at, fieldedAt, new Player { ArmStrength = 50 }.ToFielder().ThrowSpeedMps),
+                new TacticsCoefficients(), 0.5, DefenseDepth.Normal, IsFly: false);
+            var (runs, _, outs, _, _, _) = BaserunningModel.ApplyDetailed(
+                bases, PlateAppearanceResult.InPlayOut, new Player(), currentOuts: 0, C, rng, collectMoves: false, home);
+            if (runs > 0 || outs.Home > 0) went++;
+        }
+        return (went, trials);
     }
 
     [Fact]
@@ -129,8 +178,9 @@ public sealed class ThirdRunnerGroundBallScoringTests
     {
         var fast = new Player { Speed = 85, Baserunning = 80 };
         var slow = new Player { Speed = 20, Baserunning = 20 };
-        var (fastRuns, _) = GrounderR3(DefenseDepth.Normal, fast, distanceM: 35, fieldedAt: 1.5);
-        var (slowRuns, _) = GrounderR3(DefenseDepth.Normal, slow, distanceM: 35, fieldedAt: 1.5);
+        // 強いゴロ（0.85秒で処理）。これより遅い当たりは、普通の守備ならどちらの走者も還れる（issue #3520）。
+        var (fastRuns, _) = GrounderR3(DefenseDepth.Normal, fast, distanceM: 35, fieldedAt: 0.85);
+        var (slowRuns, _) = GrounderR3(DefenseDepth.Normal, slow, distanceM: 35, fieldedAt: 0.85);
         Assert.True(fastRuns > slowRuns,
             $"速い走者のほうが生還しやすいはず: fast={fastRuns} slow={slowRuns}");
     }

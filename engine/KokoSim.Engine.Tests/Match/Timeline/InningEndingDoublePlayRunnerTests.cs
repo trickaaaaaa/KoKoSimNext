@@ -91,7 +91,7 @@ public sealed class InningEndingDoublePlayRunnerTests
         var forced = DoublePlay(second: true, third: true, endsInning: true);
         var dash = Dash(unforced, "走三");
         AssertRunsToward(dash, Vector3D.Zero, unforced, "走三");
-        Assert.Equal(C.HomeGrounderStartDelaySeconds, dash.T0 - Dash(forced, "走三").T0, 6);
+        Assert.Equal(C.HomeGrounderDelayFor(KokoSim.Engine.Match.Tactics.DefenseDepth.Normal), dash.T0 - Dash(forced, "走三").T0, 6);
     }
 
     [Fact]

@@ -287,15 +287,16 @@ public sealed class BaserunningHomePlayTests
     // --- G1: 内野深さ×ゴロ×本塁（設計書12 §4/§5, 深さの相互参照） ---
 
     // 内野ゴロ（処理点35m・肩50）の三塁走者。前進は浅く処理（fielded早い）を模す。
-    private static HomePlayContext Grounder(DefenseDepth depth)
+    // earlier=強い当たりで、どの深さでも処理がそのぶん早い[s]。
+    private static HomePlayContext Grounder(DefenseDepth depth, double earlier = 0.0)
     {
-        var fielded = depth == DefenseDepth.In ? 1.3 : depth == DefenseDepth.Deep ? 1.7 : 1.5;
+        var fielded = (depth == DefenseDepth.In ? 1.3 : depth == DefenseDepth.Deep ? 1.7 : 1.5) - earlier;
         return new(Field,
             new HomePlaySituation(new Vector3D(0, 0, 35), fielded, new Player { ArmStrength = 50 }.ToFielder().ThrowSpeedMps),
             new TacticsCoefficients(), 0.5, depth, IsFly: false);
     }
 
-    private static (int runs, int homeOuts) GrounderR3(DefenseDepth depth, Player runner, int trials = 3000, ulong seed = 5)
+    private static (int runs, int homeOuts) GrounderR3(DefenseDepth depth, Player runner, int trials = 3000, ulong seed = 5, double earlier = 0.0)
     {
         var rng = new Xoshiro256Random(seed);
         int runs = 0, homeOuts = 0;
@@ -303,7 +304,7 @@ public sealed class BaserunningHomePlayTests
         {
             var bases = new BaseState { Third = runner };
             var (r, _, baseOuts, _, _, _) = BaserunningModel.ApplyDetailed(
-                bases, PlateAppearanceResult.InPlayOut, new Player(), 0, C, rng, collectMoves: false, Grounder(depth));
+                bases, PlateAppearanceResult.InPlayOut, new Player(), 0, C, rng, collectMoves: false, Grounder(depth, earlier));
             runs += r; homeOuts += baseOuts.Home;
         }
         return (runs, homeOuts);
@@ -313,9 +314,11 @@ public sealed class BaserunningHomePlayTests
     public void InfieldDepth_OrdersGrounderScoring_DeepConcedes_InSuppresses()
     {
         var avg = new Player { Speed = 50, Baserunning = 50 };
-        var deep = GrounderR3(DefenseDepth.Deep, avg);
-        var normal = GrounderR3(DefenseDepth.Normal, avg);
-        var inn = GrounderR3(DefenseDepth.In, avg);
+        // 強いゴロ（通常守備で0.85秒の処理）で比べる。普通の当たりは、通常守備なら守備が1点を渡す（issue #3520）。
+        const double hard = 0.65;
+        var deep = GrounderR3(DefenseDepth.Deep, avg, earlier: hard);
+        var normal = GrounderR3(DefenseDepth.Normal, avg, earlier: hard);
+        var inn = GrounderR3(DefenseDepth.In, avg, earlier: hard);
 
         Assert.Equal(3000, deep.runs);       // 後退＝献上＝無条件生還
         Assert.Equal(0, deep.homeOuts);

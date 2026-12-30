@@ -411,6 +411,10 @@ public static class BaserunningModel
         return new FlyReads(read1, read2, read3, fr, FlyReadModel.ResumeAtSeconds(fr, coeff));
     }
 
+    /// <summary>三塁走者が読む内野の深さ。1点で負けが決まる場面は、守備隊形によらず本塁で勝負する＝前進と同じ（issue #2435）。</summary>
+    private static Tactics.DefenseDepth R3Depth(HomePlayContext? home)
+        => home is { } h && !h.RunEndsGame ? h.InfieldDepth : Tactics.DefenseDepth.In;
+
     private static IReadOnlyList<RunnerMove> Moves(List<RunnerMove>? mv)
         => mv ?? (IReadOnlyList<RunnerMove>)System.Array.Empty<RunnerMove>();
 
@@ -1132,7 +1136,7 @@ public static class BaserunningModel
             var r2DpDelay = r2Running ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
             var r3DpDelay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
             // 本塁の勝負（後段）と同じ遅れ。重盗で走っていた三塁走者はゴロを読む遅れが無い（#2998）。
-            var r3HomeDelay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.HomeGrounderStartDelaySeconds;
+            var r3HomeDelay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.HomeGrounderDelayFor(R3Depth(home));
             (extraOuts, batterSafeOnFc, dpTarget, r1AdvanceRecorded, tagOutAtSeconds, dpTagThrown) = ResolveDoublePlay(
                 bases, batter, r1, r2, r3, dp, coeff, rng, mv, r1DpDelay, r2DpDelay, r3DpDelay, currentOuts, dpWild, r3HomeDelay);
             if (extraOuts > 0)
@@ -1298,7 +1302,7 @@ public static class BaserunningModel
             var timePlayRuns = 0;
             if (tagOutAtSeconds is { } tagAt && r3 is not null && !r3RacedBack && home is { } tpHome)
             {
-                var r3Delay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.HomeGrounderStartDelaySeconds;
+                var r3Delay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.HomeGrounderDelayFor(R3Depth(home));
                 if (HomePlayResolver.RunnerTimeSeconds(r3, 3, 4, tpHome.Field, coeff, r3Delay) < tagAt)
                 {
                     timePlayRuns = 1;
@@ -1469,7 +1473,7 @@ public static class BaserunningModel
             // 確実に打者を取る（1点は渡すが追加アウトのリスクを負わない）。
             else if (home is { IsFly: false } hn && extraOuts == 0 && hn.InfieldDepth == Tactics.DefenseDepth.Normal)
             {
-                var delay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.HomeGrounderStartDelaySeconds;
+                var delay = r3StealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.HomeGrounderDelayFor(hn.InfieldDepth);
                 var prob = HomePlayResolver.SuccessProbability(r3, 3, hn.Situation, hn.Field, coeff, delay);
                 if (HomeSendDecision.ShouldSend(prob, currentOuts, hn.Aggression, hn.Tactics))
                 {

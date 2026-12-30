@@ -973,6 +973,7 @@ baserunning:
   throw_scatter_catching_relief_min_factor: 0.60
   home_tag_seconds: 0.45                      # issue #1139: 0.12→0.28（捕手ブロック込みでやや長め）。issue #1870 案C: 0.28→0.45（ブロック・スイープタッチの現実の長さ）。どちらも home_success_bias/outfield_home_success_bias/tag_up_success_bias から増分を差し引いてmargin不変
   home_grounder_start_delay_seconds: 1.55    # ゴロ凡打の三塁走者は打球を読んでから走る＝遅い(G1)
+  home_grounder_normal_depth_start_delay_seconds: 0.90  # issue #3520: 内野が普通の守備位置のときの遅れ。前進守備（上）と分ける
   # 通常守備（G1）で三塁走者の生還見込み(P_r3_safe)がこれを超えたら守備は本塁を狙わず一塁で確実に打者を取る
   # （1点は渡すが追加アウトのリスクを負わない。issue #1788・design-12 §4.6）。これ以下なら本塁へ投げて勝負する。
   normal_depth_home_throw_max_runner_success: 0.70

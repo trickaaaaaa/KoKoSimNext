@@ -2364,7 +2364,7 @@ public static partial class TimelineBuilder
     /// 判定が残りの走者の進塁を解かずに打ち切るので、直さないと二塁・三塁の走者がベースに立ったままになる（1.6試合に1回）。
     /// ただし打つ前が1アウト以下なら無条件では走らない＝フォースの無い走者は、判定と同じ遅れ（二塁→三塁は
     /// <see cref="BaserunningCoefficients.GrounderAdvanceStartDelaySeconds"/>・三塁→本塁は
-    /// <see cref="BaserunningCoefficients.HomeGrounderStartDelaySeconds"/>）で打球を見てから走る。フライは対象外（捕られたら戻る）。</para>
+    /// <see cref="BaserunningCoefficients.HomeGrounderDelayFor"/>＝内野の守備位置 <paramref name="infield"/> で変わる）で打球を見てから走る。フライは対象外（捕られたら戻る）。</para>
     ///
     /// <para>0/1アウトでイニングが続くときは静止のまま（動く走者は判定が進塁を積む）。乱数不使用・結果不変の表示専用。</para>
     /// </summary>
@@ -2372,7 +2372,8 @@ public static partial class TimelineBuilder
         PlayTimeline timeline, bool first, bool second, bool third,
         Player? firstPlayer, Player? secondPlayer, Player? thirdPlayer,
         IReadOnlyList<RunnerMove> moves, FieldGeometry field,
-        int outsBefore, FieldingPlay? play, BaserunningCoefficients baserunning, bool endsInning = false)
+        int outsBefore, FieldingPlay? play, BaserunningCoefficients baserunning, bool endsInning = false,
+        Tactics.DefenseDepth infield = Tactics.DefenseDepth.Normal)
     {
         var movedFrom = new HashSet<int>();
         foreach (var m in moves) movedFrom.Add(m.FromBase); // 1/2/3（0=打者）
@@ -2400,7 +2401,7 @@ public static partial class TimelineBuilder
                 // 二次リードは AppendRunnerLegs と同じ扱い（時計が塁間から引いている距離を絵にも乗せる）。
                 var leadPt = LeadPoint(field, b, Math.Max(0.0, ctx.LeadDistanceM));
                 legs.Add(new RunnerLeg { Label = label, T0 = 0, T1 = t0, From = pt, To = leadPt, OutAtEnd = false, Runner = runner });
-                if (outsBefore < 2 && !Forced(b)) t0 += b == 3 ? baserunning.HomeGrounderStartDelaySeconds : baserunning.GrounderAdvanceStartDelaySeconds;
+                if (outsBefore < 2 && !Forced(b)) t0 += b == 3 ? baserunning.HomeGrounderDelayFor(infield) : baserunning.GrounderAdvanceStartDelaySeconds;
                 if (stopAt > t0)
                 {
                     var speed = runner.ToFielder(baserunning.AbilityEffect).SprintSpeedMps;
