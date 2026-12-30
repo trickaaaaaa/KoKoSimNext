@@ -40,6 +40,34 @@ namespace KokoSim.EditorTests
         public void WindowHold_AfterTheFieldView(bool paHead, bool backFromField, float speed, float expected)
             => Assert.AreEqual(expected, MatchLiveController.WindowHoldSeconds(paHead, backFromField, speed, 1.8f), 1e-6f);
 
+        // issue #3547: 自分で出したバントが決まらなかった球のあと、判定から次の球の動きまでを5秒にそろえる
+        [TestCase(1.09f, 5.1f)]   // 空振り
+        [TestCase(0.73f, 5.1f)]   // 見逃し・ボール
+        [TestCase(0.45f, 5.7f)]   // ファウル
+        [TestCase(1.09f, 3.6f)]   // 返球の収録が無い端末
+        public void AfterAnUndecidedBunt_FiveSecondsToThink(float callAt, float interval)
+        {
+            foreach (var speed in new[] { 0.5f, 1f, 2f })
+            {
+                float next = interval + MatchLiveController.BuntThinkExtra(speed, interval, callAt), accept = next - DuelStageRig.WindupSeconds - callAt;
+                Assert.AreEqual(5f, accept, 1e-4f);
+            }
+            Assert.AreEqual(3.75f, MatchLiveController.TacticsAcceptRealSeconds(2f, 5f), 1e-4f, "2倍速は等速の3/4");
+        }
+
+        [Test]
+        public void AfterAnUndecidedBunt_NothingIsAdded_At4x_OrWhenThereIsAlreadyEnoughTime()
+        {
+            Assert.AreEqual(0f, MatchLiveController.BuntThinkExtra(4f, 5.1f, 1.09f));
+            Assert.AreEqual(0f, MatchLiveController.BuntThinkExtra(1f, 9f, 1.09f), "縮めはしない");
+        }
+
+        /// <summary>守備ビューから戻ったあとの待ちも、実時間は同じ（窓の時計は速度ボタンの倍率で進む）。</summary>
+        [TestCase(1f, 5f)]
+        [TestCase(2f, 3.75f)]
+        public void AfterAnUndecidedBunt_TheHoldAfterTheFieldViewIsTheSame(float speed, float real)
+            => Assert.AreEqual(real, MatchLiveController.BuntThinkHoldSeconds(speed) / speed, 1e-4f);
+
         [TestCase(0.5f)]
         [TestCase(1f)]
         [TestCase(2f)]

@@ -164,6 +164,8 @@ namespace KokoSim.EditorTests
                 bool caught = o is DuelPitchOutcome.Take or DuelPitchOutcome.CalledStrike or DuelPitchOutcome.SwingMiss or DuelPitchOutcome.FoulContact;
                 Assert.That(MatchLiveController.ReturnsBall(o, 1f, false), Is.EqualTo(caught), o + " の球で返球を見せるか");
                 Assert.That(MatchLiveController.ReturnsBall(o, 2f, false), Is.False, "2倍速では返球を見せない");
+                Assert.That(MatchLiveController.ReturnsBall(o, 2f, false, longGap: true), Is.EqualTo(caught), "バントが決まらず間を空ける球は、2倍速でも返球を見せる（issue #3547）");
+                Assert.That(MatchLiveController.ReturnsBall(o, 4f, false, longGap: true), Is.False, "4倍速では見せない");
                 Assert.That(MatchLiveController.ReturnsBall(o, 1f, true), Is.False, "盗塁・挟殺・守備ビューのファウルが続く球では返球を見せない");
             }
         }
@@ -213,6 +215,34 @@ namespace KokoSim.EditorTests
             Assert.That(set, Is.LessThan(cut), "セットに入る前に振りかぶった");
             Assert.That(cut, Is.EqualTo(AfterFoul - DuelStageRig.WindupSeconds).Within(0.05f), "采配カードを押せる時間が、足した間と合わない");
             Assert.That(step, Is.LessThan(0.6f), "球が飛んでいる間に跳んだ");
+        }
+
+        /// <summary>バントが決まらず考える間を空けた球（issue #3547）: 投手は返球を受けたあと、足した間だけ球を持ったセットで待ち、ちょうど延ばした時刻に振りかぶる。</summary>
+        [Test]
+        public void WhenTheGapIsStretched_ThePitcherWaitsAtSet_AndTheWindupMovesByTheSameAmount(
+            [Values(false, true)] bool left, [Values(DuelPitchOutcome.SwingMiss, DuelPitchOutcome.CalledStrike, DuelPitchOutcome.FoulContact)] DuelPitchOutcome outcome)
+        {
+            float gap = outcome == DuelPitchOutcome.FoulContact ? AfterFoul : WithReturn;
+            _rig.SetHandedness(false, left); _rig.ResetForNewPlateAppearance(); _rig.OnPitchWindup(0.47f);
+            for (int i = 0; i < Mathf.RoundToInt(DuelStageRig.WindupSeconds / Dt); i++) _rig.Tick(Dt);
+            _rig.OnPitchReleased(gap, outcome, new DuelPitchFlight(0.05f, 0.75f, 0.05f, 0.75f, 0.47f, 0.4f, 0.1f, 135f));
+            Assert.That(_rig.BeginReturnThrow(), Is.True, "返球が始まらない");
+            float extra = MatchLiveController.BuntThinkExtra(1f, gap, _rig.CallMomentSeconds), call = _rig.CallMomentSeconds, set = -1f, cut = -1f;
+            Assert.That(extra, Is.GreaterThan(0.5f), "前提: 間が足りず、足すことになる");
+            _rig.ShiftNextRelease(extra);
+            for (int i = 1; i <= Mathf.RoundToInt((gap + extra) / Dt) && cut < 0f; i++)
+            {
+                _rig.Tick(Dt); float t = i * Dt; var p = _rig.ReturnPoseForTest();
+                if (_rig.HasCutToNextWindup) { cut = t; break; }
+                if (set < 0f && _rig.ReturnThrowForTest.Pitcher == 3) set = t;
+                if (set >= 0f && t > set + 0.4f)
+                {
+                    Assert.That(p.PitcherAtSet, Is.True, $"{t:F2}秒: 投手がセットで止まっていない");
+                    Assert.That(p.BallInPitcherHand, Is.True, $"{t:F2}秒: 球が投手の手に無い");
+                }
+            }
+            Assert.That(set, Is.InRange(0f, cut - 0.5f), "セットに入って待つ");
+            Assert.That(cut - call, Is.EqualTo(MatchLiveController.BuntThinkSeconds).Within(0.05f), "判定から次の球の動きまで");
         }
 
         /// <summary>守備ビューから打席の途中へ戻ったら、投手は球を持ったセットで待つ（投げ終わりの続きを動かさない・勝手に振りかぶらない）。</summary>

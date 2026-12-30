@@ -1443,6 +1443,7 @@ namespace KokoSim.Unity.Match
             _windowClock = _windowCarry;
             _windowCarry = 0f;
             _windowHold = WindowHoldSeconds(head, _windupAfterFieldPlay, _speed, paHeadDwellSeconds);
+            if (!head && _windowHold > 0f && _buntUndecided) _windowHold = BuntThinkHoldSeconds(_speed);
             if (!head && _windowHold > 0f) _duelRig?.SettlePitcherAfterFieldView();
             _inPitchPhase = false;
             UpdateControlState();
@@ -3208,8 +3209,9 @@ namespace KokoSim.Unity.Match
             _pendingFoulFlight = pt.Kind == KokoSim.Engine.Match.AtBat.PitchKind.Foul ? pt.FoulFlight : null;
 
             _pitchBallVisible = _pendingFoulFlight == null && !(isLast && play != null);
-            _returnThrowExtra = 0f;
+            _returnThrowExtra = _buntThinkExtra = 0f;
             _foulClockShift = 0f;
+            _buntUndecided = !isLast && IsBuntSign(pt) && _atBat != null && _atBat.IsTop == _managerIsAway;
             if (_pitchBallVisible)
                 _view.SetPlay(PitchPlaybackFactory.PitchOnly(q.First, q.Second, q.Third));
             else
@@ -3268,6 +3270,9 @@ namespace KokoSim.Unity.Match
                     _duelRig.ShiftNextRelease(-_returnThrowExtra);   // 始められなかった＝いままでの間へ戻す（予約済みの振りかぶりも同じだけ早める）
                     _returnThrowExtra = 0f;
                 }
+                // 自分で出したバントが決まらなかった: 続けるかを考える間を足す（issue #3547）。投手の予約も同じだけ遅らせる
+                _buntThinkExtra = _buntUndecided && !PlayFollows(q) ? BuntThinkExtra(_speed, DuelPitchInterval, _duelRig.CallMomentSeconds) : 0f;
+                _duelRig.ShiftNextRelease(_buntThinkExtra);
                 // 優勝を決める三振: 球が捕手に届いた直後から、対決ビューのまま投手がガッツポーズ（2026-12-30 オーナー指摘）
                 if (isLast && pt.StrikesAfter >= 3 && (outcome == DuelPitchOutcome.SwingMiss || outcome == DuelPitchOutcome.CalledStrike)
                     && StrikeoutWinsTitle())
@@ -3288,20 +3293,40 @@ namespace KokoSim.Unity.Match
         private float _returnThrowExtra;   // この球のあと、捕手が投手へ投げるために足した間[s]。0＝投げない（issue #3296・#3525）
 
         /// <summary>この球を離してから次の球を離すまで[s]。返球を見せる球だけ長い。リグの予約と試合の時計は、必ずこの同じ値を使う。</summary>
-        private float DuelPitchInterval => duelPitchIntervalSeconds + _returnThrowExtra;
+        private float DuelPitchInterval => duelPitchIntervalSeconds + _returnThrowExtra + _buntThinkExtra;
+
+        private bool _buntUndecided;       // この球は、プレイヤーが出したバントの指示で、打席が続く（空振り・見逃し・ボール・ファウル）
+        private float _buntThinkExtra;     // そのあと、次もバントさせるかを考えるために足した間[s]（issue #3547）
+
+        /// <summary>
+        /// バントの指示（送りバント・セーフティ・スクイズ）が決まらなかったあと、判定が出てから投手が次の球の動きに入る（＝采配カードの締切）までの秒
+        /// （等速・issue #3547）。指示は1球ごとに解けるので、続けるか打たせるかをここで決める。
+        /// </summary>
+        internal const float BuntThinkSeconds = 5f;
+
+        /// <summary>次の球までの間 <paramref name="interval"/> に足す秒。判定は球を離して <paramref name="callAt"/> 秒後、締切は次に離す <see cref="DuelStageRig.WindupSeconds"/> 秒前。4倍速は流す速さ＝足さない。</summary>
+        internal static float BuntThinkExtra(float speed, float interval, float callAt)
+            => speed < 4f ? Mathf.Max(0f, callAt + BuntThinkSeconds + DuelStageRig.WindupSeconds - interval) : 0f;
+
+        /// <summary>守備ビュー（スクイズの挟殺・暴投など）から戻ったあとに待つ秒（試合の時計）。2倍速は、対決ビューのままの球と同じ割合の実時間を残す。</summary>
+        internal static float BuntThinkHoldSeconds(float speed) => BuntThinkSeconds * speed / PitchClockScale(speed, true);
+
+        /// <summary>この球の続きを守備ビューで見せるか（盗塁・スクイズの挟殺・暴投や捕逸・振り逃げ・守備ビューのファウル）。</summary>
+        private bool PlayFollows(QueuedPitch q)
+            => q.Live?.StealPlay != null || q.Live?.SqueezeRundownPlay != null || q.Live?.BatteryMissPlay != null || q.Live?.DropThirdStrikePlay != null
+               || (_pendingFoulFlight != null && _pendingFoulFlight.FoulView != KokoSim.Engine.Match.Fielding.FoulViewKind.None);
 
         /// <summary>
         /// この球のあとに捕手の返球を見せるか（オーナー承認 2026-12-26・issue #3296）。捕手が捕って打席が続く球と、
         /// 対決ビューのまま見せるファウル（新しい球を投げる・issue #3525）。守備ビューで見せるファウル・打球・死球・後逸と、この球で盗塁や
-        /// 挟殺が起きるとき、2倍速以上のときは、いままでの間のまま。
+        /// 挟殺が起きるとき、2倍速以上のときは、いままでの間のまま。バントが決まらず間を空ける球（issue #3547）だけは、2倍速でも見せて間を埋める。
         /// </summary>
         private bool ReturnsBallAfter(DuelPitchOutcome outcome, QueuedPitch q)
-            => ReturnsBall(outcome, _speed, playFollows: q.Live?.StealPlay != null || q.Live?.SqueezeRundownPlay != null
-                || (_pendingFoulFlight != null && _pendingFoulFlight.FoulView != KokoSim.Engine.Match.Fielding.FoulViewKind.None)) && _duelRig.CanReturnThrow;
+            => ReturnsBall(outcome, _speed, PlayFollows(q), _buntUndecided) && _duelRig.CanReturnThrow;
 
         /// <summary>返球を見せる球の条件（<see cref="ReturnsBallAfter"/> の判断だけ・検査用に分けてある）。</summary>
-        internal static bool ReturnsBall(DuelPitchOutcome outcome, float speed, bool playFollows)
-            => speed <= 1f && !playFollows
+        internal static bool ReturnsBall(DuelPitchOutcome outcome, float speed, bool playFollows, bool longGap = false)
+            => (speed <= 1f || (longGap && speed < 4f)) && !playFollows
                && outcome is DuelPitchOutcome.Take or DuelPitchOutcome.CalledStrike or DuelPitchOutcome.SwingMiss or DuelPitchOutcome.FoulContact;
 
         /// <summary>捕手が投手へ投げる球で、次の球までに足す間[s]。</summary>
