@@ -4315,3 +4315,34 @@ captures:
     game_scale: true
     attempts: 1
     cards: [run-contact]
+  - id: contact-grounder-3521
+    name: "ゴロゴー: 遊ゴロで三塁走者がホームへ走る"
+    scenario: contact-grounder-lab
+    manager: away
+    view: panel
+    attempts: 1
+    cards: [run-contact]
+    video: {from: release-0.6, to: end, fps: 15}
+  - id: contact-grounder-out-3521
+    name: "ゴロゴー: 遊ゴロで三塁走者が本塁でアウト"
+    scenario: contact-grounder-out-lab
+    manager: away
+    view: panel
+    attempts: 1
+    cards: [run-contact]
+    video: {from: release-0.6, to: end, fps: 15}
+  - id: contact-grounder-nocard-3521
+    name: "同じ遊ゴロ・指示なし"
+    scenario: contact-grounder-lab
+    manager: away
+    view: panel
+    attempts: 1
+    video: {from: release-0.6, to: end, fps: 15}
+  - id: contact-liner-3521
+    name: "ゴロゴー: 内野ライナーで三塁走者が飛び出し、戻りの勝負になる"
+    scenario: contact-liner-lab
+    manager: away
+    view: panel
+    attempts: 1
+    cards: [run-contact]
+    video: {from: release-0.6, to: end, fps: 15}

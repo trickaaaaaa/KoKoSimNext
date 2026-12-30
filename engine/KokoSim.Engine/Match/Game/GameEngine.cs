@@ -3497,7 +3497,6 @@ public static partial class GameEngine
         // 前の半回の最後の打席で続けられなくなった選手を、ほかの采配より先に代える（issue #3305）。
         ReplaceForcedOut(p, ctx, rng, inning, isTop);
 
-        offense.SetContactPlay(false);   // 盗塁死などで打席の途中に終わった回の指示を、次の攻撃へ持ち越さない（issue #3521）
         // イニング頭は投手が落ち着いて入り直す（動揺はイニングを跨がない）。
         defense.ClearRattled();
         offense.NoteClock(inning);
@@ -3544,6 +3543,10 @@ public static partial class GameEngine
         if (bases.First is { } seededFirst) responsible[seededFirst] = defense.CurrentPitcher;
         if (bases.Second is { } seededSecond) responsible[seededSecond] = defense.CurrentPitcher;
         if (bases.Third is { } seededThird) responsible[seededThird] = defense.CurrentPitcher;
+
+        // 盗塁死などで打席の途中に終わった回の指示を、次の攻撃へ持ち越さない（issue #3521）。三塁に走者がいる所から始まる場面
+        // （シナリオの途中開始）だけは、1球目の前に押した指示を残す。
+        if (!ContactPlayRules.IsAvailable(bases.Third is not null, outs)) offense.SetContactPlay(false);
 
         // 局面スナップショットを半回の頭で更新する（issue #2467）。更新が打席の決着と半回の終わりだけだと、最初の窓
         // （タイブレークの先頭打者の1球目の前）で塁・アウト・表裏が前の半回の「3アウト」のまま残り、交代パネルが

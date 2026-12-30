@@ -129,6 +129,40 @@ public sealed class ContactPlayTests
         Assert.True(stayed > 20);
     }
 
+    /// <summary>撮影の場面（contact-*-lab）が狙いどおりになる。指示なしなら三塁に残り、アウトは打者の1つだけ。</summary>
+    [Theory]
+    [InlineData("contact-grounder-lab", 1, 0)]
+    [InlineData("contact-grounder-out-lab", 0, 1)]
+    [InlineData("contact-liner-lab", 0, 2)]
+    public void FilmedScenes_ComeOutAsNamed(string id, int runs, int outs)
+    {
+        Assert.True(KokoSim.Config.DebugScenarioLoader.LoadFromRepoOrEmpty().TryGet(id, out var def), id + " が無い");
+        (int Runs, int Outs) Play(bool on)
+        {
+            var built = ScenarioBuilder.Build(def, new GameContext(), 1UL);
+            var prog = new MatchProgression(built.Away, built.Home, built.Ctx, built.Seed, built.Start);
+            if (ForcedOutcomes.TryParse(def.Force, out var force)) prog.ForceNext(force);
+            if (on) prog.SetContactPlay(offenseIsAway: true, on: true);
+            while (prog.PlayLog.Count == 0 && prog.AdvancePitch() != AdvancePitchResult.Finished) { }
+            return (prog.PlayLog[0].RunsScored, prog.PlayLog[0].OutsThisPa);
+        }
+        Assert.Equal((runs, outs), Play(true));
+        Assert.Equal((0, 1), Play(false));
+    }
+
+    /// <summary>三塁に走者がいる所から始まる場面で、1球目の前に押しても効く（回の頭で消えない）。</summary>
+    [Fact]
+    public void PressedBeforeTheFirstPitchOfAScenario_StillWorks()
+    {
+        var prog = Scene(1, 1);
+        prog.SetContactPlay(offenseIsAway: true, on: true);
+        prog.AdvancePitch();
+        Assert.True(prog.ContactPlayOn(offenseIsAway: true) || prog.PlayLog.Count > 0);
+        if (prog.PlayLog.Count > 0) return;
+        while (prog.PlayLog.Count == 0 && prog.AdvancePitch() != AdvancePitchResult.Finished) { }
+        Assert.False(prog.ContactPlayOn(offenseIsAway: true));   // 打席が終わると消える
+    }
+
     /// <summary>2アウトでは押しても試合が変わらない。0アウトでは変わる試合がある。保存から再生しても同じ結果になる。</summary>
     [Fact]
     public void ChangesOnlyTheScenesItIsFor_AndReplaysTheSame()
@@ -137,6 +171,8 @@ public sealed class ContactPlayTests
         {
             var prog = Scene(seed, outs);
             prog.AdvancePitch();
+            // 普通の守備では指示がなくても多くのゴロで走る（issue #3520）＝指示の差が出る前進守備で比べる。
+            prog.SetStandingDefense(teamIsAway: false, null, null, DefenseDepth.In, null);
             if (on) prog.SetContactPlay(offenseIsAway: true, on: true);
             while (prog.AdvancePitch() != AdvancePitchResult.Finished) { }
             save = prog.Save();

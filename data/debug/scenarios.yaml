@@ -959,6 +959,37 @@ scenarios:
     force: LateRelayToFirst
     seed: 20262462
 
+  # ゴロゴー（issue #3521）。8回表の同点・1死三塁＝相手の内野が必ず前に来る場面。遊ゴロは強制発動、ライナーは種で選ぶ（ContactPlayTests が見張る）
+  - id: contact-grounder-lab
+    name: 8回表同点1死三塁の遊ゴロ・ゴロゴーなら生還
+    away: { school: "AI:tier=C", score: 1 }
+    home: { school: "AI:tier=C;tactics", score: 1 }
+    inning: 8
+    top: true
+    outs: 1
+    bases: [3]
+    force: LateRelayToFirst
+    seed: 20263521
+  - id: contact-grounder-out-lab
+    name: 8回表同点1死三塁の遊ゴロ・ゴロゴーなら本塁でアウト
+    away: { school: "AI:tier=C", score: 1 }
+    home: { school: "AI:tier=C;tactics", score: 1 }
+    inning: 8
+    top: true
+    outs: 1
+    bases: [3]
+    force: LateRelayToFirst
+    seed: 20263002
+  - id: contact-liner-lab
+    name: 8回表同点1死三塁のショートライナー・ゴロゴーなら戻れない
+    away: { school: "AI:tier=C", score: 1 }
+    home: { school: "AI:tier=C;tactics", score: 1 }
+    inning: 8
+    top: true
+    outs: 1
+    bases: [3]
+    seed: 20265926
+
   # 1点で負けが決まる場面の内野ゴロ（issue #2435）。打球は強制発動（遊ゴロ）・本塁のアウト／セーフはシードで選ぶ（RunEndsGameScenarioTests が見張る）
   - id: walkoff-home-throw-out-lab
     name: 9回裏同点・無死満塁の遊ゴロ・本塁で封殺（アウト）
