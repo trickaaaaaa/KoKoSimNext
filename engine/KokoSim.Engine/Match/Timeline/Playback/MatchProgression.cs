@@ -1143,6 +1143,13 @@ public sealed partial class MatchProgression
     public DuelFieldIdentity CurrentDefenseIdentity(bool offenseIsTop)
         => DuelFieldIdentity.Build(_p.OffenseOf(!offenseIsTop));
 
+    /// <summary>
+    /// 打者の体つき（0＝細身〜1＝がっしり。<see cref="BodyBuild"/>）。名簿から引くので、交代した選手でも答える。見つからなければ細身。
+    /// 観測専用・試合結果に影響しない。
+    /// </summary>
+    public double BodyBuildOf(bool offenseIsTop, int? sourceId, string name)
+        => _p.OffenseOf(offenseIsTop).FindOnRoster(sourceId, name) is { } p ? BodyBuild.Of(p.Power) : 0.0;
+
     /// <summary>確定済み打席のプレー記録（観測専用・読み取りのみ）。本日成績の略記列は UI がここから引く。</summary>
     public IReadOnlyList<PlayLogEntry> PlayLog => _p.Log;
 

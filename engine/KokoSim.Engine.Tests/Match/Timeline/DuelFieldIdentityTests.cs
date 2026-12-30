@@ -46,10 +46,10 @@ public sealed class DuelFieldIdentityTests
         var identity = DuelFieldIdentity.Build(MakeDefense());
 
         Assert.Equal(9, identity.Defense.Count);
-        Assert.Equal(new DuelPlayerIdentity("投手", 1), identity.Defense[FieldPosition.Pitcher]);
-        Assert.Equal(new DuelPlayerIdentity("捕手", 2), identity.Defense[FieldPosition.Catcher]);
-        Assert.Equal(new DuelPlayerIdentity("遊撃手", 6), identity.Defense[FieldPosition.Shortstop]);
-        Assert.Equal(new DuelPlayerIdentity("右翼手", 9), identity.Defense[FieldPosition.RightField]);
+        Assert.Equal(new DuelPlayerIdentity("投手", 1) { Build = BodyBuild.Of(new Player().Power) }, identity.Defense[FieldPosition.Pitcher]);
+        Assert.Equal(new DuelPlayerIdentity("捕手", 2) { Build = BodyBuild.Of(new Player().Power) }, identity.Defense[FieldPosition.Catcher]);
+        Assert.Equal(new DuelPlayerIdentity("遊撃手", 6) { Build = BodyBuild.Of(new Player().Power) }, identity.Defense[FieldPosition.Shortstop]);
+        Assert.Equal(new DuelPlayerIdentity("右翼手", 9) { Build = BodyBuild.Of(new Player().Power) }, identity.Defense[FieldPosition.RightField]);
     }
 
     [Fact]
@@ -60,6 +60,6 @@ public sealed class DuelFieldIdentityTests
 
         var identity = DuelFieldIdentity.Build(defense);
 
-        Assert.Equal(new DuelPlayerIdentity("控え右翼手", 15), identity.Defense[FieldPosition.RightField]);
+        Assert.Equal(new DuelPlayerIdentity("控え右翼手", 15) { Build = BodyBuild.Of(new Player().Power) }, identity.Defense[FieldPosition.RightField]);
     }
 }

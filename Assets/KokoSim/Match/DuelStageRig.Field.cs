@@ -133,6 +133,7 @@ namespace KokoSim.Unity.Match
                 _fieldMirror[pos] = WrapInMirrorNode(a, "mirror-" + pos);
             }
             ApplyFielderHandedness();
+            ApplyDefenseBuilds();
 
             // 投手・捕手も打球中は守備陣の一員として動く（engine の Moves に入る）。
             // 待機は対決用のクリップ（投球・捕手の構え）ではなく守備の待機を使い、
@@ -5116,7 +5117,7 @@ namespace KokoSim.Unity.Match
                 if (a?.Go == null) continue;
                 a.Go.SetActive(on);
                 a.Enabled = on;
-                if (on) ResetRunnerActor(a);
+                if (on) { ResetRunnerActor(a); SetBuild(a, (float)(play.Runners[i].Identity?.Build ?? 0.0)); }
             }
             for (int i = 0; i < n; i++) _runnerMotion.Add(new RunnerMotion { Ladder = -1, Yaw = 0f });
         }
@@ -6892,6 +6893,7 @@ namespace KokoSim.Unity.Match
             }
             PlaceFieldCastAtDefault();
             ApplyFielderHandedness();   // プレー中に守備交代があれば、ここで当て直す（issue #795）
+            ApplyDefenseBuilds();
             SetFieldCastVisible(false);
             HideBall();
             ClearPreviewFrame();

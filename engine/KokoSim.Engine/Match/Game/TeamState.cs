@@ -1589,6 +1589,18 @@ public sealed partial class TeamState
     /// <summary>まだ使っていない控え（名簿順＝背番号順）。交代UIの指名候補。</summary>
     public IReadOnlyList<Player> AvailableReserves => _reserves;
 
+    /// <summary>この試合の名簿（出場中・控え・退いた選手）から引く。校内IDがあればIDで、無ければ名前で。</summary>
+    public Player? FindOnRoster(int? sourceId, string name)
+    {
+        Player? byName = null;
+        foreach (var p in Nation.StrengthTeamFactory.AllPlayers(_team))
+        {
+            if (sourceId is { } id && p.SourceId == id) return p;
+            if (byName is null && p.Name == name) byName = p;
+        }
+        return byName;
+    }
+
     private void Retire(Player key)
     {
         if (_retired.Add(key)) _retiredOrder.Add(key);
