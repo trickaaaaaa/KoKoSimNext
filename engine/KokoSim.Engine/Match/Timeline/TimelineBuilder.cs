@@ -2271,16 +2271,97 @@ public static partial class TimelineBuilder
         var catchAt = ContactAt + (play.FieldedAtSeconds ?? play.HangTimeSeconds);
         var t1 = ContactAt + target.DoubledOffThrowArriveSeconds!.Value - baserunning.DoubledOffTagSeconds;
         var t0 = Math.Min(t1 - 0.05, catchAt + baserunning.DoubledOffTransferSeconds);
+        var receiver = ReturnThrowReceiver(timeline, first, coverPos, play.FielderRole, t1);
+        // だれも間に合わず、捕った野手が自分で踏めるなら、投げずに運ぶ（一塁手が一塁の近くで捕ったライナーなど・issue #3540）。
+        // 悪送球になった球は必ず投げる（逸れる絵が要る）。
+        if (receiver.ArriveAt > t1 && play.FielderRole is { } catcher && !IsWildReturnThrow(target))
+        {
+            var tagAt = t1 + baserunning.DoubledOffTagSeconds;
+            var carry = new List<BallSegment>(timeline.Ball)
+            {
+                new()
+                {
+                    Kind = BallSegmentKind.Carry, T0 = catchAt, T1 = tagAt, From = fieldPoint, To = first,
+                    FromRole = catcher, ToRole = catcher, ToBase = BaseName(target.FromBase),
+                },
+            };
+            var carried = WithCarryLeg(timeline, timeline.Moves, catcher, first, catchAt, tagAt, carry);
+            if (!ReferenceEquals(carried, timeline.Moves))
+                return timeline with { Ball = carry, Moves = carried, Duration = Math.Max(timeline.Duration, tagAt + 0.6) };
+        }
         var ball = new List<BallSegment>(timeline.Ball)
         {
             new()
             {
                 Kind = BallSegmentKind.Throw, T0 = t0, T1 = t1, From = fieldPoint, To = first,
-                FromRole = play.FielderRole, ToRole = CoverRoleAt(timeline, first, coverPos),
+                FromRole = play.FielderRole, ToRole = receiver.Role,
                 ToBase = BaseName(target.FromBase),
             },
         };
-        return timeline with { Ball = ball, Duration = Math.Max(timeline.Duration, t1 + 0.6) };
+        return timeline with
+        {
+            Ball = ball, Moves = WithBaseCoverLeg(receiver.Plan, receiver.Role, first, t1), Duration = Math.Max(timeline.Duration, t1 + 0.6),
+        };
+    }
+
+    /// <summary>塁に入る野手が、打った瞬間から走り出すまで[s]。</summary>
+    private const double CoverReactSeconds = 0.35;
+
+    /// <summary>
+    /// 戻し送球を受けに塁へ入る野手（issue #3540）。陣形がその塁へ割り当てた野手→その塁の本来の野手→近くの内野手・投手の順に見て、
+    /// 球より先に着ける最初の1人。今の動き（中継・バックアップ）のままでは間に合わなければ、それをやめて塁へ向かう形で見直す
+    /// （<c>Plan</c>＝やめた動きを除いた絵）。だれも間に合わなければ、いちばん早く着く1人（<c>ArriveAt</c> が球より遅い）。捕った本人は除く。
+    /// 三遊間側の内野への打球は、遊撃手と三塁手がどちらも捕りに行く役なので、陣形表に三塁へ入る野手がいない。
+    /// </summary>
+    private static (FieldPosition Role, double ArriveAt, PlayTimeline Plan) ReturnThrowReceiver(
+        PlayTimeline timeline, TimelinePoint bag, FieldPosition guard, FieldPosition? catcher, double ballArrive)
+    {
+        var others = guard == FieldPosition.FirstBase
+            ? new[] { FieldPosition.Pitcher, FieldPosition.SecondBase }
+            : new[] { FieldPosition.Shortstop, FieldPosition.Pitcher };
+        var candidates = new[] { CoverRoleAt(timeline, bag, guard), guard, others[0], others[1] };
+        var best = (Role: guard, ArriveAt: double.PositiveInfinity, Plan: timeline);
+        foreach (var free in new[] { false, true })
+        {
+            foreach (var role in candidates)
+            {
+                if (role == catcher) continue;
+                var plan = free ? timeline with { Moves = timeline.Moves.Where(m => m.Role != role).ToList() } : timeline;
+                var (t0, from) = CoverLegStart(plan, role, bag);
+                var arrive = t0 + Distance(from, bag) / new FielderAttributes().SprintSpeedMps;
+                if (arrive <= ballArrive) return (role, arrive, plan);
+                if (arrive < best.ArriveAt) best = (role, arrive, plan);
+            }
+        }
+        return best;
+    }
+
+    /// <summary>塁へ入るレッグの出発（時刻・点）。既にその塁へ向かっていればそのレッグ、ほかの用があれば終えた後、無ければ打った直後。</summary>
+    private static (double T0, TimelinePoint From) CoverLegStart(PlayTimeline timeline, FieldPosition role, TimelinePoint bag)
+    {
+        var t0 = ContactAt + CoverReactSeconds;
+        foreach (var m in timeline.Moves)
+        {
+            if (m.Role != role) continue;
+            if (m.Task == FielderTask.CoverBase && Distance(m.To, bag) < 1.0) return (m.T0, FielderPositionAt(timeline, role, m.T0));
+            t0 = Math.Max(t0, m.T1);
+        }
+        return (t0, FielderPositionAt(timeline, role, t0));
+    }
+
+    /// <summary>その塁へ入るレッグを足す（既にあれば、急ぎ度を球の到着 <paramref name="ballArrive"/> へ引き直す）。表示専用。</summary>
+    private static IReadOnlyList<FielderMove> WithBaseCoverLeg(PlayTimeline timeline, FieldPosition role, TimelinePoint bag, double ballArrive)
+    {
+        var sprint = Math.Max(4.0, new FielderAttributes().SprintSpeedMps);
+        foreach (var m in timeline.Moves)
+            if (m.Role == role && m.Task == FielderTask.CoverBase && Distance(m.To, bag) < 1.0)
+                return RepaceCoverLeg(timeline, timeline.Moves, role, bag, ballArrive, sprint);
+        var (t0, from) = CoverLegStart(timeline, role, bag);
+        if (Distance(from, bag) < 0.5) return timeline.Moves;
+        return new List<FielderMove>(timeline.Moves)
+        {
+            new() { Role = role, T0 = t0, T1 = CoverLegEnd(t0, Distance(from, bag), ballArrive, sprint), To = bag, Task = FielderTask.CoverBase },
+        };
     }
 
     /// <summary>

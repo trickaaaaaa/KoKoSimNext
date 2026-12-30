@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Fielding;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Timeline;
+using KokoSim.Engine.Match.Timeline.Playback;
 using KokoSim.Engine.Players;
 using Xunit;
 
@@ -131,6 +133,61 @@ public sealed class DoubledOffDepictionTests
         var before = tl.Ball.Count;
         tl = TimelineBuilder.AppendDoubledOffThrow(tl, ShallowFlyOut(), moves, Field, Baserunning);
         Assert.Equal(before, tl.Ball.Count);
+    }
+
+    /// <summary>捕った打球と、飛び出した走者の戻り（送球は捕球から <paramref name="throwSeconds"/> 秒でタッチまで終わる）の絵。</summary>
+    private static PlayTimeline Caught(FieldPosition by, double x, double z, double hang, int baseNo, double throwSeconds)
+    {
+        var play = new FieldingPlay
+        {
+            Result = BattedBallResult.Out, IsFly = true, LandingX = x, LandingZ = z, HangTimeSeconds = hang, ApexHeightM = 3.0,
+            RangeM = Math.Sqrt(x * x + z * z), BearingDeg = Math.Atan2(x, z) * 180.0 / Math.PI, FielderRole = by,
+            FieldedAtSeconds = hang, BatterToFirstSeconds = 4.2,
+        };
+        var moves = new List<RunnerMove>
+        {
+            new(new Player { Speed = 40 }, baseNo, baseNo, Out: true)
+                { DoubledOffThrowArriveSeconds = hang + throwSeconds, DoubledOffLeadM = 10.0, DoubledOffMaxLeadM = 12.0 },
+        };
+        var tl = TimelineBuilder.BuildBattedBall(play, Field.StandardAlignment(), Field, null, runnersOn: true, TimelineBuilder.DescribeResult(play));
+        tl = TimelineBuilder.AppendRunnerLegs(tl, moves, Field, Baserunning, Fielding, flyCaughtAtSeconds: hang);
+        return TimelineBuilder.AppendDoubledOffThrow(tl, play, moves, Field, Baserunning);
+    }
+
+    private static double DistanceAt(PlayTimeline tl, FieldPosition role, double t, TimelinePoint bag)
+    {
+        var at = PlaybackEvaluator.FielderAt(PlayTimelineAdapter.ToPlaybackPlay(tl), role, t).Pos;
+        return Math.Sqrt(Math.Pow(at.X - bag.X, 2) + Math.Pow(at.Y - bag.Z, 2));
+    }
+
+    /// <summary>戻し送球が着くとき、受け手がその塁に居る（issue #3540）。直す前は、遊撃手が捕ると三塁手が守備位置に立ったままだった。</summary>
+    [Theory]
+    [InlineData(FieldPosition.Shortstop, -13.0, 36.0, 1.2, 3, 1.4)]     // 遊撃手のライナー→三塁（陣形表に三塁へ入る野手がいない）
+    [InlineData(FieldPosition.SecondBase, 11.0, 37.0, 1.2, 3, 1.8)]
+    [InlineData(FieldPosition.Shortstop, -8.0, 49.0, 2.5, 2, 0.8)]      // 遊撃手の後ろの飛球→二塁（二塁手は中継に出ていた）
+    [InlineData(FieldPosition.FirstBase, 39.0, 36.0, 5.4, 1, 1.0)]      // 一塁手のファウルフライ→一塁（自分へ投げていた）
+    [InlineData(FieldPosition.Shortstop, -13.0, 36.0, 1.2, 1, 1.9)]
+    public void ReceiverIsOnTheBag_WhenTheReturnThrowArrives(FieldPosition by, double x, double z, double hang, int baseNo, double throwSeconds)
+    {
+        var tl = Caught(by, x, z, hang, baseNo, throwSeconds);
+        var bagName = baseNo == 1 ? "first" : baseNo == 2 ? "second" : "third";
+        var thr = Assert.Single(tl.Ball, b => b.Kind == BallSegmentKind.Throw && b.ToBase == bagName);
+        Assert.NotEqual(thr.FromRole, thr.ToRole);
+        Assert.InRange(DistanceAt(tl, thr.ToRole!.Value, thr.T1, thr.To), 0.0, 1.0);
+        // 打つ前から塁へ向かわない
+        Assert.All(tl.Moves.Where(m => m.Role == thr.ToRole), m => Assert.True(m.T0 >= TimelineBuilder.ContactAt - 1e-9));
+    }
+
+    /// <summary>一塁手が一塁の近くで捕ったライナーは、だれも間に合わなければ自分で踏む（自分へ投げない・issue #3540）。</summary>
+    [Fact]
+    public void FirstBaseman_StepsOnTheBagHimself_WhenNobodyCanCover()
+    {
+        var tl = Caught(FieldPosition.FirstBase, 18.0, 25.0, 1.0, 1, 1.1);
+        Assert.DoesNotContain(tl.Ball, b => b.Kind == BallSegmentKind.Throw && b.ToBase == "first");
+        var carry = Assert.Single(tl.Ball, b => b.Kind == BallSegmentKind.Carry && b.ToBase == "first");
+        Assert.Equal(FieldPosition.FirstBase, carry.ToRole);
+        Assert.Equal(TimelineBuilder.ContactAt + 1.0 + 1.1, carry.T1, 6);   // アウトの時刻は判定のまま
+        Assert.InRange(DistanceAt(tl, FieldPosition.FirstBase, carry.T1, First), 0.0, 1.5);
     }
 
     [Theory]
