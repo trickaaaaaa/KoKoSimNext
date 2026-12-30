@@ -38,8 +38,9 @@ public static class MatchReplayVersion
     /// 5: 打席の途中で継投したとき、交代までの球数・疲労を前の投手へ付けるようにした（采配AI同士は打席途中で替えない＝固定の試合の指紋は不変。issue #2957）。
     /// 5: 3-6 のタッチ併殺が選ばれるようにし、タッチ失敗のあとの本塁への2本目を止めた（起きる試合が少なく、固定の試合に出るとは限らない。issue #2618）。
     /// 6: 試合中の怪我・足つりが能力の低下と強制交代になるようにした（起きる試合が少なく指紋に出ないことがある・issue #3305）。
+    /// 7: 自分で盗塁の指示を出した球は、2ストライクになるまで打者が見送るようにした（采配AIの盗塁は変えない＝指紋に出ない。issue #3523）。
     /// </summary>
-    public const int Schema = 6;
+    public const int Schema = 7;
 
     private static readonly Lazy<string> Probe = new(Compute, LazyThreadSafetyMode.ExecutionAndPublication);
 

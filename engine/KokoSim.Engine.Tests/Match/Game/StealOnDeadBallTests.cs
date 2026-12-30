@@ -184,6 +184,7 @@ public sealed class StealOnDeadBallTests
                 });
             if (prog.AdvancePitch() != AdvancePitchResult.Pitch) continue;
             prog.SetStealAttempt(offenseIsAway: true, StartType.Gamble, StealTarget.Second);
+            prog.SetPitchBattingOverride(offenseIsAway: true, PitchBattingOverride.ForceSwing);   // 盗塁の指示だけだと見送る（issue #3523）
             prog.AdvancePitch();
 
             var lp = prog.LastPitch;

@@ -64,7 +64,12 @@ public sealed class RunnersStartedObservationTests
     [InlineData(42UL)]
     public void Steal_MarksTheRunner_EvenWhenAFoulOrBattedBallCancelsIt(ulong seed)
     {
-        var pitches = Play(seed, (p, away) => p.SetStealAttempt(away, StartType.Gamble, StealTarget.Second));
+        // 盗塁の指示だけの球は打者が見送る（issue #3523）。打球・ファウルで取り消される球も要るので、打順の偶数番だけ「積極的に」を重ねる
+        var pitches = Play(seed, (p, away) =>
+        {
+            p.SetStealAttempt(away, StartType.Gamble, StealTarget.Second);
+            if (p.CurrentAtBat!.BatterOrder % 2 == 0) p.SetPitchBattingOverride(away, PitchBattingOverride.ForceSwing);
+        });
 
         foreach (var (before, lp) in pitches)
         {
