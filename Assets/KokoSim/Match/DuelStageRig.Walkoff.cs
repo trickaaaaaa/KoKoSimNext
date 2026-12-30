@@ -89,6 +89,7 @@ namespace KokoSim.Unity.Match
             public Actor A;
             public int RunnerIdx = -1;      // 守備ビューの走者（-1＝ベンチから出る役者）
             public bool Fielder;            // 守備についていた選手（優勝の場面。走り出すまでは守りの姿勢のまま動かす）
+            public bool Straight;           // 体を進む方向へまっすぐ向けて走る（足の左右は場面が置き直す＝優勝の三振の捕手）
             public bool Winner;             // 人だかりの中心（勝ち越しの走者／本塁打の打者）
             public float TakeoverT = float.PositiveInfinity;   // 走者を再生から引き取る時刻（場面の時計）
             public Vector2 Pos, Slot;
@@ -499,7 +500,7 @@ namespace KokoSim.Unity.Match
             _woPosedThisTick = StepPoseQuantum(deltaTime);
             _woT += deltaTime;
             StepWalkoffScene(deltaTime);
-            if (_woChampion) { PoseChampionCatcher(); StepChampionCamera(); }
+            if (_woChampion) { PoseChampionCatcher(deltaTime); StepChampionCamera(); }
         }
 
         private void StepWalkoffScene(float dt)
@@ -619,7 +620,7 @@ namespace KokoSim.Unity.Match
                 return;
             }
             m.Pos += to / dist * stepM;
-            float moveDir = braking ? TimeoutRunMoveDir : WoSprintMoveDir;
+            float moveDir = m.Straight ? 0f : braking ? TimeoutRunMoveDir : WoSprintMoveDir;
             float vClip = braking ? TimeoutRunVClip : WoSprintVClip;
             m.Yaw = Mathf.MoveTowardsAngle(m.Yaw, YawToward(Vector2.zero, to) - moveDir, 540f * dt);
             a.Speed = Mathf.Clamp(speed / vClip, LocoSpeedMin, LocoSpeedMax);
@@ -740,6 +741,8 @@ namespace KokoSim.Unity.Match
         {
             _chArm = -1f;
             _chDuel = _chFromDuel = _chCatcherUp = false;
+            _chRise = null;
+            _chRunW = 0f;
             if (!_woArmed && !_woActive) return;
             bool wasActive = _woActive;
             _woArmed = false;

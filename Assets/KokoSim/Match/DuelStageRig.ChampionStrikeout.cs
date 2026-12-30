@@ -26,6 +26,8 @@ namespace KokoSim.Unity.Match
         private bool _chFromDuel;        // 対決ビューから続けた場面か
         private bool _chCatcherUp;       // 捕手が捕った形を解いて立ち上がったか
         private float _chCutT;           // マウンドの場面へ切り替わった時刻（場面の時計）
+        private HbBlend _chRise;         // 捕手が捕った形から立ち上がるつなぎ
+        private float _chRunW;           // 捕手の足を走る線の上へ置き直す効き（0〜1）
         private float _chYaw0;           // ガッツポーズへ移る前の投手の根の向き[度]
 
         /// <summary>対決ビューのまま喜びの場面を流しているか（札や投球チャートはまだ残す）。</summary>
@@ -63,7 +65,11 @@ namespace KokoSim.Unity.Match
                     _chYaw0 = m.Yaw;
                     StartWoCheer(m);
                 }
-                else if (m.A == _catcher) m.Delay = ChCatcherRunAt;
+                else if (m.A == _catcher)
+                {
+                    m.Delay = ChCatcherRunAt;
+                    m.Straight = true;
+                }
                 else m.Delay += 0.35f;   // 対決ビューの間に走り出す（画面の外から入ってくる）
             }
             HoldBatterFinish(ChDuelSeconds + 1f);
@@ -75,8 +81,8 @@ namespace KokoSim.Unity.Match
             _woPosedThisTick = stepped;
             _woT += dt;
             StepWalkoffScene(dt);
-            StepChampionCatcher(dt);
-            PoseChampionCatcher();
+            StepChampionCatcher(dt, stepped);
+            PoseChampionCatcher(dt);
         }
 
         /// <summary>対決ビューからマウンドの場面へ切り替える（試合終了の時に呼ぶ）。</summary>
@@ -93,25 +99,26 @@ namespace KokoSim.Unity.Match
         // ---- 捕手 --------------------------------------------------------------------------------
 
         /// <summary>捕った形から立ち上がって両手を突き上げ、そのまま走り出す。手はしばらくして下ろす。</summary>
-        private void StepChampionCatcher(float dt)
+        private void StepChampionCatcher(float dt, bool stepped)
         {
-            WoMember m = null;
-            foreach (var x in _woMembers) if (x.A == _catcher) { m = x; break; }
+            var m = ChampionCatcher();
             if (m == null || _woT < ChCatcherRiseAt) return;
             if (!_chCatcherUp)
             {
                 _chCatcherUp = true;
                 HideBall();   // 球はミットの中
                 var stand = LoadClip(WoStandClipName);
-                CrossfadeActorToClip(_catcher, stand, 0f, 0f, 0.30f);
+                _chRise = HbCapture(_catcher, 0.36f);   // いま見えている形（ミットを着弾点へ寄せた後）から混ぜる
+                WoRelease(_catcher);
+                SetActorClip(_catcher, stand, 0f, 0f);
                 _catcher.IdleClip = stand;
                 _catcher.Speed = 1f;
+                m.Yaw = YawToward(m.Pos, WoCenter);
+                stepped = true;
+                m.PoseDirty = true;
             }
-            if (m.Leg == WoLeg.Wait)
-            {
-                m.Yaw = Mathf.MoveTowardsAngle(m.Yaw, YawToward(m.Pos, WoCenter), 360f * dt);
-                PlaceFielder(_catcher, m.Pos.x, m.Pos.y, m.Yaw);
-            }
+            // 混ぜた後の骨で接地を取り直すと上下に震えるので、ポーズを書き直したコマだけ置く
+            if (m.Leg == WoLeg.Wait && stepped) PlaceFielder(_catcher, m.Pos.x, m.Pos.y, m.Yaw);
         }
 
         /// <summary>手を上げて走る間に残す、肩の左右のひねりと胴の横揺れの割合。走りの収録は腕を振る前提なので、そのままだと胴だけがくねる。</summary>
@@ -121,24 +128,71 @@ namespace KokoSim.Unity.Match
         /// 立ち上がった捕手の両腕（ポーズを書き直したコマだけ・場面が切り替わってからも続く）。手を上げている間は腕を振らないので、
         /// 肩は進む方向へ向けたまま保ち、手のひらも前へ向けておく（収録のひねりを残すと、胴がくねりミットが回る）。
         /// </summary>
-        private void PoseChampionCatcher()
+        private void PoseChampionCatcher(float dt)
         {
-            if (!_chFromDuel || !_chCatcherUp || !_woPosedThisTick || !_catcher.PoseAdvanced) return;
-            float w = Ssr(ChCatcherRiseAt + 0.04f, ChCatcherRiseAt + 0.32f, _woT) * (1f - Ssr(ChCatcherArmsDownAt, ChCatcherArmsDownAt + 0.45f, _woT));
-            if (w <= 0f) return;
-            WoMember m = null;
-            foreach (var x in _woMembers) if (x.A == _catcher) { m = x; break; }
+            if (!_chFromDuel || !_chCatcherUp) return;
+            var m = ChampionCatcher();
             if (m == null) return;
+            if (_chRise != null) _chRise.T += dt;
+            bool running = m.Leg == WoLeg.Run || m.Leg == WoLeg.Brake;
+            _chRunW = Mathf.MoveTowards(_chRunW, running ? 1f : 0f, dt / 0.20f);
+            if (!m.PoseDirty && !(_woPosedThisTick && _catcher.PoseAdvanced)) return;
+            if (m.Leg == WoLeg.Cheer) return;   // 輪に着いてからは、ほかの選手と同じ喜び方
+            m.PoseDirty = false;
+
             var an = _catcher.Animator;
+            if (_chRise != null)
+            {
+                if (_chRise.T >= _chRise.Dur) _chRise = null;
+                else HbApplyBlend(_chRise);
+            }
             var to = m.Slot - m.Pos;
             var fwd = to.sqrMagnitude > 0.04f ? _root.transform.TransformDirection(new Vector3(to.x, 0f, to.y)).normalized : FaceForward(an, _catcher);
             var right = Vector3.Cross(Vector3.up, fwd).normalized;
-            SteadyHips(an, right, w * (1f - ChArmsUpHipKeep));
-            SteadyTorso(an, fwd, right, w * (1f - ChArmsUpSwayKeep));
-            for (int s = 0; s < 2; s++)
+            float w = Ssr(ChCatcherRiseAt + 0.04f, ChCatcherRiseAt + 0.32f, _woT) * (1f - Ssr(ChCatcherArmsDownAt, ChCatcherArmsDownAt + 0.45f, _woT));
+            var ankle = new Vector3[2];
+            var sole = new Quaternion[2];
+            for (int k = 0; k < 2; k++) { ankle[k] = FootOf(_catcher, k).position; sole[k] = FootOf(_catcher, k).rotation; }
+            if (w > 0f) SteadyHips(an, right, w * (1f - ChArmsUpHipKeep));
+            if (_chRunW > 0f) StraightenStride(an, right, ankle, sole, _chRunW);
+            if (w > 0f)
             {
-                RaiseArm(an, s == 1, fwd, right, w, 0.95f, 0f);
-                PalmForward(an, s == 1, right, w);
+                SteadyTorso(an, fwd, right, w * (1f - ChArmsUpSwayKeep));
+                for (int s = 0; s < 2; s++)
+                {
+                    RaiseArm(an, s == 1, fwd, right, w, 0.95f, 0f);
+                    PalmForward(an, s == 1, right, w);
+                }
+            }
+        }
+
+        private WoMember ChampionCatcher()
+        {
+            foreach (var m in _woMembers) if (m.A == _catcher) return m;
+            return null;
+        }
+
+        /// <summary>走る線から左右の足首までの距離[m]と、収録の左右の動きを残す割合。</summary>
+        private const float ChStrideHalfWidthM = 0.06f, ChStrideSwayKeep = 0.25f;
+
+        /// <summary>
+        /// 左右の足を、進む線の両側へ置き直す（前後と高さは収録のまま）。走りの収録は進む向きに対して体が約13度斜めを向いていて、
+        /// 正面から見ると足が体の中心をまたぐ。体をまっすぐ向けたぶん、足の横ずれをここで取る。
+        /// </summary>
+        private void StraightenStride(Animator an, Vector3 right, Vector3[] ankle, Quaternion[] sole, float w)
+        {
+            var o = _catcher.Go.transform.position;
+            var hips = an.GetBoneTransform(HumanBodyBones.Hips).position;
+            for (int k = 0; k < 2; k++)
+            {
+                var thigh = an.GetBoneTransform(k == 0 ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg);
+                float side = Mathf.Sign(Vector3.Dot(thigh.position - hips, right));
+                float lat = Vector3.Dot(ankle[k] - o, right);
+                float want = side * ChStrideHalfWidthM + (lat - side * ChStrideHalfWidthM) * ChStrideSwayKeep;
+                // 膝の曲がり方は収録のまま、付け根から脚ごとわずかに開閉する
+                var foot = FootOf(_catcher, k);
+                RotateBoneWorld(thigh, foot.position - thigh.position, ankle[k] + right * ((want - lat) * w) - thigh.position);
+                foot.rotation = sole[k];
             }
         }
 

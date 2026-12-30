@@ -127,13 +127,8 @@ namespace KokoSim.Unity.Match
                     A = a, Fielder = true, Winner = pos == FieldPosition.Pitcher, Pos = new Vector2(p.x, p.z), Yaw = StageYaw(a),
                     Leg = WoLeg.Wait, Delay = ChDelay(pos),
                 });
-                a.HoldAtEnd = false;
-                a.Holding = false;
-                a.HoldRemaining = 0f;
-                a.DefaultEndAt = 0f;
-                a.IdleEndAt = 0f;
-                a.SpeedSwitchAt = -1f;
-                SetRootMotion(a, false);
+                if (duel && pos == FieldPosition.Catcher) continue;   // 立ち上がるまで捕った形のまま止めておく（止めを解くと構えへ跳ぶ）
+                WoRelease(a);
             }
             // ② ベンチから出てくる選手
             float sx = bench1B ? 1f : -1f;
@@ -181,6 +176,18 @@ namespace KokoSim.Unity.Match
             HideBall();
             StepChampionCamera();
             return true;
+        }
+
+        /// <summary>投球・守備のときの止め方（打ち切り・据え置き・根の移動）を外して、場面が動かせるようにする。</summary>
+        private static void WoRelease(Actor a)
+        {
+            a.HoldAtEnd = false;
+            a.Holding = false;
+            a.HoldRemaining = 0f;
+            a.DefaultEndAt = 0f;
+            a.IdleEndAt = 0f;
+            a.SpeedSwitchAt = -1f;
+            SetRootMotion(a, false);
         }
 
         /// <summary>負けた攻撃側（打者・残っている走者）をその場でうなだれさせる。バットは足もとの地面へ置く。</summary>
