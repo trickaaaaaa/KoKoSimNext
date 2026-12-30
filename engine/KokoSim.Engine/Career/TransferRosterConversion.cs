@@ -238,7 +238,7 @@ public static class TransferRosterConversion
         // 精神系の上限も新入生と同じ流儀（現在値＋gap＋晩成の上乗せ。下限は現在値＋2）。リードは野球脳との相関も入れる
         // （ProspectGenerator の mentalCap／leadCap と同じ式。乱数は2回のまま＝消費順は不変）。
         var lateBonus = growth == GrowthType.Late ? c.LateCapBonus * remaining : 0.0;
-        dp.MentalCap = (int)Math.Min(99.0, Math.Max(s.Mental + 2, Math.Round(s.Mental + rng.NextGaussian(c.CapGapMean * remaining, c.CapGapSd * remaining) + lateBonus)));
+        dp.MentalCap = (int)Math.Min(99.0, Math.Max(s.Mental + 2, Math.Round(s.Mental + rng.NextGaussian(c.MentalCapGapMean * remaining, c.CapGapSd * remaining) + lateBonus)));
         dp.LeadCap = (int)Math.Min(99.0, Math.Max(s.Lead + 2, Math.Round(s.Lead + rng.NextGaussian(c.CapGapMean * remaining, c.CapGapSd * remaining)
             + lateBonus + (s.Mental - 50) * c.LeadCapMentalCorr * remaining)));
         dp.ConditionValue = s.ConditionValue;

@@ -229,7 +229,7 @@ public sealed record TrainingCoefficients
     public int DefaultBudgetMinutes { get; init; } = 300;
 
     // === 実戦成長（設計書02 §5.3a, Q8・2026-07-20）: 精神力・走塁判断・捕手リードは試合出場でのみ伸びる ===
-    /// <summary>1試合出場あたりの精神力exp（成長段階係数を乗算）。</summary>
+    /// <summary>1試合出場あたりの精神力exp（成長段階係数と、大会の格の倍率 <see cref="MatchSuccessStageMult"/> を乗算。issue #3447）。</summary>
     public double MatchMentalExp { get; init; } = 260.0;
     /// <summary>1試合の捕手出場あたりのリードexp（成長段階係数を乗算）。</summary>
     public double MatchLeadExp { get; init; } = 400.0;
@@ -304,7 +304,7 @@ public sealed record TrainingCoefficients
     /// <summary>MVPのご褒美の大きさ＝成功体験ボーナスの何倍の経験値を活躍した分野へ足すか（同じ大会の格の倍率・同じ経路）。</summary>
     public double MvpRewardMult { get; init; } = 3.0;
 
-    /// <summary>成功体験ボーナスの大会の格倍率（null＝練習試合）。</summary>
+    /// <summary>大会の格の倍率（null＝練習試合）。成功体験ボーナスと、試合に出て伸びる精神力（issue #3447）が使う。</summary>
     public double MatchSuccessStageMult(TournamentKind? kind) => kind switch
     {
         null => MatchSuccessMultPractice,

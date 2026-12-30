@@ -3805,6 +3805,7 @@ public static class CoefficientsLoader
         public double LateGrowthBonus { get; set; } = D.LateGrowthBonus;
         // 才能上限
         public double CapGapMean { get; set; } = D.CapGapMean;
+        public double MentalCapGapMean { get; set; } = D.MentalCapGapMean;
         public double CapGapSd { get; set; } = D.CapGapSd;
         public double LateCapBonus { get; set; } = D.LateCapBonus;
         public double SkillCapGapBonus { get; set; } = D.SkillCapGapBonus;
@@ -4302,6 +4303,7 @@ public static class CoefficientsLoader
             GrowthMax = GrowthMax,
             LateGrowthBonus = LateGrowthBonus,
             CapGapMean = CapGapMean,
+            MentalCapGapMean = MentalCapGapMean,
             CapGapSd = CapGapSd,
             LateCapBonus = LateCapBonus,
             SkillCapGapBonus = SkillCapGapBonus,

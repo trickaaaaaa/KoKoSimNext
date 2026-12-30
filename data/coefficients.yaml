@@ -2193,7 +2193,7 @@ training:
   default_budget_minutes: 300  # 照明/寮などの施設導入で増やす（設計書03 §4, 今回は口だけ）
   # 実戦成長（設計書02 §5.3a, Q8・2026-07-20）: 精神力/走塁判断/捕手リードは試合出場でのみ伸びる。
   # 1試合出場あたりのexp（成長段階係数を乗算）。必要expは能力値と同じ曲線（100×level_up_growth^v）🟡
-  match_mental_exp: 260.0
+  match_mental_exp: 260.0          # 大会の格の倍率 match_success_mult_* も掛かる（県1.5・地区と神宮2・甲子園3。2026-12-30 issue #3447）
   match_lead_exp: 400.0        # 捕手として出場した試合のみ
   # 守った位置の適性（issue #1636 案A）: 1試合フル（27アウト）ぶんのexp。守ったアウト数に比例・守備の成長段階係数を乗算・
   # 必要expは練習の適性と同じ（aptitude_required_exp_factor）。練習の守備（base_main_exp=290/週）より小さく＝少し育つ。
@@ -2972,6 +2972,7 @@ roster:
   late_growth_bonus: 0.15
   # 才能上限（凸凹）
   cap_gap_mean: 26.0
+  mental_cap_gap_mean: 36.0   # 精神力だけの上限の余白（2026-12-30 issue #3447。26のままだと、よく試合に出た選手の半分以上が60台で止まる）
   cap_gap_sd: 10.0
   late_cap_bonus: 6.0         # 晩成の才能上限上方補正（設計書02 §5.2）
   # 入学時を下げた能力（intake_drop）の才能上限だけに足す gap（issue #865）。下げたぶん上限も下がると卒業時に

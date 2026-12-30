@@ -561,6 +561,11 @@ public sealed record RosterCoefficients
     // --- 才能上限（凸凹配分, 現在値＋gap） ---
     public double CapGapMean { get; init; } = 26.0;
     public double CapGapSd { get; init; } = 10.0;
+    /// <summary>
+    /// 精神力だけの才能上限の余白の平均（ばらつきは <see cref="CapGapSd"/> を共用）。ほかの能力の <see cref="CapGapMean"/> より10広い
+    /// （オーナー決定 2026-12-30・issue #3447）: 1年に50試合出ると半分以上の選手が上限で止まり、鍛えた手応えが出なかった。
+    /// </summary>
+    public double MentalCapGapMean { get; init; } = 36.0;
     public double LateCapBonus { get; init; } = 6.0;
     /// <summary>
     /// 入学時を下げた能力（<see cref="IntakeDrop"/>）の才能上限だけに足す gap（issue #865）。
@@ -1030,7 +1035,7 @@ public static class ProspectGenerator
         // リードcapはさらに野球脳と相関（Q8(c)）＝「名捕手の天井」を個体で表現。mentalRng 末尾追加のため
         // 既存の mental/leadership/lead 値は不変（決定論の増分互換）。
         var mentalCap = (int)Math.Min(Players.AbilityScale.PhysMax99, Math.Max(mental + 2,
-            Math.Round(mental + mentalRng.NextGaussian(c.CapGapMean, c.CapGapSd)
+            Math.Round(mental + mentalRng.NextGaussian(c.MentalCapGapMean, c.CapGapSd)
                 + (growth == GrowthType.Late ? c.LateCapBonus : 0))));
         var leadCap = (int)Math.Min(Players.AbilityScale.PhysMax99, Math.Max(lead + 2,
             Math.Round(lead + mentalRng.NextGaussian(c.CapGapMean, c.CapGapSd)
