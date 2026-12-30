@@ -150,5 +150,15 @@ namespace KokoSim.EditorTests
             Assert.IsFalse(MatchTelopRules.CanPlaySayonara(true, false, false, false, false, false));
             Assert.IsTrue(MatchTelopRules.CanShowGameSet(true, false, false, true, false, false));
         }
+
+        /// <summary>試合が終わった後に結果画面へ進めるのは「ゲームセット」だけ（プレイボールの間に委任すると、優勝の場面を飛ばしていた）。</summary>
+        [Test]
+        public void OnlyGameSet_HandsTheMatchOver()
+        {
+            Assert.That(MatchTelopRules.TelopEndsTheMatch(GameTelopKind.GameSet, gameOver: true), Is.True);
+            Assert.That(MatchTelopRules.TelopEndsTheMatch(GameTelopKind.PlayBall, gameOver: true), Is.False);
+            Assert.That(MatchTelopRules.TelopEndsTheMatch(GameTelopKind.TieBreak, gameOver: true), Is.False);
+            Assert.That(MatchTelopRules.TelopEndsTheMatch(GameTelopKind.GameSet, gameOver: false), Is.False);
+        }
     }
 }

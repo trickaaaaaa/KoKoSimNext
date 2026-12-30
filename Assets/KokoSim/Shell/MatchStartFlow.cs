@@ -88,41 +88,88 @@ namespace KokoSim.Unity.Shell
                         onFailed?.Invoke();
                         return;
                     }
-                    MatchLiveController.Pending = new MatchLiveController.LiveMatchRequest
+                    var request = TournamentRequest(session, live);
+                    request.OnComplete = result =>
                     {
-                        Progression = live.Progression,
-                        ManagerIsAway = live.ManagerIsAway,
-                        AwayName = live.ManagerIsAway ? NationService.ManagerSchoolDisplayName : live.OpponentName,
-                        HomeName = live.ManagerIsAway ? live.OpponentName : NationService.ManagerSchoolDisplayName,
-                        AwayColors = live.ManagerIsAway
-                            ? ManagerColors() : OpponentColorsOf(live.OpponentId),
-                        HomeColors = live.ManagerIsAway
-                            ? OpponentColorsOf(live.OpponentId) : ManagerColors(),
-                        // 成績の帰属キーの校側（issue #634）。配色と同じ静的経路で渡す。
-                        AwaySchoolId = live.ManagerIsAway ? NationService.ManagerSchoolId : live.OpponentId,
-                        HomeSchoolId = live.ManagerIsAway ? live.OpponentId : NationService.ManagerSchoolId,
-                        ManagerTacticalSense = ManagerService.TacticalSenseForAi,
-                        Crowd = CrowdTurnouts.For(session.Kind, live.RoundsRemaining),   // issue #705
-                        // アルプスの応援は甲子園だけ（2026-11-08 監督決定）
-                        BrassBand = session.Kind is KokoSim.Engine.Season.TournamentKind.SummerKoshien
-                            or KokoSim.Engine.Season.TournamentKind.SenbatsuKoshien,
-                        OnComplete = result =>
-                        {
-                            // issue #138: CompleteMatch は残りブラケットのフルシム＋全国背景シムへの join を含み重い。
-                            // 同じくバックグラウンドへ載せ替え、完了後にホームへ遷移する
-                            // （OnEnable が ResultPending を見て大会結果モーダルを出す）。
-                            BackgroundGameOp.Run(
-                                () => homeState.CompleteMatch(result),
-                                () => ScreenRouter.Instance?.ShowDeferred("HomeDashboard"),
-                                "集計中", "試合結果を記録しています");
-                        },
+                        // issue #138: CompleteMatch は残りブラケットのフルシム＋全国背景シムへの join を含み重い。
+                        // 同じくバックグラウンドへ載せ替え、完了後にホームへ遷移する
+                        // （OnEnable が ResultPending を見て大会結果モーダルを出す）。
+                        BackgroundGameOp.Run(
+                            () => homeState.CompleteMatch(result),
+                            () => ScreenRouter.Instance?.ShowDeferred("HomeDashboard"),
+                            "集計中", "試合結果を記録しています");
                     };
+                    MatchLiveController.Pending = request;
                     // 呼び出し元（MatchPreview の Show の内側）から同期 Show するとネストして
                     // 全画面が非アクティブに落ちるため、次フレームへ遅延して配信外で切り替える。
                     ScreenRouter.Instance?.ShowDeferred("MatchLive");
                 },
                 "試合準備中", null);
         }
+
+        /// <summary>決勝なら、勝ったときに見せる物と号外の材料。決勝でなければ null。</summary>
+        private static ChampionTitle TitleOf(GameSession session, LivePlayerMatch live)
+        {
+            var kind = session.Kind;
+            var title = ChampionTitle.For(kind, session.Title, live.RoundsRemaining, RegionalEntry.IsPlayoff(kind, session.Field));
+            if (title == null) return null;
+            int own = NationService.ManagerSchoolId, pref = NationService.PrefectureId;
+            var record = session.Records.For(own);
+            var (month, day) = session.DateOf(kind, session.Runner.NextMatchDay);
+            int yearIndex = GameClock.YearIndex, year = SeasonClock.TournamentCalendarYear(kind, yearIndex);
+            var road = new System.Collections.Generic.List<ChampionRoadGame>();
+            foreach (var m in session.Runner.BuildBracketView().Matches)
+            {
+                if (!m.ManagerInvolved || m.IsThirdPlace) continue;
+                bool won = m.WinnerId == own;
+                string name = won ? NationService.DisplayName(m.LoserId, m.LoserName) : NationService.DisplayName(m.WinnerId, m.WinnerName);
+                road.Add(new ChampionRoadGame(m.RoundName, KokoSim.Engine.Nation.SchoolNames.Stem(name), won ? m.WinnerScore : m.LoserScore, won ? m.LoserScore : m.WinnerScore));
+            }
+            var grades = new System.Collections.Generic.Dictionary<int, int>();
+            var members = new System.Collections.Generic.List<ChampionMember>();
+            foreach (var p in RosterService.Active)
+            {
+                grades[p.Id] = p.Grade;
+                if (p.UniformNumber > 0) members.Add(new ChampionMember(p.UniformNumber, p.Name, p.Grade));
+            }
+            bool regional = kind is KokoSim.Engine.Season.TournamentKind.Regional or KokoSim.Engine.Season.TournamentKind.SpringRegional;
+            title.Extra = new ChampionTitle.ExtraSource
+            {
+                Kind = kind, OwnName = NationService.ManagerSchoolDisplayName, OpponentName = live.OpponentName,
+                Area = regional ? PrefectureNames.RegionDisplayName(PrefectureNames.RegionOf(pref)) : PrefectureNames.ShortOf(pref),
+                KoshienAppearance = kind == KokoSim.Engine.Season.TournamentKind.Summer
+                    ? AppearanceLabel.For(record.SummerAppearances, record.LastSummerYear, year, record.SummerStreak) : "",
+                WonBefore = (kind == KokoSim.Engine.Season.TournamentKind.SummerKoshien ? record.SummerBestResult : record.SpringBestResult) == BestResult.Champion,
+                SpringAppearance = kind == KokoSim.Engine.Season.TournamentKind.Summer && record.LastSpringYear == year,
+                Past = ChampionPast.From(session.History.Entries, kind, yearIndex, session.PostingHistory.CurrentStartYearIndex),
+                Year = year, Month = month, Day = day, Road = road, Grades = grades,
+                HomeArea = PrefectureNames.ShortOf(pref), TournamentTitle = session.Title, Members = members,
+            };
+            return title;
+        }
+
+        /// <summary>大会の1試合を観戦画面へ渡す情報（終わったときの後始末 <c>OnComplete</c> は呼び出し元が足す）。</summary>
+        internal static MatchLiveController.LiveMatchRequest TournamentRequest(GameSession session, LivePlayerMatch live)
+            => new MatchLiveController.LiveMatchRequest
+            {
+                Progression = live.Progression,
+                ManagerIsAway = live.ManagerIsAway,
+                AwayName = live.ManagerIsAway ? NationService.ManagerSchoolDisplayName : live.OpponentName,
+                HomeName = live.ManagerIsAway ? live.OpponentName : NationService.ManagerSchoolDisplayName,
+                AwayColors = live.ManagerIsAway
+                    ? ManagerColors() : OpponentColorsOf(live.OpponentId),
+                HomeColors = live.ManagerIsAway
+                    ? OpponentColorsOf(live.OpponentId) : ManagerColors(),
+                // 成績の帰属キーの校側（issue #634）。配色と同じ静的経路で渡す。
+                AwaySchoolId = live.ManagerIsAway ? NationService.ManagerSchoolId : live.OpponentId,
+                HomeSchoolId = live.ManagerIsAway ? live.OpponentId : NationService.ManagerSchoolId,
+                ManagerTacticalSense = ManagerService.TacticalSenseForAi,
+                Crowd = CrowdTurnouts.For(session.Kind, live.RoundsRemaining),   // issue #705
+                Title = TitleOf(session, live),
+                // アルプスの応援は甲子園だけ（2026-11-08 監督決定）
+                BrassBand = session.Kind is KokoSim.Engine.Season.TournamentKind.SummerKoshien
+                    or KokoSim.Engine.Season.TournamentKind.SenbatsuKoshien,
+            };
 
         /// <summary>
         /// 練習試合をライブ観戦で開始する（issue #269）。<see cref="GameSession.BeginPracticeMatch"/> は

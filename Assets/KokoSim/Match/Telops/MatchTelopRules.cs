@@ -65,9 +65,35 @@ namespace KokoSim.Unity.Match.Telops
             bool homeRunPlaying, bool pitchCallOn, bool intentionalWalkOn)
             => gameSetPending && sayonaraPending && !scoreCallOn && !homeRunPlaying && !pitchCallOn && !intentionalWalkOn;
 
+        /// <summary>
+        /// 自校の優勝が決まって終わったか。優勝がかかった試合（<paramref name="hasTitle"/>）に自校が勝ったときだけ。
+        /// </summary>
+        public static bool OwnTitleWon(bool hasTitle, bool managerIsAway, int awayRuns, int homeRuns)
+            => hasTitle && (managerIsAway ? awayRuns > homeRuns : homeRuns > awayRuns);
+
+        /// <summary>
+        /// いま投げている球が三振なら、守っている側の勝ちで試合が終わるか。最後の球を投げた時点では、エンジンの終局の印は
+        /// まだ立っていない（次へ進めたときに立つ）ので、回・アウト・点差で決める。
+        /// </summary>
+        public static bool StrikeoutEndsGame(bool isTop, int inning, int regulationInnings, int outsBefore, int awayRuns, int homeRuns)
+            => inning >= regulationInnings && outsBefore >= 2 && (isTop ? homeRuns > awayRuns : awayRuns > homeRuns);
+
+        /// <summary>
+        /// 専用の全画面テロップが終わったら結果画面へ進むか。「ゲームセット」だけ。「プレイボール」を見せている間に委任で試合を終えると、
+        /// その文字が消えるときにはもう試合が終わっている＝ここで進むと、優勝の場面と号外を飛ばしてしまう。
+        /// </summary>
+        public static bool TelopEndsTheMatch(GameTelopKind kind, bool gameOver) => gameOver && kind == GameTelopKind.GameSet;
+
+        /// <summary>
+        /// 「優勝」のテロップを今出してよいか。得点・ホームラン・サヨナラの表示が済み、喜びの場面があれば輪ができてから。
+        /// </summary>
+        public static bool CanPlayChampion(bool gameSetPending, bool championPending, bool scoreCallOn, bool homeRunPlaying,
+            bool sayonaraPending, bool sayonaraPlaying, bool crowdReady)
+            => gameSetPending && championPending && !scoreCallOn && !homeRunPlaying && !sayonaraPending && !sayonaraPlaying && crowdReady;
+
         /// <summary>「ゲームセット」を今掲げてよいか。得点・ホームランが済み、サヨナラの場面が終わり、サヨナラのテロップも消えてから。</summary>
         public static bool CanShowGameSet(bool gameSetPending, bool scoreCallOn, bool homeRunPlaying,
-            bool walkoffReadyForGameSet, bool sayonaraPending, bool sayonaraPlaying)
-            => gameSetPending && !scoreCallOn && !homeRunPlaying && walkoffReadyForGameSet && !sayonaraPending && !sayonaraPlaying;
+            bool walkoffReadyForGameSet, bool sayonaraPending, bool sayonaraPlaying, bool ownTitleWon = false)
+            => !ownTitleWon && gameSetPending && !scoreCallOn && !homeRunPlaying && walkoffReadyForGameSet && !sayonaraPending && !sayonaraPlaying;
     }
 }

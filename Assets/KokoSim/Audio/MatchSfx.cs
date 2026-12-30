@@ -97,6 +97,13 @@ namespace KokoSim.Unity.Audio
         public static void PlayCheer()
             => Play(CheerDir + (IsKoshienMatch ? "cheer_koshien" : "cheer_local"), 0.85f, 1f);
 
+        /// <summary>「優勝」の文字が出た（快音＋もう一段の歓声）。</summary>
+        public static void PlayChampion()
+        {
+            Play(SfxDir + "bat_hit_strong", 0.7f, 1f);
+            PlayCheer();
+        }
+
         // ── 新入部員のお披露目（ホームの演出）。野球の音だけで組む＝新しい素材を足さない ──
 
         /// <summary>名札が1枚積み上がった（ミットの音）。続けて鳴るので控えめ・後ろの札ほど少し高く。</summary>

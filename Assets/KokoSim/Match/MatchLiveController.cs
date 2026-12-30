@@ -7,6 +7,7 @@ using KokoSim.Engine.Match.Pitching;   // PitcherGear（とばしていけ）
 using KokoSim.Engine.Match.Tactics;
 using KokoSim.Engine.Match.Timeline;
 using KokoSim.Engine.Match.Timeline.Playback;
+using KokoSim.Engine.Nation.Tournaments;   // ChampionExtra（優勝の号外）
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Season;
 using KokoSim.Engine.Stats;   // BattingStatLine（打者の帯の通算）
@@ -66,6 +67,8 @@ namespace KokoSim.Unity.Match
             /// アルプス席のブラスバンド応援を流すか（表示専用）。甲子園の試合だけ真（<see cref="KokoSim.Unity.Audio.MatchBrassBand"/>）。
             /// </summary>
             public bool BrassBand;
+            /// <summary>この試合に勝てば優勝になる大会（決勝だけ。null＝決勝ではない）。優勝の場面とテロップに使う（表示専用）。</summary>
+            public ChampionTitle Title;
             public System.Action<GameResult> OnComplete;
         }
 
@@ -550,11 +553,18 @@ namespace KokoSim.Unity.Match
         // サヨナラ（後攻が最終回以降の裏に勝ち越して終わった）。判定テロップ・ホームラン・得点の表示が済んだら出し、
         // 消えてから「ゲームセット」を掲げる（判定テロップ → サヨナラ → ゲームセット）。委任・高速で終わったときは出さない。
         private KokoSim.Unity.Match.Telops.SayonaraTelopView _sayonaraTelop;
+        // 優勝（自校が決勝に勝ったとき・「ゲームセット」の代わり）
+        private ChampionTitle _title;
+        private KokoSim.Unity.Match.Telops.ChampionTelopView _championTelop;
+        private bool _championPending, _championSkip;
+        private ChampionPaperView _championPaper;   // 優勝の号外（「優勝」のあと・結果画面の前）
         private bool _sayonaraPending;
         // 終局後「ゲームセット」を掲げる予約。得点テロップ（#60）の演出が済むのを Update 側で待つ。
         private bool _gameSetPending;
         // サヨナラの場面（issue #1176）: 喜びを見せてから「ゲームセット」を掲げるまでの秒数（8割が輪に着いてから）。喜びが5種類になった（#1195）ので、バンザイが1往復見える長さまで延ばした
         [SerializeField] private float walkoffCelebrateHoldSeconds = 1.5f;
+        [Tooltip("輪ができてから「優勝」のテロップを出すまで[秒]。")]
+        [SerializeField] private float championCrowdSeconds = 0.3f;
         // 人だかりが成立しない（喜ぶ人数が足りない・到着できない役者がいる）場面でも「ゲームセット」を出す上限[秒]（実時間）。
         // 通常は終局から10秒前後で人だかりができる＝その倍で切る。
         private const float WalkoffSceneSafetyCapSeconds = 20f;
@@ -621,6 +631,11 @@ namespace KokoSim.Unity.Match
             // サヨナラ（ホームランと同じ大きさ・動き）も専用の層（sayonara-telop）。
             var sayonaraRoot = _root.Q<VisualElement>("sayonara-telop");
             if (sayonaraRoot != null) _sayonaraTelop = new KokoSim.Unity.Match.Telops.SayonaraTelopView(sayonaraRoot);
+            var championRoot = _root.Q<VisualElement>("champion-telop");
+            if (championRoot != null)
+                _championTelop = new KokoSim.Unity.Match.Telops.ChampionTelopView(championRoot, _root.Q<VisualElement>("duel-host")?.parent);
+            var paperHost = _root.Q<VisualElement>("cp-host");
+            if (paperHost != null) _championPaper = new ChampionPaperView(paperHost, CloseChampionPaper);
 
             // 1球の判定テロップの画像面（issue #1179）。文字ラベルは常時隠す（UXML側で display:none 済み）。
             var pitchCallImage = _root.Q<VisualElement>("pitch-call-image");
@@ -910,10 +925,14 @@ namespace KokoSim.Unity.Match
             _tieBreakTelopPending = false;
             _sayonaraPending = false;
             _sayonaraTelop?.Hide();
+            _championPending = _championSkip = false;
+            _championTelop?.Hide();
+            _championPaper?.Close();
             _gameSetPending = false;
             _walkoffSkip = false;
             _walkoffSceneClock = 0f;
             _duelRig?.EndWalkoffScene();   // 前の試合のサヨナラの場面を持ち越さない（issue #1176）
+            ShowDuelCards(true);
             _inningBreakClock = 0f;
             _inningBreakOn = false;
             _subLogCount = 0;
@@ -975,6 +994,9 @@ namespace KokoSim.Unity.Match
             // 大会/タウンフローからの実試合を観戦するライブ要求があればそれを消費する（一度きり）。
             var req = Pending;
             Pending = null;
+            _title = FinalForCapture == 0 ? null : FinalForCapture == 2 ? new ChampionTitle("夏の甲子園", true)
+                : new ChampionTitle("選手権神奈川大会", false, "甲子園出場決定");
+            if (_title != null) _title.Extra = ExtraForCapture();
             if (req?.Progression != null)
             {
                 _prog = req.Progression;
@@ -990,6 +1012,7 @@ namespace KokoSim.Unity.Match
                 _homeSchoolId = req.HomeSchoolId;
                 _homePrior = PregameHomePrior(_awaySchoolId, _homeSchoolId);
                 _crowd = req.Crowd;
+                _title = req.Title;
                 KokoSim.Unity.Audio.MatchBrassBand.Begin(req.BrassBand, req.AwaySchoolId, req.HomeSchoolId);
                 KokoSim.Unity.Audio.MatchSfx.IsKoshienMatch = req.BrassBand;   // 応援が鳴る＝甲子園
                 // 掲示板の校名はエンジンの観測データ（LiveLineScore.Name）から出るのでここでは埋めない。
@@ -1485,6 +1508,7 @@ namespace KokoSim.Unity.Match
             if (CaptureMode) return;   // スクショハーネス中は中断を出さない（バッチ撮影を暗幕で潰さない）
             // サヨナラのテロップ／場面（issue #1176）の盤面クリック＝飛ばしてそのまま「ゲームセット」へ。
             // サヨナラのテロップは終局後に出る＝下の _gameOver で弾かれる前に見る。
+            if (!_paused && (_championTelop?.IsPlaying ?? false) && !IsPauseExempt(evt.target as VisualElement)) { _championSkip = true; return; }
             var sayonaraPlaying = _sayonaraTelop?.IsPlaying ?? false;
             if (!_paused && (sayonaraPlaying || (_duelRig?.WalkoffSceneArmedOrActive ?? false)) && !IsPauseExempt(evt.target as VisualElement))
             {
@@ -1898,8 +1922,9 @@ namespace KokoSim.Unity.Match
             // サヨナラのテロップ（判定テロップ → サヨナラ → ゲームセット）。委任・高速で終わったときは出さない＝サヨナラの場面と同じ条件。
             _sayonaraPending = KokoSim.Unity.Match.Telops.MatchTelopRules.ShouldQueueSayonara(
                 allowWalkoffScene, _fastMode, _sayonaraTelop != null, IsWalkoffAtGameEnd());
-            bool walkoffScene = allowWalkoffScene && !_fastMode && BeginWalkoffAtGameEnd();
+            bool walkoffScene = allowWalkoffScene && !_fastMode && (BeginWalkoffAtGameEnd() || BeginChampionAtGameEnd());
             if (!walkoffScene) _duelRig?.EndWalkoffScene();   // 予約だけ残っていたら畳む（委任・高速）
+            _championPending = _championTelop != null && OwnTitleWon();
             _endingGame = true;    // SetFastMode の「終局済みなら終局させる」から、もう一度ここへ入らせない（issue #3009）
             SetFastMode(false);
             _endingGame = false;
@@ -1909,6 +1934,7 @@ namespace KokoSim.Unity.Match
                 // 対決ビューの役者をその場で止める（issue #647）。EndFieldPlay は投手を投球クリップの途中へ戻すので、
                 // 止めないと終わった試合で投げ終わりの余韻が再生され続ける。⚠ EndFieldPlay の後（戻された姿勢から畳む）
                 if (_duelRig != null && _duelRig.Available) _duelRig.FreezeForGameEnd();
+                if (_championPending) BeginChampionAfterDelegation();   // 委任・高速で終えた決勝も、優勝の場面だけは見せる
             }
             _view.HideJudgement();
             KokoSim.Unity.Audio.MatchBrassBand.End(immediate: false);
@@ -1933,6 +1959,7 @@ namespace KokoSim.Unity.Match
             _inningBreakClock = 0f;
             _afterInningBreak = null;
             SetVisible(_inningBreak, false);
+            HideGameTelop();   // 「プレイボール」の間に委任で終わったとき、優勝の場面やゲームセットに重ねない
             ClearSubTelop();   // 交代テロップも同じ（明けるのを待つと結果画面への遷移を人質に取る）
             ClearTimeoutScene();
             _finalResult = result;
@@ -2881,6 +2908,7 @@ namespace KokoSim.Unity.Match
             if (_duelRig.WalkoffSceneArmedOrActive)
             {
                 _duelRig.StartArmedWalkoffNow();
+                if (_duelRig.ChampionSceneActive) { _duelRig.CutChampionToMound(); ShowDuelCards(false); }   // 三振: 対決ビューからマウンドへ
                 return _duelRig.WalkoffSceneActive;
             }
             if (!DuelPacingActive || !IsWalkoffAtGameEnd()) return false;
@@ -2890,6 +2918,63 @@ namespace KokoSim.Unity.Match
                 : new[] { _atBat?.BaseFirst ?? false, _atBat?.BaseSecond ?? false, _atBat?.BaseThird ?? false };
             return _duelRig.BeginWalkoffWithoutPlay(_prog.BenchEntryCount(teamIsAway: false), onBase,
                 DuelStageRig.BenchIsFirstBaseSide(false));
+        }
+
+        /// <summary>この試合で自校の優勝が決まったか（決勝に勝った）。</summary>
+        private bool OwnTitleWon()
+        {
+            if (_prog == null) return false;
+            var snap = _prog.Snapshot();
+            return KokoSim.Unity.Match.Telops.MatchTelopRules.OwnTitleWon(
+                _title != null, _managerIsAway, snap.AwayLine.Runs, snap.HomeLine.Runs);
+        }
+
+        /// <summary>守って優勝した試合の終局で、優勝の場面を始める。</summary>
+        private bool BeginChampionAtGameEnd()
+        {
+            bool defenseIsAway = !_shownIsTop;
+            if (_duelRig == null || !_duelRig.Available || !DuelPacingActive || defenseIsAway != _managerIsAway || !OwnTitleWon()) return false;
+            if (!_duelRig.BeginChampionScene(_prog.BenchEntryCount(defenseIsAway), DuelStageRig.BenchIsFirstBaseSide(defenseIsAway))) return false;
+            KokoSim.Unity.Audio.MatchSfx.PlayCheer();
+            ShowDuelCards(false);   // 打者・投手の札は喜びの場面では要らない
+            return true;
+        }
+
+        /// <summary>
+        /// 委任・高速で終えた決勝: 途中は見せていないので、最後の半回に合わせて配色だけ直し、優勝の場面から見せる
+        /// （サヨナラで勝ったなら本塁の場面）。対決ビューを使っていなければ、テロップだけになる。
+        /// </summary>
+        private void BeginChampionAfterDelegation()
+        {
+            if (_duelRig == null || !_duelRig.Available || !_duelOn) return;
+            SyncShownHalfToFastMode();
+            ApplyDuelTeamColors(_shownIsTop);
+            bool ownDefends = _shownIsTop != _managerIsAway;
+            int bench = _prog.BenchEntryCount(_managerIsAway);
+            bool firstBase = DuelStageRig.BenchIsFirstBaseSide(_managerIsAway);
+            bool started = ownDefends
+                ? _duelRig.BeginChampionScene(bench, firstBase)
+                : _duelRig.BeginWalkoffWithoutPlay(bench, new[] { false, false, true }, firstBase);
+            if (!started) return;
+            KokoSim.Unity.Audio.MatchSfx.PlayCheer();
+            ShowDuelCards(false);
+        }
+
+        /// <summary>いま投げている球が三振なら自校の優勝が決まるか（守っているとき）。</summary>
+        private bool StrikeoutWinsTitle()
+        {
+            if (_title == null || _prog == null || !_paConfirmed || _current == null || !DuelPacingActive) return false;
+            if (_current.IsTop == _managerIsAway) return false;   // 自校の攻撃中
+            var snap = _prog.Snapshot();
+            return KokoSim.Unity.Match.Telops.MatchTelopRules.StrikeoutEndsGame(_current.IsTop, _current.Inning, _prog.RegulationInnings,
+                Mathf.Max(_shownOuts, _current.OutsBefore), snap.AwayLine.Runs, snap.HomeLine.Runs);
+        }
+
+        private void ShowDuelCards(bool on)
+        {
+            var d = on ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_hudPitcherSlot != null) _hudPitcherSlot.style.display = d;
+            if (_hudBatterSlot != null) _hudBatterSlot.style.display = d;
         }
 
         /// <summary>
@@ -2910,7 +2995,7 @@ namespace KokoSim.Unity.Match
         {
             if (_walkoffSkip || _duelRig == null || !_duelRig.WalkoffSceneActive) return true;
             if (_walkoffSceneClock >= WalkoffSceneSafetyCapSeconds) return true;
-            return _duelRig.WalkoffCelebrateSeconds >= walkoffCelebrateHoldSeconds;
+            return _duelRig.WalkoffCelebrateSeconds >= (_championPending ? championCrowdSeconds : walkoffCelebrateHoldSeconds);
         }
 
         /// <summary>
@@ -3099,6 +3184,10 @@ namespace KokoSim.Unity.Match
                     _duelRig.SetHitByPitchInjury(hurt.Site);
                 _duelRig.OnPitchReleased(isLast ? -1f : duelPitchIntervalSeconds, outcome,
                     FlightOf(pt), BattedOf(pt, isLast), isBuntAttempt, isCalledStrikeout, batterSwung);
+                // 優勝を決める三振: 球が捕手に届いた直後から、対決ビューのまま投手がガッツポーズ（2026-12-30 オーナー指摘）
+                if (isLast && pt.StrikesAfter >= 3 && (outcome == DuelPitchOutcome.SwingMiss || outcome == DuelPitchOutcome.CalledStrike)
+                    && StrikeoutWinsTitle())
+                    _duelRig.ArmChampionStrikeout(_prog.BenchEntryCount(_managerIsAway), DuelStageRig.BenchIsFirstBaseSide(_managerIsAway), isCalledStrikeout);
             }
 
             // この1球の判定を出す時刻。俯瞰は盤面の投球尺（0.45秒固定）＝着いた瞬間に出し、次の球（pitchIntervalSeconds）まで
@@ -3759,9 +3848,30 @@ namespace KokoSim.Unity.Match
                 _sayonaraTelop.Play();
             }
             if (_sayonaraTelop != null && _sayonaraTelop.IsPlaying) _sayonaraTelop.Tick(Time.deltaTime * _speed);
+            // 優勝: 輪ができたところで「優勝」。見せ終わったら（クリックで早められる）そのまま結果へ進む＝「ゲームセット」は出さない
+            if (KokoSim.Unity.Match.Telops.MatchTelopRules.CanPlayChampion(_gameSetPending, _championPending, _scoreCallOn,
+                    _homeRunTelop?.IsPlaying ?? false, _sayonaraPending, _sayonaraTelop?.IsPlaying ?? false,
+                    _gameSetPending && WalkoffReadyForGameSet()))
+            {
+                _championPending = false;
+                _championTelop.Play(_title, KokoSim.Unity.Shell.SchoolAccent.ForManager());
+                KokoSim.Unity.Audio.MatchSfx.PlayChampion();
+            }
+            if (_championTelop != null && _championTelop.IsPlaying)
+            {
+                _championTelop.Tick(Time.deltaTime);
+                if (_gameSetPending && _championTelop.Elapsed >= (_championSkip
+                        ? KokoSim.Unity.Match.Telops.ChampionTelopView.SkippedSeconds : KokoSim.Unity.Match.Telops.ChampionTelopView.TotalSeconds))
+                {
+                    _gameSetPending = false;
+                    if (!OpenChampionPaper()) FinishGameEndHandOff();
+                }
+            }
+            _championPaper?.Tick(Time.deltaTime);
             if (KokoSim.Unity.Match.Telops.MatchTelopRules.CanShowGameSet(_gameSetPending, _scoreCallOn,
                     _homeRunTelop?.IsPlaying ?? false, _gameSetPending && WalkoffReadyForGameSet(),
-                    _sayonaraPending, _sayonaraTelop?.IsPlaying ?? false))
+                    _sayonaraPending, _sayonaraTelop?.IsPlaying ?? false,
+                    ownTitleWon: _championPending || (_championTelop?.IsPlaying ?? false)))
             {
                 _gameSetPending = false;
                 ShowGameTelop(KokoSim.Unity.Match.Telops.GameTelopKind.GameSet);
@@ -3786,7 +3896,7 @@ namespace KokoSim.Unity.Match
                     // 判定とは別の器になり、窓では _gameTelopOn の間は初球を投げさせない（下）ので、ここへ来ることは通常無いはず。
                     if (_stage == LiveStage.Pitch || _stage == LiveStage.Play) { _gameTelopOn = false; _gameTelopClock = 0f; }
                     else HideGameTelop();
-                    if (_gameOver) FinishGameEndHandOff();
+                    if (KokoSim.Unity.Match.Telops.MatchTelopRules.TelopEndsTheMatch(_gameTelopKind, _gameOver)) FinishGameEndHandOff();
                     // プレイボールと重なって待たせていたタイブレーク（場面ジャンプで10回表から始めたとき）。
                     else if (showTieBreakNext) { _tieBreakTelopPending = false; ShowGameTelop(KokoSim.Unity.Match.Telops.GameTelopKind.TieBreak); }
                 }
@@ -5032,7 +5142,7 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>投球チャートを出している（＝対決ビューで、守備フォーカス中でも高速試合でもない）か。</summary>
-        private bool PitchLocationChartShown => _duelOn && !FieldPlayActive && !_fastMode;
+        private bool PitchLocationChartShown => _duelOn && !FieldPlayActive && !_fastMode && !((_duelRig?.WalkoffSceneActive ?? false) && !_duelRig.ChampionInDuelView);
 
         /// <summary>
         /// 判定を出した1球の印を投球チャートへ打つ（issue #1541）。コースの無い球（合成の球＝<see cref="FlightOf"/> が

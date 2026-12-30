@@ -10,6 +10,7 @@ using KokoSim.Engine.Match.Pitching;   // PitcherGear（とばしていけ）
 using KokoSim.Engine.Match.Tactics;
 using KokoSim.Engine.Match.Timeline;
 using KokoSim.Engine.Match.Timeline.Playback;
+using KokoSim.Engine.Nation.Tournaments;   // ChampionExtra（優勝の号外）
 using KokoSim.Engine.Players;
 using KokoSim.Engine.Season;
 using KokoSim.Engine.Stats;   // BattingStatLine（打者の帯の通算）
@@ -120,6 +121,78 @@ namespace KokoSim.Unity.Match
 
         /// <summary>撮影専用（issue #1178）: 対決ビューの投手を左投手として立たせる。既定 false＝従来と完全一致。</summary>
         public static bool PitcherLeftForceForCapture;
+
+        /// <summary>撮影用: この試合を決勝として扱う（1＝県大会・2＝全国大会）。0＝大会の側から渡された物のまま。</summary>
+        public static int FinalForCapture;
+
+        /// <summary>撮影用: 号外に載せる、これまでの優勝（0＝初めて・1＝2度目・2＝3連覇・3＝春夏連覇）。</summary>
+        public static int PastForCapture;
+
+#if UNITY_EDITOR
+        /// <summary>撮影用: 見本の試合（<see cref="ChampionPaperSamples"/>）の号外を出す。<paramref name="layout"/>＝<see cref="ChampionLayout"/> の番号（100を足すと、割り付けがいちばん苦しい中身）。</summary>
+        public void OpenPaperSampleForCapture(int layout)
+        {
+            if (_championPaper.IsOpen) _championPaper.Close();
+            var (input, national) = ChampionPaperSamples.For((ChampionLayout)(layout % 100), longest: layout >= 100);
+            if (PastForCapture > 0) (input, national) = (input with { Past = PastSample, Kind = KokoSim.Engine.Season.TournamentKind.SummerKoshien }, true);   // 主役の一面の色違い
+            var page = ChampionExtra.Compose(input);
+            if (page.Layout != (ChampionLayout)(layout % 100)) Debug.LogError("[優勝の号外] 見本 " + layout + " が " + page.Layout + " になった");
+            if (_duelRig != null && _duelRig.Available && !_duelRig.WalkoffSceneActive)   // 紙の後ろに敷く輪も、本番と同じに
+            {
+                _duelRig.SetTeamColors(_managerIsAway ? _awayColors : _homeColors, _managerIsAway ? _homeColors : _awayColors);
+                _duelRig.BeginChampionScene(20, true);
+                for (int i = 0; i < 600 && !_duelRig.RingIsUp; i++) _duelRig.Tick(1f / 30f);
+                _duelRig.RenderNow();
+            }
+            OpenPaper(page, input.Result, national);
+        }
+#endif
+
+        /// <summary>撮影用: 号外が出ているか・「つぎへ」を押す。</summary>
+        public bool ChampionPaperForCapture => _championPaper != null && _championPaper.IsOpen;
+        public void NextFromPaperForCapture() => CloseChampionPaper();
+
+        /// <summary>撮影用: 号外の主役の利き手を逆にして撮る。</summary>
+        public static bool HeroMirroredForCapture;
+
+        /// <summary>撮影用: 喜びの場面を待たずに、いますぐ号外を出す（自校が勝っていなければ何もしない）。</summary>
+        public void OpenPaperForCapture()
+        {
+            if (!OwnTitleWon()) return;
+            _championPending = _gameSetPending = false;
+            OpenChampionPaper();
+        }
+
+        private static ChampionPast PastSample => PastForCapture switch
+        {
+            1 => new ChampionPast(1, 3, 0, false, true),
+            2 => new ChampionPast(2, 1, 2, false, true),
+            3 => new ChampionPast(0, 0, 0, true, true),
+            _ => ChampionPast.None,
+        };
+
+        /// <summary>撮影用の決勝（<see cref="FinalForCapture"/>）に添える、大会の側の情報。いちばん長い校名を1つ混ぜる。</summary>
+        private ChampionTitle.ExtraSource ExtraForCapture()
+        {
+            bool national = FinalForCapture == 2;
+            return new ChampionTitle.ExtraSource
+            {
+                Kind = national ? KokoSim.Engine.Season.TournamentKind.SummerKoshien : KokoSim.Engine.Season.TournamentKind.Summer,
+                OwnName = _managerIsAway ? awayName : homeName, OpponentName = _managerIsAway ? homeName : awayName,
+                Past = PastSample,
+                HomeArea = "神奈川", TournamentTitle = national ? "2028年 全国高等学校野球選手権大会" : "2028年 選手権神奈川大会",
+#if UNITY_EDITOR
+                Members = ChampionPaperSamples.Members,
+#endif
+                Area = "神奈川", KoshienAppearance = "初出場", Year = 2028, Month = national ? 8 : 7, Day = national ? 22 : 28,
+                Road = new[]
+                {
+                    new ChampionRoadGame("1回戦", "多摩川台", 7, 1), new ChampionRoadGame("2回戦", "湘洋学園", 4, 2),
+                    new ChampionRoadGame("3回戦", "いちき串木野中央", 5, 0), new ChampionRoadGame("4回戦", "三浦岬", 3, 2),
+                    new ChampionRoadGame("準々決勝", "城山学院大付属", 6, 5), new ChampionRoadGame("準決勝", "秦野台", 2, 1),
+                },
+            };
+        }
 
         /// <summary>撮影専用（issue #2591）: 守備の9人を全員左投げとして立たせる（左投げの走りの前後比較用）。既定 false＝従来と完全一致。</summary>
         public static bool FieldersLeftForceForCapture;

@@ -2,6 +2,7 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Template name="LineScorePanel" src="Components/LineScorePanel.uxml" />
     <ui:Template name="ScoreBug" src="Components/ScoreBug.uxml" />
+    <ui:Template name="ChampionPaper" src="Components/ChampionPaper.uxml" />
     <Style src="tokens.uss" />
     <Style src="KokoSimTheme.uss" />
     <Style src="Components/components.uss" />
@@ -10,6 +11,7 @@
     <Style src="MatchLive.uss" />
     <Style src="MatchSubstitution.uss" />
     <Style src="Telops.uss" />
+    <Style src="Components/ChampionPaper.uss" />
     <ui:VisualElement class="ui-root mlive-root">
         <ui:VisualElement class="mlive-3col">
 
@@ -453,4 +455,17 @@
         <ui:VisualElement picking-mode="Ignore" name="sy-dim" class="tl-sy-dim" />
         <ui:VisualElement picking-mode="Ignore" name="sy-image" class="tl-sy-img" />
     </ui:VisualElement>
+
+    <!-- 優勝（自校が決勝に勝ったとき。「ゲームセット」の代わり）。中央に出てからスタンドの上へ寄る。中身は ChampionTelopView が動かす。 -->
+    <ui:VisualElement name="champion-telop" class="tl-ch-root" picking-mode="Ignore">
+        <ui:VisualElement picking-mode="Ignore" name="ch-flash" class="tl-ch-flash" />
+        <ui:VisualElement picking-mode="Ignore" name="ch-group" class="tl-ch-group">
+            <ui:VisualElement picking-mode="Ignore" class="tl-ch-img" />
+            <ui:Label picking-mode="Ignore" name="ch-tournament" class="tl-ch-line" text="" />
+            <ui:Label picking-mode="Ignore" name="ch-reward" class="tl-ch-line tl-ch-line--reward" text="" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- 優勝の号外（「優勝」のテロップのあと・結果画面の前）。中身は ChampionPaperView が組む。 -->
+    <ui:Instance template="ChampionPaper" name="cp-host" class="cp-host" />
 </ui:UXML>

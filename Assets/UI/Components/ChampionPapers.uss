@@ -1,0 +1,219 @@
+/* ═════════════════════════════════════════════════
+   ChampionPapers.uss — 優勝の号外の、勝ち方で形の変わる10枚（2026-12-30 オーナー決定）
+   色・大見出し・得点表・記事の部品は ChampionPaper.uss（主役の一面）と共通。寸法は紙（1376×872）の中の座標
+   ═════════════════════════════════════════════════ */
+.cpp-host { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+
+/* 共通 */
+.cpp-shape { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.cpp-photo { position: absolute; background-size: cover; background-position: center; overflow: hidden; }
+.cpp-dots { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-image: url("project:///Assets/UI/Images/paper/halftone.png"); background-repeat: repeat; background-size: 4px 4px; opacity: 0.16; }
+.cpp-dots--strong { opacity: 0.3; }
+.cp .cpp-mast { position: absolute; left: 0; top: 0; padding: 7px 14px; font-size: 21px; color: rgb(255, 255, 255); background-color: var(--cp-red); }
+.cpp-foot { position: absolute; left: 0; right: 0; top: 664px; bottom: 0; border-top-width: 5px; border-color: var(--cp-ink); background-color: var(--cp-paper); }
+.cpp-foot__l { position: absolute; left: 16px; top: 12px; width: 560px; }
+.cpp .cp-score__c--school { width: 120px; }
+.cpp-main, .cpp-sub { position: absolute; top: 12px; height: 180px; }
+.cpp-main { right: 64px; width: 350px; }
+.cpp-sub { right: 482px; width: 276px; }
+.cpp-tag { right: 12px; top: 8px; width: 38px; align-items: center; padding: 8px 0; }
+.cpp-tag--sub { right: 430px; background-color: var(--cp-ink); }
+.cpp-flag { background-image: url("project:///Assets/UI/Images/records/koshien.png"); background-size: contain; background-repeat: no-repeat; background-position: center; }
+
+/* 全員の一面 */
+.cpp-team .cpp-mast, .cpp-team .cpp-tag { background-color: rgb(11, 138, 72); }
+.cpp-team .cpp-tag--sub { background-color: var(--cp-ink); }
+.cpp-team .cpp-foot { border-color: rgb(11, 138, 72); }
+.cpp-team__photo { left: 0; top: 0; width: 1376px; height: 672px; }
+.cpp-team__name { position: absolute; left: 26px; top: 56px; }
+.cpp-team__big { position: absolute; right: 24px; top: 14px; }
+.cpp-team__road { position: absolute; left: 14px; top: 262px; border-width: 1.5px; border-right-width: 0; border-bottom-width: 0; border-color: rgb(11, 107, 58); }
+.cp .cpp-team__road-t { padding: 6px 0; font-size: 18px; -unity-text-align: middle-center; color: rgb(255, 255, 255); background-color: rgb(11, 138, 72); }
+.cpp-team__row { flex-direction: row; height: 27px; }
+.cpp-team__c { font-size: 16px; -unity-text-align: middle-center; color: rgb(11, 107, 58); background-color: rgb(255, 255, 255); border-right-width: 1.5px; border-bottom-width: 1.5px; border-color: rgb(11, 107, 58); }
+.cpp-team__c--round { width: 78px; }
+.cpp-team__c--runs { width: 62px; }
+.cpp-team__c--school { width: 132px; }
+.cpp-team__c--school.is-long { font-size: 14px; }
+.cp .cpp-team__lead { position: absolute; right: 0; top: 548px; padding: 6px 18px; font-size: 35px; color: rgb(255, 255, 255); background-color: var(--cp-ink); }
+.cp .cpp-team__accent { position: absolute; right: 0; top: 604px; padding: 5px 18px; font-size: 35px; color: var(--cp-ink); background-color: rgb(255, 255, 255); border-width: 2px; border-right-width: 0; border-color: var(--cp-ink); }
+
+/* 球場の一面 */
+.cpp-stadium { background-color: rgb(243, 248, 252); }
+.cpp-stadium__sky { position: absolute; left: 0; top: 0; width: 1376px; height: 214px; }
+.cpp-stadium__photo { left: 0; top: 214px; width: 1376px; height: 450px; }
+.cpp-stadium__mast { position: absolute; left: 14px; top: 12px; width: 236px; height: 126px; background-color: rgb(255, 255, 255); border-width: 3px; border-color: rgb(18, 58, 140); }
+.cp .cpp-stadium__extra { padding: 3px 0; font-size: 24px; -unity-text-align: middle-center; color: rgb(255, 255, 255); background-color: rgb(18, 58, 140); }
+.cp .cpp-stadium__paper { margin-top: 5px; font-size: 33px; -unity-text-align: middle-center; color: rgb(18, 58, 140); }
+.cpp-stadium__date { font-size: 15px; -unity-text-align: middle-center; color: var(--cp-ink); }
+.cpp-stadium__lead { position: absolute; left: 268px; top: 126px; }
+.cpp-stadium__lead--big { left: 330px; top: 56px; }
+.cpp-stadium__big { position: absolute; left: 560px; top: 6px; }
+.cpp-stadium__unit { position: absolute; left: 1014px; top: 112px; }
+.cpp-stadium__band { position: absolute; right: 0; top: 0; width: 92px; height: 664px; background-color: rgb(18, 58, 140); }
+.cpp-stadium__accent { position: absolute; right: 13px; top: 22px; }
+.cpp-stadium__name { position: absolute; right: 106px; top: 24px; }
+.cpp-stadium__board { position: absolute; left: 24px; top: 262px; width: 500px; padding: 12px; background-color: rgb(12, 21, 16); border-width: 4px; border-color: rgb(141, 147, 143); }
+.cpp-stadium__score { margin-bottom: 0; }
+.cpp-stadium__tag { left: 716px; top: 262px; width: 50px; align-items: center; padding: 10px 0; background-color: var(--cp-red); }
+.cpp-stadium__tag--white { left: 776px; background-color: rgb(255, 255, 255); }
+.cpp-stadium .cpp-foot { border-color: rgb(18, 58, 140); background-color: rgb(243, 248, 252); }
+.cpp-stadium .cpp-tag { background-color: rgb(18, 58, 140); }
+.cpp-stadium .cpp-tag--sub { background-color: var(--cp-red); }
+.cpp-stadium__road-t { font-size: 23px; color: var(--cp-red); }
+.cpp-stadium__road { flex-direction: row; flex-wrap: wrap; }
+.cpp-stadium__game { width: 280px; font-size: 17px; color: var(--cp-ink); }
+
+/* 地元紙の号外 */
+.cpp-local { left: 388px; width: 660px; background-color: rgb(247, 246, 241); }
+.cpp-local__bar { position: absolute; left: 0; right: 0; top: 0; height: 24px; background-color: var(--cp-ink); }
+.cpp-local__date { position: absolute; right: 22px; top: 2px; font-size: 14px; color: rgb(255, 255, 255); }
+.cpp-local__head { position: absolute; left: 24px; right: 22px; top: 26px; height: 60px; flex-direction: row; align-items: center; }
+.cpp-local__paper { font-size: 42px; color: var(--cp-ink); }
+.cp .cpp-local__extra { margin-left: 34px; padding: 3px 26px; font-size: 29px; color: rgb(255, 255, 255); background-color: var(--cp-ink); }
+.cpp-local__edition { flex-grow: 1; font-size: 18px; -unity-text-align: middle-right; color: var(--cp-ink); }
+.cpp-local__rule { position: absolute; left: 22px; right: 22px; background-color: var(--cp-ink); }
+.cpp-local__rule--1 { top: 86px; height: 4px; }
+.cpp-local__rule--2 { top: 212px; height: 7px; }
+.cpp-local__rule--3 { top: 640px; height: 2px; }
+.cpp-local__big { position: absolute; left: 22px; top: 94px; height: 114px; }
+.cpp-local__photo { left: 22px; top: 232px; width: 412px; height: 360px; background-position: 58% 50%; filter: grayscale(100%); }
+.cpp-local__caption { position: absolute; left: 22px; top: 597px; width: 412px; font-size: 14px; color: var(--cp-ink); }
+.cpp-local__where { position: absolute; left: 446px; top: 232px; width: 104px; padding: 6px 0; border-width: 2px; border-color: var(--cp-ink); }
+.cpp-local__where-t { font-size: 24px; -unity-text-align: middle-center; color: var(--cp-ink); }
+.cpp-local__score { position: absolute; left: 446px; top: 320px; width: 104px; height: 312px; flex-direction: row-reverse; justify-content: space-around; padding: 11px 9px; background-color: var(--cp-ink); }
+.cpp-local__accent { position: absolute; right: 24px; top: 232px; }
+.cpp-local__main { position: absolute; left: 24px; top: 656px; width: 612px; height: 200px; font-size: 18px; }
+
+/* サヨナラ */
+.cpp-walkoff { background-color: var(--cp-ink); }
+.cpp-strip { position: absolute; top: 0; width: 450px; height: 664px; }
+.cpp-walkoff__dots { bottom: auto; height: 664px; }
+.cpp-walkoff__band { position: absolute; right: 0; top: 0; width: 190px; height: 664px; }
+.cpp-walkoff__name { position: absolute; right: 18px; top: 24px; }
+.cpp-walkoff__lead { position: absolute; right: 50px; top: 332px; }
+.cpp-walkoff__big { position: absolute; left: 44px; top: 384px; rotate: -5deg; }
+.cp .cpp-walkoff .cpp-mast, .cpp-walkoff .cpp-tag { background-color: rgb(242, 106, 0); }
+.cpp-walkoff .cpp-tag--sub { background-color: var(--cp-ink); }
+.cpp-walkoff .cpp-foot { border-color: rgb(242, 106, 0); }
+
+/* 大逆転 */
+.cpp-comeback { background-color: rgb(244, 247, 251); }
+.cpp-comeback__top { position: absolute; left: 0; top: 0; width: 960px; height: 120px; flex-direction: row; align-items: flex-end; padding: 0 0 8px 26px; background-color: rgb(16, 38, 79); }
+.cpp-comeback__t { font-size: 54px; color: rgb(255, 255, 255); }
+.cp .cpp-comeback__t--accent { margin-left: 34px; color: var(--cp-yellow); }
+.cpp-comeback__chart { position: absolute; left: 14px; top: 124px; }
+.cpp-comeback__band { position: absolute; right: 0; top: 0; width: 432px; height: 664px; background-color: var(--cp-red); }
+.cpp-comeback__photo { right: 0; top: 0; width: 250px; height: 664px; }
+.cpp-comeback__big { position: absolute; right: 232px; top: 18px; }
+.cpp-comeback .cpp-foot { border-color: rgb(16, 38, 79); background-color: rgb(244, 247, 251); }
+.cpp-comeback .cpp-tag { background-color: var(--cp-red); }
+.cpp-comeback .cpp-tag--sub { background-color: rgb(16, 38, 79); }
+.cpp-chart__t { position: absolute; color: var(--cp-ink); }
+.cpp-chart__mark { position: absolute; top: 14px; width: 24px; height: 24px; }
+.cpp-chart__mark.cpp-chart__own { background-color: var(--cp-red); }
+.cpp-chart__mark.cpp-chart__opp { background-color: rgb(91, 107, 128); }
+.cpp-chart__name { font-size: 24px; }
+.cpp-chart__inning { font-size: 19px; -unity-text-align: middle-center; }
+.cpp-chart__worst { font-size: 25px; color: rgb(16, 38, 79); }
+.cpp-chart__turn { font-size: 34px; -unity-text-align: middle-right; color: var(--cp-red); }
+
+/* 完封 */
+.cpp-shutout { background-color: rgb(14, 14, 16); }
+.cp .cpp-shutout .cpp-mast { color: rgb(14, 14, 16); background-color: rgb(233, 185, 58); }
+.cpp-shutout__disc { position: absolute; left: 250px; top: 20px; width: 620px; height: 620px; border-radius: 310px; background-color: rgb(233, 185, 58); }
+.cpp-shutout__photo { left: 316px; top: 86px; width: 488px; height: 488px; border-radius: 244px; }
+.cpp-shutout__stats { position: absolute; left: 30px; top: 112px; }
+.cpp-shutout__label { font-size: 33px; color: rgb(255, 255, 255); }
+.cpp-shutout__number { font-size: 74px; color: rgb(233, 185, 58); margin-bottom: 14px; }
+.cpp-shutout__name { position: absolute; right: 306px; top: 42px; }
+.cpp-shutout__big { position: absolute; right: 30px; top: 24px; }
+.cpp-shutout__zeros { position: absolute; left: 19px; right: 19px; top: 658px; height: 118px; flex-direction: row; }
+.cpp-shutout__zero { flex-grow: 1; flex-basis: 0; margin: 0 5px; border-width: 3px; border-color: rgb(233, 185, 58); }
+.cpp-shutout__inning { height: 27px; font-size: 17px; -unity-text-align: middle-center; color: rgb(14, 14, 16); background-color: rgb(233, 185, 58); }
+.cpp-shutout__runs { flex-grow: 1; font-size: 62px; -unity-text-align: middle-center; color: rgb(255, 255, 255); }
+.cpp-shutout__prose { position: absolute; left: 24px; right: 24px; top: 786px; font-size: 24px; white-space: normal; color: rgb(255, 255, 255); }
+
+/* 打線爆発 */
+.cpp-rout { background-color: rgb(255, 212, 0); }
+.cp .cpp-rout .cpp-mast { color: rgb(255, 212, 0); background-color: var(--cp-ink); }
+.cpp-rout__photo { position: absolute; left: 0; top: 0; width: 400px; height: 872px; }
+.cpp-rout__big { position: absolute; left: 410px; top: 50px; }
+.cpp-rout__runs { position: absolute; left: 398px; top: 178px; width: 606px; height: 340px; flex-direction: row; align-items: flex-end; justify-content: center; }
+.cpp-rout__own { font-size: 268px; letter-spacing: -8px; color: var(--cp-ink); }
+.cpp-rout__opp { font-size: 150px; letter-spacing: -4px; margin-bottom: 20px; color: var(--cp-ink); }
+.cp .cpp-rout__lead { position: absolute; left: 420px; top: 526px; padding: 6px 22px; font-size: 42px; color: rgb(255, 212, 0); background-color: var(--cp-ink); }
+.cpp-rout__prose { position: absolute; left: 412px; top: 612px; width: 586px; font-size: 24px; white-space: normal; color: var(--cp-ink); }
+.cpp-rout__table { position: absolute; right: 16px; top: 16px; width: 340px; bottom: 16px; background-color: rgb(255, 255, 255); border-width: 4px; border-color: var(--cp-ink); }
+.cp .cpp-rout__table-t { padding: 6px; font-size: 25px; -unity-text-align: middle-center; color: rgb(255, 255, 255); background-color: var(--cp-red); }
+.cpp-rout__rows { flex-grow: 1; }
+.cpp-rout__row { flex-grow: 1; flex-basis: 0; flex-direction: row; align-items: center; border-top-width: 2px; border-color: var(--cp-ink); }
+.cpp-rout__row--head { flex-grow: 0; flex-basis: auto; height: 30px; border-top-width: 0; background-color: rgb(238, 238, 238); }
+.cpp-rout__row--star { background-color: rgb(255, 233, 138); }
+.cpp-rout__row--total { border-top-width: 4px; }
+.cpp-rout__c { font-size: 21px; -unity-text-align: middle-center; color: var(--cp-ink); }
+.cpp-rout__row--head .cpp-rout__c { font-size: 15px; }
+.cpp-rout__c--order { width: 32px; }
+.cpp-rout__c--pos { width: 34px; }
+.cpp-rout__c--name { flex-grow: 1; flex-basis: 0; font-size: 23px; -unity-text-align: middle-left; overflow: hidden; }
+.cpp-rout__c--n { width: 54px; }
+.cpp-rout__row .cpp-rout__c--hits { font-size: 29px; color: var(--cp-red); }
+.cpp-rout__row--head .cpp-rout__c--hits { font-size: 15px; color: var(--cp-ink); }
+.cpp-rout__score { padding: 8px 12px; border-top-width: 4px; border-color: var(--cp-ink); }
+.cpp-rout__line { font-size: 15px; color: var(--cp-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 優勝メンバー */
+.cpp-members { background-color: rgb(251, 245, 227); }
+.cp .cpp-members .cpp-mast { color: rgb(122, 31, 43); background-color: rgb(255, 233, 168); }
+.cpp-members__top { position: absolute; left: 0; right: 0; top: 0; height: 132px; background-color: rgb(122, 31, 43); }
+.cpp-members__big { position: absolute; left: 230px; top: 34px; }
+.cpp-members__photo { left: 393px; top: 152px; width: 590px; height: 590px; border-radius: 295px; border-width: 10px; border-color: rgb(122, 31, 43); }
+.cpp-members__list { position: absolute; top: 146px; width: 340px; height: 602px; }
+.cpp-members__list--l { left: 24px; }
+.cpp-members__list--r { right: 24px; }
+.cpp-members__row { height: 60px; flex-direction: row; align-items: center; border-bottom-width: 2px; border-color: rgb(201, 184, 141); }
+.cpp-members__n { width: 54px; font-size: 27px; -unity-text-align: middle-center; color: rgb(122, 31, 43); }
+.cpp-members__name { flex-grow: 1; flex-basis: 0; font-size: 28px; color: var(--cp-ink); overflow: hidden; }
+.cpp-members__y { width: 44px; font-size: 16px; -unity-text-align: middle-right; color: var(--cp-ink); }
+.cpp-members__foot { position: absolute; left: 0; right: 0; bottom: 0; height: 116px; flex-direction: row; align-items: center; justify-content: center; background-color: rgb(122, 31, 43); }
+.cpp-members__flag { width: 90px; height: 86px; }
+.cpp-members__mid { margin: 0 34px; align-items: center; }
+.cpp-members__t { font-size: 30px; color: rgb(255, 255, 255); }
+
+/* 連覇記念 */
+.cp .cpp-streak .cpp-mast { color: rgb(255, 233, 168); background-color: rgb(122, 31, 43); }
+.cpp-streak__ground { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.cpp-streak__photo { position: absolute; left: 0; bottom: 0; width: 1376px; height: 470px; }
+.cpp-streak__big { position: absolute; left: 48px; top: 96px; }
+.cpp-streak__flags { position: absolute; right: 24px; top: 30px; height: 210px; flex-direction: row; align-items: flex-end; }
+.cpp-streak__flag { align-items: center; margin-left: 8px; }
+.cpp-streak__year { color: rgb(122, 31, 43); }
+.cp .cpp-streak__lead { position: absolute; left: 44px; top: 366px; padding: 8px 24px; font-size: 40px; color: rgb(255, 233, 168); background-color: rgb(122, 31, 43); }
+.cpp-streak__score { position: absolute; left: 20px; bottom: 20px; width: 520px; padding: 10px; background-color: var(--cp-paper); border-width: 3px; border-color: rgb(122, 31, 43); }
+.cpp-streak__score .cp-score { margin-bottom: 0; }
+.cpp-streak__box { position: absolute; right: 20px; bottom: 20px; width: 470px; height: 236px; padding: 14px; background-color: var(--cp-paper); border-width: 3px; border-color: rgb(122, 31, 43); }
+.cpp-streak__main { font-size: 17px; }
+
+/* 昔の新聞 */
+.cpp-vintage { --cp-ink: rgb(42, 30, 16); left: 258px; width: 920px; background-color: rgb(220, 203, 163); }
+.cpp-vintage__photo { left: 24px; top: 24px; width: 480px; height: 420px; border-width: 4px; border-color: var(--cp-ink); filter: grayscale(100%) sepia(75%) contrast(115%); }
+.cpp-vintage__caption { position: absolute; left: 24px; top: 451px; width: 480px; font-size: 16px; color: var(--cp-ink); }
+.cpp-vintage__rule { position: absolute; background-color: var(--cp-ink); }
+.cpp-vintage__rule--1 { left: 24px; width: 480px; top: 486px; height: 4px; }
+.cpp-vintage__rule--2 { left: 24px; width: 760px; top: 690px; height: 4px; }
+.cpp-vintage__rule--3 { right: 136px; top: 18px; bottom: 18px; width: 4px; }
+.cpp-vintage__main { position: absolute; left: 24px; top: 504px; width: 480px; height: 174px; font-size: 17px; }
+.cpp-vintage__sub { position: absolute; left: 360px; top: 706px; width: 418px; height: 150px; font-size: 17px; }
+.cpp-vintage__box { position: absolute; left: 24px; top: 706px; width: 322px; height: 148px; justify-content: center; padding: 0 12px; border-width: 3px; border-color: var(--cp-ink); }
+.cpp-vintage__line { height: 42px; flex-direction: row; align-items: center; }
+.cpp-vintage__c { flex-grow: 1; flex-basis: 0; font-size: 18px; -unity-text-align: middle-center; color: var(--cp-ink); }
+.cpp-vintage__c.is-small { font-size: 14px; }
+.cpp-vintage__c--school { flex-grow: 0; flex-basis: auto; width: 46px; -unity-text-align: middle-left; }
+.cpp-vintage__c--total { flex-grow: 0; flex-basis: auto; width: 42px; -unity-text-align: middle-right; }
+.cpp-vintage__name { position: absolute; right: 296px; top: 66px; }
+.cpp-vintage__big { position: absolute; right: 152px; top: 28px; }
+.cpp-vintage__mast { position: absolute; right: 20px; top: 18px; width: 104px; height: 440px; align-items: center; justify-content: center; border-width: 5px; border-color: var(--cp-ink); }
+.cpp-vintage__paper { margin-left: 0; }
+.cpp-vintage__extra { position: absolute; right: 20px; top: 470px; width: 104px; height: 190px; align-items: center; justify-content: center; background-color: var(--cp-ink); }
+.cpp-vintage__date { position: absolute; right: 20px; top: 676px; width: 104px; height: 178px; flex-direction: row; align-items: flex-start; justify-content: center; }
+.cpp-vintage__shade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }

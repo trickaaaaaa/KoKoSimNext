@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 優勝の号外の、勝ち方で形の変わる紙面（2026-12-30 オーナー決定・主役の一面は ChampionPaper.uxml）。
+     1枚だけ見せる。中身は ChampionPaperView.Pages が組む。部品の名前は紙面どうしで同じ（紙面の中だけで引く）。 -->
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="ChampionPapers.uss" />
+
+    <!-- 全員の一面 -->
+    <ui:VisualElement name="cpp-team" class="cp-paper cpp cpp-team">
+        <ui:VisualElement name="photo" class="cpp-photo cpp-team__photo"><ui:VisualElement class="cpp-dots" /></ui:VisualElement>
+        <ui:VisualElement name="name" class="cp-dela cpp-team__name" />
+        <ui:VisualElement name="big" class="cp-dela cpp-team__big" />
+        <ui:Label name="mast" class="cpp-mast cp-dela" />
+        <ui:VisualElement class="cpp-team__road">
+            <ui:Label name="road-t" class="cpp-team__road-t cp-dela" />
+            <ui:VisualElement name="road" />
+        </ui:VisualElement>
+        <ui:Label name="lead" class="cpp-team__lead cp-dela" />
+        <ui:Label name="accent" class="cpp-team__accent cp-dela" />
+        <ui:VisualElement class="cpp-foot">
+            <ui:VisualElement class="cpp-foot__l"><ui:VisualElement name="score" class="cp-score" /><ui:Label name="battery" class="cp-note f-body" /><ui:Label name="long" class="cp-note f-body" /></ui:VisualElement>
+            <ui:VisualElement name="sub" class="cp-article cpp-sub" /><ui:VisualElement name="sub-t" class="cp-tag cpp-tag cpp-tag--sub cp-dela" />
+            <ui:VisualElement name="main" class="cp-article cpp-main" /><ui:VisualElement name="main-t" class="cp-tag cpp-tag cp-dela" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- 球場の一面 -->
+    <ui:VisualElement name="cpp-stadium" class="cp-paper cpp cpp-stadium">
+        <ui:VisualElement name="sky" class="cpp-stadium__sky" />
+        <ui:VisualElement name="photo" class="cpp-photo cpp-stadium__photo"><ui:VisualElement class="cpp-dots" /></ui:VisualElement>
+        <ui:VisualElement class="cpp-stadium__mast">
+            <ui:Label class="cpp-stadium__extra cp-dela" text="号外" />
+            <ui:Label name="paper-name" class="cpp-stadium__paper cp-dela" />
+            <ui:Label name="date" class="cpp-stadium__date f-body-bd" />
+        </ui:VisualElement>
+        <ui:VisualElement name="lead" class="cp-dela cpp-stadium__lead" />
+        <ui:VisualElement name="big" class="cp-dela cpp-stadium__big" />
+        <ui:VisualElement name="unit" class="cp-dela cpp-stadium__unit" />
+        <ui:VisualElement class="cpp-stadium__band" />
+        <ui:VisualElement name="accent" class="cp-dela cpp-stadium__accent" />
+        <ui:VisualElement name="name" class="cp-dela cpp-stadium__name" />
+        <ui:VisualElement class="cpp-stadium__board"><ui:VisualElement name="score" class="cp-score cpp-stadium__score" /></ui:VisualElement>
+        <ui:VisualElement name="tag-0" class="cp-tag cp-dela cpp-stadium__tag" />
+        <ui:VisualElement name="tag-1" class="cp-tag cp-dela cpp-stadium__tag cpp-stadium__tag--white" />
+        <ui:VisualElement class="cpp-foot">
+            <ui:VisualElement class="cpp-foot__l">
+                <ui:Label class="cpp-stadium__road-t cp-dela" text="優勝への道" />
+                <ui:VisualElement name="road" class="cpp-stadium__road" />
+            </ui:VisualElement>
+            <ui:VisualElement name="sub" class="cp-article cpp-sub" /><ui:VisualElement name="sub-t" class="cp-tag cpp-tag cpp-tag--sub cp-dela" />
+            <ui:VisualElement name="main" class="cp-article cpp-main" /><ui:VisualElement name="main-t" class="cp-tag cpp-tag cp-dela" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- 地元紙の号外 -->
+    <ui:VisualElement name="cpp-local" class="cp-paper cpp cpp-local">
+        <ui:VisualElement class="cpp-local__bar"><ui:Label name="date" class="cpp-local__date f-body-bd" /></ui:VisualElement>
+        <ui:VisualElement class="cpp-local__head">
+            <ui:Label name="paper-name" class="cpp-local__paper f-display" />
+            <ui:Label class="cpp-local__extra cp-dela" text="号 外" />
+            <ui:Label name="edition" class="cpp-local__edition f-display" />
+        </ui:VisualElement>
+        <ui:VisualElement class="cpp-local__rule cpp-local__rule--1" />
+        <ui:VisualElement name="big" class="cp-dela cpp-local__big" />
+        <ui:VisualElement class="cpp-local__rule cpp-local__rule--2" />
+        <ui:VisualElement name="photo" class="cpp-photo cpp-local__photo"><ui:VisualElement class="cpp-dots cpp-dots--strong" /></ui:VisualElement>
+        <ui:Label name="caption" class="cpp-local__caption f-body-bd" />
+        <ui:VisualElement class="cpp-local__where"><ui:Label name="season" class="cpp-local__where-t f-body-bd" /><ui:Label name="place" class="cpp-local__where-t f-body-bd" /></ui:VisualElement>
+        <ui:VisualElement name="tate" class="cpp-local__score f-body-bd" />
+        <ui:VisualElement name="accent" class="cp-dela cpp-local__accent" />
+        <ui:VisualElement class="cpp-local__rule cpp-local__rule--3" />
+        <ui:VisualElement name="main" class="cp-article cpp-local__main" />
+    </ui:VisualElement>
+
+    <!-- サヨナラ -->
+    <ui:VisualElement name="cpp-walkoff" class="cp-paper cpp cpp-walkoff">
+        <ui:VisualElement name="photo-0" class="cpp-strip" /><ui:VisualElement name="photo-1" class="cpp-strip" />
+        <ui:VisualElement name="photo-2" class="cpp-strip" /><ui:VisualElement name="photo-3" class="cpp-strip" />
+        <ui:VisualElement class="cpp-dots cpp-walkoff__dots" />
+        <ui:VisualElement name="band" class="cpp-walkoff__band" />
+        <ui:Label name="mast" class="cpp-mast cp-dela" />
+        <ui:VisualElement name="name" class="cp-dela cpp-walkoff__name" />
+        <ui:VisualElement name="lead" class="cp-dela cpp-walkoff__lead" />
+        <ui:VisualElement name="big" class="cp-dela cpp-walkoff__big" />
+        <ui:VisualElement class="cpp-foot">
+            <ui:VisualElement class="cpp-foot__l"><ui:VisualElement name="score" class="cp-score" /><ui:Label name="battery" class="cp-note f-body" /><ui:Label name="long" class="cp-note f-body" /></ui:VisualElement>
+            <ui:VisualElement name="sub" class="cp-article cpp-sub" /><ui:VisualElement name="sub-t" class="cp-tag cpp-tag cpp-tag--sub cp-dela" />
+            <ui:VisualElement name="main" class="cp-article cpp-main" /><ui:VisualElement name="main-t" class="cp-tag cpp-tag cp-dela" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- 大逆転 -->
+    <ui:VisualElement name="cpp-comeback" class="cp-paper cpp cpp-comeback">
+        <ui:VisualElement class="cpp-comeback__top">
+            <ui:Label name="lead" class="cpp-comeback__t cp-dela" />
+            <ui:Label name="accent" class="cpp-comeback__t cpp-comeback__t--accent cp-dela" />
+        </ui:VisualElement>
+        <ui:Label name="mast" class="cpp-mast cp-dela" />
+        <ui:VisualElement name="chart" class="cpp-comeback__chart" />
+        <ui:VisualElement class="cpp-comeback__band" />
+        <ui:VisualElement name="photo" class="cpp-photo cpp-comeback__photo"><ui:VisualElement class="cpp-dots" /></ui:VisualElement>
+        <ui:VisualElement name="big" class="cp-dela cpp-comeback__big" />
+        <ui:VisualElement class="cpp-foot">
+            <ui:VisualElement class="cpp-foot__l"><ui:VisualElement name="score" class="cp-score" /><ui:Label name="battery" class="cp-note f-body" /><ui:Label name="long" class="cp-note f-body" /></ui:VisualElement>
+            <ui:VisualElement name="sub" class="cp-article cpp-sub" /><ui:VisualElement name="sub-t" class="cp-tag cpp-tag cpp-tag--sub cp-dela" />
+            <ui:VisualElement name="main" class="cp-article cpp-main" /><ui:VisualElement name="main-t" class="cp-tag cpp-tag cp-dela" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- 完封 -->
+    <ui:VisualElement name="cpp-shutout" class="cp-paper cpp cpp-shutout">
+        <ui:VisualElement class="cpp-shutout__disc" />
+        <ui:VisualElement name="photo" class="cpp-photo cpp-shutout__photo"><ui:VisualElement class="cpp-dots" /></ui:VisualElement>
+        <ui:Label name="mast" class="cpp-mast cp-dela" />
+        <ui:VisualElement name="stats" class="cpp-shutout__stats" />
+        <ui:VisualElement name="name" class="cp-dela cpp-shutout__name" />
+        <ui:VisualElement name="big" class="cp-dela cpp-shutout__big" />
+        <ui:VisualElement name="zeros" class="cpp-shutout__zeros" />
+        <ui:Label name="prose" class="cpp-shutout__prose f-display-lg" />
+    </ui:VisualElement>
+
+    <!-- 打線爆発 -->
+    <ui:VisualElement name="cpp-rout" class="cp-paper cpp cpp-rout">
+        <ui:VisualElement name="photo-0" class="cpp-rout__photo" />
+        <ui:Label name="mast" class="cpp-mast cp-dela" />
+        <ui:VisualElement name="big" class="cp-dela cpp-rout__big" />
+        <ui:VisualElement class="cpp-rout__runs">
+            <ui:Label name="own" class="cpp-rout__own cp-dela" />
+            <ui:Label name="opp" class="cpp-rout__opp cp-dela" />
+        </ui:VisualElement>
+        <ui:Label name="lead" class="cpp-rout__lead cp-dela" />
+        <ui:Label name="prose" class="cpp-rout__prose f-display-lg" />
+        <ui:VisualElement class="cpp-rout__table">
+            <ui:Label name="lineup-t" class="cpp-rout__table-t cp-dela" />
+            <ui:VisualElement name="lineup" class="cpp-rout__rows" />
+            <ui:VisualElement class="cpp-rout__score"><ui:Label name="line-0" class="cpp-rout__line f-body-bd" /><ui:Label name="line-1" class="cpp-rout__line f-body-bd" /><ui:Label name="long" class="cpp-rout__line f-body-bd" /></ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- 優勝メンバー -->
+    <ui:VisualElement name="cpp-members" class="cp-paper cpp cpp-members">
+        <ui:VisualElement class="cpp-members__top" />
+        <ui:VisualElement name="big" class="cp-dela cpp-members__big" />
+        <ui:Label name="mast" class="cpp-mast cp-dela" />
+        <ui:VisualElement name="photo" class="cpp-photo cpp-members__photo"><ui:VisualElement class="cpp-dots" /></ui:VisualElement>
+        <ui:VisualElement name="list-l" class="cpp-members__list cpp-members__list--l" />
+        <ui:VisualElement name="list-r" class="cpp-members__list cpp-members__list--r" />
+        <ui:VisualElement class="cpp-members__foot">
+            <ui:VisualElement class="cpp-flag cpp-members__flag" />
+            <ui:VisualElement class="cpp-members__mid"><ui:Label name="lead" class="cpp-members__t f-display" /><ui:Label name="name" class="cpp-members__t f-display" /></ui:VisualElement>
+            <ui:VisualElement class="cpp-flag cpp-members__flag" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- 連覇記念 -->
+    <ui:VisualElement name="cpp-streak" class="cp-paper cpp cpp-streak">
+        <ui:VisualElement name="ground" class="cpp-streak__ground" />
+        <ui:VisualElement name="fade" class="cpp-streak__photo" />
+        <ui:Label name="mast" class="cpp-mast cp-dela" />
+        <ui:VisualElement name="big" class="cp-dela cpp-streak__big" />
+        <ui:VisualElement name="flags" class="cpp-streak__flags" />
+        <ui:Label name="lead" class="cpp-streak__lead cp-dela" />
+        <ui:VisualElement class="cpp-streak__score"><ui:VisualElement name="score" class="cp-score" /></ui:VisualElement>
+        <ui:VisualElement class="cpp-streak__box"><ui:VisualElement name="main" class="cp-article cpp-streak__main" /></ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- 昔の新聞 -->
+    <ui:VisualElement name="cpp-vintage" class="cp-paper cpp cpp-vintage">
+        <ui:VisualElement name="photo" class="cpp-photo cpp-vintage__photo"><ui:VisualElement class="cpp-dots cpp-dots--strong" /></ui:VisualElement>
+        <ui:Label name="caption" class="cpp-vintage__caption f-display-lg" />
+        <ui:VisualElement class="cpp-vintage__rule cpp-vintage__rule--1" />
+        <ui:VisualElement name="main" class="cp-article cpp-vintage__main" />
+        <ui:VisualElement class="cpp-vintage__rule cpp-vintage__rule--2" />
+        <ui:VisualElement class="cpp-vintage__box"><ui:VisualElement name="old-0" class="cpp-vintage__line" /><ui:VisualElement name="old-1" class="cpp-vintage__line" /></ui:VisualElement>
+        <ui:VisualElement name="sub" class="cp-article cpp-vintage__sub" />
+        <ui:VisualElement name="name" class="f-display-lg cpp-vintage__name" />
+        <ui:VisualElement name="big" class="f-display-lg cpp-vintage__big" />
+        <ui:VisualElement class="cpp-vintage__rule cpp-vintage__rule--3" />
+        <ui:VisualElement class="cpp-vintage__mast"><ui:VisualElement name="paper-name" class="f-display-lg cpp-vintage__paper" /></ui:VisualElement>
+        <ui:VisualElement class="cpp-vintage__extra"><ui:VisualElement name="extra" class="f-display-lg" /></ui:VisualElement>
+        <ui:VisualElement class="cpp-vintage__date"><ui:VisualElement name="day" class="f-display-lg" /><ui:VisualElement name="year" class="f-display-lg" /></ui:VisualElement>
+        <ui:VisualElement name="ground" class="cpp-vintage__shade" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>
