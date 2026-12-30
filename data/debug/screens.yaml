@@ -332,6 +332,7 @@ screens:
       - wait: 3
       - shot: 07-tokyo-hover-west
       - call: PickForCapture(12, 1)
+      - call: PressOkForCapture()
       - wait: 8
       - read: ngs-pref-name
       - read: ngs-district
@@ -3140,6 +3141,62 @@ screens:
       - wait: 2
       - shot: 05-autumn-district
 
+  # 「はじめから」の強さ選択と県選択（2026-12-30 オーナー決定「A 目標で選ぶ」「A 地図と県の紹介」）。
+  - id: new-game-pick
+    name: "強さ選択→県選択（最初の神奈川→青森に乗せたとき→高知を選ぶ→東京の拡大図→西東京→設定画面）"
+    steps:
+      - show: StartStrengthSelect
+      - wait: 8
+      - shot: 01-strength
+      - show: PrefectureSelect
+      - wait: 5
+      - shot: 02-first
+      - call: HoverForCapture(1)
+      - wait: 3
+      - shot: 03-hover-aomori
+      - call: PickForCapture(38)
+      - wait: 3
+      - shot: 04-pick-kochi
+      - read: pms-ok
+      - call: PickForCapture(12)
+      - wait: 5
+      - shot: 05-tokyo-zoom
+      - call: PickForCapture(12, 1)
+      - wait: 3
+      - read: pms-ok
+      - shot: 06-west-tokyo
+      - call: PressOkForCapture()
+      - wait: 10
+      - shot: 07-setup
+
+  # 年契約の更新（2026-12-30 オーナー決定「A 1枚で全部決める」）。スカウト網は夏に決めるので選べない。
+  - id: contract-renewal
+    name: "年契約の更新（契約中の3つ→打撃コーチをやめる→全部やめる→確定してホームへ）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_to_week: {week: 44, year: 1}
+      - call: EventService.Clear()
+      - call: ManagerService.Contracts.SetLevel("scouting", 2)
+      - call: ManagerService.Contracts.SetLevel("coach_batting", 1)
+      - call: ManagerService.Contracts.SetLevel("coach_pitching", 1)
+      - call: ManagerService.Contracts.SetLevel("expedition", 1)
+      - call: ContractRenewalService.Begin()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-open
+      - click: cr-coach_batting-0
+      - wait: 3
+      - shot: 02-drop-one
+      - click: cr-coach_pitching-0
+      - click: cr-expedition-0
+      - wait: 3
+      - shot: 03-drop-all
+      - click: cr-ok
+      - wait: 10
+      - read: =ContractRenewalService.Pending
+      - read: =ManagerService.Contracts.ScheduledLevelOf("coach_batting")
+      - shot: 04-home
+
   # 主将を決める画面（2026-12-30 オーナー決定「A 名簿と1人」）。始めた日（公式戦の欄なし）→ 引退の後 → 選び直す → 判子 → 背番号決定へ
   - id: captain-pick
     name: "主将を決める画面（始めた日→3年生が引退した後→別の選手を選ぶ→名前に判子→背番号決定の画面へ）"
@@ -5210,10 +5267,7 @@ screens:
       - call: ContractRenewalService.Begin()
       - show: HomeDashboard
       - wait: 15
-      - shot: 04-renewal-1
-      - click: cr-next
-      - wait: 3
-      - shot: 05-renewal-summary
+      - shot: 04-renewal
 
   # ── #3066: 体験版の強さ選択の大会名は表示名の表から ──
   - id: start-strength-koshien-3066

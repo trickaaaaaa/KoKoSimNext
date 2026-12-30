@@ -1,167 +1,138 @@
-using KokoSim.Unity.Components;
+using System;
+using System.Collections.Generic;
+using KokoSim.Unity.Management;
 using KokoSim.Unity.Shell;
 using UnityEngine.UIElements;
 
 namespace KokoSim.Unity.Home
 {
     /// <summary>
-    /// 年契約の更新モーダル（issue #1034・ワイヤー案B）。契約中の系統を1枚ずつめくって段を選び、
-    /// 最後のページで年額合計と部費の見込みを確かめて確定する。状態は <see cref="ContractRenewalService"/>、
-    /// ここは描画と入力の中継だけ。ホームの UXML（cr-modal）の中で display の切り替えで開閉する。
+    /// 年契約の更新の画面（設計書04 §1.4a・2026-12-30 オーナー決定「A 1枚で全部決める」）。ホームの全画面の幕。
+    /// 左＝全部の契約のカード（契約中のものだけ選べる）、右＝来年度の年額。選ぶとその場で右が動く。
+    /// 状態は <see cref="ContractRenewalService"/>、ここは描画と入力の中継だけ。
     /// </summary>
-    public sealed class ContractRenewalModal
+    public sealed class ContractRenewalPage
     {
-        private readonly VisualElement _modal;
-        private readonly Label _title;
-        private readonly VisualElement _body;
-        private readonly Button _back, _next;
-        private readonly System.Action _onClosed;
+        private readonly VisualElement _host, _cards, _rows;
+        private readonly Label _total, _net, _yearEnd;
+        private readonly Button _ok;
+        private readonly Action _onClosed;
 
-        public ContractRenewalModal(VisualElement root, System.Action onClosed)
+        public ContractRenewalPage(VisualElement host, Action onClosed)
         {
+            _host = host;
             _onClosed = onClosed;
-            _modal = root.Q<VisualElement>("cr-modal");
-            _title = root.Q<Label>("cr-title");
-            _body = root.Q<VisualElement>("cr-body");
-            _back = root.Q<Button>("cr-back");
-            _next = root.Q<Button>("cr-next");
-            if (_back != null) _back.clicked += OnBack;
-            if (_next != null) _next.clicked += OnNext;
+            if (_host == null) return;
+            _cards = _host.Q("cr-cards");
+            _rows = _host.Q("cr-rows");
+            _total = _host.Q<Label>("cr-total");
+            _net = _host.Q<Label>("cr-net");
+            _yearEnd = _host.Q<Label>("cr-year-end");
+            _ok = _host.Q<Button>("cr-ok");
+            _ok.clicked += Confirm;
         }
 
+        /// <summary>画面を離れるときの後始末（多重登録の防止＝OnDisable から呼ぶ）。</summary>
         public void Dispose()
         {
-            if (_back != null) _back.clicked -= OnBack;
-            if (_next != null) _next.clicked -= OnNext;
+            if (_ok != null) _ok.clicked -= Confirm;
         }
 
         /// <summary>待ちがあれば開く（無ければ何もしない）。開けたら true。</summary>
         public bool OpenIfPending()
         {
-            if (_modal == null || !ContractRenewalService.Pending) return false;
+            if (_host == null || !ContractRenewalService.Pending) return false;
             Render();
-            _modal.style.display = DisplayStyle.Flex;
-            _modal.BringToFront();
+            _host.style.display = DisplayStyle.Flex;
             return true;
         }
 
-        private void OnBack()
+        private void Confirm()
         {
-            ContractRenewalService.Back();
-            Render();
+            if (!ContractRenewalService.Pending) return;
+            ContractRenewalService.Confirm();
+            _host.style.display = DisplayStyle.None;
+            _onClosed?.Invoke();
         }
 
-        private void OnNext()
+        internal void Select(string id, int level)
         {
-            if (ContractRenewalService.BuildView().IsSummary)
-            {
-                ContractRenewalService.Confirm();
-                _modal.style.display = DisplayStyle.None;
-                _onClosed?.Invoke();
-                return;
-            }
-            ContractRenewalService.Next();
-            Render();
-        }
-
-        private void OnSelect(int level)
-        {
-            ContractRenewalService.Select(level);
+            ContractRenewalService.Select(id, level);
             Render();
         }
 
         private void Render()
         {
             var v = ContractRenewalService.BuildView();
-            if (_title != null) _title.text = v.Title;
-            if (_body != null)
+            _cards.Clear();
+            _rows.Clear();
+            foreach (var c in v.Cards)
             {
-                _body.Clear();
-                if (v.IsSummary) BuildSummary(v); else BuildCard(v);
+                _cards.Add(Card(c));
+                var row = Box("cr-row");
+                row.EnableInClassList("cr-row--none", c.NextYearCost <= 0);
+                row.Add(Text(c.Name, "cr-row__k", "f-body-bd"));
+                row.Add(Text(ManagementBoard.Man(c.NextYearCost), "cr-row__v", "f-num-bd"));
+                _rows.Add(row);
             }
-            if (_back != null) _back.style.display = v.CanGoBack ? DisplayStyle.Flex : DisplayStyle.None;
-            if (_next != null) _next.text = v.IsSummary ? "この内容で更新" : "次へ";
+            _total.text = ManagementBoard.Man(v.NextYearTotal);
+            _net.text = (v.NextYearNet < 0 ? "-" : "+") + ManagementBoard.Man(Math.Abs(v.NextYearNet));
+            _net.EnableInClassList("cr-warn", v.NextYearNet < 0);   // 毎年部費が減っていくときだけ警告色
+            _yearEnd.text = ManagementBoard.Man(v.YearEndFunds);
         }
 
-        private void BuildCard(ContractRenewalView v)
+        private VisualElement Card(ContractRenewalCard c)
         {
-            var card = v.Card;
-            var name = new Label(card.Name);
-            name.AddToClassList("crn-name");
-            name.AddToClassList("f-body-bd");
-            _body.Add(name);
+            var card = Box("cr-card");
+            card.name = "cr-card-" + c.Id;
+            card.EnableInClassList("cr-card--off", c.State == RenewalCardState.Unsigned);
+            card.EnableInClassList("cr-card--wide", c.State == RenewalCardState.Locked);
 
-            var sub = new Label(card.CurrentLevel == 0
-                ? "いまは契約していません"
-                : "いま Lv" + card.CurrentLevel + " ／ 年 " + card.CurrentCost.ToString("0") + "万");
-            sub.AddToClassList("crn-sub");
-            _body.Add(sub);
+            var head = Box("cr-card__head");
+            head.Add(Text(c.Name, "cr-card__name", "f-display"));
+            head.Add(Text(c.Status, "cr-card__status", "f-body-bd"));
+            card.Add(head);
 
-            foreach (var o in card.Options)
+            var body = Box("cr-card__body");
+            body.Add(Icon(ManagementBoard.PictureOf(c.Id, c.Level), c.Level == 0));
+            body.Add(Text(c.Effect, "cr-card__effect", "f-body-bd"));
+            card.Add(body);
+            if (c.Options.Count == 0) return card;
+
+            var options = Box("cr-card__options");
+            foreach (var o in c.Options)
             {
                 var level = o.Level;
-                _body.Add(UiComponents.TierChoice(o.Label, o.Cost, o.Effect, o.Selected, () => OnSelect(level)));
+                var b = new Button(() => Select(c.Id, level)) { name = "cr-" + c.Id + "-" + level };
+                b.AddToClassList("cr-option");
+                b.EnableInClassList("cr-option--on", o.Selected);
+                b.Add(Text(o.Label, "cr-option__k", "f-body-bd"));
+                if (o.Cost > 0) b.Add(Text("年" + ManagementBoard.Man(o.Cost) + "万円", "cr-option__v", "f-num-bd"));
+                options.Add(b);
             }
+            card.Add(options);
+            return card;
         }
 
-        private void BuildSummary(ContractRenewalView v)
+        private static VisualElement Icon(string picture, bool none)
         {
-            foreach (var r in v.Rows)
-            {
-                var row = new VisualElement();
-                row.AddToClassList("crn-row");
-
-                var name = new Label(r.Name);
-                name.AddToClassList("crn-row__name");
-                row.Add(name);
-
-                var lv = new Label(r.LevelText);
-                lv.AddToClassList("crn-row__lv");
-                if (r.Changed) lv.AddToClassList("f-num-bd");
-                row.Add(lv);
-
-                row.Add(UiComponents.NumUnit(r.Cost.ToString("0"), "万", r.Changed, "crn-row__cost"));
-                _body.Add(row);
-            }
-
-            var sep = new VisualElement();
-            sep.AddToClassList("crn-sep");
-            _body.Add(sep);
-
-            _body.Add(Total("年額合計", v.TotalCost, false));
-            _body.Add(Total("部費 年間差引", v.Net, v.Net < 0, signed: true));
-            _body.Add(Projection(v));
+            var e = Box("mn-ic", "mn-ic--" + picture, "cr-card__ic");
+            e.EnableInClassList("mn-ic--none", none);
+            return e;
         }
 
-        private static VisualElement Total(string key, double value, bool warn, bool signed = false)
+        private static VisualElement Box(params string[] classes)
         {
-            var row = new VisualElement();
-            row.AddToClassList("crn-row");
-            var k = new Label(key);
-            k.AddToClassList("crn-row__name");
-            row.Add(k);
-            var sign = !signed ? "" : value < 0 ? "-" : "+";
-            var cost = UiComponents.NumUnit(sign + System.Math.Abs(value).ToString("0"), "万", true, "crn-row__cost");
-            if (warn) cost.AddToClassList("crn-warn");
-            row.Add(cost);
-            return row;
+            var e = new VisualElement();
+            foreach (var c in classes) e.AddToClassList(c);
+            return e;
         }
 
-        private static VisualElement Projection(ContractRenewalView v)
+        private static Label Text(string text, params string[] classes)
         {
-            var row = new VisualElement();
-            row.AddToClassList("crn-row");
-            var k = new Label("部費 見込み");
-            k.AddToClassList("crn-row__name");
-            row.Add(k);
-            row.Add(UiComponents.NumUnit(KokoSim.Unity.Shell.FundsText.Floor(v.Funds), "万", false, "crn-row__cost"));
-            var arrow = new Label("→");
-            arrow.AddToClassList("crn-arrow");
-            row.Add(arrow);
-            var after = UiComponents.NumUnit(KokoSim.Unity.Shell.FundsText.Floor(v.ProjectedFunds), "万", true, "crn-row__cost");
-            if (v.ProjectedFunds < v.Funds) after.AddToClassList("crn-warn");
-            row.Add(after);
-            return row;
+            var l = new Label(text ?? "") { pickingMode = PickingMode.Ignore };
+            foreach (var c in classes) l.AddToClassList(c);
+            return l;
         }
     }
 }

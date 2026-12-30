@@ -54,7 +54,7 @@ namespace KokoSim.Unity.Home
         private TournamentOpeningView _opening;
 
         // 年契約の更新モーダル（issue #1034）。会話（ノベル）を読み終えたあとに開く。
-        private ContractRenewalModal _renewal;
+        private ContractRenewalPage _renewal;
         private DemoEndPanel _demoEnd;   // 体験版の終了画面（#1323）
 
         private void OnEnable()
@@ -99,7 +99,7 @@ namespace KokoSim.Unity.Home
             _showcase = new FreshmanShowcaseView(_root.Q<VisualElement>("fs-host"), OnShowcaseClosed);
             _captainPick = new CaptainPickView(_root.Q<VisualElement>("cp-host"), KokoSim.Unity.Shell.NewTeamService.Confirm, OnCaptainDecided);
             _opening = new TournamentOpeningView(_root.Q<VisualElement>("to-host"), () => TryShowEvent());
-            _renewal = new ContractRenewalModal(_root, OnRenewalClosed);
+            _renewal = new ContractRenewalPage(_root.Q<VisualElement>("cr-host"), OnRenewalClosed);
             _demoEnd = new DemoEndPanel(_root);
             _demoEnd.Bind();
             // 本文域は必ず見える状態から始める。ツリーは無効化で捨てられ、有効化のたびに UIDocument が作り直すが、

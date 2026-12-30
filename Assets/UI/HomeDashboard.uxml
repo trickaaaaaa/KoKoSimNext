@@ -4,6 +4,7 @@
     <ui:Template name="FreshmanShowcase" src="Components/FreshmanShowcase.uxml" />
     <ui:Template name="CaptainPick" src="Components/CaptainPick.uxml" />
     <ui:Template name="TournamentOpening" src="Components/TournamentOpening.uxml" />
+    <ui:Template name="ContractRenewal" src="Components/ContractRenewal.uxml" />
     <Style src="tokens.uss" />
     <Style src="KokoSimTheme.uss" />
     <Style src="Components/components.uss" />
@@ -307,18 +308,6 @@
         </ui:VisualElement>
       </ui:VisualElement>
 
-      <!-- 年契約の更新（設計書04 §1.4a）。契約中の系統を1枚ずつめくって段を選び、最後に年額合計と部費の見込みを確かめる。 -->
-      <ui:VisualElement name="cr-modal" class="ui-root modal-scrim">
-        <ui:VisualElement class="modal-card crn-card">
-          <ui:Label name="cr-title" class="crn-hd f-display" text="" />
-          <ui:VisualElement name="cr-body" class="crn-body" />
-          <ui:VisualElement class="crn-foot">
-            <ui:Button name="cr-back" class="dlg-btn dlg-btn--ghost" text="戻る" />
-            <ui:Button name="cr-next" class="dlg-btn dlg-btn--primary" text="次へ" />
-          </ui:VisualElement>
-        </ui:VisualElement>
-      </ui:VisualElement>
-
       <!-- 体験版の終了（Web 体験版 #1323・配置A「中央のカード1枚」）。DemoEndPanel が埋める。ストアのボタンは
            ストアページができるまで出さない（DemoGate.StoreUrl）。 -->
       <ui:VisualElement name="de-modal" class="ui-root modal-scrim">
@@ -350,6 +339,8 @@
       <ui:Instance template="FreshmanShowcase" name="fs-host" class="fs-host" />
       <!-- 主将を決める画面（全画面の幕・中身は CaptainPickView） -->
       <ui:Instance template="CaptainPick" name="cp-host" class="cp-host" />
+      <!-- 年契約の更新（全画面の幕・中身は ContractRenewalPage） -->
+      <ui:Instance template="ContractRenewal" name="cr-host" class="cr-host" />
       <!-- 大会の開幕（全画面の幕・中身は TournamentOpeningView） -->
       <ui:Instance template="TournamentOpening" name="to-host" class="to-host" />
     </ui:VisualElement>
