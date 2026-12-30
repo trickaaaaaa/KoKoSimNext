@@ -2,6 +2,7 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Template name="TopBar" src="Components/TopBar.uxml" />
     <ui:Template name="FreshmanShowcase" src="Components/FreshmanShowcase.uxml" />
+    <ui:Template name="CaptainPick" src="Components/CaptainPick.uxml" />
     <Style src="tokens.uss" />
     <Style src="KokoSimTheme.uss" />
     <Style src="Components/components.uss" />
@@ -279,48 +280,6 @@
         </ui:VisualElement>
       </ui:VisualElement>
 
-      <!-- 新チーム発足: 次期主将の指名（設計書09 §8）。左に候補リスト、右に選択中の詳細（案C）。
-           候補は新最上級生。統率力の生値は出さず、可視情報（総合・精神力・性格・特殊能力）で選ばせる。 -->
-      <ui:VisualElement name="nt-modal" class="ui-root modal-scrim">
-        <ui:VisualElement class="modal-card nt-card">
-          <ui:VisualElement class="nt-hd">
-            <ui:Label class="nt-hd__t" text="新チーム始動" />
-            <ui:Label name="nt-retired" class="nt-hd__s" text="" />
-          </ui:VisualElement>
-          <ui:Label name="nt-lead" class="nt-lead" text="" />
-
-          <ui:VisualElement class="nt-body">
-            <!-- 左: 候補リスト（32px行） -->
-            <ui:VisualElement class="nt-list">
-              <ui:VisualElement class="nt-th">
-                <ui:Label class="nt-c-no nt-th__c" text="背" />
-                <ui:Label class="nt-c-name nt-th__c" text="選手" />
-                <ui:Label class="nt-c-mental nt-th__c" text="精神" />
-                <ui:Label class="nt-c-rank nt-th__c" text="試合に&#10;出したとき" />
-                <ui:Label class="nt-c-rank nt-th__c" text="伝令に&#10;出したとき" />
-                <ui:Label class="nt-c-state nt-th__c" text="主将にすると&#10;チーム状態は" />
-              </ui:VisualElement>
-              <ui:ScrollView name="nt-rows" class="nt-rows" />
-            </ui:VisualElement>
-
-            <!-- 右: 選択中の詳細（レーダー＋可視情報＋特殊能力） -->
-            <ui:VisualElement class="nt-detail">
-              <ui:Label name="nt-d-name" class="nt-d__name" text="" />
-              <ui:VisualElement name="nt-d-sub" class="nt-d__sub" />
-              <ui:VisualElement name="nt-d-radar" class="nt-d__radar" />
-              <ui:VisualElement name="nt-d-facts" class="nt-d__facts" />
-              <ui:Label class="nt-d__cap" text="特殊能力" />
-              <ui:VisualElement name="nt-d-skills" class="nt-d__skills" />
-            </ui:VisualElement>
-          </ui:VisualElement>
-
-          <ui:VisualElement class="nt-foot">
-            <ui:Label name="nt-note" class="nt-foot__note" text="" />
-            <ui:Button name="nt-ok" class="tm-btn tm-btn--primary nt-ok" text="この選手を主将にする" />
-          </ui:VisualElement>
-        </ui:VisualElement>
-      </ui:VisualElement>
-
       <!-- 監督オファー: 転任の選択（設計書04 §1.3）。左に候補（残留＋オファー校）、右に選択中の詳細。
            強制転任は残留行が無く候補1件のみ＝拒否できない（設計どおり）。 -->
       <ui:VisualElement name="xt-modal" class="ui-root modal-scrim">
@@ -398,5 +357,7 @@
 
       <!-- 新入部員のお披露目（4月の入学式の会話の後）。全画面の幕＝上の帯まで覆うので、必ず最後に置く。既定は非表示。 -->
       <ui:Instance template="FreshmanShowcase" name="fs-host" class="fs-host" />
+      <!-- 主将を決める画面（全画面の幕・中身は CaptainPickView） -->
+      <ui:Instance template="CaptainPick" name="cp-host" class="cp-host" />
     </ui:VisualElement>
 </ui:UXML>

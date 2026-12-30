@@ -1,0 +1,82 @@
+/* ══════════════════════════════════════════════════════════════════
+   CaptainPick.uss — 主将を決める画面（ホームの全画面の幕・設計書06 §3.10b）
+   効き目は強いほど赤が濃い（.cp-lv0〜3）。0 は「効かない」なので色を付けず、字も脇役にする。
+   ══════════════════════════════════════════════════════════════════ */
+.cp-host { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
+
+.cp {
+    --cp-lv1: #F7E3DF;
+    --cp-lv2: #E5A9A6;
+    --cp-lv3: #9E2B33;
+    flex-grow: 1;
+    background-color: var(--sbk-paper-deep);
+}
+.cp Label { margin: 0; padding: 0; }
+
+/* ── 上の帯 ── */
+.cp-band { height: 64px; padding: 0 32px; flex-shrink: 0; flex-direction: row; align-items: center; background-color: var(--sbk-night); }
+.cp-band__title { font-size: 30px; color: var(--color-on-fill); flex-grow: 1; }
+.cp-band__side { font-size: 22px; color: var(--color-on-fill); }
+
+.cp-body { flex-grow: 1; min-height: 0; flex-direction: row; padding: 16px 24px; }
+.cp-paper { background-color: var(--sbk-card); border-radius: var(--sbk-r-panel); overflow: hidden; }
+
+/* ── 名簿 ── */
+.cp-list { width: 704px; flex-shrink: 0; margin-right: 16px; }
+.cp-line { flex-direction: row; align-items: center; flex-shrink: 0; padding: 0 4px 0 8px; }
+.cp-line--head { height: 60px; border-bottom-width: 2px; border-bottom-color: var(--ink); }
+.cp-head__t { font-size: 15px; color: var(--tx-1); }
+.cp-c-no { width: 48px; flex-shrink: 0; -unity-text-align: middle-center; }
+.cp-c-name { width: 208px; flex-shrink: 0; }
+.cp-c-eff { flex-grow: 1; flex-basis: 0; min-width: 0; -unity-text-align: middle-center; }
+.cp .cp-c-eff { margin: 0 4px; }
+.cp-rows { flex-grow: 1; min-height: 0; }
+.cp-row { border-bottom-width: 1px; border-bottom-color: var(--sbk-rule-soft); }
+.cp-row:hover { background-color: var(--sbk-sheet); }
+.cp-row__no { font-size: 18px; color: var(--tx-1); }
+.cp-row__name { font-size: 25px; color: var(--tx-1); white-space: nowrap; }
+.cp-row__eff { align-self: stretch; font-size: 16px; color: var(--tx-1); border-radius: 6px; }
+.cp .cp-row__eff { margin-top: 5px; margin-bottom: 5px; }
+.cp-row__frame { position: absolute; left: 0; right: 0; top: 0; bottom: 0; border-width: 3px; border-color: var(--sbk-ink); border-radius: 4px; display: none; }
+.cp-row--on, .cp-row--on:hover { background-color: var(--sbk-rule-soft); }
+.cp-row--on .cp-row__frame { display: flex; }
+
+/* ── 効き目の濃さ ── */
+.cp-row__eff.cp-lv0 { color: var(--tx-2); }
+.cp-lv1 { background-color: var(--cp-lv1); }
+.cp-lv2 { background-color: var(--cp-lv2); }
+.cp-lv3 { background-color: var(--cp-lv3); }
+.cp-row__eff.cp-lv3, .cp-lv3 .cp-effect__v { color: var(--color-on-fill); }
+.cp-effect.cp-lv0 { background-color: var(--sbk-rule-soft); }
+
+/* ── 右の1人 ── */
+.cp-one { flex-grow: 1; flex-basis: 0; min-width: 0; padding: 18px 28px 20px 28px; }
+.cp-top { flex-direction: row; align-items: flex-end; height: 66px; flex-shrink: 0; }
+.cp-top__name { font-size: 52px; color: var(--tx-1); white-space: nowrap; }
+.cp-top__hand { font-size: 20px; color: var(--tx-1); white-space: nowrap; }
+.cp .cp-top__hand { margin-left: 22px; padding-bottom: 10px; }
+.cp-effects { flex-direction: row; height: 196px; flex-shrink: 0; margin: 10px -6px 0 -6px; }
+.cp-effect { flex-grow: 1; flex-basis: 0; min-width: 0; margin: 0 6px; border-radius: 10px; overflow: hidden; }
+.cp-effect__k { height: 42px; font-size: 17px; color: var(--color-on-fill); background-color: var(--sbk-ink); -unity-text-align: middle-center; white-space: nowrap; }
+.cp-effect__v { flex-grow: 1; font-size: 38px; color: var(--tx-1); -unity-text-align: middle-center; }
+.cp-powers { flex-direction: row; justify-content: space-between; align-items: center; height: 50px; flex-shrink: 0; margin-top: 18px; }
+.cp-power { flex-direction: row; align-items: center; }
+.cp-power__k { font-size: 18px; color: var(--tx-1); width: 62px; }
+.cp-power .rank-chip { width: 45px; min-width: 45px; height: 50px; padding: 0; margin: 0; flex-shrink: 0; }
+.cp-power__v { font-size: 30px; width: 44px; color: var(--tx-1); -unity-text-align: middle-right; }
+.cp-box { flex-shrink: 0; margin-top: 14px; }
+.cp-box--grow { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; margin-bottom: 12px; }
+.cp-official { flex-direction: row; align-items: center; height: 54px; }
+.cp-stat { flex-direction: row; align-items: flex-end; margin-right: 22px; }
+.cp-stat__k { font-size: 18px; color: var(--tx-1); }
+.cp-stat .cp-stat__k { padding-bottom: 4px; }
+.cp-stat__v { font-size: 30px; color: var(--tx-1); }
+.cp .cp-stat__v { margin-left: 10px; }
+.cp-ok { align-self: flex-end; height: 66px; flex-shrink: 0; margin: 0; padding: 0 34px; font-size: 26px; color: var(--color-on-fill); background-color: var(--color-cta); border-width: 0; border-radius: 12px; }
+.cp-ok:hover { background-color: var(--color-cta-hi); }
+
+/* ── 決めた瞬間（名前に赤い「主」の判子。後ろは透かさない＝名簿の字と重なって読めない） ── */
+.cp-end { --cp-stamp: #C8323F; position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; flex-direction: row; align-items: center; justify-content: center; background-color: var(--sbk-night); }
+.cp-end__name { font-size: 128px; color: var(--color-on-fill); white-space: nowrap; }
+.cp-end__stamp { width: 210px; height: 210px; margin-left: 56px; flex-shrink: 0; align-items: center; justify-content: center; border-width: 11px; border-radius: 105px; border-color: var(--cp-stamp); background-color: var(--sbk-card); rotate: -8deg; }
+.cp-end__ch { font-size: 120px; color: var(--cp-stamp); -unity-text-align: middle-center; }

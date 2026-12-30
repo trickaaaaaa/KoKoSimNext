@@ -3105,15 +3105,37 @@ screens:
       - wait: 10
       - shot: 02-captain-dialog
 
-  - id: captain-dialog-explain
-    name: "主将の指名画面：役割の導入文と、列の見出し（試合に出したとき／伝令に出したとき／主将にしたときのチーム状態）"
+  # 主将を決める画面（2026-12-30 オーナー決定「A 名簿と1人」）。始めた日（公式戦の欄なし）→ 引退の後 → 選び直す → 判子 → 背番号決定へ
+  - id: captain-pick
+    name: "主将を決める画面（始めた日→3年生が引退した後→別の選手を選ぶ→名前に判子→背番号決定の画面へ）"
     steps:
       - new_game: {seed: 1}
       - call: EventService.Clear()
       - call: NewTeamService.OpenAtGameStart()
       - show: HomeDashboard
       - wait: 10
-      - shot: 01-captain-dialog
+      - shot: 01-start
+      - call: NewTeamService.Skip()
+      - advance_to_week: {week: 2, year: 2}
+      - call: EventService.Clear()
+      - call: NewTeamService.OpenForCapture(10)
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 02-new-team
+      - click: cp-row-0
+      - wait: 3
+      - shot: 03-other
+      - call: StepShowcaseForCapture(0)
+      - click: cp-ok
+      - call: StepShowcaseForCapture(0.5)
+      - wait: 2
+      - shot: 04-stamp-falling
+      - call: StepShowcaseForCapture(0.5)
+      - wait: 2
+      - shot: 05-stamped
+      - call: StepShowcaseForCapture(1)
+      - wait: 15
+      - shot: 06-uniform-numbers
 
   # ── ヘルメットの色を帽子と別に決められる（issue #1620）。プレビューは投手（帽子）の隣に打者（ヘルメット）を並べる ──
   # 行の並び: 0上/1ズボン/2アンダー/3ソックス/4帽子/5ヘルメット/6スパイク/7縦縞/8縞色

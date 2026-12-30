@@ -16,11 +16,9 @@ namespace KokoSim.Unity.Home
     {
         private HomeState _state;
         private VisualElement _root;
-        private VisualElement _banner, _dialog, _result, _newTeam, _xt;
+        private VisualElement _banner, _dialog, _result, _xt;
 
         // 新チーム発足（次期主将の指名）モーダルの選択状態。RosterService.Active 内の index を持つ。
-        private KokoSim.Unity.Components.RadarChartView _ntRadar;
-        private int _ntPick = -1;
 
         // 監督オファー（転任の選択, 設計書04 §1.3）モーダルの選択状態。null＝残留。
         private int? _xtPick;
@@ -37,7 +35,7 @@ namespace KokoSim.Unity.Home
         // 登録したハンドラ（OnDisable で念のため外す）。ScreenRouter は同じ GameObject を SetActive で付け外しし、
         // SetActive(true) を受けた UIDocument がツリーを作り直す（無効化で古いツリーとボタンは捨てられる）。
         // 取り直したボタンに付けるので二重登録にはならないが、解除は残してある。
-        private Button _advanceBtn, _dialogYes, _dialogNo, _resultOk, _newTeamOk, _xtOk;
+        private Button _advanceBtn, _dialogYes, _dialogNo, _resultOk, _xtOk;
         // まとめて進行（ヒーロー帯・issue #1479）。通常週＝次の大会まで／大会中＝次の試合日まで。
         private Button _nextTournamentBtn, _nextMatchBtn;
         private System.Action _advanceOnce, _advanceUntilStop;
@@ -52,6 +50,7 @@ namespace KokoSim.Unity.Home
 
         // 新入部員のお披露目（監督のひとことの後に出る全画面の演出）。
         private FreshmanShowcaseView _showcase;
+        private CaptainPickView _captainPick;
 
         // 年契約の更新モーダル（issue #1034）。会話（ノベル）を読み終えたあとに開く。
         private ContractRenewalModal _renewal;
@@ -66,11 +65,7 @@ namespace KokoSim.Unity.Home
             _banner = _root.Q<VisualElement>("tm-banner");
             _dialog = _root.Q<VisualElement>("tm-dialog");
             _result = _root.Q<VisualElement>("tm-result");
-            _newTeam = _root.Q<VisualElement>("nt-modal");
             _xt = _root.Q<VisualElement>("xt-modal");
-            _ntRadar = new KokoSim.Unity.Components.RadarChartView(
-                _root.Q<VisualElement>("nt-d-radar"), NewTeamRadarRadius, NewTeamRadarLabelOffset,
-                KokoSim.Unity.Components.RadarLabelSize.Normal, NewTeamRadarLabelSpreadX);
             _tsRadar = new KokoSim.Unity.Components.RadarChartView(
                 _root.Q<VisualElement>("hm-radar"), TeamRadarRadius, TeamRadarLabelOffset);
             AddIcon("stats-empty", KokoSim.Unity.Shell.LineIcon.Kind.BarChart);
@@ -87,7 +82,6 @@ namespace KokoSim.Unity.Home
             _dialogYes = Wire("tm-dialog-yes", OnMatchYes);
             _dialogNo = Wire("tm-dialog-no", OnMatchNo);
             _resultOk = Wire("tm-result-ok", OnResultOk);
-            _newTeamOk = Wire("nt-ok", OnNewTeamConfirm);
             _xtOk = Wire("xt-ok", OnTransferConfirm);
 
 
@@ -103,6 +97,7 @@ namespace KokoSim.Unity.Home
             _dash = _root.Q<VisualElement>("home-dash");
             _novel = new EventNovelView(_root.Q<VisualElement>("ev-novel"), OnNovelClosed);
             _showcase = new FreshmanShowcaseView(_root.Q<VisualElement>("fs-host"), OnShowcaseClosed);
+            _captainPick = new CaptainPickView(_root.Q<VisualElement>("cp-host"), KokoSim.Unity.Shell.NewTeamService.Confirm, OnCaptainDecided);
             _renewal = new ContractRenewalModal(_root, OnRenewalClosed);
             _demoEnd = new DemoEndPanel(_root);
             _demoEnd.Bind();
@@ -170,12 +165,12 @@ namespace KokoSim.Unity.Home
             if (_dialogYes != null) _dialogYes.clicked -= OnMatchYes;
             if (_dialogNo != null) _dialogNo.clicked -= OnMatchNo;
             if (_resultOk != null) _resultOk.clicked -= OnResultOk;
-            if (_newTeamOk != null) _newTeamOk.clicked -= OnNewTeamConfirm;
             if (_xtOk != null) _xtOk.clicked -= OnTransferConfirm;
             if (_tsRow != null && _tsRowClick != null) _tsRow.UnregisterCallback(_tsRowClick);
             _tsRowClick = null;
             if (_novel != null) { _novel.Dispose(); _novel = null; }
             if (_showcase != null) { _showcase.Dispose(); _showcase = null; }
+            if (_captainPick != null) { _captainPick.Dispose(); _captainPick = null; }
             if (_renewal != null) { _renewal.Dispose(); _renewal = null; }
             if (_demoEnd != null) { _demoEnd.Close(); _demoEnd.Unbind(); _demoEnd = null; }
 
@@ -381,16 +376,21 @@ namespace KokoSim.Unity.Home
             if (_showcaseHeld) return;
 #endif
             _showcase?.Tick(Time.unscaledDeltaTime);
+            _captainPick?.Tick(Time.unscaledDeltaTime);
         }
 
 #if UNITY_EDITOR
         private bool _showcaseHeld;
 
-        /// <summary>【撮影用】お披露目の時計を止め、指定の秒数だけ進める（撮るたびに同じ場面になるように）。</summary>
+        /// <summary>【撮影用】全画面の幕（お披露目・主将の判子）の時計を止め、指定の秒数だけ進める（撮るたびに同じ場面になるように）。</summary>
         internal void StepShowcaseForCapture(float seconds)
         {
             _showcaseHeld = true;
-            for (var t = 0f; t < seconds - 0.0001f; t += 1f / 60f) _showcase?.Tick(1f / 60f);
+            for (var t = 0f; t < seconds - 0.0001f; t += 1f / 60f)
+            {
+                _showcase?.Tick(1f / 60f);
+                _captainPick?.Tick(1f / 60f);
+            }
         }
 #endif
 
@@ -483,162 +483,17 @@ namespace KokoSim.Unity.Home
             _nextMatchBtn?.SetEnabled(visible);
         }
 
-        // ===== 新チーム発足：次期主将の指名（設計書09 §8・案C 左リスト＋右詳細） =====
+        // ===== 新チーム発足：主将を決める（設計書06 §3.10b・設計書09 §8） =====
 
-        // 箱（.nt-d__radar＝--nt-radar-h 148px）に5軸のラベル（1段・実測 高さ26px・2字36px）を収め、
-        // 図の頂点にかけない値。半径40px・ラベルは頂点の20px外（上のラベルが箱の上端に来る）。旧値（箱128px・半径43px・1.2倍）はラベルが図に重なっていた（issue #1533）。
-        private const float NewTeamRadarRadius = 40f / 148f;
-        private const float NewTeamRadarLabelOffset = 60f / 40f;
-        /// <summary>左右のラベル（精神・走力）は横へ少し逃がして頂点との間を空ける（箱は横に広い）。</summary>
-        private const float NewTeamRadarLabelSpreadX = 1.12f;
-
-        /// <summary>指名モーダルを開く。初期選択は自動選出済みの暫定主将（そのまま確定してもよい）。</summary>
+        /// <summary>主将を決める画面を開く。最初に選んであるのは自動選出済みの暫定主将（そのまま決めてもよい）。</summary>
         private void ShowNewTeam()
         {
-            if (_newTeam == null) return;
-            var view = KokoSim.Unity.Shell.NewTeamService.BuildView();
-            if (view.Candidates.Count == 0)
-            {
-                // 新チームが空（下級生ゼロ）＝指名しようがない。導線を閉じて通常進行へ戻す
-                // （発足済みの印は残す＝第18週の安全網に二度目の発足をさせない・issue #954）。
-                KokoSim.Unity.Shell.NewTeamService.Skip();
-                TryShowEvent();   // 発足の流れが終わった＝スカウトの分野選びの会話が積まれていれば出す（issue #1035）
-                return;
-            }
-
-            _ntPick = -1;
-            foreach (var c in view.Candidates) if (c.IsInterim) _ntPick = c.ActiveIndex;
-            if (_ntPick < 0) _ntPick = view.Candidates[0].ActiveIndex;
-
-            RenderNewTeam(view);
-            _newTeam.style.display = DisplayStyle.Flex;
-            _newTeam.BringToFront();
-        }
-
-        private void RenderNewTeam(KokoSim.Unity.Shell.NewTeamView view)
-        {
-            SetText("nt-lead", view.Lead);
-            SetText("nt-retired", view.RetiredLabel);
-            SetText("nt-note", view.AtGameStart ? "" : "指名できるのは新チーム発足のこの1回だけです。");
-
-            var rows = _root.Q<ScrollView>("nt-rows");
-            if (rows != null)
-            {
-                rows.Clear();
-                foreach (var c in view.Candidates) rows.Add(BuildCandidateRow(c));
-            }
-            RenderNewTeamDetail(view);
-        }
-
-        private VisualElement BuildCandidateRow(KokoSim.Unity.Shell.CaptainCandidateRow c)
-        {
-            var row = new VisualElement();
-            row.AddToClassList("nt-row");
-            if (c.ActiveIndex == _ntPick) row.AddToClassList("nt-row--on");
-
-            var no = new Label(c.Number); no.AddToClassList("nt-c-no"); no.AddToClassList("f-num-bd"); row.Add(no);
-            var name = new Label(c.Name); name.AddToClassList("nt-c-name"); row.Add(name);
-
-            var mental = new Label(c.Mental.ToString()); mental.AddToClassList("nt-c-mental"); mental.AddToClassList("f-num-bd"); row.Add(mental);
-            row.Add(TierCell(c.StarterTier));
-            row.Add(TierCell(c.BenchTier));
-            var state = new Label(c.TeamState); state.AddToClassList("nt-c-state"); row.Add(state);
-
-            var index = c.ActiveIndex;
-            row.RegisterCallback<ClickEvent>(_ => OnPickCandidate(index));
-            return row;
-        }
-
-        private static VisualElement TierCell(string tier)
-        {
-            var cell = new VisualElement();
-            cell.AddToClassList("nt-c-rank");
-            cell.Add(UiComponents.RankChip(tier, RankChipSize.Small));
-            return cell;
-        }
-
-        private void OnPickCandidate(int activeIndex)
-        {
-            if (_ntPick == activeIndex) return;
-            _ntPick = activeIndex;
-            RenderNewTeam(KokoSim.Unity.Shell.NewTeamService.BuildView());
-        }
-
-        // 右ペイン：選択中の候補を選手詳細と同じ ViewModel で描く（レーダー・可視情報・特殊能力）。
-        // 統率力は主将本人しか判らない隠しパラメータなので出さない（設計書09 §8）。
-        private void RenderNewTeamDetail(KokoSim.Unity.Shell.NewTeamView view)
-        {
-            if (_ntPick < 0) return;
-            var v = new KokoSim.Unity.Players.PlayerDetailState().BuildView(_ntPick);
-
-            SetText("nt-d-name", v.Name);
-            // 役割（投手/野手）は出さない（プレイヤーが決める, Issue #93）。学年と利き手のみ。
-            var ntSub = _root.Q<VisualElement>("nt-d-sub");
-            if (ntSub != null)
-            {
-                ntSub.Clear();
-                ntSub.Add(UiComponents.GradeMeta(v.GradeYear, v.ThrowsBats, null, "nt-d__hand", UiComponents.GradeChipSize.Md));
-            }
-            if (_ntRadar != null) _ntRadar.SetData(v.Radar, v.OverallGrade);
-
-            var facts = _root.Q<VisualElement>("nt-d-facts");
-            if (facts != null)
-            {
-                facts.Clear();
-                facts.Add(Fact("精神力", MentalOf(v)));
-                facts.Add(Fact("性格", PersonalityOf(v)));
-                var pick = view.Candidates.Find(c => c.ActiveIndex == _ntPick);
-                if (pick != null)
-                {
-                    facts.Add(TierFact("試合に出したとき", pick.StarterTier));
-                    facts.Add(TierFact("伝令に出したとき", pick.BenchTier));
-                }
-            }
-
-            var skills = _root.Q<VisualElement>("nt-d-skills");
-            if (skills != null)
-            {
-                skills.Clear();
-                if (v.HasSkills)
-                {
-                    foreach (var s in v.Skills)
-                    {
-                        var chip = new Label(s.Name);
-                        chip.AddToClassList("nt-skill");
-                        skills.Add(chip);
-                    }
-                }
-                else
-                {
-                    var none = new Label("なし");
-                    none.AddToClassList("nt-skill");
-                    none.AddToClassList("nt-skill--none");
-                    none.AddToClassList("f-minor");
-                    skills.Add(none);
-                }
-            }
-        }
-
-        private static VisualElement TierFact(string key, string tier)
-        {
-            var e = new VisualElement();
-            e.AddToClassList("nt-fact");
-            e.AddToClassList("nt-fact--wide");   // 項目名が長い（試合に出したとき／伝令に出したとき）ので1行に1つ
-            var k = new Label(key); k.AddToClassList("nt-fact__k");
-            var chip = new VisualElement(); chip.AddToClassList("nt-fact__chip");
-            chip.Add(UiComponents.RankChip(tier, RankChipSize.Small));
-            e.Add(k); e.Add(chip);
-            return e;
-        }
-
-        private static VisualElement Fact(string key, string value)
-        {
-            var e = new VisualElement();
-            e.AddToClassList("nt-fact");
-            var k = new Label(key); k.AddToClassList("nt-fact__k");
-            var v = new Label(value); v.AddToClassList("nt-fact__v"); v.AddToClassList(UiComponents.ValueClass(value));
-            e.Add(k); e.Add(v);
-            return e;
+            if (_captainPick == null) return;
+            if (_captainPick.Open()) { SetBodyVisible(false); return; }
+            // 新チームが空（下級生ゼロ）＝指名しようがない。導線を閉じて通常進行へ戻す
+            // （発足済みの印は残す＝第18週の安全網に二度目の発足をさせない・issue #954）。
+            KokoSim.Unity.Shell.NewTeamService.Skip();
+            TryShowEvent();   // 発足の流れが終わった＝スカウトの分野選びの会話が積まれていれば出す（issue #1035）
         }
 
         // ===== 監督オファー（転任の選択, 設計書04 §1.3・issue「監督の転任システムが実ゲームに完全未配線」） =====
@@ -756,20 +611,10 @@ namespace KokoSim.Unity.Home
             else TryShowEvent();
         }
 
-        // 隠しパラメータ一覧（選手詳細と同じ判明ルール）から取り出す。未判明は「？」のまま出す。
-        private static string HiddenOf(KokoSim.Unity.Players.PlayerDetailView v, string key)
+        /// <summary>主将が決まった（判子の場面まで終わった）。</summary>
+        private void OnCaptainDecided()
         {
-            foreach (var h in v.Hidden) if (h.Key == key) return h.Known ? h.Value : "？";
-            return "？";
-        }
-
-        private static string MentalOf(KokoSim.Unity.Players.PlayerDetailView v) => HiddenOf(v, "精神力");
-        private static string PersonalityOf(KokoSim.Unity.Players.PlayerDetailView v) => HiddenOf(v, "性格");
-
-        private void OnNewTeamConfirm()
-        {
-            KokoSim.Unity.Shell.NewTeamService.Confirm(_ntPick);
-            if (_newTeam != null) _newTeam.style.display = DisplayStyle.None;
+            SetBodyVisible(true);
             Render();
             // 主将の次は新チームの背番号決定（issue #954・案C: メンバー設定画面へ直行）。
             if (KokoSim.Unity.Shell.UniformNumberService.Pending) GoToUniformNumbers();
