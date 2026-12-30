@@ -232,6 +232,7 @@ namespace KokoSim.Unity.Match
                     CollectTeamMats(a, _offenseColors.Cap);
                     a.Go.SetActive(false);
                     a.Enabled = false;
+                    SetBuild(a, ExtraBuild(i));
                     _woPool.Add(a);
                 }
             }

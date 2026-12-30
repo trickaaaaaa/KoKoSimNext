@@ -39,9 +39,9 @@ namespace KokoSim.EditorTools
         /// 焼きの版。焼く中身（領域の分け方・縞の刻み座標など）を変えたら 1 上げる（issue #2242）。焼いたメッシュは Git 管理外で
         /// checkout では変わらないため、直したはずの絵を古い焼きで見て判断する事故が2回あった。焼くたびに <see cref="BakeVersionFile"/>
         /// へ書き、Play に入るとき古ければ <see cref="DuelBakeVersionCheck"/> が Console に警告する。
-        /// 2＝縞を型紙の座標で解く（#2242）
+        /// 2＝縞を型紙の座標で解く（#2242）。3＝体つきを細身に直し、「がっしり」との差を持たせる（§3.5.1c）
         /// </summary>
-        internal const int BakeVersion = 2;
+        internal const int BakeVersion = 3;
 
         /// <summary>焼いた版を書く場所（焼いたメッシュと同じ Git 管理外の置き場）。</summary>
         internal const string BakeVersionFile = OutDir + "/bake-version.txt";
@@ -85,6 +85,7 @@ namespace KokoSim.EditorTools
 
         private const string SuitMeshName = "A_Players_0001_Suit_0001";
         private const string PantsMeshName = "A_Players_0001_Pants_0001";
+        private const string BuckleMeshName = "A_Players_0001_Beltbuckle_0001";
 
         public static string BakeAll() => BakeAll(SleeveFlare);
 
@@ -210,6 +211,10 @@ namespace KokoSim.EditorTools
                         for (int i = 0; i < uv1.Length; i++)
                             if (regionPerVertex[i] == (int)Region.Hair) uv1[i].y = hairWeight[i];
                     copy.uv2 = uv1;   // Mesh.uv2 == UV1（シェーダの TEXCOORD1）
+
+                    // 体つき（design-18 §3.5.1c）。上衣・ズボン・バックルに同じ場を当てる。縞の処理は三角形を割って頂点を足すので、その後で
+                    if (r.name == SuitMeshName || r.name == PantsMeshName || r.name == BuckleMeshName)
+                        note += " / " + DuelVendorPhysique.Apply(copy, r as SkinnedMeshRenderer, anim);
 
                     var outPath = OutDir + "/" + r.name + "_Regions.asset";
                     // 実行時に三角形を読めるようにしておく。グラブをはめた手を抜く処理

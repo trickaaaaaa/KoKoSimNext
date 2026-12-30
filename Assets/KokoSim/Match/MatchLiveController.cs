@@ -5367,6 +5367,7 @@ namespace KokoSim.Unity.Match
             _duelRig.SetPitcherSidearm(DuelPitcherSidearm());   // 投法（issue #1974）
             _duelRig.LegLift = DuelBatterLegLift();             // 打者の足の上げ方（design-18 §4.5-㊲）
             _duelRig.Stance = BatterStances.For(DuelBatterName());   // 打者の構え（design-18 §4.5-㊼）
+            _duelRig.BatterBuild = DuelBatterBuild();           // 打者の体つき（design-18 §3.5.1c）
             _duelRig.SetBatterHabit(DuelBatterName(), gameSeed);   // 打席で構え直す癖（design-18 §4.5-㊸）
             _duelRig.SetPitcherHabit(DuelPitcherName(), gameSeed);   // 投げる前にときどき出る癖（design-18 §4.5-㊷）
             ApplyBatFinish();
@@ -5432,6 +5433,12 @@ namespace KokoSim.Unity.Match
         /// <summary>いまの打者の名前。左右・投法と同じく采配窓の対戦→確定打席の順に引く。</summary>
         private string DuelBatterName() => _atBat is { } at ? at.BatterName : _current?.BatterName;
 
+        /// <summary>いまの打者の体つき（0＝細身〜1＝がっしり）。左右・投法と同じく采配窓の対戦→確定打席の順に引く。</summary>
+        private float DuelBatterBuild()
+            => _prog == null ? 0f
+                : _atBat is { } at ? (float)_prog.BodyBuildOf(at.IsTop, at.BatterSourceId, at.BatterName)
+                : _current != null ? (float)_prog.BodyBuildOf(_current.IsTop, _current.BatterSourceId, _current.BatterName) : 0f;
+
         /// <summary>いまの打者の足の上げ方。左右・投法と同じく采配窓の対戦→確定打席の順に引く。対戦が無ければ普通。</summary>
         private KokoSim.Engine.Players.BatterLegLift DuelBatterLegLift()
             => _atBat is { } at ? at.BatterLegLift : _current?.BatterLegLift ?? KokoSim.Engine.Players.BatterLegLift.Normal;
@@ -5444,6 +5451,7 @@ namespace KokoSim.Unity.Match
                    || _duelRig.PitcherSidearm != DuelPitcherSidearm()
                    || _duelRig.LegLift != DuelBatterLegLift()
                    || _duelRig.Stance != BatterStances.For(DuelBatterName())
+                   || !Mathf.Approximately(_duelRig.BatterBuild, DuelBatterBuild())
                    || (TryBatFinish(out var finish) && _duelRig.BatFinishForCapture != finish));
 
         /// <summary>
@@ -5459,6 +5467,7 @@ namespace KokoSim.Unity.Match
             foreach (var slot in defense.Lineup)
                 if (slot.Throws == Handedness.Left || FieldersLeftForceForCapture) left.Add(slot.Position);
             _duelRig.SetFielderHandedness(left);
+            _duelRig.SetDefenseBuilds(_prog.CurrentDefenseIdentity(snap.OffenseIsTop));
         }
 
         private void ApplyDuelViewState()

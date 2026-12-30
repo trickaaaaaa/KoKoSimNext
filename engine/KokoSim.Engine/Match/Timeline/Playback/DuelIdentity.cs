@@ -5,10 +5,14 @@ using KokoSim.Engine.Players;
 
 namespace KokoSim.Engine.Match.Timeline.Playback;
 
-/// <summary>選手1名の対決ビュー向け識別（氏名＋背番号）。表示専用（issue #393）。</summary>
+/// <summary>選手1名の対決ビュー向け識別（氏名＋背番号＋体つき）。表示専用（issue #393）。</summary>
 public readonly record struct DuelPlayerIdentity(string Name, int Number)
 {
-    public static DuelPlayerIdentity? Of(Player? p) => p is null ? null : new DuelPlayerIdentity(p.Name, p.UniformNumber);
+    /// <summary>体つき（0＝細身〜1＝がっしり。<see cref="BodyBuild"/>）。</summary>
+    public double Build { get; init; }
+
+    public static DuelPlayerIdentity? Of(Player? p)
+        => p is null ? null : new DuelPlayerIdentity(p.Name, p.UniformNumber) { Build = BodyBuild.Of(p.Power) };
 }
 
 /// <summary>

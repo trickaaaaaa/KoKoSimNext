@@ -39,7 +39,7 @@ public sealed class DuelRunnerIdentityTests
 
         var playback = PlayTimelineAdapter.ToPlaybackPlay(tl);
         var batterRunner = Assert.Single(playback.Runners, r => r.Label == "打");
-        Assert.Equal(new DuelPlayerIdentity("打者太郎", 20), batterRunner.Identity);
+        Assert.Equal(new DuelPlayerIdentity("打者太郎", 20) { Build = BodyBuild.Of(new Player().Power) }, batterRunner.Identity);
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class DuelRunnerIdentityTests
 
         var playback = PlayTimelineAdapter.ToPlaybackPlay(tl);
         var heldRunner = Assert.Single(playback.Runners, r => r.Label == "走一");
-        Assert.Equal(new DuelPlayerIdentity("一塁走者", 21), heldRunner.Identity);
+        Assert.Equal(new DuelPlayerIdentity("一塁走者", 21) { Build = BodyBuild.Of(new Player().Power) }, heldRunner.Identity);
         Assert.NotEqual(
             Assert.Single(playback.Runners, r => r.Label == "打").Identity, heldRunner.Identity);
     }

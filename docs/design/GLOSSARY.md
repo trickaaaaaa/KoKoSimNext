@@ -17,6 +17,7 @@
 | 足の上げ方 | BatterLegLift(Normal/High/Slide) | 打者が踏み出すときの前足の形: 普通／高く上げる／すり足。見た目だけの個性で、試合の結果には使わない。打者のタイプに寄せて入部時に決まり、卒業まで変わらない（`BatterLegLifts`・design-18 §4.5-㊲）。自校は `DevelopingPlayer.LegLift`、相手校は打者の型と選手IDから引く |
 | 打者の構え | BatterStanceKind（決め方は BatterStances） | 打席で構えたときの形: ふつう Standard／投手へ向ける PointOverHead（頭の上）・PointInFront（体の前）／オープン Open／肩にかつぐ OnShoulder／神主打法 Kannushi／高く HighHands／低く Crouch／クローズド Closed／つま先立ち TipToe／がに股 KneesOut。見た目だけの個性で、試合の結果には使わない。名前から決まる（設計書18 §4.5-㊼） |
 | トップへの入り方 | BatterLoadKind(Standard/Hitch/Quiet/HighLift/Loop/Wrap) | 足を上げるときの手とバットの動き: いまの動き／一度下げて引き上げる（ヒッチ）／ほとんど動かさない／高く振りかぶる／先をぐるっと回す／頭の後ろへ深く入れる。構えとセットで決まる（設計書18 §4.5-㊽） |
+| 体つき | BodyBuild（0＝細身 Slender〜1＝がっしり Solid） | 試合の画面の選手の体の太さ。いまのパワーで決まる。見た目だけで、試合の結果には使わない（設計書18 §3.5.1c） |
 | 投手総合 | PitcherComposite | 球速.40/制球.25/スタミナ.15/キレ.20（TeamStrengthCoefficients）。球速を最大要素にしつつ、他3つの合計(0.60)が球速(0.40)を上回る＝**球速単独では決まらない** |
 | 投手役の導出 | PitcherRoleResolver.LeansPitcher | **選手は「投手である」属性を持たない**（design-01 §1.1a・#366）。投手適性>最良守備適性（＋供給バイアス）で毎回導出する。判定式はこのクラスにしか置かない |
 | 投手寄せ重み / 投手らしさ | PitcherWeight(w) / RoleWeight(wRole) | w＝**バイアス無し**・能力の配分（打撃⇔投球）用。wRole＝**バイアス込み**で判定境界が0.5・持ち物（変化球本数・球質タイプ・投法）用。混ぜると全野手の打撃が下がり帯が動く |
