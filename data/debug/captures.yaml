@@ -4087,7 +4087,7 @@ captures:
     overrides: {MatchLiveController.FinalForCapture: 2}
     window_calls: [FreezeLiveForCapture(false), EnterFastModeForCapture, wait_until(IsGameOver), expect(EndGameCallsForCapture=1), expect(WalkoffSceneActiveForCapture=True), wait(1.5), shot, wait(8), shot]
   - id: champion-paper
-    name: "優勝の号外（三振で決着 → 優勝 → 号外 → つぎへ。いちばん長い校名が勝ち上がりに1つ）"
+    name: "優勝の号外（サヨナラ本塁打で決着 → 優勝 → 号外 → つぎへ）"
     scenario: game-end-walkoff-hr-lab
     manager: home
     teams: {away: "青雲学院高校", home: "宮前商工"}
@@ -4096,15 +4096,15 @@ captures:
     overrides: {MatchLiveController.FinalForCapture: 1}
     window_calls: [FreezeLiveForCapture(false), wait_until(ChampionPaperForCapture), wait(1.6), shot, NextFromPaperForCapture, wait(0.3), expect(ChampionPaperForCapture=False), shot]
   - id: champion-paper-again
-    name: "優勝の号外（2度目の日本一・投手が主役）"
+    name: "優勝の号外・主役の一面（2度目の日本一＝青い帯。見本の試合）"
     scenario: game-end-strikeout-lab
     manager: home
     colors: {away: 9051, home: 9052}
     view: panel
     overrides: {MatchLiveController.FinalForCapture: 2, MatchLiveController.PastForCapture: 1}
-    window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.3), OpenPaperForCapture, wait(1.6), shot]
+    window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.3), OpenPaperSampleForCapture(0), wait(1.3), shot]
   - id: champion-paper-streak
-    name: "優勝の号外（夏3連覇・打者が主役）"
+    name: "優勝の号外（サヨナラで夏3連覇＝連覇記念の紙面）"
     scenario: game-end-walkoff-hr-lab
     manager: home
     colors: {away: 9051, home: 9052}
@@ -4112,13 +4112,13 @@ captures:
     overrides: {MatchLiveController.FinalForCapture: 2, MatchLiveController.PastForCapture: 2}
     window_calls: [FreezeLiveForCapture(false), wait_until(IsGameOver), wait(5), OpenPaperForCapture, wait(1.6), shot]
   - id: champion-paper-both
-    name: "優勝の号外（春夏連覇・左打者が主役）"
-    scenario: game-end-walkoff-hr-lab
+    name: "優勝の号外・主役の一面（春夏連覇＝金の帯。見本の試合）"
+    scenario: game-end-strikeout-lab
     manager: home
     colors: {away: 9051, home: 9052}
     view: panel
-    overrides: {MatchLiveController.FinalForCapture: 2, MatchLiveController.PastForCapture: 3, MatchLiveController.HeroMirroredForCapture: true}
-    window_calls: [FreezeLiveForCapture(false), wait_until(IsGameOver), wait(5), OpenPaperForCapture, wait(1.6), shot]
+    overrides: {MatchLiveController.FinalForCapture: 2, MatchLiveController.PastForCapture: 3}
+    window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.3), OpenPaperSampleForCapture(0), wait(1.3), shot]
   - id: champion-papers
     name: "優勝の号外・勝ち方で形の変わる10枚（見本の試合。全員・球場・地元紙・サヨナラ・大逆転・完封・打線爆発・優勝メンバー・連覇記念・昔の新聞）"
     scenario: game-end-strikeout-lab

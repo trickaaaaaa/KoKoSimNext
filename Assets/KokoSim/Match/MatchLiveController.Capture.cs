@@ -134,6 +134,7 @@ namespace KokoSim.Unity.Match
         {
             if (_championPaper.IsOpen) _championPaper.Close();
             var (input, national) = ChampionPaperSamples.For((ChampionLayout)(layout % 100), longest: layout >= 100);
+            if (PastForCapture > 0) (input, national) = (input with { Past = PastSample, Kind = KokoSim.Engine.Season.TournamentKind.SummerKoshien }, true);   // 主役の一面の色違い
             var page = ChampionExtra.Compose(input);
             if (page.Layout != (ChampionLayout)(layout % 100)) Debug.LogError("[優勝の号外] 見本 " + layout + " が " + page.Layout + " になった");
             OpenPaper(page, input.Result, national);
@@ -155,6 +156,14 @@ namespace KokoSim.Unity.Match
             OpenChampionPaper();
         }
 
+        private static ChampionPast PastSample => PastForCapture switch
+        {
+            1 => new ChampionPast(1, 3, 0, false, true),
+            2 => new ChampionPast(2, 1, 2, false, true),
+            3 => new ChampionPast(0, 0, 0, true, true),
+            _ => ChampionPast.None,
+        };
+
         /// <summary>撮影用の決勝（<see cref="FinalForCapture"/>）に添える、大会の側の情報。いちばん長い校名を1つ混ぜる。</summary>
         private ChampionTitle.ExtraSource ExtraForCapture()
         {
@@ -163,13 +172,7 @@ namespace KokoSim.Unity.Match
             {
                 Kind = national ? KokoSim.Engine.Season.TournamentKind.SummerKoshien : KokoSim.Engine.Season.TournamentKind.Summer,
                 OwnName = _managerIsAway ? awayName : homeName, OpponentName = _managerIsAway ? homeName : awayName,
-                Past = PastForCapture switch
-                {
-                    1 => new ChampionPast(1, 3, 0, false, true),
-                    2 => new ChampionPast(2, 1, 2, false, true),
-                    3 => new ChampionPast(0, 0, 0, true, true),
-                    _ => ChampionPast.None,
-                },
+                Past = PastSample,
                 HomeArea = "神奈川", TournamentTitle = national ? "2028年 全国高等学校野球選手権大会" : "2028年 選手権神奈川大会",
 #if UNITY_EDITOR
                 Members = ChampionPaperSamples.Members,
