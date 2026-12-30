@@ -23,11 +23,10 @@ public sealed class BuntStressTests
 
     /// <summary>
     /// いま分かっている不具合（2026-12-31 の調べで見つけた。直したら、ここから外す）。
-    /// R1＝3アウト目で押し出された二塁走者が記録から消える・J1＝2アウトからの小フライで併殺の絵と文字になる（issue #3533）／
     /// T3＝犠打でないのに文字が「犠打成功」・T5＝スクイズで得点したのに文字に出ない（issue #3532）／
     /// B8＝一塁カバーが球より遅れて塁に着く（issue #3539）。
     /// </summary>
-    private static readonly string[] Known = { "R1", "J1", "T3", "T5", "B8" };
+    private static readonly string[] Known = { "T3", "T5", "B8" };
 
     /// <summary>毎球バント系のサインを出す両校の試合で、ルール・記録・動きの食い違いが無いこと（いまの不具合は除く）。</summary>
     [Fact]

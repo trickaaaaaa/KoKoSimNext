@@ -2375,6 +2375,9 @@ public static partial class GameEngine
             // バント決着（設計書15 Phase D-2b）: セッションがバント経路で確定した場合、塁の付け替えは
             // BaserunningModel.ApplyBunt（押し出し込み・封殺された走者は外す）に一本化している。
             // 満塁なら押し出された三塁走者が生還する（3アウト目が封殺・打者アウトなら得点は認めない）。
+            // 2アウトからの小フライは、捕った時点で3アウト＝一塁走者を刺すプレーは無い（送球も2回目の宣告も出さない・issue #3533）。
+            if (outs >= 2 && res.BuntOutcome == BuntResult.PopOutDoubledOff) res = res with { BuntOutcome = BuntResult.PopOut };
+            if (outs >= 2 && res.Squeeze is { Bunt: BuntResult.PopOutDoubledOff } popped) res = res with { Squeeze = popped with { Bunt = BuntResult.PopOut } };
             if (res.BuntOutcome is { } buntOutcome)
             {
                 if (buntOutcome is BuntResult.ForceOutAtSecond or BuntResult.ForceOutAtThird or BuntResult.ForceOutAtHome)
@@ -2415,7 +2418,7 @@ public static partial class GameEngine
                 if (buntScorer is not null)
                 {
                     if (outs + buntOuts < 3) buntRuns = 1;
-                    else bases.Third = buntScorer; // 3アウト目が封殺・打者アウト＝生還は認めない
+                    else BaserunningModel.HoldAtThird(bases, buntScorer); // 3アウト目が封殺・打者アウト＝生還は認めない
                 }
                 else
                 {
@@ -2538,7 +2541,7 @@ public static partial class GameEngine
                 }
                 // 小フライ（PopOut）は走者（三塁含め）釘付けのまま。
 
-                if (sqRuns == 0 && sq.Runs > 0) bases.Third = sqScorer;   // 得点にならない＝三塁走者は本塁に届いていない
+                if (sqRuns == 0 && sq.Runs > 0 && sqScorer is not null) BaserunningModel.HoldAtThird(bases, sqScorer);   // 得点にならない＝三塁走者は本塁に届いていない
                 offense.Runs += sqRuns;
                 runsThisHalf += sqRuns;
                 var sqUnearnedRuns = sqRuns;   // 自責点は台帳が足す
