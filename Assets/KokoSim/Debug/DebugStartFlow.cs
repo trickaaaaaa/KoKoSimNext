@@ -270,7 +270,7 @@ namespace KokoSim.Unity.Debugging
                 else
                 {
                     int? first = null;
-                    foreach (var c in ManagerTransferService.BuildView().Rows) if (c.SchoolId != null) { first = c.SchoolId; break; }
+                    foreach (var c in ManagerTransferService.BuildView().Offers) if (c.SchoolId != null) { first = c.SchoolId; break; }
                     ManagerTransferService.Confirm(first);
                     note?.Invoke("自動: 強制転任で最初の候補へ");
                 }

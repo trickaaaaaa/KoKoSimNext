@@ -27,7 +27,7 @@
 #                       本番の既定どおり自動で答える（主将＝暫定主将／背番号・契約＝そのまま確定／転任＝残留）。summary の notes に残る
 #   advance_to_week: 39 | {week: 39, year: 2}   途中の大会を消化しながら指定の週まで進める（year は1始まりの年度・週は 0〜49）
 #   advance_to_kind: Regional   途中の大会を消化しながら、その種別（TournamentKind の名前）の大会に自校が入る開幕前まで進める。入れなければ FAILED
-#   transfer_offer: ""   同じ県の強い順3校からのオファーを開くだけ（確定しない・残留も選べる）。続けて show: HomeDashboard で赴任先の一覧を撮る
+#   transfer_offer: "" | 10 | forced   同じ県の強い順3校（数を書けばその数・forced は1校で残留できない）からのオファーを開くだけ（確定しない）。続けて show: HomeDashboard で赴任先の一覧を撮る
 #   boost_roster: 95 | {level: 95, cap: 99}     自校の部員の全能力を上げる（勝ち進む分岐を見る用）
 #   transfer: "" | weakest | {school: 123}   監督を転任させる（""＝同じ県でいちばん強い他校・weakest＝いちばん弱い他校）。年度末の判定を待たずに
 #                       打診を開き、ホームの「転任する」と同じ確定処理を通す（記録・配色の持ち越しを見る用）
@@ -332,6 +332,7 @@ screens:
       - wait: 3
       - shot: 07-tokyo-hover-west
       - call: PickForCapture(12, 1)
+      - call: PressOkForCapture()
       - wait: 8
       - read: ngs-pref-name
       - read: ngs-district
@@ -960,7 +961,8 @@ screens:
       - click: .pl-head[1]
       - wait: 5
       - shot: 03-after-sort
-      - show: TeamStrength
+      - call: EventService.Clear()
+      - show: HomeDashboard
       - wait: 5
       - shot: 04-team-radar
       - show: ManagementScreen
@@ -1097,8 +1099,10 @@ screens:
       - new_game: {seed: 1}
       - show: PlayerList
       - shot: 01-player-detail
-      - show: TeamStrength
-      - shot: {name: 02-team-strength, h: 1300}
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 5
+      - shot: 02-team-strength
 
   - id: player-detail-pitcher-sense-1472
     name: "選手詳細の隠しパラメータ欄に投手センスの見立て（5段の言葉）が出る・見立てが無い選手は「？」（issue #1472）"
@@ -1710,7 +1714,9 @@ screens:
       - shot: 03-member
       - show: TrainingPlan
       - shot: 04-training
-      - show: TeamStrength
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 5
       - shot: 05-team-strength
 
   - id: tournament-end-week-1548
@@ -1767,8 +1773,10 @@ screens:
     name: "チーム総合力の分析文・スクロールバー・選択行のずれ・施設台帳の行高（issue #1286）"
     steps:
       - new_game: {seed: 1}
-      - show: TeamStrength
-      - shot: {name: 01-team-strength, h: 1500}
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 5
+      - shot: 01-team-strength
       - show: TrainingPlan
       - shot: 02-training-unselected
       - click: .trow[2]
@@ -3024,16 +3032,13 @@ screens:
 
   # 共通トップバーのチーム状態（結束の言葉）。game_scale＝1280×720 の窓の本番の見え方（0.8倍）
   - id: team-state-1600
-    name: "共通トップバーのチーム状態（言葉）・チーム総合力パネル・選手間イベントの結果行・主将指名（issue #1600）"
+    name: "共通トップバーのチーム状態（言葉）・選手間イベントの結果行・主将指名（issue #1600）"
     game_scale: true
     steps:
       - new_game: {seed: 1}
       - call: EventService.Clear()
       - read: "=ChemistryDisplay.CurrentTeamStateWord()"
       - shot: 01-home
-      - show: TeamStrength
-      - wait: 5
-      - shot: 02-team-strength
       - show: PlayerList
       - wait: 5
       - shot: 03-players
@@ -3066,11 +3071,11 @@ screens:
       - shot: 07-captain
       # 言葉の段（最長の「めっちゃええ感じ」「ちょっとギクシャク」へ結束の上下を直接置いて、欠けと重なりを見る。#2995）
       - set: {GameSession.Current.CohesionDelta: 40}
-      - show: TeamStrength
+      - show: PlayerList
       - wait: 5
       - shot: 08-best
       - set: {GameSession.Current.CohesionDelta: -45}
-      - show: TeamStrength
+      - show: ManagementScreen
       - wait: 5
       - shot: 09-low
 
@@ -3091,29 +3096,164 @@ screens:
       - wait: 10
       - shot: 02-captain-best
 
-  - id: team-state-tall-1600
-    name: "チーム総合力パネルの精神力の行の右（チーム状態）を縦長で撮る（issue #1600）"
-    size: {w: 1600, h: 1300}
+  # 大会の開幕の幕（2026-12-30 オーナー決定「A 入場行進の幕」）。夏の県大会 → 甲子園 → 秋の地区予選。
+  - id: tournament-opening
+    name: "大会の開幕の幕（夏の県大会: 帯が開く途中→全部出た所→閉じたホーム／甲子園／秋の地区予選／ブラウザ体験版＝球場の絵なし）"
     steps:
       - new_game: {seed: 1}
+      - boost_roster: {level: 95, cap: 99}
       - call: EventService.Clear()
-      - show: TeamStrength
+      - show: HomeDashboard
       - wait: 5
-      - shot: 01-team-strength
-      - call: NewTeamService.OpenAtGameStart()
+      - call: StepShowcaseForCapture(0)
+      - advance_to_kind: Summer
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - call: StepShowcaseForCapture(0.35)
+      - wait: 2
+      - shot: 01-band
+      - call: StepShowcaseForCapture(1.2)
+      - wait: 2
+      - shot: 02-summer
+      - call: StepShowcaseForCapture(2)
+      - wait: 5
+      - shot: 03-closed
+      - advance_to_kind: SummerKoshien
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - call: StepShowcaseForCapture(1.5)
+      - wait: 2
+      - shot: 04-koshien
+      - advance_to_kind: AutumnDistrict
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - call: StepShowcaseForCapture(1.5)
+      - wait: 2
+      - shot: 05-autumn-district
+      - call: TournamentOpeningView.HidePhotosForCapture()
+      - advance_to_kind: Autumn
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - call: StepShowcaseForCapture(1.5)
+      - wait: 2
+      - shot: 06-no-photo
+      - call: TournamentOpeningView.ShowPhotosForCapture()
+
+  # 「はじめから」の強さ選択と県選択（2026-12-30 オーナー決定「A 目標で選ぶ」「A 地図と県の紹介」）。
+  - id: new-game-pick
+    name: "強さ選択→県選択（最初の神奈川→青森に乗せたとき→高知を選ぶ→東京の拡大図→西東京→設定画面）"
+    steps:
+      - show: StartStrengthSelect
+      - wait: 8
+      - shot: 01-strength
+      - show: PrefectureSelect
+      - wait: 5
+      - shot: 02-first
+      - call: HoverForCapture(1)
+      - wait: 3
+      - shot: 03-hover-aomori
+      - call: PickForCapture(38)
+      - wait: 3
+      - shot: 04-pick-kochi
+      - read: pms-ok
+      - call: PickForCapture(12)
+      - wait: 5
+      - shot: 05-tokyo-zoom
+      - call: PickForCapture(12, 1)
+      - wait: 3
+      - read: pms-ok
+      - shot: 06-west-tokyo
+      - call: PressOkForCapture()
+      - wait: 10
+      - shot: 07-setup
+
+  # 年契約の更新（2026-12-30 オーナー決定「A 1枚で全部決める」）。スカウト網は夏に決めるので選べない。
+  - id: contract-renewal
+    name: "年契約の更新（契約中の3つ→打撃コーチをやめる→全部やめる→確定してホームへ）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_to_week: {week: 44, year: 1}
+      - call: EventService.Clear()
+      - call: ManagerService.Contracts.SetLevel("scouting", 2)
+      - call: ManagerService.Contracts.SetLevel("coach_batting", 1)
+      - call: ManagerService.Contracts.SetLevel("coach_pitching", 1)
+      - call: ManagerService.Contracts.SetLevel("expedition", 1)
+      - call: ContractRenewalService.Begin()
       - show: HomeDashboard
       - wait: 10
-      - shot: 02-captain-dialog
+      - shot: 01-open
+      - click: cr-coach_batting-0
+      - wait: 3
+      - shot: 02-drop-one
+      - click: cr-coach_pitching-0
+      - click: cr-expedition-0
+      - wait: 3
+      - shot: 03-drop-all
+      - click: cr-ok
+      - wait: 10
+      - read: =ContractRenewalService.Pending
+      - read: =ManagerService.Contracts.ScheduledLevelOf("coach_batting")
+      - shot: 04-home
 
-  - id: captain-dialog-explain
-    name: "主将の指名画面：役割の導入文と、列の見出し（試合に出したとき／伝令に出したとき／主将にしたときのチーム状態）"
+  # 監督オファー（2026-12-30 オーナー決定「A 今の学校と並べる」）。3校まではカードを並べ、4校からは一覧＋選んだ1校。
+  - id: transfer-offer
+    name: "監督オファー（3校→10校の一覧→別の学校を選ぶ→強制の転任→この学校へ行くを押して新しい学校のホーム）"
+    steps:
+      - new_game: {seed: 1}
+      - advance_to_week: {week: 30, year: 3}
+      - call: EventService.Clear()
+      - transfer_offer: ""
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-three
+      - transfer_offer: 10
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 02-ten
+      - click: xo-row-6
+      - wait: 3
+      - shot: 03-ten-picked
+      - transfer_offer: forced
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 04-forced
+      - click: .xo-go
+      - wait: 4000ms
+      - read: =ManagerTransferService.Pending
+      - read: =NationService.ManagerSchoolDisplayName
+      - shot: 05-new-school
+
+  # 主将を決める画面（2026-12-30 オーナー決定「A 名簿と1人」）。始めた日（公式戦の欄なし）→ 引退の後 → 選び直す → 判子 → 背番号決定へ
+  - id: captain-pick
+    name: "主将を決める画面（始めた日→3年生が引退した後→別の選手を選ぶ→名前に判子→背番号決定の画面へ）"
     steps:
       - new_game: {seed: 1}
       - call: EventService.Clear()
       - call: NewTeamService.OpenAtGameStart()
       - show: HomeDashboard
       - wait: 10
-      - shot: 01-captain-dialog
+      - shot: 01-start
+      - call: NewTeamService.Skip()
+      - advance_to_week: {week: 2, year: 2}
+      - call: EventService.Clear()
+      - call: NewTeamService.OpenForCapture(10)
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 02-new-team
+      - click: cp-row-0
+      - wait: 3
+      - shot: 03-other
+      - call: StepShowcaseForCapture(0)
+      - click: cp-ok
+      - call: StepShowcaseForCapture(0.5)
+      - wait: 2
+      - shot: 04-stamp-falling
+      - call: StepShowcaseForCapture(0.5)
+      - wait: 2
+      - shot: 05-stamped
+      - call: StepShowcaseForCapture(1)
+      - wait: 15
+      - shot: 06-uniform-numbers
 
   # ── ヘルメットの色を帽子と別に決められる（issue #1620）。プレビューは投手（帽子）の隣に打者（ヘルメット）を並べる ──
   # 行の並び: 0上/1ズボン/2アンダー/3ソックス/4帽子/5ヘルメット/6スパイク/7縦縞/8縞色
@@ -3883,9 +4023,10 @@ screens:
       - show: PlayerList
       - wait: 5
       - shot: 01-player-detail
-      - show: TeamStrength
+      - call: EventService.Clear()
+      - show: HomeDashboard
       - wait: 5
-      - shot: {name: 02-team-strength, h: 1300}
+      - shot: 02-team-strength
       - show: TrainingPlan
       - call: OpenModal(0)
       - wait: 5
@@ -4923,7 +5064,8 @@ screens:
       - show: ManagementScreen
       - wait: 5
       - shot: 08-ManagementScreen
-      - show: TeamStrength
+      - call: EventService.Clear()
+      - show: HomeDashboard
       - wait: 5
       - shot: 09-TeamStrength
       - show: MatchPreview
@@ -5153,10 +5295,7 @@ screens:
       - call: ContractRenewalService.Begin()
       - show: HomeDashboard
       - wait: 15
-      - shot: 04-renewal-1
-      - click: cr-next
-      - wait: 3
-      - shot: 05-renewal-summary
+      - shot: 04-renewal
 
   # ── #3066: 体験版の強さ選択の大会名は表示名の表から ──
   - id: start-strength-koshien-3066

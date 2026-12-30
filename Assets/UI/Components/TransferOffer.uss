@@ -1,0 +1,57 @@
+/* ═════════════════════════════════════════════════
+   TransferOffer.uss — 監督オファーの画面（ホームの全画面の幕・設計書04 §1.3）
+   学校1校＝カード＋決めるボタン。今の学校は墨、打診の来た学校は臙脂の見出し。点線の6角形は今の学校の形。
+   ═════════════════════════════════════════════════ */
+.xo-host { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
+
+.xo { --xo-offer: #7A1F2B; --xo-up: #23763A; --xo-down: #B4373B; flex-grow: 1; background-color: var(--sbk-paper-deep); }
+.xo Label { margin: 0; padding: 0; }
+
+.xo-band { height: 64px; padding: 0 32px; flex-shrink: 0; flex-direction: row; align-items: center; justify-content: space-between; background-color: var(--sbk-night); }
+.xo-band__title { font-size: 30px; color: var(--color-on-fill); }
+.xo-band__lead { font-size: 18px; color: var(--color-on-fill); }
+.xo-main { flex-grow: 1; min-height: 0; flex-direction: row; justify-content: center; padding: 16px; }
+
+/* ── 学校1校 ── */
+.xo-column { flex-grow: 1; flex-basis: 0; min-width: 0; max-width: 520px; margin: 0 8px; }
+.xo-card { flex-grow: 1; min-height: 0; padding-bottom: 8px; border-radius: var(--sbk-r-panel); overflow: hidden; background-color: var(--sbk-card); }
+.xo-card__head { height: 112px; flex-shrink: 0; padding: 0 20px; justify-content: center; background-color: var(--xo-offer); }
+.xo-column--now .xo-card__head { background-color: var(--sbk-ink); }
+.xo-card__sub { font-size: 17px; color: var(--color-on-fill); }
+.xo-card__name { font-size: 38px; color: var(--color-on-fill); white-space: nowrap; }
+.xo-card__name--long { font-size: 29px; }
+.xo-overall { height: 104px; flex-shrink: 0; flex-direction: row; align-items: center; justify-content: center; }
+.xo-overall__v { font-size: 64px; color: var(--tx-1); }
+.xo .xo-overall__v { margin-left: 14px; }
+.xo-overall__diff { font-size: 27px; }
+.xo .xo-overall__diff { margin-left: 14px; }
+.xo-up { color: var(--xo-up); }
+.xo-down { color: var(--xo-down); }
+.xo-same { color: var(--tx-2); }
+.xo-radar { flex-grow: 1; min-height: 0; margin: 0 12px 8px 12px; color: var(--tx-1); }
+.xo-fact { height: 40px; flex-shrink: 0; margin: 0 20px; flex-direction: row; align-items: center; justify-content: space-between; border-top-width: 1px; border-top-color: var(--sbk-rule-soft); }
+.xo-fact__k { font-size: 17px; color: var(--tx-1); }
+.xo-fact__v { font-size: 20px; color: var(--tx-1); }
+.xo Button.xo-go { height: 84px; flex-shrink: 0; margin: 16px 0 0 0; padding: 0; font-size: 26px; color: var(--color-on-fill); background-color: var(--color-cta); border-width: 0; border-radius: var(--sbk-r-panel); }
+.xo Button.xo-go:hover { background-color: var(--color-cta-hi); }
+.xo .xo-column--now Button.xo-go { color: var(--color-on-fill); background-color: var(--sbk-ink); }
+.xo .xo-column--now Button.xo-go:hover { background-color: var(--tx-1); }
+.xo-gap { height: 84px; flex-shrink: 0; margin-top: 16px; }
+
+/* ── 4校以上のときの一覧 ── */
+.xo-list { width: 760px; flex-shrink: 0; margin: 0 8px; border-radius: var(--sbk-r-panel); overflow: hidden; background-color: var(--sbk-card); }
+.xo-row { flex-grow: 1; flex-basis: 0; max-height: 84px; padding: 0 16px; flex-direction: row; align-items: center; border-bottom-width: 1px; border-bottom-color: var(--sbk-rule-soft); border-left-width: 5px; border-left-color: var(--sbk-card); }
+.xo-row:hover { background-color: var(--sbk-sheet); }
+.xo-row--on, .xo-row--on:hover { background-color: var(--sbk-rule-soft); border-left-color: var(--sbk-ink); }
+.xo-row--head, .xo-row--head:hover { flex-grow: 0; flex-basis: 44px; font-size: 16px; color: var(--tx-1); background-color: var(--sbk-card); border-bottom-width: 2px; border-bottom-color: var(--tx-1); }
+.xo-c-name { flex-grow: 1; flex-basis: 0; min-width: 0; white-space: nowrap; }
+.xo-c-pref { width: 96px; flex-shrink: 0; }
+.xo-c-overall { width: 178px; flex-shrink: 0; }
+.xo-c-koshien { width: 136px; flex-shrink: 0; }
+.xo-row__name { font-size: 25px; color: var(--tx-1); }
+.xo-row__text { font-size: 18px; color: var(--tx-1); }
+.xo-row__overall { flex-direction: row; align-items: center; }
+.xo-row__v { font-size: 28px; color: var(--tx-1); }
+.xo .xo-row__v { margin-left: 8px; }
+.xo-row__diff { font-size: 19px; }
+.xo .xo-row__diff { margin-left: 10px; }

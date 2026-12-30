@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 主将を決める画面（設計書06 §3.10b・2026-12-30 オーナー決定「A 名簿と1人」）。ホームの全画面の幕。中身は CaptainPickView が組む。
+     左＝候補の名簿と効き目・右＝選んだ1人。特殊能力の行と見出しは選手一覧と同じ部品なので PlayerList.uss を読む。 -->
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="../PlayerList.uss" />
+    <Style src="CaptainPick.uss" />
+    <ui:VisualElement name="cp-cam" class="cp">
+        <ui:VisualElement class="cp-band">
+            <ui:Label class="cp-band__title f-display" text="新チーム始動" />
+            <ui:Label name="cp-retired" class="cp-band__side f-body-bd" text="" />
+        </ui:VisualElement>
+        <ui:VisualElement class="cp-body">
+            <ui:VisualElement class="cp-paper cp-list">
+                <ui:VisualElement name="cp-head" class="cp-line cp-line--head">
+                    <ui:Label class="cp-c-no" text="" />
+                    <ui:Label class="cp-c-name cp-head__t f-body-bd" text="選手" />
+                </ui:VisualElement>
+                <ui:ScrollView name="cp-rows" mode="Vertical" horizontal-scroller-visibility="Hidden" class="cp-rows" />
+            </ui:VisualElement>
+            <ui:VisualElement class="cp-paper cp-one">
+                <ui:VisualElement class="cp-top">
+                    <ui:Label name="cp-name" class="cp-top__name f-display" text="" />
+                    <ui:Label name="cp-hand" class="cp-top__hand f-body" text="" />
+                </ui:VisualElement>
+                <ui:VisualElement name="cp-effects" class="cp-effects" />
+                <ui:VisualElement name="cp-powers" class="cp-powers" />
+                <ui:VisualElement name="cp-official-box" class="cp-box">
+                    <ui:VisualElement class="pl-sec"><ui:Label class="pl-sec__t f-display" text="公式戦" /></ui:VisualElement>
+                    <ui:VisualElement name="cp-official" class="cp-official" />
+                </ui:VisualElement>
+                <ui:VisualElement class="cp-box cp-box--grow">
+                    <ui:VisualElement class="pl-sec"><ui:Label class="pl-sec__t f-display" text="特殊能力" /></ui:VisualElement>
+                    <ui:Label name="cp-skills-empty" class="pl-empty f-minor" text="特殊能力はまだ発見されていません" />
+                    <ui:ScrollView name="cp-skills" mode="Vertical" class="pl-skills__list" />
+                </ui:VisualElement>
+                <ui:Button name="cp-ok" class="cp-ok f-body-bd" text="" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+    <!-- 決めた瞬間（名前に「主」の判子） -->
+    <ui:VisualElement name="cp-end" class="cp-end">
+        <ui:Label name="cp-end-name" class="cp-end__name f-display" text="" />
+        <ui:VisualElement name="cp-end-stamp" class="cp-end__stamp" picking-mode="Ignore">
+            <ui:Label class="cp-end__ch f-body-bd" text="主" picking-mode="Ignore" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -123,6 +123,9 @@ namespace KokoSim.Unity.Audio
         /// <summary>その部員の一番の武器が出た（快音）。</summary>
         public static void PlayShowcaseGem() => Play(SfxDir + "bat_hit_strong", 0.85f, 1.03f);
 
+        /// <summary>主将が決まった（名前に判子が押された。ミットの音を低く）。</summary>
+        public static void PlayCaptainStamp() => Play(SfxDir + "catch_mid", 0.95f, 0.72f);
+
         /// <summary>
         /// 打ち出し直後の速さ[m/s]から打球の強さ 0..1 を出す。
         /// </summary>

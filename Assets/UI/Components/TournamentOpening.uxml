@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 大会の開幕の幕（設計書06 §3.10c・背景は 2026-12-30 オーナー決定「A 決勝の球場」）。ホームの全画面の幕。中身は TournamentOpeningView が埋める。 -->
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="TournamentOpening.uss" />
+    <ui:VisualElement name="to-body" class="to">
+        <ui:VisualElement name="to-photo" class="to-photo" />
+        <ui:VisualElement name="to-lines" class="to-lines" />
+        <ui:Label name="to-stadium" class="to-stadium f-display" text="" />
+        <ui:VisualElement class="to-band-box">
+            <ui:VisualElement name="to-band" class="to-band">
+                <ui:VisualElement class="to-band__line" />
+                <ui:VisualElement class="to-band__line" />
+            </ui:VisualElement>
+            <ui:VisualElement name="to-title" class="to-title">
+                <ui:Label name="to-season" class="to-season f-display" text="" />
+                <ui:Label name="to-name" class="to-name f-display" text="" />
+                <ui:Label class="to-open f-display" text="開　幕" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="to-foot">
+            <ui:VisualElement name="to-facts" class="to-facts">
+                <ui:VisualElement class="to-fact">
+                    <ui:Label class="to-fact__k f-body-bd" text="出場" />
+                    <ui:VisualElement class="to-fact__v">
+                        <ui:Label name="to-schools" class="to-num f-num-bd" text="" />
+                        <ui:Label class="to-unit f-body-bd" text="校" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="to-goal-box" class="to-fact">
+                    <ui:Label name="to-goal-label" class="to-fact__k f-body-bd" text="" />
+                    <ui:VisualElement class="to-fact__v">
+                        <ui:Label name="to-goal" class="to-num f-num-bd" text="" />
+                        <ui:Label class="to-unit f-body-bd" text="校" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="to-fact">
+                    <ui:Label class="to-fact__k f-body-bd" text="初戦" />
+                    <ui:VisualElement class="to-fact__v">
+                        <ui:Label name="to-first" class="to-num f-num-bd" text="" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="to-opponent-box" class="to-fact">
+                    <ui:Label class="to-fact__k f-body-bd" text="相手" />
+                    <ui:VisualElement class="to-fact__v">
+                        <ui:Label name="to-opponent" class="to-opponent f-display" text="" />
+                        <ui:VisualElement name="to-opponent-rank" class="to-opponent__rank" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -2274,9 +2274,9 @@ start_strength:
   small_prefecture_max_schools: 60
   large_prefecture_min_schools: 120
   hokkaido_region_size: 1        # 北海道の段を固定（0=小・1=中・2=大・負=校数で引く）。issue #2601
-  middle_talent_center_small: 72.0
-  middle_talent_center_medium: 80.0
-  middle_talent_center_large: 84.0
+  middle_talent_center_small: 64.0    # 中堅は一律8下げて強豪と差をつけた（2026-12-30 オーナー決定。前は 72/80/84）
+  middle_talent_center_medium: 72.0
+  middle_talent_center_large: 76.0
   strong_talent_center_small: 80.0
   strong_talent_center_medium: 84.0
   strong_talent_center_large: 86.0

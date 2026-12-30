@@ -117,6 +117,34 @@ namespace KokoSim.Unity.Components
             }
         }
 
+        /// <summary>比べる相手の形（塗らない点線）。色は要素の文字の色＝USS の <c>color</c>。</summary>
+        public static void PaintDashed(MeshGenerationContext ctx, IReadOnlyList<float> values01, float radiusFactor)
+        {
+            const float dash = 9f, gap = 6f;
+            var rect = ctx.visualElement.contentRect;
+            var n = values01.Count;
+            if (n < 3 || rect.width < 4 || rect.height < 4) return;
+            var cx = rect.x + rect.width * 0.5f;
+            var cy = rect.y + rect.height * 0.5f;
+            var radius = Mathf.Min(rect.width, rect.height) * radiusFactor;
+            var p = ctx.painter2D;
+            p.strokeColor = ctx.visualElement.resolvedStyle.color;
+            p.lineWidth = 2.5f;
+            for (var i = 0; i < n; i++)
+            {
+                var a = AxisPoint(cx, cy, radius * Mathf.Clamp01(values01[i]), i, n);
+                var b = AxisPoint(cx, cy, radius * Mathf.Clamp01(values01[(i + 1) % n]), (i + 1) % n, n);
+                var length = Vector2.Distance(a, b);
+                for (var d = 0f; d < length; d += dash + gap)
+                {
+                    p.BeginPath();
+                    p.MoveTo(Vector2.Lerp(a, b, d / length));
+                    p.LineTo(Vector2.Lerp(a, b, Mathf.Min(1f, (d + dash) / length)));
+                    p.Stroke();
+                }
+            }
+        }
+
         /// <summary>i 番目の軸上、中心から距離 r の点（真上始点・時計回り）。軸ラベルの配置にも使う。</summary>
         public static Vector2 AxisPoint(float cx, float cy, float r, int i, int n)
         {
@@ -154,6 +182,7 @@ namespace KokoSim.Unity.Components
         private string _grade = "D";
         private Color? _accent;
         private int _rings = 5;
+        private IReadOnlyList<float> _compare;
 
         /// <param name="host">レーダーを描く器（UXML の name 付き VisualElement）。</param>
         /// <param name="radiusFactor">短辺に対する半径比。</param>
@@ -269,6 +298,17 @@ namespace KokoSim.Unity.Components
             }
         }
 
-        private void OnPaint(MeshGenerationContext ctx) => RadarChart.Paint(ctx, _axes, _grade, _radiusFactor, _accent, _rings);
+        /// <summary>比べる相手の形を点線で重ねる（軸の順は <see cref="SetData"/> と同じ・0〜1）。null で外す。</summary>
+        public void SetCompare(IReadOnlyList<float> values01)
+        {
+            _compare = values01;
+            if (_host != null) _host.MarkDirtyRepaint();
+        }
+
+        private void OnPaint(MeshGenerationContext ctx)
+        {
+            RadarChart.Paint(ctx, _axes, _grade, _radiusFactor, _accent, _rings);
+            if (_compare != null) RadarChart.PaintDashed(ctx, _compare, _radiusFactor);
+        }
     }
 }

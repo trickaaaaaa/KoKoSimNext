@@ -100,6 +100,9 @@ public static class NationGenerator
     /// </summary>
     private const double SchoolCountScale = 1.0616;
 
+    /// <summary>その県の学校の数（自校を含まない）。加盟校数（実数・合計3,768）を約4000校へ相似拡大する。</summary>
+    public static int SchoolCountOf(int prefectureId) => (int)Math.Round(PrefectureWeights[prefectureId] * SchoolCountScale);
+
     /// <summary>
     /// 架空全国を生成する。districtPlan（県Id→県内地区数）を渡すと、地理固定割（district_assignment=geographic）の
     /// 県の学校に県内地区 DistrictId を付与する（設計書05 §2.2 / CHANGELOG 28）。
@@ -114,8 +117,7 @@ public static class NationGenerator
         var prefectures = new List<Prefecture>(47);
         for (var i = 0; i < 47; i++)
         {
-            // 加盟校数（実数・合計3,768）を約4000校へ相似拡大する。
-            var count = (int)Math.Round(PrefectureWeights[i] * SchoolCountScale);
+            var count = SchoolCountOf(i);
             // 県名は実名（JIS順の不変表）。夏の地区名（SummerRegions）は北海道・東京だけ日本語で
             // 分割名を持っていて、それ以外がここの名前をそのまま使う＝「第N県」だと片方だけ実名になる。
             prefectures.Add(new Prefecture(i, PrefectureNames.JapaneseOf(i), count));

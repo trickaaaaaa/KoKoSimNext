@@ -1,0 +1,62 @@
+/* ═════════════════════════════════════════════════
+   ContractRenewal.uss — 年契約の更新の画面（ホームの全画面の幕・設計書04 §1.4a）
+   左＝契約のカード2列（選べるもの → 契約していないもの → スカウト網は横長）。右＝来年度の年額。
+   ═════════════════════════════════════════════════ */
+.cr-host { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
+
+.cr { flex-grow: 1; background-color: var(--sbk-paper-deep); }
+.cr Label { margin: 0; padding: 0; }
+.cr-spacer { flex-grow: 1; }
+
+.cr-band { height: 64px; padding: 0 32px; flex-shrink: 0; flex-direction: row; align-items: center; background-color: var(--sbk-night); }
+.cr-band__title { font-size: 30px; color: var(--color-on-fill); }
+.cr-body { flex-grow: 1; min-height: 0; flex-direction: row; padding: 16px 24px; }
+
+/* ── カード ── */
+.cr-cards { flex-grow: 1; flex-basis: 0; min-width: 0; flex-direction: row; flex-wrap: wrap; align-content: flex-start; margin-right: 8px; }
+.cr-card { width: 508px; height: 316px; margin: 0 8px 16px 0; border-radius: 14px; overflow: hidden; background-color: var(--sbk-card); }
+.cr-card--wide { width: 1024px; height: 140px; margin-bottom: 0; }
+.cr-card__head { height: 48px; flex-shrink: 0; padding: 0 20px; flex-direction: row; align-items: center; justify-content: space-between; background-color: var(--sbk-ink); }
+.cr-card--off .cr-card__head { background-color: var(--tx-2); }
+.cr-card__name { font-size: 22px; color: var(--color-on-fill); }
+.cr-card__status { font-size: 18px; color: var(--color-on-fill); }
+.cr-card__body { flex-grow: 1; min-height: 0; flex-direction: row; align-items: center; padding: 0 20px; }
+.cr-card__ic { width: 116px; height: 116px; }
+.cr-card--wide .cr-card__ic { width: 76px; height: 76px; }
+.cr .cr-card__effect { margin-left: 18px; }
+.cr-card__effect { flex-grow: 1; flex-shrink: 1; font-size: 22px; color: var(--tx-1); white-space: normal; }
+.cr-card__options { flex-direction: row; flex-shrink: 0; padding: 0 14px 16px 14px; }
+.cr .cr-option {
+    flex-grow: 1; flex-basis: 0; min-width: 0; height: 84px; margin: 0 6px; padding: 0;
+    align-items: center; justify-content: center;
+    border-width: 4px; border-color: var(--sbk-rule-soft); border-radius: 10px;
+    background-color: var(--sbk-card);
+}
+.cr .cr-option:hover { border-color: var(--tx-2); }
+.cr .cr-option--on, .cr .cr-option--on:hover { border-color: var(--sbk-ink); background-color: var(--sbk-rule-soft); }
+.cr-option__k { font-size: 23px; color: var(--tx-1); }
+.cr-option__v { font-size: 18px; color: var(--tx-1); }
+
+/* ── 右 ── */
+.cr-side { width: 512px; flex-shrink: 0; }
+.cr-paper { flex-grow: 1; min-height: 0; padding: 18px 30px 14px 30px; border-radius: 14px; background-color: var(--sbk-card); }
+.cr-paper__title { font-size: 28px; color: var(--tx-1); }
+.cr .cr-paper__title { margin-bottom: 8px; }
+.cr-row { height: 48px; flex-direction: row; align-items: center; justify-content: space-between; border-top-width: 1px; border-top-color: var(--sbk-rule-soft); }
+.cr-row__k { font-size: 19px; color: var(--tx-1); }
+.cr-row__v { font-size: 24px; color: var(--tx-1); }
+.cr-row--none .cr-row__k, .cr-row--none .cr-row__v { color: var(--tx-2); }
+.cr-total { flex-direction: row; align-items: center; justify-content: space-between; border-top-width: 3px; border-top-color: var(--tx-1); }
+.cr-total__k { font-size: 24px; color: var(--tx-1); }
+.cr-total__box { flex-direction: row; align-items: flex-end; }
+.cr-total__v { font-size: 78px; color: var(--tx-1); }
+.cr-total__u { font-size: 24px; color: var(--tx-1); }
+.cr .cr-total__u { margin-left: 8px; padding-bottom: 16px; }
+.cr-fund { height: 56px; flex-direction: row; align-items: center; border-top-width: 1px; border-top-color: var(--sbk-rule-soft); }
+.cr-fund__k { flex-grow: 1; font-size: 19px; color: var(--tx-1); }
+.cr-fund__v { font-size: 30px; color: var(--tx-1); }
+.cr-fund__u { font-size: 18px; color: var(--tx-1); }
+.cr .cr-fund__u { margin-left: 6px; padding-top: 6px; }
+.cr-fund__v.cr-warn { color: var(--color-warn); }
+.cr .cr-ok { height: 80px; flex-shrink: 0; margin: 16px 0 0 0; padding: 0; font-size: 28px; color: var(--color-on-fill); background-color: var(--color-cta); border-width: 0; border-radius: 14px; }
+.cr .cr-ok:hover { background-color: var(--color-cta-hi); }

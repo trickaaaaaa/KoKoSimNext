@@ -54,7 +54,7 @@ namespace KokoSim.Unity.Shell
         // （設計書24 §14・issue #1959／親 #1913 オーナー決定・案B）。タブを持たず、戻る導線は
         // 画面専用のヘッダー（「選手詳細へ戻る」）だけ＝タブで光らせるナビ項目が無い。
         private static readonly string[] ExtraScreens =
-            { "LineupSetting", "TeamStrength", "MatchPreview", "MatchLive", "MatchResult", "TitleScreen",
+            { "LineupSetting", "MatchPreview", "MatchLive", "MatchResult", "TitleScreen",
               "StartStrengthSelect", "PrefectureSelect", "NewGameSetup", "DebugMatchSetup", "DebugStartSetup", "PlayerAnalytics" };
 
         // 起動時の既定画面（issue #482 でタイトルへ差し替え）。ホームは「はじめから／つづきから」の後に出す。
@@ -78,7 +78,7 @@ namespace KokoSim.Unity.Shell
         // 開幕バナーの演出をホームで出すため回送する（issue #134: 全タブに advance を配線したので選手/メンバーも含む）。
         private static readonly string[] WeekAdvancers =
             { "TrainingPlan", "TournamentPreview", "PracticeMatch", "PlayerList", "MemberSetting",
-              "RecordsScreen", "ManagementScreen", "TeamSetting", "SaveSlots", "ScoutScreen", "TeamStrength", "PlayerAnalytics" };
+              "RecordsScreen", "ManagementScreen", "TeamSetting", "SaveSlots", "ScoutScreen", "PlayerAnalytics" };
 
         /// <summary>プログラム遷移用（試合開始→スタメン設定→ホームなど、ナビを介さない画面切替）。</summary>
         public static ScreenRouter Instance { get; private set; }

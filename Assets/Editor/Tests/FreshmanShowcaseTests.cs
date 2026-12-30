@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using KokoSim.Engine.Nation;
 using KokoSim.Engine.Saves;
 using KokoSim.Engine.Season;
@@ -9,8 +8,6 @@ using KokoSim.Unity.Players;
 using KokoSim.Unity.Shell;
 using NUnit.Framework;
 using UnityEditor;
-using UnityEngine;
-using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 
 namespace KokoSim.EditorTests
@@ -22,7 +19,7 @@ namespace KokoSim.EditorTests
         private const ulong ScoutSeed = 2UL;
 
         private int _closed;
-        private EditorWindow _window;
+        private UiPanelForTest _panel;
 
         [SetUp]
         public void SetUp()
@@ -35,9 +32,8 @@ namespace KokoSim.EditorTests
         [TearDown]
         public void TearDown()
         {
-            if (_window != null) _window.Close();
-            _window = null;
-            LogAssert.ignoreFailingMessages = false;
+            _panel?.Dispose();
+            _panel = null;
             SaveGameIO.ResetForNewGame();
             EventService.Clear();
         }
@@ -287,30 +283,15 @@ namespace KokoSim.EditorTests
         public void ScoutClues_FitWithTheLongestContents(int width, int height)
         {
             AprilWithScouts();
-            LogAssert.ignoreFailingMessages = true;   // 窓を出すときのエディタ側の警告は対象外
-            _window = ScriptableObject.CreateInstance<EditorWindow>();
-            _window.position = new Rect(20, 20, 800, 400);
-            _window.ShowPopup();
-            var root = new VisualElement { style = { position = Position.Absolute, width = width, height = height } };
-            root.AddToClassList("ui-root");
-            root.AddToClassList("sbk");
-            foreach (var s in new[]
-                     {
-                         "Assets/UI/tokens.uss", "Assets/UI/KokoSimTheme.uss", "Assets/UI/Components/components.uss",
-                         "Assets/UI/Components/scorebook.uss", "Assets/Editor/Tests/ScoutBoardTests.uss",
-                     })
-                root.styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>(s));
-            var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/Components/FreshmanShowcase.uxml").Instantiate();
-            tree.style.flexGrow = 1;
-            root.Add(tree);
-            _window.rootVisualElement.Add(root);
+            _panel = new UiPanelForTest("Assets/UI/Components/FreshmanShowcase.uxml", width, height);
+            var tree = _panel.Content;
 
             var view = new FreshmanShowcaseView(tree, () => _closed++);
             Assert.IsTrue(view.Open());
             view.SkipDrop();
             var j = FreshmanShowcasePlan.Freshmen().FindIndex(r => FreshmanShowcasePlan.Scouted(r)?.Promise.Length > 0);
             view.Show(j);
-            Layout();
+            _panel.Layout();
             Run(view, FreshmanShowcasePlan.SheetAt + 3f);
             var sheet = tree.Q("fs-sheet");
             var row = tree.Q("fs-row-" + j);
@@ -323,7 +304,7 @@ namespace KokoSim.EditorTests
                 phrases.Keys.SelectMany(k => phrases.Pool(k)).OrderByDescending(s => s.Length).First();
             sheet.Q<Label>(className: "fs-promise__v").text = "1年から試合に出す";
             sheet.Q<Label>(className: "fs-promise__note").text = "1年秋の大会まで";
-            Layout();
+            _panel.Layout();
 
             var inside = sheet.Q("fs-recall").worldBound;
             Assert.Greater(inside.width, 500f, "前提: 配置が決まっている");
@@ -333,26 +314,11 @@ namespace KokoSim.EditorTests
             foreach (var l in sheet.Q("fs-recall").Query<Label>().ToList())
             {
                 Assert.LessOrEqual(l.worldBound.xMax, inside.xMax + 0.5f, "「" + l.text + "」が紙の外へ出る");
-                var need = l.MeasureTextSize(l.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
-                Assert.LessOrEqual(need, l.contentRect.width + 1f, "「" + l.text + "」が欄に収まらない");
+                Assert.LessOrEqual(UiPanelForTest.NeededWidth(l), l.contentRect.width + 1f, "「" + l.text + "」が欄に収まらない");
             }
             Assert.LessOrEqual(sheet.Q(className: "fs-from__blurb").worldBound.yMax,
                 sheet.Q(className: "fs-promise").worldBound.yMin + 0.5f, "寸評と約束が重なる");
             Assert.GreaterOrEqual(sheet.Q<ScrollView>("fs-skills").worldBound.height, 50f, "特殊能力が2行も見えない");
-        }
-
-        /// <summary>予約された処理と配置計算を進める（窓の描画を待たない）。</summary>
-        private void Layout()
-        {
-            const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            var panel = _window.rootVisualElement.panel;
-            var type = panel.GetType();
-            var scheduler = type.GetProperty("scheduler", any)?.GetValue(panel);
-            for (var i = 0; i < 4; i++)
-            {
-                scheduler?.GetType().GetMethod("UpdateScheduledEvents", any)?.Invoke(scheduler, null);
-                type.GetMethod("ValidateLayout", any).Invoke(panel, null);
-            }
         }
 
         /// <summary>約束のある子は、約束が出る前に次へ移っても見たことにならない（ほかの子は今まで通り）。</summary>

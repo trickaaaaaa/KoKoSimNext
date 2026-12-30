@@ -224,15 +224,6 @@
     --col-ent-rank: 44px;   /* 総合ランクのチップ */
     --col-ent-app: 140px;   /* 出場（「2年連続12回目」が --fs-label で収まる幅） */
 
-    /* ── 大きいモーダル（左リスト＋右詳細）の共通寸法（issue #869。主将指名 #861 も同じトークンを使う）。
-       本体の高さは「ヘッダ26＋32px行×11（候補10校＋残留）＋リストの内側余白14」＝392 が収まる値。 */
-    --modal-lg-w: 900px;
-    --modal-lg-body-h: 400px;
-    --modal-lg-detail-w: 300px;
-    /* 主将指名（新チーム始動）だけ本体を高くする。右の詳細はレーダーの軸ラベル（上下）と特殊能力の2段目が
-       400px に入らず、ラベルが図に重なり3つ目のタグが下で切れていた（issue #1533）。+20 をレーダー、+28 をタグの2段目へ。 */
-    --modal-nt-body-h: 480px;
-    --nt-radar-h: 148px;
     /* 練習試合の右カード（相手校の戦力）。見出し「相手校の戦力＋校名・総合・受諾見込み」が1行で入る幅
        （校名8字・受諾100% で約 560px）。--w-editor（432px）では右端が切れていた（issue #1533）。 */
 
@@ -488,7 +479,6 @@
 .rank-chip,
 .abil-row__value,
 .abil-row__note,
-.abil-row--lg .abil-row__label,
 .num-badge,
 .seg__cell--on,
 .panel__title,
@@ -507,7 +497,6 @@ Button.tp-cta,
 .sb2-badge,
 .sb2-meter__v,
 .card__hd-title,
-.ts-overall-value,
 .tm-btn--primary,
 .mp-cta,
 .ms-tab--on,
@@ -561,7 +550,6 @@ Button.tp-cta,
 .mres-ord,
 .mres-name,
 .tp-empty__title,
-.nt-hd__t,
 .tm-dialog__vs,
 .tm-result__headline,
 .result-banner {
@@ -579,7 +567,6 @@ Button.tp-cta,
    一覧表の可読性低下は許容済み（ユーザー決定）。表セルの小さい名前も含めて ExtraBold で載せる
    （小サイズは横画が細い Bold だと暗背景で潰れるため、必ず ExtraBold 側）。
    ここに入れるのは「人名だけ」。大会名（.tm-banner__name 等）や数値セルは対象外。 */
-.pd2-name, /* 選手詳細の大見出し名 */
 .pd2-pchip__name, /* 選手詳細・比較チップの名前 */
 .cmp-card__name, /* 比較カードの選手名 */
 .bench-row__name, /* 控えベンチ・行の選手名 */
@@ -589,9 +576,7 @@ Button.tp-cta,
 .tp-pcard__nm, /* 大会プレビュー・選手カードの名前 */
 .trow__name, /* 練習割当テーブル・行の選手名（実クラスは trow__name） */
 .gd-name, /* ホーム・個別指導枠の選手名 */
-.hm-inj__n, /* ホーム・故障者リストの選手名 */
-.nt-c-name, /* 新チーム発足・主将候補リストの名前 */
-.nt-d__name { /* 新チーム発足・主将候補詳細の名前 */
+.hm-inj__n { /* ホーム・故障者リストの選手名 */
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/ShipporiMinchoB1-ExtraBold.asset?fileID=11400000&guid=7f2420c220fb74dc88a61dafe12284b0&type=2#ShipporiMinchoB1-ExtraBold");
 }
 

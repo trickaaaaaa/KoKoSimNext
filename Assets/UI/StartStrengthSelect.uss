@@ -1,71 +1,27 @@
-/* ═══════════════════════════════════════════════════════════════════════
-   StartStrengthSelect.uss — 始めるときの強さ 選択画面の配置のみ（体験版だけ・issue #2288）
-   ───────────────────────────────────────────────────────────────────────
-   器（.sbk-card / .rule-head / .tool-btn）は部品辞書のまま。色・枠・ホバーは .sbk-card が持つ＝
-   ここには配置と文字の大きさだけを置く（UI原則⑤）。
-   ═══════════════════════════════════════════════════════════════════════ */
+/* ═════════════════════════════════════════════════
+   StartStrengthSelect.uss — 始めるときの強さ 選択画面（体験版だけ・issue #2288・見た目は 2026-12-30 オーナー決定「A 目標で選ぶ」）
+   3枚の色はここが唯一の置き場（6角形の色は StartStrengthSelectController が --sss-color を読む）。
+   ═════════════════════════════════════════════════ */
 
 .sss-root { flex-grow: 1; }
-
 .sss-root Label { margin: 0; padding: 0; }
 
-.sss-main {
-    flex-grow: 1;
-    min-height: 0;
-    padding-left: var(--sp-4);
-    padding-right: var(--sp-4);
-    padding-top: var(--sp-3);
-    padding-bottom: var(--sp-4);
-}
-
-.sss-masthead {
-    flex-direction: row;
-    align-items: center;
-    flex-shrink: 0;
-    margin-bottom: var(--sp-2);
-}
-.sss-masthead__title { flex-grow: 1; }
-.sss-masthead .tool-btn { flex-shrink: 0; }
-
-/* 文字の余白は .sss-root Label のリセットより強く書く（.sss-root を前に付ける） */
-/* 問いかけと3枚を画面の中央に寄せる（画面いっぱいには広げない） */
-.sss-center {
-    flex-grow: 1;
-    min-height: 0;
-    align-items: center;
-    justify-content: center;
-}
-
-.sss-root .sss-question {
-    font-size: var(--fs-page);
-    color: var(--sbk-text);
-    margin-bottom: var(--sp-4);
-}
-
-.sss-choices {
-    flex-direction: row;
-    flex-shrink: 0;
-}
-
+.sss-choices { flex-grow: 1; min-height: 0; flex-direction: row; padding: 24px 16px; }
 .sss-choice {
-    width: 340px;
-    height: 180px;
-    margin-right: var(--sp-4);
-    padding: var(--sp-4);
-    align-items: center;
-    justify-content: center;
+    flex-grow: 1; flex-basis: 0; min-width: 0;
+    margin: 0 8px;
+    background-color: var(--sbk-card);
+    border-radius: var(--sbk-r-panel);
+    border-width: 5px;
+    border-color: var(--sbk-card);
+    overflow: hidden;
 }
-.sss-choice--last { margin-right: 0; }
-
-.sss-root .sss-choice__name {
-    font-size: var(--fs-page);
-    color: var(--sbk-text);
-    margin-bottom: var(--sp-3);
-}
-
-.sss-root .sss-choice__aim {
-    font-size: var(--fs-cap);
-    color: var(--tx-1);
-    white-space: normal;
-    -unity-text-align: middle-center;
-}
+.sss-choice:hover { border-color: var(--sbk-ink); }
+.sss-choice--weak { --sss-color: #4A67A3; }
+.sss-choice--middle { --sss-color: #4F8A44; }
+.sss-choice--strong { --sss-color: #C8323F; }
+.sss-choice__head { height: 206px; flex-shrink: 0; align-items: center; justify-content: center; background-color: var(--sss-color); }
+.sss-choice__name { font-size: 34px; color: var(--color-on-fill); }
+.sss-choice__goal { font-size: 56px; color: var(--color-on-fill); white-space: nowrap; }
+.sss-choice__radar { flex-grow: 1; min-height: 0; margin: 12px 24px; }
+.sss-choice__aim { height: 96px; flex-shrink: 0; font-size: 21px; color: var(--tx-1); -unity-text-align: upper-center; }
