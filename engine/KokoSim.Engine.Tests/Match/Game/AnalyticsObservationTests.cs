@@ -340,6 +340,8 @@ public sealed class AnalyticsObservationTests
             var prog = Scenario(seed, new ScenarioStart { Inning = 1, IsTop = true, Outs = 2, OnFirst = true, Strikes = 1 });
             prog.AdvancePitch();   // 打席の頭の窓まで（半回の頭で予約が掃除されるので、その後に押す）
             prog.SetStealAttempt(offenseIsAway: true, StartType.Normal);
+            // 盗塁の指示だけだと見送る（issue #3523）。取り消される企図も要るので、半分は「積極的に」を重ねる
+            if (seed % 2 == 0) prog.SetPitchBattingOverride(offenseIsAway: true, PitchBattingOverride.ForceSwing);
             var r = prog.FinishRemaining();
             AssertPitchCounts(r);
             Assert.Equal(

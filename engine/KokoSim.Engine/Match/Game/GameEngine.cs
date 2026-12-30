@@ -1450,10 +1450,12 @@ public static partial class GameEngine
                 }
                 // 手動の盗塁指示（2026-07-31）: brain より優先。**盗塁の解決より前**で消費しないと
                 // その球には間に合わない（打撃の手動指示は解決順の都合で下の別ブロックのまま）。
+                var stealOrdered = false;   // この球の盗塁が、プレイヤーの指示か（采配AIの盗塁は打者の見送りを決めない・issue #3523）
                 if (offense.ConsumePendingSteal() is { } manualSteal)
                 {
                     stealAttempt = manualSteal.Start;
                     stealTarget = manualSteal.Target;
+                    stealOrdered = true;
                 }
                 if (situationBuilt && defense.Tactics is IPitchTacticsBrain defensePitchBrain)
                 {
@@ -1810,6 +1812,12 @@ public static partial class GameEngine
                 // 見送りは既存の forcedTake と同じ経路＝乱数を引かない。
                 if (offense.BattingApproach == BattingApproach.WorkCount
                     && battingOverride is null && session.Strikes < 2)
+                    battingOverride = PitchBattingOverride.ForceTake;
+
+                // 盗塁の指示（issue #3523・オーナー指示 2026-12-30）: 走者が走った球は、2ストライクになるまで見送る。振ると約3球に1球は
+                // ファウルか打球になり、盗塁が取り消される（PitchPlayRules.StealVoided）。同じ球に打ち方の指示があればそちらが優先。
+                // 待球策と同じ経路＝乱数を引かない。
+                if (stealOrdered && runnersStartedMask != 0 && battingOverride is null && session.Strikes < 2)
                     battingOverride = PitchBattingOverride.ForceTake;
 
                 // 陣形（前進守備/長打警戒）＋走者状況（issue #2122）を毎球評価: 守備指示の上書き・塁状況の

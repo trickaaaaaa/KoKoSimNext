@@ -264,9 +264,12 @@ public sealed class SamePitchPlayResolutionTests
     public void FourthBall_CaughtStealingIsRolledBack()
     {
         var walks = 0;
+        // 四球の球が暴投になると走者は三塁まで進む（正しい）。ここは盗塁死の取り消しだけを見るので、暴投・捕逸を起こさない
+        var ctx = new GameContext { CaptureTimelines = true, CapturePitches = true };
+        ctx = ctx with { Baserunning = ctx.Baserunning with { WildPitchProb = 0.0, PassedBallProb = 0.0, WildPitchControlSlope = 0.0, PassedBallCatchingSlope = 0.0 } };
         for (ulong seed = 1; seed <= 400; seed++)
         {
-            var prog = new MatchProgression(Team("A"), Team("H"), new GameContext { CaptureTimelines = true, CapturePitches = true }, seed,
+            var prog = new MatchProgression(Team("A"), Team("H"), ctx, seed,
                 new ScenarioStart { Inning = 1, IsTop = true, Outs = 0, OnFirst = true, Balls = 3 });
             if (prog.AdvancePitch() != AdvancePitchResult.Pitch) continue;
             prog.SetStealAttempt(offenseIsAway: true, StartType.Gamble, StealTarget.Second);

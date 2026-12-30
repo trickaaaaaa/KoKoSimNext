@@ -29,8 +29,9 @@ public sealed class DoubleStealFirstSecondTests
         public (int, int) DoubleSteals => (Result.AwayTactics.DoubleStealAttempts, Result.AwayTactics.DoubleStealSuccesses);
     }
 
-    /// <summary>一・二塁の初球に重盗を指示して1球だけ投げる。<paramref name="caught"/> で三塁の成否を固定する。</summary>
-    private static IEnumerable<Thrown> Throw(bool caught, int outs = 0, int balls = 0, int strikes = 0, GameContext? ctx = null, int seeds = Seeds)
+    /// <summary>一・二塁の初球に重盗を指示して1球だけ投げる。<paramref name="caught"/> で三塁の成否を固定する。
+    /// 盗塁の指示だけだと打者は見送る（issue #3523）ので、打球・ファウルを見る検査は <paramref name="swing"/> で振らせる。</summary>
+    private static IEnumerable<Thrown> Throw(bool caught, int outs = 0, int balls = 0, int strikes = 0, GameContext? ctx = null, int seeds = Seeds, bool swing = false)
     {
         for (ulong seed = 1; seed <= (ulong)seeds; seed++)
         {
@@ -40,6 +41,7 @@ public sealed class DoubleStealFirstSecondTests
             });
             if (prog.AdvancePitch() != AdvancePitchResult.Pitch) continue;
             prog.SetStealAttempt(offenseIsAway: true, StartType.Normal, StealTarget.Third);
+            if (swing) prog.SetPitchBattingOverride(offenseIsAway: true, PitchBattingOverride.ForceSwing);
             prog.ForceNext(caught ? ForcedOutcome.StealCaught : ForcedOutcome.StealSuccess);
             prog.AdvancePitch();
             if (prog.LastPitch is { } thrown) yield return new Thrown(seed, thrown, prog.BuildResult());
@@ -112,7 +114,7 @@ public sealed class DoubleStealFirstSecondTests
     public void Foul_ReturnsBothRunners(bool caught)
     {
         var seen = 0;
-        foreach (var t in Throw(caught, outs: 2).Where(t => t.Pitch.Pitch.Kind == PitchKind.Foul))
+        foreach (var t in Throw(caught, outs: 2, swing: true).Where(t => t.Pitch.Pitch.Kind == PitchKind.Foul))
         {
             seen++;
             Assert.Equal((true, true, false, 2), (t.Pitch.BaseFirst, t.Pitch.BaseSecond, t.Pitch.BaseThird, t.Pitch.Outs));
@@ -130,7 +132,7 @@ public sealed class DoubleStealFirstSecondTests
     public void InPlay_LeavesNoStealRecord(bool caught)
     {
         var seen = 0;
-        foreach (var t in Throw(caught).Where(t => t.Pitch.Pitch.Kind == PitchKind.InPlay))
+        foreach (var t in Throw(caught, swing: true).Where(t => t.Pitch.Pitch.Kind == PitchKind.InPlay))
         {
             seen++;
             AssertNoStealRecorded(t);
@@ -155,6 +157,7 @@ public sealed class DoubleStealFirstSecondTests
                 prog.ForceNext(ForcedOutcome.StealSuccess);
                 if (steal) prog.SetStealAttempt(offenseIsAway: true, StartType.Normal, StealTarget.Third);
                 else prog.ForceNext(ForcedOutcome.None);
+                prog.SetPitchBattingOverride(offenseIsAway: true, PitchBattingOverride.ForceSwing);   // どちらも同じように振らせて比べる
                 prog.AdvancePitch();
                 if (prog.LastPitch is not { EndsPlateAppearance: true, Pitch.Kind: PitchKind.InPlay }) continue;
                 prog.AdvancePitch();
