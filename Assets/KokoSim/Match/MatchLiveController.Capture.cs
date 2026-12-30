@@ -353,9 +353,6 @@ namespace KokoSim.Unity.Match
             }
         }
 
-        /// <summary>実測の比較用（issue #770）: 真にするとファウル後の振りかぶり予約の補正を切る（修正前の挙動）。</summary>
-        internal static bool FoulReleaseShiftDisabledForCapture;
-
         /// <summary>撮影ハーネス用: 現在ロード中の打席の再生を頭からやり直す（対決ビューの狙い撃ち撮影用）。</summary>
         internal void RestartCurrentPaForCapture()
         {

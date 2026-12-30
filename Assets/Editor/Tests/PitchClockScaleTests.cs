@@ -31,6 +31,15 @@ namespace KokoSim.EditorTests
             Assert.That(x2, Is.InRange(0.9f, 1.0f));
         }
 
+        /// <summary>守備ビュー（大きなファウル・盗塁・暴投）から打席の途中へ戻ったら、打席の頭と同じだけ待ってから投げる（issue #3525）。</summary>
+        [TestCase(true, false, 1f, 1.8f)]
+        [TestCase(false, false, 1f, 0f)]
+        [TestCase(false, true, 1f, 1.8f)]
+        [TestCase(false, true, 2f, 1.8f)]
+        [TestCase(false, true, 4f, 0f)]   // 4倍速は流す速さ＝待たない
+        public void WindowHold_AfterTheFieldView(bool paHead, bool backFromField, float speed, float expected)
+            => Assert.AreEqual(expected, MatchLiveController.WindowHoldSeconds(paHead, backFromField, speed, 1.8f), 1e-6f);
+
         [TestCase(0.5f)]
         [TestCase(1f)]
         [TestCase(2f)]
