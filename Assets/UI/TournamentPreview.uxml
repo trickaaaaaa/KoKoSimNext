@@ -1,171 +1,120 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 大会・全国 画面。上部は他画面と同じ共通トップバー（Components/TopBar.uxml）を単一ソースとして使う
-     （以前は header/board/nav を直書きしていたため、メンバータブ欠落・動的値なし・スクロール追従の
-     不一致が起きていた）。TopBar は固定・スクロール外。アクティブタブ強調は ScreenRouter が付ける。 -->
+<!-- 大会・全国の画面（設計書06 §3.5）。2026-12-30 に作り直した（オーナー決定「大会の一年」）。
+     上の帯の下に5つの面を重ね、1つだけ出す。大会の無い時期＝大会の一年、大会中＝トーナメント表／大会展望／勢力図、
+     どちらの時期も学校の詳細。中身は TournamentHubBoard と TournamentPreviewController が組む。
+     上部は共通トップバー（Components/TopBar.uxml）を単一ソースとして使う。 -->
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Template name="TopBar" src="Components/TopBar.uxml" />
     <Style src="tokens.uss" />
     <Style src="KokoSimTheme.uss" />
     <Style src="Components/components.uss" />
     <Style src="Components/scorebook.uss" />
-    <ui:VisualElement class="root ui-root sbk">
-
-      <!-- ===== 共通トップバー（スコアボード＋ナビ・単一ソース） ===== -->
+    <Style src="TournamentPreview.uss" />
+    <ui:VisualElement class="root ui-root sbk tn-root">
       <ui:Instance template="TopBar" class="topbar-slot" />
+      <ui:VisualElement name="tn-main" class="tn-main">
+        <ui:VisualElement name="tn-band" class="tn-band" />
 
-      <ui:ScrollView mode="Vertical" class="scroll">
-
-        <!-- ===== メイン ===== -->
-        <ui:VisualElement class="main">
-          <ui:VisualElement class="col-full">
-
-            <!-- 勢力図マップへの入口（issue #1494）。大会が開かれていなくても開ける＝ビューの外に置く。
-                 マップ表示中は畳む（戻るボタンは tp-view-map の中）。 -->
-            <ui:VisualElement name="tp-subrow-top" class="tp-subrow">
-                <ui:Button name="tp-go-map" class="tp-back" text="勢力図" />
+        <!-- 大会の一年（大会の無い時期） -->
+        <ui:VisualElement name="tn-view-year" class="tn-view">
+          <ui:VisualElement name="tn-road" class="tn-road" />
+          <ui:VisualElement class="tn-columns">
+            <ui:VisualElement name="tn-past" class="tn-panel tn-past" />
+            <ui:VisualElement name="tn-strong" class="tn-panel tn-strong" />
+            <ui:VisualElement class="tn-panel tn-year-map">
+              <ui:VisualElement class="tn-hd">
+                <ui:Label class="tn-hd__title f-display" text="勢力図" />
+              </ui:VisualElement>
+              <ui:VisualElement name="tn-year-map" class="tn-map" />
+              <ui:VisualElement name="tn-year-map-legend" class="tn-map-legend" />
             </ui:VisualElement>
-
-            <!-- 空状態：大会モード中でないとき（本機能は開催中のみ機能する） -->
-            <ui:VisualElement name="tp-empty" class="tp-empty">
-                <ui:Label class="tp-empty__title" text="現在開催中の大会はありません" />
-            </ui:VisualElement>
-
-            <!-- ビュー1：トーナメント（自校の勝ち上がりと各回戦の結果） -->
-            <ui:VisualElement name="tp-view-bracket">
-                <ui:VisualElement class="tp-masthead">
-                    <ui:VisualElement class="rule-head">
-                        <ui:VisualElement class="rule-head__rule" />
-                        <ui:Label class="rule-head__text f-display" text="今大会の経過" />
-                    </ui:VisualElement>
-                    <ui:Label name="tb-title" class="tp-title f-display-lg" text="" />
-                    <ui:Label name="tb-meta" class="tp-meta" text="" />
-                    <!-- チームの勢い（issue #863）: 自校だけ常時表示。段階は数字を出さず部品辞書の
-                         升目（LevelPips）で示す。相手校は常に勢い0＝観るだけの大会では出さない。 -->
-                    <ui:VisualElement name="tb-momentum" class="tp-momentum">
-                        <ui:Label name="tb-momentum-name" class="tp-momentum__name f-display" text="" />
-                        <ui:Label class="tp-momentum__label" text="勢い" />
-                        <ui:VisualElement name="tb-momentum-pips" class="tp-momentum__pips" />
-                    </ui:VisualElement>
-                </ui:VisualElement>
-
-                <ui:Label name="tb-next" class="tp-next" text="" />
-
-                <ui:VisualElement class="tp-cta-wrap">
-                    <ui:Button name="tp-go-preview" class="tp-cta" text="大会展望を見る　▶" />
-                </ui:VisualElement>
-
-                <ui:Label name="tb-h-tree" class="tp-h2 f-display" text="トーナメント表" />
-                <ui:ScrollView name="tp-bracket-scroll" mode="VerticalAndHorizontal" class="brk-scroll">
-                    <ui:VisualElement name="tp-bracket" class="brk-tree" />
-                    <!-- ラウンド名の帯。樹形図の上に浮かせ、縦スクロール量ぶん下げて上端に貼り付ける
-                         （横スクロールには列と一緒に追従する）。列と同じ寸法トークンで組んで幅を揃える。 -->
-                    <ui:VisualElement name="tp-bracket-head" class="brk-head" />
-                </ui:ScrollView>
-                <!-- 地区予選がブロックリーグ戦の県（issue #772）はトーナメント表の代わりにブロック順位表 -->
-                <ui:VisualElement name="tp-league" class="lg-wrap" />
-
-                <ui:Label name="tb-h-mine" class="tp-h2 f-display" text="自校の戦績" />
-                <ui:VisualElement name="tp-my-matches" />
-
-                <ui:Label name="tb-h-others" class="tp-h2 f-display" text="他校の結果" />
-                <ui:VisualElement name="tp-matches" />
-            </ui:VisualElement>
-
-            <!-- ビュー2：大会展望（優勝争いの構図・注目選手・登録メンバー） -->
-            <ui:VisualElement name="tp-view-preview">
-                <ui:VisualElement class="tp-masthead">
-                    <ui:VisualElement class="rule-head">
-                        <ui:VisualElement class="rule-head__rule" />
-                        <ui:Label class="rule-head__text f-display" text="大会展望" />
-                    </ui:VisualElement>
-                    <ui:Label name="tp-title" class="tp-title f-display-lg" text="" />
-                    <ui:Label name="tp-meta" class="tp-meta" text="" />
-                </ui:VisualElement>
-
-                <!-- 控えめなサブ操作の並び。HTMLで開く＝大会パンフレットを書き出して既定ブラウザで開く（issue #645） -->
-                <ui:VisualElement class="tp-subrow">
-                    <ui:Button name="tp-back" class="tp-back" text="◀ トーナメントに戻る" />
-                    <ui:Button name="tp-export-html" class="tp-back tp-subrow__next" text="HTMLで開く" />
-                </ui:VisualElement>
-
-                <ui:Label name="tp-lead" class="tp-lead" text="" />
-
-                <ui:Label name="tp-contenders-h" class="tp-h2 f-display" text="優勝争いの構図" />
-                <ui:VisualElement name="tp-contenders" class="tp-teams" />
-
-                <ui:Label class="tp-h2 f-display" text="注目選手" />
-                <ui:VisualElement name="tp-notables" class="tp-players" />
-
-                <!-- 出場校（甲子園のときだけ表示）。左＝49代表の名簿／右＝選んだ1校の詳細。
-                     選んだ校の県予選成績がその場で読める（クリック1回で完結させる）。 -->
-                <ui:VisualElement name="tp-entrants-section">
-                    <ui:Label name="tp-entrants-h" class="tp-h2 f-display" text="出場校" />
-                    <ui:VisualElement class="tp-ent-split">
-
-                        <ui:VisualElement class="tp-ent-split__left">
-                            <ui:VisualElement name="tp-ent-head" class="tp-eth" />
-                            <ui:ScrollView mode="Vertical" class="tp-ent-scroll">
-                                <ui:VisualElement name="tp-entrants" />
-                            </ui:ScrollView>
-                        </ui:VisualElement>
-
-                        <ui:ScrollView mode="Vertical" name="tp-ent-detail" class="tp-ent-split__right">
-                            <ui:VisualElement class="tp-ed-top">
-                                <ui:VisualElement class="tp-ed-top__l">
-                                    <ui:VisualElement name="tp-ed-head" class="tp-ed-head">
-                                        <ui:Label name="tp-ed-name" class="tp-ed-name f-display" text="" />
-                                    </ui:VisualElement>
-                                    <ui:Label name="tp-ed-tag" class="tp-ed-tag" text="" />
-                                    <ui:Label name="tp-ed-blurb" class="tp-ed-blurb" text="" />
-                                </ui:VisualElement>
-                                <ui:VisualElement name="tp-ed-radar" />
-                            </ui:VisualElement>
-                            <ui:VisualElement name="tp-ed-tabs" class="tp-ed-tabs" />
-                            <ui:VisualElement name="tp-ed-roster" class="tp-roster" />
-                        </ui:ScrollView>
-
-                    </ui:VisualElement>
-                </ui:VisualElement>
-            </ui:VisualElement>
-
-            <!-- ビュー4：勢力図マップ（issue #1494・design-06 §3.5）。県ごとに最強校の総合力をランク色5段で塗る。
-                 地図は Painter2D の JapanMapElement（県選択と共通）。凡例はランクチップ（色＋文字）。 -->
-            <ui:VisualElement name="tp-view-map">
-                <ui:VisualElement class="tp-masthead">
-                    <ui:VisualElement class="rule-head">
-                        <ui:VisualElement class="rule-head__rule" />
-                        <ui:Label class="rule-head__text f-display" text="勢力図" />
-                    </ui:VisualElement>
-                </ui:VisualElement>
-                <ui:Button name="tp-map-back" class="tp-back" text="◀ 大会に戻る" />
-                <ui:VisualElement class="card tp-map-card">
-                    <ui:VisualElement name="tp-map" class="tp-map" />
-                    <ui:VisualElement name="tp-map-legend" class="tp-map-legend" />
-                </ui:VisualElement>
-            </ui:VisualElement>
-
-            <!-- ビュー3：校別詳細（トーナメント表の高校名クリックで開く。issue #189） -->
-            <ui:VisualElement name="tp-view-detail">
-                <ui:VisualElement class="tp-masthead">
-                    <ui:VisualElement class="rule-head">
-                        <ui:VisualElement class="rule-head__rule" />
-                        <ui:Label class="rule-head__text f-display" text="校別詳細" />
-                    </ui:VisualElement>
-                    <ui:Label name="td-title" class="tp-title f-display-lg" text="" />
-                    <ui:Label name="td-tag" class="tp-meta" text="" />
-                </ui:VisualElement>
-
-                <ui:Button name="tp-detail-back" class="tp-back" text="◀ トーナメント表に戻る" />
-
-                <ui:Label name="td-blurb" class="tp-lead" text="" />
-
-                <ui:Label class="tp-h2 f-display" text="ベンチ入りメンバー" />
-                <ui:VisualElement name="td-roster" class="tp-roster" />
-            </ui:VisualElement>
-
           </ui:VisualElement>
         </ui:VisualElement>
 
-      </ui:ScrollView>
+        <!-- トーナメント表（大会中）。左＝次の相手と優勝候補／右＝表。地区予選のリーグ戦は表の代わりに順位表（issue #772） -->
+        <ui:VisualElement name="tp-view-bracket" class="tn-view tn-view--row">
+          <ui:VisualElement name="tn-side" class="tn-side" />
+          <ui:VisualElement class="tn-panel tn-bracket">
+            <ui:ScrollView name="tp-bracket-scroll" mode="VerticalAndHorizontal" class="brk-scroll">
+              <ui:VisualElement name="tp-bracket" class="brk-tree" />
+              <!-- ラウンド名の帯。樹形図の上に浮かせ、縦スクロール量ぶん下げて上端に貼り付ける
+                   （横スクロールには列と一緒に追従する）。列と同じ寸法トークンで組んで幅を揃える。 -->
+              <ui:VisualElement name="tp-bracket-head" class="brk-head" />
+            </ui:ScrollView>
+            <ui:ScrollView name="tn-league-scroll" mode="Vertical" class="tn-league scroll">
+              <ui:VisualElement name="tp-league" class="lg-wrap" />
+            </ui:ScrollView>
+          </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- 大会展望（優勝争いの構図・注目選手・出場校） -->
+        <ui:VisualElement name="tp-view-preview" class="tn-view">
+          <ui:ScrollView mode="Vertical" class="tn-preview scroll">
+            <ui:VisualElement class="tp-leadrow">
+              <ui:Label name="tp-lead" class="tp-lead f-body-bd" text="" />
+              <!-- 大会パンフレットを書き出して既定ブラウザで開く（issue #645） -->
+              <ui:Button name="tp-export-html" class="tp-export f-body-bd" text="HTMLで開く" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="tn-panel tn-section">
+              <ui:VisualElement class="tn-hd">
+                <ui:Label name="tp-contenders-h" class="tn-hd__title f-display" text="優勝争いの構図" />
+              </ui:VisualElement>
+              <ui:VisualElement name="tp-contenders" class="tp-teams" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="tn-panel tn-section">
+              <ui:VisualElement class="tn-hd">
+                <ui:Label class="tn-hd__title f-display" text="注目選手" />
+              </ui:VisualElement>
+              <ui:VisualElement name="tp-notables" class="tp-players" />
+            </ui:VisualElement>
+
+            <!-- 出場校（全国・地区の大会のときだけ表示）。左＝名簿／右＝選んだ1校の詳細。
+                 選んだ校の直前の大会の成績がその場で読める（クリック1回で完結させる）。 -->
+            <ui:VisualElement name="tp-entrants-section" class="tn-panel tn-section">
+              <ui:VisualElement class="tn-hd">
+                <ui:Label name="tp-entrants-h" class="tn-hd__title f-display" text="出場校" />
+              </ui:VisualElement>
+              <ui:VisualElement class="tp-ent-split">
+                <ui:VisualElement class="tp-ent-split__left">
+                  <ui:VisualElement name="tp-ent-head" class="tp-eth" />
+                  <ui:ScrollView mode="Vertical" class="tp-ent-scroll">
+                    <ui:VisualElement name="tp-entrants" />
+                  </ui:ScrollView>
+                </ui:VisualElement>
+                <ui:ScrollView mode="Vertical" name="tp-ent-detail" class="tp-ent-split__right">
+                  <ui:VisualElement class="tp-ed-top">
+                    <ui:VisualElement class="tp-ed-top__l">
+                      <ui:VisualElement name="tp-ed-head" class="tp-ed-head">
+                        <ui:Label name="tp-ed-name" class="tp-ed-name f-display" text="" />
+                      </ui:VisualElement>
+                      <ui:Label name="tp-ed-tag" class="tp-ed-tag f-body-bd" text="" />
+                      <ui:Label name="tp-ed-blurb" class="tp-ed-blurb f-body-bd" text="" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="tp-ed-radar" />
+                  </ui:VisualElement>
+                  <ui:VisualElement name="tp-ed-tabs" class="tp-ed-tabs" />
+                  <ui:VisualElement name="tp-ed-roster" class="tp-roster" />
+                </ui:ScrollView>
+              </ui:VisualElement>
+            </ui:VisualElement>
+          </ui:ScrollView>
+        </ui:VisualElement>
+
+        <!-- 勢力図（issue #1494）。県ごとに最強校の総合力をランク色5段で塗る。凡例はランクチップ（色＋文字）。 -->
+        <ui:VisualElement name="tp-view-map" class="tn-view">
+          <ui:VisualElement class="tn-panel tn-bigmap">
+            <ui:VisualElement name="tp-map" class="tn-map" />
+            <ui:VisualElement name="tp-map-legend" class="tn-map-legend" />
+          </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- 学校の詳細（issue #189）。左＝6角形・注目の2人・成績／右＝登録メンバー -->
+        <ui:VisualElement name="tp-view-detail" class="tn-view tn-view--row">
+          <ui:VisualElement name="tn-school-card" class="tn-panel tn-school" />
+          <ui:VisualElement name="tn-school-roster" class="tn-panel tn-roster" />
+        </ui:VisualElement>
+      </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

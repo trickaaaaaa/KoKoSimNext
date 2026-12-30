@@ -23,6 +23,22 @@ namespace KokoSim.Unity.Tournament
         public static readonly NewspaperBracketMetrics Metrics =
             new NewspaperBracketMetrics(NameWidth: 176 + ChipColumn, RoundWidth: 72, RowPitch: 28, HeaderHeight: 0, ChampionGap: 56);
 
+        /// <summary>段の幅をここまで詰めてよい（2桁の得点と、14px にした段名「準々決勝」が隣とぶつからない幅）。</summary>
+        private const int MinRoundWidth = 52;
+
+        /// <summary>
+        /// <paramref name="available"/> の幅に全体が入るよう、段の幅だけを詰めた寸法（49代表の大会は、詰めれば横に送らず全部見える）。
+        /// 詰めても入らない大きな大会と、そのままで入る大会は、いつもの寸法。
+        /// </summary>
+        public static NewspaperBracketMetrics MetricsFor(TournamentBracketView view, double available)
+        {
+            var full = NewspaperBracketLayout.Build(view, Metrics).Width;
+            if (!(available > 0) || full <= available) return Metrics;
+            var names = 2 * Metrics.NameWidth;
+            var width = (int)Math.Floor((available - names) / ((full - names) / Metrics.RoundWidth));
+            return width >= MinRoundWidth ? Metrics with { RoundWidth = width } : Metrics;
+        }
+
         /// <summary>校名と線の間に縦一列で並べるランクのチップ（rank-chip--sm＝22px）の幅と、校名との隙間（issue #2302）。</summary>
         private const int ChipSize = 22;
         private const int ChipGap = 6;
@@ -77,16 +93,18 @@ namespace KokoSim.Unity.Tournament
         }
 
         /// <summary>段名帯（縦スクロールに追従する帯の中身）。列の X は樹形図と同じ座標から取る。</summary>
-        public static VisualElement BuildHead(NewspaperBracket bracket)
+        public static VisualElement BuildHead(NewspaperBracket bracket, NewspaperBracketMetrics metrics)
         {
             var head = new VisualElement();
             head.AddToClassList("brk-head__row");
             head.style.width = (float)bracket.Width;
-            var w = (float)Metrics.RoundWidth;
+            // 名札は段より少し広く取る（詰めた段でも「準々決勝」が切れない）
+            var w = (float)metrics.RoundWidth + 16f;
             foreach (var h in bracket.Heads)
             {
                 var l = new Label(h.Name);
                 l.AddToClassList("brk-col__name");
+                l.EnableInClassList("brk-col__name--tight", metrics.RoundWidth < Metrics.RoundWidth);
                 l.style.position = Position.Absolute;
                 l.style.left = (float)h.X - w / 2;
                 l.style.width = w;

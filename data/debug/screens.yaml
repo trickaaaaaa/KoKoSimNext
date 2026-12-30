@@ -696,7 +696,6 @@ screens:
       - shot: 00-opened
       - click: tp-go-preview
       - wait: 20
-      - read: tp-meta
       - read: tp-lead
       - shot: 01-playoff-preview
 
@@ -3358,8 +3357,6 @@ screens:
       - shot: 03c-tokyo-zoom
       - new_game: {seed: 1}
       - show: TournamentPreview
-      - wait: 5
-      - click: tp-go-map
       - wait: 30
       - shot: 04-power-map
 
@@ -3369,15 +3366,10 @@ screens:
       - new_game: {seed: 1}
       - show: TournamentPreview
       - wait: 5
-      - shot: 00-no-tournament-entry
-      - click: tp-go-map
       - wait: 30
       - shot: 01-power-map
-      - hover: tp-map
+      - hover: tn-year-map
       - shot: 02-power-map-hover
-      - click: tp-map-back
-      - wait: 5
-      - shot: 03-back-to-empty
       - advance_weeks: 20
       - show: TournamentPreview
       - wait: 10
@@ -4455,7 +4447,6 @@ screens:
       - shot: 00-opened
       - click: tp-go-preview
       - wait: 20
-      - read: tp-meta
       - read: tp-lead
       - shot: 01-aomori
       - new_game: {seed: 1, prefecture: 24}
@@ -4472,7 +4463,6 @@ screens:
       - shot: 00-opened
       - click: tp-go-preview
       - wait: 20
-      - read: tp-meta
       - read: tp-lead
       - shot: 02-shiga
 
@@ -5690,6 +5680,39 @@ screens:
       - click: rc-older
       - wait: 5
       - shot: 02-older
+
+  # ── 大会・全国の画面（2026-12-30 に作り直し）。大会の無い時期・観るだけの甲子園・地区予選のリーグ戦・冬 ──
+  - id: tournament-year
+    name: "大会・全国: 大会の一年（始めた直後・甲子園の週・地区予選・冬）と学校の詳細"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - call: EventService.Clear()
+      - show: TournamentPreview
+      - wait: 8
+      - shot: 01-new
+      - advance_to_week: 15
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - show: TournamentPreview
+      - wait: 4000ms
+      - shot: 02-koshien-watch
+      - click: tp-go-preview
+      - wait: 8
+      - shot: {name: 03-koshien-preview, h: 1500}
+      - advance_to_kind: AutumnDistrict
+      - call: EventService.Clear()
+      - show: TournamentPreview
+      - wait: 4000ms
+      - shot: 04-league
+      - advance_to_week: 33
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - show: TournamentPreview
+      - wait: 8
+      - shot: 05-winter
+      - click: tn-past-0
+      - wait: 5
+      - shot: 06-school
 
   # スカウトで来た子（印・出身・訪問の足あと・寸評）と、交わした約束。本物の週送りで4月まで進める。
   # 約束は 4番／無し／1年から試合に出す（いちばん長い名前）／寮（寮が無いので入部した日に破れる）

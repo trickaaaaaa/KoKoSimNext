@@ -10,53 +10,49 @@ using KokoSim.Unity.Components; // 部品辞書（RankChip / AbilityRow）
 namespace KokoSim.Unity.Tournament
 {
     /// <summary>
-    /// 大会画面のコントローラ（設計書06 §3.5b）。UIDocument（TournamentPreview.uxml）に
-    /// 4つのサブビューを持ち、画面内で切り替える（新規シーンGameObjectを作らない）。
-    ///   1. トーナメント: 自校の勝ち上がり＋各回戦の結果（既定）
-    ///   2. 大会展望: 優勝争いの構図＋注目選手
-    ///   3. 校別詳細: トーナメント表の高校名クリックで開く（ベンチ入りメンバー表＋チーム寸評, issue #189）
-    ///   4. 勢力図: 県ごとの最強校の総合力をランク色で塗った日本地図（issue #1494）。大会が開かれていなくても開ける
-    /// 本機能は大会モード中のみ有効。開催中でなければ空状態を出す。
+    /// 大会・全国の画面（設計書06 §3.5・2026-12-30 オーナー決定「大会の一年」）。UIDocument（TournamentPreview.uxml）に
+    /// 5つの面を持ち、画面内で切り替える（新規シーンGameObjectを作らない）。
+    ///   1. 大会の一年: 大会の無い時期。1年の大会・前の大会のベスト8・県内の強い学校・勢力図
+    ///   2. トーナメント表: 大会中の既定。左に次の相手と優勝候補、右に表（地区予選のリーグ戦は順位表）
+    ///   3. 大会展望: 優勝争いの構図＋注目選手＋出場校
+    ///   4. 学校の詳細: 校名を押すと開く（6角形・注目の2人・登録メンバー）。大会の無い時期も開ける
+    ///   5. 勢力図: 大会中に大きく見る面（大会の無い時期は 1 の中に出ている）
+    /// 状態は <see cref="TournamentHubState"/>、組み立ては <see cref="TournamentHubBoard"/>。大会展望の中身は
+    /// <see cref="TournamentPreviewState"/>。
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public sealed class TournamentPreviewController : MonoBehaviour
     {
         private VisualElement _root;
-        private VisualElement _empty, _bracketView, _previewView, _detailView, _mapView, _subrowTop;
-        private PowerMapPanel _powerMap;
+        private VisualElement _band, _yearView, _bracketView, _previewView, _detailView, _mapView;
+        private PowerMapPanel _yearMap, _powerMap;
+        private TournamentHubState _state;
 
-        /// <summary>ビュー切替（Bracket=トーナメント / Preview=大会展望 / Detail=校別詳細 / Map=勢力図）。</summary>
-        private enum ViewMode { Bracket, Preview, Detail, Map }
+        /// <summary>面の切替。大会が無い時期の <see cref="Home"/> は「大会の一年」、大会中は「トーナメント表」。</summary>
+        private enum ViewMode { Home, Preview, Detail, Map }
         private ViewMode _mode;
-        private int? _detailSchool;   // Detail 表示中の学校ID（クリック元＝樹形図の高校名, issue #189）
+        private ViewMode _before;     // 学校の詳細を開く前の面（戻る先）
+        private int? _detailSchool;   // Detail 表示中の学校ID
 
         private void OnEnable()
         {
             _root = GetComponent<UIDocument>().rootVisualElement;
-            _empty = _root.Q<VisualElement>("tp-empty");
+            _band = _root.Q<VisualElement>("tn-band");
+            _yearView = _root.Q<VisualElement>("tn-view-year");
             _bracketView = _root.Q<VisualElement>("tp-view-bracket");
             _previewView = _root.Q<VisualElement>("tp-view-preview");
             _detailView = _root.Q<VisualElement>("tp-view-detail");
             _mapView = _root.Q<VisualElement>("tp-view-map");
-            _subrowTop = _root.Q<VisualElement>("tp-subrow-top");
+            _yearMap = new PowerMapPanel(_root.Q<VisualElement>("tn-year-map"), _root.Q<VisualElement>("tn-year-map-legend"));
             _powerMap = new PowerMapPanel(_root.Q<VisualElement>("tp-map"), _root.Q<VisualElement>("tp-map-legend"));
 
-            // 画面を開き直すたびトーナメントから始める（大会の現況が最初に目に入る）。
-            _mode = ViewMode.Bracket;
+            // 画面を開き直すたび、初めの面から始める（大会の現況が最初に目に入る）。
+            _state = new TournamentHubState();
+            _mode = _before = ViewMode.Home;
             _savedBracketScroll = null;   // 開き直したら自校へ合わせ直す（描き直しでは見ていた位置を保つ）
 
-            var go = _root.Q<Button>("tp-go-preview");
-            if (go != null) go.clicked += () => { _mode = ViewMode.Preview; Render(); };
-            var back = _root.Q<Button>("tp-back");
-            if (back != null) back.clicked += () => { _mode = ViewMode.Bracket; Render(); };
             var export = _root.Q<Button>("tp-export-html");
             if (export != null) export.clicked += ExportPamphlet;
-            var goMap = _root.Q<Button>("tp-go-map");
-            if (goMap != null) goMap.clicked += () => { _mode = ViewMode.Map; Render(); };
-            var mapBack = _root.Q<Button>("tp-map-back");
-            if (mapBack != null) mapBack.clicked += () => { _mode = ViewMode.Bracket; Render(); };
-            var detailBack = _root.Q<Button>("tp-detail-back");
-            if (detailBack != null) detailBack.clicked += () => { _mode = ViewMode.Bracket; Render(); };
 
             // 共通トップバーの「今週を進める」で共有週を進める（全タブ共通の進週処理へ集約, issue #134）。
             var advance = _root.Q<Button>("advance");
@@ -68,32 +64,41 @@ namespace KokoSim.Unity.Tournament
             {
                 brk.verticalScroller.valueChanged -= SyncBracketHead;
                 brk.verticalScroller.valueChanged += SyncBracketHead;
+                brk.contentViewport.RegisterCallback<GeometryChangedEvent>(e =>
+                {
+                    if (_shownBracket == null || e.newRect.width < 1f || Mathf.Abs(e.newRect.width - _fittedWidth) < 1f) return;
+                    RenderBracketTree(_shownBracket);
+                });
             }
 
             Render();
         }
 
-        /// <summary>ビューを明示的に切り替える（スクショ・自動検証用。通常はCTA/戻るボタンから遷移する）。</summary>
-        public void ShowPreviewView(bool preview)
-        {
-            _mode = preview ? ViewMode.Preview : ViewMode.Bracket;
-            Render();
-        }
+        /// <summary>ビューを明示的に切り替える（スクショ・自動検証用。通常は帯の切り替えから遷移する）。</summary>
+        public void ShowPreviewView(bool preview) => Switch(preview ? ViewMode.Preview : ViewMode.Home);
 
-        /// <summary>勢力図を明示的に開く（スクショ・自動検証用。通常は「勢力図」ボタンから遷移する）。</summary>
-        public void ShowPowerMapView()
-        {
-            _mode = ViewMode.Map;
-            Render();
-        }
+        /// <summary>勢力図を明示的に開く（スクショ・自動検証用。通常は帯の「勢力図」から遷移する）。</summary>
+        public void ShowPowerMapView() => Switch(ViewMode.Map);
 
-        /// <summary>校別詳細を明示的に開く（スクショ・自動検証用。通常は樹形図の高校名クリックから遷移する）。</summary>
+        /// <summary>学校の詳細を開く（校名を押したとき・スクショ・自動検証用）。</summary>
         public void ShowSchoolDetail(int schoolId)
         {
+            if (_mode != ViewMode.Detail) _before = _mode;
             _detailSchool = schoolId;
-            _mode = ViewMode.Detail;
+            Switch(ViewMode.Detail);
+        }
+
+        private void Switch(ViewMode mode)
+        {
+            RememberBracketScroll();
+            _mode = mode;
             Render();
         }
+
+        // トーナメント表を、いまの欄の幅に合わせて組んだもの（幅が変わったら組み直す）
+        private TournamentBracketView _shownBracket;
+        private float _fittedWidth = float.NaN;
+        private const float BracketPadding = 24f;   // .brk-tree の左右の余白
 
         /// <summary>樹形図を描き直す直前に見ていたスクロール位置。null＝まだ自校へ合わせていない（初回）。</summary>
         private Vector2? _savedBracketScroll;
@@ -105,25 +110,63 @@ namespace KokoSim.Unity.Tournament
             // 画面側で2種類を分岐しない＝「観るだけの甲子園」でも展望と樹形図がそのまま出る。
             var display = GameSession.Current.Display;
             var open = display != null;
+            // 大会が終わったら、大会中だけの面から「大会の一年」へ戻る
+            if (!open && _mode is ViewMode.Preview or ViewMode.Map) _mode = ViewMode.Home;
 
             RenderTopBar();
 
-            var mapMode = _mode == ViewMode.Map;
-            Show(_subrowTop, !mapMode);
-            Show(_mapView, mapMode);
-            Show(_empty, !open && !mapMode);
-            Show(_bracketView, open && _mode == ViewMode.Bracket);
+            // 開けない学校（出場校の表から消えたなど）は、開く前の面へ戻す
+            var page = _mode == ViewMode.Detail && _detailSchool is int id ? TournamentHubState.BuildSchool(id) : null;
+            if (_mode == ViewMode.Detail && page == null) _mode = _before == ViewMode.Detail ? ViewMode.Home : _before;
+
+            Show(_yearView, !open && _mode == ViewMode.Home);
+            Show(_bracketView, open && _mode == ViewMode.Home);
             Show(_previewView, open && _mode == ViewMode.Preview);
-            Show(_detailView, open && _mode == ViewMode.Detail);
+            Show(_detailView, _mode == ViewMode.Detail);
+            Show(_mapView, open && _mode == ViewMode.Map);
 
-            if (mapMode) { _powerMap.Refresh(); return; }
-            if (!open) return;
+            if (open) RenderLive(display);
+            else RenderYear();
+            if (page != null) TournamentHubBoard.FillSchool(_detailView, page, () => Switch(_before), MemberRow, MemberHeader());
+        }
 
+        // ===== 大会の一年（大会の無い時期） =====
+
+        private void RenderYear()
+        {
+            var v = _state.BuildYear();
+            TournamentHubBoard.FillBand(_band, v);
+            if (_mode != ViewMode.Home) return;
+            TournamentHubBoard.FillYear(_yearView, v, kind => { _state.Select(kind); Render(); }, ShowSchoolDetail);
+            _yearMap.Refresh();
+        }
+
+        // ===== 大会中 =====
+
+        private void RenderLive(TournamentDisplay display)
+        {
+            var bracket = NationService.DisplayBracket(display.Runner.BuildBracketView());
+            var v = _state.BuildLive(display, bracket);
+            TournamentHubBoard.FillBand(_band, v, new (string, string, bool, System.Action)[]
+            {
+                ("tp-back", v.IsLeague ? "順位表" : "トーナメント表", _mode == ViewMode.Home, () => Switch(ViewMode.Home)),
+                ("tp-go-preview", "大会展望", _mode == ViewMode.Preview, () => Switch(ViewMode.Preview)),
+                ("tp-go-map", "勢力図", _mode == ViewMode.Map, () => Switch(ViewMode.Map)),
+            });
             switch (_mode)
             {
                 case ViewMode.Preview: RenderPreview(); break;
-                case ViewMode.Detail: RenderDetail(); break;
-                default: RenderBracket(NationService.DisplayBracket(display.Runner.BuildBracketView())); break;
+                case ViewMode.Map: _powerMap.Refresh(); break;
+                case ViewMode.Home:
+                    TournamentHubBoard.FillSide(_root.Q<VisualElement>("tn-side"), v, ShowSchoolDetail);
+                    // 地区予選のブロックリーグ戦（issue #772）は、トーナメント表の代わりに順位表
+                    var league = display.Runner as BlockLeagueRunner;
+                    Show(_root.Q<VisualElement>("tp-bracket-scroll"), league == null);
+                    Show(_root.Q<VisualElement>("tn-league-scroll"), league != null);
+                    _shownBracket = null;
+                    if (league != null) RenderLeague(league, display.Kind);
+                    else RenderBracketTree(bracket);
+                    break;
             }
         }
 
@@ -147,109 +190,6 @@ namespace KokoSim.Unity.Tournament
             rank.Clear();
             var grade = TeamOverall.GradeOf(RosterService.Active);
             rank.Add(UiComponents.RankChipLegacy(grade));
-        }
-
-        // ===== ビュー1: トーナメント（今大会の経過） =====
-
-        private void RenderBracket(TournamentBracketView view)
-        {
-            var session = GameSession.Current;
-            var display = session.Display;
-            var live = display.IsLive;          // false＝自校が出ていない大会（観るだけの甲子園）
-            var runner = display.Runner;
-            // 地区予選のブロックリーグ戦（issue #772）は優勝が無い＝「県大会進出／敗退」で語り、表は順位表
-            var league = runner as BlockLeagueRunner;
-            // 勝ち抜き戦の地区予選は、優勝でなくても上位の進出校に入れば県大会へ進む（issue #2362）。残りのブラケットが未決着なら null。
-            var knockoutQualified = league == null && live && view.ManagerEliminated
-                ? session.DistrictKnockoutQualified(display.Kind, runner.BracketResolutionPending, view.Matches)
-                : null;
-
-            // 出場校決定戦（2校の一発勝負）は勝っても「優勝」ではない（issue #3000）
-            var isPlayoff = KokoSim.Unity.Shell.RegionalEntry.IsPlayoff(display.Kind, display.Field);
-            var status = !live ? "自校は出場していません"
-                : league != null ? (league.Finished ? (league.ManagerQualified ? "自校 県大会進出" : "自校 敗退") : "自校 進行中")
-                : view.ManagerIsChampion ? (isPlayoff ? "自校 勝利" : "自校 優勝！")
-                : view.ManagerEliminated ? (knockoutQualified == true ? "自校 県大会進出" : "自校 敗退")
-                : "自校 進行中";
-            SetText("tb-title", view.Title);
-            // 優勝校は決まるまで区切りごと出さない（「未定」と書かない＝issue #645）。
-            SetText("tb-meta", "出場 " + display.Field.Count + "校 ／ " + status
-                + (view.ChampionName != null ? " ／ 優勝校: " + view.ChampionName : ""));
-
-            // 次戦（終了していれば結果の総括）。観るだけの大会は「次戦」が無いので進み具合だけ出す。
-            string next;
-            if (!live)
-                next = runner.BracketResolutionPending
-                    ? "開催中　残り " + runner.RemainingBracketRounds + " ラウンド"
-                    : "全日程終了　優勝 " + (view.ChampionName ?? "―");
-            else if (runner.Finished && league != null)
-                next = league.ManagerQualified ? "全試合終了 ─ 県大会進出" : "全試合終了 ─ 敗退";
-            else if (runner.Finished)
-                next = view.ManagerIsChampion ? (isPlayoff ? "全試合終了 ─ 勝利" : "全試合終了 ─ 優勝")
-                    : knockoutQualified == true ? "全試合終了 ─ 県大会進出" : "自校は敗退しました";
-            else if (session.ReachedMatchDay)
-                next = "本日 試合　" + runner.RoundName + "　vs " + (runner.NextOpponent?.Name ?? "―");
-            else
-                next = "次戦　" + runner.RoundName + "　vs " + (runner.NextOpponent?.Name ?? "―")
-                       + "　（" + session.NextMatchDateLabel + "・あと " + session.DaysUntilNextMatch + " 日）";
-            SetText("tb-next", next);
-            RenderMomentum(live);
-
-            SetText("tb-h-tree", league != null ? "ブロック順位" : "トーナメント表");
-            Show(_root.Q<VisualElement>("tp-bracket-scroll"), league == null);
-            Show(_root.Q<VisualElement>("tp-league"), league != null);
-            if (league != null) RenderLeague(league, display.Kind);
-            else RenderBracketTree(view);
-
-            // 自校の勝ち上がりを先頭にまとめ、その下に他校の結果を置く（200校規模で自校が埋もれないように）。
-            var mine = new System.Collections.Generic.List<BracketMatch>();
-            var others = new System.Collections.Generic.List<BracketMatch>();
-            foreach (var m in view.Matches) (m.ManagerInvolved ? mine : others).Add(m);
-
-            // 自校が出ていない大会（観るだけの甲子園）は「自校の戦績」の欄ごと出さない
-            // ＝毎回「まだ自校の試合は行われていません」だけが並ぶ空欄を作らない。
-            Show(_root.Q<Label>("tb-h-mine"), live);
-            var myHost = _root.Q<VisualElement>("tp-my-matches");
-            if (myHost != null)
-            {
-                Show(myHost, live);
-                myHost.Clear();
-                if (!live) { }
-                else if (mine.Count == 0) myHost.Add(Note("まだ自校の試合は行われていません。"));
-                else foreach (var m in mine) myHost.Add(BuildMatchRow(m));
-            }
-
-            var host = _root.Q<VisualElement>("tp-matches");
-            if (host == null) return;
-            host.Clear();
-            if (others.Count == 0)
-            {
-                host.Add(Note("まだ試合は行われていません。"));
-                return;
-            }
-            // 直近の回戦から表示し、打ち切った件数は明示する（黙って切り捨てない）。
-            var shown = System.Math.Min(OtherMatchLimit, others.Count);
-            for (var i = others.Count - shown; i < others.Count; i++) host.Add(BuildMatchRow(others[i]));
-            if (others.Count > shown)
-                host.Add(Note("ほか " + (others.Count - shown) + " 試合（直近 " + shown + " 試合を表示）"));
-        }
-
-        private static readonly MomentumCoefficients MomentumCoeff = new();
-
-        /// <summary>
-        /// チームの勢い（issue #863）: 自校だけ常時表示。相手校は常に勢い0＝観るだけの大会（live=false）
-        /// では自校という当事者がいないので行ごと隠す。段階は数字を出さず部品辞書の升目（LevelPips）で示す。
-        /// </summary>
-        private void RenderMomentum(bool live)
-        {
-            var row = _root.Q<VisualElement>("tb-momentum");
-            Show(row, live);
-            if (!live) return;
-            SetText("tb-momentum-name", NationService.ManagerSchool().Name);
-            var pips = _root.Q<VisualElement>("tb-momentum-pips");
-            if (pips == null) return;
-            pips.Clear();
-            pips.Add(UiComponents.LevelPips(GameSession.Current.MomentumLevel, MomentumCoeff.MaxLevel));
         }
 
         // ===== ブロック順位表（地区予選のリーグ戦・issue #772・A案） =====
@@ -384,9 +324,6 @@ namespace KokoSim.Unity.Tournament
         private static void MinchoNameCell(VisualElement row)
             => row.Query<Label>(className: "bs-cell--name").ForEach(l => { if (!string.IsNullOrEmpty(l.text) && l.text != "学校" && l.text != "相手") l.AddToClassList("f-display"); });
 
-        /// <summary>他校結果の表示上限（全部出すと200校規模でスクロールが破綻するため）。</summary>
-        private const int OtherMatchLimit = 40;
-
         // ===== 樹形図（新聞型トーナメント表・issue #645） =====
 
         /// <summary>
@@ -403,16 +340,20 @@ namespace KokoSim.Unity.Tournament
             host.Clear();
             head.Clear();
 
-            var bracket = NewspaperBracketLayout.Build(view, NewspaperBracketElement.Metrics);
+            // 開いた直後は幅がまだ決まっていない（NaN）。決まったら GeometryChangedEvent で描き直す
+            _shownBracket = view;
+            _fittedWidth = _root.Q<ScrollView>("tp-bracket-scroll")?.contentViewport.layout.width ?? float.NaN;
+            var metrics = NewspaperBracketElement.MetricsFor(view, _fittedWidth - BracketPadding);
+            var bracket = NewspaperBracketLayout.Build(view, metrics);
             if (bracket.Leaves.Count == 0)
             {
                 host.Add(Note("トーナメント表はまだ組まれていません。"));
                 return;
             }
 
-            var paper = new NewspaperBracketElement(bracket, OpenSchoolDetail, TournamentPreviewState.BracketTierLookup());
+            var paper = new NewspaperBracketElement(bracket, ShowSchoolDetail, TournamentPreviewState.BracketTierLookup());
             host.Add(paper);
-            head.Add(NewspaperBracketElement.BuildHead(bracket));
+            head.Add(NewspaperBracketElement.BuildHead(bracket, metrics));
 
             var scroll = _root.Q<ScrollView>("tp-bracket-scroll");
             if (scroll == null || paper.FocusMarker == null) return;
@@ -473,42 +414,6 @@ namespace KokoSim.Unity.Tournament
             return l;
         }
 
-        private static VisualElement BuildMatchRow(BracketMatch m)
-        {
-            var row = new VisualElement();
-            row.AddToClassList("tp-team");
-            if (m.ManagerInvolved) row.AddToClassList("tp-team--fav");   // 自校の試合を強調
-
-            var body = new VisualElement();
-            body.AddToClassList("tp-body");
-
-            var sub = new VisualElement();
-            sub.AddToClassList("tp-team-sub");
-            var round = new Label(m.RoundName);
-            round.AddToClassList("tp-seed");
-            sub.Add(round);
-            // 校名は太明朝・スコアはコンデンス数字なので、1つの Label に混ぜず分割する
-            // （当時の Oswald は和文グリフを持たなかった＝設計書16 §2 の罠2）。
-            var win = UiComponents.SchoolName(m.WinnerName);
-            win.style.marginLeft = 8;
-            sub.Add(win);
-            var score = new Label(m.WinnerScore + " － " + m.LoserScore);
-            score.AddToClassList("tp-mscore");
-            score.AddToClassList("f-num-bd");
-            sub.Add(score);
-            if (m.MercyEnded)
-            {
-                var mercy = new Label("コールド");
-                mercy.AddToClassList("tp-seed");
-                sub.Add(mercy);
-            }
-            sub.Add(UiComponents.SchoolName(m.LoserName));
-            body.Add(sub);
-
-            row.Add(body);
-            return row;
-        }
-
         // ===== ビュー2: 大会展望 =====
 
         private void RenderPreview()
@@ -519,9 +424,7 @@ namespace KokoSim.Unity.Tournament
             var v = new TournamentPreviewState().Build();
             if (v == null) return;
 
-            SetText("tp-title", v.Title);
             SetText("tp-contenders-h", v.ContendersHeading);
-            SetText("tp-meta", v.Meta);
             SetText("tp-lead", Kinsoku.Apply(v.Lead));
 
             Fill("tp-contenders", v.Contenders, BuildCard);
@@ -694,7 +597,7 @@ namespace KokoSim.Unity.Tournament
             if (radar != null)
             {
                 radar.Clear();
-                radar.Add(Radar(r.Radar, r.TierLetter, "tp-radar--detail"));
+                radar.Add(TournamentHubBoard.Radar(r.Radar, r.TierLetter, null, 72f));
             }
 
             var tabs = _root.Q<VisualElement>("tp-ed-tabs");
@@ -718,29 +621,6 @@ namespace KokoSim.Unity.Tournament
             foreach (var m in r.Members) host.Add(MemberRow(m));
         }
 
-        // ===== ビュー3: 校別詳細（トーナメント表の高校名クリック, issue #189） =====
-
-        /// <summary>樹形図の高校名クリックの入口。校名は1回戦の端にだけあり、どれも確定した校名（issue #645）。</summary>
-        private void OpenSchoolDetail(int schoolId) => ShowSchoolDetail(schoolId);
-
-        private void RenderDetail()
-        {
-            if (!(_detailSchool is int schoolId)) return;
-            var r = TournamentPreviewState.BuildSchoolDetail(schoolId);
-            if (r == null) return;
-
-            SetText("td-title", r.SchoolName);
-            // 消化試合数は格付けと同じ1行に載せる（新しい欄を作らず、表の数字の分母を先に示す, issue #634）。
-            SetText("td-tag", r.TagLine);
-            SetText("td-blurb", Kinsoku.Apply(r.Sub));
-
-            var host = _root.Q<VisualElement>("td-roster");
-            if (host == null) return;
-            host.Clear();
-            host.Add(MemberHeader());
-            foreach (var m in r.Members) host.Add(MemberRow(m));
-        }
-
         private void Fill<T>(string hostName, System.Collections.Generic.List<T> items,
             System.Func<T, VisualElement> build)
         {
@@ -750,22 +630,13 @@ namespace KokoSim.Unity.Tournament
             foreach (var it in items) host.Add(build(it));
         }
 
-        /// <summary>戦力の6角形（部品辞書のレーダー）。数字は出さず、軸の名前だけ（#3428）。左右の名前は図の角にかからないよう外へ寄せる。</summary>
-        private static VisualElement Radar(System.Collections.Generic.List<KokoSim.Unity.Players.RadarAxis> axes, string grade, string cls)
-        {
-            var host = new VisualElement();
-            host.AddToClassList("tp-radar");
-            host.AddToClassList(cls);
-            new RadarChartView(host, 0.37f, 1.20f, RadarLabelSize.Normal, cls == "tp-radar--card" ? 1.16f : 1.22f).SetData(axes, grade);
-            return host;
-        }
-
         /// <summary>優勝争いの1校（横に4枚並ぶ・issue #3428 案B）。印と総合 → 校名 → 県名・シード・21世紀枠 → 6角形 → 寸評。</summary>
-        private static VisualElement BuildCard(TournamentPreviewState.ContenderRow c)
+        private VisualElement BuildCard(TournamentPreviewState.ContenderRow c)
         {
             var team = new VisualElement();
             team.AddToClassList("tp-team");
-            if (c.IsFavorite) team.AddToClassList("tp-team--fav");
+            team.AddToClassList("tn-open");
+            team.RegisterCallback<ClickEvent>(_ => ShowSchoolDetail(c.SchoolId));
 
             var top = new VisualElement();
             top.AddToClassList("tp-col__top");
@@ -774,23 +645,22 @@ namespace KokoSim.Unity.Tournament
             mlabel.AddToClassList("tp-col__mark");
             mlabel.AddToClassList("f-body-bd");
             top.Add(mlabel);
+            var sub = new VisualElement();
+            sub.AddToClassList("tp-col__sub");
+            if (!string.IsNullOrEmpty(c.PrefectureName)) sub.Add(SeedLabel(c.PrefectureName));
+            if (!string.IsNullOrEmpty(c.SeedLabel)) sub.Add(SeedLabel(c.SeedLabel));
+            if (c.IsCentury) sub.Add(UiComponents.CenturyMark());
+            top.Add(sub);
             var chip = UiComponents.RankChipLegacy(c.TierLetter);
             chip.text = "総合 " + c.TierLetter;
-            chip.AddToClassList("tp-col__rank");
             top.Add(chip);
             team.Add(top);
 
             var school = UiComponents.SchoolName(c.Name);
             school.AddToClassList("tp-col__name");
             team.Add(school);
-            var sub = new VisualElement();
-            sub.AddToClassList("tp-col__sub");
-            if (!string.IsNullOrEmpty(c.PrefectureName)) sub.Add(SeedLabel(c.PrefectureName));
-            if (!string.IsNullOrEmpty(c.SeedLabel)) sub.Add(SeedLabel(c.SeedLabel));
-            if (c.IsCentury) sub.Add(UiComponents.CenturyMark());
-            team.Add(sub);
 
-            team.Add(Radar(c.Radar, c.TierLetter, "tp-radar--card"));
+            team.Add(TournamentHubBoard.Radar(c.Radar, c.TierLetter, null, 62f));
 
             var blurb = new Label(Kinsoku.Apply(c.Blurb));
             blurb.AddToClassList("tp-blurb");
@@ -830,13 +700,16 @@ namespace KokoSim.Unity.Tournament
             hand.AddToClassList("tp-pcard__sub");
             hand.style.marginLeft = 0;
             sub.Add(hand);
-            top.Add(sub);
             card.Add(top);
+            card.Add(sub);
 
-            var stat = new Label(n.StatLine);
-            stat.AddToClassList("tp-pcard__stat");
-            stat.AddToClassList("f-num-bd");
-            card.Add(stat);
+            if (!string.IsNullOrEmpty(n.StatLine))
+            {
+                var stat = new Label(n.StatLine);
+                stat.AddToClassList("tp-pcard__stat");
+                stat.AddToClassList("f-num-bd");
+                card.Add(stat);
+            }
 
             var blurb = new Label(Kinsoku.Apply(n.Blurb));
             blurb.AddToClassList("tp-pcard__blurb");
@@ -846,7 +719,7 @@ namespace KokoSim.Unity.Tournament
 
         /// <summary>登録メンバー表の見出し行（背番号・選手・学年・投打・打撃3列・投手3列）。校別詳細ページの表で使う。</summary>
         // 成績は打撃3列（打率・本・点）と投手3列（防・回・奪）を別々に出す（issue #1849）。登板した選手の打撃成績も見える。
-        private static VisualElement MemberHeader()
+        internal static VisualElement MemberHeader()
         {
             var th = new VisualElement();
             th.AddToClassList("tp-mth");
@@ -863,7 +736,7 @@ namespace KokoSim.Unity.Tournament
             return th;
         }
 
-        private static VisualElement MemberRow(TournamentPreviewState.MemberRow m)
+        internal static VisualElement MemberRow(TournamentPreviewState.MemberRow m)
         {
             var row = new VisualElement();
             row.AddToClassList("tp-mrow");

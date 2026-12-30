@@ -207,8 +207,6 @@
 .grade--G { background-image: url("project:///Assets/UI/Images/ranks/rank-G.png"); }
 
 /* ===== 選手一覧（単一カラム／ツールバー／列幅） ===== */
-.col-full { flex-grow: 1; flex-basis: 100%; }
-
 .chip-btn {
     background-color: var(--color-panel-deep);
     color: var(--color-chalk);
@@ -238,97 +236,7 @@
 .result-banner--lose { color: var(--color-warn); }
 .result-banner--draw { color: var(--tx-1); }
 
-/* ===== 大会プレビュー（設計書06 §3.5b, mock-tournament-preview.html） ===== */
-.tp-masthead {
-    border-bottom-width: 3px; border-bottom-color: var(--color-line);
-    padding-bottom: 12px; margin-bottom: 16px;
-}
-/* 大会名は 32px 超の大見出しなので明朝 Bold（.f-display-lg）。設計書16 §2 の書体表どおり。
-   疑似ボールド（-unity-font-style: bold）は使わない＝実ウェイトで出す。 */
-.tp-title {
-    font-size: 34px; letter-spacing: 2px; color: var(--color-chalk);
-    margin-top: var(--sp-1); margin-bottom: var(--sp-2); white-space: normal;
-}
-.tp-meta { font-size: 18px; color: var(--tx-1); white-space: normal; }
-
-/* チームの勢い（issue #863）: 校名＋「勢い」ラベル＋升目（部品辞書 LevelPips）を1行に並べる。
-   数字は出さない（升目の有無だけ＝UI原則③⑥）。相手校は常に0なので出さない＝自校だけの行。 */
-.tp-momentum {
-    flex-direction: row; align-items: center;
-    margin-top: var(--sp-2);
-}
-.tp-momentum__name { font-size: 18px; color: var(--color-chalk); margin-right: var(--sp-2); }
-.tp-momentum__label { font-size: 16px; color: var(--tx-1); margin-right: var(--sp-2); }
-
-/* リード文は「読み物」だが本文であることに変わりはないのでサンセリフ（明朝は見出し・固有名詞のみ）。
-   疑似イタリックは実イタリックが無く斜体変形になるため廃止した（design-16 §2）。 */
-.tp-lead {
-    background-color: var(--sf-card); border-width: 0;
-    border-radius: var(--radius-card);
-    padding: 14px 16px; font-size: 20px; color: var(--color-chalk);
-    white-space: normal; margin-bottom: var(--sp-1);
-}
-/* 節見出し（新聞の柱見出し）。縦罫は白に落としアンバーを使わない
-   ＝1画面に何本も出るものをアクセントにすると希少性が壊れる（UI原則②）。 */
-.tp-h2 {
-    font-size: 24px; letter-spacing: 2px; color: var(--color-chalk);
-    border-left-width: 3px; border-left-color: var(--color-muted); padding-left: 11px;
-    margin-top: 22px; margin-bottom: 12px;
-}
-
-/* 地区予選のブロックリーグ戦（issue #772・A案）: 左＝自校ブロックの順位表＋日程、右＝他ブロックの小さな順位表。 */
-.lg-wrap { flex-direction: row; align-items: flex-start; }
-.lg-main { flex-grow: 1; flex-basis: 0; min-width: 0; margin-right: var(--sp-4); }
-.lg-side { width: var(--col-league-side); flex-shrink: 0; }
-.lg-sec { margin-top: var(--sp-3); }
-
-/* 試合結果の1行・優勝争いのカード。枠線ではなく面の明度で区切る（UI原則④）。角丸はカードトークンに従う。 */
-.tp-team {
-    flex-direction: row; background-color: var(--sf-card); border-width: 0;
-    border-radius: var(--radius-card); padding: 12px 14px; margin-bottom: 9px;
-}
-/* 優勝候補・自校の試合だけは左端の太罫（新聞の柱）で示す。全周アンバー枠は面を飾りすぎるのでやめた。 */
-.tp-team--fav { border-left-width: 3px; border-left-color: var(--sky); }
-.tp-body { flex-grow: 1; }
-.tp-team-sub { flex-direction: row; align-items: center; flex-wrap: wrap; }
-
-/* 優勝争いの4校は横に並べる＝6角形の形を隣どうしで見比べる（issue #3428 案B）。 */
-.tp-teams { flex-direction: row; align-items: stretch; margin-right: -12px; }
-.tp-teams .tp-team {
-    flex-direction: column; flex-grow: 1; flex-basis: 0; min-width: 0;
-    padding: 14px 16px; margin-right: 12px;
-}
-.tp-col__top { flex-direction: row; align-items: center; height: 44px; }
-.tp-col__mark { height: 44px; font-size: 22px; color: var(--color-chalk); margin: 0; padding: 0 0 0 10px; flex-grow: 1; -unity-text-align: middle-left; }
-.tp-col__top .tp-col__rank { margin: 0; }
-.tp-team .tp-col__name { margin: 8px 0 0 0; padding: 0; }
-.tp-col__sub { flex-direction: row; align-items: center; height: 28px; }
-.tp-col__sub .tp-seed { margin: 0 10px 0 0; padding: 0; }
-
-.tp-seed { font-size: var(--fs-label); color: var(--tx-1); margin-left: 8px; }
-/* 試合結果のスコア。校名（明朝）と混ぜず独立 Label にして数字の書体（.f-num＝Noto Sans JP）を当てる。 */
-.tp-mscore {
-    font-size: 22px; color: var(--color-chalk);
-    margin-left: var(--sp-3); margin-right: var(--sp-3);
-    letter-spacing: 1px;
-}
-.tp-blurb { font-size: 19px; color: var(--color-chalk); white-space: normal; margin-top: 5px; margin-bottom: 9px; }
-
-/* 戦力の6角形（issue #3428）。数字は出さず、軸の名前だけ。 */
-.tp-radar { flex-shrink: 0; }
-.tp-radar--card { height: 236px; margin-top: 6px; }
-.tp-radar--detail { width: 280px; height: 196px; margin-left: 20px; }
-.tp-radar .radar-axis__l { font-size: 14px; margin: 0; padding: 0; }
-
-/* 右ペインの上: 左＝校名・総合・寸評、右＝6角形。 */
-.tp-ed-top { flex-direction: row; flex-shrink: 0; }
-.tp-ed-top__l { flex-grow: 1; flex-basis: 0; min-width: 0; }
-
-/* ── 大会展望：追加部品（トークン参照。UI-BUILD-METHOD Step 2「辞書に足してから使う」） ──
-   ビュー切替（トーナメント⇄展望）・空状態・注目選手カード・登録メンバー表。 */
-
-/* 主要操作は1画面1つ・大きく（UI原則7）。展望への唯一の入口。 */
-.tp-cta-wrap { align-items: center; margin-top: var(--sp-4); margin-bottom: var(--sp-4); flex-shrink: 0; }
+/* 1画面に1つの大きな操作（スカウトの契約など）。 */
 /* 既定テーマの .unity-button と同順位で当たるため、型＋クラスで特異度を上げて確実に勝たせる。 */
 Button.tp-cta {
     background-color: var(--color-cta); color: var(--color-on-fill);
@@ -337,203 +245,6 @@ Button.tp-cta {
     padding: var(--sp-3) 40px; min-width: 320px; margin: 0;
 }
 Button.tp-cta:hover { background-color: var(--color-cta-hi); }
-
-/* 戻る導線は控えめ（アクセントを CTA に集中させる）。 */
-Button.tp-back {
-    align-self: flex-start; background-color: var(--sf-inset); color: var(--tx-1);
-    font-size: var(--fs-label); border-width: 0; border-radius: var(--radius-chip);
-    padding: var(--sp-1) var(--sp-3); margin: 0 0 var(--sp-3) 0;
-}
-Button.tp-back:hover { background-color: var(--sf-hover); color: var(--tx-1); }
-/* 戻る＋HTMLで開く を1行に並べる（どちらも控えめなサブ操作＝CTA は増やさない）。 */
-.tp-subrow { flex-direction: row; align-items: center; flex-shrink: 0; }
-Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の margin:0 に勝つため型＋クラス */
-
-/* 勢力図マップ（issue #1494）。縦スクロールの中なので高さは固定、地図が残りを使い、凡例は左下に並べる。 */
-.tp-map-card { height: 580px; flex-direction: column; }
-.tp-map { flex-grow: 1; min-height: 0; }
-.tp-map-legend { flex-direction: row; flex-shrink: 0; align-items: center; padding-top: var(--sp-2); }
-.tp-map-legend__chip { margin-right: var(--sp-2); }
-
-/* 次戦カード（トーナメントビューの要点）。 */
-.tp-next {
-    background-color: var(--sf-card); border-radius: var(--radius-card);
-    padding: var(--sp-3) var(--sp-4); margin-bottom: var(--sp-3);
-    font-size: var(--fs-body); color: var(--tx-1); white-space: normal;
-}
-
-/* 補助注記（該当なし・表示件数の打ち切りなど）。 */
-.tp-note { font-size: var(--fs-label); color: var(--tx-2); padding: var(--sp-2) var(--sp-1); white-space: normal; }
-
-/* 非大会時の空状態。 */
-.tp-empty { align-items: center; padding-top: 80px; padding-bottom: 80px; }
-.tp-empty__title { font-size: var(--fs-page); color: var(--tx-1); }
-
-/* 注目選手：2列（USSは grid 非対応のため flex-wrap ＋ 幅%で段組み）。 */
-.tp-players { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
-.tp-pcard {
-    width: 49%; background-color: var(--sf-card); border-radius: var(--radius-card);
-    padding: var(--sp-3) var(--sp-3); margin-bottom: var(--sp-2);
-}
-.tp-pcard__top { flex-direction: row; align-items: center; margin-bottom: var(--sp-2); }
-/* 背番号バッジ：中立の小片面（issue #379）。旧「投手＝アンバー／野手＝グリーン」は廃止した。
-   塗り分けの実体は選手の属性ではなく「その校の看板が投手か打線か」で、投打の別は成績行
-   （防御率 vs 打率）と守備位置ラベルで既に読める。対抗校ぶん4〜6枚並ぶのでアンバーの
-   撒き過ぎでもあった（UI原則②＝アクセントは1画面3箇所まで）。 */
-.tp-pcard__no {
-    width: 32px; height: 32px; border-radius: var(--radius-card); flex-shrink: 0;
-    background-color: var(--color-panel-deep); color: var(--color-chalk);
-    font-size: var(--fs-num); -unity-text-align: middle-center;
-}
-.tp-pcard__nm { font-size: var(--fs-body); color: var(--tx-1); margin-left: var(--sp-2); }
-.tp-pcard__sub-row { flex-direction: row; align-items: center; margin-left: var(--sp-2); }
-.tp-pcard__sub { font-size: var(--fs-cap); color: var(--tx-1); }
-.tp-pcard__stat { font-size: var(--fs-label); color: var(--ink); margin-bottom: var(--sp-1); white-space: normal; }
-.tp-pcard__blurb { font-size: var(--fs-label); color: var(--tx-1); white-space: normal; }
-
-/* ── 出場校（甲子園の展望）: 左＝49代表の名簿／右＝選んだ1校 ────────────
-   ブロック自体は固定高で、中の2ペインが独立にスクロールする（ページのスクロールに
-   49行が埋もれると「選んだ校の詳細」が画面外へ出てしまうため）。
-   区切りは面の明度差だけ（UI原則④）。表は登録メンバー表と同じ語彙で組む。 */
-.tp-ent-split {
-    flex-direction: row; height: var(--tp-ent-h); flex-shrink: 0; margin-bottom: var(--sp-3);
-}
-.tp-ent-split__left {
-    width: 40%; flex-shrink: 0; background-color: var(--sf-card);
-    border-radius: var(--radius-card); overflow: hidden;
-}
-.tp-ent-split__right {
-    flex-grow: 1; flex-basis: 0; min-width: 0; margin-left: var(--sp-3);
-    background-color: var(--sf-card); border-radius: var(--radius-card);
-    padding: var(--sp-3) var(--sp-4);
-}
-/* 左ペインの見出しはスクロールの外（列名を常に見せる）。 */
-.tp-eth {
-    flex-direction: row; align-items: center; height: var(--h-thead); flex-shrink: 0;
-    padding-left: var(--sp-4); padding-right: var(--sp-4);
-    border-bottom-width: 1px; border-bottom-color: var(--divider);
-}
-.tp-eth Label { font-size: var(--fs-th); color: var(--tx-1); margin: 0; }
-.tp-ent-scroll { flex-grow: 1; min-height: 0; }
-
-.tp-erow {
-    flex-direction: row; align-items: center; min-height: 32px; flex-shrink: 0;
-    padding-left: var(--sp-4); padding-right: var(--sp-4);
-    border-bottom-width: 1px; border-bottom-color: var(--color-line-soft);
-}
-/* 子の Label（自前のセル）だけに当てる。子孫すべてだと、中に置くランク・学年チップの文字色に勝ってしまう（issue #2942）。 */
-.tp-erow > Label, .tp-ec--namebox > Label { font-size: var(--fs-label); color: var(--tx-1); margin: 0; }
-.tp-erow:hover { background-color: var(--sf-hover); }
-/* 選択中・自校は「面」で示す（線を足さない・UI原則④）。自校は一段濃い面で常に見つけられる。 */
-.tp-erow--selected { background-color: var(--sf-inset); }
-.tp-erow--own .tp-ec--name { color: var(--brk-line-fav); }
-
-.tp-ec--pref { width: var(--col-ent-pref); flex-shrink: 0; color: var(--tx-1); }
-.tp-ec--name { flex-grow: 1; flex-basis: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tp-ec--rank { width: var(--col-ent-rank); flex-shrink: 0; flex-direction: row; justify-content: center; }
-.tp-ec--app { width: var(--col-ent-app); flex-shrink: 0; -unity-text-align: middle-right; color: var(--tx-1); }
-/* 21世紀枠の印（issue #1937）を校名の右に置く行だけ、校名の欄を器にして中で校名＋印を横に組む
-   （校名は長ければ省略され、印は削らない）。行の Label の既定（字の大きさ・余白なし）より印の既定を勝たせる。 */
-.tp-ec--namebox { flex-grow: 1; flex-basis: 0; min-width: 0; flex-direction: row; align-items: center; overflow: hidden; }
-.tp-ec--namebox .tp-ec--name { flex-grow: 0; flex-basis: auto; flex-shrink: 1; }
-.tp-erow .century-mark { font-size: var(--fs-cap); margin-left: var(--sp-2); }
-
-/* 右ペイン（選んだ1校）。見出し・寸評は展望カードと同じ語彙・同じ物差しで出す。 */
-/* 見出し行＝校名＋21世紀枠の印（issue #1937）。印が無い校は校名だけ＝従来どおり。 */
-.tp-ed-head { flex-direction: row; align-items: center; flex-wrap: wrap; margin-bottom: var(--sp-1); }
-.tp-ed-name { font-size: 24px; color: var(--tx-1); }
-.tp-ed-tag { font-size: var(--fs-label); color: var(--tx-1); margin-bottom: var(--sp-2); }
-.tp-ed-blurb { font-size: var(--fs-label); color: var(--tx-1); white-space: normal; margin-bottom: var(--sp-3); }
-/* 成績スコープの切替（県予選／甲子園）。部品辞書の SegTabs をそのまま置く器。 */
-.tp-ed-tabs { margin-top: var(--sp-3); margin-bottom: var(--sp-2); flex-shrink: 0; }
-
-/* 登録メンバー：背番号順の表を収める枠（校別詳細ページ, issue #189）。 */
-.tp-roster {
-    background-color: var(--sf-card); border-radius: var(--radius-card);
-    margin-bottom: var(--sp-3); overflow: hidden;
-}
-
-/* 表：見出しとデータが同一の列幅トークンを参照する（横ずれの構造対策）。行高32px基準（UI原則1）。 */
-.tp-mth {
-    flex-direction: row; align-items: center; height: var(--h-thead);
-    padding-left: var(--sp-4); padding-right: var(--sp-4); margin-top: var(--sp-2);
-    border-bottom-width: 1px; border-bottom-color: var(--divider);
-}
-.tp-mrow {
-    flex-direction: row; align-items: center; min-height: 32px;
-    padding-left: var(--sp-4); padding-right: var(--sp-4);
-    border-bottom-width: 1px; border-bottom-color: var(--color-line-soft);
-}
-/* 既定Labelの margin だけ落とす（padding はセル側で列ごとに指定するので潰さない）。 */
-.tp-mth Label { font-size: var(--fs-th); color: var(--tx-1); margin: 0; }
-.tp-mrow > Label { font-size: var(--fs-label); color: var(--tx-1); margin: 0; }
-.tp-mc--no { width: var(--col-mem-no); flex-shrink: 0; -unity-text-align: middle-right; padding-right: var(--sp-3); }
-.tp-mc--name { flex-grow: 1; flex-basis: 0; min-width: 0; padding-left: var(--sp-4); }
-.tp-mc--grade { width: var(--col-mem-grade); flex-shrink: 0; -unity-text-align: middle-right; align-items: flex-end; justify-content: center; }
-.tp-mc--hand { width: var(--col-mem-hand); flex-shrink: 0; -unity-text-align: middle-right; }
-/* 今大会成績（issue #634）。数字は右揃え・桁揃え（UI原則③）。見出しと同じ幅トークンを参照する。 */
-.tp-mc--st {
-    width: var(--col-mem-stat); flex-shrink: 0; -unity-text-align: middle-right;
-    padding-left: var(--sp-2);
-}
-
-/* ===== トーナメント表（新聞型・issue #645） =====
-   校名は1回戦の端にだけ置き、2回戦以降は線だけ（勝った側＝太線）。線は NewspaperBracketElement が
-   Painter2D で描き、校名・スコアはその座標へ絶対配置する。 */
-.brk-scroll {
-    height: var(--brk-view-h); flex-shrink: 0;
-    background-color: var(--sf-card); border-radius: var(--radius-card);
-    /* 上は0：段名帯が上端に貼り付くので、余白があると帯の上に中身の端が覗く。 */
-    padding: 0 var(--sp-3) var(--sp-2) var(--sp-3); margin-bottom: var(--sp-2);
-}
-.brk-tree { flex-direction: row; align-items: flex-start; padding-top: var(--h-thead); }
-.brk-paper { flex-shrink: 0; }
-
-/* ラウンド名の帯（樹形図の上に浮かせて縦スクロールに追従＝段名を常に見せる）。 */
-.brk-head {
-    position: absolute; left: 0; top: 0; flex-direction: row;
-    height: var(--h-thead); background-color: var(--sf-card);
-}
-.brk-head__row { height: var(--h-thead); flex-shrink: 0; }
-.brk-col__name {
-    height: var(--h-thead); margin: 0; padding: 0;
-    font-size: var(--fs-th); color: var(--tx-1); -unity-text-align: middle-center;
-}
-
-/* 1回戦の端の校名。左ブロックは線へ向けて右寄せ、右ブロックは左寄せ。 */
-.brk-leaf {
-    position: absolute; margin: 0; padding: 0;
-    font-size: var(--fs-label); color: var(--tx-1);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.brk-leaf--left { -unity-text-align: middle-right; }
-.brk-leaf--right { -unity-text-align: middle-left; }
-.brk-leaf--out { color: var(--tx-2); }
-.brk-leaf--fav { color: var(--brk-line-fav); }
-/* 校別詳細へ遷移できる（issue #189）。新規装飾は増やさず、hover だけ既存アクセントで示す。 */
-.brk-leaf:hover { color: var(--brk-line-fav); }
-/* 校名と線の間のランクのチップ（issue #2302）。位置は NewspaperBracketElement が決める＝Label の既定の余白を消して、
-   左右の山で校名との隙間をそろえ、線の高さの真ん中に置く。 */
-.brk-leaf__rank { margin: 0; padding: 0; }
-
-/* 試合の線の脇のスコア（数字＋コールド印を1行に並べる器）。 */
-.brk-scorebox { position: absolute; flex-direction: row; align-items: center; }
-.brk-score { margin: 0; padding: 0; font-size: var(--fs-label); color: var(--tx-1); }
-.brk-score--out { color: var(--tx-2); }
-.brk-score--fav { color: var(--brk-line-fav); }
-/* コールドゲームの印（設計書05 §1.3, Q18）。 */
-.brk-mercy { margin: 0 0 0 2px; padding: 0; font-size: var(--fs-cap); color: var(--tx-1); }
-
-/* 優勝欄（決勝の合流点から上へ伸びた線の先）。優勝校が決まるまで名前は出さない。 */
-.brk-champ {
-    position: absolute; flex-direction: row; align-items: center; justify-content: center;
-}
-.brk-champ__cap { font-size: var(--fs-cap); color: var(--tx-1); margin: 0 var(--sp-2) 0 0; padding: 0; }
-.brk-champ__name {
-    font-size: var(--fs-label); color: var(--tx-1); margin: 0; padding: 0;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.brk-champ__name--fav { color: var(--brk-line-fav); }
 
 /* ================================================================ */
 /* ホーム ダッシュボード v2（mock-ui-v2-dashboard.html） */
@@ -1013,20 +724,14 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
    PlayerDetail / Tournament / Match 等の残存枠線をまとめて無効化し、角丸12へ統一する。
    枠線を残すのは focus/入力/スコアボード格子（sb-cell）と、意味を持つ左アクセントのみ。
    ═══════════════════════════════════════════════════════════════════════ */
-.tp-team,
-.tp-lead,
 .vs,
 .stat,
 .day {
     border-width: 0;
 }
-.tp-team,
-.tp-lead,
 .vs,
 .stat,
 .day { border-radius: var(--radius-card); }
-/* 優勝候補だけは意味のある左アクセント（黄）を細く残す（全周枠は廃止） */
-.tp-team--fav { border-left-width: 3px; border-left-color: var(--sky); }
 
 /* ===== 大会モード オーバーレイ（開幕バナー・試合開始ダイアログ・結果） ===== */
 /* 同一document内オーバーレイ。別UIDocument/PanelSettingsはScreenRouter競合になるため使わない。

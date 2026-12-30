@@ -210,7 +210,7 @@
     --col-league-side: 380px;  /* 大会タブのリーグ戦（地区予選）: 他ブロックの順位表の列（issue #772） */
 
     /* 大会展望：登録メンバー表（背番号／選手／学年／投打）。見出しとデータが同一変数を参照する。 */
-    --col-mem-no: 52px;     /* 背番号 */
+    --col-mem-no: 64px;     /* 背番号 */
     --col-mem-grade: 56px;  /* 学年 */
     --col-mem-hand: 92px;   /* 投打 */
     /* 成績1列（打率・本・点・防・回・奪の6列・issue #1849）。幅を決めるのは数値（.333 / 10.50 / 17 2/3）で、
@@ -235,7 +235,6 @@
     --brk-line-win: #131512;  /* 勝ち上がりの太線（= --ink） */
     --brk-line-fav: #3E8ED0;  /* 自校の印（線・校名・得点）。--sky と別のトークン＝.sbk の読み替えで墨にならない（issue #2943）。Painter2D 用に値を直書き */
     --ev-result-good: #3E8ED0;  /* イベント結果行の吉報（空の青）。--sky と別のトークン＝.sbk の読み替えで墨にならない（issue #2973） */
-    --brk-view-h: 520px;    /* 樹形図ビューポート高（内側スクロール） */
 
     /* ── 練習試合：申込先テーブル（ヘッダーとデータが同一変数を参照） ─────── */
     /* ホーム：チーム成績／チーム内ランキング（見出しとデータが同じ変数を参照する） */
@@ -549,7 +548,6 @@ Button.tp-cta,
 .mres-side__name,
 .mres-ord,
 .mres-name,
-.tp-empty__title,
 .tm-dialog__vs,
 .tm-result__headline,
 .result-banner {
@@ -622,7 +620,6 @@ Button.tp-cta,
 
 /* ── 主役のうち、クラスの付け外しで決まるもの（選ばれているタブ・切り替え）とボタン ── */
 .tool-btn,
-.tp-back,
 .tm-btn,
 .dlg-btn,
 .chip-btn,

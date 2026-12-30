@@ -240,6 +240,8 @@ namespace KokoSim.Unity.Shell
                 // 戦績も学校に付いて回る（issue #1413）: 去る学校の試合は旧校へ、転任先がかつて戦った試合は自校へ。
                 // 春季地区予選の免除は学校に付く（issue #2362）。県を跨ぐなら空にする（本拠県はこの後の SetSchoolIdentity で替わる）。
                 GameSession.Current.HandOverSpringExempt(result.OldSchoolId, target.SchoolId, target.PrefectureId == NationService.PrefectureId);
+                // 終わった県大会の順位も学校に付く（大会・全国の画面が、前の大会の結果と県内の学校の成績に使う）
+                GameSession.Current.HandOverPrefecturePlacements(result.OldSchoolId, target.SchoolId, target.PrefectureId == NationService.PrefectureId);
                 // 発表済みのセンバツの出場権も学校に付く（issue #2464）＝旧校が選ばれていれば旧校が、転任先が選ばれていれば自校が出る。
                 GameSession.Current.HandOverSenbatsuField(result.OldSchoolId, target.SchoolId);
                 // 年間の勝数と王者も旧校のIDへ（issue #2559）。自校のまま積んだままだと翌4月の進化で旧校は0勝・王者なしになる。
