@@ -94,6 +94,14 @@ captures:
     view: panel
     attempts: 1
     window_calls: [SelectPitchBattingForCapture(Bunt), expect(PendingTacticsForCapture=Bunt), FreezeLiveForCapture(false), wait_until(WindupAwaitsReleaseForCapture), wait(0.3), expect(TacticsAcceptingInputForCapture=False), expect(BatterBuntingForCapture=True), shot, wait_until(PitchInFlightForCapture), wait(0.2), expect(BatterBuntingForCapture=True), expect(TacticsAcceptingInputForCapture=True), shot]
+  # バントが決まらなかった球のあとは、判定から5秒押せる（issue #3547）。以前は約2.9秒で締め切っていた＝4.3秒後には押せなかった
+  - id: bunt-think-gap-3547
+    name: "バントの空振りのあと、4.3秒考えてからもう一度バントを出せる（issue #3547）"
+    scenario: bunt-likely-lab
+    manager: away
+    view: panel
+    attempts: 1
+    window_calls: [SelectPitchBattingForCapture(Bunt), FreezeLiveForCapture(false), wait_until(PitchInFlightForCapture), wait_until(PitchGapForCapture), wait(4.3), expect(TacticsAcceptingInputForCapture=True), SelectPitchBattingForCapture(Bunt), expect(PendingTacticsForCapture=Bunt), shot, wait_until(DuelHasCutToNextWindupForCapture), wait_until(PitchInFlightForCapture), expect(BuntAttemptForCapture=True), shot]
   - id: accept-windup-relief-2927
     name: "打席の途中で継投した直後の球：振りかぶり中は押せず、リリースで戻る（issue #2927）"
     scenario: bunt-likely-lab
