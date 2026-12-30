@@ -1524,6 +1524,8 @@ public static class CoefficientsLoader
         // ライナー併殺（設計書12 §4, G2）
         public double LinerBreakReactionSeconds { get; set; } = D.LinerBreakReactionSeconds;
         public double LinerCommitCapSeconds { get; set; } = D.LinerCommitCapSeconds;
+        public double ContactPlayLinerMaxSeconds { get; set; } = D.ContactPlayLinerMaxSeconds;
+        public double ContactPlayStartDelaySeconds { get; set; } = D.ContactPlayStartDelaySeconds;
         public double LinerReferenceSprintSpeedMps { get; set; } = D.LinerReferenceSprintSpeedMps;
         public double DoubledOffReverseSeconds { get; set; } = D.DoubledOffReverseSeconds;
         public double DoubledOffTransferSeconds { get; set; } = D.DoubledOffTransferSeconds;
@@ -1740,6 +1742,8 @@ public static class CoefficientsLoader
             CloseCallMarginSeconds = CloseCallMarginSeconds,
             LinerBreakReactionSeconds = LinerBreakReactionSeconds,
             LinerCommitCapSeconds = LinerCommitCapSeconds,
+            ContactPlayLinerMaxSeconds = ContactPlayLinerMaxSeconds,
+            ContactPlayStartDelaySeconds = ContactPlayStartDelaySeconds,
             LinerReferenceSprintSpeedMps = LinerReferenceSprintSpeedMps,
             DoubledOffReverseSeconds = DoubledOffReverseSeconds,
             DoubledOffTransferSeconds = DoubledOffTransferSeconds,

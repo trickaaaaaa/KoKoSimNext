@@ -1055,6 +1055,8 @@ baserunning:
   # ライナー併殺（コンタクト始動の一塁走者が捕られ戻れず, 設計書12 §4, G2）
   liner_break_reaction_seconds: 0.05         # 接触と同時に飛び出す＝ほぼ即時
   liner_commit_cap_seconds: 1.00             # 「盲目的に走る」時間の上限（長い滞空でもリードが伸び続けない）
+  contact_play_liner_max_seconds: 1.00       # issue #3521: ゴロゴーの三塁走者が飛び出してしまう低い当たりの滞空の上限（長い飛球は見て戻れる）
+  contact_play_start_delay_seconds: 1.10     # issue #3521: ゴロゴーの三塁走者がゴロで走り出すまでの遅れ（前進守備用の 1.55 より早い）
   liner_reference_sprint_speed_mps: 7.25     # リード算出の基準走力（個人差は戻りの走力にだけ効く）
   doubled_off_reverse_seconds: 0.35          # 捕球を見て反転するまでの判断遅延
   doubled_off_transfer_seconds: 0.30         # 捕球野手の捕球→送球（内野寄りなので外野より短い）

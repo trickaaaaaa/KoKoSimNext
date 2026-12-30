@@ -882,6 +882,20 @@ public sealed partial class MatchProgression
             On: on, PitchIndex: PendingPitchIndex));
     }
 
+    /// <summary>
+    /// ゴロゴー（issue #3521・設計書09 §1）: 内野ゴロなら三塁走者が、相手の守備位置や見込みによらずホームへ走る。その打席の間だけ続く。
+    /// 三塁に走者がいて1アウト以下のときだけ効く（<see cref="ContactPlayRules"/>）。on=false で取り消し。乱数を消費しない。
+    /// </summary>
+    public void SetContactPlay(bool offenseIsAway, bool on)
+    {
+        _p.OffenseOf(offenseIsAway).SetContactPlay(on);
+        Record(new GameDecision(_confirmed, GameDecisionKind.ContactPlay, offenseIsAway, BenchIndex: 0,
+            On: on, PitchIndex: PendingPitchIndex));
+    }
+
+    /// <summary>ゴロゴーが入っているか（表示専用の読み口）。</summary>
+    public bool ContactPlayOn(bool offenseIsAway) => _p.OffenseOf(offenseIsAway).ContactPlay;
+
     /// <summary>際どい所が入っているか（表示専用の読み口。乱数も状態も動かさない）。teamIsAway=守備側が先攻か。</summary>
     public bool PitchAroundOn(bool teamIsAway) => _p.OffenseOf(teamIsAway).PitchAround;
 

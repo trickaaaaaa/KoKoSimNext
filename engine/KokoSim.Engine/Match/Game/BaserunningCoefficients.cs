@@ -820,6 +820,19 @@ public sealed record BaserunningCoefficients
     /// <summary>「盲目的に走る」時間の上限[s]。高いフライは滞空が長くても、走者は途中で
     /// 軌道を見て早めに戻り支度を始める（滞空時間なりにリードが伸び続けない＝現実的な頭打ち）。</summary>
     public double LinerCommitCapSeconds { get; init; } = 1.00;
+    /// <summary>ゴロゴー（issue #3521）の三塁走者が、ゴロと見分けがつかず飛び出してしまう低い当たり（ライナー）の滞空の上限[s]。
+    /// これより長く上がった打球は、見てから塁へ戻れる。</summary>
+    public double ContactPlayLinerMaxSeconds { get; init; } = 1.00;
+
+    /// <summary>ゴロゴーの三塁走者が、ゴロで本塁へ走り出すまでの遅れ[s]。前進守備（<see cref="HomeGrounderStartDelaySeconds"/>）より早いが、
+    /// 投球と同時に走る重盗・スクイズ（0秒）よりは遅い＝前進守備なら刺されることもある。</summary>
+    public double ContactPlayStartDelaySeconds { get; init; } = 1.10;
+
+    /// <summary>ゴロで三塁走者が本塁へ走り出すまでの遅れ[s]。重盗で走っていた／ゴロゴー／内野の守備位置（<see cref="HomeGrounderDelayFor"/>）の順に決める。</summary>
+    public double ThirdRunnerGrounderDelay(bool stealBreak, bool contactPlay, Tactics.DefenseDepth infield)
+        => stealBreak ? StealBreakGrounderStartDelaySeconds
+            : contactPlay ? Math.Min(ContactPlayStartDelaySeconds, HomeGrounderDelayFor(infield))
+            : HomeGrounderDelayFor(infield);
     /// <summary>リード距離の算出に使う基準走力[m/s]（走者個人の走力ではない）。二次リードは
     /// コーチング上の目安距離で決まり個人差は小さい＝戻りの所要時間でこそ個人の走力差が効く。</summary>
     public double LinerReferenceSprintSpeedMps { get; init; } = 7.25;

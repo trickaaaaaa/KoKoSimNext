@@ -2323,6 +2323,9 @@ public static partial class GameEngine
             // 打者を1人分余計に飛ばしていた。ここへ一本化したことで両方解消）。
             offense.NextBatter();
             var res = session.Result;
+            // ゴロゴー（issue #3521）: この打席の打球に効かせ、次の打席へは持ち越さない。
+            var contactPlay = offense.ContactPlay && ContactPlayRules.IsAvailable(bases.Third is not null, outs);
+            offense.SetContactPlay(false);
             SyncRunning();
             // FieldingError は野手が捕りにいく打球でだけ効く＝失策が起きなかった打席（三振・四球・外野へ抜けた安打・本塁打等）
             // なら次の打席へ予約を持ち越す（デバッグ経路専用）。
@@ -2692,14 +2695,14 @@ public static partial class GameEngine
             var (runs, extraOuts, baseOuts, batterSafeOnFc, errorExtraAdvanceOccurred, runnerMoves) = BaserunningModel.ApplyDetailed(
                 bases, res.Result, batter, outs, paBaserunning, tape ?? rng, collectMoves: true,
                 homePlay, r1Start, errorThrowAccuracy, errorKind, r1StealBreak, r2StealBreak, r3StealBreak,
-                plainOut: res.CutOffAtPitchLimit, r2Contact: r2Contact);
+                plainOut: res.CutOffAtPitchLimit, r2Contact: r2Contact, r3Contact: contactPlay);
             if (fumble is not null)
             {
                 var clean = BaserunningModel.ApplyDetailed(
                     cleanBases!, OutfieldFumbleRule.CleanResult(fumble.UnfumbledResult!.Value), batter, outs, paBaserunning,
                     tape!.Replay(FumbleReplayStreamId(inning, isTop, log.Count)), collectMoves: true,
                     homePlay!.Value with { Situation = homePlay.Value.Situation with { BallFieldedAtSeconds = fumble.OutfieldFumbleAtSeconds!.Value } },
-                    r1Start, errorThrowAccuracy, errorKind: null, r1StealBreak, r2StealBreak, r3StealBreak, r2Contact: r2Contact);
+                    r1Start, errorThrowAccuracy, errorKind: null, r1StealBreak, r2StealBreak, r3StealBreak, r2Contact: r2Contact, r3Contact: contactPlay);
                 // だれも余分に進んでいなければ失策ではない（規則 9.12）。印を外せば、失策数・自責点・「エラー」の表示がまとめて付かない。
                 if (!OutfieldFumbleRule.CostABase(new[] { batter, preFirstPlayer, preSecondPlayer, preThirdPlayer }, bases, runnerMoves, cleanBases!, clean.Moves))
                     res = OutfieldFumbleRule.WithoutError(res);
@@ -3494,6 +3497,7 @@ public static partial class GameEngine
         // 前の半回の最後の打席で続けられなくなった選手を、ほかの采配より先に代える（issue #3305）。
         ReplaceForcedOut(p, ctx, rng, inning, isTop);
 
+        offense.SetContactPlay(false);   // 盗塁死などで打席の途中に終わった回の指示を、次の攻撃へ持ち越さない（issue #3521）
         // イニング頭は投手が落ち着いて入り直す（動揺はイニングを跨がない）。
         defense.ClearRattled();
         offense.NoteClock(inning);
