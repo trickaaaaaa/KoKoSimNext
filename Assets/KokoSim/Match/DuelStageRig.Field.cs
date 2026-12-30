@@ -4322,6 +4322,7 @@ namespace KokoSim.Unity.Match
         {
             fireAt = 0f;
             EndDuelThrow();   // 前の送球が畳まれずに残っていたら基準を戻してから始める
+            RtnStop();
             if (!Available || play?.Ball == null) return false;
 
             PlaybackBallSegment throwSeg = null;
@@ -5535,6 +5536,7 @@ namespace KokoSim.Unity.Match
             yield return UmpireTimeClipName;  // 球審のタイム
             yield return PitcherFrontClipName;   // 動揺した投手の汗ぬぐい（issue #3312）
             yield return PitcherTurnClipName;
+            yield return CatcherReturnClipName;   // 捕手から投手への返球（issue #3296）
             yield return BatterIdleToBuntClipName;   // バント構え一式（issue #490）
             yield return BatterBuntLoopClipName;
             yield return BatterBuntHitClipName;
@@ -5705,6 +5707,7 @@ namespace KokoSim.Unity.Match
                     mats[i] = mat;
                 }
                 go.AddComponent<MeshRenderer>().sharedMaterials = mats;
+                if (part.Name == "pitcher_rubber") FlattenRubber(go.transform, mesh.bounds);
                 if (TryCrowdLayer(part.Name, out var crowdLayer))
                 {
                     _crowdLayers.Add((crowdLayer, go));
@@ -6628,6 +6631,7 @@ namespace KokoSim.Unity.Match
         public void BeginFieldPlay(PlaybackPlay play, float t0)
         {
             if (!Available || play == null) return;
+            RtnStop();   // 返球の途中なら、投手・捕手・球を元へ戻してから基準を控える（issue #3296）
             if (_woArmed || _woActive) EndWalkoffScene();   // 前の試合のサヨナラの場面を持ち越さない（issue #1176）
             // 再入: 前のプレーを先に畳む。畳まないと PlaceFielder に汚された投手・捕手の基準を Snapshot してしまう
             if (_fieldPlay != null) EndFieldPlay();

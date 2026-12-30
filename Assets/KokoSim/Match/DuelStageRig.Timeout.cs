@@ -117,6 +117,7 @@ namespace KokoSim.Unity.Match
             if (run == null || walk == null || pIdle == null) return false;
             if (!EnsureMessenger(run)) return false;
             HbStop();   // 死球の場面の途中なら畳む（投手の打ち切りを戻してから姿勢を控える。issue #3306）
+            RtnStop();  // 返球の途中なら、球を投手の手へ戻してセットの姿勢を控える（issue #3296）
             WpStop();   // 汗をぬぐう途中なら、帽子を戻してセットの姿勢を控える（issue #3312）
             PwStop();   // 本塁打を振り返っている途中なら畳む（issue #3471）
 

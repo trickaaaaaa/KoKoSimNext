@@ -88,8 +88,14 @@ namespace KokoSim.Unity.Match
             // セットで待つ間（issue #912）に加え、投球の頭出しからリリース（<see cref="ReleaseTime"/>）まで保つ（issue #973）。
             // リリースを過ぎたら PostReleaseReturnSeconds かけて収録のフォロースルーへ返す
             // 汗をぬぐって横を向く間も同じ首で通す（収録は首が前へ突き出していて、セットで急に起き上がって見える。issue #3312）
-            bool inDelivery = _wpOn || (_pitcher != null && _pitcher.Clip != null && _pitcher.Clip == _pitchClip
+            bool inDelivery = _wpOn || (_rtnOn && _rtnPitcher >= 1) || (_pitcher != null && _pitcher.Clip != null && _pitcher.Clip == _pitchClip
                 && _pitcher.Time <= ReleaseTime);
+            // 返球を受けてから横を向く間も同じ首で通す。投げ終わって立ち上がる所（収録の4秒から）で、受け取りより先に起こし終える（issue #3296）
+            if (_rtnOn && _rtnPitcher == 0 && !inDelivery && _pitcher.Time > 4f)
+            {
+                _setHeadW = Mathf.MoveTowards(_setHeadW, 1f, dt / 0.6f); _headLookW = Mathf.MoveTowards(_headLookW, 1f, dt / CrossfadeSeconds);
+                return;
+            }
             bool afterRelease = !inDelivery && _pitcher != null && _pitcher.Clip == _pitchClip;
             float fadeSeconds = afterRelease ? PostReleaseReturnSeconds : CrossfadeSeconds;
             _setHeadW = Mathf.MoveTowards(_setHeadW, inDelivery ? 1f : 0f, dt / fadeSeconds);

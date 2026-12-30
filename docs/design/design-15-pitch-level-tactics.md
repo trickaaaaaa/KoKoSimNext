@@ -274,7 +274,7 @@ Phase D-1 でエンジン側の1球進行（`AdvancePitch`）は完成してい�
 | 段 | 何をしている | 次へ渡す条件 |
 |---|---|---|
 | `Window` | 采配窓。打者を映して指示を受け付ける | 打席の頭は `paHeadDwellSeconds`（~~1.0秒~~ **1.8秒**＝#493 で延長。場内放送と、動揺した投手の汗ぬぐいが終わるまで待つ）、途中は即時 |
-| `Pitch` | 1球を描く（判定・カウント・アウト・塁の更新まで） | `pitchIntervalSeconds`／対決ビュー中は `duelPitchIntervalSeconds`（~~3.2秒~~ **3.6秒**＝#493 で延長。`DuelStageRig.DefaultPitchInterval`） |
+| `Pitch` | 1球を描く（判定・カウント・アウト・塁の更新まで） | `pitchIntervalSeconds`／対決ビュー中は `duelPitchIntervalSeconds`（~~3.2秒~~ **3.6秒**＝#493 で延長。`DuelStageRig.DefaultPitchInterval`）。捕手が投げ返す球だけ **5.1秒**（issue #3296・design-18 §7-2g） |
 | `Play` | 打球再生／結果の据え置き | 再生尺＋余韻 |
 | `Idle` | 打席の切れ目・イニング間の保留 | — |
 | `Over` | 終局 | — |
