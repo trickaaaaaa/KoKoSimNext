@@ -106,7 +106,7 @@ namespace KokoSim.Unity.Match
             if (_batterBunting || TimeoutSceneActive || (_hbOn && _hbStage >= 1)) return (0f, 0f, fading);
             if (BatterOnOwnIdle && _batter.Clip == _batter.IdleClip)
             {
-                bool back = fading && _batter.FadeFromClip == _swingMissClip; if (back && _bsReturnT < 0f) _bsReturnT = 0f;
+                bool back = fading && (_batter.FadeFromClip == _swingMissClip || BuntReturning); if (back && _bsReturnT < 0f) _bsReturnT = 0f;
                 float lead = back ? 1f - Smooth(Mathf.Clamp01(_batter.FadeRemaining / _batter.FadeDuration)) : 1f;
                 if (_bsReturnT >= StanceReturnTo) _bsReturnT = -1f;
                 return _bsReturnT >= 0f ? (Ssr(StanceReturnFrom, StanceReturnTo, _bsReturnT), lead, true) : (1f, 1f, fading);

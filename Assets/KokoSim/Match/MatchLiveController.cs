@@ -1278,6 +1278,10 @@ namespace KokoSim.Unity.Match
             // 狙いが分かったので、振りかぶりの間に捕手が構えを寄せ始める（リリースで一度に跳ばない・issue #3008）
             if (thrown != null && FlightOf(thrown.Pitch) is { } nextFlight)
                 _duelRig.AimCatcherAhead(nextFlight.AimX, DuelStageRig.CatcherAimSlideSeconds);
+            // 次の球の指示も分かった。打つのにバントの構えのまま・バントなのにふつうの構えのまま、にしない（issue #3534）。
+            // セーフティは構えを見せない（リリースで構える・issue #1658）
+            if (thrown != null)
+                PrepareBuntStance(IsBuntSign(thrown.Pitch) && !IsSafetyBuntSign(thrown.Pitch), DuelPitchInterval + _foulClockShift - _pitchClock);
             ShowRunnerGo(thrown);
         }
 
@@ -4068,6 +4072,8 @@ namespace KokoSim.Unity.Match
                     var pt = q.Token;
                     SetCount(pt.BallsAfter, pt.StrikesAfter);
                     ShowPitchCall(pt);
+                    // バントの球が終わったら、打者は体を起こして構え直す（issue #3534）。続けてバントするなら、次の振りかぶりでもう一度構える
+                    if (IsBuntSign(pt) && !IsTerminalPitch(_pitchIdx)) PrepareBuntStance(false, DuelPitchInterval - _pitchClock);
                     AddPitchLocationMark(pt, _pitchIdx + 1);   // 投球チャート（issue #1541）。判定と同時に印を打つ
                     // 球数もこの瞬間に1増やす（issue #1689）。HUD 全体は組み直さない＝打球の結果（今日の成績）を先に出さない。
                     _paPitchesCalled = System.Math.Max(_paPitchesCalled, _pitchIdx + 1);

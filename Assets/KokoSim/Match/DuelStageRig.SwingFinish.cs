@@ -98,7 +98,7 @@ namespace KokoSim.Unity.Match
         /// <summary>この球の振り終わりを決める（リリースで1回）。打球もコースも無い球＝空振りなどは通常の形。</summary>
         private void ChooseSwingFinish(PlaybackBallSegment batted, DuelPitchFlight? pitch)
         {
-            _swingSide = SwingSide.Center; _finT = -1f; _finHeadSet = false; _finPoseSet = false;
+            _swingSide = SwingSide.Center; _finT = -1f; _finHeadSet = false; _finPoseSet = false; _easeTo = null;
             if (batted == null || pitch == null || _batter == null) return;
             var a = batted.At(0.0); var b = batted.At(System.Math.Min(0.5, batted.T1 - batted.T0));
             float dx = (float)(b.X - a.X), dy = (float)(b.Y - a.Y); if (dx * dx + dy * dy < 0.01f) return;
@@ -267,7 +267,7 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>構えへ戻る間に残す割合（1=振り終わりの形 0=構え）。</summary>
-        private float FnReturn => _finPoseSet && !BatterOnSwing && _batter.FadeRemaining > 0f && _batter.FadeDuration > 1e-4f && _batter.FadeFromClip == _swingHitClip
+        private float FnReturn => _finPoseSet && BuntReturning ? Smooth(BuntEaseLeft) : _finPoseSet && !BatterOnSwing && _batter.FadeRemaining > 0f && _batter.FadeDuration > 1e-4f && _batter.FadeFromClip == _swingHitClip
             ? Smooth(Mathf.Clamp01(_batter.FadeRemaining / _batter.FadeDuration)) : 0f;
         private bool BatterOnSwing => _batter.Clip == _swingHitClip;
 
@@ -275,30 +275,37 @@ namespace KokoSim.Unity.Match
         private void RememberSwingFinish()
         {
             if (!SwungThrough || !_batter.PoseAdvanced || !_batter.Go.activeSelf || _standingPreview) return;
+            KeepFinishPose();
+        }
+
+        /// <summary>いま描いている形（骨・腰・足・バット）を、戻り始めの形として控える。</summary>
+        private void KeepFinishPose()
+        {
             var an = _batter.Animator; _finPose ??= new Quaternion[(int)HumanBodyBones.LastBone];
             for (int i = 0; i < _finPose.Length; i++) { var b = an.GetBoneTransform((HumanBodyBones)i); if (b != null) _finPose[i] = b.localRotation; }
             // 腰とバットはステージの座標で控える（構えと打撃の収録で体の台の向きが違い、台から見た向きのままだと戻り始めに体が半回転する）
             var hips = an.GetBoneTransform(HumanBodyBones.Hips); var back = Quaternion.Inverse(_root.transform.rotation);
             _finHips = _root.transform.InverseTransformPoint(hips.position); _finHipsR = back * hips.rotation;
             _finBatP = _root.transform.InverseTransformPoint(_bat.transform.position); _finBatR = back * _bat.transform.rotation; _finPoseSet = true;
+            for (int s = 0; s < 2; s++) _finFeet[s] = _root.transform.InverseTransformPoint(an.GetBoneTransform(s == 0 ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot).position);
         }
 
         /// <summary>
         /// 構えへ戻る間、控えた形を残しながら体とバットを戻す。クロスフェードは収録どうしの間なので、そのままだと戻り始めの1コマで形が跳ぶ。
         /// バットを組んだ後・握る前に呼ぶ（戻し途中の手からバットを組むと、握りの計算のぶんだけバットが動く）。
         /// </summary>
-        private void ReturnSwingFinish()
+        private void ReturnSwingFinish(bool fresh = false)
         {
             if (!_finPoseSet || _batter == null || _bat == null || _standingPreview) return;
             if (!_batter.Go.activeSelf) { _finPoseSet = false; return; }   // 守備ビューの間は打者を隠している＝バットは地面に置いたまま（LayBatOnGround）
-            if (!_batter.PoseAdvanced) return;
-            if (!BatterOnSwing && _batter.FadeRemaining <= 0f) _finPoseSet = false;   // 戻り切った。次の打席や足上げの取りやめへ持ち越さない
+            if (!fresh && !_batter.PoseAdvanced) return;
+            if (!BatterOnSwing && _batter.FadeRemaining <= 0f && !BuntReturning) _finPoseSet = false;   // 戻り切った。次の打席や足上げの取りやめへ持ち越さない
             float k = FnReturn; if (k <= 0f) return;
             var an = _batter.Animator; var root = _root.transform; var hips = an.GetBoneTransform(HumanBodyBones.Hips); var turned = Quaternion.Slerp(hips.rotation, root.rotation * _finHipsR, k);
             for (int i = 0; i < _finPose.Length; i++) { var b = an.GetBoneTransform((HumanBodyBones)i); if (b != null) b.localRotation = Quaternion.Slerp(b.localRotation, _finPose[i], k); }
             hips.rotation = turned;
             hips.position = Vector3.Lerp(hips.position, root.TransformPoint(_finHips), k);
-            LiftReturningFoot(an, k);
+            if (BuntReturning) StepFeetBack(an, k); else LiftReturningFoot(an, k);
             BringBatAround(an, k);
         }
 
@@ -319,6 +326,11 @@ namespace KokoSim.Unity.Match
             Vector3 up = Vector3.up, plate = root.right * -BatterBack, mound = root.forward; Vector3 W(Vector3 v) => plate * v.x + up * v.y + mound * v.z;
             Vector3 toAxis = (_bat.transform.rotation * up).normalized, fromAxis = (root.rotation * _finBatR * up).normalized, over = W(ReturnUpright).normalized, neck = an.GetBoneTransform(HumanBodyBones.Neck).position;
             Vector3 toGrip = _bat.transform.position - toAxis * down, fromGrip = root.TransformPoint(_finBatP) - fromAxis * down, a = neck + W(ReturnBendA), b = neck + W(ReturnBendB);
+            if (BuntReturning)
+            {
+                if (_batter.Clip != _batter.IdleClip || _batter.Clip == _buntLoopClip || _easeFrom == _buntMissClip) { _bat.transform.SetPositionAndRotation(Vector3.Lerp(_bat.transform.position, root.TransformPoint(_finBatP), k), Quaternion.FromToRotation(up, Vector3.Slerp(toAxis, fromAxis, k))); return; }
+                a = neck + W(BuntReturnBendA); b = neck + W(BuntReturnBendB);
+            }
             var grip = k * k * k * fromGrip + 3f * k * k * u * a + 3f * k * u * u * b + u * u * u * toGrip;
             var axis = Vector3.Slerp(Vector3.Slerp(fromAxis, over, Ssr(0f, ReturnRaisedBy, u)), toAxis, Ssr(ReturnSettleFrom, 1f, u)).normalized;
             _bat.transform.SetPositionAndRotation(grip + axis * down, Quaternion.FromToRotation(up, axis));

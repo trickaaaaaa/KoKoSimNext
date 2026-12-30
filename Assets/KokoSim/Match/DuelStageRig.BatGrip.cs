@@ -58,7 +58,7 @@ namespace KokoSim.Unity.Match
             BatGripWeightForTest = 0f;
             if (BatGripOff || _bat == null || _batter?.Animator == null || !_batter.Go.activeSelf || !_bat.activeSelf || _batOneHand
                 || (_hbOn && _hbStage >= 1) || _standingPreview) { _gripHave = false; return; }
-            float w = 1f - BuntBatFlatWeight();
+            float w = Mathf.Max(1f - BuntBatFlatWeight(), RecoverGrip());
             var an = _batter.Animator;
             var lhT = an.GetBoneTransform(HumanBodyBones.LeftHand); var rhT = an.GetBoneTransform(HumanBodyBones.RightHand);
             if (lhT == null || rhT == null) { _gripHave = false; return; }
