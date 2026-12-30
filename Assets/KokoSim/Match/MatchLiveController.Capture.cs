@@ -125,6 +125,9 @@ namespace KokoSim.Unity.Match
         /// <summary>撮影用: この試合を決勝として扱う（1＝県大会・2＝全国大会）。0＝大会の側から渡された物のまま。</summary>
         public static int FinalForCapture;
 
+        /// <summary>撮影用: 号外に載せる、これまでの優勝（0＝初めて・1＝2度目・2＝3連覇・3＝春夏連覇）。</summary>
+        public static int PastForCapture;
+
         /// <summary>撮影用: 号外が出ているか・「つぎへ」を押す。</summary>
         public bool ChampionPaperForCapture => _championPaper != null && _championPaper.IsOpen;
         public void NextFromPaperForCapture() => CloseChampionPaper();
@@ -148,6 +151,13 @@ namespace KokoSim.Unity.Match
             {
                 Kind = national ? KokoSim.Engine.Season.TournamentKind.SummerKoshien : KokoSim.Engine.Season.TournamentKind.Summer,
                 OwnName = _managerIsAway ? awayName : homeName, OpponentName = _managerIsAway ? homeName : awayName,
+                Past = PastForCapture switch
+                {
+                    1 => new ChampionPast(1, 3, 0, false, true),
+                    2 => new ChampionPast(2, 1, 2, false, true),
+                    3 => new ChampionPast(0, 0, 0, true, true),
+                    _ => ChampionPast.None,
+                },
                 Area = "神奈川", KoshienAppearance = "初出場", Year = 2028, Month = national ? 8 : 7, Day = national ? 22 : 28,
                 Road = new[]
                 {

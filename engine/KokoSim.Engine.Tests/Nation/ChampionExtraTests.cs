@@ -119,7 +119,7 @@ public sealed class ChampionExtraTests
         var g = PitchersGame(11, TwoRuns) with { HomePitching = new[] { P("遠藤　琉生", 1, 1, 0, 1) } };
         var p = ChampionExtra.Compose(In(g));
         Assert.DoesNotContain("完", p.Hero.Feat);
-        Assert.DoesNotContain(p.MainText.Concat(p.SubText), s => s.Contains("投げ切った"));
+        Assert.DoesNotContain(p.MainText.Concat(p.SubText), s => s.Contains("投げ切った") || s.Contains("〇回"));
     }
 
     private static GameResult HomeRunGame(PlateAppearanceResult result) => G(
@@ -137,11 +137,11 @@ public sealed class ChampionExtraTests
         Assert.False(p.Hero.Pitching);
         Assert.Equal((9, "堀口", "決勝2ラン"), (p.Hero.PlayerId ?? 0, p.Hero.Surname, p.Hero.Feat));
         Assert.Equal(("同点の八回", "右翼席へ決勝の一発"), (p.TopLead, p.TopAccent));
-        Assert.Equal("宮前商工 夏の頂点", p.SideHeadline);
+        Assert.Equal("宮前商工 初の日本一", p.SideHeadline);
         Assert.Contains("初めての優勝を果たした", p.MainText[0]);
         Assert.Contains("同点の八回、四番の堀口歩右翼手（三年）が走者を一人置いて、右翼席へ本塁打を放った。", p.MainText);
         Assert.Contains("先発の遠藤琉生投手（二年）は三失点で九回を投げ切った。", p.SubText);
-        Assert.Contains("最後の打者を遊ゴロに打ち取ると、ベンチから全員がマウンドへ駆け寄った。", p.SubText);
+        Assert.Contains(p.SubText, s => s.StartsWith("最後の打者を遊ゴロに打ち取ると、", StringComparison.Ordinal));
         Assert.Equal("祝 全国優勝", p.Congratulation);
     }
 
@@ -173,6 +173,63 @@ public sealed class ChampionExtraTests
         })).Hero;
         Assert.Equal(("山縣", "決勝打"), (Hero(new[] { 0, 2, 0, 0, 0, 0, 0, 0 }).Surname, Hero(new[] { 0, 2, 0, 0, 0, 0, 0, 0 }).Feat));
         Assert.Equal(("堀口", "3打点"), (Hero(new[] { 0, 2, 0, 0, 0, 3, 0, 0 }).Surname, Hero(new[] { 0, 2, 0, 0, 0, 3, 0, 0 }).Feat));
+    }
+
+    // ── 何度目の優勝か ──
+
+    private static ChampionExtraPage Again(TournamentKind kind, ChampionPast past, bool wonBefore = false, bool spring = false)
+        => ChampionExtra.Compose(In(PitchersGame(11, TwoRuns), kind) with { Past = past, WonBefore = wonBefore, SpringAppearance = spring });
+
+    [Theory]
+    [InlineData(TournamentKind.SummerKoshien, 0, 0, 0, false, false, "初の日本一", "初めての優勝を果たした", ChampionTone.First)]
+    [InlineData(TournamentKind.SummerKoshien, 1, 3, 0, false, true, "2度目の日本一", "三年ぶり二度目の優勝を果たした", ChampionTone.Again)]
+    [InlineData(TournamentKind.SummerKoshien, 1, 1, 1, false, true, "夏連覇", "二連覇を達成した", ChampionTone.Streak)]
+    [InlineData(TournamentKind.SummerKoshien, 2, 1, 2, false, true, "夏3連覇", "三連覇を達成した", ChampionTone.Streak)]
+    [InlineData(TournamentKind.SummerKoshien, 0, 0, 0, true, false, "春夏連覇", "春夏連覇を達成した", ChampionTone.Streak)]
+    [InlineData(TournamentKind.SenbatsuKoshien, 0, 0, 0, true, false, "夏春連覇", "夏春連覇を達成した", ChampionTone.Streak)]
+    [InlineData(TournamentKind.SummerKoshien, 0, 0, 0, false, true, "再び日本一", "優勝を果たした", ChampionTone.Again)]
+    [InlineData(TournamentKind.Autumn, 0, 0, 0, false, false, "秋の神奈川初制覇", "初めての優勝を果たした", ChampionTone.First)]
+    [InlineData(TournamentKind.Autumn, 2, 4, 0, false, false, "秋の神奈川3度目の制覇", "四年ぶり三度目の優勝を果たした", ChampionTone.Again)]
+    [InlineData(TournamentKind.Jingu, 1, 1, 1, false, false, "神宮連覇", "二連覇を達成した", ChampionTone.Streak)]
+    public void RepeatedTitles_ChangeTheHeadlineAndTheTone(TournamentKind kind, int titles, int since, int streak, bool other, bool wonBefore,
+        string side, string achievement, ChampionTone tone)
+    {
+        var p = Again(kind, new ChampionPast(titles, since, streak, other, KnowsAll: true), wonBefore);
+        Assert.Equal("宮前商工 " + side, p.SideHeadline);
+        Assert.EndsWith(achievement + "。", p.MainText[0], StringComparison.Ordinal);
+        Assert.Equal(tone, p.Tone);
+    }
+
+    /// <summary>転任先の学校は、来る前の優勝を知らない＝「初」と書かない。</summary>
+    [Fact]
+    public void AfterATransfer_ItDoesNotClaimAFirstTitle()
+    {
+        var p = Again(TournamentKind.Autumn, new ChampionPast(0, 0, 0, false, KnowsAll: false));
+        Assert.Equal("宮前商工 秋の神奈川制す", p.SideHeadline);
+        Assert.DoesNotContain("初めて", p.MainText[0]);
+    }
+
+    [Fact]
+    public void SummerAfterASpringAppearance_IsAboutBothSeasons()
+    {
+        var p = Again(TournamentKind.Summer, ChampionPast.None, spring: true);
+        Assert.Equal("宮前商工 春夏連続甲子園", p.SideHeadline);
+        Assert.Contains("春夏連続の甲子園出場を決めた", p.MainText[0]);
+    }
+
+    [Fact]
+    public void Past_CountsTitlesAtThisSchoolOnly()
+    {
+        TournamentHistoryEntry H(int year, TournamentKind kind, bool won = true) => new(year, kind, "決勝", won, -1, "宮前商工高校", 13);
+        var history = new[]
+        {
+            H(1, TournamentKind.SummerKoshien), H(3, TournamentKind.SummerKoshien), H(4, TournamentKind.SummerKoshien),
+            H(4, TournamentKind.SenbatsuKoshien), H(2, TournamentKind.SummerKoshien, won: false), H(5, TournamentKind.SummerKoshien),
+        };
+        Assert.Equal(new ChampionPast(3, 1, 2, true, true), ChampionPast.From(history, TournamentKind.SummerKoshien, year: 5, since: 1));
+        Assert.Equal(new ChampionPast(2, 1, 2, true, false), ChampionPast.From(history, TournamentKind.SummerKoshien, year: 5, since: 3));
+        Assert.Equal(new ChampionPast(0, 0, 0, true, true), ChampionPast.From(history, TournamentKind.SenbatsuKoshien, year: 3, since: 1));
+        Assert.Equal(new ChampionPast(0, 0, 0, false, true), ChampionPast.From(history, TournamentKind.Autumn, year: 5, since: 1));
     }
 
     /// <summary>打席の外で点が入った回は、どの一打が決勝点か言い切れない＝打者の名前を出さない。</summary>

@@ -4095,6 +4095,30 @@ captures:
     view: panel
     overrides: {MatchLiveController.FinalForCapture: 1}
     window_calls: [FreezeLiveForCapture(false), wait_until(ChampionPaperForCapture), wait(1.6), shot, NextFromPaperForCapture, wait(0.3), expect(ChampionPaperForCapture=False), shot]
+  - id: champion-paper-again
+    name: "優勝の号外（2度目の日本一・投手が主役）"
+    scenario: game-end-strikeout-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    overrides: {MatchLiveController.FinalForCapture: 2, MatchLiveController.PastForCapture: 1}
+    window_calls: [FreezeLiveForCapture(false), SkipToAiForCapture, wait(0.3), OpenPaperForCapture, wait(1.6), shot]
+  - id: champion-paper-streak
+    name: "優勝の号外（夏3連覇・打者が主役）"
+    scenario: game-end-walkoff-hr-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    overrides: {MatchLiveController.FinalForCapture: 2, MatchLiveController.PastForCapture: 2}
+    window_calls: [FreezeLiveForCapture(false), wait_until(IsGameOver), wait(5), OpenPaperForCapture, wait(1.6), shot]
+  - id: champion-paper-both
+    name: "優勝の号外（春夏連覇・左打者が主役）"
+    scenario: game-end-walkoff-hr-lab
+    manager: home
+    colors: {away: 9051, home: 9052}
+    view: panel
+    overrides: {MatchLiveController.FinalForCapture: 2, MatchLiveController.PastForCapture: 3, MatchLiveController.HeroMirroredForCapture: true}
+    window_calls: [FreezeLiveForCapture(false), wait_until(IsGameOver), wait(5), OpenPaperForCapture, wait(1.6), shot]
   - id: champion-lineout
     name: "優勝の場面・内野ライナーで決着"
     scenario: game-end-groundout-lab

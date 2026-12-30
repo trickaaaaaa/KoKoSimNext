@@ -27,6 +27,14 @@ namespace KokoSim.Unity.Match
         private static readonly Color Ink = new Color32(17, 17, 17, 255), Red = new Color32(208, 16, 27, 255), Blue = new Color32(11, 78, 162, 255),
             Yellow = new Color32(255, 225, 0, 255);
 
+        /// <summary>大見出しの色合わせ: 横の見出し・名前・活躍の、それぞれ文字と縁。帯の色は USS（cp--again／cp--streak）。</summary>
+        private static (Color Side, Color SideEdge, Color Name, Color NameEdge, Color FeatEdge) Colors(ChampionTone tone) => tone switch
+        {
+            ChampionTone.Again => (Yellow, Ink, Red, Blue, Blue),       // 2度目から: 青い帯に赤い名前
+            ChampionTone.Streak => (Red, Color.white, Red, Ink, Red),   // 連覇: 金の帯に赤い見出し
+            _ => (Yellow, Ink, Blue, Red, Red),                         // 初めて: 赤い帯に青い名前
+        };
+
         private readonly VisualElement _host, _paper;
         private readonly Action _onNext;
         private RenderTexture _photo, _ring;
@@ -55,17 +63,22 @@ namespace KokoSim.Unity.Match
             Picture("cp-bg", ring);
             _host.Q("cp-ring").style.display = ring != null ? DisplayStyle.Flex : DisplayStyle.None;
 
+            var root = _host.Q("cp-root");
+            root.EnableInClassList("cp--again", page.Tone == ChampionTone.Again);
+            root.EnableInClassList("cp--streak", page.Tone == ChampionTone.Streak);
+            var c = Colors(page.Tone);
+
             Text("cp-lead", page.TopLead);
             Text("cp-accent", page.TopAccent);
             Text("cp-date", dateLine);
             float side = Mathf.Min(92f, 660f / NewspaperHeadline.LengthOf(page.SideHeadline));
-            Headline("cp-side-h").SetVertical(page.SideHeadline, side, Yellow, new NewspaperHeadline.Edge(Ink, 7f));
+            Headline("cp-side-h").SetVertical(page.SideHeadline, side, c.Side, new NewspaperHeadline.Edge(c.SideEdge, 7f));
             float name = Mathf.Min(224f, 450f / Mathf.Max(1f, NewspaperHeadline.LengthOf(page.Hero.Surname)));
-            Headline("cp-name-h").SetVertical(page.Hero.Surname, name, Blue,
-                new NewspaperHeadline.Edge(Red, name * 0.09f), new NewspaperHeadline.Edge(Color.white, name * 0.045f));
+            Headline("cp-name-h").SetVertical(page.Hero.Surname, name, c.Name,
+                new NewspaperHeadline.Edge(c.NameEdge, name * 0.09f), new NewspaperHeadline.Edge(Color.white, name * 0.045f));
             float feat = Mathf.Min(112f, 500f / Mathf.Max(1f, NewspaperHeadline.LengthOf(page.Hero.Feat)));
             Headline("cp-feat-h").SetVertical(page.Hero.Feat, feat, Color.white,
-                new NewspaperHeadline.Edge(Ink, feat * 0.15f), new NewspaperHeadline.Edge(Red, feat * 0.08f));
+                new NewspaperHeadline.Edge(Ink, feat * 0.15f), new NewspaperHeadline.Edge(c.FeatEdge, feat * 0.08f));
             Headline("cp-paper-name").SetVertical(PaperName, 29f, Blue);
             Headline("cp-main-t").SetVertical(page.MainTitle, 25f, Color.white);
             Headline("cp-sub-t").SetVertical(page.SubTitle, 25f, Color.white);

@@ -13,6 +13,47 @@ namespace KokoSim.Engine.Nation.Tournaments;
 /// <summary>勝ち上がりの1試合（号外の「優勝への道」）。</summary>
 public sealed record ChampionRoadGame(string Round, string Opponent, int OwnScore, int OpponentScore);
 
+/// <summary>
+/// 同じ大会での、これまでの優勝（いまの学校に来てから）。「2度目」「連覇」「春夏連覇」の見出しに使う。
+/// <see cref="Titles"/>＝今回より前の優勝の数・<see cref="YearsSince"/>＝最後の優勝から何年か（無ければ0）・
+/// <see cref="Streak"/>＝去年まで続いている連覇の数・<see cref="OtherNational"/>＝直前のもう一つの全国大会（夏なら同じ年の春、
+/// 春なら前の年の夏）も優勝している・<see cref="KnowsAll"/>＝学校の初めからの記録を全部持っているか（転任先の学校は、来る前の
+/// 優勝を数えられない＝「初」と書かない）。
+/// </summary>
+public sealed record ChampionPast(int Titles, int YearsSince, int Streak, bool OtherNational, bool KnowsAll)
+{
+    public static readonly ChampionPast None = new(0, 0, 0, false, true);
+
+    /// <summary>歴代大会の記録から数える。<paramref name="year"/>＝今回の年度・<paramref name="since"/>＝いまの学校に来た年度。</summary>
+    public static ChampionPast From(IEnumerable<TournamentHistoryEntry> history, TournamentKind kind, int year, int since)
+    {
+        var won = new HashSet<int>();
+        bool other = false;
+        foreach (var e in history)
+        {
+            if (!e.ManagerIsChampion || e.Year < since) continue;
+            if (e.Kind == kind && e.Year < year) won.Add(e.Year);
+            // センバツは年度の終わり（3月）＝夏の甲子園の「同じ年の春」は1つ前の年度、センバツの「前の年の夏」は同じ年度
+            if (kind == TournamentKind.SummerKoshien && e.Kind == TournamentKind.SenbatsuKoshien && e.Year == year - 1) other = true;
+            if (kind == TournamentKind.SenbatsuKoshien && e.Kind == TournamentKind.SummerKoshien && e.Year == year) other = true;
+        }
+        int streak = 0;
+        while (won.Contains(year - 1 - streak)) streak++;
+        return new ChampionPast(won.Count, won.Count > 0 ? year - won.Max() : 0, streak, other, since <= 1);
+    }
+}
+
+/// <summary>紙面の色合い。</summary>
+public enum ChampionTone
+{
+    /// <summary>初めて・ふつうの優勝（赤）。</summary>
+    First,
+    /// <summary>2度目からの優勝（青）。</summary>
+    Again,
+    /// <summary>連覇・春夏連覇（金）。</summary>
+    Streak,
+}
+
 /// <summary>号外の材料。試合の結果のほかは、大会の側（画面）が渡す。</summary>
 public sealed record ChampionExtraInput
 {
@@ -28,8 +69,12 @@ public sealed record ChampionExtraInput
     public int Day { get; init; }
     /// <summary>夏の県大会だけ: 今回の甲子園が何年ぶり何回目か（<see cref="AppearanceLabel.For"/>。初めてなら「初出場」）。</summary>
     public string KoshienAppearance { get; init; } = "";
-    /// <summary>全国大会だけ: この大会で前に優勝したことがあるか。</summary>
+    /// <summary>全国大会だけ: 学校として、この大会で前に優勝したことがあるか（いまの監督が来る前も含む）。</summary>
     public bool WonBefore { get; init; }
+    /// <summary>これまでの優勝。</summary>
+    public ChampionPast Past { get; init; } = ChampionPast.None;
+    /// <summary>夏の県大会だけ: 同じ年のセンバツにも出ていたか。</summary>
+    public bool SpringAppearance { get; init; }
     /// <summary>自校の選手ID → 学年（1〜3）。分からない選手は載せない。</summary>
     public IReadOnlyDictionary<int, int> Grades { get; init; } = new Dictionary<int, int>();
     /// <summary>決勝より前の勝ち上がり（1回戦から順に）。</summary>
@@ -49,6 +94,7 @@ public sealed record ChampionExtraPage
     public required string TopAccent { get; init; }
     public required string SideHeadline { get; init; }
     public required ChampionHero Hero { get; init; }
+    public ChampionTone Tone { get; init; }
     public required string MainTitle { get; init; }
     /// <summary>記事（文ごと）。枠に入らないときは後ろの文から落とす。</summary>
     public required IReadOnlyList<string> MainText { get; init; }
@@ -93,6 +139,7 @@ public static class ChampionExtra
             TopAccent = accent,
             SideHeadline = SideHeadline(g),
             Hero = hero,
+            Tone = ToneOf(input),
             MainTitle = mainTitle,
             MainText = main,
             SubTitle = subTitle,
@@ -101,8 +148,7 @@ public static class ChampionExtra
             Home = Line(g, away: false),
             Batteries = Batteries(g),
             LongHits = LongHits(g),
-            Congratulation = "祝 " + (input.Kind == TournamentKind.Summer ? DisplayNames.Current.Koshien + "出場"
-                : IsNational(input.Kind) ? "全国優勝" : "優勝"),
+            Congratulation = "祝 " + Congratulated(input),
             Road = road,
         };
     }
@@ -168,14 +214,43 @@ public static class ChampionExtra
         string koshien = DisplayNames.Current.Koshien;
         string tail = g.In.Kind switch
         {
-            TournamentKind.Summer => SideAppearance(g.In.KoshienAppearance, koshien),
-            TournamentKind.SummerKoshien => "夏の頂点",
-            TournamentKind.SenbatsuKoshien => "春の頂点",
-            TournamentKind.Jingu => "神宮制す",
-            TournamentKind.Spring or TournamentKind.SpringRegional => "春の" + g.In.Area + "制す",
-            _ => "秋の" + g.In.Area + "制す",
+            TournamentKind.Summer => g.In.SpringAppearance ? "春夏連続" + koshien : SideAppearance(g.In.KoshienAppearance, koshien),
+            TournamentKind.SummerKoshien => SideNational(g.In, "夏"),
+            TournamentKind.SenbatsuKoshien => SideNational(g.In, "春"),
+            TournamentKind.Jingu => SideTitle(g.In.Past, "神宮"),
+            TournamentKind.Spring or TournamentKind.SpringRegional => SideTitle(g.In.Past, "春の" + g.In.Area),
+            _ => SideTitle(g.In.Past, "秋の" + g.In.Area),
         };
         return g.Own + " " + tail;
+    }
+
+    /// <summary>全国大会: 春夏連覇 → 連覇 → 何度目 → 初めて の順に、いちばん大きな話を書く。</summary>
+    private static string SideNational(ChampionExtraInput i, string season)
+    {
+        var p = i.Past;
+        if (p.OtherNational) return season == "夏" ? "春夏連覇" : "夏春連覇";
+        if (p.Streak > 0) return season + StreakWord(p.Streak);
+        if (p.Titles > 0) return (p.Titles + 1) + "度目の日本一";
+        return i.WonBefore ? "再び日本一" : "初の日本一";
+    }
+
+    private static string SideTitle(ChampionPast p, string where)
+        => where + (p.Streak > 0 ? StreakWord(p.Streak) : p.Titles > 0 ? (p.Titles + 1) + "度目の制覇" : p.KnowsAll ? "初制覇" : "制す");
+
+    /// <summary>去年まで <paramref name="before"/> 連覇のときの、今回の言い方（2なら「連覇」）。</summary>
+    private static string StreakWord(int before) => before == 1 ? "連覇" : (before + 1) + "連覇";
+
+    private static ChampionTone ToneOf(ChampionExtraInput i)
+    {
+        if (i.Past.Streak > 0 || i.Past.OtherNational || (i.Kind == TournamentKind.Summer && i.SpringAppearance)) return ChampionTone.Streak;
+        return i.Past.Titles > 0 || i.WonBefore ? ChampionTone.Again : ChampionTone.First;
+    }
+
+    private static string Congratulated(ChampionExtraInput i)
+    {
+        if (i.Kind == TournamentKind.Summer) return DisplayNames.Current.Koshien + "出場";
+        if (i.Past.OtherNational) return i.Kind == TournamentKind.SummerKoshien ? "春夏連覇" : "夏春連覇";
+        return i.Past.Streak > 0 ? StreakWord(i.Past.Streak) : IsNational(i.Kind) ? "全国優勝" : "優勝";
     }
 
     private static string SideAppearance(string label, string koshien)
@@ -200,14 +275,15 @@ public static class ChampionExtra
             var p = g.OwnPitching.First(x => x.SourceId == hero.PlayerId && PlayerNameGenerator.Surname(x.Name) == hero.Surname);
             bool alone = g.CompleteGame;
             s.Add((g.OwnPitching[0] == p ? "先発の" : "") + Person(g, p.Name, p.SourceId, "投手") + "が"
-                + (alone ? Kanji(g.Innings) + "回を一人で投げ切った。" : Kanji(p.Outs / 3) + "回を投げた。"));
+                + (alone ? Kanji(g.Innings) + "回を一人で投げ切った。" : p.Outs >= 3 ? Kanji(p.Outs / 3) + "回を投げた。" : "試合を締めた。"));
             s.Add(p.StrikeOuts > 0
                 ? Count(p.StrikeOuts) + "の三振を奪い、" + (p.Runs == 0 ? "得点を許さなかった。" : Kanji(p.Runs) + "失点に抑えた。")
                 : p.Runs == 0 ? "得点を許さなかった。" : Kanji(p.Runs) + "失点だった。");
             if (alone && g.LastOut is { } o)
                 s.Add((g.OwnRuns - g.OppRuns == 1 ? "一点差の" : "") + InningKanji(g.Innings) + "も、二死から最後の打者を" + OutWord(o)
-                    + (o.Result == PlateAppearanceResult.Strikeout ? "に取り" : "に打ち取り") + "、マウンドで両手を突き上げた。");
-            return (p.Runs == 0 && alone ? "一点も許さず" : alone ? "最後まで投げ切る" : "流れを渡さず", s);
+                    + (o.Result == PlateAppearanceResult.Strikeout ? "に取り" : "に打ち取り") + "、" + g.Pick("マウンドで両手を突き上げた。", "両手を空へ突き上げた。", "駆け寄る仲間に囲まれた。"));
+            return (p.Runs == 0 && alone ? g.Pick("一点も許さず", "ゼロを並べる", "本塁を踏ませず")
+                : alone ? g.Pick("最後まで投げ切る", "一人で投げ抜く", "マウンドを譲らず") : g.Pick("流れを渡さず", "試合をつくる"), s);
         }
 
         var b = g.OwnBatting.FirstOrDefault(x => x.SourceId == hero.PlayerId && PlayerNameGenerator.Surname(x.Name) == hero.Surname);
@@ -234,7 +310,8 @@ public static class ChampionExtra
         }
         if (b is not null && (b.Hits >= 2 || b.Rbi >= 2))
             s.Add("この日は" + (b.Hits > 0 ? Kanji(b.Hits) + "安打" : "") + (b.Rbi > 0 ? Kanji(b.Rbi) + "打点" : "") + "の活躍だった。");
-        return (g.Walkoff ? "最後に決めた" : g.Decisive?.BatterSourceId == hero.PlayerId ? "勝負を決めた一打" : "打線を引っ張る", s);
+        return (g.Walkoff ? g.Pick("最後に決めた", "一振りで決着", "劇的な幕切れ")
+            : g.Decisive?.BatterSourceId == hero.PlayerId ? g.Pick("勝負を決めた一打", "試合を動かす", "値千金の一打") : g.Pick("打線を引っ張る", "打ちまくる"), s);
     }
 
     /// <summary>主役が投手のとき: 点の入り方。</summary>
@@ -294,7 +371,7 @@ public static class ChampionExtra
             title = "継投で守り切る";
         }
         if (g.LastOut is { } o)
-            s.Add("最後の打者を" + OutWord(o) + (o.Result == PlateAppearanceResult.Strikeout ? "に取ると" : "に打ち取ると") + "、ベンチから全員がマウンドへ駆け寄った。");
+            s.Add("最後の打者を" + OutWord(o) + (o.Result == PlateAppearanceResult.Strikeout ? "に取ると" : "に打ち取ると") + "、" + g.Pick("ベンチから全員がマウンドへ駆け寄った。", "マウンドに歓喜の輪ができた。", "選手が次々とマウンドへ集まった。"));
         int close = g.In.Road.Count(r => r.OwnScore - r.OpponentScore == 1);
         if (close >= 2) s.Add("一点差の試合を" + Tsu(close) + "勝ち抜いての決勝だった。");
         return (title, s);
@@ -372,10 +449,15 @@ public static class ChampionExtra
         if (i.Kind == TournamentKind.Summer)
         {
             string koshien = DisplayNames.Current.Koshien;
+            if (i.SpringAppearance) return "春夏連続の" + koshien + "出場を決めた";
             return i.KoshienAppearance == "初出場" ? "初めての" + koshien + "出場を決めた"
                 : i.KoshienAppearance.Length > 0 ? KanjiDigits(i.KoshienAppearance) + "の" + koshien + "出場を決めた" : koshien + "出場を決めた";
         }
-        return IsNational(i.Kind) && !i.WonBefore ? "初めての優勝を果たした" : "優勝を果たした";
+        var p = i.Past;
+        if (p.OtherNational) return i.Kind == TournamentKind.SummerKoshien ? "春夏連覇を達成した" : "夏春連覇を達成した";
+        if (p.Streak > 0) return (p.Streak == 1 ? "二" : Kanji(p.Streak + 1)) + "連覇を達成した";
+        if (p.Titles > 0) return Kanji(p.YearsSince) + "年ぶり" + Kanji(p.Titles + 1) + "度目の優勝を果たした";
+        return i.WonBefore || !(IsNational(i.Kind) || p.KnowsAll) ? "優勝を果たした" : "初めての優勝を果たした";
     }
 
     private static string Person(Game g, string name, int? id, string role)
@@ -522,6 +604,9 @@ public static class ChampionExtra
                 && last.Result is PlateAppearanceResult.Strikeout or PlateAppearanceResult.InPlayOut)
                 LastOut = last;
         }
+
+        /// <summary>言い換えを1つ選ぶ（日付と得点で決まる＝同じ試合ならいつも同じ紙面・乱数は使わない）。</summary>
+        public string Pick(params string[] words) => words[(In.Day * 3 + OwnRuns * 5 + OppRuns * 7 + In.Result.TotalPitches) % words.Length];
 
         private PlayLogEntry? FindDecisive()
         {

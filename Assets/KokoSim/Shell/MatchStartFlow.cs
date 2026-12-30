@@ -116,7 +116,7 @@ namespace KokoSim.Unity.Shell
             int own = NationService.ManagerSchoolId, pref = NationService.PrefectureId;
             var record = session.Records.For(own);
             var (month, day) = session.DateOf(kind, session.Runner.NextMatchDay);
-            int year = SeasonClock.CalendarYear(GameClock.YearIndex, GameClock.Week);
+            int yearIndex = GameClock.YearIndex, year = SeasonClock.TournamentCalendarYear(kind, yearIndex);
             var road = new System.Collections.Generic.List<ChampionRoadGame>();
             foreach (var m in session.Runner.BuildBracketView().Matches)
             {
@@ -135,6 +135,8 @@ namespace KokoSim.Unity.Shell
                 KoshienAppearance = kind == KokoSim.Engine.Season.TournamentKind.Summer
                     ? AppearanceLabel.For(record.SummerAppearances, record.LastSummerYear, year, record.SummerStreak) : "",
                 WonBefore = (kind == KokoSim.Engine.Season.TournamentKind.SummerKoshien ? record.SummerBestResult : record.SpringBestResult) == BestResult.Champion,
+                SpringAppearance = kind == KokoSim.Engine.Season.TournamentKind.Summer && record.LastSpringYear == year,
+                Past = ChampionPast.From(session.History.Entries, kind, yearIndex, session.PostingHistory.CurrentStartYearIndex),
                 Year = year, Month = month, Day = day, Road = road, Grades = grades,
             };
             return title;

@@ -27,6 +27,14 @@
 .cp-sky { position: absolute; left: 944px; top: 0; width: 306px; height: 708px; background-color: rgb(214, 230, 248); }
 .cp-side { position: absolute; right: 0; top: 0; width: 126px; height: 708px; background-color: var(--cp-red); }
 
+/* 2度目からの優勝＝青い帯・連覇＝金の帯（文字の色は ChampionPaperView） */
+.cp--again .cp-side { background-color: var(--cp-blue); }
+.cp--again .cp-sky { background-color: rgb(250, 226, 222); }
+.cp--again .cp-tag--main { background-color: var(--cp-red); }
+.cp--streak .cp-side { background-color: rgb(255, 196, 0); }
+.cp--streak .cp-sky { background-color: rgb(255, 243, 199); }
+.cp--streak .cp-tag--main { background-color: var(--cp-red); }
+
 /* 見出し */
 .cp-top { position: absolute; left: 0; top: 0; width: 1070px; height: 66px; flex-direction: row; align-items: center; padding-left: 20px; background-color: var(--cp-ink); }
 .cp-top__t { font-size: 42px; color: rgb(255, 255, 255); }

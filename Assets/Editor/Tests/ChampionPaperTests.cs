@@ -111,6 +111,19 @@ namespace KokoSim.EditorTests
             Assert.That(next, Is.EqualTo(0));
         }
 
+        [TestCase(ChampionTone.First, false, false)]
+        [TestCase(ChampionTone.Again, true, false)]
+        [TestCase(ChampionTone.Streak, false, true)]
+        public void Paper_ChangesItsColors_WithTheKindOfTitle(ChampionTone tone, bool again, bool streak)
+        {
+            var host = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/Components/ChampionPaper.uxml").Instantiate();
+            var view = new ChampionPaperView(host, () => { });
+            view.Open(Page(9) with { Tone = ChampionTone.Streak }, "", false, null, null);   // 前の紙面の色が残らないこと
+            view.Open(Page(9) with { Tone = tone }, "", false, null, null);
+            var root = host.Q("cp-root");
+            Assert.That((root.ClassListContains("cp--again"), root.ClassListContains("cp--streak")), Is.EqualTo((again, streak)));
+        }
+
         // ── 写真 ──
 
         /// <summary>主役の写真が撮れて、利き手がどちらでも主役が枠の中にいる。撮り終わったら、喜びの場面は残らない。</summary>
