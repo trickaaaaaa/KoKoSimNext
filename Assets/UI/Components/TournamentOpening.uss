@@ -1,0 +1,38 @@
+/* ═════════════════════════════════════════════════
+   TournamentOpening.uss — 大会の開幕の幕（ホームの全画面の幕・設計書06 §3.10c）
+   絵はタイトル画面と同じ物。帯の色は自校の色を C# が流し込む。数字の下は暗い地を敷いて、絵と字を重ねない。
+   ═════════════════════════════════════════════════ */
+.to-host { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
+
+.to {
+    --to-gold: #E8C76A;
+    --to-gold-pale: #F3DC94;
+    flex-grow: 1;
+    background-color: var(--sbk-night);
+    background-image: url("project:///Assets/UI/Images/title/title-koshien-watercolor.jpeg");
+    background-size: cover;
+    background-position: center top;
+}
+.to Label { margin: 0; padding: 0; }
+
+.to-band-box { position: absolute; left: 0; right: 0; top: 64px; height: 356px; }
+.to-band { position: absolute; left: 0; right: 0; top: 0; bottom: 0; padding: 12px 0; justify-content: space-between; }
+.to-band__line { height: 3px; background-color: var(--to-gold); }
+.to-title { flex-grow: 1; align-items: center; justify-content: center; }
+.to-season { font-size: 40px; color: var(--to-gold-pale); letter-spacing: 6px; }
+.to-name { font-size: 92px; color: var(--color-on-fill); letter-spacing: 6px; white-space: nowrap; }
+.to-name--long { font-size: 66px; letter-spacing: 2px; }
+.to-open { font-size: 56px; color: var(--color-on-fill); }
+
+.to-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 268px; background-color: var(--sbk-night); }
+.to-facts { flex-grow: 1; flex-direction: row; justify-content: center; align-items: center; }
+.to-fact { align-items: center; margin: 0 44px; }
+.to-fact__k { font-size: 24px; color: var(--color-on-fill); }
+.to-fact__v { flex-direction: row; align-items: center; height: 116px; }
+.to-num { font-size: 80px; color: var(--color-on-fill); }
+.to-unit { font-size: 32px; color: var(--color-on-fill); }
+.to .to-unit { margin-left: 8px; padding-top: 30px; }
+.to-opponent { font-size: 60px; color: var(--color-on-fill); white-space: nowrap; }
+.to-opponent--long { font-size: 42px; }
+.to-opponent__rank { margin-left: 16px; }
+.to-opponent__rank .rank-chip { width: 58px; min-width: 58px; height: 64px; padding: 0; margin: 0; flex-shrink: 0; }

@@ -3105,6 +3105,41 @@ screens:
       - wait: 10
       - shot: 02-captain-dialog
 
+  # 大会の開幕の幕（2026-12-30 オーナー決定「A 入場行進の幕」）。夏の県大会 → 甲子園 → 秋の地区予選。
+  - id: tournament-opening
+    name: "大会の開幕の幕（夏の県大会: 帯が開く途中→全部出た所→閉じたホーム／甲子園／秋の地区予選）"
+    steps:
+      - new_game: {seed: 1}
+      - boost_roster: {level: 95, cap: 99}
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 5
+      - call: StepShowcaseForCapture(0)
+      - advance_to_kind: Summer
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - call: StepShowcaseForCapture(0.35)
+      - wait: 2
+      - shot: 01-band
+      - call: StepShowcaseForCapture(1.2)
+      - wait: 2
+      - shot: 02-summer
+      - call: StepShowcaseForCapture(2)
+      - wait: 5
+      - shot: 03-closed
+      - advance_to_kind: SummerKoshien
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - call: StepShowcaseForCapture(1.5)
+      - wait: 2
+      - shot: 04-koshien
+      - advance_to_kind: AutumnDistrict
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - call: StepShowcaseForCapture(1.5)
+      - wait: 2
+      - shot: 05-autumn-district
+
   # 主将を決める画面（2026-12-30 オーナー決定「A 名簿と1人」）。始めた日（公式戦の欄なし）→ 引退の後 → 選び直す → 判子 → 背番号決定へ
   - id: captain-pick
     name: "主将を決める画面（始めた日→3年生が引退した後→別の選手を選ぶ→名前に判子→背番号決定の画面へ）"

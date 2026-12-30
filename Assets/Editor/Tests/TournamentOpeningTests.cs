@@ -1,0 +1,139 @@
+using KokoSim.Engine.Season;
+using KokoSim.Unity.Home;
+using KokoSim.Unity.Shell;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace KokoSim.EditorTests
+{
+    /// <summary>大会の開幕の幕（設計書06 §3.10c・2026-12-30 オーナー決定「A 入場行進の幕」）。</summary>
+    public class TournamentOpeningTests
+    {
+        private const string Uxml = "Assets/UI/Components/TournamentOpening.uxml";
+        private int _closed;
+        private UiPanelForTest _panel;
+
+        [SetUp]
+        public void SetUp()
+        {
+            SaveGameIO.StartNewSchool("舞鶴", NationService.DefaultPrefectureId, null, 42UL);
+            _closed = 0;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _panel?.Dispose();
+            _panel = null;
+            SaveGameIO.ResetForNewGame();
+        }
+
+        private TournamentOpeningView Open(TournamentOpeningFacts facts)
+        {
+            _panel = new UiPanelForTest(Uxml, 1600, 900);
+            _panel.Content.AddToClassList("to-host");
+            var view = new TournamentOpeningView(_panel.Content, () => _closed++);
+            Assert.IsTrue(view.Open(facts, Color.red));
+            _panel.Layout();
+            return view;
+        }
+
+        private static TournamentOpeningFacts Longest() => new TournamentOpeningFacts
+        {
+            Season = "2028年　夏", Name = "明治神宮野球大会（高校の部）全国の部", Schools = 189, GoalLabel = "北信越大会へ",
+            GoalSchools = 16, FirstMatch = "10月28日", Opponent = "東海大付属相模原高校", OpponentGrade = "S",
+        };
+
+        private Label L(string name) => _panel.Content.Q<Label>(name);
+        private bool Shown(string name) => _panel.Content.Q(name).resolvedStyle.display == DisplayStyle.Flex;
+
+        [Test]
+        public void SummerFacts_ComeFromTheTournamentThatJustOpened()
+        {
+            TournamentEntry.Enter(TournamentKind.Summer);
+            var s = GameSession.Current;
+            var f = TournamentOpeningFacts.Current("2026年　夏");
+            StringAssert.EndsWith(f.Name, s.Title);
+            StringAssert.DoesNotContain("年", f.Name, "年は上の段に出す");
+            Assert.AreEqual(s.Field.Count, f.Schools);
+            Assert.AreEqual((DisplayNames.Current.Koshien + "へ", 1), (f.GoalLabel, f.GoalSchools));
+            Assert.AreEqual(s.NextMatchDateLabel, f.FirstMatch);
+            Assert.AreEqual(s.Runner.NextOpponent.Name, f.Opponent);
+            Assert.AreEqual(OpponentRank.Of(s.Runner.NextOpponent).ToString(), f.OpponentGrade);
+        }
+
+        [Test]
+        public void AutumnDistrictFacts_CountTheSchoolsThatReachThePrefecturalTournament()
+        {
+            TournamentEntry.Enter(TournamentKind.Autumn);
+            Assert.AreEqual(TournamentKind.AutumnDistrict, GameSession.Current.Kind, "前提: 地区予選のある県");
+            var league = (KokoSim.Engine.Nation.Tournaments.BlockLeagueRunner)GameSession.Current.Runner;
+            var f = TournamentOpeningFacts.Current("");
+            Assert.AreEqual("県大会へ", f.GoalLabel);
+            Assert.AreEqual(league.BuildBlockViews().Count * league.AdvancePerBlock, f.GoalSchools);
+            Assert.Less(f.GoalSchools, f.Schools);
+            StringAssert.EndsWith("　秋", HomeState.Current.BannerTop);
+        }
+
+        [Test]
+        public void OutsideATournament_NothingOpens()
+        {
+            Assert.IsNull(TournamentOpeningFacts.Current(""));
+            var host = new VisualElement();
+            Assert.IsFalse(new TournamentOpeningView(null, null).Open(Longest(), Color.red));
+            Assert.AreEqual(0, host.childCount);
+        }
+
+        [Test]
+        public void ClosesByItself_Once()
+        {
+            var view = Open(Longest());
+            for (var t = 0f; t < TournamentOpeningView.HoldUntil; t += 1f / 60f) view.Tick(1f / 60f);
+            Assert.IsTrue(view.IsOpen);
+            for (var t = 0f; t < 1f; t += 1f / 60f) view.Tick(1f / 60f);
+            Assert.IsFalse(view.IsOpen);
+            Assert.AreEqual(1, _closed);
+            Assert.IsFalse(Shown(_panel.Content.name) && _panel.Content.resolvedStyle.display == DisplayStyle.Flex);
+        }
+
+        [Test]
+        public void PressClosesAtOnce()
+        {
+            var view = Open(Longest());
+            view.Tick(1f / 60f);
+            using (var e = PointerDownEvent.GetPooled())
+            {
+                e.target = L("to-name");
+                _panel.Content.panel.visualTree.SendEvent(e);
+            }
+            Assert.IsFalse(view.IsOpen);
+            Assert.AreEqual(1, _closed);
+        }
+
+        [Test]
+        public void UndecidedPartsAreLeftOut()
+        {
+            var f = Longest();
+            f.GoalLabel = "";
+            f.Opponent = "";
+            f.OpponentGrade = "";
+            Open(f);
+            Assert.IsFalse(Shown("to-goal-box"));
+            Assert.IsFalse(Shown("to-opponent-box"));
+            Assert.IsTrue(Shown("to-first"));
+        }
+
+        [Test]
+        public void LongestTextsFitOnScreen()
+        {
+            Open(Longest());
+            foreach (var l in _panel.Content.Query<Label>().ToList())
+            {
+                var b = l.worldBound;
+                Assert.GreaterOrEqual(b.width + 0.6f, UiPanelForTest.NeededWidth(l), l.name + " が欠ける");
+                Assert.IsTrue(b.xMin >= 24f && b.xMax <= 1576f, l.name + " が画面の外 " + b);
+            }
+        }
+    }
+}

@@ -16,7 +16,7 @@ namespace KokoSim.Unity.Home
     {
         private HomeState _state;
         private VisualElement _root;
-        private VisualElement _banner, _dialog, _result, _xt;
+        private VisualElement _dialog, _result, _xt;
 
         // 新チーム発足（次期主将の指名）モーダルの選択状態。RosterService.Active 内の index を持つ。
 
@@ -51,6 +51,7 @@ namespace KokoSim.Unity.Home
         // 新入部員のお披露目（監督のひとことの後に出る全画面の演出）。
         private FreshmanShowcaseView _showcase;
         private CaptainPickView _captainPick;
+        private TournamentOpeningView _opening;
 
         // 年契約の更新モーダル（issue #1034）。会話（ノベル）を読み終えたあとに開く。
         private ContractRenewalModal _renewal;
@@ -62,7 +63,6 @@ namespace KokoSim.Unity.Home
             _state = HomeState.Current;
             _root = GetComponent<UIDocument>().rootVisualElement;
 
-            _banner = _root.Q<VisualElement>("tm-banner");
             _dialog = _root.Q<VisualElement>("tm-dialog");
             _result = _root.Q<VisualElement>("tm-result");
             _xt = _root.Q<VisualElement>("xt-modal");
@@ -98,6 +98,7 @@ namespace KokoSim.Unity.Home
             _novel = new EventNovelView(_root.Q<VisualElement>("ev-novel"), OnNovelClosed);
             _showcase = new FreshmanShowcaseView(_root.Q<VisualElement>("fs-host"), OnShowcaseClosed);
             _captainPick = new CaptainPickView(_root.Q<VisualElement>("cp-host"), KokoSim.Unity.Shell.NewTeamService.Confirm, OnCaptainDecided);
+            _opening = new TournamentOpeningView(_root.Q<VisualElement>("to-host"), () => TryShowEvent());
             _renewal = new ContractRenewalModal(_root, OnRenewalClosed);
             _demoEnd = new DemoEndPanel(_root);
             _demoEnd.Bind();
@@ -171,6 +172,7 @@ namespace KokoSim.Unity.Home
             if (_novel != null) { _novel.Dispose(); _novel = null; }
             if (_showcase != null) { _showcase.Dispose(); _showcase = null; }
             if (_captainPick != null) { _captainPick.Dispose(); _captainPick = null; }
+            if (_opening != null) { _opening.Dispose(); _opening = null; }
             if (_renewal != null) { _renewal.Dispose(); _renewal = null; }
             if (_demoEnd != null) { _demoEnd.Close(); _demoEnd.Unbind(); _demoEnd = null; }
 
@@ -377,6 +379,7 @@ namespace KokoSim.Unity.Home
 #endif
             _showcase?.Tick(Time.unscaledDeltaTime);
             _captainPick?.Tick(Time.unscaledDeltaTime);
+            _opening?.Tick(Time.unscaledDeltaTime);
         }
 
 #if UNITY_EDITOR
@@ -390,6 +393,7 @@ namespace KokoSim.Unity.Home
             {
                 _showcase?.Tick(1f / 60f);
                 _captainPick?.Tick(1f / 60f);
+                _opening?.Tick(1f / 60f);
             }
         }
 #endif
@@ -645,23 +649,9 @@ namespace KokoSim.Unity.Home
             Render();   // 積んだ開幕の通知（と自校の印・#1476）を出す。呼び出し元は演出の前に描き終えている
             // 初めての公式戦の開幕: 大会の流れの説明（issue #1496）。開幕の演出が消えてから出す。
             KokoSim.Unity.Shell.TutorialService.Raise(KokoSim.Engine.Career.TutorialScene.FirstTournament);
-            if (_banner == null) { TryShowEvent(); return; }
-            SetText("tm-banner-top", _state.BannerTop);
-            SetText("tm-banner-name", _state.BannerName);
-
-            _banner.style.display = DisplayStyle.Flex;
-            _banner.BringToFront();
-            _banner.style.opacity = 0f;
-            _banner.experimental.animation.Start(0f, 1f, 350, (e, v) => e.style.opacity = v);
-            _banner.schedule.Execute(() =>
-            {
-                _banner.experimental.animation.Start(1f, 0f, 420, (e, v) => e.style.opacity = v)
-                    .OnCompleted(() =>
-                    {
-                        _banner.style.display = DisplayStyle.None;
-                        TryShowEvent();   // 積まれた会話が取り残されないよう、チュートリアルでなくても開く（issue #1845）
-                    });
-            }).ExecuteLater(1900);
+            // 閉じると、積まれた会話へ続ける（チュートリアルでなくても開く・issue #1845）。
+            if (!_opening.Open(TournamentOpeningFacts.Current(_state.BannerTop), KokoSim.Unity.Shell.SchoolAccent.ForManager()))
+                TryShowEvent();
         }
 
         private void ShowDialog()

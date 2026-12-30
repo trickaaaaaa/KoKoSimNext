@@ -1090,23 +1090,6 @@ Button.tp-subrow__next { margin-left: var(--sp-2); }   /* Button.tp-back の mar
     min-width: 360px;
 }
 
-/* 開幕バナー（全画面センター・フェード。opacity はコントローラが制御） */
-.tm-banner {
-    position: absolute;
-    left: 0; top: 0; right: 0; bottom: 0;
-    background-color: rgba(6, 12, 8, 0.88);
-    align-items: center;
-    justify-content: center;
-    display: none;
-}
-.tm-banner__inner { flex-direction: column; align-items: center; }
-.tm-banner__top { font-size: 40px; color: var(--color-lamp); letter-spacing: 3px; }
-.tm-banner__rule { height: 2px; width: 220px; background-color: var(--color-lamp); margin: 14px 0; }
-/* 開幕バナーは暗幕(0.88)の上の劇的告知＝スコアボードと同じ「暗い島は明色文字」。
-   昼で --color-chalk がインク（暗）へ反転するため、常時明色の --sb-ink-1 を使う。 */
-.tm-banner__name { font-size: 26px; color: var(--sb-ink-1); letter-spacing: 2px; }
-.tm-banner__open { font-size: 34px; color: var(--sb-ink-1); letter-spacing: 8px; margin-top: 18px; }
-
 /* 試合開始ダイアログ */
 .tm-dialog__round { font-size: 19px; color: var(--tx-1); letter-spacing: 2px; }
 .tm-dialog__vs { font-size: 24px; color: var(--color-chalk); margin-top: 6px; }

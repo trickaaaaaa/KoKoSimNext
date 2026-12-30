@@ -3,6 +3,7 @@
     <ui:Template name="TopBar" src="Components/TopBar.uxml" />
     <ui:Template name="FreshmanShowcase" src="Components/FreshmanShowcase.uxml" />
     <ui:Template name="CaptainPick" src="Components/CaptainPick.uxml" />
+    <ui:Template name="TournamentOpening" src="Components/TournamentOpening.uxml" />
     <Style src="tokens.uss" />
     <Style src="KokoSimTheme.uss" />
     <Style src="Components/components.uss" />
@@ -257,16 +258,6 @@
         </ui:VisualElement>
       </ui:VisualElement>
 
-      <!-- 大会モード: 開幕バナー（全画面センター・フェード）。既定は非表示、コントローラが出す。 -->
-      <ui:VisualElement name="tm-banner" class="ui-root tm-banner">
-        <ui:VisualElement class="tm-banner__inner">
-          <ui:Label name="tm-banner-top" class="tm-banner__top" text="2028年　夏" />
-          <ui:VisualElement class="tm-banner__rule" />
-          <ui:Label name="tm-banner-name" class="tm-banner__name" text="選手権神奈川大会" />
-          <ui:Label class="tm-banner__open" text="開　幕" />
-        </ui:VisualElement>
-      </ui:VisualElement>
-
       <!-- 大会モード: 試合開始ダイアログ（はい／いいえ）。 -->
       <ui:VisualElement name="tm-dialog" class="ui-root tm-scrim">
         <ui:VisualElement class="tm-card">
@@ -359,5 +350,7 @@
       <ui:Instance template="FreshmanShowcase" name="fs-host" class="fs-host" />
       <!-- 主将を決める画面（全画面の幕・中身は CaptainPickView） -->
       <ui:Instance template="CaptainPick" name="cp-host" class="cp-host" />
+      <!-- 大会の開幕（全画面の幕・中身は TournamentOpeningView） -->
+      <ui:Instance template="TournamentOpening" name="to-host" class="to-host" />
     </ui:VisualElement>
 </ui:UXML>
