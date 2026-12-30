@@ -1,4 +1,5 @@
 """tools/stadium-import.py・tools/stadium-auto/{batch,run}.py の試験（issue #3004 の項目2〜5）。"""
+import glob
 import importlib.util
 import json
 import os
@@ -28,6 +29,29 @@ def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
         f.write(text)
+
+
+class HomePlate(unittest.TestCase):
+    """全球場のホームベースが五角形（投手側が平ら・捕手側がとがる。issue #3553）"""
+
+    H = 0.215
+    SHAPE = {(-H, H), (H, H), (H, 0.0), (0.0, -H), (-H, 0.0)}
+
+    def test_every_stadium(self):
+        objs = sorted(glob.glob(os.path.join(TOOLS, "..", "data", "stadiums", "*.obj")))
+        self.assertGreater(len(objs), 40)
+        for path in objs:
+            with self.subTest(os.path.basename(path)):
+                V, groups, _ = si.parse_obj(path)
+                faces = [f for _, f in groups["home_plate"]]
+                self.assertEqual({(V[i][0], V[i][2]) for f in faces for i in f}, self.SHAPE)
+                area = 0.0
+                for a, b, c in faces:
+                    (ax, _, az), (bx, _, bz), (cx, _, cz) = V[a], V[b], V[c]
+                    up = (bz - az) * (cx - ax) - (bx - ax) * (cz - az)
+                    self.assertGreater(up, 0.0, "裏返しの面がある（上から見えない）")
+                    area += up / 2.0
+                self.assertAlmostEqual(area, 0.43 * 0.43 * 0.75, places=6)   # 重なりも穴も無い
 
 
 class MtlTransparency(unittest.TestCase):

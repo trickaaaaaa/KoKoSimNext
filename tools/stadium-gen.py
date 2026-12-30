@@ -390,9 +390,13 @@ def build_infield(M):
     M.grp("base_second", "white")
     M.box(0.0, 0.0, 2 * P.BASE_XY, P.BASE_SZ, P.BASE_TH, P.BASE_SZ, 45.0 * D2R)
 
+    # 本塁は五角形（投手側が平ら・捕手側がとがる。issue #3553）。幅と奥行きは同じで、中心は原点のまま
     y, h = P.MARK_Y, P.PLATE / 2.0
     M.grp("home_plate", "white")
-    M.quad((-h, y, -h), (h, y, -h), (h, y, h), (-h, y, h), (0, 1, 0))
+    tip, up = (0.0, y, -h), (0, 1, 0)
+    M.tri(tip, (h, y, 0.0), (h, y, h), up)
+    M.tri(tip, (h, y, h), (-h, y, h), up)
+    M.tri(tip, (-h, y, h), (-h, y, 0.0), up)
 
     M.grp("batter_boxes", "white")
     w = P.LINE_W
