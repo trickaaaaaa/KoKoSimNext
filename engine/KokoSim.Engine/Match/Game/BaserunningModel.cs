@@ -503,6 +503,21 @@ public static class BaserunningModel
         return (scorer, advanced);
     }
 
+    /// <summary>
+    /// 3アウト目で得点が認められなかった三塁走者を三塁へ戻す（issue #3533）。<see cref="ApplyBunt"/> で押し出されて
+    /// 後ろから進んできた走者がいれば、1つずつ元の塁へ下げる（上書きすると、その走者が残塁の記録から消える）。
+    /// </summary>
+    public static void HoldAtThird(BaseState bases, Player runner)
+    {
+        var fromSecond = bases.Third;
+        bases.Third = runner;
+        if (fromSecond is null) return;
+        var fromFirst = bases.Second;
+        bases.Second = fromSecond;
+        if (fromFirst is null) return;
+        bases.First = fromFirst;   // 満塁で打者がアウト＝一塁は空いている
+    }
+
     private static (int, int) ApplyWalk(BaseState bases, Player batter, Player? r1, Player? r2, Player? r3,
         List<RunnerMove>? mv)
     {

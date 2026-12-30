@@ -251,4 +251,53 @@ public sealed class BuntForceAdvanceTests
         }
         Assert.True(outsSeen > 0);
     }
+
+    /// <summary>3アウト目で得点にならないとき、押し出された走者も元の塁へ戻す＝誰も記録から消えない（issue #3533）。</summary>
+    [Theory]
+    [InlineData(BuntResult.SacrificeSuccess)]
+    [InlineData(BuntResult.ForceOutAtSecond)]
+    [InlineData(BuntResult.ForceOutAtThird)]
+    public void BasesLoaded_ThirdOut_KeepsEveryRunnerWhoWasNotPutOut(BuntResult outcome)
+    {
+        var (bases, b, r1, r2, r3) = Setup(true, true, true);
+        var (scorer, _) = BaserunningModel.ApplyBunt(bases, b, outcome);
+        Assert.Same(r3, scorer);
+        BaserunningModel.HoldAtThird(bases, scorer!);
+
+        Assert.Same(r3, bases.Third);
+        Assert.Same(outcome == BuntResult.ForceOutAtThird ? r1 : r2, bases.Second);
+        Assert.Same(outcome == BuntResult.SacrificeSuccess ? r1 : b, bases.First);
+    }
+
+    /// <summary>二三塁のスクイズ: 三塁走者を外してから進めるので、二塁走者が三塁へ来ている。得点にならなければ二塁へ戻す。</summary>
+    [Fact]
+    public void SecondAndThird_ThirdOut_TheRunnerFromSecondGoesBack()
+    {
+        var (bases, b, _, r2, r3) = Setup(false, true, true);
+        bases.Third = null;
+        BaserunningModel.ApplyBunt(bases, b, BuntResult.SacrificeSuccess);
+        BaserunningModel.HoldAtThird(bases, r3!);
+        Assert.Null(bases.First);
+        Assert.Same(r2, bases.Second);
+        Assert.Same(r3, bases.Third);
+    }
+
+    /// <summary>2アウトからの小フライは、捕った時点で終わり＝一塁走者を刺す送球も、2回目のアウトの宣告も出さない（issue #3533）。</summary>
+    [Fact]
+    public void PopUp_WithTwoOuts_IsNeverADoublePlay()
+    {
+        int popups = 0, doubled = 0;
+        for (ulong seed = 1; seed <= 1500; seed++)
+            foreach (var outs in new[] { 0, 2 })
+            {
+                var play = BuntOnce(seed, outs)?.Play;
+                if (play?.Result is not ("小フライ" or "小フライ併殺")) continue;
+                if (outs == 0) { if (play.Result == "小フライ併殺") doubled++; continue; }
+                popups++;
+                Assert.Equal("小フライ", play.Result);
+                Assert.Single(play.Judgements, j => j.Kind == KokoSim.Engine.Match.Timeline.JudgementKind.Out);
+            }
+        Assert.True(popups > 5, $"2アウトの小フライが足りない {popups}");
+        Assert.True(doubled > 0, "前提: 0アウトなら小フライ併殺は起きる");
+    }
 }
