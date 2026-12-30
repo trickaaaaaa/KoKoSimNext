@@ -2667,6 +2667,8 @@ public static partial class GameEngine
             var preFirstPlayer = bases.First;
             var preSecondPlayer = bases.Second;
             var preThirdPlayer = bases.Third;
+            // 三塁走者が読んだ内野の深さ（得点が入る前の状況で決める。判定の R3Depth と同じ・issue #3520）
+            var infieldRead = RunFromThirdEndsGame() ? DefenseDepth.In : ballTactics.Infield;
             var outsBefore = outs;
             // 本塁クロスプレーの受傷候補（設計書03 §3.5）。刺された走者を個別に特定する経路が無いため、
             // 本塁を狙う可能性が最も高い先行走者を候補にする（観測用の近似。判定には一切使わない）。
@@ -2806,7 +2808,8 @@ public static partial class GameEngine
             // タイムラインへ走者レッグを合成（CHANGELOG 32: 走者進塁の動きも再生対象）。
             var timeline = ComposePlateAppearanceTimeline(
                 res, runnerMoves, batterSafeOnFc, ctx, paBaserunning, defense,
-                preFirst, preSecond, preThird, preFirstPlayer, preSecondPlayer, preThirdPlayer, outsBefore, extraOuts);
+                preFirst, preSecond, preThird, preFirstPlayer, preSecondPlayer, preThirdPlayer, outsBefore, extraOuts,
+                infieldRead);
 
             // 振り逃げ（第3ストライク不捕球, design-14 P1-2）: 一塁空き or 2アウトの三振でのみ判定。
             // 0 を渡す(DropThirdStrikeReachProb=0・無効)と分岐自体に入らずrng消費ゼロ。投手にはKを計上したまま
@@ -3009,7 +3012,8 @@ public static partial class GameEngine
         AtBatResult res, IReadOnlyList<RunnerMove> runnerMoves, bool batterSafeOnFc,
         GameContext ctx, BaserunningCoefficients paBaserunning, TeamState defense,
         bool preFirst, bool preSecond, bool preThird,
-        Player? preFirstPlayer, Player? preSecondPlayer, Player? preThirdPlayer, int outsBefore, int extraOuts)
+        Player? preFirstPlayer, Player? preSecondPlayer, Player? preThirdPlayer, int outsBefore, int extraOuts,
+        DefenseDepth infield)
     {
         var timeline = res.Timeline;
         // 悪送球を拾い直してアウト（issue #1735）: 走者がいても、併殺・封殺・転送などで最初の送球を差し替える
@@ -3165,7 +3169,7 @@ public static partial class GameEngine
             timeline = Match.Timeline.TimelineBuilder.AppendHeldRunners(
                 timeline, preFirst, preSecond, preThird,
                 preFirstPlayer, preSecondPlayer, preThirdPlayer,
-                runnerMoves, ctx.Field, outsBefore, res.Play, paBaserunning, endsInning: outsBefore + extraOuts + (batterSafeOnFc ? 0 : 1) >= 3);
+                runnerMoves, ctx.Field, outsBefore, res.Play, paBaserunning, endsInning: outsBefore + extraOuts + (batterSafeOnFc ? 0 : 1) >= 3, infield: infield);
 
             // ゴロの進塁打で二塁走者が三塁で刺された（issue #801）: 打者を取った一塁から三塁へ転送する。
             // 判定はこの転送との勝負で決まっているのに、絵には一塁への送球しか無かった。

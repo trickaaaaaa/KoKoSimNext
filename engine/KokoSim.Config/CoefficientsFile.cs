@@ -1465,6 +1465,7 @@ public static class CoefficientsLoader
         public double HomeSuccessBias { get; set; } = D.HomeSuccessBias;
         public double OutfieldHomeSuccessBias { get; set; } = D.OutfieldHomeSuccessBias;
         public double HomeGrounderStartDelaySeconds { get; set; } = D.HomeGrounderStartDelaySeconds;
+        public double HomeGrounderNormalDepthStartDelaySeconds { get; set; } = D.HomeGrounderNormalDepthStartDelaySeconds;
         public double NormalDepthHomeThrowMaxRunnerSuccess { get; set; } = D.NormalDepthHomeThrowMaxRunnerSuccess;
         // 本塁でのダブルタッチアウト（issue #984, OPEN-QUESTIONS Q27選択肢2）
         public double HomeDoubleTagSeconds { get; set; } = D.HomeDoubleTagSeconds;
@@ -1689,6 +1690,7 @@ public static class CoefficientsLoader
             HomeSuccessBias = HomeSuccessBias,
             OutfieldHomeSuccessBias = OutfieldHomeSuccessBias,
             HomeGrounderStartDelaySeconds = HomeGrounderStartDelaySeconds,
+            HomeGrounderNormalDepthStartDelaySeconds = HomeGrounderNormalDepthStartDelaySeconds,
             NormalDepthHomeThrowMaxRunnerSuccess = NormalDepthHomeThrowMaxRunnerSuccess,
             HomeDoubleTagSeconds = HomeDoubleTagSeconds,
             HomeDoubleTagSuccessBias = HomeDoubleTagSuccessBias,

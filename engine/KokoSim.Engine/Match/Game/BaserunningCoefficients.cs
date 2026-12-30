@@ -561,6 +561,13 @@ public sealed record BaserunningCoefficients
     /// ヒットの走者(既に進行中)と違い、打球を読んでから走り出すぶん遅い＝内野前進で刺せる余地を作る。
     /// 1.55 で「内野前進は生還率を抑える(通常より下)＝AIの前進判断が正しく報われる」。</summary>
     public double HomeGrounderStartDelaySeconds { get; init; } = 1.55;
+    /// <summary>内野が普通の守備位置のとき、ゴロで三塁走者が本塁へ走り出すまでの遅れ[s]（issue #3520）。前進守備の
+    /// <see cref="HomeGrounderStartDelaySeconds"/> と分ける＝内野が前に来ていなければ、走者は早く走り出せる。</summary>
+    public double HomeGrounderNormalDepthStartDelaySeconds { get; init; } = 0.90;
+
+    /// <summary>ゴロで三塁走者が本塁へ走り出すまでの遅れ[s]を、内野の守備位置から決める。判定と絵が必ずこの1つを読む（issue #3520）。</summary>
+    public double HomeGrounderDelayFor(Tactics.DefenseDepth infield)
+        => infield == Tactics.DefenseDepth.In ? HomeGrounderStartDelaySeconds : HomeGrounderNormalDepthStartDelaySeconds;
     /// <summary>通常守備（G1）で三塁走者の生還見込み（P_r3_safe）がこれを超えたら、守備は本塁を狙わず
     /// 一塁で確実に打者を取る（1点は渡すが追加アウトのリスクを負わない。issue #1788・design-12 §4.6）。
     /// 前進（<see cref="HomeGrounderStartDelaySeconds"/> と同じ送り判定だが本塁投げが常時＝このノブ自体を

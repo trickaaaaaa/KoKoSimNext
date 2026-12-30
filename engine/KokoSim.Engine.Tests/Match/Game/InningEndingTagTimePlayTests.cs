@@ -59,7 +59,7 @@ public sealed class InningEndingTagTimePlayTests
         for (var i = 0; i < 400; i++)
         {
             var r3 = new Player { Speed = 99, Baserunning = 99 };
-            var (runs, extraOuts, tagOut, scored, bases) = Once(r3, rng, AltFriendly with { HomeGrounderStartDelaySeconds = 0.0 }, fieldedAt: 2.1, batterToFirst: BatterToFirstFor36);
+            var (runs, extraOuts, tagOut, scored, bases) = Once(r3, rng, AltFriendly with { HomeGrounderNormalDepthStartDelaySeconds = 0.0 }, fieldedAt: 2.1, batterToFirst: BatterToFirstFor36);
             if (!tagOut) continue;
             tagOuts++;
             Assert.Equal(1, extraOuts); // 1死から打者の一塁アウト＋二塁のタッチ＝3アウト目
@@ -78,7 +78,7 @@ public sealed class InningEndingTagTimePlayTests
         for (var i = 0; i < 400; i++)
         {
             var r3 = new Player { Speed = 1, Baserunning = 1 };
-            var (runs, _, tagOut, scored, _) = Once(r3, rng, AltFriendly with { HomeGrounderStartDelaySeconds = 30.0 });
+            var (runs, _, tagOut, scored, _) = Once(r3, rng, AltFriendly with { HomeGrounderNormalDepthStartDelaySeconds = 30.0 });
             if (!tagOut) continue;
             tagOuts++;
             Assert.False(scored, "走者がタッチより遅れて本塁へ着くなら得点は無い");
