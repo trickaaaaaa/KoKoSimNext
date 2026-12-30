@@ -81,16 +81,20 @@ namespace KokoSim.EditorTests
             Assert.That(best, Is.GreaterThan(0.86f), "前の腕の伸び（1で伸び切り）");
         }
 
-        /// <summary>頭のすぐ後ろを通るバットが、ヘルメットへ入らない。構え・トップ・振り抜き・見逃しの戻りまで。</summary>
+        /// <summary>
+        /// 頭のすぐ後ろを通るバットが、ヘルメットへ入らない。構え・トップ・振り抜きと、構えへ戻り切るまで。
+        /// 旧は、空振りとファウルの戻りを見ておらず、バットが頭を突き抜けていた（issue #3518）。
+        /// </summary>
         [Test]
-        public void TheBatNeverEntersTheHelmet([Values(false, true)] bool left, [Values(DuelPitchOutcome.FoulContact, DuelPitchOutcome.Take)] DuelPitchOutcome outcome)
+        public void TheBatNeverEntersTheHelmet([Values(false, true)] bool left, [Values(DuelPitchOutcome.FoulContact, DuelPitchOutcome.SwingMiss, DuelPitchOutcome.Take)] DuelPitchOutcome outcome)
         {
-            foreach (var s in Record(outcome, left, after: outcome == DuelPitchOutcome.Take ? 1.4f : 0.5f, gap: true))
+            var l = Record(outcome, left, after: 2.0f, gap: true); Assert.That(l[^1].Swing, Is.False, "前提: 構えへ戻るところまで録れている");
+            foreach (var s in l)
                 Assert.That(s.Gap, Is.GreaterThan(0.01f), $"バットとヘルメットのすき間[m]（収録 {s.Clip:F2} 秒・打撃の収録={s.Swing}）");
         }
 
         /// <summary>ヘルメットの全頂点から、その位置のバットの太さを引いたすき間。</summary>
-        private sealed class BatHelmetGap
+        internal sealed class BatHelmetGap
         {
             private const int Bins = 80;
             private readonly Transform _bat; private readonly List<(Transform T, Vector3[] V)> _shell = new(); private readonly float[] _radius = new float[Bins]; private readonly float _lo = 9f, _hi = -9f;
