@@ -4367,3 +4367,36 @@ captures:
     attempts: 1
     video: {from: judgement-2.6, to: end, fps: 30}
     probes: [TagOutDiag, FielderDiag, FieldCatchDiag]
+
+  # ── 2アウト・フルカウントの自動スタート（issue #3567）──
+  - id: full-count-single-3567
+    name: "2死一塁フルカウントの中前打。打った時にはもう走っていて三塁へ着く（issue #3567）"
+    scenario: full-count-single-lab
+    manager: away
+    view: panel
+    attempts: 1
+    video: {from: start, to: end, fps: 30}
+
+  - id: full-count-foul-3567
+    name: "2死一塁フルカウントのファウルフライ。走り出してから歩いて戻る（issue #3567）"
+    scenario: full-count-foul-lab
+    manager: away
+    view: panel
+    attempts: 1
+    video: {from: start, to: end, fps: 30}
+
+  - id: full-count-loaded-3567
+    name: "2死満塁フルカウントの遊ゴロ。3人とも走っている（issue #3567）"
+    scenario: full-count-loaded-grounder-lab
+    manager: away
+    view: panel
+    attempts: 1
+    video: {from: start, to: end, fps: 30}
+
+  - id: full-count-go-3567
+    name: "2死満塁フルカウント。3人とも走るが「走った！」は出さない（issue #3567）"
+    scenario: full-count-loaded-grounder-lab
+    manager: away
+    view: panel
+    attempts: 1
+    window_calls: [FreezeLiveForCapture(false), wait_until(PitchInFlightForCapture), shot]

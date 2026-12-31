@@ -217,7 +217,8 @@ public static class BaserunningModel
         int currentOuts, BaserunningCoefficients coeff, IRandomSource rng, bool collectMoves = true,
         HomePlayContext? home = null, StartType r1Start = StartType.Normal, int errorThrowAccuracy = 50,
         Fielding.FieldingErrorKind? errorKind = null, bool r1StealBreak = false,
-        bool r2StealBreak = false, bool r3StealBreak = false, bool plainOut = false, bool r2Contact = false, bool r3Contact = false)
+        bool r2StealBreak = false, bool r3StealBreak = false, bool plainOut = false, bool r2Contact = false, bool r3Contact = false,
+        FullCountRunners fullCount = default)
     {
         var mv = collectMoves ? new List<RunnerMove>() : null;
         // 打球の無い凡打（規定球数での打ち切り・issue #1241）: 走者は動かず打者だけがアウト。旧テーブルの併殺・犠飛・野選を引かない（乱数も引かない）。
@@ -229,6 +230,9 @@ public static class BaserunningModel
         // 読みの乱数は走塁の解決より先に、一塁→二塁→三塁の順で引く（際どい打球だけ・不変条件#2）。
         var flyReads = ReadFlyRunners(result, r1, r2, r3, currentOuts, home, coeff, rng,
             r1Start, r1StealBreak, r2StealBreak, r3StealBreak, r2Contact, r3Contact);
+        // 2アウト・フルカウントで投球と同時に走っていた分（issue #3567）。早く出た秒＝負の遅れ。
+        double Early(int baseNo, Player? runner) => home is { } hc ? FullCountStart.DelayFor(fullCount, baseNo, runner, hc.Field, coeff) : 0.0;
+        double e1 = Early(1, r1), e2 = Early(2, r2), e3 = Early(3, r3);
 
         switch (result)
         {
@@ -244,14 +248,14 @@ public static class BaserunningModel
 
             case PlateAppearanceResult.Single:
             {
-                var (runs, outs, homeOuts, thirdOuts, forcedAtSecond) = ApplyRunnerAdvance(bases, batter, r1, r2, r3, currentOuts, coeff, rng, isDouble: false, mv, home, flyReads);
+                var (runs, outs, homeOuts, thirdOuts, forcedAtSecond) = ApplyRunnerAdvance(bases, batter, r1, r2, r3, currentOuts, coeff, rng, isDouble: false, mv, home, flyReads, early: (e1, e2, e3));
                 // 外野ゴロ（issue #1130）: 一塁走者が二塁で封殺された＝打者に安打は付かない（野選）。BatterSafeOnFc で伝える。
                 return (runs, outs, (homeOuts, thirdOuts), forcedAtSecond, false, Moves(mv)); // 安打の追加アウト=本塁憤死＋三塁憤死（＋外野ゴロの封殺）
             }
 
             case PlateAppearanceResult.ReachedOnError:
             {
-                var (runs, outs, homeOuts, thirdOuts, forcedAtSecondOnError) = ApplyRunnerAdvance(bases, batter, r1, r2, r3, currentOuts, coeff, rng, isDouble: false, mv, home, flyReads, onHit: false);
+                var (runs, outs, homeOuts, thirdOuts, forcedAtSecondOnError) = ApplyRunnerAdvance(bases, batter, r1, r2, r3, currentOuts, coeff, rng, isDouble: false, mv, home, flyReads, onHit: false, early: (e1, e2, e3));
                 // 失策の連鎖（design-14 P1-6）: 悪送球で全走者＋打者が追加1個進む。0 を渡す(ErrorExtraAdvanceProb=0・無効)
                 // では MathUtil.Chance 自体を呼ばずrng消費ゼロ＝Single と乱数消費順・結果とも完全一致。
                 var errorExtraAdvanceOccurred = false;
@@ -268,16 +272,16 @@ public static class BaserunningModel
 
             case PlateAppearanceResult.Double:
             {
-                var (runs, outs, homeOuts, thirdOuts, _) = ApplyRunnerAdvance(bases, batter, r1, r2, r3, currentOuts, coeff, rng, isDouble: true, mv, home, flyReads);
+                var (runs, outs, homeOuts, thirdOuts, _) = ApplyRunnerAdvance(bases, batter, r1, r2, r3, currentOuts, coeff, rng, isDouble: true, mv, home, flyReads, early: (e1, e2, e3));
                 return (runs, outs, (homeOuts, thirdOuts), false, false, Moves(mv));
             }
 
             case PlateAppearanceResult.Triple:
             {
                 var runs = bases.RunnerCount;
-                if (r3 is not null) mv?.Add(new RunnerMove(r3, 3, 4, false));
-                if (r2 is not null) mv?.Add(new RunnerMove(r2, 2, 4, false));
-                if (r1 is not null) mv?.Add(new RunnerMove(r1, 1, 4, false));
+                if (r3 is not null) mv?.Add(new RunnerMove(r3, 3, 4, false) { ExtraStartDelaySeconds = e3 });
+                if (r2 is not null) mv?.Add(new RunnerMove(r2, 2, 4, false) { ExtraStartDelaySeconds = e2 });
+                if (r1 is not null) mv?.Add(new RunnerMove(r1, 1, 4, false) { ExtraStartDelaySeconds = e1 });
                 mv?.Add(new RunnerMove(batter, 0, 3, false));
                 bases.Clear();
                 bases.Third = batter;
@@ -287,9 +291,9 @@ public static class BaserunningModel
             case PlateAppearanceResult.HomeRun:
             {
                 var runs = bases.RunnerCount + 1;
-                if (r3 is not null) mv?.Add(new RunnerMove(r3, 3, 4, false));
-                if (r2 is not null) mv?.Add(new RunnerMove(r2, 2, 4, false));
-                if (r1 is not null) mv?.Add(new RunnerMove(r1, 1, 4, false));
+                if (r3 is not null) mv?.Add(new RunnerMove(r3, 3, 4, false) { ExtraStartDelaySeconds = e3 });
+                if (r2 is not null) mv?.Add(new RunnerMove(r2, 2, 4, false) { ExtraStartDelaySeconds = e2 });
+                if (r1 is not null) mv?.Add(new RunnerMove(r1, 1, 4, false) { ExtraStartDelaySeconds = e1 });
                 mv?.Add(new RunnerMove(batter, 0, 4, false));
                 bases.Clear();
                 return (runs, 0, (0, 0), false, false, Moves(mv));
@@ -548,13 +552,14 @@ public static class BaserunningModel
     private static (int Runs, int ExtraOuts, int HomeOuts, int ThirdOuts, bool ForcedAtSecond) ApplyRunnerAdvance(
         BaseState bases, Player batter, Player? r1, Player? r2, Player? r3, int currentOuts,
         BaserunningCoefficients coeff, IRandomSource rng, bool isDouble, List<RunnerMove>? mv, HomePlayContext? home,
-        FlyReads? reads = null, bool onHit = true)
+        FlyReads? reads = null, bool onHit = true, (double R1, double R2, double R3) early = default)
     {
         // フライの読み（issue #1130）: 待った走者は、落ちたのを見てから塁間の途中で走り出す＝追加スタート遅延。
         // 打った瞬間に走った走者・読んでいない走者は 0（従来と同じ）。
-        var d1 = r1 is not null && reads is not null ? reads.DelayFor(1, r1, coeff) : 0.0;
-        var d2 = r2 is not null && reads is not null ? reads.DelayFor(2, r2, coeff) : 0.0;
-        var d3 = r3 is not null && reads is not null ? reads.DelayFor(3, r3, coeff) : 0.0;
+        // 2アウト・フルカウントで先に走っていた走者は負（issue #3567。2アウトではフライを読まないので、両方が付くことはない）。
+        var d1 = (r1 is not null && reads is not null ? reads.DelayFor(1, r1, coeff) : 0.0) + early.R1;
+        var d2 = (r2 is not null && reads is not null ? reads.DelayFor(2, r2, coeff) : 0.0) + early.R2;
+        var d3 = (r3 is not null && reads is not null ? reads.DelayFor(3, r3, coeff) : 0.0) + early.R3;
         RunnerMove Mark(RunnerMove m) => reads is null ? m : reads.Mark(m);
         // 外野ゴロ（issue #1130）: 待った一塁走者が二塁で封殺された（打者は安打でなく野選）。
         var forcedAtSecond = false;
