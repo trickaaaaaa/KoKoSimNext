@@ -44,7 +44,9 @@ public static class ContactModel
 
         // 投打差 d＝球威（腕の振り＋捕手リード）− ミート項。差の効きは soft-cap で飽和させる
         // （issue matchup-gap-saturation-k-rate）: 互角近傍は線形のまま、大差で頭打ち。
-        var matchup = plan.Stuff - coeff.WhiffContactSlope * (batter.Contact - 50);
+        // ミートとパワーの釣り合い（issue #3565）: 平均より上の分だけ、ミートは空振りをさらに減らし、パワーは増やす（大振り）。
+        var matchup = plan.Stuff - coeff.WhiffContactSlope * (batter.Contact - 50)
+                      - coeff.WhiffContactAboveSlope * AboveAverage(batter.Contact) + coeff.WhiffPowerAboveSlope * AboveAverage(batter.Power);
         // 球威・キレの差を空振りに出す（issue #2029・#1987 Q72）: 平均からのずれだけを投打差に足す＝球種ごとの平均の空振り率は変えず、
         // 能力の差だけを広げる。投打差と一緒に飽和させる＝格上が格下を相手にする裾で青天井にしない（matchup_grid の帯）。
         // 傾きが0なら項は0＝従来と1ビットも変わらない。
@@ -90,6 +92,9 @@ public static class ContactModel
         }
         return MathUtil.Logistic(z);
     }
+
+    /// <summary>平均（実効50）を超えた分。平均以下の打者は 0＝ミートとパワーの釣り合い（issue #3565）の項が何も効かない。</summary>
+    private static double AboveAverage(double ability) => Math.Max(0.0, ability - 50.0);
 
     /// <summary>
     /// 高めの直球の伸び（issue #2178）: ストレートだけ、<see cref="BattingCoefficients.WhiffRideHeightSlope"/> × 伸びのずれ × 着弾の高さ。
@@ -309,6 +314,8 @@ public static class ContactModel
         var swingLv = SwingSpeed.EffectLv(batter, coeff.AbilityEffect);
         var quality = MathUtil.Clamp(
             coeff.QualityMean + coeff.QualityContactSlope * (batter.Contact - 50)
+                // ミートとパワーの釣り合い（issue #3565）: 平均より上の分だけ、ミートは芯で捉え、パワーは芯を外しやすい。
+                + coeff.QualityContactAboveSlope * AboveAverage(batter.Contact) - coeff.QualityPowerAboveSlope * AboveAverage(batter.Power)
                 + PitcherContactQualityBias(plan, features, coeff)
                 + coeff.PitchFamiliarityQualityPerLevel * coeff.FamiliarityFor(plan.Type).QualityScale
                     * PitchFamiliarityEffect(pitchFamiliarityLevel, plan.PitchRank, coeff)

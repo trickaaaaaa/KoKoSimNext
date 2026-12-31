@@ -761,6 +761,8 @@ public static class CoefficientsLoader
         public double TwoStrikeFoulShareMax { get; set; } = D.TwoStrikeFoulShareMax;
         public double WhiffIntercept { get; set; } = D.WhiffIntercept;
         public double WhiffContactSlope { get; set; } = D.WhiffContactSlope;
+        public double WhiffContactAboveSlope { get; set; } = D.WhiffContactAboveSlope;
+        public double WhiffPowerAboveSlope { get; set; } = D.WhiffPowerAboveSlope;
         public double WhiffOutOfZonePenalty { get; set; } = D.WhiffOutOfZonePenalty;
         public double WhiffBreakSlope { get; set; } = D.WhiffBreakSlope;
         public double WhiffStuffSpreadSlope { get; set; } = D.WhiffStuffSpreadSlope;
@@ -807,6 +809,8 @@ public static class CoefficientsLoader
         public double ExitVeloPowerBonusPerPower { get; set; } = D.ExitVeloPowerBonusPerPower;
         public double QualityMean { get; set; } = D.QualityMean;
         public double QualityContactSlope { get; set; } = D.QualityContactSlope;
+        public double QualityContactAboveSlope { get; set; } = D.QualityContactAboveSlope;
+        public double QualityPowerAboveSlope { get; set; } = D.QualityPowerAboveSlope;
         public double QualitySigma { get; set; } = D.QualitySigma;
         public double QualityMax { get; set; } = D.QualityMax;
         public double LaunchAngleAtLt1 { get; set; } = D.LaunchAngleAtLt1;
@@ -906,6 +910,8 @@ public static class CoefficientsLoader
             TwoStrikeFoulShareMax = TwoStrikeFoulShareMax,
             WhiffIntercept = WhiffIntercept,
             WhiffContactSlope = WhiffContactSlope,
+            WhiffContactAboveSlope = WhiffContactAboveSlope,
+            WhiffPowerAboveSlope = WhiffPowerAboveSlope,
             WhiffOutOfZonePenalty = WhiffOutOfZonePenalty,
             WhiffBreakSlope = WhiffBreakSlope,
             WhiffStuffSpreadSlope = WhiffStuffSpreadSlope,
@@ -952,6 +958,8 @@ public static class CoefficientsLoader
             ExitVeloPowerBonusPerPower = ExitVeloPowerBonusPerPower,
             QualityMean = QualityMean,
             QualityContactSlope = QualityContactSlope,
+            QualityContactAboveSlope = QualityContactAboveSlope,
+            QualityPowerAboveSlope = QualityPowerAboveSlope,
             QualitySigma = QualitySigma,
             QualityMax = QualityMax,
             LaunchAngleAtLt1 = LaunchAngleAtLt1,
