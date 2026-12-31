@@ -2186,7 +2186,7 @@ namespace KokoSim.Unity.Match
         /// <summary>切り口のクロスフェード長[秒]。12fps量子化で3コマぶん。</summary>
         private const float CrossfadeSeconds = 0.25f;
 
-        private const float FollowSeconds = 1.5f;   // リリース後に見せるフォロースルーの長さ
+        internal const float FollowSeconds = 1.5f;   // リリース後に見せるフォロースルーの長さ
         private float _cutCountdown = -1f;   // 次のカットバックまでの残り（プレー時間秒）。負=予約なし
         private float _cutClipTime;
 
@@ -4763,12 +4763,17 @@ namespace KokoSim.Unity.Match
             ResetPitcherToSet();
         }
 
-        /// <summary>投法の補正（<see cref="DuelPitcherArmSlot"/>）。横手の投手だけ。本塁＝ステージ根の原点。</summary>
+        /// <summary>
+        /// 投法の補正（<see cref="DuelPitcherArmSlot"/>）。横手の投手だけ。本塁＝ステージ根の原点。
+        /// 続けて投球フォームのずれを当てる（フォームがあれば、土台が上手か横手かはフォームが決める）。
+        /// </summary>
         private void FixPitcherArmSlot()
         {
-            if (!(_pitcherSidearm || DuelPitcherArmSlot.Enabled) || _pitcher == null || _pitcher.Animator == null || _root == null) return;
-            DuelPitcherArmSlot.Apply(_pitcher.Animator, _pitcher.Time, _root.transform.position,
-                _pitcher.Mirrored ? _pitcher.MirrorNode : null);
+            if (_pitcher == null || _pitcher.Animator == null || _root == null) return;
+            if (ActivePitchingForm?.Sidearm ?? (_pitcherSidearm || DuelPitcherArmSlot.Enabled))
+                DuelPitcherArmSlot.Apply(_pitcher.Animator, _pitcher.Time, _root.transform.position,
+                    _pitcher.Mirrored ? _pitcher.MirrorNode : null);
+            FixPitchingForm();
         }
 
         /// <summary>投手の頭（打者の視線の狙点）。</summary>
