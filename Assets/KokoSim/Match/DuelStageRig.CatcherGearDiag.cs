@@ -106,6 +106,47 @@ namespace KokoSim.Unity.Match
             return new ChestGearGap(gearBack - torsoFront, lean);
         }
 
+        /// <summary>検査用: 捕手に収録を流して、その秒の形で止める。idle=しゃがんだ構え・run=走り。</summary>
+        internal bool PoseCatcherForTest(string clipName, float seconds, float build)
+        {
+            var clip = clipName == "idle" ? _catcher.IdleClip : LoadClip(clipName == "run" ? LocoLadder[1].Name : clipName); if (clip == null) return false;
+            SetBuild(_catcher, build); SetRootMotion(_catcher, false); SetActorClip(_catcher, clip, 0f, 0f);
+            for (float t = 0f; t < seconds; t += 1f / 60f) StepActor(_catcher, 1f / 60f);
+            return true;
+        }
+
+        /// <summary>背中のベルトの外の面が、上衣の面からどれだけ外に出ているか[m]（最小・最大。負＝体に埋もれている）と、測った点の数。
+        /// 肩の前と脇は、プロテクターや腕の下に隠れるので測らない。</summary>
+        internal (float Min, float Max, int Count) MeasureCatcherHarness()
+        {
+            if (_cHarness == null) return (0f, 0f, 0);
+            var body = DuelCatcherHarness.FindTorso(_catcher.Go, _catcher.Animator); var scratch = new Mesh(); var belt = new List<Vector3>(); var suit = new List<Vector3>();
+            bool ok = BakeWorld(_cHarness, scratch, belt); ok &= BakeWorld(body, scratch, suit); Object.DestroyImmediate(scratch); if (!ok) return (0f, 0f, 0);
+            var uv = _cHarness.sharedMesh.uv; var tri = body.sharedMesh.triangles; float min = float.PositiveInfinity, max = float.NegativeInfinity; int n = 0;
+            var spine = _catcher.Animator.GetBoneTransform(HumanBodyBones.Spine).position; var neck = _catcher.Animator.GetBoneTransform(HumanBodyBones.Neck).position; var axis = (neck - spine).normalized; if (!BodyFrame(_catcher.Animator, out _, out _, out var front)) return (0f, 0f, 0);
+            for (int i = 0; i < belt.Count; i += 3)
+            {
+                if (uv[i].x < 0.5f) continue;
+                var p = belt[i]; if (Vector3.Dot(p - spine, front) > -0.02f) continue; var o = spine + axis * Mathf.Clamp(Vector3.Dot(p - spine, axis), 0f, 0.8f * (neck - spine).magnitude); var d = (p - o).normalized; float reach = (p - o).magnitude, hit = -1f;
+                for (int t = 0; t < tri.Length; t += 3)
+                {
+                    Vector3 a = suit[tri[t]], e1 = suit[tri[t + 1]] - a, e2 = suit[tri[t + 2]] - a, q = Vector3.Cross(d, e2); float det = Vector3.Dot(e1, q); if (Mathf.Abs(det) < 1e-12f) continue;
+                    var s = o - a; float u = Vector3.Dot(s, q) / det; if (u < 0f || u > 1f) continue; var k = Vector3.Cross(s, e1); float v = Vector3.Dot(d, k) / det; if (v < 0f || u + v > 1f) continue;
+                    float x = Vector3.Dot(e2, k) / det; if (x > 0f && (hit < 0f || Mathf.Abs(x - reach) < Mathf.Abs(hit - reach))) hit = x;
+                }
+                if (hit < 0f) continue; n++; min = Mathf.Min(min, reach - hit); max = Mathf.Max(max, reach - hit);
+            }
+            return (min, max, n);
+        }
+
+        /// <summary>検査用: 役者に付いている背中のベルトの部品の名前。</summary>
+        internal string BackStrapsForTest(string who)
+        {
+            var a = who == "umpire" ? _umpire : _catcher; var l = new List<string>();
+            foreach (var r in a.Go.GetComponentsInChildren<Renderer>(true)) if (r.name.StartsWith("strap-back") || r.name == "chest-harness") l.Add(r.name);
+            return string.Join(",", l);
+        }
+
         /// <summary>レガース（左=0・右=1）のズボンとの位置関係。</summary>
         internal LegGuardMeasure MeasureLegGuard(int side)
         {
