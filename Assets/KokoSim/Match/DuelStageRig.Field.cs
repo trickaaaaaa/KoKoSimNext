@@ -5140,6 +5140,9 @@ namespace KokoSim.Unity.Match
             public bool ArriveFired;
         }
 
+        /// <summary>走者が走りから止まるときのつなぎの秒。塁に着いた芝居（滑り込みなど）から起き上がる秒。</summary>
+        private const float RunnerStopFadeSeconds = 0.20f, RunnerRiseFadeSeconds = 0.45f;
+
         private readonly List<RunnerMotion> _runnerMotion = new();
         private float _runnerMaxPosErr, _runnerMaxSpeed;
         private float _runnerSlipMax, _runnerSlipMin;
@@ -5412,6 +5415,8 @@ namespace KokoSim.Unity.Match
                             a.HoldSeconds = ArriveHoldSeconds;
                             st.Ladder = int.MinValue;
                             st.ArriveUntil = t1 + ArriveFollowSeconds + ArriveHoldSeconds;
+                            // 滑り込んでアウトになった走者は、プレーが終わるまで倒れたまま（1コマで立ち上がっていた・issue #3537）
+                            if (outAtEnd && an.Clip != ArriveRunThrough.Clip) { a.HoldSeconds = float.MaxValue; st.ArriveUntil = float.MaxValue; }
                             // 塁へ触れる手足が塁の方を向くように体を回す（F5 のグラブ・F6 の手と同型）
                             var th = new Vector2(an.TouchX, an.TouchZ);
                             var to = new Vector2((float)r.Segs[r.Segs.Count - 1].To.X,
@@ -5503,7 +5508,10 @@ namespace KokoSim.Unity.Match
                 {
                     float phase = a.Clip != null && a.Clip.length > 0.01f
                         ? Mathf.Repeat(a.Time / a.Clip.length, 1f) : 0f;
-                    SetActorClip(a, clip, phase * clip.length, 0f);
+                    // 止まるときは短くつなぐ。滑り込んだ形からは、起き上がる間をとる（1コマで替えると体が跳ぶ・issue #3537）
+                    if (want < 0 && st.Started && st.Ladder != -1)
+                        CrossfadeActorToClip(a, clip, 0f, 0f, st.Ladder == int.MinValue ? RunnerRiseFadeSeconds : RunnerStopFadeSeconds);
+                    else SetActorClip(a, clip, phase * clip.length, 0f);
                     a.IdleClip = clip;
                     a.IdleEndAt = 0f;
                 }

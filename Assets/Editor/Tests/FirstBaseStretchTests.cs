@@ -56,7 +56,7 @@ namespace KokoSim.EditorTests
         /// <param name="runnerTo">塁に残る走者の行き先（無ければ null）。</param>
         /// <param name="scatterV">送球の上下の逸れ[m]（0＝きれいな送球）。</param>
         private static PlaybackPlay Grounder(FieldPosition who, double wait = 1.2, TimelinePoint? runnerTo = null, double scatterV = 0,
-            bool batterRuns = true, double afterMove = 0)
+            bool batterRuns = true, double afterMove = 0, bool fromBuntCharge = false)
         {
             var from = Fielder(who);
             double dx = from.X - First.X, dz = from.Z - First.Z, len = System.Math.Sqrt(dx * dx + dz * dz);
@@ -91,7 +91,7 @@ namespace KokoSim.EditorTests
                 Runners = runners,
                 FielderStarts = new Dictionary<FieldPosition, TimelinePoint>
                 {
-                    [who] = new TimelinePoint(from.X - 1, from.Z + 2), [FieldPosition.FirstBase] = new TimelinePoint(16, 27),
+                    [who] = new TimelinePoint(from.X - 1, from.Z + 2), [FieldPosition.FirstBase] = fromBuntCharge ? new TimelinePoint(11.3, 14.6) : new TimelinePoint(16, 27),
                 },
                 Result = "テスト", Duration = arrive + 4, ResolvedAt = afterMove > 0 ? arrive + 2 : arrive,
             };
@@ -104,6 +104,36 @@ namespace KokoSim.EditorTests
             foreach (var who in new[] { FieldPosition.ThirdBase, FieldPosition.Shortstop, FieldPosition.SecondBase, FieldPosition.Pitcher, FieldPosition.Catcher })
             foreach (var wait in new[] { 1.3, 0.4 })   // 0.4＝着いてすぐ届く（実試合の4件に1件）
                 yield return new TestCaseData(who, wait, left).SetName($"{who}_{(left ? "L" : "R")}_wait{wait}");
+        }
+
+        /// <summary>
+        /// バントに備えて前へ出た一塁手は、塁へ戻るのが送球とほぼ同時になる。着いてから捕るまでの0.1秒で足をベースへ合わせていたので、
+        /// 体が1コマで最大87cm 動いていた（issue #3536）。本番と同じ順（姿勢を進めてから置く）で測る。
+        /// </summary>
+        [TestCase(FieldPosition.ThirdBase, false)]
+        [TestCase(FieldPosition.ThirdBase, true)]
+        [TestCase(FieldPosition.Pitcher, false)]
+        [TestCase(FieldPosition.Catcher, false)]
+        public void ArrivingJustInTime_StretchesWithoutJumping(FieldPosition who, bool left)
+        {
+            if (left) _rig.SetFielderHandedness(new[] { FieldPosition.FirstBase });
+            var play = Grounder(who, wait: 0.10, fromBuntCharge: true);
+            _rig.BeginFieldPlay(play, 0.9f);
+            const float dt = 1f / 30f;
+            float worst = 0f, worstAt = 0f, footAtCatch = float.NaN; Vector3? a = null, b = null;
+            for (float t = 0.9f; t < (float)play.Dur; t += dt)
+            {
+                _rig.Tick(dt); _rig.SetFieldTime(t);
+                var h = _rig.FielderHipsForTest(FieldPosition.FirstBase);
+                if (a.HasValue && b.HasValue) { float j = (h - 2f * b.Value + a.Value).magnitude; if (j > worst) { worst = j; worstAt = t; } }
+                a = b; b = h;
+                var p = _rig.FirstBaseStretchForTest();
+                Assert.That(p.On && p.Lock, Is.True, "伸びて受ける形になっていない");
+                if (float.IsNaN(footAtCatch) && t >= p.TCatch) footAtCatch = p.BackFootToBagM;
+            }
+            TestContext.WriteLine($"腰の1コマの跳び {worst * 100f:F0}cm（{worstAt:F2}秒）・捕る瞬間の後ろ足とベース {footAtCatch * 100f:F0}cm");
+            Assert.That(worst, Is.LessThan(0.30f), $"{worstAt:F2}秒に体が1コマで{worst * 100f:F0}cm 跳んだ");
+            Assert.That(footAtCatch, Is.LessThan(0.10f), "捕る瞬間に後ろ足がベースから離れている");
         }
 
         [TestCaseSource(nameof(Throws))]

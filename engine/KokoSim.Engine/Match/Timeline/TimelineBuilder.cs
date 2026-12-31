@@ -1129,6 +1129,9 @@ public static partial class TimelineBuilder
                 {
                     Kind = BallSegmentKind.Throw, T0 = throwRelease, T1 = throwArrive, From = fieldPt, To = Home,
                     FromRole = resolvedFielding.Fielder, ToRole = FieldPosition.Catcher, ToBase = "home",
+                    // スクイズのタッチプレーは、判定が使った秒を渡す＝守備ビューが本塁のクロスプレーの芝居とカメラで見せる（issue #3537）。
+                    // 満塁の封殺（踏むだけ）には渡さない
+                    TagSeconds = homeThrow ? c.HomeTagSeconds : null,
                 });
                 moves.Add(new FielderMove
                 {
