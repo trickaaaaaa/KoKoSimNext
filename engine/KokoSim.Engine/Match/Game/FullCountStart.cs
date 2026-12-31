@@ -5,14 +5,15 @@ using KokoSim.Engine.Players;
 namespace KokoSim.Engine.Match.Game;
 
 /// <summary>
-/// 2アウト・フルカウントで、投球と同時に自動で走り出した走者（issue #3567・設計書12 §4.7.3・オーナー指示 2026-12-31）。
+/// 投球と同時に走り出した走者。2アウト・フルカウントの自動スタート（issue #3567・設計書12 §4.7.3・オーナー指示 2026-12-31）と、
+/// 打ったときに限りエンドラン・盗塁のサインで走っていた走者（§4.7.4・<see cref="FullCountStart.WithSigns"/>）。
 /// 既定（default）＝だれも走っていない。
 /// </summary>
 /// <param name="First">一塁走者が走った。</param>
 /// <param name="Second">二塁走者が走った。</param>
 /// <param name="Third">三塁走者が走った。</param>
 /// <param name="PitcherQuickOffsetSeconds">投手ごとのクイックの差[s]（<see cref="SkillModel.QuickDeliveryOffsetSeconds"/>）。遅い投手ほど早く出られる。</param>
-public readonly record struct FullCountRunners(bool First, bool Second, bool Third, double PitcherQuickOffsetSeconds = 0.0)
+public readonly record struct PitchStartRunners(bool First, bool Second, bool Third, double PitcherQuickOffsetSeconds = 0.0)
 {
     /// <summary>その塁の走者が走ったか（1=一塁・2=二塁・3=三塁）。</summary>
     public bool From(int baseNo) => baseNo switch { 1 => First, 2 => Second, 3 => Third, _ => false };
@@ -26,11 +27,18 @@ public readonly record struct FullCountRunners(bool First, bool Second, bool Thi
 public static class FullCountStart
 {
     /// <summary>この球で走る走者。後ろの塁が全部埋まっている（四球で押し出される）走者だけ。</summary>
-    public static FullCountRunners Runners(int outs, int balls, int strikes, bool onFirst, bool onSecond, bool onThird,
+    public static PitchStartRunners Runners(int outs, int balls, int strikes, bool onFirst, bool onSecond, bool onThird,
         double pitcherQuickOffsetSeconds = 0.0)
         => outs == 2 && balls == 3 && strikes == 2 && onFirst
-            ? new FullCountRunners(true, onSecond, onSecond && onThird, pitcherQuickOffsetSeconds)
+            ? new PitchStartRunners(true, onSecond, onSecond && onThird, pitcherQuickOffsetSeconds)
             : default;
+
+    /// <summary>
+    /// 打った球で、エンドラン・盗塁のサインで走っていた走者も加える（オーナー決定 2026-12-31・設計書12 §4.7.4）。早く出た分は自動スタートと同じ。
+    /// 安打・失策の進塁だけが読む（ゴロの読みの遅れ・空中で捕られたときの戻りは、それぞれの解決が前から持っている）。
+    /// </summary>
+    public static PitchStartRunners WithSigns(in PitchStartRunners fullCount, bool first, bool second, bool third, double pitcherQuickOffsetSeconds)
+        => new(fullCount.First || first, fullCount.Second || second, fullCount.Third || third, pitcherQuickOffsetSeconds);
 
     /// <summary>
     /// 打った瞬間に走り出す走者と比べた、スタートの遅れ[s]（早く出ているので負。0より大きくはしない）。
@@ -42,6 +50,6 @@ public static class FullCountStart
                          - HomePlayResolver.RunnerTimeSeconds(runner, 1, 2, field, c));
 
     /// <summary>走った走者なら <see cref="StartDelaySeconds"/>、走っていない・走者がいない塁は 0。</summary>
-    public static double DelayFor(in FullCountRunners started, int baseNo, Player? runner, FieldGeometry field, BaserunningCoefficients c)
+    public static double DelayFor(in PitchStartRunners started, int baseNo, Player? runner, FieldGeometry field, BaserunningCoefficients c)
         => runner is not null && started.From(baseNo) ? StartDelaySeconds(runner, field, c, started.PitcherQuickOffsetSeconds) : 0.0;
 }

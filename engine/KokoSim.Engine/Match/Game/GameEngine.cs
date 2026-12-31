@@ -1136,7 +1136,7 @@ public static partial class GameEngine
             var r2StealBreak = false;
             var r3StealBreak = false;
             var r2Contact = brainHitAndRun && bases.Second is not null;   // 二塁走者もエンドランで投球と同時に走る（issue #2617）
-            var fullCount = default(FullCountRunners);   // 2アウト・フルカウントで自動で走った走者（issue #3567）。投球ループが毎球入れ直す
+            var fullCount = default(PitchStartRunners);   // 2アウト・フルカウントで自動で走った走者（issue #3567）。投球ループが毎球入れ直す
 
             // 打順消費（設計書15 Phase D-2e）: 打席が実際に確定した時点まで遅らせる（下の squeezeAbandoned/
             // stealEndedHalf ガード直後）。ここでは進めない＝Peekのみでこの打者を握ったまま投球ループへ入る。
@@ -2726,19 +2726,22 @@ public static partial class GameEngine
             // 走塁係数は paBaserunning（設計書17 §6.1, F4）。非強制時は ctx.Baserunning と同一参照＝従来と不変。
             // 外野手が安打を弾いた球（issue #3527）: 弾かなかった場合を同じ乱数で解き直して比べるので、引いた乱数を控えておく。
             var fumble = homePlay is not null && res.Play is { ErrorKind: Match.Fielding.FieldingErrorKind.Fumble, UnfumbledResult: not null } ? res.Play : null;
+            // 打った球で走っていた走者（自動スタート・エンドラン・盗塁）は、早く出た分だけ先の塁へ行きやすい（設計書12 §4.7.4）。
+            var pitchStart = FullCountStart.WithSigns(fullCount, r1StealBreak || r1Start == StartType.Contact, r2StealBreak || r2Contact, r3StealBreak,
+                SkillModel.QuickDeliveryOffsetSeconds(currentPitcher.Skills, ctx.Skills));
             var tape = fumble is null ? null : new RandomTape(rng);
             var cleanBases = fumble is null ? null : new BaseState { First = bases.First, Second = bases.Second, Third = bases.Third };
             var (runs, extraOuts, baseOuts, batterSafeOnFc, errorExtraAdvanceOccurred, runnerMoves) = BaserunningModel.ApplyDetailed(
                 bases, res.Result, batter, outs, paBaserunning, tape ?? rng, collectMoves: true,
                 homePlay, r1Start, errorThrowAccuracy, errorKind, r1StealBreak, r2StealBreak, r3StealBreak,
-                plainOut: res.CutOffAtPitchLimit || res.Play is { InfieldFlyDropped: true }, r2Contact: r2Contact, r3Contact: contactPlay, fullCount: fullCount);
+                plainOut: res.CutOffAtPitchLimit || res.Play is { InfieldFlyDropped: true }, r2Contact: r2Contact, r3Contact: contactPlay, pitchStart: pitchStart);
             if (fumble is not null)
             {
                 var clean = BaserunningModel.ApplyDetailed(
                     cleanBases!, OutfieldFumbleRule.CleanResult(fumble.UnfumbledResult!.Value), batter, outs, paBaserunning,
                     tape!.Replay(FumbleReplayStreamId(inning, isTop, log.Count)), collectMoves: true,
                     homePlay!.Value with { Situation = homePlay.Value.Situation with { BallFieldedAtSeconds = fumble.OutfieldFumbleAtSeconds!.Value } },
-                    r1Start, errorThrowAccuracy, errorKind: null, r1StealBreak, r2StealBreak, r3StealBreak, r2Contact: r2Contact, r3Contact: contactPlay, fullCount: fullCount);
+                    r1Start, errorThrowAccuracy, errorKind: null, r1StealBreak, r2StealBreak, r3StealBreak, r2Contact: r2Contact, r3Contact: contactPlay, pitchStart: pitchStart);
                 // だれも余分に進んでいなければ失策ではない（規則 9.12）。印を外せば、失策数・自責点・「エラー」の表示がまとめて付かない。
                 if (!OutfieldFumbleRule.CostABase(new[] { batter, preFirstPlayer, preSecondPlayer, preThirdPlayer }, bases, runnerMoves, cleanBases!, clean.Moves))
                     res = OutfieldFumbleRule.WithoutError(res);
@@ -3052,7 +3055,7 @@ public static partial class GameEngine
         GameContext ctx, BaserunningCoefficients paBaserunning, TeamState defense,
         bool preFirst, bool preSecond, bool preThird,
         Player? preFirstPlayer, Player? preSecondPlayer, Player? preThirdPlayer, int outsBefore, int extraOuts,
-        DefenseDepth infield, FullCountRunners fullCount)
+        DefenseDepth infield, PitchStartRunners fullCount)
     {
         var timeline = res.Timeline;
         // 悪送球を拾い直してアウト（issue #1735）: 走者がいても、併殺・封殺・転送などで最初の送球を差し替える

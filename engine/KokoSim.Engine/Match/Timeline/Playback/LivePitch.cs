@@ -115,7 +115,7 @@ public sealed record LivePitch
     /// 2アウト・フルカウントで自動で走った走者（issue #3567）。毎回必ず走る場面なので「走った！」は出さない（オーナー決定 2026-12-31）
     /// ＝<see cref="RunnersStarted"/> には入れず、ここに分けて載せる。観測専用（乱数を引かない）。
     /// </summary>
-    public FullCountRunners FullCountStarted { get; init; }
+    public PitchStartRunners FullCountStarted { get; init; }
 
     /// <summary><paramref name="fromBase"/>（1〜3）の走者がこの球でスタートを切ったか。</summary>
     public bool RunnerStarted(int fromBase) => (RunnersStarted & (1 << fromBase)) != 0;
@@ -160,7 +160,7 @@ public static class PitchTokenFactory
     /// <param name="fullCount">2アウト・フルカウントで投球と同時に走っていた走者（issue #3567）。ファウルの再生で、走り出してから戻る。</param>
     public static PitchToken From(PitchRecord p, GameContext ctx,
         bool runnerOnFirst, bool runnerOnSecond, bool runnerOnThird,
-        FullCountRunners fullCount = default, TimelineBuilder.RunnersOnBase? runners = null)
+        PitchStartRunners fullCount = default, TimelineBuilder.RunnersOnBase? runners = null)
     {
         // ファウルの打球タイムライン（Issue #313）: 打った瞬間から
         // 着地までの短い再生を添える。守備解決は経由しない＝BuildFoulFlight は純関数で乱数を消費しない。

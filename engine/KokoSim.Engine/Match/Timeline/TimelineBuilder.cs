@@ -275,7 +275,7 @@ public static partial class TimelineBuilder
     public static PlayTimeline BuildFoulFlight(
         BattedBall ball, Aerodynamics aero, FieldingCoefficients coeff, FieldGeometry field,
         bool runnerOnFirst, bool runnerOnSecond, bool runnerOnThird, FoulChase? chase = null,
-        bool displayOnly = false, FullCountRunners fullCount = default, RunnersOnBase? runners0 = null, BaserunningCoefficients? baserunning = null)
+        bool displayOnly = false, PitchStartRunners fullCount = default, RunnersOnBase? runners0 = null, BaserunningCoefficients? baserunning = null)
     {
         var ground = BallisticIntegrator.IntegrateToGround(
             ball.ContactPoint(), ball.InitialVelocity(), ball.SpinVector(), aero, wind: field.Wind);
@@ -2487,7 +2487,7 @@ public static partial class TimelineBuilder
         Player? firstPlayer, Player? secondPlayer, Player? thirdPlayer,
         IReadOnlyList<RunnerMove> moves, FieldGeometry field,
         int outsBefore, FieldingPlay? play, BaserunningCoefficients baserunning, bool endsInning = false,
-        Tactics.DefenseDepth infield = Tactics.DefenseDepth.Normal, FullCountRunners fullCount = default)
+        Tactics.DefenseDepth infield = Tactics.DefenseDepth.Normal, PitchStartRunners fullCount = default)
     {
         var movedFrom = new HashSet<int>();
         foreach (var m in moves) movedFrom.Add(m.FromBase); // 1/2/3（0=打者）
