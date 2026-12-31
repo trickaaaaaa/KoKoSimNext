@@ -5732,15 +5732,26 @@ namespace KokoSim.Unity.Match
         private static string SideName(string name) => (name ?? "").Replace('　', ' ');
 
         /// <summary>守備位置チップの色クラス（投／捕／内野／外野／指の5系統）。</summary>
-        private static string PosChipClass(FieldPosition pos) => pos switch
+        private static string PosChipClass(FieldPosition pos) => "mside-pos--" + PosGroup(pos);
+
+        /// <summary>守備位置の系統（色分けの単位）。左右の打順欄と打者HUDで共通。</summary>
+        private static string PosGroup(FieldPosition pos) => pos switch
         {
-            FieldPosition.Pitcher => "mside-pos--p",
-            FieldPosition.Catcher => "mside-pos--c",
+            FieldPosition.Pitcher => "p",
+            FieldPosition.Catcher => "c",
             FieldPosition.FirstBase or FieldPosition.SecondBase
-                or FieldPosition.ThirdBase or FieldPosition.Shortstop => "mside-pos--if",
-            FieldPosition.LeftField or FieldPosition.CenterField or FieldPosition.RightField => "mside-pos--of",
-            _ => "mside-pos--dh",
+                or FieldPosition.ThirdBase or FieldPosition.Shortstop => "if",
+            FieldPosition.LeftField or FieldPosition.CenterField or FieldPosition.RightField => "of",
+            _ => "dh",
         };
+
+        /// <summary>打者HUDの守備位置チップ。色はオーダー画面・左右の打順欄と同じ5系統（2026-12-31 オーナー指示）。</summary>
+        internal static VisualElement HudPosChip(FieldPosition pos)
+        {
+            var chip = HudChip(MatchLiveStatsProvider.PosJp(pos), null, "mhud-cp--pos", numeric: false);
+            chip.AddToClassList("mhud-cp--pos-" + PosGroup(pos));
+            return chip;
+        }
 
         /// <summary>
         /// その控えが投手として置かれているか（issue #381）。控えは1本の名簿で、
@@ -6027,8 +6038,8 @@ namespace KokoSim.Unity.Match
             // 1段目＝放送と同じ並び「4番 三塁 5 中村 陽介 2年 (調子)」。左右打は3Dの絵で分かるので出さない。
             var idn = HudIdRow();
             idn.Add(HudChip(m.BatterOrder.ToString(), "番", "mhud-cp--key", numeric: true));
-            var pos = MatchLiveStatsProvider.PosJp(batterToday?.Position ?? m.BatterPosition);
-            if (pos.Length > 0) idn.Add(HudChip(pos, null, "mhud-cp--pos", numeric: false));
+            var pos = batterToday?.Position ?? m.BatterPosition;
+            if (MatchLiveStatsProvider.PosJp(pos).Length > 0) idn.Add(HudPosChip(pos));
             var bNum = NumText(m.BatterNumber);
             if (bNum.Length > 0) idn.Add(HudNumber(bNum));
             idn.Add(HudName(m.BatterName));
