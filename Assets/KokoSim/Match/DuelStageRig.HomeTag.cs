@@ -64,7 +64,7 @@ namespace KokoSim.Unity.Match
             public float TCatch, TIn, TArrive, TRun, TLunge, TTouch, TEnd;   // TArrive＝捕る立ち位置に着く
             public int Anchor; public Vector3 Glove;                    // 捕る収録と、捕る瞬間のグラブの場所
             public Vector2 C, R, L; public float CatchYaw, RunYaw, Yaw; // 捕る立ち位置・走り終わり・倒れ込みの基準（収録の頭の立ち位置）
-            public bool Tag, Out, Run, Front; public float Head, Rate, After = 1f, VEnd, Touch, RunnerT1;
+            public bool Tag, Out, Run, Front, CloseUp; public float Head, Rate, After = 1f, VEnd, Touch, RunnerT1, TagSeconds, SpareShown;   // CloseUp＝アップで見せる（際どいプレーだけ）
             public Vector3 Reach; public float ThrowYaw = float.NaN, TThrow; public FieldThrowEvent Throw; // グラブを寄せる先（正面へ下ろすとき）・触ったあと投げる向きと投げ始め
             public int Phase = -1; public float YawIn = float.NaN;
             public bool HasLast, HasLeft; public Vector2 Last, Left;    // 最後に置いた所と、受け持ちを終えたときの engine の位置との差
@@ -111,7 +111,7 @@ namespace KokoSim.Unity.Match
             var an = FieldCatchAnchors[anchor]; var c = ball - HtTurn(new Vector2(an.GloveX * mir, an.GloveZ), yaw);
             _ht = new HomeTagTrack
             {
-                Who = FieldPosition.Catcher, Mirror = mir, TCatch = tc, TIn = tc - Mathf.Min(HtCatchLead, an.Moment), Anchor = anchor, C = c, R = c, L = c, CatchYaw = yaw,
+                Who = FieldPosition.Catcher, Mirror = mir, TagSeconds = (float)thr.TagSeconds.Value, TCatch = tc, TIn = tc - Mathf.Min(HtCatchLead, an.Moment), Anchor = anchor, C = c, R = c, L = c, CatchYaw = yaw,
                 Glove = new Vector3(ball.x, Mathf.Clamp(h, an.GloveY - CatchGloveDropMaxM, an.GloveY + CatchGloveRiseMaxM), ball.y), TRun = tc + HtCatchShow, TLunge = float.PositiveInfinity, TTouch = float.PositiveInfinity, TEnd = tc + HtHoldCatch,
             };
             var legs = new List<PlaybackMove>(); float arrive = tc - HtArriveLead, free = 0f;
@@ -143,7 +143,7 @@ namespace KokoSim.Unity.Match
             {
                 var e = _tagEvents[i]; if (e.Pos != s.Who || Mathf.Abs(e.TCatch - s.TCatch) > 0.01f) continue;
                 if (s.Tag) { s.TEnd = Mathf.Min(s.TEnd, e.TStart); continue; }   // 続く走者へのタッチは、そちらの芝居に譲る
-                s.Tag = true; s.Out = e.HomeOut; e.Fired = true; _tagEvents[i] = e;
+                s.Tag = true; s.Out = e.HomeOut; e.Fired = true; _tagEvents[i] = e; s.SpareShown = HomeOutSpare(s, e.TTag); s.CloseUp = HomePlayCloseUpAllowed && (!s.Out || s.SpareShown <= HpCloseOutSeconds);
                 s.TTouch = e.TTag - (s.Out ? HtGloveFirst : 0f); float span = s.TTouch - s.TRun;
                 float lunge = Mathf.Clamp(span, HtLungeMin, HtLungeMax); s.TLunge = s.TTouch - lunge; s.RunnerT1 = e.RunnerT1;
                 s.Front = s.C.x < -HtFrontSideM || s.Mirror < 0f;   // 左投げの捕手は、グラブが走者と反対の側へ倒れ込むことになる＝いつも正面で触る

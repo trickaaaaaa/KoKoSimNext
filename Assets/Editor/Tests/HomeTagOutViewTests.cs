@@ -105,6 +105,58 @@ namespace KokoSim.EditorTests
             Assert.That(worst, Is.GreaterThan(0f).And.LessThan(60f), $"振りかぶりの間、グラブの側の肩が投げる先から{worst:F0}度それている");
         }
 
+        /// <summary>5点差以上では、際どくてもアップにしない（オーナー決定 2026-12-31）。4点差までは出す。</summary>
+        [TestCase(0, 0, true)]
+        [TestCase(6, 2, true)]
+        [TestCase(2, 6, true)]
+        [TestCase(7, 2, false)]
+        [TestCase(1, 12, false)]
+        public void CloseUp_IsOnlyForCloseGames(int away, int home, bool shown)
+        {
+            Assert.That(DuelStageRig.HomeCloseUpForScore(away, home), Is.EqualTo(shown));
+            Assert.That(ClosesUp(FirstHomePlay("home-offline-safe-lab", out _), DuelStageRig.HomeCloseUpForScore(away, home), out _), Is.EqualTo(shown));
+        }
+
+        /// <summary>余裕のあるアウト（走者がまだ0.3秒より手前）は、アップにしない（同）。捕手の動きとアウトの判定は変わらない。</summary>
+        [Test]
+        public void CloseUp_SkipsAnEasyOut()
+        {
+            var play = FirstHomePlay("home-offline-out-lab", out _);
+            Assert.That(ClosesUp(play, true, out float spare), Is.EqualTo(spare <= 0.3f));
+            foreach (float extra in new[] { 0f, 0.25f, 0.35f, 1f })   // 走者の到着だけを遅らせて、余裕を作る
+            {
+                bool shown = ClosesUp(LaterRunnerOut(play, extra - spare), true, out float now);
+                Assert.That(now, Is.EqualTo(extra).Within(0.02f), "前提: 余裕を作れている");
+                Assert.That(shown, Is.EqualTo(extra < 0.3f), $"余裕 {extra:F2}秒");
+            }
+        }
+
+        /// <summary>1プレーを流して、本塁のアップになったかと、アウトの余裕[秒]を返す。</summary>
+        private static bool ClosesUp(PlaybackPlay play, bool allowed, out float spare)
+        {
+            using var rig = new DuelStageRig();
+            if (!rig.Available) Assert.Ignore("DuelStageRig が組めない（素体・収録が無い端末）");
+            rig.EnsureSize(64, 48); for (int i = 0; i < 4; i++) rig.Tick(1f / 30f);
+            rig.HomePlayCloseUpAllowed = allowed; rig.BeginFieldPlay(play, 0f);
+            Assert.That(rig.HomeTagForTest(out _, out float tTouch, out _, out _), Is.True, "前提: 本塁でタッチを争うプレー");
+            spare = rig.HomeOutSpareForTest; bool shown = false; const float dt = 1f / 30f;
+            for (float t = 0f; t < tTouch + 0.5f; t += dt) { rig.Tick(dt); rig.SetFieldTime(t); shown |= rig.HomePlayCloseUp; }
+            return shown;
+        }
+
+        /// <summary>本塁でアウトになる走者の到着を <paramref name="by"/> 秒ずらしたプレー。</summary>
+        private static PlaybackPlay LaterRunnerOut(PlaybackPlay play, float by)
+        {
+            var runners = new System.Collections.Generic.List<PlaybackRunner>();
+            foreach (var r in play.Runners)
+            {
+                var segs = new System.Collections.Generic.List<PlaybackRun>(r.Segs); var last = segs[segs.Count - 1];
+                if (last.OutAtEnd && System.Math.Abs(last.To.X) + System.Math.Abs(last.To.Y) < 0.5) segs[segs.Count - 1] = last with { T1 = last.T1 + by };
+                runners.Add(r with { Segs = segs });
+            }
+            return play with { Runners = runners };
+        }
+
         private static DuelStageRig Play(string id, out float tCatch, out float tTouch)
         {
             var play = FirstHomePlay(id, out _); var rig = new DuelStageRig();

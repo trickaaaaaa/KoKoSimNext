@@ -3545,6 +3545,7 @@ namespace KokoSim.Unity.Match
                 _duelRig.SetFieldIdentity(_prog.CurrentDefenseIdentity(_shownIsTop));
             if (endDuelThrow) _duelRig.EndDuelThrow();
             _duelRig.SetFieldOutsBefore(_shownOuts);
+            _duelRig.HomePlayCloseUpAllowed = DuelStageRig.HomeCloseUpForScore(_postedAwayRuns, _postedHomeRuns);   // 大差では本塁のアップを出さない
             _duelRig.BeginFieldPlay(play, t);
         }
 
@@ -5208,6 +5209,7 @@ namespace KokoSim.Unity.Match
             // （交代・投手交代で変わるため、この打球プレーの間はこの対応で通す）。
             if (_prog != null) _duelRig.SetFieldIdentity(_prog.CurrentDefenseIdentity(_current.IsTop));
             _duelRig.SetFieldOutsBefore(_current.OutsBefore);   // 一塁手が捕った後、3アウト目なら力を抜く
+            _duelRig.HomePlayCloseUpAllowed = DuelStageRig.HomeCloseUpForScore(_postedAwayRuns, _postedHomeRuns);   // 大差では本塁のアップを出さない（掲示板の得点＝プレーの前）
             _duelRig.BeginFieldPlay(_current.Play, t0);
             // 打者の情報・投球チャート・球速の札は、切り替えと同じコマで消す（次の Update を待つと、守備ビューに1コマ残る）
             RefreshHudVisibility();
