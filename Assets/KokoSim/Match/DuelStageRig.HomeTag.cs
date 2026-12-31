@@ -42,21 +42,6 @@ namespace KokoSim.Unity.Match
         private const float HtFrontInsideM = 0.15f;
         /// <summary>同・走者のほうへ向く角度の範囲[度]と、左へ倒れ込んでセーフのときに触るすねの位置[m]。</summary>
         private const float HtFrontYawMin = -30f, HtFrontYawMax = 60f, HtSafeShinM = 0.25f;
-        /// <summary>
-        /// 捕手の送球の収録（<see cref="CatcherThrowAnchor"/>）の体の進み方（<see cref="HtRoot"/> と同じ並び）。体を約100度ひねって振りかぶり、離す瞬間に的を向く。
-        /// 守備ビューは収録をその場で流すのでこのひねりが抜け、グラブの腕が三塁を指していた（オーナー指摘「投げ出しが三塁方向になってる」）。実測 2026-12-31。
-        /// </summary>
-        private static readonly Vector4[] HtThrowRoot =
-        {
-            new(0.40f, -0.093f, -0.179f, 44f), new(0.45f, -0.103f, -0.210f, 49f), new(0.50f, -0.114f, -0.243f, 53f), new(0.55f, -0.124f, -0.275f, 58f),
-            new(0.60f, -0.134f, -0.297f, 65f), new(0.65f, -0.146f, -0.307f, 72f), new(0.70f, -0.160f, -0.304f, 80f), new(0.75f, -0.177f, -0.288f, 88f),
-            new(0.80f, -0.195f, -0.260f, 95f), new(0.85f, -0.213f, -0.224f, 100f), new(0.90f, -0.234f, -0.183f, 100f), new(0.95f, -0.255f, -0.138f, 94f),
-            new(1.00f, -0.276f, -0.090f, 78f), new(1.05f, -0.284f, -0.035f, 47f), new(1.10f, -0.274f, 0.037f, 3f), new(1.15f, -0.282f, 0.101f, -27f),
-            new(1.20f, -0.283f, 0.151f, -37f), new(1.25f, -0.279f, 0.190f, -47f), new(1.30f, -0.275f, 0.221f, -56f), new(1.35f, -0.271f, 0.249f, -62f),
-            new(1.40f, -0.265f, 0.271f, -65f), new(1.45f, -0.258f, 0.289f, -65f), new(1.50f, -0.248f, 0.302f, -64f), new(1.55f, -0.234f, 0.312f, -61f),
-            new(1.60f, -0.216f, 0.318f, -58f), new(1.65f, -0.192f, 0.322f, -54f), new(1.70f, -0.163f, 0.325f, -52f), new(1.75f, -0.135f, 0.328f, -49f),
-            new(1.80f, -0.110f, 0.330f, -45f),
-        };
         /// <summary>捕る構えに入る秒（捕る何秒前か）・その前に捕る場所へ着いておく秒・捕った形を見せる秒。</summary>
         private const float HtCatchLead = 0.40f, HtArriveLead = 0.30f, HtCatchShow = 0.03f;
         /// <summary>倒れ込みにかける秒の下限と上限、収録を速めてよい倍率の上限。</summary>
@@ -252,13 +237,13 @@ namespace KokoSim.Unity.Match
             float w = 1f - Ssr(s.TEnd + 0.8f, s.TEnd + 1.6f, _fieldT); var off = s.Left;
             if (!float.IsNaN(s.ThrowYaw))   // 踏み出しも収録の通りに
             {
-                Vector3 r0 = HtRootAt(HtThrowRoot, HtThrowClip(s, s.TThrow)), r = HtRootAt(HtThrowRoot, HtThrowClip(s, _fieldT)); off += HtTurn(new Vector2((r.x - r0.x) * s.Mirror, r.y - r0.y), s.Throw.Yaw);
+                Vector3 r0 = HtRootAt(CatcherThrowRoot, HtThrowClip(s, s.TThrow)), r = HtRootAt(CatcherThrowRoot, HtThrowClip(s, _fieldT)); off += HtTurn(new Vector2((r.x - r0.x) * s.Mirror, r.y - r0.y), s.Throw.Yaw);
             }
             x += off.x * w; z += off.y * w;
         }
 
         private static float HtThrowClip(HomeTagTrack s, float t) => (t - s.Throw.TStart) * s.Throw.Rate;
-        private static float HtThrowYaw(HomeTagTrack s, float t) => s.Throw.Yaw + HtRootAt(HtThrowRoot, HtThrowClip(s, t)).z * s.Mirror;
+        private static float HtThrowYaw(HomeTagTrack s, float t) => s.Throw.Yaw + HtRootAt(CatcherThrowRoot, HtThrowClip(s, t)).z * s.Mirror;
 
         /// <summary>触ったあとの送球の体の向き（収録のひねりを足す）。対象でなければ false。</summary>
         private bool HomeTagThrowYaw(FieldPosition pos, float t, out float yaw)
