@@ -224,7 +224,7 @@ public static class BaserunningModel
         HomePlayContext? home = null, StartType r1Start = StartType.Normal, int errorThrowAccuracy = 50,
         Fielding.FieldingErrorKind? errorKind = null, bool r1StealBreak = false,
         bool r2StealBreak = false, bool r3StealBreak = false, bool plainOut = false, bool r2Contact = false, bool r3Contact = false,
-        FullCountRunners fullCount = default)
+        PitchStartRunners pitchStart = default)
     {
         var mv = collectMoves ? new List<RunnerMove>() : null;
         // 打球の無い凡打（規定球数での打ち切り・issue #1241）: 走者は動かず打者だけがアウト。旧テーブルの併殺・犠飛・野選を引かない（乱数も引かない）。
@@ -236,8 +236,8 @@ public static class BaserunningModel
         // 読みの乱数は走塁の解決より先に、一塁→二塁→三塁の順で引く（際どい打球だけ・不変条件#2）。
         var flyReads = ReadFlyRunners(result, r1, r2, r3, currentOuts, home, coeff, rng,
             r1Start, r1StealBreak, r2StealBreak, r3StealBreak, r2Contact, r3Contact);
-        // 2アウト・フルカウントで投球と同時に走っていた分（issue #3567）。早く出た秒＝負の遅れ。
-        double Early(int baseNo, Player? runner) => home is { } hc ? FullCountStart.DelayFor(fullCount, baseNo, runner, hc.Field, coeff) : 0.0;
+        // 投球と同時に走っていた分（自動スタート #3567・エンドラン・盗塁のサイン）。早く出た秒＝負の遅れ。
+        double Early(int baseNo, Player? runner) => home is { } hc ? FullCountStart.DelayFor(pitchStart, baseNo, runner, hc.Field, coeff) : 0.0;
         double e1 = Early(1, r1), e2 = Early(2, r2), e3 = Early(3, r3);
 
         switch (result)

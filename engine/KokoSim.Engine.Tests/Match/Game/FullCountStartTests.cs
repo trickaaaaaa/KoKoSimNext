@@ -74,7 +74,7 @@ public sealed class FullCountStartTests
             var me = new Player { Name = "走" };
             var bases = new BaseState { First = from == 1 ? me : new Player(), Second = from == 2 ? me : null };
             var (_, _, _, _, _, moves) = BaserunningModel.ApplyDetailed(bases, result, new Player(), 2, C, rng, collectMoves: true, home,
-                fullCount: early ? FullCountStart.Runners(2, 3, 2, true, from == 2, false) : default);
+                pitchStart: early ? FullCountStart.Runners(2, 3, 2, true, from == 2, false) : default);
             var m = moves.Last(v => ReferenceEquals(v.Runner, me));
             if (m.Out) outs++; else if (m.ToBase == 4) scored++; else if (m.ToBase == 3) third++;
         }
@@ -122,7 +122,7 @@ public sealed class FullCountStartTests
         {
             var bases = new BaseState { First = r1, Second = r2, Third = r3 };
             var (_, _, _, _, _, moves) = BaserunningModel.ApplyDetailed(bases, result, new Player(), 2, C, new Xoshiro256Random(seed),
-                collectMoves: true, Hit(20, 62, 2.6), fullCount: FullCountStart.Runners(2, 3, 2, true, true, true));
+                collectMoves: true, Hit(20, 62, 2.6), pitchStart: FullCountStart.Runners(2, 3, 2, true, true, true));
             foreach (var r in new[] { r1, r2, r3 })
             {
                 var m = moves.First(v => ReferenceEquals(v.Runner, r));
@@ -185,7 +185,7 @@ public sealed class FullCountStartTests
         Player r1 = new(), r2 = new(), r3 = new();
         var play = new FieldingPlay { Result = BattedBallResult.Out, IsFly = false, LandingX = -8, LandingZ = 40, ApexHeightM = 0.5, RangeM = 41, BearingDeg = -11, BatterToFirstSeconds = 4.3, HangTimeSeconds = 0.4, FieldedAtSeconds = 1.6 };
         var tl = Empty() with { Judgements = new[] { new JudgementEvent { Label = "打", T = 4.0, Kind = JudgementKind.Out } } };
-        PlaybackPlay Draw(FullCountRunners f) => PlayTimelineAdapter.ToPlaybackPlay(TimelineBuilder.AppendHeldRunners(tl, true, true, true, r1, r2, r3,
+        PlaybackPlay Draw(PitchStartRunners f) => PlayTimelineAdapter.ToPlaybackPlay(TimelineBuilder.AppendHeldRunners(tl, true, true, true, r1, r2, r3,
             Array.Empty<RunnerMove>(), Field, outsBefore: 2, play, C, endsInning: true, fullCount: f));
         var normal = Draw(default); var early = Draw(FullCountStart.Runners(2, 3, 2, true, true, true));
         foreach (var (label, from) in new[] { ("走一", Field.FirstBase), ("走二", Field.SecondBase), ("走三", Field.ThirdBase) })

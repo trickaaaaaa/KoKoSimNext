@@ -1096,6 +1096,27 @@ scenarios:
     count: { balls: 3, strikes: 2 }
     seed: 20263711
 
+  # エンドランで走っていた一塁走者が、ヒットで先の塁まで進む場面（オーナー決定 2026-12-31・設計書12 §4.7.4）。1球目を打つ種。
+  # 種は EarlyStartOnSignsTests が見張る（撮影は「エンドラン」のカードを押す）
+  - id: endrun-single-lab
+    name: エンドランの中前打で、一塁走者が三塁へ（1回表無死一塁）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    seed: 35210047
+  - id: endrun-double-lab
+    name: エンドランの二塁打で、一塁走者が本塁へ（1回表一死一塁）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 1
+    bases: [1]
+    seed: 35210436
+
   # インフィールドフライ（issue #3531）。1死一二塁の高い内野フライ。捕る場面と、お見合いで落とす場面（InfieldFlyTests が見張る）
   - id: infield-fly-lab
     name: 4回表1死一二塁のインフィールドフライ（捕る）

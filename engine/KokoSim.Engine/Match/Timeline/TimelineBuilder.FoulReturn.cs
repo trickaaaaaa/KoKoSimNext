@@ -15,7 +15,7 @@ public static partial class TimelineBuilder
     /// 投球と同時に走っていた走者が、ファウルで元の塁へ戻るレッグ（issue #3567・表示専用）。走り出しは打球のときと同じ時計。
     /// ファウルと分かった少し後（次の塁まで行っていればそこ）で止まり、歩いて戻る。塁の占有は動かない。
     /// </summary>
-    private static void AppendFoulReturnLegs(List<RunnerLeg> legs, Player runner, int fromBase, string label, in FullCountRunners fullCount,
+    private static void AppendFoulReturnLegs(List<RunnerLeg> legs, Player runner, int fromBase, string label, in PitchStartRunners fullCount,
         FieldGeometry field, BaserunningCoefficients c, double foulKnownAt, double duration)
     {
         var ctx = HomePlayResolver.RunnerContextOf(runner, c);

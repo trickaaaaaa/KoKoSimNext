@@ -4459,6 +4459,23 @@ captures:
     attempts: 1
     window_calls: [FreezeLiveForCapture(false), wait_until(PitchInFlightForCapture), shot]
 
+  - id: endrun-single
+    name: "エンドランの中前打で、一塁走者が三塁へ"
+    scenario: endrun-single-lab
+    manager: away
+    view: panel
+    attempts: 1
+    cards: [sign-hitrun]
+    video: {from: start, to: end, fps: 30}
+  - id: endrun-double
+    name: "エンドランの二塁打で、一塁走者が本塁へ"
+    scenario: endrun-double-lab
+    manager: away
+    view: panel
+    attempts: 1
+    cards: [sign-hitrun]
+    video: {from: start, to: end, fps: 30}
+
   - id: infield-fly-3531
     name: "インフィールドフライ。塁審が手を上げ、文字が出て、捕ってアウト（issue #3531）"
     scenario: infield-fly-lab
