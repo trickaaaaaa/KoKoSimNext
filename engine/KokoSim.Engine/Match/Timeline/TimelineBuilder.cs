@@ -184,8 +184,9 @@ public static partial class TimelineBuilder
     /// <summary>
     /// 一塁のフォースプレーでカバー野手が立つ位置をベース中心から送球元（実捕球点）側へ
     /// 寄せるオフセット量[m]（Issue #419）。ベースをまたいだ絵ではなく、踵をベース縁に付けて
-    /// 体を送球方向へ伸ばした実際の一塁手の姿勢にする。表示専用（走者判定は送球到達時刻ベースの
-    /// まま・帯不変）で、二塁・三塁・本塁のカバーには適用しない。
+    /// 体を送球方向へ伸ばした実際の一塁手の姿勢にする。二塁・三塁・本塁のカバーには適用しない。
+    /// ふつうの打球では表示専用（走者判定は送球到達時刻ベースのまま）。バントだけは、入る野手が走る距離として判定も読む
+    /// （<see cref="BuntResolver.CoverAtSeconds"/>・issue #3539）。
     /// </summary>
     private const double FirstBaseCoverOffsetM = 0.4;
 
@@ -201,6 +202,15 @@ public static partial class TimelineBuilder
         if (len < 1e-6) return basePt;
         return new TimelinePoint(basePt.X + dx / len * FirstBaseCoverOffsetM, basePt.Z + dz / len * FirstBaseCoverOffsetM);
     }
+
+    /// <summary>バントで <paramref name="toBase"/>（1・2・3）へ入る野手が立つ点。一塁は送球元へ寄る（<see cref="FirstBaseCoverPoint"/>）・
+    /// 二塁と三塁は塁の上。判定（<see cref="BuntResolver.CoverAtSeconds"/>）と絵（<see cref="BuildBunt"/>）の単一ソース（issue #3539）。</summary>
+    internal static TimelinePoint BaseCoverPoint(FieldGeometry field, int toBase, Core.Vector3D throwFrom)
+        => toBase == 1 ? FirstBaseCoverPoint(field, new TimelinePoint(throwFrom.X, throwFrom.Z)) : BasePoint(field, BaseName(toBase));
+
+    /// <summary>塁へ入る野手が <paramref name="from"/> から <paramref name="to"/> まで走る秒（<see cref="CoverArriveSeconds"/> と判定が共有する）。</summary>
+    internal static double CoverRunSeconds(Core.Vector3D from, TimelinePoint to, double sprintSpeedMps)
+        => Distance(new TimelinePoint(from.X, from.Z), to) / Math.Max(4.0, sprintSpeedMps);
 
     /// <summary>
     /// 打球プレーのタイムラインを構築。play=守備解決の詳細、fielders=現守備陣、
@@ -1173,8 +1183,7 @@ public static partial class TimelineBuilder
             var fieldPt = new TimelinePoint(situation.BallFieldedPoint.X, situation.BallFieldedPoint.Z);
             var fieldAt = ContactAt + situation.BallFieldedAtSeconds;
             var throwPath = HomePlayResolver.ResolveThrowPath(situation, field.FirstBase, c);
-            var throwArrive = ContactAt + throwPath.ArriveAtSeconds;
-            var throwRelease = ContactAt + throwPath.ReleaseAtSeconds;
+            var (throwRelease, throwArrive) = WaitForCover(throwPath, resolvedFielding);
 
             var battingTime = BuntResolver.BatterToFirstSeconds(batter, safetyBunt, side, c, fc);
             var batterArriveRaw = ContactAt + battingTime;
@@ -1193,8 +1202,8 @@ public static partial class TimelineBuilder
             else batterArrive = Math.Max(batterArriveRaw, throwArrive + BuntThrowGuardSeconds);
 
             // 処理者が一塁手なら一塁は二塁手が入る（自分へ送球しない）。
-            var firstCover = resolvedFielding.Fielder == FieldPosition.FirstBase ? FieldPosition.SecondBase : FieldPosition.FirstBase;
-            var firstCoverPt = FirstBaseCoverPoint(field, fieldPt);
+            var firstCover = BuntResolver.CoverRole(resolvedFielding.Fielder, 1);
+            var firstCoverPt = BaseCoverPoint(field, 1, situation.BallFieldedPoint);
             ball.Add(new BallSegment { Kind = BallSegmentKind.Roll, T0 = ContactAt, T1 = fieldAt, From = Home, To = fieldPt });
             ball.Add(new BallSegment
             {
@@ -1411,7 +1420,6 @@ public static partial class TimelineBuilder
         var baseKanji = toBase == 2 ? "二塁" : "三塁";
         var baseVec = toBase == 2 ? field.SecondBase : field.ThirdBase;
         var startDelay = toBase == 2 ? c.BuntForceR1StartDelaySeconds : c.BuntForceR2StartDelaySeconds;
-        var baseman = toBase == 2 ? FieldPosition.SecondBase : FieldPosition.ThirdBase;
         var firstPt = BasePoint(field, "first");
         double resolvedAt;
         string resultText;
@@ -1423,10 +1431,9 @@ public static partial class TimelineBuilder
         var basePt = BasePoint(field, baseName);
         var fieldAt = ContactAt + situation.BallFieldedAtSeconds;
         var throwPath = HomePlayResolver.ResolveThrowPath(situation, baseVec, c);
-        var throwArrive = ContactAt + throwPath.ArriveAtSeconds;
         // 送球は握り替え（ReleaseAtSeconds）の後に投げ始める（issue #1089: 処理の瞬間から投げると握り替えの秒まで
         // 飛翔に入り山なりになる）。到達時刻＝判定の秒は不変。
-        var throwRelease = ContactAt + throwPath.ReleaseAtSeconds;
+        var (throwRelease, throwArrive) = WaitForCover(throwPath, resolvedFielding);
 
         // 封殺の枝は犠打の構えの遅れで描く（従来どおり・issue #2198 で式の複製だけ畳んだ）。
         var battingTime = BuntResolver.BatterToFirstSeconds(batter, safety: false, side, c, fc);
@@ -1446,7 +1453,7 @@ public static partial class TimelineBuilder
         else rArrive = Math.Max(rArriveRaw, throwArrive + BuntThrowGuardSeconds);
 
         // 処理者が二塁手なら二塁は遊撃手が入る（自分へ送球しない）。
-        var cover = resolvedFielding.Fielder == baseman ? FieldPosition.Shortstop : baseman;
+        var cover = BuntResolver.CoverRole(resolvedFielding.Fielder, toBase);
         ball.Add(new BallSegment { Kind = BallSegmentKind.Roll, T0 = ContactAt, T1 = fieldAt, From = Home, To = fieldPt });
         ball.Add(new BallSegment
         {
@@ -1638,6 +1645,16 @@ public static partial class TimelineBuilder
     }
 
     /// <summary>
+    /// バントの送球の、手を離れる時刻と塁へ着く時刻[s]。塁へ入る野手（<see cref="BuntResolver.BuntFielding.CoverAtSeconds"/>）が
+    /// 球より遅いときは、そのぶん投げるのを待つ＝球の速さは変えず、野手が着く瞬間に球も着く（判定の秒と同じ・issue #3539）。
+    /// </summary>
+    private static (double Release, double Arrive) WaitForCover(HomePlayResolver.ThrowPath path, BuntResolver.BuntFielding fielding)
+    {
+        var wait = Math.Max(0.0, fielding.CoverAtSeconds - path.ArriveAtSeconds);
+        return (ContactAt + path.ReleaseAtSeconds + wait, ContactAt + path.ArriveAtSeconds + wait);
+    }
+
+    /// <summary>
     /// ベースカバーの野手が塁へ着く時刻[s]（表示専用）。送球の少し前に着くのが理想だが、<paramref name="fielders"/>（走り出す時点の位置）から
     /// <paramref name="startAt"/> に走り出して人の脚力で
     /// 走れない近さなら遅らせる（球だけ先に着く絵のほうが、野手が秒速20mで走る絵よりまし）。
@@ -1648,8 +1665,7 @@ public static partial class TimelineBuilder
         var ideal = Math.Max(startAt + 0.1, Math.Max(0.3, throwArrive - 0.15));
         var f = Find(fielders, role);
         if (f is null) return ideal;
-        var from = new TimelinePoint(f.Location.X, f.Location.Z);
-        return Math.Max(ideal, startAt + Distance(from, to) / Math.Max(4.0, f.Attributes.SprintSpeedMps));
+        return Math.Max(ideal, startAt + CoverRunSeconds(f.Location, to, f.Attributes.SprintSpeedMps));
     }
 
     /// <summary>失策球の返球を握り替える間[s]（表示専用の演出値）。</summary>
