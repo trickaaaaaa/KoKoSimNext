@@ -801,6 +801,14 @@ captures:
     manager: home
     view: panel
     window_calls: [OpenSubstitutionForCapture, PickSubstitutionSlotForCapture(Pitcher), PickSubstitutionCandidateForCapture(0), ApplySubstitutionForCapture, CloseSubstitutionForCapture, FreezeLiveForCapture(false), SendTimeoutViaMenuForCapture(0), wait(0.6), shot, wait_until(TimeoutSceneOnForCapture), wait(0.6), shot, wait_until(TimeoutSceneOffForCapture), wait(0.6), shot]
+  # 交代・伝令のテロップ（球場の掲示板）。札が返る途中と、返り切った姿。中身は見本
+  - id: sub-telop-board
+    name: "交代テロップの掲示板: 投手交代・長い名前の代打・3人・9人・負傷"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: panel
+    timeout: 120
+    window_calls: [FreezeLiveForCapture(false), ShowSubTelopForCapture(0), wait(0.6), shot, wait(0.35), shot, wait(1.2), shot, wait(1.6), ShowSubTelopForCapture(1), wait(2.2), shot, wait(1.6), ShowSubTelopForCapture(2), wait(2.6), shot, wait(1.6), ShowSubTelopForCapture(3), wait(3.9), shot, wait(1.6), ShowSubTelopForCapture(4), wait(2.0), shot]
   # 相手校の伝令の直後、初球で3アウトになっても、場面は初球の前に流れる（issue #2521）
   - id: timeout-opponent-3rd-out-2521
     name: "2死一塁・相手校の攻撃伝令の直後の初球で盗塁死＝3アウト（issue #2521）"

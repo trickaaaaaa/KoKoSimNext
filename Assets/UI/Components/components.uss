@@ -1358,92 +1358,142 @@
     padding: 0 var(--sp-1);
 }
 
-/* SubTelop：交代テロップ（issue #920）。交代を確定した瞬間に試合を止め、盤面の下に大きく出す
+/* SubTelop：交代・伝令・負傷のテロップ（issue #920。掲示板の形は 2026-12-31 オーナー決定）。出ている間は試合を止める
    （クリックか数秒で再開。C# の SubTelopView が中身を組む）。1枚＝1チームの同じ間合いの交代。
-   入る選手の名前を明朝で大きく、背番号・打順・いま就いた位置・退く選手を同じ行に並べる。
-   盤面（緑）の上の暗い島なので、文字は掲示板と同じ「黒面上の常時明色」＝--sb-ink-*。
-   位置は盤面右下の投手HUD（.mhud-corner--right）より上＝帯と重ならない（2026-11-14 監督決定）。
-   下端は --sub-telop-bottom、帯がそれより高いときは C# が帯の実高＋余白へ持ち上げる。上へ伸びる＝行が増えても帯に掛からない。 */
+   球場の掲示板に升目が並び、退く選手の名前の札がひっくり返って、入る選手の名前（点灯色）になる。
+   既定は盤面の中央。伝令（--corner）は左下＝集まる選手を隠さない。どちらも右下の投手の帯には掛からない。 */
 .sub-telop {
     position: absolute;
-    left: 0; right: 0; bottom: var(--sub-telop-bottom);
-    flex-direction: row;
+    left: 0; right: 0; top: 0; bottom: 0;
+    align-items: center;
     justify-content: center;
     display: none;
 }
-.sub-telop__panel {
-    background-color: rgba(14, 26, 19, 0.9);
-    border-radius: var(--radius-panel);
-    padding: var(--sp-3) var(--sp-4);
+.sub-telop--corner {
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 0 0 var(--st-corner) var(--st-corner);
 }
-.sub-telop__team {
-    font-size: var(--fs-body);
-    color: var(--sb-ink-1);
-    margin: 0 0 var(--sp-2) 0;
-    padding: 0;
+.sub-telop__frame {
+    background-color: var(--sb-face);
+    padding: 3px;
+    flex-shrink: 0;
 }
-.sub-telop__row {
+.sub-telop__board {
+    background-color: var(--sb-face);
+    border-width: 5px;
+    border-color: var(--st-frame);
+    padding: 14px 18px 18px 18px;
+}
+.sub-telop__head {
     flex-direction: row;
     align-items: center;
-    flex-shrink: 0;
-    margin-top: var(--sp-1);
+    justify-content: space-between;
+    margin-bottom: var(--sp-3);
+}
+.sub-telop__team {
+    font-size: 28px;
+    color: var(--sb-ink-1);
+    margin: 0 40px 0 0;
+    padding: 0;
 }
 .sub-telop__kind {
-    font-size: var(--fs-label);
-    -unity-text-align: middle-center;
-    color: var(--sb-ink-1);
-    background-color: var(--sb-board-line);
-    border-radius: var(--radius-chip);
-    padding: var(--sp-1) var(--sp-2);
-    margin: 0 var(--sp-3) 0 0;
-    flex-shrink: 0;
-}
-.sub-telop__order {
-    font-size: var(--fs-label);
-    color: var(--sb-ink-2);
-    margin: 0 var(--sp-2) 0 0;
-    padding: 0;
-    flex-shrink: 0;
-}
-.sub-telop__row .num-badge {
-    margin-right: var(--sp-2);
-    flex-shrink: 0;
-}
-.sub-telop__name {
-    font-size: var(--fs-callout);
-    color: var(--sb-ink-1);
+    font-size: 26px;
+    color: var(--sb-call-strike);
     margin: 0;
     padding: 0;
+}
+.sub-telop__table { flex-direction: row; }
+.sub-telop__col { margin-left: 6px; flex-shrink: 0; }
+.sub-telop__col:first-child { margin-left: 0; }
+.sub-telop__col--name { flex-grow: 1; }
+.sub-telop__cell {
+    height: 84px;
+    min-width: 76px;
+    margin-bottom: 6px;
+    background-color: var(--st-cell);
+    justify-content: center;
+    overflow: hidden;
     flex-shrink: 0;
 }
-.sub-telop__pos {
-    font-size: var(--fs-body);
+.sub-telop__cell:last-child { margin-bottom: 0; }
+.sub-telop__text {
+    font-size: 52px;
     color: var(--sb-ink-1);
-    margin: 0 0 0 var(--sp-3);
-    padding: 0;
+    -unity-text-align: middle-center;
+    margin: 0;
+    padding: 0 var(--sp-3);
     flex-shrink: 0;
 }
+.sub-telop__cell--pos .sub-telop__text { font-size: 44px; }
+/* 打順は数字に小さく「番」、背番号は枠で囲む（同じ形の数字が2つ並ぶと見分けにくい・2026-12-31 オーナー指示） */
+.sub-telop__cell--order { min-width: 92px; }
+.sub-telop__order { flex-direction: row; align-items: flex-end; justify-content: center; }
+.sub-telop__order .sub-telop__text { padding: 0; }
+.sub-telop__unit {
+    font-size: 22px;
+    color: var(--sb-ink-1);
+    margin: 0 0 10px 4px;
+    padding: 0;
+}
+.sub-telop__cell--num { min-width: 92px; }
+.sub-telop__no {
+    align-self: center;
+    height: 60px;
+    min-width: 66px;
+    font-size: 42px;
+    color: var(--sb-ink-1);
+    background-color: var(--st-cell);
+    border-width: 3px;
+    border-color: var(--sb-ink-1);
+    -unity-text-align: middle-center;
+    margin: 0;
+    padding: 0 6px;
+}
+.sub-telop__cell--name { min-width: 404px; }
+.sub-telop__cell--name, .sub-telop__cell--num { justify-content: flex-start; }
+.sub-telop__cell--name .sub-telop__text { font-size: 60px; }
+.sub-telop__cell--name .sub-telop__flap--new .sub-telop__text { color: var(--st-lit); }
+/* 名前と背番号の札。升目と同じ高さの2枚を重ねる（幅は長いほうに合う） */
+.sub-telop__flap { height: 84px; background-color: var(--st-cell); justify-content: center; flex-shrink: 0; }
+.sub-telop__flap--over { margin-top: -84px; }
+/* 札の合わせ目。文字の後ろに引く（「一」「三」の横棒と重ねない） */
+.sub-telop__hinge {
+    position: absolute;
+    left: 0; right: 0; top: 50%;
+    height: 2px;
+    background-color: var(--sb-face);
+}
+.sub-telop__cell--kind .sub-telop__hinge { display: none; }
 .sub-telop__detail {
-    font-size: var(--fs-body);
-    color: var(--sb-ink-1);
-    margin: var(--sp-1) 0 0 0;
+    font-size: 28px;
+    color: var(--st-lit);
+    margin: var(--sp-3) 0 0 0;
     padding: 0;
-    flex-shrink: 0;
 }
-.sub-telop__out {
-    font-size: var(--fs-label);
-    color: var(--sb-ink-2);
-    margin: 0 0 0 var(--sp-4);
-    padding: 0;
-    flex-shrink: 0;
-}
-.sub-telop__out-name {
-    font-size: var(--fs-label);
-    color: var(--sb-ink-2);
-    margin: 0 0 0 var(--sp-1);
-    padding: 0;
-    flex-shrink: 0;
-}
+/* 2人以上: 行を低くし、左端に種類の列を出す */
+.sub-telop--many .sub-telop__cell { height: 60px; min-width: 54px; }
+.sub-telop--many .sub-telop__text { font-size: 36px; }
+.sub-telop--many .sub-telop__cell--pos .sub-telop__text { font-size: 32px; }
+.sub-telop--many .sub-telop__cell--kind .sub-telop__text { font-size: 23px; color: var(--sb-call-strike); }
+.sub-telop--many .sub-telop__cell--order { min-width: 72px; }
+.sub-telop--many .sub-telop__unit { font-size: 18px; margin: 0 0 7px 3px; }
+.sub-telop--many .sub-telop__cell--num { min-width: 70px; }
+.sub-telop--many .sub-telop__no { height: 44px; min-width: 50px; font-size: 30px; border-width: 2px; padding: 0 4px; }
+.sub-telop--many .sub-telop__cell--name { min-width: 270px; }
+.sub-telop--many .sub-telop__cell--name .sub-telop__text { font-size: 42px; }
+.sub-telop--many .sub-telop__flap { height: 60px; }
+.sub-telop--many .sub-telop__flap--over { margin-top: -60px; }
+/* 6人以上: 9人まで盤面に収める */
+.sub-telop--dense .sub-telop__cell { height: 44px; }
+.sub-telop--dense .sub-telop__text { font-size: 28px; }
+.sub-telop--dense .sub-telop__cell--pos .sub-telop__text { font-size: 26px; }
+.sub-telop--dense .sub-telop__cell--kind .sub-telop__text { font-size: 20px; }
+.sub-telop--dense .sub-telop__unit { font-size: 15px; margin: 0 0 5px 2px; }
+.sub-telop--dense .sub-telop__no { height: 34px; min-width: 42px; font-size: 23px; }
+.sub-telop--dense .sub-telop__cell--name .sub-telop__text { font-size: 32px; }
+.sub-telop--dense .sub-telop__flap { height: 44px; }
+.sub-telop--dense .sub-telop__flap--over { margin-top: -44px; }
 
 /* ── BoxRow：ボックススコア表の1行（試合結果画面のイニングスコア／打撃／投手／打席結果に共通）──
    密度は正義（UI原則①）。行高32px・数値は右揃え・列幅は種別クラスで固定してヘッダーとデータを揃える。

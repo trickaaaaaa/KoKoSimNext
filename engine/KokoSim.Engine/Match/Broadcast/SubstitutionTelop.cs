@@ -15,6 +15,15 @@ public sealed record TelopRow(string Kind, string Order, int Number, string Name
 {
     /// <summary>名前の下に出す2行目（怪我の帯の傷病名。空なら出さない）。</summary>
     public string Detail { get; init; } = "";
+
+    /// <summary>掲示板の升目に入れる打順の数字（1〜9。打順の外は 0）。</summary>
+    public int OrderNumber { get; init; }
+
+    /// <summary>退く選手の背番号（0＝無し・だれも退かない）。</summary>
+    public int OutNumber { get; init; }
+
+    /// <summary>掲示板の升目に入れる守備位置の1文字（投・捕・一…）。<see cref="Position"/> が空なら空。</summary>
+    public string PositionMark { get; init; } = "";
 }
 
 /// <summary>交代テロップ1枚（1チームぶん。同じ間合いの交代はまとめて1枚）。</summary>
@@ -107,7 +116,12 @@ public static class SubstitutionTelop
             e.In.Number,
             e.In.Name,
             showPosition ? PositionText(e.Position) : "",
-            e.Out?.Name);
+            e.Out?.Name)
+        {
+            OrderNumber = e.Order >= 1 ? e.Order : 0,
+            OutNumber = e.Out?.Number ?? 0,
+            PositionMark = showPosition ? FieldPositionNames.Abbr(e.Position) : "",
+        };
     }
 
     /// <summary>種類の表記。</summary>
