@@ -1327,6 +1327,8 @@
     justify-content: center;
     display: none;
 }
+/* 本塁のクロスプレーのアップ: 足もとより下（いつもの高さだと選手を隠す。issue #3555） */
+.score-call--low { top: 88%; }
 .score-call__panel {
     flex-direction: row;
     align-items: center;
