@@ -52,5 +52,69 @@ namespace KokoSim.EditorTests
             Assert.That(step, Is.LessThan(0.45f), "走者が1コマで跳んでいる");
             Assert.That(closeUp, Is.False, "余裕のセーフなのに、アップになった");
         }
+
+        /// <summary>
+        /// 続けて還る場面では、先に還った走者が本塁を空ける（2人目が際どくてアップになっても、余裕でも）。残っていると、捕手・2人目と体が重なる。
+        /// </summary>
+        [TestCase("score-each-close-lab", true)]
+        [TestCase("score-each-two-run-lab", false)]
+        public void EarlierRunner_LeavesThePlate_BeforeTheNextOneArrives(string id, bool closeUpExpected)
+        {
+            var play = FirstPlay(id);
+            var home = HomeArrivals(play); Assert.That(home.Count, Is.EqualTo(2), "前提: 2人が還る");
+            var (firstAt, first) = home[0]; var (nextAt, next) = home[1];
+            using var rig = Rig(); rig.BeginFieldPlay(play, 0f);
+            float toNext = float.MaxValue, toCatcher = float.MaxValue, toPitcher = float.MaxValue; bool closeUp = false;
+            for (float t = 0f; t < nextAt + 1.0f; t += Dt)
+            {
+                rig.Tick(Dt); rig.SetFieldTime(t); closeUp |= rig.HomePlayCloseUp;
+                if (t < nextAt - 0.8f) continue;
+                Vector3 a = rig.RunnerHipsForTest(first), b = rig.RunnerHipsForTest(next), c = rig.FielderHipsForTest(FieldPosition.Catcher);
+                toNext = Mathf.Min(toNext, new Vector2(a.x - b.x, a.z - b.z).magnitude); toCatcher = Mathf.Min(toCatcher, new Vector2(a.x - c.x, a.z - c.z).magnitude);
+                var p = rig.FielderHipsForTest(FieldPosition.Pitcher); if (rig.HomePlayCloseUp) toPitcher = Mathf.Min(toPitcher, Mathf.Abs(a.x - p.x));   // アップは本塁の正面から＝左右の離れ
+            }
+            TestContext.WriteLine($"{id}: 先の走者と2人目 {toNext:F2}m・捕手 {toCatcher:F2}m・カバーの投手（左右） {toPitcher:F2}m・アップ {closeUp}");
+            Assert.That(firstAt, Is.LessThan(nextAt - 1f));
+            Assert.That(closeUp, Is.EqualTo(closeUpExpected), "前提: アップになる場面か");
+            Assert.That(toNext, Is.GreaterThan(1.2f), "先に還った走者が、2人目と重なっている");
+            Assert.That(toCatcher, Is.GreaterThan(1.2f), "先に還った走者が、捕手と重なっている");
+            Assert.That(toPitcher, Is.GreaterThan(1.5f), "先に還った走者が、カバーの投手と重なって見える");
+        }
+
+        /// <summary>サヨナラの輪の中心は、駆け抜ける走者でも、その時刻に本塁へ着いた走者になる（#3587 で、余裕の生還だと見つからなくなっていた）。</summary>
+        [TestCase("home-easy-late-lab")]
+        [TestCase("home-easy-cut-lab")]
+        [TestCase("score-each-two-run-lab")]
+        [TestCase("score-each-close-lab")]
+        public void WalkoffWinner_IsTheRunnerWhoTouchedHomeThen(string id)
+        {
+            var play = FirstPlay(id); using var rig = Rig(); rig.BeginFieldPlay(play, 0f);
+            foreach (var (at, who) in HomeArrivals(play)) Assert.That(rig.WalkoffWinnerForTest(at), Is.EqualTo(who), $"{at:F2}秒に還った走者が中心にならない");
+        }
+
+        private static DuelStageRig Rig()
+        {
+            var rig = new DuelStageRig();
+            if (!rig.Available) { rig.Dispose(); Assert.Ignore("DuelStageRig が組めない（素体・収録が無い端末）"); }
+            rig.EnsureSize(64, 48); for (int i = 0; i < 4; i++) rig.Tick(Dt); return rig;
+        }
+
+        private static PlaybackPlay FirstPlay(string id)
+        {
+            Assert.That(DebugScenarios.Catalog.TryGet(id, out var def), Is.True, id + " が無い");
+            var built = ScenarioBuilder.Build(def, new GameContext { CaptureTimelines = true }, 1UL);
+            var prog = new MatchProgression(built.Away, built.Home, built.Ctx, built.Seed, built.Start);
+            while (prog.PlayLog.Count == 0 && prog.AdvancePitch() == AdvancePitchResult.Pitch) { }
+            return PlayTimelineAdapter.ToPlaybackPlay(prog.PlayLog[0].Timeline);
+        }
+
+        /// <summary>生きて本塁に着く走者を、着く順に。</summary>
+        private static System.Collections.Generic.List<(float At, string Who)> HomeArrivals(PlaybackPlay play)
+        {
+            var list = new System.Collections.Generic.List<(float At, string Who)>();
+            foreach (var r in play.Runners) foreach (var s in r.Segs)
+                if (Mathf.Abs((float)s.To.X) + Mathf.Abs((float)s.To.Y) < 0.5f && !s.OutAtEnd && !PlaybackDisplaySync.IsStationaryLeg(s)) list.Add(((float)s.T1, r.Label));
+            list.Sort((a, b) => a.At.CompareTo(b.At)); return list;
+        }
     }
 }

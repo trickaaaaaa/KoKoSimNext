@@ -302,7 +302,7 @@ namespace KokoSim.Unity.Match
                     var r = _fieldPlay.Runners[i];
                     float take = _woTCelebrate;
                     // 本塁打の一周で先に生還した走者は、本塁を駆け抜けたら輪へ向かう
-                    if (RunnerFinal(r, out var t1, out var outAtEnd, out _, out _, out _) && !outAtEnd && EndsAtHome(r))
+                    if (ScoresAt(r, out var t1))
                         take = Mathf.Min(take, t1 + ArriveFollowSeconds * 0.5f);
                     _woMembers.Add(new WoMember
                     {
@@ -371,11 +371,24 @@ namespace KokoSim.Unity.Match
         /// <summary>ベンチから飛び出す遅れ[s]（列の前ほど早い。固定のずらし＝乱数を引かない）。</summary>
         private static float WoBenchDelay(int k) => 0.15f * (k % 5) + 0.25f * (k / 5) + (k % 3) * 0.05f;
 
-        private static bool EndsAtHome(PlaybackRunner r)
+        /// <summary>
+        /// この走者が生きて本塁に着く時刻。本塁を踏んで駆け抜ける走者（<see cref="OverrunsHome"/>）は最後のレッグが本塁の先で終わるので、
+        /// 本塁に着いたレッグのほうを見る（見ないと、余裕で還ったサヨナラの走者が輪の中心にならない）。
+        /// </summary>
+        private static bool ScoresAt(PlaybackRunner r, out float t1)
         {
-            if (r?.Segs == null || r.Segs.Count == 0) return false;
+            t1 = 0f;
+            if (OverrunsHome(r)) { t1 = (float)r.Segs[r.Segs.Count - 2].T1; return true; }
+            if (!RunnerFinal(r, out t1, out var outAtEnd, out _, out _, out _) || outAtEnd) return false;
             var to = r.Segs[r.Segs.Count - 1].To;
             return to.X * to.X + to.Y * to.Y < 4.0;
+        }
+
+        /// <summary>検査用: いま再生しているプレーで、時刻 <paramref name="tCelebrate"/> のサヨナラなら輪の中心に立つ走者の名札。</summary>
+        internal string WalkoffWinnerForTest(float tCelebrate)
+        {
+            int i = _fieldPlay == null ? -1 : WinnerRunnerIndex(_fieldPlay, tCelebrate, false);
+            return i < 0 ? null : _fieldPlay.Runners[i].Label;
         }
 
         /// <summary>人だかりの中心に立つ走者（本塁打は打者、それ以外は勝ち越しの時刻に本塁へ着いた走者）。</summary>
@@ -387,7 +400,7 @@ namespace KokoSim.Unity.Match
             {
                 var r = play.Runners[i];
                 if (homeRun) { if (r.Label == "打") return i; continue; }
-                if (!RunnerFinal(r, out var t1, out var outAtEnd, out _, out _, out _) || outAtEnd || !EndsAtHome(r)) continue;
+                if (!ScoresAt(r, out var t1)) continue;
                 float d = Mathf.Abs(t1 - tCelebrate);
                 if (d < bestD) { bestD = d; best = i; }
             }
