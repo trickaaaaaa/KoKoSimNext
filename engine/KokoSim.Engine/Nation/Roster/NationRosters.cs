@@ -245,8 +245,9 @@ public sealed class NationRosters
     {
         foreach (var r in SnapshotRosters())
         {
-            if (node == AiGrowthNode.Summer && schoolById(r.SchoolId) is { } s) AiRosterCycle.PlanNextYear(r, s, yearIndex, _deps);
-            AiRosterCycle.ApplyGrowthNode(r, _deps, node);
+            // 夏の節目は予算の積み直しと消費が一式（投手陣の型でエースに足す伸びもここで乗る・issue #3562）。
+            if (node == AiGrowthNode.Summer && schoolById(r.SchoolId) is { } s) AiRosterCycle.ApplySummerNode(r, s, yearIndex, _deps);
+            else AiRosterCycle.ApplyGrowthNode(r, _deps, node);
         }
     }
 

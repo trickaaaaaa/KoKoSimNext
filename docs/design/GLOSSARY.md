@@ -52,6 +52,7 @@
 | 特殊能力 / 隠しスキル | Skill / SkillSet(Visible/Hidden) | 有無フラグ制（設計書10）。data/skills.yaml＋coefficients.yaml skills: |
 | 敵AI / 三層プロファイル | AiTacticsBrain / AiProfile(TacticalSense/TierRank/Style) | 設計書11。ITacticsBrain実装で共通采配を流用 |
 | 校風 | SchoolStyle | 機動力/強打待球/守り勝つ/全員/豪腕依存/型なし（設計書11 §3） |
+| 投手陣の型 | PitchingStaffType | ワンマン OneMan/ふつう Standard/2枚看板 TwinAces/層が厚い Deep。相手校だけ（設計書05 §2.3） |
 | 大会フォーマット | PrefFormat / StageFormat(StageType) | knockout/round_robin/group_split（設計書05 §1.5, data/pref-formats/） |
 | 地区大会枠 / センバツ選考 | RegionalFormat / SenbatsuSelection | 隔年・開催県+1・神宮枠（設計書05 §1.5/§4） |
 | 現代ルール | ModernRules | DH/タイブレーク/球数制限の年代連動トグル（設計書05 §1.3） |

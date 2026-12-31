@@ -86,6 +86,32 @@ public sealed record PersistentRosterCoefficients
     public double AutumnNodeShare { get; init; } = 0.33;
     public double WinterNodeShare { get; init; } = 0.33;
 
+    // 投手陣の型（AiPitchingStaff・issue #3562・オーナー決定 2026-12-31）。
+    /// <summary>この強さ以上の学校は層が厚い型（B以上）。校風「豪腕依存」だけは強さによらずワンマン。</summary>
+    public double StaffDeepFromStrength { get; init; } = 70.0;
+    /// <summary>C以下の「豪腕依存」でない学校のうち、ワンマンの割合（豪腕依存の約1割と合わせて全体の15%）。</summary>
+    public double StaffOneManShare { get; init; } = 0.055;
+    /// <summary>C以下の「豪腕依存」でない学校のうち、2枚看板の割合（全体の25%）。残りがふつう。</summary>
+    public double StaffTwinAcesShare { get; init; } = 0.28;
+    /// <summary>ワンマンの、エースと2番手の差[Lv]の幅。</summary>
+    public double StaffOneManGapMin { get; init; } = 15.0;
+    public double StaffOneManGapMax { get; init; } = 20.0;
+    /// <summary>ふつうの、エースと2番手の差[Lv]の幅（真ん中が1ランク）。</summary>
+    public double StaffStandardGapMin { get; init; } = 7.0;
+    public double StaffStandardGapMax { get; init; } = 13.0;
+    /// <summary>2枚看板の、2番手と3番手の差[Lv]。</summary>
+    public double StaffTwinAcesGap { get; init; } = 8.0;
+    /// <summary>2枚看板の2人の差をこの幅[Lv]に収める。</summary>
+    public double StaffTwinAcesWithin { get; init; } = 3.0;
+    /// <summary>足りない差のうち、エースを伸ばして作る割合。残りは控えの伸びを減らして作る。</summary>
+    public double StaffAceShare { get; init; } = 0.2;
+    /// <summary>同・ワンマン（エースのほうを大きく伸ばす＝圧倒的なエース）。</summary>
+    public double StaffOneManAceShare { get; init; } = 0.6;
+    /// <summary>エースに足せる年間の伸びの上限（もとの伸びの何倍まで）。</summary>
+    public double StaffAceGrowthFactor { get; init; } = 2.0;
+    /// <summary>同・ワンマン（次のエースも控えのうちは抑えられているので、エースになった年に大きく伸びる）。</summary>
+    public double StaffOneManAceGrowthFactor { get; init; } = 3.0;
+
     /// <summary>怪物（Phenom）係数。</summary>
     public PhenomCoefficients Phenom { get; init; } = new();
 }
