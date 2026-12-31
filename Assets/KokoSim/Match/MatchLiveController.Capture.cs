@@ -640,6 +640,9 @@ namespace KokoSim.Unity.Match
         /// <summary>撮影用（issue #1563）: いま止まっている采配窓が「その打席の何球目」か（窓でなければ 0）と、その打者の名前。</summary>
         public int WindowPitchNumberForCapture => _atBat?.PitchNumberInPa ?? 0;
 
+        /// <summary>撮影用: 次に投げる球が、その打席の何球目か（窓でも、打席の途中の球間でも）。</summary>
+        public int NextPitchNumberForCapture => PitchGapForCapture ? _atBatNext.PitchNumberInPa : WindowPitchNumberForCapture;
+
         public string WindowBatterForCapture => _atBat?.BatterName;
 
         /// <summary>撮影用（issue #1563）: 1コマぶんの状態（描いている打席の球数・描画中の球・自校の伝令の残り）を1行で。</summary>

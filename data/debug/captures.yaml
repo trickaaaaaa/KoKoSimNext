@@ -18,6 +18,7 @@
 #   force       : 最初の打席に予約する強制発動（ForcedOutcome の名前。シナリオの force より優先）
 #                 欲しい結果が強制で作れないときは、シードを回さず ForcedOutcome に種類を足す
 #   sign        : 監督の攻撃中、毎球の采配窓で押す打撃の指示（PitchBattingOverride の名前。例: Bunt）
+#   sign_from   : duel_seconds の撮影で、sign を押し始める球（その打席の何球目か。既定 1）。それより前の球は「待て」＝打席の途中の球で見る用
 #   manager     : away / home（監督が先攻か後攻か。省略＝既定）
 #   player_picks : true＝監督のチームの継投・強制交代を監督が選ぶ（本番と同じ。采配AIの付いた相手校は自動で選ぶ。issue #3305）
 #   manager_school : true＝監督のチームに自校の校IDを持たせる（調子の真値・特殊能力・位置ごとの守備力が実試合と同じに出る。issue #3432）
@@ -209,6 +210,39 @@ captures:
     view: rig
     duel_seconds: 4.5
     probes: [BatterClipDiag]
+  # 打席の途中の球のセーフティ。足上げ（打つ準備）に入ってから構えに回ると、転がった後で構える絵になっていた（2倍速でオーナーが発見・2026-12-31）
+  - id: safety-bunt-second-pitch-1x
+    name: "2球目のセーフティバント・1倍速：球が来る前にバットを出し終える"
+    scenario: offense-timeout-top-lab
+    manager: away
+    force: BuntInPlay
+    sign: SafetyBunt
+    sign_from: 2
+    view: rig
+    duel_seconds: 12
+    probes: [BatterClipDiag, BallDiag]
+  - id: safety-bunt-second-pitch-2x
+    name: "2球目のセーフティバント・2倍速"
+    scenario: offense-timeout-top-lab
+    manager: away
+    force: BuntInPlay
+    sign: SafetyBunt
+    sign_from: 2
+    speed: 2
+    view: rig
+    duel_seconds: 8
+    probes: [BatterClipDiag, BallDiag]
+  - id: safety-bunt-second-pitch-4x
+    name: "2球目のセーフティバント・4倍速"
+    scenario: offense-timeout-top-lab
+    manager: away
+    force: BuntInPlay
+    sign: SafetyBunt
+    sign_from: 2
+    speed: 4
+    view: rig
+    duel_seconds: 5
+    probes: [BatterClipDiag, BallDiag]
   - id: safety-bunt-run-L
     name: "セーフティバント・左打者：当てて一塁へ走り出す（三塁側へ走らない）"
     scenario: offense-timeout-left-lab

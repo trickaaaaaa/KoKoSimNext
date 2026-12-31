@@ -2600,7 +2600,13 @@ issue batter-timing-load-earlier）**: 一発物をリリースで予約する�
     引く間は先端を下げ、持つ手を体から離す。向きと量は、8コースで腕・胴・脚とのすき間を測って決めた
 - つなぎの足（`StepFeetBack`）は、骨を混ぜる前の行き先を控えて使う。混ぜた後の位置から逆算すると、形の差が大きいときに足が地面へ沈む
 - **㉖（#1141）との関係**: 「バントの走り出しは見せない」は、送りバント・スクイズではそのまま（4.5-51 の形で止める）。セーフティだけ走り出す
-- 検査: `DuelStageBuntReturnTests.SafetyBunt_ComesOutLate_AndTheBatterRunsToFirst`（左右×内外×高低）。撮影: `safety-bunt-run-R`・`safety-bunt-run-L`
+- **打席の途中の球**（2026-12-31・オーナーが2倍速で発見「打球が転がってからバントの構えになってる」。速さに関係なく起きていた）:
+  2球目以降は、構え直しの予約がリリースまで入らなかった。打者は先に「打つための足上げ」を始めていて、それが終わる約0.8秒後まで構えに移れなかった。
+  - 予約は、次の球の指示が決まる瞬間（投手が振りかぶりに入ったとき・`TryPreResolveNextPitch`）に入れる。足上げの予約はそこで消える
+  - 足上げや、前の球の構え直しの途中でも、その形からすぐバットを出す（`StartSafetySquare`。終わるのを待たない）
+  - 同じ打席でセーフティのあとに送りバントを出したら、送りの形へ戻す
+- 検査: `DuelStageBuntReturnTests.SafetyBunt_ComesOutLate_AndTheBatterRunsToFirst`（左右×内外×高低）・`SafetyBuntLaterPitchTests`（2球目・左右×1/2/4倍速）。
+  撮影: `safety-bunt-run-R`・`safety-bunt-run-L`・`safety-bunt-second-pitch-1x/-2x/-4x`（撮影レシピの `sign_from` で、2球目から指示を出す）
 
 #### 4.5-53 インフィールドフライの宣告（2026-12-31・オーナー決定・issue #3531）
 
