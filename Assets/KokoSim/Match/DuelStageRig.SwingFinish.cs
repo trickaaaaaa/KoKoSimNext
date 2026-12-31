@@ -18,7 +18,7 @@ namespace KokoSim.Unity.Match
     /// </summary>
     public sealed partial class DuelStageRig
     {
-        internal enum SwingSide { Center, Pull, Oppo }
+        internal enum SwingSide { Center, Pull, Oppo, Lunge }
 
         /// <summary>中央とみなす幅[度]。選手分析の Pull%／Oppo% と同じ区切り。</summary>
         internal static readonly float SwingCenterHalfDeg = (float)new AnalyticsCoefficients().CenterHalfWidthDeg;
@@ -89,16 +89,20 @@ namespace KokoSim.Unity.Match
         private FootPlan Feet => _swingSide == SwingSide.Oppo ? (_batter.Mirrored ? FeetOppoL : FeetOppoR)
             : _batter.Mirrored ? FootPlan.Lerp(FeetPullL, FeetPullLowL, _finLow) : FootPlan.Lerp(FeetPullR, FeetPullLowR, _finLow);
 
-        private float FnWrap => _swingSide == SwingSide.Pull ? FnPullWrap : _swingSide == SwingSide.Oppo ? FnOppoWrap : SwingWrapDeg;
-        private float FnYaw => _swingSide == SwingSide.Pull ? FnPullYaw + (_finT > 0f ? FnDrift(_finT) : 0f) : _swingSide == SwingSide.Oppo ? FnOppoYaw : SwingFinishYawDeg;
-        private float FnElev => _swingSide == SwingSide.Pull ? FnPullElev : _swingSide == SwingSide.Oppo ? Mathf.Lerp(FnOppoElev, FnOppoElevEnd, Ssr(FnOppoUpAt, FnOppoUpEnd, _finT)) : SwingFinishElevDeg;
-        private float FnSec => _swingSide == SwingSide.Pull ? FnPullSec : _batter.Mirrored ? FnStaySec : FnOppoSec;
+        private float FnWrap => LungeSwing ? LgWrap : _swingSide == SwingSide.Pull ? FnPullWrap : _swingSide == SwingSide.Oppo ? FnOppoWrap : SwingWrapDeg;
+        private float FnYaw => LungeSwing ? LgYaw : _swingSide == SwingSide.Pull ? FnPullYaw + (_finT > 0f ? FnDrift(_finT) : 0f) : _swingSide == SwingSide.Oppo ? FnOppoYaw : SwingFinishYawDeg;
+        private float FnElev => LungeSwing ? Mathf.Lerp(LgElev, LgElevEnd, Ssr(LgKneeAt, LgSettleTo, _finT)) : _swingSide == SwingSide.Pull ? FnPullElev : _swingSide == SwingSide.Oppo ? Mathf.Lerp(FnOppoElev, FnOppoElevEnd, Ssr(FnOppoUpAt, FnOppoUpEnd, _finT)) : SwingFinishElevDeg;
+        private float FnSec => LungeSwing ? LgSec : _swingSide == SwingSide.Pull ? FnPullSec : _batter.Mirrored ? FnStaySec : FnOppoSec;
         private static float FnDrift(float t) => FnPullDrift * Ssr(0.26f, FnSettleSec, t);   // 振り切った後も、腕とバットはすぐには止まらない
 
         /// <summary>この球の振り終わりを決める（リリースで1回）。打球もコースも無い球＝空振りなどは通常の形。</summary>
-        private void ChooseSwingFinish(PlaybackBallSegment batted, DuelPitchFlight? pitch)
+        private void ChooseSwingFinish(PlaybackBallSegment batted, DuelPitchFlight? pitch, DuelPitchOutcome outcome, bool bunt)
         {
-            _swingSide = SwingSide.Center; _finT = -1f; _finHeadSet = false; if (!BuntReturning) { _finPoseSet = false; _easeTo = null; }   // セーフティは、リリースをまたいで構えに入る
+            _swingSide = SwingSide.Center; _finT = -1f; _finHeadSet = false; _lgSet = false; if (!BuntReturning) { _finPoseSet = false; _easeTo = null; }   // セーフティは、リリースをまたいで構えに入る
+#if UNITY_EDITOR
+            if (DuelTuning.SwingSideForCapture == (int)SwingSide.Lunge && pitch != null && _batter != null && !bunt) { _swingSide = SwingSide.Lunge; return; }
+#endif
+            if (!bunt && _batter != null && pitch is { } p && LungesAt(outcome, p.VelocityKmh, PreviousPitchKmh, p.PlateX, p.PlateY, _batter.Mirrored, HitKmh(batted))) { _swingSide = SwingSide.Lunge; return; }
             if (batted == null || pitch == null || _batter == null) return;
             var a = batted.At(0.0); var b = batted.At(System.Math.Min(0.5, batted.T1 - batted.T0));
             float dx = (float)(b.X - a.X), dy = (float)(b.Y - a.Y); if (dx * dx + dy * dy < 0.01f) return;
@@ -153,6 +157,7 @@ namespace KokoSim.Unity.Match
         private void SwingFinishBody()
         {
             if (!FnOn) return;
+            if (LungeSwing) { LungeBody(); return; }
             float t = _finT; var an = _batter.Animator; Transform B(HumanBodyBones b) => an.GetBoneTransform(b);
             Transform Thigh(int k) => B(k == 0 ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg);
             Transform Shin(int k) => B(k == 0 ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg);
@@ -225,6 +230,7 @@ namespace KokoSim.Unity.Match
         {
             if (!FnOn) return grip;
             float t = _finT, k = Ssr(0.03f, 0.13f, t); if (k <= 0f) return grip;
+            if (LungeSwing) return LungeGrip(grip, k);
             var an = _batter.Animator; Vector3 P(HumanBodyBones b) => an.GetBoneTransform(b).position; var root = _root.transform;
             if (StayOn)
             {
@@ -259,7 +265,8 @@ namespace KokoSim.Unity.Match
             float k = Ssr(0f, 0.09f, _finT); if (k <= 0f) return; var an = _batter.Animator;
             for (int s = 0; s < 2; s++)
             {
-                bool lead = s == 0; var ua = an.GetBoneTransform(lead ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+                bool lead = s == 0; if (!lead && LungeSwing) { LungeFreeArm(); continue; }
+                var ua = an.GetBoneTransform(lead ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
                 var la = an.GetBoneTransform(lead ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm); var hd = an.GetBoneTransform(lead ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand); var turned = hd.rotation;
                 var on = lead ? leadHand : rearHand; on -= (on - ua.position).normalized * 0.07f;   // 手首は、こぶしより肩に近い
                 DuelIk.TwoBoneIk(ua, la, hd, Vector3.Lerp(hd.position, on, k), 0f, ElbowPole(lead, (la.position - ua.position).normalized)); hd.rotation = turned;
@@ -275,7 +282,7 @@ namespace KokoSim.Unity.Match
         private void RememberSwingFinish()
         {
             if (!SwungThrough || !_batter.PoseAdvanced || !_batter.Go.activeSelf || _standingPreview) return;
-            KeepFinishPose();
+            KeepFinishPose(); _lgPosed = LungeOn;
         }
 
         /// <summary>いま描いている形（骨・腰・足・バット）を、戻り始めの形として控える。</summary>
@@ -304,10 +311,12 @@ namespace KokoSim.Unity.Match
             float k = FnReturn; if (k <= 0f) return;
             if (BuntReturning) NoteEaseTarget();
             var an = _batter.Animator; var root = _root.transform; var hips = an.GetBoneTransform(HumanBodyBones.Hips); var turned = Quaternion.Slerp(hips.rotation, root.rotation * _finHipsR, k);
+            var front = an.GetBoneTransform(HumanBodyBones.LeftFoot); var rear = an.GetBoneTransform(HumanBodyBones.RightFoot);
+            var (front1, frontR1, toe1, rearR1) = (front.position, front.rotation, an.GetBoneTransform(HumanBodyBones.RightToes).position, rear.rotation);   // 構えの足
             for (int i = 0; i < _finPose.Length; i++) { var b = an.GetBoneTransform((HumanBodyBones)i); if (b != null) b.localRotation = Quaternion.Slerp(b.localRotation, _finPose[i], k); }
             hips.rotation = turned;
             hips.position = Vector3.Lerp(hips.position, root.TransformPoint(_finHips), k);
-            if (BuntReturning) StepFeetBack(an, k); else LiftReturningFoot(an, k);
+            if (BuntReturning) StepFeetBack(an, k); else if (_lgPosed) LungeFeetBack(an, k, front1, frontR1, toe1, rearR1); else LiftReturningFoot(an, k);
             if (!RunningToFirst) BringBatAround(an, k);
         }
 

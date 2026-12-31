@@ -1954,6 +1954,7 @@ namespace KokoSim.Unity.Match
             // 左打者は鏡映親で見せている＝膝の回しを裏返す
             DuelBatterPose.Apply(_batter.Animator, _cal, poseT, aim, gripW, kneeWeight: gripW, mirrored: _batter.Mirrored, torsoWeight: gripW);
             LevelBatterShoulders();   // 最後＝両手の位置が決まってから、手を動かさずに肩とひじだけ下げる
+            LungeLeanIn();            // 前へ出された振りの、上体の突っ込み
         }
 
         private float _topOpenLastW;   // 打撃クリップの上で最後に当てた重み（構えへ戻るクロスフェードの間に減衰させる）
@@ -2944,7 +2945,7 @@ namespace KokoSim.Unity.Match
             // isBuntAttempt はこの下の一発物（当てる/空振り）の差し替えにだけ使う。
             _pendingBatted = batted;
             ChooseStepIn(pitch, isBuntAttempt || _batterBunting);
-            ChooseSwingFinish(batted, pitch);   // 内角の引っ張り／流しで振り終わりを変える（issue #3473）
+            ChooseSwingFinish(batted, pitch, outcome, isBuntAttempt || _batterBunting);   // 内角の引っ張り／流し（issue #3473）・前へ出された振り
             // リリースの再同期は**ポーズと向きだけ**合わせ、立ち位置は据え置く。
             //
             // `SeekActor` は BasePos へ巻き戻して60fpsで積分し直すが、実再生は12fpsコマ打ち。
@@ -3103,7 +3104,7 @@ namespace KokoSim.Unity.Match
                 // 打ち切りだけで据え置きが無いと、打ち切った瞬間に待機へ戻る
                 case DuelPitchOutcome.SwingMiss:
                     // 空振り専用の収録が無いので同じスイングを使う（バントは Bunt_Miss を使う）
-                    if (useBunt) ScheduleBunt(outcome); else SetSwing(missClip, missAnchor, flight, EffectiveSwingFinishSec(), SwingFinishHoldSeconds);
+                    if (useBunt) ScheduleBunt(outcome); else SetSwing(missClip, missAnchor, LungeSwing ? flight - LgEarlySec : flight, EffectiveSwingFinishSec(), SwingFinishHoldSeconds);
                     break;
                 // 当てる球は判定面でなく**捌く瞬間**（_ballArrival＝判定面の ContactAheadM 手前）で合わせる。
                 // flight を渡すと、前で捌くぶんバットが遅れて着く（0.30m/40m·s⁻¹ ≒ 8ms）
@@ -3641,12 +3642,12 @@ namespace KokoSim.Unity.Match
                 arrival = (float)KokoSim.Engine.Match.Timeline.Playback.PitchFlightPath.SecondsToDepth(ReleaseVector(), flight, planeZ);
                 if (arrival < flight) arrival = flight;   // 捕球面が本塁より前（較正の異常値）なら延長しない
             }
-            else if (meetsBat && (_ballIsBunt ? BuntContactAheadM : ContactAheadM) > 0f)
+            else if (meetsBat && (_ballIsBunt ? BuntContactAheadM : LungeSwing ? LgAheadM : ContactAheadM) > 0f)
             {
                 // 打つ球は**判定面より前で捌く**（下の ContactAheadM の項）。球は投手側(+z)から来るので
                 // 前で当てる＝判定面より**手前の時刻**で止める。捕球面の延長と同じ式（深さ→時刻）を使う
                 float t = (float)KokoSim.Engine.Match.Timeline.Playback.PitchFlightPath.SecondsToDepth(
-                    ReleaseVector(), flight, _ballIsBunt ? BuntContactAheadM : ContactAheadM);
+                    ReleaseVector(), flight, _ballIsBunt ? BuntContactAheadM : LungeSwing ? LgAheadM : ContactAheadM);
                 if (t > 0f && t < flight) arrival = t;
             }
             _ballArrival = arrival;
@@ -6055,7 +6056,7 @@ namespace KokoSim.Unity.Match
                 if ((a == _batter && a.IdleClip == _batterOwnIdle) || a == _catcher)
                 {
                     bool swung = a == _batter && a.Clip == _swingHitClip && !wasTakeLoad;   // 振ったあとは、バットを胸の前へ回して戻す（issue #3518）
-                    CrossfadeActorToClip(a, a.IdleClip, 0f, a.IdleEndAt, swung ? SwingReturnSeconds : CrossfadeSeconds, 0f, null, stoppedAt);
+                    CrossfadeActorToClip(a, a.IdleClip, 0f, a.IdleEndAt, swung ? (_lgPosed ? LgReturnSeconds : SwingReturnSeconds) : CrossfadeSeconds, 0f, null, stoppedAt);
                     // 待機の置き場所へ、この1枚から戻す（次のコマまで待つと、戻り始めの1枚だけ体が横へ10cm跳ぶ）
                     if (a.RebaseXZWhileIdle) { var lp = a.Go.transform.localPosition; a.Go.transform.localPosition = new Vector3(a.BasePos.x, lp.y, a.BasePos.z); }
                 }
@@ -6326,7 +6327,7 @@ namespace KokoSim.Unity.Match
             // 片手判定を許すのはスイング区間だけ。自作打撃クリップは構えもスイングも同じ1本なので
             // クリップの同一性では区別できず、クリップ内時刻で見る（構えは BatterIdleEnd 以下）
             bool swinging = battingClip && _batter.Time >= BatterSwingStart;
-            _batOneHand = swinging && _batGoodValid && Vector3.Distance(lh, rh) > _cal.BatHandsApartM;
+            _batOneHand = swinging && !LungeOn && _batGoodValid && Vector3.Distance(lh, rh) > _cal.BatHandsApartM;
             if (!_batOneHand)
             {
                 // 両手保持: 握り線（掌中心→掌中心）を基準に整列（§3.3の実測知見＝手ボーン軸は使えない）。

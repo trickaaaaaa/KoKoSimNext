@@ -55,7 +55,7 @@ namespace KokoSim.Unity.Match
             float k = Mathf.InverseLerp(SwingMissPlane, SwingHitContact, contact);
             var v = Vector3.Lerp(SwingGripSpeedAtMiss, SwingGripSpeedAtHit, k); vy = v.y;
             var g = Vector3.Lerp(SwingGripAtMiss, SwingGripAtHit, k) + v * ((drawn - contact) / Mathf.Max(0.1f, _batter.SpeedSwitchAt > 0f ? _batter.SpeedAfterSwitch : _batter.Speed));
-            return new Vector3((g.x - SwingGripMeasuredX + _batter.BasePos.x) * (_batter.Mirrored ? -1f : 1f) + (BatterLegsOff ? 0f : StepInNow(drawn).Hips), g.y, g.z - SwingGripMeasuredZ + _batter.BasePos.z);
+            return new Vector3((g.x - SwingGripMeasuredX + _batter.BasePos.x) * (_batter.Mirrored ? -1f : 1f) + (BatterLegsOff ? 0f : StepInNow(drawn).Hips), g.y, g.z - SwingGripMeasuredZ + _batter.BasePos.z) + LungeGripShift(k);
         }
 
         private float SwingEndSec => _batter.EndAt > 0f ? _batter.EndAt : SwingFinishSec;
@@ -90,7 +90,7 @@ namespace KokoSim.Unity.Match
 
             // 狙いは判定に使われた実着弾位置（design-18 §4.5-③）。空振りは球の下を通す
             var target = _ballT < 0f ? new Vector3(0f, BatMissSweepHeightM, 0f)
-                : _batAimsBall ? BallPointAt(_ballArrival) : BallPointAt(_ballFlight) + Vector3.down * BatMissUnderM;
+                : _batAimsBall ? BallPointAt(_ballArrival) : LungeMissPoint(BallPointAt(_ballFlight) + Vector3.down * BatMissUnderM);
             var toBall = root.TransformPoint(target) - root.TransformPoint(SwingContactGrip(contact, _swingContact, out float gripVy));
             var held = SwingTopAxis(SwingTopWeight(t)); var aim = toBall.magnitude > 1e-3f ? toBall.normalized : held;
 
@@ -168,7 +168,7 @@ namespace KokoSim.Unity.Match
         /// <summary>検査用: 打撃の収録の時刻・絵の上で当たる時刻・いまの握りと、当たる瞬間の握りの実測値・狙う点（ステージの座標）。</summary>
         internal (float Clip, float Contact, Vector3 Grip, Vector3 GripAtContact, Vector3 Target, bool Swinging) SwingForTest
             => (_batter.Time, _swingContact, _root.transform.InverseTransformPoint(BatGripWorld()), SwingContactGrip(_swingAnchorClip, _swingContact, out _),
-                _batAimsBall ? BallPointAt(_ballArrival) : BallPointAt(_ballFlight) + Vector3.down * BatMissUnderM, _swingPathSet && _batter.Clip == _swingMissClip);
+                _batAimsBall ? BallPointAt(_ballArrival) : LungeMissPoint(BallPointAt(_ballFlight) + Vector3.down * BatMissUnderM), _swingPathSet && _batter.Clip == _swingMissClip);
         /// <summary>検査用: バットの芯の位置と向き（ステージの座標）。</summary>
         internal (Vector3 Sweet, Vector3 Axis) BatSweetForTest
         {

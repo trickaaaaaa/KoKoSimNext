@@ -63,7 +63,7 @@ namespace KokoSim.Unity.Match
             var lhT = an.GetBoneTransform(HumanBodyBones.LeftHand); var rhT = an.GetBoneTransform(HumanBodyBones.RightHand);
             if (lhT == null || rhT == null) { _gripHave = false; return; }
             // 片手になる手前から重みを絞る（片手追従へ切り替わる瞬間に手が飛ばない）
-            if (_batter.Clip == _swingMissClip && _batter.Time >= BatterSwingStart)
+            if (_batter.Clip == _swingMissClip && _batter.Time >= BatterSwingStart && !LungeOn)
             {
                 float apart = Vector3.Distance(Fist(lhT, HumanBodyBones.LeftMiddleProximal), Fist(rhT, HumanBodyBones.RightMiddleProximal));
                 float lim = Mathf.Max(0.05f, _cal.BatHandsApartM);
@@ -99,10 +99,10 @@ namespace KokoSim.Unity.Match
                 along[0] = Mathf.Max(lowest, c - width * 0.5f); along[1] = along[0] + width;
             }
             // 手の向きを先に決める（腕が届くかは手の向きしだい）。届かないときは両手を軸に沿って寄せて間隔を守る
-            var st = new GripSide[2];
+            var st = new GripSide[2]; float both = w, rearOn = LungeRearOnBat;   // 前へ出された振りは、途中で後ろの手が離れる
             for (int s = 0; s < 2; s++)
             {
-                bool left = s == 0;
+                bool left = s == 0; w = left ? both : both * rearOn;
                 var g = new GripSide { Left = left, Hd = left ? lhT : rhT };
                 g.Mid = an.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
                 var idx = an.GetBoneTransform(left ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal);
@@ -138,6 +138,7 @@ namespace KokoSim.Unity.Match
                 bool ok = true;
                 for (int s = 0; s < 2 && ok; s++)
                 {
+                    if (s == 1 && rearOn < 1f) continue;   // 離れた手は、届かなくてよい
                     var g = st[s]; var tgt = _gripBatP + axis * (along[s] + cand) + g.Off - g.PalmToWrist;
                     ok = Vector3.Distance(g.Ua.position, tgt) <= (g.L1 + g.L2) * 0.99f;
                 }
@@ -145,7 +146,7 @@ namespace KokoSim.Unity.Match
             }
             for (int s = 0; s < 2; s++)
             {
-                var g = st[s]; var hd = g.Hd;
+                var g = st[s]; var hd = g.Hd; w = g.Left ? both : both * rearOn; if (w <= 0.001f) continue;
                 var on = _gripBatP + axis * (along[s] + shift);
                 var wrist = on + g.Off - g.PalmToWrist;
                 DuelIk.TwoBoneIk(g.Ua, g.La, hd, Vector3.Lerp(g.Pos0, wrist, w), 0f, ElbowPole(s == 0, (g.La.position - g.Ua.position).normalized));

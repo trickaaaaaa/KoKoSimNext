@@ -65,12 +65,13 @@ namespace KokoSim.Unity.Match
                 // 体は軸足に付いて動く（収録どうしの軸足の位置のずれと、つなぎの跳びがここで消える）
                 float over = _plantAnkle.z - root.InverseTransformPoint(foot.position).z + PlantInsideM * Ssr(PlantInFrom, PlantInFull, t);
                 var stepIn = StepInNow(t);   // 外角の球は、前の足をホームベース側へ（issue #3479）
-                hips = new Vector3(stepIn.Hips, 0f, over * (1f - Ssr(PlantHipsFrom, PlantHipsTo, t)) - LegBackM * Ssr(LegFrom, LegHit, t));
-                lead = new Vector3(stepIn.Foot, _plantSink, over * (1f - Ssr(PlantHipsFrom, PlantLeadTo, t)));
-                hips.y = BraceRise(an, root, hips, lead, t);
+                var out_ = LungeNow(t);               // 前へ出された振りは、腰を残さず投手側へ流れる
+                hips = new Vector3(stepIn.Hips, 0f, over * (1f - Ssr(PlantHipsFrom, PlantHipsTo, t)) - (LungeSwing ? 0f : LegBackM * Ssr(LegFrom, LegHit, t)) + out_.Hips);
+                lead = new Vector3(stepIn.Foot, _plantSink, over * (1f - Ssr(PlantHipsFrom, PlantLeadTo, t)) + out_.Foot);
+                hips.y = LungeSwing ? out_.Sink : BraceRise(an, root, hips, lead, t);
                 lead = LiftFrontFoot(an, root, hips, lead, t, out knee, out kneeW);
                 turn = _plantRot * Quaternion.Inverse(_plantClipRot) * foot.rotation;
-                _legReturning = false; _plantLastRot = turn; drag = _plantDrag = PlantDragM * Ssr(PlantDragFrom, PlantDragTo, t);
+                _legReturning = false; _plantLastRot = turn; drag = _plantDrag = LungeSwing ? 0f : PlantDragM * Ssr(PlantDragFrom, PlantDragTo, t);
             }
             else
             {
