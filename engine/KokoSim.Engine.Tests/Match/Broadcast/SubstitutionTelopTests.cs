@@ -23,7 +23,7 @@ public sealed class SubstitutionTelopTests
     {
         var card = Assert.Single(SubstitutionTelop.Build(new[]
         {
-            Ev(true, new SubstitutionEntry(SubstitutionEntryKind.PinchHit, 4, Pl("代打　太郎", 14), Pl("山田　一郎"), FieldPosition.Catcher)),
+            Ev(true, new SubstitutionEntry(SubstitutionEntryKind.PinchHit, 4, Pl("代打　太郎", 14), Pl("山田　一郎", 2), FieldPosition.Catcher)),
         }));
         Assert.True(card.TeamIsAway);
         var row = Assert.Single(card.Rows);
@@ -32,7 +32,10 @@ public sealed class SubstitutionTelopTests
         Assert.Equal(14, row.Number);
         Assert.Equal("代打　太郎", row.Name);
         Assert.Equal("", row.Position);
+        Assert.Equal("", row.PositionMark);   // まだ守備に就いていない
+        Assert.Equal(4, row.OrderNumber);
         Assert.Equal("山田　一郎", row.OutName);
+        Assert.Equal(2, row.OutNumber);
     }
 
     [Fact]
@@ -48,7 +51,9 @@ public sealed class SubstitutionTelopTests
         Assert.False(cards[0].TeamIsAway);
         Assert.Equal(new[] { "二番手", "守備固め" }, new[] { cards[0].Rows[0].Name, cards[0].Rows[1].Name });
         Assert.Equal("", cards[0].Rows[0].Order);   // DH制の投手は打順外
+        Assert.Equal(0, cards[0].Rows[0].OrderNumber);
         Assert.Equal("ピッチャー", cards[0].Rows[0].Position);
+        Assert.Equal("投", cards[0].Rows[0].PositionMark);
         Assert.Equal("レフト", cards[0].Rows[1].Position);
         Assert.True(cards[1].TeamIsAway);
     }

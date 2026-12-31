@@ -2701,7 +2701,7 @@ namespace KokoSim.Unity.Match
             HidePitchCall();
             HideScoreCall();
             _subTelopFreezeRig = _stage == LiveStage.Pitch || _stage == LiveStage.Play;
-            _subTelop.Show(card, card.TeamIsAway ? _awayDisp : _homeDisp, PitcherHudClearance());
+            _subTelop.Show(card, card.TeamIsAway ? _awayDisp : _homeDisp);
             _subTelopOn = true;
             _subTelopClock = 0f;
             AnnounceSubstitution(card);
@@ -2726,21 +2726,8 @@ namespace KokoSim.Unity.Match
                 if (call.Kind == KokoSim.Engine.Match.Broadcast.SubstitutionCallKind.PinchHit) _calledPinchHitter = call.In;
         }
 
-        /// <summary>交代テロップを残しておく間か（最低の時間、または放送が終わるまで）。</summary>
-        private bool SubTelopHolding => _subTelopClock < subTelopHoldSeconds || (_subTelopVoice && KokoSim.Unity.Audio.MatchAnnouncer.IsPlaying);
-
-        /// <summary>
-        /// 盤面右下の投手HUD（.mhud-corner--right）の上端までの高さ＋余白。テロップをこれより上に出す（issue #920・
-        /// 2026-11-14 監督決定）。HUD が隠れている・まだ測れないときは -1（USS の既定位置のまま）。
-        /// </summary>
-        private float PitcherHudClearance()
-        {
-            var corner = _hudPitcherSlot?.parent;
-            if (corner == null || corner.resolvedStyle.display == DisplayStyle.None) return -1f;
-            var h = corner.layout.height;
-            if (float.IsNaN(h) || h <= 0f) return -1f;
-            return h + 8f;   // --sp-2 ぶん離す
-        }
+        /// <summary>交代テロップを残しておく間か（最低の時間・全員の札が返って読める時間・放送が終わるまで、のいちばん長いもの）。</summary>
+        private bool SubTelopHolding => _subTelopClock < Mathf.Max(subTelopHoldSeconds, _subTelop?.MinSeconds ?? 0f) || (_subTelopVoice && KokoSim.Unity.Audio.MatchAnnouncer.IsPlaying);
 
         // 時間で明ける／クリックで明ける、の共通出口。次の1枚があれば続けて出す。
         private void EndSubTelop()
@@ -2806,7 +2793,7 @@ namespace KokoSim.Unity.Match
                 ? _duelRig.BeginOffenseTimeoutScene()
                 : _duelRig.BeginTimeoutScene(bench1B));
             var card = new KokoSim.Engine.Match.Broadcast.TelopCard(item.TeamIsAway, new[] { item.Row });
-            _subTelop?.Show(card, item.TeamIsAway ? _awayDisp : _homeDisp, PitcherHudClearance());
+            _subTelop?.Show(card, item.TeamIsAway ? _awayDisp : _homeDisp, corner: true);
             _timeoutSceneOn = true;
             _timeoutSceneClock = 0f;
         }
@@ -3917,6 +3904,7 @@ namespace KokoSim.Unity.Match
             if (_timeoutSceneOn)
             {
                 _timeoutSceneClock += Time.deltaTime * _speed;
+                _subTelop?.Tick(_timeoutSceneClock);
                 // 3Dの場面はリグの「散り終えた」で終わるが、役者が欠ける等で終わりが来ない場合に備えて
                 // 上限を置く（集まる＋話す4秒＋散る2.6秒で通常は15秒前後）。上限が無いと自動進行が止まる。
                 bool done = _timeoutSceneRig
@@ -3948,6 +3936,7 @@ namespace KokoSim.Unity.Match
             if (_subTelopOn)
             {
                 _subTelopClock += Time.deltaTime * _speed;
+                _subTelop.Tick(_subTelopClock);
                 if (!SubTelopHolding) EndSubTelop();
                 return;
             }

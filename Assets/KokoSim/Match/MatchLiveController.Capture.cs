@@ -306,6 +306,42 @@ namespace KokoSim.Unity.Match
         /// <summary>デバッグ・スクショ用: 申告敬遠のテロップを出す（約1.9秒で消える）。</summary>
         public bool ShowIbbTelopForCapture() => ShowTelopForCapture(ShowIbbTelop);
 
+        /// <summary>
+        /// スクショ用: 交代・負傷のテロップを、見本の中身で出す（本番と同じ列に積む＝動きと寿命は通常と同じ）。
+        /// 0=投手交代／1=長い名前の代打／2=3人まとめて／3=9人まとめて／4=負傷。
+        /// </summary>
+        public bool ShowSubTelopForCapture(int sample)
+        {
+            KokoSim.Engine.Match.Game.SubstitutionPlayer P(int n, string name) => new(n, n, name);
+            KokoSim.Engine.Match.Game.SubstitutionEntry E(KokoSim.Engine.Match.Game.SubstitutionEntryKind k, int order, int n, string name, string old, KokoSim.Engine.Match.Field.FieldPosition pos)
+                => new(k, order, P(n, name), old == null ? null : P(n - 9, old), pos);
+            var relief = E(KokoSim.Engine.Match.Game.SubstitutionEntryKind.Relief, 9, 10, "庄司 亮太", "遠藤 琉生", KokoSim.Engine.Match.Field.FieldPosition.Pitcher);
+            var left = E(KokoSim.Engine.Match.Game.SubstitutionEntryKind.DefensiveSub, 5, 12, "越川 遥斗", "根来 瑛大", KokoSim.Engine.Match.Field.FieldPosition.LeftField);
+            var right = E(KokoSim.Engine.Match.Game.SubstitutionEntryKind.PositionChange, 3, 8, "藤木 優希", null, KokoSim.Engine.Match.Field.FieldPosition.RightField);
+            if (sample == 4)
+            {
+                _subTelopQueue.Enqueue(new KokoSim.Engine.Match.Broadcast.TelopCard(false, new[]
+                {
+                    new KokoSim.Engine.Match.Broadcast.TelopRow(MatchAilmentDisplay.InjuryHead, "", 5, "浅沼 琉惺", "", null) { Detail = "足首 捻挫（中度）" },
+                }));
+                return true;
+            }
+            var entries = new List<KokoSim.Engine.Match.Game.SubstitutionEntry>();
+            if (sample == 0) entries.Add(relief);
+            else if (sample == 1) entries.Add(E(KokoSim.Engine.Match.Game.SubstitutionEntryKind.PinchHit, 1, 14, "長宗我部 慎太郎", "佐々木 龍之介", KokoSim.Engine.Match.Field.FieldPosition.Pitcher));
+            else
+            {
+                entries.Add(relief); entries.Add(left); entries.Add(right);
+                if (sample == 3)
+                    for (var i = 0; i < 6; i++)
+                        entries.Add(E(KokoSim.Engine.Match.Game.SubstitutionEntryKind.DefensiveSub, i < 2 ? i + 1 : i + 2, 13 + i, i == 0 ? "長宗我部 慎太郎" : "沖 大智", "山下 陽",
+                            (KokoSim.Engine.Match.Field.FieldPosition)((int)KokoSim.Engine.Match.Field.FieldPosition.Catcher + i)));
+            }
+            foreach (var card in KokoSim.Engine.Match.Broadcast.SubstitutionTelop.Build(new[] { new KokoSim.Engine.Match.Game.SubstitutionEvent(1, true, sample == 1, entries) }))
+                _subTelopQueue.Enqueue(card);
+            return true;
+        }
+
         // 高速試合モード中は時計（Update）がテロップを動かさない＝出すと暗幕ごと凍る。本番と同じく高速では出さない。
         private bool ShowTelopForCapture(System.Action show)
         {

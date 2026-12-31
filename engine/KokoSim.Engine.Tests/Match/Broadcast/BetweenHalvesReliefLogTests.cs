@@ -174,7 +174,7 @@ public sealed class BetweenHalvesReliefLogTests
                 new SubstitutionPlayer(null, 13, "H控1"), new SubstitutionPlayer(null, 1, "H先発P"), FieldPosition.Pitcher),
             Assert.Single(ph.Entries));
         Assert.Equal("1回裏 代打 H控1 ← H先発P", SubstitutionTelop.HistoryLine(ph));
-        Assert.Equal(new TelopRow("代打", "1番", 13, "H控1", "", "H先発P"),
+        Assert.Equal(new TelopRow("代打", "1番", 13, "H控1", "", "H先発P") { OrderNumber = 1, OutNumber = 1 },
             Assert.Single(Assert.Single(SubstitutionTelop.Build(new[] { ph })).Rows));
 
         var mound = home[1];
@@ -183,7 +183,7 @@ public sealed class BetweenHalvesReliefLogTests
                 new SubstitutionPlayer(null, 13, "H控1"), null, FieldPosition.Pitcher),
             Assert.Single(mound.Entries));
         Assert.Equal("2回表 守備位置変更 H控1（ピッチャー）", SubstitutionTelop.HistoryLine(mound));
-        Assert.Equal(new TelopRow("守備位置変更", "1番", 13, "H控1", "ピッチャー", null),
+        Assert.Equal(new TelopRow("守備位置変更", "1番", 13, "H控1", "ピッチャー", null) { OrderNumber = 1, PositionMark = "投" },
             Assert.Single(Assert.Single(SubstitutionTelop.Build(new[] { mound })).Rows));
 
         // 投手成績にも代打の選手が登板した投手として載る
