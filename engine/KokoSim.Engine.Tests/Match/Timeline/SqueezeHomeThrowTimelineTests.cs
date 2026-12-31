@@ -79,6 +79,22 @@ public sealed class SqueezeHomeThrowTimelineTests
         Assert.Equal(leg.T1, tl.ResolvedAt);
     }
 
+    /// <summary>
+    /// スクイズのタッチプレーは、判定が使ったタッチの秒を送球に載せる＝守備ビューが本塁のクロスプレーの芝居とカメラで見せる印（issue #3537）。
+    /// 満塁の封殺は踏むだけなので載せない。
+    /// </summary>
+    [Fact]
+    public void HomeThrow_CarriesTheTagSeconds_ButTheForceOutDoesNot()
+    {
+        var runner = new Player { Name = "三塁走者", Speed = 40, Baserunning = 40 };
+        Assert.Equal(C.HomeTagSeconds, HomeThrow(Build(BuntResult.ForceOutAtHome, runner, scored: false)).TagSeconds);
+        Assert.Equal(C.HomeTagSeconds, HomeThrow(Build(BuntResult.FieldersChoice, runner, scored: true)).TagSeconds);
+        var force = TimelineBuilder.BuildBunt(
+            new Player { Name = "打者", Speed = 60, Bunt = 70 }, Fielders, BuntResult.ForceOutAtHome,
+            new Player(), new Player(), runner, null, null, null, C, Field, fielding: PitcherFielding());
+        Assert.Null(HomeThrow(force).TagSeconds);
+    }
+
     [Fact]
     public void HomeThrow_RunnerStartsWithTheJudgementsSqueezeDelay_NotTheForceBuntDelay()
     {

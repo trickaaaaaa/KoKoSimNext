@@ -61,7 +61,7 @@ namespace KokoSim.Unity.Match
         private sealed class HomeTagTrack
         {
             public FieldPosition Who; public float Mirror;
-            public float TCatch, TIn, TRun, TLunge, TTouch, TEnd;
+            public float TCatch, TIn, TArrive, TRun, TLunge, TTouch, TEnd;   // TArrive＝捕る立ち位置に着く
             public int Anchor; public Vector3 Glove;                    // 捕る収録と、捕る瞬間のグラブの場所
             public Vector2 C, R, L; public float CatchYaw, RunYaw, Yaw; // 捕る立ち位置・走り終わり・倒れ込みの基準（収録の頭の立ち位置）
             public bool Tag, Out, Run, Front; public float Head, Rate, After = 1f, VEnd, Touch, RunnerT1;
@@ -118,7 +118,7 @@ namespace KokoSim.Unity.Match
             if (play.Moves != null && play.Moves.TryGetValue(FieldPosition.Catcher, out var old) && old != null) foreach (var m in old) if (m.T0 < thr.T0 - 1e-3) { legs.Add(m); free = Mathf.Max(free, (float)m.T1); }
             float dist = (SlFielderAt(play with { Moves = WithMoves(play, FieldPosition.Catcher, legs) }, FieldPosition.Catcher, Mathf.Max(free, (float)thr.T0)) - c).magnitude;
             float go = Mathf.Max(free, Mathf.Min((float)thr.T0 + 0.2f, arrive - dist / 4.5f)); arrive = Mathf.Max(arrive, Mathf.Min(go + 0.15f, tc - 0.05f));
-            legs.Add(new PlaybackMove(Mathf.Min(go, arrive - 0.05f), arrive, new PlaybackVec(c.x, c.y)));
+            legs.Add(new PlaybackMove(Mathf.Min(go, arrive - 0.05f), arrive, new PlaybackVec(c.x, c.y))); _ht.TArrive = arrive;
             return play with { Moves = WithMoves(play, FieldPosition.Catcher, legs) };
         }
 
@@ -193,7 +193,8 @@ namespace KokoSim.Unity.Match
             if (t >= s.TEnd) { if (s.Phase >= 0) { s.Phase = -1; if (st.CatchUntil <= t) { st.CatchUntil = t; st.CatchEvent = -1; st.Ladder = -1; st.FadeIntoLadder = true; } } return false; }
             int phase = t < s.TRun || !s.Tag ? 0 : s.Run && t < s.TLunge ? 1 : t < s.TLunge ? 0 : 2; Vector2 p; float yaw, clip = s.Head + (t - s.TLunge) * s.Rate;
             if (s.Phase < 0) s.YawIn = st.Started ? st.Yaw : s.CatchYaw;
-            if (phase == 0) { p = s.C; yaw = Mathf.LerpAngle(s.YawIn, s.CatchYaw, Ssr(s.TIn, s.TIn + 0.18f, t)); }
+            // 送球が短い（スクイズ）と、構えに入る時刻にはまだ立ち位置へ向かっている＝着くまでは動いている所に置く（88cm 跳んでいた・issue #3537）
+            if (phase == 0) { p = t < s.TArrive ? SlFielderAt(_fieldPlay, s.Who, t) : s.C; yaw = Mathf.LerpAngle(s.YawIn, s.CatchYaw, Ssr(s.TIn, s.TIn + 0.18f, t)); }
             else if (phase == 1)
             {
                 float k = Mathf.InverseLerp(s.TRun, s.TLunge, t); p = Vector2.Lerp(s.C, s.R, k * (0.4f + 0.6f * k));
@@ -254,6 +255,14 @@ namespace KokoSim.Unity.Match
 
         /// <summary>タッチの収録を止める秒。左へ倒れ込む収録は、アウトなら球を見せるまで、セーフなら触った形で止める。</summary>
         private static float HtEndClip(HomeTagTrack s) => s.Front ? HtFrontEnd : s.Out ? HtShowEnd : HtTouchSafe + 0.04f;
+
+        /// <summary>検査用: 描かれている走者の腰の位置（ステージの座標）。<paramref name="label"/>＝engine の走者の名札（走3 など）。</summary>
+        internal Vector3 RunnerHipsForTest(string label)
+        {
+            for (int i = 0; i < _fieldPlay.Runners.Count && i < _runnerCast.Count; i++)
+                if (_fieldPlay.Runners[i].Label == label) return _root.transform.InverseTransformPoint(_runnerCast[i].Animator.GetBoneTransform(HumanBodyBones.Hips).position);
+            return Vector3.zero;
+        }
 
         /// <summary>検査用: 描かれている捕手の腰の向き[度]と位置（ステージの座標）・球審がいま流している収録の名前。</summary>
         internal float HomeTagHipsYawForTest(out Vector3 at)

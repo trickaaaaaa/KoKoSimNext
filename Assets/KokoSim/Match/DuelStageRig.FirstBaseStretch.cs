@@ -43,6 +43,8 @@ namespace KokoSim.Unity.Match
         /// <summary>着いた直後に、足をベースの縁へ合わせる速さの下限[m/s]。着いてすぐ捕る場面では、捕る
         /// <see cref="StretchAlignByS"/> 秒前に合い切る速さまで上げる。</summary>
         private const float StretchAlignMps = 2.4f, StretchAlignByS = 0.12f;
+        /// <summary>塁に着くのが捕る間際の場面で、着く位置のどれだけ手前[m]から後ろ足をベースへ合わせ始めるか。</summary>
+        private const float StretchEarlyHoldM = 0.45f;
         /// <summary>足が合ったとみなすずれ[m]。以後は毎コマ、ずれをそのまま打ち消す。</summary>
         private const float StretchAlignedM = 0.02f;
         /// <summary>片足が浮いたとみなす、両足の高さの差[m]。</summary>
@@ -73,6 +75,8 @@ namespace KokoSim.Unity.Match
             /// <summary>ほかに走者が残る＝捕った後、すぐ投げられる形で止まる。</summary>
             public bool Ready;
             public float LegFrom, Arrive, TCatch;
+            /// <summary>後ろ足をベースへ合わせ始める時刻。ふだんは着いた時（<see cref="Arrive"/>）。</summary>
+            public float HoldFrom;
             public float TurnTo;             // 捕った後の体の向き[度]（右投げ。左投げは MirrorSign 込みで計算済み）
             public Vector2 Toe;              // 後ろ足のつま先を置く点（ステージ XZ）
             public Vector2 WaitShift;        // 待つ構えで足がベースに着く、engine の位置からの寄せ
@@ -126,7 +130,7 @@ namespace KokoSim.Unity.Match
 
             var plan = new StretchPlan
             {
-                On = true, LegFrom = legFrom, Arrive = arrive, TCatch = e.TCatch, Stage = StretchStage.Waiting,
+                On = true, LegFrom = legFrom, Arrive = arrive, HoldFrom = arrive, TCatch = e.TCatch, Stage = StretchStage.Waiting,
                 Ready = LeadRunnerAfter(play, out var leadAt),
             };
             // 走者が残る: 投げる側と反対の肩を先頭の走者へ。残らない: 送球の来た方とマウンドの間
@@ -165,6 +169,16 @@ namespace KokoSim.Unity.Match
                 // 捕る瞬間の体の位置（向きを決めるのに使う）。寄せそのものは足の固定が受け持つ
                 e.BodyShift = plan.Toe - RotateYaw(yaw, M(StretchToe)) - at;
                 plan.WaitShift = plan.Toe - RotateYaw(AzimuthDeg(from - plan.Toe), M(StretchToeWaiting)) - at;
+                // 塁へ走り込みながら伸び始める（バントで前へ出てから戻る一塁手）: 着くのを待つと捕るまで0.1秒しかなく、伸びるぶんの
+                // 約85cm を1コマで動かしていた（issue #3536）。塁のすぐ手前から足を合わせ、体は収録の踏み出しどおりに進める
+                if (e.TStart < arrive)
+                    for (float t = Mathf.Max(legFrom, e.TStart); t < arrive; t += 1f / PoseFps)
+                    {
+                        var p0 = PlaybackEvaluator.FielderAt(play, e.Pos, t).Pos;
+                        if ((new Vector2((float)p0.X, (float)p0.Y) - at).magnitude > StretchEarlyHoldM) continue;
+                        plan.HoldFrom = t;
+                        break;
+                    }
             }
             e.Stretch = true;
             e.StretchLock = plan.Lock;
@@ -219,10 +233,10 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private void HoldStretchFoot()
         {
-            if (!_stretch.On || !_stretch.Lock || _fieldPlay == null || _fieldT < _stretch.Arrive) return;
+            if (!_stretch.On || !_stretch.Lock || _fieldPlay == null || _fieldT < _stretch.HoldFrom) return;
             var a = FielderActor(FieldPosition.FirstBase);
             if (a?.Animator == null) return;
-            if (!_stretch.Locked) { _stretch.Shift = _stretch.WaitShift; _stretch.Locked = true; _stretch.HeldAt = _fieldT; }
+            if (!_stretch.Locked) { _stretch.Shift = StretchShiftNow(a); _stretch.Locked = true; _stretch.HeldAt = _fieldT; }
             Vector3 P(HumanBodyBones b) => _root.transform.InverseTransformPoint(a.Animator.GetBoneTransform(b).position);
             var right = P(HumanBodyBones.RightToes);
             var left = P(HumanBodyBones.LeftToes);
