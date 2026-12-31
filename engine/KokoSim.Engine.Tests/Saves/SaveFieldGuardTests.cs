@@ -156,6 +156,19 @@ public sealed class SaveFieldGuardTests
             roll.Add(new GraduateEntry(52, "岩崎　幹太", 2, 4));
             return roll;
         },
+        [nameof(SaveState.ManagerYear)] = () => new ManagerYearLog
+        {
+            Start = new[] { 31.25, 40.5, 28.75, 35.0, 22.5, 18.125 },
+            Marks =
+            {
+                new ManagerYearMark(ManagerGrowthEventType.LessonFromBigLoss, new ManagerSkillChange(0, 3, 0, 0, 0)),
+                new ManagerYearMark(ManagerGrowthEventType.ProObVisit, new ManagerSkillChange(0, 0, 0, 0.75, 1.5)),
+            },
+            PendingBigLoss = new BigLossStory
+            {
+                Area = CoachingArea.Defense, Game = "選手権神奈川大会3回戦、湘南学院高校に2−11", Fact1 = "失策が4つ。", Fact2 = "盗塁を3つ許しました。", Voice = "すみません。",
+            },
+        },
         [nameof(SaveState.NationOverlay)] = () =>
         {
             var overlay = new NationOverlay { ManagedSchoolId = 340, ManagerGeneratedName = "海浜工業" };

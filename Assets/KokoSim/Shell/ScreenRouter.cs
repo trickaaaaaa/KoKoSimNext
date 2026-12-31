@@ -117,7 +117,7 @@ namespace KokoSim.Unity.Shell
             // 該当のモーダル/オファー画面を出して下ろす。
             if (_pending == null
                 && (NewTeamService.Pending || GameSession.Current.BannerPending || ManagerTransferService.Pending
-                    || ScoutService.NavigatePending || ContractRenewalService.Pending)
+                    || ScoutService.NavigatePending || ContractRenewalService.Pending || YearSummaryService.Pending)
                 && System.Array.IndexOf(WeekAdvancers, _current) >= 0)
                 _pending = HomeScreen;
 

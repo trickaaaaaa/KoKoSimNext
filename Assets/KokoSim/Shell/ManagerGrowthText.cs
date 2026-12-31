@@ -6,7 +6,7 @@ namespace KokoSim.Unity.Shell
     /// <summary>
     /// 監督成長の節目（設計書04 §1.1b・issue #612）の文言の単一ソース。
     /// 年に複数の節目が起きても<b>語るのは1件</b>にする（クリックを増やさない）。
-    /// 効果帯には実測の差分を全部並べるので、選ばれなかった節目のぶんも数字には出る。
+    /// 選ばれなかった節目のぶんは、年度のまとめの画面（<see cref="YearSummaryService"/>）に出る。
     /// </summary>
     public static class ManagerGrowthText
     {
@@ -81,10 +81,13 @@ namespace KokoSim.Unity.Shell
                 case ManagerGrowthEventType.MentorFarewell: return "mgr_mentor_farewell";
                 case ManagerGrowthEventType.ProObVisit: return "mgr_pro_ob";
                 case ManagerGrowthEventType.FamousRivalLesson: return "mgr_rival_lesson";
-                case ManagerGrowthEventType.LessonFromBigLoss: return "mgr_big_loss";
                 default: return "coaching_seminar";   // 講習会は実ゲームでは冬に本人へ聞く（年度末の総括には載らない）
             }
         }
+
+        /// <summary>大敗からの学びの会話（その試合でいちばん悪かった分野で分かれる・issue #3571）。</summary>
+        public static string BigLossEventId(CoachingArea a)
+            => a == CoachingArea.Batting ? "mgr_big_loss_batting" : a == CoachingArea.Pitching ? "mgr_big_loss_pitching" : "mgr_big_loss_defense";
 
         /// <summary>節目の見出し（何があった年か。通知フィードの頭）。</summary>
         public static string Title(ManagerGrowthEventType t)
@@ -101,50 +104,48 @@ namespace KokoSim.Unity.Shell
             }
         }
 
-        /// <summary>通知フィードの1行。動いた軸を並べる（動かなかった年は見出しだけ）。</summary>
-        public static string Feed(ManagerGrowthEventType lead, ManagerGrowthDelta delta)
-        {
-            var items = delta.ToItems();
-            if (items.Count == 0) return Title(lead) + "。";
-
-            var sb = new System.Text.StringBuilder(Title(lead));
-            sb.Append("（");
-            for (var i = 0; i < items.Count; i++)
-            {
-                if (i > 0) sb.Append("・");
-                sb.Append(items[i].Label).Append(' ').Append(items[i].Value).Append(items[i].Unit);
-            }
-            sb.Append("）");
-            return sb.ToString();
-        }
+        /// <summary>年度のまとめの札に出す短い名前（「大敗からの学び」）。</summary>
+        public static string ShortTitle(ManagerGrowthEventType t)
+            => t == ManagerGrowthEventType.MentorCoach ? "名伯楽" : t == ManagerGrowthEventType.CoachingSeminar ? "講習会" : Title(t);
 
         /// <summary>
-        /// 会話の最終行に出す結果行（監督指示 2026-08-19）。「采配が ＋3、育成眼が ＋3 上がった！」＝
-        /// 動いた軸を全部並べる（<see cref="Feed"/> と同じ材料）。何も動かなかった年は null（結果行なし）。
-        /// 上がった軸と下がった軸（大敗の年の名声など）は文を分ける＝「＋3、−12 動いた」のように混ぜない。
-        /// 部費だけ単位が違うので「部費 ＋10 万」の形で最後に置く。
+        /// そのイベントで動いた能力を並べる（「打撃指導」「＋3」）。<b>年度末の自然な伸び・名声・部費の決算は混ぜない</b>（issue #3571。
+        /// 1年分の動きは年度のまとめの画面 <see cref="YearSummaryService"/> が出す）。丸めて0になる動きは出さない。
         /// </summary>
-        public static PresentedEffect Effect(ManagerGrowthDelta delta)
+        public static IReadOnlyList<(string Label, string Value)> Items(ManagerSkillChange moved)
         {
-            var items = delta.ToItems();
-            if (items.Count == 0) return null;
-
-            var ups = new List<string>();
-            var downs = new List<string>();
-            string funds = null;
-            foreach (var it in items)
+            var items = new List<(string, string)>();
+            void Add(string label, double v)
             {
-                if (!string.IsNullOrEmpty(it.Unit)) { funds = it.Label + " " + it.Value + " " + it.Unit; continue; }
-                (it.Value.StartsWith("−") ? downs : ups).Add(it.Label + "が " + it.Value);
+                if (System.Math.Abs(v) < 0.5) return;
+                items.Add((label, (v >= 0 ? "＋" : "−") + System.Math.Round(System.Math.Abs(v)).ToString("0")));
             }
+            Add("打撃指導", moved.Batting);
+            Add("投手指導", moved.Pitching);
+            Add("守備指導", moved.Defense);
+            Add("采配", moved.Tactical);
+            Add("育成眼", moved.TalentEye);
+            return items;
+        }
 
+        /// <summary>通知フィードの1行（「大敗からの学び（投手指導 ＋3）」）。動かなかったら見出しだけ。</summary>
+        public static string Feed(ManagerGrowthNotice n)
+        {
+            var items = Items(n.Moved);
+            if (items.Count == 0) return Title(n.Type) + "。";
             var parts = new List<string>();
-            if (ups.Count > 0) parts.Add(string.Join("、", ups.ToArray()) + " 上がった！");
-            if (downs.Count > 0) parts.Add(string.Join("、", downs.ToArray()) + " 下がった");
-            if (funds != null) parts.Add(funds);
-            var sentence = string.Join("　", parts.ToArray());
-            // 監督の節目は伸びる話なので、1軸でも上がっていれば吉報の色。下がるだけの年（大敗）は警告色。
-            return ups.Count > 0 ? PresentedEffect.Good(sentence) : PresentedEffect.Bad(sentence);
+            foreach (var (label, value) in items) parts.Add(label + " " + value);
+            return Title(n.Type) + "（" + string.Join("・", parts) + "）";
+        }
+
+        /// <summary>会話の最終行に出す結果行（監督指示 2026-08-19）。「投手指導が ＋3 上がった！」。動かなかったら null（結果行なし）。</summary>
+        public static PresentedEffect Effect(ManagerGrowthNotice n)
+        {
+            var items = Items(n.Moved);
+            if (items.Count == 0) return null;
+            var parts = new List<string>();
+            foreach (var (label, value) in items) parts.Add(label + "が " + value);
+            return PresentedEffect.Good(string.Join("、", parts) + " 上がった！");
         }
     }
 }

@@ -331,7 +331,7 @@ public static class CareerEngine
         Manager m, bool reachedKoshien, bool nationalChampion, int wins, double upsetFameGain, double upsetFameLoss,
         CareerCoefficients c, ContractEffects? contracts = null, int nationalStageWins = 0, double draftFameGain = 0,
         Season.CampSkips campSkips = default, Season.CampCosts campCosts = default,
-        Func<double, ContractEffects>? fitContracts = null, int springWins = 0)
+        Func<double, ContractEffects>? fitContracts = null, int springWins = 0, Action<YearSettlement>? settled = null)
     {
         // 指導力成長（采配経験, 設計書04 §1.1）。上限近傍で減衰する漸近成長にする
         // （「気づいたら練れていた」の意図に沿った緩やかなカーブ。線形だと十数年で99へ急上昇し
@@ -366,6 +366,7 @@ public static class CareerEngine
         // 年契約を持たない経路（キャリアシム）は従来どおりスカウト費だけを固定で引く。
         // 寄付の名声は上の更新後の値を使う＝「勝った年の寄付はその年から増える」。
         // 資金は下限0で止める（借金しない）。
+        var fundsBefore = m.Funds;
         m.Funds += AnnualBudgetIncome(m.Trust, c);
         m.Funds += AnnualDonationIncome(m.Fame, reachedKoshien, nationalChampion, c);
         m.Funds += TournamentPrizeIncome(wins, nationalStageWins, c);   // 大会報奨（issue #1469）
@@ -380,6 +381,19 @@ public static class CareerEngine
         }
         m.Funds -= AnnualFixedExpense(contracts?.AnnualCost ?? c.ScoutCost, c, regular, campSkips, campCosts);
         if (m.Funds < 0) m.Funds = 0;
+        // 決算の内訳（表示用の写し・issue #3571）。引いた額・足した額そのもの＝画面で計算し直さない。
+        settled?.Invoke(new YearSettlement
+        {
+            Before = fundsBefore, After = m.Funds,
+            SchoolBudget = AnnualBudgetIncome(m.Trust, c),
+            Investment = c.SchoolInvestment,
+            Boosters = c.BoosterDonationPerFame * m.Fame,
+            KoshienBonus = reachedKoshien ? c.KoshienYearBonus : 0.0,
+            TitleBonus = nationalChampion ? c.NationalTitleBonus : 0.0,
+            Prize = TournamentPrizeIncome(wins, nationalStageWins, c),
+            Camps = AnnualFixedExpense(0.0, c, regular, campSkips, campCosts),
+            Contracts = contracts?.AnnualCost ?? c.ScoutCost,
+        });
     }
 
     /// <summary>

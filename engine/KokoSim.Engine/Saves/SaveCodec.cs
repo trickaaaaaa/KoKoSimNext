@@ -43,7 +43,7 @@ public readonly record struct SaveHeader(int Version, int Week, int YearIndex, s
 public static class SaveCodec
 {
     /// <summary>現行スキーマ版。項目を増やす破壊的変更のたびに +1 し、<see cref="Migrate"/> に移行を足す。</summary>
-    public const int CurrentVersion = 65;
+    public const int CurrentVersion = 66;
 
     /// <summary>
     /// セーブの JSON を、人が読める形に書き直す（デバッグ用・issue #2192）。全国ロスター（v61 から詰めたバイト列）を
@@ -91,6 +91,7 @@ public static class SaveCodec
             .Add("managerBlowoutLossThisYear", s.ManagerBlowoutLossThisYear)
             .Add("managerSpringWinsThisYear", s.ManagerSpringWinsThisYear)
             .Add("managerPowerhouseSchoolId", s.ManagerPowerhouseSchoolId)
+            .Add("managerYear", ManagerYearLogSaves.ToJson(s.ManagerYear))
             .Add("practiceLastPlayedWeek", s.PracticeLastPlayedWeek.HasValue ? JsonValue.Of(s.PracticeLastPlayedWeek.Value) : JsonNull.Instance)
             .Add("nationRosters", RosterBlobSaves.ToJson(s.NationRosters))
             .Add("nationTournamentStats", StatsSaves.NationStatsToJson(s.TournamentStats))
@@ -554,6 +555,7 @@ public static class SaveCodec
         // （次の LeansPitcher 呼び出しが遊び無しの素の比較で決め、以後はその結果に従う。判定の物差しが
         // 守備位置適性から実際の投手能力へ変わったため、旧セーブの選手も読み込み後は新しい物差しで判定される）。
         // v65（issue #1820）: 今年度の春季大会の勝ち数（managerSpringWinsThisYear）が増えた。キーが無い旧セーブは読み込み側が 0 で補う
+        // v66（issue #3571）: 監督の1年の記録（managerYear）が増えた。キーが無ければ空で読むので、移し替えは要らない。
         // ＝移行ブロックは要らない（その年度の春の勝ちだけ、割り引かずに数える）。
         // v53（issue #1580）: 注目試合の再生データ（matchReplays）が増えた。キーが無い旧セーブは読み込み側が空で補う
         // ＝移行ブロックは要らない（過去の試合の入力は残していなかったので復元できない）。
@@ -729,6 +731,8 @@ public static class SaveCodec
             // 春の勝ち数は v65（issue #1820）で追加。キーが無い旧セーブは 0＝その年だけ割り引かない。
             ManagerSpringWinsThisYear = root.Has("managerSpringWinsThisYear") ? root.Int("managerSpringWinsThisYear") : 0,
             ManagerPowerhouseSchoolId = root.Has("managerPowerhouseSchoolId") ? root.Int("managerPowerhouseSchoolId") : -1,
+            // 監督の1年の記録は v66（issue #3571）で追加。無ければ空。
+            ManagerYear = ManagerYearLogSaves.FromJson(root.Has("managerYear") ? root["managerYear"] as JsonObject : null),
             // 練習試合の最終消化週は v36 で追加。Migrate が旧セーブへ null を補うので素直に読む。
             PracticeLastPlayedWeek = root.IsNull("practiceLastPlayedWeek") ? null : root.Int("practiceLastPlayedWeek"),
             // v61（issue #2192）から名簿は詰めたバイト列（オブジェクト）。v60 以前は配列＝形で分けて今までどおり読む。

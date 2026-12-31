@@ -67,8 +67,8 @@ namespace KokoSim.Unity.Shell
                 }
                 return;
             }
-            // 年契約の更新が未確定なら、ホームへ戻して更新の画面から続ける（ホームの週送りと同じ待ち）。
-            if (ContractRenewalService.Pending)
+            // 年契約の更新が未確定・年度のまとめを見ていないなら、ホームへ戻してその画面から続ける（ホームの週送りと同じ待ち）。
+            if (ContractRenewalService.Pending || YearSummaryService.Pending)
             {
                 ScreenRouter.Instance?.ShowDeferred("HomeDashboard");
                 return;

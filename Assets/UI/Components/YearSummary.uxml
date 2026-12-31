@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 年度のまとめの画面（issue #3571・2026-12-31 オーナー決定）。ホームの全画面の幕。中身は YearSummaryPage が埋める。
+     帯・右の紙・ボタンは「年契約の更新」と同じ部品（ContractRenewal.uss）、絵は経営の部品（ManagementScreen.uss）。 -->
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="../ManagementScreen.uss" />
+    <Style src="ContractRenewal.uss" />
+    <Style src="YearSummary.uss" />
+    <ui:VisualElement class="cr">
+        <ui:VisualElement class="cr-band">
+            <ui:Label name="ys-title" class="cr-band__title f-display" text="" />
+        </ui:VisualElement>
+        <ui:VisualElement class="cr-body">
+            <ui:VisualElement class="ys-card ys-card--skills">
+                <ui:VisualElement class="cr-card__head">
+                    <ui:Label class="cr-card__name f-display" text="監督の成長" />
+                </ui:VisualElement>
+                <ui:VisualElement name="ys-skills" class="ys-skills" />
+            </ui:VisualElement>
+            <ui:VisualElement class="cr-side">
+                <ui:VisualElement class="ys-card ys-card--money">
+                    <ui:VisualElement class="cr-card__head">
+                        <ui:Label class="cr-card__name f-display" text="部費の決算" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="ys-money" class="ys-money" />
+                    <ui:VisualElement class="ys-total">
+                        <ui:VisualElement class="mn-ic mn-ic--purse ys-total__ic" />
+                        <ui:Label class="ys-total__k f-display" text="部費" />
+                        <ui:VisualElement class="cr-spacer" />
+                        <ui:Label name="ys-before" class="ys-total__before f-num-bd" text="" />
+                        <ui:Label class="ys-total__arrow f-body" text="▶" />
+                        <ui:Label name="ys-after" class="ys-total__v f-num-bd" text="" />
+                        <ui:Label class="ys-total__u f-body-bd" text="万円" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:Button name="ys-ok" class="cr-ok f-body-bd" text="次へ" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

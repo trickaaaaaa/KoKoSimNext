@@ -1360,8 +1360,26 @@ namespace KokoSim.Unity.Shell
         /// 自校の1試合（公式戦・練習試合）の結果を監督成長の条件へ控える（issue #1483）。大差負けの判定は
         /// <see cref="MatchConditionModel.IsBlowoutLoss"/>（調子の大敗ペナルティと同じ定義）。乱数なし。
         /// </summary>
-        private static void RecordMatchForManagerGrowth(GameResult detail, bool managerWasAway, School opponent)
-            => ManagerService.RecordMatchForGrowth(opponent, MatchConditionModel.IsBlowoutLoss(detail, managerWasAway, FormCoeff));
+        /// <param name="where">どの試合か（「選手権神奈川大会3回戦」「練習試合」）。大敗の会話の頭に出す（issue #3571）。</param>
+        private static void RecordMatchForManagerGrowth(GameResult detail, bool managerWasAway, School opponent, string where)
+            => ManagerService.RecordMatchForGrowth(opponent, MatchConditionModel.IsBlowoutLoss(detail, managerWasAway, FormCoeff)
+                ? BigLossStoryOf(detail, managerWasAway, opponent, where) : null);
+
+        /// <summary>公式戦の呼び方（「選手権神奈川大会3回戦」）。大会の題名の頭の「2028年 」は落とす。</summary>
+        private string OfficialWhere(string roundName)
+            => (Title.IndexOf("年 ", System.StringComparison.Ordinal) is var i and > 0 ? Title.Substring(i + 2) : Title) + roundName;
+
+        /// <summary>大敗した試合の話を、試合の記録から作る（<see cref="BlowoutReview"/>。記録で確かめられることだけを言う）。</summary>
+        internal static KokoSim.Engine.Career.BigLossStory BigLossStoryOf(GameResult detail, bool managerWasAway, School opponent, string where)
+        {
+            var r = BlowoutReview.Analyze(detail, managerWasAway);
+            return new KokoSim.Engine.Career.BigLossStory
+            {
+                Area = r.Area,
+                Game = where + "、" + (opponent != null ? KokoSim.Engine.Nation.SchoolNames.Full(opponent.Name) + "に" : "") + r.ScoreText(),
+                Fact1 = r.Fact1(), Fact2 = r.Fact2() ?? "", Voice = r.Voice() ?? "",
+            };
+        }
 
         // 怪我（設計書03 §3.5）。週次処理（HomeState.RunInjuryWeek）と同じ既定係数を使う。
         private static readonly InjuryCoefficients InjuryCoeff = new InjuryCoefficients();
@@ -1575,7 +1593,7 @@ namespace KokoSim.Unity.Shell
             ApplyPracticeGrasp(result, managerIsAway);
             ApplyMatchCondition(result, managerIsAway);
             ApplyMatchInjuries(result, managerIsAway);
-            RecordMatchForManagerGrowth(result, managerIsAway, PracticeOpponent);
+            RecordMatchForManagerGrowth(result, managerIsAway, PracticeOpponent, "練習試合");
             ApplyBatteryInnings(result, managerIsAway, isOfficial: false);
             ApplyLeftExperienceGrowth(result, managerIsAway, isOfficial: false);
             // 年度は GameClock から引く（Year は年度替わりの4月に GameClock へそろえる・#2496。暦を直接見る方が確実）。月日は無し。
@@ -1621,7 +1639,7 @@ namespace KokoSim.Unity.Shell
                 ApplyMatchMvp(detail, LastOutcome.ManagerWasAway);
                 ApplyMatchInjuries(detail, LastOutcome.ManagerWasAway);
                 ApplyBigStage(detail, LastOutcome.ManagerWasAway, LastOutcome.OpponentId);
-                RecordMatchForManagerGrowth(detail, LastOutcome.ManagerWasAway, NationService.SchoolById(LastOutcome.OpponentId));
+                RecordMatchForManagerGrowth(detail, LastOutcome.ManagerWasAway, NationService.SchoolById(LastOutcome.OpponentId), OfficialWhere(LastOutcome.RoundName));
                 ApplyMatchSkills(detail, LastOutcome.ManagerWasAway, matchDay);
                 ApplyMomentum(detail, LastOutcome.ManagerWasAway, LastOutcome.OpponentId);
                 ApplyBatteryInnings(detail, LastOutcome.ManagerWasAway, isOfficial: true);

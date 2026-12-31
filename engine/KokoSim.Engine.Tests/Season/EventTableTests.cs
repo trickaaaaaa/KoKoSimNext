@@ -260,7 +260,7 @@ events:
             "growth_practice_grasp_batting", "growth_practice_grasp_pitching",   // 練習試合で掴む（issue #2354）
             "growth_breakthrough", "growth_slump",
             "growth_plateau", "growth_yips", "growth_yips_overcome",
-            "mgr_koshien_experience", "mgr_rival_lesson", "mgr_big_loss",
+            "mgr_koshien_experience", "mgr_rival_lesson", "mgr_big_loss_batting", "mgr_big_loss_pitching", "mgr_big_loss_defense",
             "mgr_pro_ob", "mgr_mentor",
             "insight_growth_type",
             // 投手の素質の見出し（issue #1523）。IDは PitcherTalentText（Unity）にベタ書き。
@@ -692,8 +692,12 @@ events:
         ["camp_cost"] = new[] { "summer_camp", "winter_camp" },
         ["camp_weeks"] = new[] { "summer_camp", "winter_camp" },
         ["camp_mult"] = new[] { "summer_camp", "winter_camp" },
-        ["area"] = new[] { "mgr_big_loss", "coaching_seminar" },
-        ["lesson"] = new[] { "mgr_big_loss", "coaching_seminar" },
+        ["area"] = new[] { "coaching_seminar" },
+        ["lesson"] = new[] { "mgr_big_loss_batting", "mgr_big_loss_pitching", "mgr_big_loss_defense", "coaching_seminar" },
+        ["loss_game"] = new[] { "mgr_big_loss_batting", "mgr_big_loss_pitching", "mgr_big_loss_defense" },
+        ["loss_fact1"] = new[] { "mgr_big_loss_batting", "mgr_big_loss_pitching", "mgr_big_loss_defense" },
+        ["loss_fact2"] = new[] { "mgr_big_loss_batting", "mgr_big_loss_pitching", "mgr_big_loss_defense" },
+        ["loss_voice"] = new[] { "mgr_big_loss_batting", "mgr_big_loss_pitching", "mgr_big_loss_defense" },
         ["rival"] = new[] { "mgr_rival_lesson", "coaching_seminar" },
         ["seminar_cost"] = new[] { "coaching_seminar" },
         ["seminar_boost"] = new[] { "coaching_seminar" },

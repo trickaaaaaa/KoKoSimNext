@@ -35,7 +35,10 @@
 #   {injury} 故障名の話し言葉（「足首の捻挫」）／ {weeks} 全治までの週数 …… injury_occurred だけが渡す（issue #695）
 #   {other} 選手間イベントの相手（cast: other: で選ぶ。issue #945）
 #   {area} 指導力の分野（打撃/投手/守備走塁）／{lesson} その分野で学んだこと（1文）／{rival} 戦った名将の学校名／{seminar_cost} 講習会の費用[万円]／{seminar_boost} 講習会で上がる量
-#       …… mgr_big_loss（{area}{lesson}）・mgr_rival_lesson（{rival}）・coaching_seminar（全部）だけが渡す（issue #1483）
+#       …… mgr_big_loss_*（{lesson}）・mgr_rival_lesson（{rival}）・coaching_seminar（全部）だけが渡す（issue #1483）
+#   {loss_game} 大敗した試合（「選手権神奈川大会3回戦、湘南学院高校に2−11」）／{loss_fact1} {loss_fact2} 試合の記録から作った報告／
+#       {loss_voice} 選手の一言 …… mgr_big_loss_* だけが渡す（issue #3571）。**言えることが無い語は空になり、その行は出ない**ので、
+#       1つの語だけで1行にする（ほかの文とつなげない）。試合の中身は必ずこの語に任せ、記録に無いことを地の文に書かない
 #   {mentor_years} 名伯楽が付く年数（出会った年を含む）…… mgr_mentor だけが渡す（issue #1679）
 #   {drafted} 指名された者の名前（順位順・「、」区切り）／{missed} 指名されなかった者の名前 …… draft_scene_* だけが渡す（issue #1731）
 #   {mvp_deed} 今日のMVPの活躍の一文（「4打数3安打、2打点」「9回1失点、10奪三振の完投」）…… postgame_mvp だけが渡す（issue #1745）
@@ -1468,26 +1471,153 @@ events:
           - who: team_manager
             say: "一球ごとの間の取り方と、盗塁を警戒する見方を教わったそうです。次の試合から効きますね。"
 
-  # その年に大差負けがあった年に起きる（issue #1483）。{area} は指導力がいちばん低かった分野、{lesson} はそこで学び直すこと。
-  - id: mgr_big_loss
+  # 大敗からの学び（issue #3571・オーナー決定 2026-12-31）。7点差以上で負けた次の週に、年1回まで。3つに分かれるのは、その試合で
+  # いちばん悪かった所（BlowoutReview.Area）。試合の中身は差し込み語が記録から作る＝**ここには、その試合で起きたことを書かない**
+  # （帰りのバス・天気・誰が何を言えなかったか、など確かめられないこと）。負けのあとに始めることは書いてよい。
+  - id: mgr_big_loss_pitching
     kind: System
     scene: office
-    text: "大敗から学んだ。"
+    text: "大敗から、投手の教え方を見直した。"
     variants:
       - lines:
           - who: narration
-            say: "大差で負けた試合のあと、ノートを見返した。{area}の欄だけ、書き込みが極端に少ない。"
+            say: "{loss_game}。監督室の机に、スコアブックが開いたままになっている。"
           - who: team_manager
-            say: "監督、来年は{area}の教え方を一度全部見直しませんか。"
+            say: "監督、集計しました。"
+          - who: team_manager
+            say: "{loss_fact1}"
+          - who: team_manager
+            say: "{loss_fact2}"
+          - who: captain
+            say: "{loss_voice}"
           - who: manager
-            say: "そうしよう。{lesson}から、俺が学び直す。"
+            say: "投手の練習を組み直す。{lesson}からだ。"
+          - who: narration
+            say: "次の日から、監督は毎日ブルペンに立った。"
       - lines:
           - who: team_manager
-            say: "監督、あの試合の記録を集計しました。{area}の数字が、目に見えて悪いです。"
+            say: "監督、この前の試合の数字がまとまりました。"
+          - who: narration
+            say: "{loss_game}。"
           - who: team_manager
-            say: "{lesson}を、一から組み直してはどうでしょう。"
+            say: "{loss_fact1}"
+          - who: team_manager
+            say: "{loss_fact2}"
+          - who: captain
+            say: "{loss_voice}"
           - who: manager
-            say: "ああ。まず俺が直す。"
+            say: "{lesson}を、一から見直そう。"
+          - who: captain
+            say: "投手陣に伝えてきます。"
+      - lines:
+          - who: narration
+            say: "{loss_game}。週が明けて、主将とマネージャーが監督室に来た。"
+          - who: team_manager
+            say: "{loss_fact1}"
+          - who: team_manager
+            say: "{loss_fact2}"
+          - who: captain
+            say: "{loss_voice}"
+          - who: manager
+            say: "ブルペンの練習を変える。{lesson}だ。"
+          - who: team_manager
+            say: "練習表、投手のところを空けておきますね。"
+
+  - id: mgr_big_loss_batting
+    kind: System
+    scene: office
+    text: "大敗から、打撃の教え方を見直した。"
+    variants:
+      - lines:
+          - who: narration
+            say: "{loss_game}。監督室の机に、スコアブックが開いたままになっている。"
+          - who: team_manager
+            say: "監督、打つほうを集計しました。"
+          - who: team_manager
+            say: "{loss_fact1}"
+          - who: player
+            say: "{loss_voice}"
+          - who: team_manager
+            say: "{loss_fact2}"
+          - who: manager
+            say: "打撃の練習を組み直す。{lesson}からだ。"
+          - who: narration
+            say: "次の打撃練習は、監督が一人ずつ横について、全員のスイングを見るところから始まった。"
+      - lines:
+          - who: team_manager
+            say: "監督、この前の試合の数字がまとまりました。"
+          - who: narration
+            say: "{loss_game}。"
+          - who: team_manager
+            say: "{loss_fact1}"
+          - who: team_manager
+            say: "{loss_fact2}"
+          - who: player
+            say: "{loss_voice}"
+          - who: manager
+            say: "{lesson}を、一から見直そう。"
+          - who: player
+            say: "今日から、振る数を増やします。"
+      - lines:
+          - who: narration
+            say: "{loss_game}。週が明けて、主将とマネージャーが監督室に来た。"
+          - who: team_manager
+            say: "{loss_fact1}"
+          - who: team_manager
+            say: "{loss_fact2}"
+          - who: manager
+            say: "打撃の練習を変える。{lesson}だ。"
+          - who: captain
+            say: "ティーの組み分け、考えてきます。"
+
+  - id: mgr_big_loss_defense
+    kind: System
+    scene: office
+    text: "大敗から、守備と走塁の教え方を見直した。"
+    variants:
+      - lines:
+          - who: narration
+            say: "{loss_game}。監督室の机に、スコアブックが開いたままになっている。"
+          - who: team_manager
+            say: "監督、守りのほうを集計しました。"
+          - who: team_manager
+            say: "{loss_fact1}"
+          - who: team_manager
+            say: "{loss_fact2}"
+          - who: captain
+            say: "{loss_voice}"
+          - who: manager
+            say: "守りの練習を組み直す。{lesson}からだ。"
+          - who: narration
+            say: "その週のシートノックは、球が見えなくなるまで続いた。"
+      - lines:
+          - who: team_manager
+            say: "監督、この前の試合の数字がまとまりました。"
+          - who: narration
+            say: "{loss_game}。"
+          - who: team_manager
+            say: "{loss_fact1}"
+          - who: team_manager
+            say: "{loss_fact2}"
+          - who: captain
+            say: "{loss_voice}"
+          - who: manager
+            say: "{lesson}を、一から見直そう。"
+          - who: captain
+            say: "ノックの順番、組み直してきます。"
+      - lines:
+          - who: narration
+            say: "{loss_game}。週が明けて、主将とマネージャーが監督室に来た。"
+          - who: team_manager
+            say: "{loss_fact1}"
+          - who: team_manager
+            say: "{loss_fact2}"
+          - who: captain
+            say: "{loss_voice}"
+          - who: manager
+            say: "ノックのやり方を変える。{lesson}だ。"
+          - who: team_manager
+            say: "ノックの順番表、書き直しておきます。"
 
   # プロ入りした自分の教え子（教え子名鑑）が訪ねてくる（issue #1615）。{player} は名鑑から選んだ教え子の名前。
   # 名鑑が空の間は起こさない（ManagerGrowthEvents.Yearly の hasProProtege）。

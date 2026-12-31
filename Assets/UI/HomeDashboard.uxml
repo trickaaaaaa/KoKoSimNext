@@ -5,6 +5,7 @@
     <ui:Template name="CaptainPick" src="Components/CaptainPick.uxml" />
     <ui:Template name="TournamentOpening" src="Components/TournamentOpening.uxml" />
     <ui:Template name="ContractRenewal" src="Components/ContractRenewal.uxml" />
+    <ui:Template name="YearSummary" src="Components/YearSummary.uxml" />
     <ui:Template name="TransferOffer" src="Components/TransferOffer.uxml" />
     <Style src="tokens.uss" />
     <Style src="KokoSimTheme.uss" />
@@ -308,6 +309,8 @@
       <ui:Instance template="TransferOffer" name="xo-host" class="xo-host" />
       <!-- 年契約の更新（全画面の幕・中身は ContractRenewalPage） -->
       <ui:Instance template="ContractRenewal" name="cr-host" class="cr-host" />
+      <!-- 年度のまとめ（全画面の幕・中身は YearSummaryPage） -->
+      <ui:Instance template="YearSummary" name="ys-host" class="ys-host" />
       <!-- 大会の開幕（全画面の幕・中身は TournamentOpeningView） -->
       <ui:Instance template="TournamentOpening" name="to-host" class="to-host" />
     </ui:VisualElement>

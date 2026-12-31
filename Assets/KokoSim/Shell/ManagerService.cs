@@ -107,7 +107,7 @@ namespace KokoSim.Unity.Shell
         // 今年度の自校公式戦の番狂わせ名声デルタ（試合ごと）。大会の確定時に積み、年度末の成長で畳み込んで消費する
         // （2026-08-15・issue #170 の実ゲーム配線）。engine の CareerEngine（sim）と同じ FameUpsetModel を通す。
         private static readonly List<double> _pendingUpsetDeltas = new List<double>();
-        // 今年度に大差負けがあったか／最初に戦った強さティア S/A の学校（大敗からの学び・名将との練習試合の条件。
+        // 今年度の大敗からの学びの抽選を済ませたか／最初に戦った強さティア S/A の学校（名将との練習試合の条件。
         // 公式戦・練習試合を問わず、年度末の総括で落とす。issue #1483）。
         private static bool _yearBlowoutLoss;
         /// <summary>今年度の春季大会（地区予選・県大会・地区大会）の勝ち数（年度末の名声だけ割り引く・issue #1820）。</summary>
@@ -127,12 +127,8 @@ namespace KokoSim.Unity.Shell
         public static IReadOnlyList<ManagerGrowthNotice> LastGrowthNotices { get; private set; } =
             System.Array.Empty<ManagerGrowthNotice>();
 
-        /// <summary>
-        /// 直近の年度更新で監督メタが<b>実際にどれだけ動いたか</b>（issue #612）。
-        /// 節目イベントの種別から効果を推測せず、適用の前後を測って作る＝
-        /// engine の中身（どの分野が伸びたか・自然増と節目の合算）と食い違わない。
-        /// </summary>
-        public static ManagerGrowthDelta LastGrowthDelta { get; private set; } = new ManagerGrowthDelta();
+        /// <summary>監督の1年の記録（年度の始めの値・その年のイベント・次の週に出す大敗の話。issue #3571）。</summary>
+        private static ManagerYearLog _year = new ManagerYearLog();
 
         private static readonly List<ContractCut> _contractCuts = new List<ContractCut>();
 
@@ -184,16 +180,50 @@ namespace KokoSim.Unity.Shell
             _yearBlowoutLoss = false;
             _yearSpringWins = 0;
             _yearPowerhouseSchoolId = -1;
+            _year = new ManagerYearLog();
             LastGrowthNotices = System.Array.Empty<ManagerGrowthNotice>();
         }
 
         /// <summary>
-        /// 自校の1試合（公式戦・練習試合）の結果から、監督成長の条件を控える（issue #1483）。
-        /// 大差負け＝大敗からの学び、強さティア S/A の相手＝名将との練習試合の条件。乱数を引かない。
+        /// 年度の始めの値を控える（まだなら）。週送りの頭で呼ぶ＝新しいゲームの名声などが決まった後・年度のまとめの次の週に入る。
         /// </summary>
-        public static void RecordMatchForGrowth(KokoSim.Engine.Nation.School opponent, bool blowoutLoss)
+        public static void EnsureYearStart() => _year.Start = _year.Start ?? ManagerYearLog.Snapshot(Manager);
+
+        /// <summary>今年度に起きた監督のイベントを控える（年度のまとめに出す）。動かなかったものは控えない。</summary>
+        private static void Mark(ManagerGrowthEventType type, ManagerSkillChange moved)
         {
-            if (blowoutLoss) _yearBlowoutLoss = true;
+            if (moved != default) _year.Marks.Add(new ManagerYearMark(type, moved));
+        }
+
+        /// <summary>
+        /// 控えてある大敗の話を取り出し、その試合でいちばん悪かった分野の指導力を上げる（issue #3571・オーナー決定 2026-12-31「大敗した次の週に出す」）。
+        /// 週送りのあとに呼ぶ。無ければ null。
+        /// </summary>
+        public static (BigLossStory Story, ManagerGrowthNotice Notice)? TakeBigLoss()
+        {
+            if (_year.PendingBigLoss is not { } story) return null;
+            _year.PendingBigLoss = null;
+            EnsureYearStart();
+            var notice = ManagerGrowthEvents.LearnFromBigLoss(Manager, story.Area, GrowthCoeff);
+            Mark(notice.Type, notice.Moved);
+            return (story, notice);
+        }
+
+        /// <summary>
+        /// 自校の1試合（公式戦・練習試合）の結果から、監督成長の条件を控える（issue #1483）。
+        /// 大差負け＝大敗からの学び、強さティア S/A の相手＝名将との練習試合の条件。
+        /// 大敗からの学びは、その年の<b>最初の大敗</b>で1回だけ引く（<see cref="ManagerGrowthCoefficients.BigLossProb"/>・独立ストリーム）＝
+        /// 年度末にまとめて引いていたときと、起きる年の割合は同じ。当たれば次の週に出す（issue #3571）。
+        /// </summary>
+        /// <param name="loss">大敗した試合の話。大敗でなければ null。</param>
+        public static void RecordMatchForGrowth(KokoSim.Engine.Nation.School opponent, BigLossStory loss)
+        {
+            if (loss != null && !_yearBlowoutLoss)
+            {
+                _yearBlowoutLoss = true;
+                var rng = new Xoshiro256Random(GameSeed.Master ^ (YearStreams.ManagerBigLoss ^ (ulong)GameClock.YearIndex));
+                if (MathUtil.Chance(GrowthCoeff.BigLossProb, rng)) _year.PendingBigLoss = loss;
+            }
             if (opponent != null && _yearPowerhouseSchoolId < 0 && ManagerGrowthEvents.IsPowerhouse(opponent.Tier))
                 _yearPowerhouseSchoolId = opponent.Id;
         }
@@ -220,7 +250,9 @@ namespace KokoSim.Unity.Shell
         public static bool AttendSeminar()
         {
             if (!CanAttendSeminar) return false;
-            ManagerGrowthEvents.AttendSeminar(Manager, SeminarThemeThisYear(), GrowthCoeff);
+            EnsureYearStart();
+            Mark(ManagerGrowthEventType.CoachingSeminar, ManagerSkillChange.Measure(Manager,
+                () => ManagerGrowthEvents.AttendSeminar(Manager, SeminarThemeThisYear(), GrowthCoeff)));
             return true;
         }
 
@@ -295,6 +327,7 @@ namespace KokoSim.Unity.Shell
             s.ManagerBlowoutLossThisYear = _yearBlowoutLoss;
             s.ManagerSpringWinsThisYear = _yearSpringWins;
             s.ManagerPowerhouseSchoolId = _yearPowerhouseSchoolId;
+            s.ManagerYear = new ManagerYearLog { Start = _year.Start, Marks = new List<ManagerYearMark>(_year.Marks), PendingBigLoss = _year.PendingBigLoss };
             s.PracticeLastPlayedWeek = _practice?.LastPlayedWeek;
         }
 
@@ -314,6 +347,8 @@ namespace KokoSim.Unity.Shell
             _yearBlowoutLoss = s.ManagerBlowoutLossThisYear;
             _yearSpringWins = s.ManagerSpringWinsThisYear;
             _yearPowerhouseSchoolId = s.ManagerPowerhouseSchoolId;
+            _year = s.ManagerYear ?? new ManagerYearLog();
+            YearSummaryService.Clear();
             _practice = null;
             if (s.PracticeLastPlayedWeek.HasValue) Practice.Restore(s.PracticeLastPlayedWeek);
             ContractRenewalService.Clear();
@@ -328,6 +363,7 @@ namespace KokoSim.Unity.Shell
             _contracts = null;
             _practice = null;
             ContractRenewalService.Clear();
+            YearSummaryService.Clear();
             ResetGrowth();
         }
 
@@ -367,9 +403,8 @@ namespace KokoSim.Unity.Shell
 
             // 年契約（設計書04 §1.4a）の年額は部費からここで引かれる。既定（スカウト網 Lv1）なら
             // CareerCoefficients.ScoutCost と同額（issue #1299）。
-            // 適用の前後を測って差分を作る（issue #612）。種別から効果を推測すると、自然増や
-            // 「弱点分野が伸びる」ような engine 側の分岐と食い違う。
-            var before = ManagerGrowthDelta.Snapshot(Manager);
+            EnsureYearStart();
+            YearSettlement settlement = null;
 
             // 番狂わせ加減点（issue #170）: 大会確定時に積んだ試合ごとのデルタを畳み込む（上昇側は季8上限）。
             // 二重適用ガードの内側で消費するので、同じ年度を複数回叩いても1回だけ効く。
@@ -388,8 +423,9 @@ namespace KokoSim.Unity.Shell
                 campSkips: GameSession.Current.CampSkips,
                 // 会話で見せて決まった合宿費（issue #2294）。聞いていない合宿は総括の時点の収入から。
                 campCosts: GameSession.Current.CampCosts,
-                // 大敗の学びは今年度に大差負けがあった年・名将との練習試合は強さティア S/A と戦った年だけ（issue #1483）。
-                hadBlowoutLoss: _yearBlowoutLoss,
+                // 大敗の学びは、大敗した次の週にその場で適用済み（TakeBigLoss・issue #3571）。年度末では引かない。
+                hadBlowoutLoss: false,
+                // 名将との練習試合は強さティア S/A と戦った年だけ（issue #1483）。
                 facedPowerhouse: _yearPowerhouseSchoolId >= 0,
                 // 講習会は冬のオフにその場で聞いて適用済み（EventService.Choose）。年度末では二重に払わない。
                 attendSeminar: false,
@@ -399,7 +435,13 @@ namespace KokoSim.Unity.Shell
                     _contractCuts.AddRange(ContractList.FitToBudget(Contracts, budget));
                     return ContractEffects;
                 },
-                springWins: _yearSpringWins);
+                springWins: _yearSpringWins,
+                // 年度のまとめ（issue #3571）に出す決算の内訳と、名伯楽が付いている年の伸び。
+                settled: s => settlement = s,
+                mentored: moved => Mark(ManagerGrowthEventType.MentorCoach, moved));
+            // 別れの年の伸びは上の mentored で控えてある。
+            foreach (var n in LastGrowthNotices)
+                if (n.Type != ManagerGrowthEventType.MentorFarewell) Mark(n.Type, n.Moved);
             // 見送った合宿の費用は引いた。次の年度は「行う」から（issue #1482）。
             GameSession.Current.ResetCampSkips();
             // 年内の記録は総括で使い切る。名将の名前だけは総括の会話（名将との練習試合）に出すので控えてから落とす。
@@ -408,7 +450,8 @@ namespace KokoSim.Unity.Shell
             _yearSpringWins = 0;
             _yearPowerhouseSchoolId = -1;
 
-            LastGrowthDelta = ManagerGrowthDelta.Since(before, Manager);
+            YearSummaryService.Raise(endedYearIndex, _year, Manager, settlement);
+            _year = new ManagerYearLog { PendingBigLoss = _year.PendingBigLoss };
 
             // 年額を引いた後で、予約していた解約・段下げを効かせる（issue #1298）。
             // 総括より前に下げると、年額を払わずに1年分の効果だけ得られてしまう。

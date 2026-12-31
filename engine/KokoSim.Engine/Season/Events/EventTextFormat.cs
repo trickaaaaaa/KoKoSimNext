@@ -29,6 +29,9 @@ public static class EventTextFormat
             // 監督成長イベント（issue #1483）。伸びた指導力の分野 {area}・その分野で学んだこと {lesson}・
             // 名将の学校名 {rival}・講習会の費用[万円] {seminar_cost}・上がる量 {seminar_boost}。
             "area", "lesson", "rival", "seminar_cost", "seminar_boost",
+            // 大敗からの学び（issue #3571）。どの試合か {loss_game}・記録から作った報告 {loss_fact1}{loss_fact2}・選手の一言 {loss_voice}。
+            // 言えることが無い語は空で渡り、その行は出ない。mgr_big_loss_* だけが渡す。
+            "loss_game", "loss_fact1", "loss_fact2", "loss_voice",
             // 名伯楽が付く年数 {mentor_years}（issue #1679）。mgr_mentor だけが渡す。
             "mentor_years",
             // ドラフトの場面（issue #1731）。指名された者の名前（順位順）{drafted}・指名されなかった者の名前 {missed}。draft_scene_* だけが渡す。

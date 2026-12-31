@@ -206,6 +206,7 @@ namespace KokoSim.Unity.Home
             _feedEpoch++;                               // 前の週の行は欄から落ちる（issue #2508）
             PruneFeed();
             KokoSim.Unity.Shell.EventService.BeginWeek();   // この週のノベル件数を数え直す（issue #610）
+            KokoSim.Unity.Shell.ManagerService.EnsureYearStart();   // 年度の始めの監督の値（年度のまとめ・issue #3571）
             RunPracticeWeek(1.0);                       // 通常週の練習（効果1.0）
             // 練習効率の補正を1週ぶん減らす（issue #615・#2494）。**練習の直後・イベントの発火より前**＝
             // 「N週」と言われた週にちゃんとN回効く。発火のあとに減らすと、発火で足した補正が
@@ -223,6 +224,7 @@ namespace KokoSim.Unity.Home
             RunSkillYearFeed();                         // 年度替わりの負スキル克服（issue #1471）
             RunPromiseFeed();                           // 入部の条件（約束）の決着（設計書04 §2.4）
             RunScoutContractHintFeed();                 // 一度も契約していない間の、契約の入口の案内（issue #1594）
+            RunBigLossFeed();                           // 大敗からの学び（大敗した次の週・issue #3571）
             RunManagerGrowthFeed();                     // 監督成長の節目（設計書04 §1.1b）
             RunDraftFeed();                             // ドラフト候補入り・評価変化（設計書20 §5）
             RunKoshienFeed();                           // 観るだけの甲子園の決着（設計書05 §1.1a）
@@ -299,8 +301,8 @@ namespace KokoSim.Unity.Home
         /// <b>`LastGrowthNotices` を誰も読んでおらず</b>、甲子園に行っても名将に負けても画面には何も出なかった。
         ///
         /// <para>発火が複数あっても<b>ノベルは年に1本</b>にする（節目ごとに会話を積むとクリックだけ増える）。
-        /// 会話は一番語る価値のある1件から選び、結果行には<b>その年に動いた軸を全部</b>並べる
-        /// ＝実測の差分なので、選ばれなかった節目のぶんも数字には出る。</para>
+        /// 会話は一番語る価値のある1件から選び、結果行には<b>そのイベントで動いた分だけ</b>を出す（issue #3571）。選ばれなかった節目と
+        /// 1年分の伸び・部費の決算は、続けて出る年度のまとめの画面に並ぶ。</para>
         /// </summary>
         private void RunManagerGrowthFeed()
         {
@@ -327,27 +329,27 @@ namespace KokoSim.Unity.Home
 
             // 名伯楽の別れは「年に語るのは1件」の枠に入れず、必ず別の会話で語る（issue #1679）。
             var notices = new List<KokoSim.Engine.Career.ManagerGrowthNotice>();
-            var farewell = false;
+            KokoSim.Engine.Career.ManagerGrowthNotice last = null;
             foreach (var n in drained)
             {
-                if (n.Type == KokoSim.Engine.Career.ManagerGrowthEventType.MentorFarewell) farewell = true;
+                if (n.Type == KokoSim.Engine.Career.ManagerGrowthEventType.MentorFarewell) last = n;
                 else notices.Add(n);
             }
-            var delta = KokoSim.Unity.Shell.ManagerService.LastGrowthDelta;
             if (notices.Count == 0)
             {
-                PushMentorFarewell(delta, withEffect: true);
+                PushMentorFarewell(last);
                 return;
             }
 
             var lead = ManagerGrowthText.Lead(notices);
+            var told = notices.Find(n => n.Type == lead);
 
             PushFeed(new List<FeedItem>
             {
                 new FeedItem
                 {
                     When = "今週",
-                    Text = ManagerGrowthText.Feed(lead, delta),
+                    Text = ManagerGrowthText.Feed(told),
                     Tag = "成長",
                     Screen = FeedLinks.Records,
                 },
@@ -362,18 +364,8 @@ namespace KokoSim.Unity.Home
                 if (visitor != null) subjectName = visitor.Name;
             }
 
-            // 会話に出す中身（issue #1483）: 大敗＝気づいた弱点分野とその学び・名将＝戦った名将の学校名。
+            // 会話に出す中身（issue #1483）: 名将＝戦った名将の学校名・名伯楽＝付く年数。
             var extra = new Dictionary<string, string>();
-            foreach (var n in notices)
-            {
-                if (n.Type != lead) continue;
-                if (n.Area is KokoSim.Engine.Career.CoachingArea area)
-                {
-                    extra["area"] = ManagerGrowthText.AreaLabel(area);
-                    extra["lesson"] = ManagerGrowthText.Lesson(area);
-                }
-                break;
-            }
             if (lead == KokoSim.Engine.Career.ManagerGrowthEventType.FamousRivalLesson)
                 extra["rival"] = string.IsNullOrEmpty(KokoSim.Unity.Shell.ManagerService.LastPowerhouseName)
                     ? "名門校" : KokoSim.Unity.Shell.ManagerService.LastPowerhouseName;
@@ -384,30 +376,43 @@ namespace KokoSim.Unity.Home
             KokoSim.Unity.Shell.EventService.Push(
                 ManagerGrowthText.EventId(lead),
                 subjectName,
-                ManagerGrowthText.Effect(delta),
+                ManagerGrowthText.Effect(told),
                 0,
                 extra);
 
-            if (farewell) PushMentorFarewell(delta, withEffect: false);
+            if (last != null) PushMentorFarewell(last);
         }
 
-        /// <summary>名伯楽が去る会話。結果行は、ほかに語る節目が無い年だけここに付ける（あれば先の会話の結果行が全部を数えている）。</summary>
-        private void PushMentorFarewell(KokoSim.Unity.Shell.ManagerGrowthDelta delta, bool withEffect)
+        /// <summary>
+        /// 大敗からの学び（設計書04 §1.1b・issue #3571・オーナー決定 2026-12-31）。大敗した次の週に、その試合の記録から作った話をする。
+        /// 会話は、いちばん悪かった分野ごとに分かれる。結果の行は、上がった指導力だけ。
+        /// </summary>
+        private void RunBigLossFeed()
         {
-            var id = ManagerGrowthText.EventId(KokoSim.Engine.Career.ManagerGrowthEventType.MentorFarewell);
-            if (withEffect)
-                PushFeed(new List<FeedItem>
-                {
-                    new FeedItem
-                    {
-                        When = "今週",
-                        Text = ManagerGrowthText.Feed(KokoSim.Engine.Career.ManagerGrowthEventType.MentorFarewell, delta),
-                        Tag = "成長",
-                        Screen = FeedLinks.Records,
-                    },
-                });
+            if (KokoSim.Unity.Shell.ManagerService.TakeBigLoss() is not { } taken) return;
+            var (story, notice) = taken;
+            PushFeed(new List<FeedItem>
+            {
+                new FeedItem { When = "今週", Text = ManagerGrowthText.Feed(notice), Tag = "成長", Screen = FeedLinks.Records },
+            });
             KokoSim.Unity.Shell.EventService.PushUncapped(
-                id, KokoSim.Unity.Shell.ManagerService.Manager.Name, withEffect ? ManagerGrowthText.Effect(delta) : null);
+                ManagerGrowthText.BigLossEventId(story.Area), null, ManagerGrowthText.Effect(notice), 0,
+                new Dictionary<string, string>
+                {
+                    ["loss_game"] = story.Game, ["loss_fact1"] = story.Fact1, ["loss_fact2"] = story.Fact2, ["loss_voice"] = story.Voice,
+                    ["lesson"] = ManagerGrowthText.Lesson(story.Area),
+                });
+        }
+
+        /// <summary>名伯楽が去る会話。結果行は、最後の年に付いていた分の伸び。</summary>
+        private void PushMentorFarewell(KokoSim.Engine.Career.ManagerGrowthNotice n)
+        {
+            PushFeed(new List<FeedItem>
+            {
+                new FeedItem { When = "今週", Text = ManagerGrowthText.Feed(n), Tag = "成長", Screen = FeedLinks.Records },
+            });
+            KokoSim.Unity.Shell.EventService.PushUncapped(
+                ManagerGrowthText.EventId(n.Type), KokoSim.Unity.Shell.ManagerService.Manager.Name, ManagerGrowthText.Effect(n));
         }
 
         /// <summary>今週の練習で伸ばせる項目の控え（<see cref="RunGrowthWeek"/> が成長の対象項目を絞るのに読む）。</summary>

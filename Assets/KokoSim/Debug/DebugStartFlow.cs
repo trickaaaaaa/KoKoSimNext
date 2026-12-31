@@ -259,6 +259,7 @@ namespace KokoSim.Unity.Debugging
                 UniformNumberService.Confirm();
                 note?.Invoke($"自動: 背番号を既定のまま確定（第{GameClock.Week}週）");
             }
+            if (YearSummaryService.Pending) YearSummaryService.Clear();   // 見せるだけの画面（issue #3571）
             if (ContractRenewalService.Pending)
             {
                 ContractRenewalService.Confirm();
