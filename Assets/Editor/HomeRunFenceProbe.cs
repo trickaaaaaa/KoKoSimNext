@@ -82,8 +82,10 @@ namespace KokoSim.UnityEditorTools
         /// <summary>
         /// 左・中・右を <paramref name="perDirection"/> 本ずつ拾う（そろうか <paramref name="maxGames"/> 試合で終わる）。
         /// 試合はシードごとに独立なので並列に回し、シードの順に拾う＝結果は並列の具合で変わらない。
+        /// <para>上限の400試合は、中堅122mの球場で中堅への本塁打が約33試合に1本しか出ないため（2027-01-01 に4000試合で実測）。
+        /// 60試合では約17%の並びで0本になり、engine の試合の流れが変わるたびに見張りが運で赤くなった。そろえば途中で終わる。</para>
         /// </summary>
-        public static List<Shot> Collect(Stadium st, Kind kind, int perDirection, int maxGames = 60, ulong seed0 = 1)
+        public static List<Shot> Collect(Stadium st, Kind kind, int perDirection, int maxGames = 400, ulong seed0 = 1)
         {
             const int batch = 6;
             var list = new List<Shot>();
