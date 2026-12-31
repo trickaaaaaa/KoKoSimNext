@@ -3109,11 +3109,12 @@ public static partial class TimelineBuilder
     /// 呼び出し元は <see cref="RunnerMove.SelfForceDoublePlayLead"/> が立った move の <c>ToBase</c> を
     /// そのまま渡す。batterOut=打者が実際にアウトか（<see cref="AppendDoublePlayThrows"/> と同じ意味・
     /// 同じ既定true。対象塁は封殺できても一塁への転送がわずかに間に合わない野選では false）。
+    /// wildRelay=一塁への送球が逸れた（issue #3568）: 間に合わなかったのではないので、打者より遅く着かせる遅らせを掛けない。
     /// </summary>
     public static PlayTimeline AppendSelfForceDoublePlayThrows(
         PlayTimeline timeline, FieldingPlay play, FieldGeometry field, double batterArriveAnchor,
         int targetBase, BaserunningCoefficients? coefficients = null, bool batterOut = true, bool relayToFirst = true,
-        double? selfForceSprintSpeedMps = null)
+        double? selfForceSprintSpeedMps = null, bool wildRelay = false)
     {
         // relayToFirst=false: 対象塁を踏むだけで一塁へは投げない（issue #797）。打者は一塁に生きる。
         if (!batterOut) timeline = PatchFieldersChoiceBatterLeg(timeline, batterArriveAnchor, closeCall: false);
@@ -3204,8 +3205,9 @@ public static partial class TimelineBuilder
         // 表示だけ「対象塁へ着くまでは投げ始めない」下限で詰める（GuardAgainstVerdict と同型の表示専用ガード）。
         var throwStart = Math.Max(ContactAt + pathToFirst.ReleaseAtSeconds, targetArrive);
         var firstArrivePhysical = ContactAt + pathToFirst.ArriveAtSeconds + c.SecondForceTagSeconds;
-        var (firstThrowStart, firstArrive) = GuardTransferToFirst(
-            throwStart, firstArrivePhysical, batterArriveAnchor, batterOut, targetArrive);
+        var (firstThrowStart, firstArrive) = wildRelay
+            ? (throwStart, firstArrivePhysical)
+            : GuardTransferToFirst(throwStart, firstArrivePhysical, batterArriveAnchor, batterOut, targetArrive);
 
         if (relayToFirst)
             ball.Add(new BallSegment
@@ -4236,20 +4238,19 @@ public static partial class TimelineBuilder
 
     /// <summary>
     /// 悪送球の球の区間を逸れ方ごとに組む（issue #812）。球は <paramref name="arrive"/>（一塁へ届くはずだった時刻）に
-    /// 塁（横へ逸れるときは塁の脇）を通る。逸れ幅が無い経路（強制結果など）は従来の「先へ6m抜ける」1本。
+    /// 塁（横へ逸れるときは塁の脇）を通る。<paramref name="target"/> は投げた塁（ふつうは一塁。併殺を狙った送球なら二塁・issue #3568）。逸れ幅が無い経路（強制結果など）は従来の「先へ6m抜ける」1本。
     /// </summary>
     private static WildThrowPicture BuildWildThrow(
-        FieldingPlay play, TimelinePoint fieldPoint, TimelinePoint firstBase, double arrive, double fieldedAt,
-        FieldPosition receiver)
+        FieldingPlay play, TimelinePoint fieldPoint, TimelinePoint target, double arrive, double fieldedAt,
+        FieldPosition receiver, double speed)
     {
-        var speed = FirstThrowSpeedOf(play);
-        var flightToFirst = LegSeconds(Distance(fieldPoint, firstBase), speed);
-        var t0 = Math.Max(fieldedAt, arrive - flightToFirst);
-        var tBase = t0 + flightToFirst;
+        var flightToBase = LegSeconds(Distance(fieldPoint, target), speed);
+        var t0 = Math.Max(fieldedAt, arrive - flightToBase);
+        var tBase = t0 + flightToBase;
         var segs = new List<BallSegment>();
         if (play.WildThrowScatterM is not { } scatter)
         {
-            var over = Overshoot(fieldPoint, firstBase, ErrantThrowOvershootM);
+            var over = Overshoot(fieldPoint, target, ErrantThrowOvershootM);
             var deadAt0 = t0 + LegSeconds(Distance(fieldPoint, over), speed);
             segs.Add(new BallSegment
             {
@@ -4259,13 +4260,13 @@ public static partial class TimelineBuilder
         }
 
         var style = WildThrowStyles.Classify(scatter);
-        var throwLen = Math.Max(1e-6, Distance(fieldPoint, firstBase));
-        var d = new TimelinePoint((firstBase.X - fieldPoint.X) / throwLen, (firstBase.Z - fieldPoint.Z) / throwLen);
+        var throwLen = Math.Max(1e-6, Distance(fieldPoint, target));
+        var d = new TimelinePoint((target.X - fieldPoint.X) / throwLen, (target.Z - fieldPoint.Z) / throwLen);
         // 送球線に直交する向きのうち本塁側（＝ファウルグラウンド側）
         var n = new TimelinePoint(-d.Z, d.X);
-        if (n.X * (Home.X - firstBase.X) + n.Z * (Home.Z - firstBase.Z) < 0) n = new TimelinePoint(-n.X, -n.Z);
+        if (n.X * (Home.X - target.X) + n.Z * (Home.Z - target.Z) < 0) n = new TimelinePoint(-n.X, -n.Z);
         TimelinePoint Along(TimelinePoint p, TimelinePoint dir, double m) => new(p.X + dir.X * m, p.Z + dir.Z * m);
-        var rise = PlayTimelineAdapterRise(flightToFirst);
+        var rise = PlayTimelineAdapterRise(flightToBase);
 
         switch (style)
         {
@@ -4273,8 +4274,8 @@ public static partial class TimelineBuilder
             {
                 // 塁の手前で弾み、グラブに当たって横（ファウル側）へ転がる
                 var before = Math.Min(WildShortHopBeforeBaseM, throwLen * 0.4);
-                var bounce = Along(firstBase, d, -before);
-                var glove = Along(firstBase, d, -0.3);
+                var bounce = Along(target, d, -before);
+                var glove = Along(target, d, -0.3);
                 var tBounce = t0 + LegSeconds(Distance(fieldPoint, bounce), speed);
                 var tGlove = tBase;
                 var deflect = new TimelinePoint(d.X * 0.6 + n.X * 0.8, d.Z * 0.6 + n.Z * 0.8);
@@ -4306,7 +4307,7 @@ public static partial class TimelineBuilder
             case WildThrowStyle.Wide:
             {
                 // 塁の本塁側の脇を抜けてファウルグラウンドへ。一塁手は塁を離れて手を伸ばすが届かない
-                var side = Along(firstBase, n, WildWideOffsetM);
+                var side = Along(target, n, WildWideOffsetM);
                 var land = Along(side, d, WildLandBeyondM);
                 var tSide = t0 + LegSeconds(Distance(fieldPoint, side), speed);
                 var tLand = tSide + LegSeconds(WildLandBeyondM, speed);
@@ -4323,15 +4324,15 @@ public static partial class TimelineBuilder
                     MissedBy = receiver, MissFraction = Distance(fieldPoint, side) / throwDist, WildThrow = style,
                 });
                 segs.Add(new BallSegment { Kind = BallSegmentKind.Roll, T0 = tLand, T1 = deadAt, From = land, To = rest });
-                var stepTo = Along(firstBase, n, WildWideStepM);
+                var stepTo = Along(target, n, WildWideStepM);
                 return new WildThrowPicture(segs, rest, deadAt, (stepTo, Math.Max(t0, tSide - 0.45), tSide));
             }
             default:
             {
                 // 高く抜ける: 塁の上を一塁手のジャンプより高く越え、先に落ちて遠くへ転がる
-                var land = Along(firstBase, d, WildLandBeyondM);
+                var land = Along(target, d, WildLandBeyondM);
                 var tLand = tBase + LegSeconds(WildLandBeyondM, speed);
-                var rest = Along(firstBase, d, Math.Max(WildLandBeyondM + 1.0, scatter));
+                var rest = Along(target, d, Math.Max(WildLandBeyondM + 1.0, scatter));
                 var deadAt = tLand + LegSeconds(Distance(land, rest), WildRollSpeedMps);
                 var throwDist = Distance(fieldPoint, land);
                 segs.Add(new BallSegment

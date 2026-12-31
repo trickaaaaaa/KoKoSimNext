@@ -109,6 +109,8 @@ public sealed record PlayLogEntry(
     /// <summary>お見合いした2人（捕るはずだった野手と、もう1人）。null＝お見合いではない。</summary>
     public FieldPosition? MixupBy { get; init; }
     public FieldPosition? MixupWith { get; init; }
+    /// <summary>送球か受け手のエラーで出塁した打席で、その送球が向かった塁（1〜4・issue #3568）。それ以外は null。</summary>
+    public int? ErrorThrowBase { get; init; }
     /// <summary><see cref="FieldedBy"/> の守備位置に就いていた選手のID（失策では失策が付く側）。</summary>
     public int? FieldedBySourceId { get; init; }
 

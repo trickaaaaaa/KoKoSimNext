@@ -2130,7 +2130,7 @@ public static class BaserunningModel
             {
                 var (eo, fc) = ResolveDoublePlaySelfForce(
                     bases, batter, leadRunner: r1, leadFromBase: 1, home, force2nd, r1Delay, coeff, rng, mv,
-                    allowForceOnly: !homeFirst);
+                    allowForceOnly: !homeFirst, wild: wild);
                 return (eo, fc, DoublePlayForceTarget.Second, false, null, false);
             }
         }
@@ -2168,7 +2168,7 @@ public static class BaserunningModel
             {
                 var (eo, fc) = ResolveDoublePlaySelfForce(
                     bases, batter, leadRunner: r2!, leadFromBase: 2, home, force3rd, r2Delay, coeff, rng, mv,
-                    allowForceOnly: !homeFirst);
+                    allowForceOnly: !homeFirst, wild: wild);
                 return (eo, fc, DoublePlayForceTarget.Third, false, null, false);
             }
         }
@@ -2186,7 +2186,7 @@ public static class BaserunningModel
             if (pR3SafeHome < pR1Safe2nd)
             {
                 var (eo, fc) = ResolveDoublePlaySelfForce(
-                    bases, batter, leadRunner: r3!, leadFromBase: 3, home, forceHome, r3Delay, coeff, rng, mv);
+                    bases, batter, leadRunner: r3!, leadFromBase: 3, home, forceHome, r3Delay, coeff, rng, mv, wild: wild);
                 return (eo, fc, DoublePlayForceTarget.Home, false, null, false);
             }
         }
@@ -2228,7 +2228,7 @@ public static class BaserunningModel
             if (pSafeOnStep < pSafeOnHomeThrow)
             {
                 var (eo, fc) = ResolveDoublePlaySelfForce(
-                    bases, batter, leadRunner: r3, leadFromBase: 3, home, forceHome, r3Delay, coeff, rng, mv);
+                    bases, batter, leadRunner: r3, leadFromBase: 3, home, forceHome, r3Delay, coeff, rng, mv, wild: wild);
                 if (eo > 0) return (eo, fc, DoublePlayForceTarget.Home, false, null, false);
             }
         }
@@ -2243,7 +2243,7 @@ public static class BaserunningModel
                 r1, 1, StepOn(force2nd), home.Field, coeff, force2nd, r1Delay, transferSecondsOverride: 0.0) < pR1Safe2nd)
         {
             var (eo, fc) = ResolveDoublePlaySelfForce(
-                bases, batter, leadRunner: r1, leadFromBase: 1, home, force2nd, r1Delay, coeff, rng, mv, mustBeat: homeOutChance);
+                bases, batter, leadRunner: r1, leadFromBase: 1, home, force2nd, r1Delay, coeff, rng, mv, mustBeat: homeOutChance, wild: wild);
             return (eo, fc, DoublePlayForceTarget.Second, false, null, false);
         }
         if (r2 is not null && home.FielderRole == FieldPosition.ThirdBase)
@@ -2253,7 +2253,7 @@ public static class BaserunningModel
                     r2, 2, StepOn(force3rd), home.Field, coeff, force3rd, r2Delay, transferSecondsOverride: 0.0) < pR1Safe2nd)
             {
                 var (eo, fc) = ResolveDoublePlaySelfForce(
-                    bases, batter, leadRunner: r2, leadFromBase: 2, home, force3rd, r2Delay, coeff, rng, mv, mustBeat: homeOutChance);
+                    bases, batter, leadRunner: r2, leadFromBase: 2, home, force3rd, r2Delay, coeff, rng, mv, mustBeat: homeOutChance, wild: wild);
                 return (eo, fc, DoublePlayForceTarget.Third, false, null, false);
             }
         }
@@ -2393,7 +2393,7 @@ public static class BaserunningModel
         BaseState bases, Player batter, Player leadRunner, int leadFromBase, HomePlayContext home,
         HomePlayResolver.BasePlayParams force, double delay,
         BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv, bool allowForceOnly = true,
-        double? mustBeat = null)
+        double? mustBeat = null, DoublePlayWild? wild = null)
     {
         // 一段目は送球でなく処理野手自身が対象塁へ走り込む動き（issue #1273）。「対象塁に到達した時点で
         // 捕球済み」とみなした HomePlaySituation に握り替えて既存の式へ渡す（新しい走者物理式は書かない＝
@@ -2476,7 +2476,17 @@ public static class BaserunningModel
         else if (leadFromBase == 2) bases.Second = null;
         else bases.Third = null;
 
-        if (MathUtil.Chance(RelayBatterSafeProbability(batterMargin + relayNoise, coeff), rng))
+        var batterBeatRelay = MathUtil.Chance(RelayBatterSafeProbability(batterMargin + relayNoise, coeff), rng);
+        // 一塁への送球が逸れると決まっている（issue #3568: 打球の処理で引いた送球のエラーは、守備が選んだこの送球に当たる）。
+        // 打者は一塁に生き、その先は二塁経由の転送の悪送球（#2327 A2）と同じ後始末へ任せる。
+        if (home.SelfForceRelayWild && wild is not null)
+        {
+            wild.PivotRole = home.FielderRole;
+            bases.First = batter;
+            mv?.Add(new RunnerMove(batter, 0, 1, false) { WildThrowBy = home.FielderRole, ThrowScatter = relayScatter });
+            return (1, true);
+        }
+        if (batterBeatRelay)
         {
             // B) 野選: 代替を狙ったが打者が転送を上回って一塁生存。①②（leadFromBase 2/3）は対象走者(r2/r3)が
             // 本塁封殺と違い r1 自身ではないので r1 は生存し続け、この先の一塁走者カスケード（ApplyInPlayOut）が
