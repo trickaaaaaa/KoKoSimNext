@@ -86,7 +86,7 @@ namespace KokoSim.EditorTests
         {
             var late = Record(outcome, left, nextBunts: false, BatterStanceKind.Standard).Where(f => f.T >= Interval - 1f).ToList();
             foreach (var f in late) Assert.That(f.BatUp, Is.GreaterThan(0.35f), $"バットが立っていない（リリースから {f.T:F2} 秒）");
-            Assert.That(late.Max(f => f.P[4].y) - late[0].P[4].y, Is.GreaterThan(0.08f), "リリースまでに前足が上がる[m]");
+            Assert.That(late.Where(f => f.T >= Interval - 0.45f).Max(f => f.P[4].y) - late.Min(f => f.P[4].y), Is.GreaterThan(0.08f), "リリースの直前に前足が上がる[m]");   // 踏み直しで浮いている間は基準にしない
         }
 
         /// <summary>続けてバントするなら、いったん構え直してから、次のリリースより前にバットを寝かせ終える（#490・#2588）。</summary>
@@ -97,6 +97,83 @@ namespace KokoSim.EditorTests
             var l = Record(outcome, left, nextBunts: true, BatterStanceKind.Standard);
             Assert.That(l.Max(f => f.BatUp), Is.GreaterThan(0.6f), "いったんバットを立てて構え直す");
             foreach (var f in l.Where(f => f.T >= Interval - 0.2f)) Assert.That(Mathf.Abs(f.BatUp), Is.LessThan(0.35f), $"バットが寝ていない（リリースから {f.T:F2} 秒）");
+        }
+
+        /// <summary>
+        /// 腕が胴の中に入っていないか[m]（負＝入っている）と、手首が胸の前へ出ている量[m]（負＝背中側）。ひじから手首までを、胴（腰から首・半径 横15cm×前後11cm のだ円）と比べる。
+        /// 跳びや手の離れの数字だけでは、腕が体を突き抜けていても気づけなかった（2026-12-31 オーナー指摘）。
+        /// </summary>
+        private static (float Gap, float Front) ArmsAndBody(Animator an, bool left)
+        {
+            Vector3 P(HumanBodyBones b) => an.GetBoneTransform(b).position; Vector3 hip = P(HumanBodyBones.Hips), up = (P(HumanBodyBones.Neck) - hip).normalized; float tall = Vector3.Distance(P(HumanBodyBones.Neck), hip);
+            var side = Vector3.ProjectOnPlane(P(HumanBodyBones.RightUpperArm) - P(HumanBodyBones.LeftUpperArm), up).normalized; var ahead = Vector3.Cross(side, up) * (left ? -1f : 1f); float gap = 9f, front = 9f;
+            foreach (var (e, w) in new[] { (P(HumanBodyBones.LeftLowerArm), P(HumanBodyBones.LeftHand)), (P(HumanBodyBones.RightLowerArm), P(HumanBodyBones.RightHand)) })
+            {
+                for (int i = 0; i <= 4; i++)
+                {
+                    var at = Vector3.Lerp(e, w, i / 4f) - hip; float h = Vector3.Dot(at, up); if (h < -0.02f || h > tall * 0.92f) continue;
+                    gap = Mathf.Min(gap, (new Vector2(Vector3.Dot(at, side) / 0.15f, Vector3.Dot(at, ahead) / 0.11f).magnitude - 1f) * 0.11f);
+                }
+                front = Mathf.Min(front, Vector3.Dot(w - hip, ahead));
+            }
+            return (gap, front);
+        }
+
+        /// <summary>1球ぶんを、リリースから <paramref name="until"/> 秒まで録る（当てる動きを見る用）。</summary>
+        private List<(float T, Vector3[] P, float Hand, float Gap, float Front)> RecordContact(DuelPitchOutcome outcome, bool left, bool safety, float x, float y, float until, out float ballToBat, out float ballPath)
+        {
+            _rig = new DuelStageRig();
+            if (!_rig.Available) { _rig.Dispose(); _rig = null; Assert.Ignore("DuelStageRig が組めない（素体/クリップ未導入の端末）"); }
+            _rig.EnsureSize(64, 48); _rig.SetHandedness(left, false); for (int i = 0; i < 12; i++) _rig.Tick(Dt); _rig.ResetForNewPlateAppearance();
+            _rig.PrepareBatterBunt(!safety, DuelStageRig.WindupSeconds); _rig.OnPitchWindup(Flight); if (safety) _rig.ScheduleBatterSafetySquare(DuelStageRig.WindupSeconds);
+            for (float t = 0f; t < DuelStageRig.WindupSeconds - 1e-4f; t += Dt) _rig.Tick(Dt);
+            if (!_rig.BatterBuntingForCapture) { _rig.Dispose(); _rig = null; Assert.Ignore("バントの収録が無い端末"); }
+            _rig.OnPitchReleased(Interval, outcome, new DuelPitchFlight(x, y, x, y, Flight, 0.4f, 0.1f, 138f), null, true);
+            var an = _rig.BatterAnimatorForTest; var root = _rig.BatterRootForTest; var bat = _rig.BatTransformForTest; float half = _rig.BatHalfLengthForTest; var l = new List<(float, Vector3[], float, float, float)>(); ballToBat = -1f; ballPath = 9f;
+            float Off(Vector3 at) { var d = at - bat.position; return (d - bat.up * Mathf.Clamp(Vector3.Dot(d, bat.up), -half, half)).magnitude; }
+            for (float t = Dt; t < until; t += Dt)
+            {
+                _rig.Tick(Dt); if (ballToBat < 0f && t >= Flight - 0.01f) ballToBat = _rig.BuntBallToBatForTest();
+                if (t > 0.3f && t < Flight + 0.05f) ballPath = Mathf.Min(ballPath, Off(_rig.BallWorldPointForTest()));
+                l.Add((t, Bones.Select(b => root.InverseTransformPoint(an.GetBoneTransform(b).position)).ToArray(), Mathf.Max(Off(an.GetBoneTransform(HumanBodyBones.LeftHand).position), Off(an.GetBoneTransform(HumanBodyBones.RightHand).position)), ArmsAndBody(an, left).Gap, ArmsAndBody(an, left).Front));
+            }
+            return l;
+        }
+
+        /// <summary>
+        /// 当てる球は、高さ・コースによらずバットが届く（issue #3535。旧はバットの先が本塁の真ん中まで届かず、約50cm外側を通った）。
+        /// 当たるまでも当てた後も、体と手が1コマで跳ばず、手がバットから離れない。
+        /// </summary>
+        [Test]
+        public void TheBatMeetsTheBall_AtAnyHeightAndCourse([Values(false, true)] bool left, [Values(false, true)] bool safety,
+            [Values(DuelPitchOutcome.FoulContact, DuelPitchOutcome.InPlayContact)] DuelPitchOutcome outcome)
+        {
+            foreach (var (x, y) in new[] { (0f, 0.75f), (0f, 0.45f), (0f, 1.05f), (-0.25f, 0.75f), (0.25f, 0.75f), (0.25f, 0.45f), (-0.25f, 1.05f), (0.25f, 1.05f) })
+            {
+                var l = RecordContact(outcome, left, safety, x, y, 1.2f, out float meet, out _); string at = $"（横 {x:F2}・高さ {y:F2}）";
+                Assert.That(meet, Is.LessThan(0.05f), "当たる瞬間の、球とバットの中心線の距離[m]" + at);
+                for (int i = 0; i < l.Count; i++)
+                {
+                    Assert.That(l[i].Hand, Is.LessThan(0.18f), $"手とバットの離れ[m]{at} {l[i].T:F2}秒");
+                    Assert.That(l[i].Gap, Is.GreaterThan(0.02f), $"腕が胴に入っている（すき間[m]）{at} {l[i].T:F2}秒");
+                    Assert.That(l[i].Front, Is.GreaterThan(0.04f), $"手首が胸の前に無い（前へ出ている量[m]）{at} {l[i].T:F2}秒");
+                    for (int b = 0; i >= 2 && b < Bones.Length; b++)
+                        Assert.That((l[i].P[b] - 2f * l[i - 1].P[b] + l[i - 2].P[b]).magnitude, Is.LessThan(0.13f), $"{Bones[b]} の1コマの跳び[m]{at} {l[i].T:F2}秒");
+                }
+                DisposeRig();
+            }
+        }
+
+        /// <summary>空振りでは、球がバットに触れて見えない。</summary>
+        [Test]
+        public void AMissedBunt_DoesNotTouchTheBall([Values(false, true)] bool left, [Values(0.45f, 0.75f, 1.05f)] float y)
+        {
+            var l = RecordContact(DuelPitchOutcome.SwingMiss, left, false, 0f, y, 1.2f, out _, out float path);
+            foreach (var f in l)
+            {
+                Assert.That(f.Gap, Is.GreaterThan(0.02f), $"腕が胴に入っている（すき間[m]）{f.T:F2}秒"); Assert.That(f.Front, Is.GreaterThan(0.04f), $"手首が胸の前に無い[m] {f.T:F2}秒");
+            }
+            Assert.That(path, Is.GreaterThan(0.09f), "球の通り道とバットの中心線の距離[m]（球とバットの太さの和は約7cm）");
         }
     }
 }
