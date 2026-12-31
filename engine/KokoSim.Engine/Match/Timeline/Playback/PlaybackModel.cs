@@ -191,7 +191,7 @@ public readonly record struct PlaybackCaption(double T, string Text);
 /// の再生側ミラー。走者レッグとは独立した確定時刻を持つ。
 /// </summary>
 public readonly record struct PlaybackJudgement(double T, JudgementKind Kind, bool CloseCall, string Label,
-    double? DistanceM = null, double? DisplayT = null, bool BaseCall = false);
+    double? DistanceM = null, double? DisplayT = null, bool BaseCall = false, bool Silent = false);
 
 /// <summary>1プレーの再生データ（mock: PLAYS[i]）。</summary>
 public sealed record PlaybackPlay
@@ -560,20 +560,20 @@ public static class PlaybackEvaluator
     }
 
     /// <summary>
-    /// 内野手（投手・捕手を含む）の悪送球のエラーなら、その球を<b>離した時刻</b>[s]。お手玉・トンネル・捕り損ない・外野手の送球は null
+    /// 悪送球のエラーなら、その球を<b>離した時刻</b>[s]（内野手・外野手とも）。お手玉・トンネル・捕り損ないは null
     /// （issue #3582・オーナー決定 2026-12-31「悪送球なら、投げた瞬間にビックリマーク、あとはカメラはボールを追う」）。
     /// 見分け方は <see cref="ErrorFielderFromBall"/> と同じ（塁に届かない送球＝悪送球）。
     /// </summary>
-    public static double? InfieldWildThrowReleaseTime(PlaybackPlay play, double errorT)
+    public static double? WildThrowReleaseTime(PlaybackPlay play, double errorT)
     {
         double? at = null;
         if (play?.Ball == null) return null;
         foreach (var s in play.Ball)
         {
-            if (s is not EndpointBallSegment eb || eb.FromRole is not { } from) continue;
+            if (s is not EndpointBallSegment eb || !eb.FromRole.HasValue) continue;
             if (eb.Kind == BallSegmentKind.Roll && Math.Abs(eb.T0 - errorT) < 0.05) at = null;   // 弾いた球
             if (eb.Kind == BallSegmentKind.Throw && eb.ToBase == null && eb.T0 <= errorT + WildThrowStartToleranceSeconds)
-                at = from is FieldPosition.LeftField or FieldPosition.CenterField or FieldPosition.RightField ? null : eb.T0;
+                at = eb.T0;
         }
         return at;
     }
@@ -649,6 +649,7 @@ public static class PlaybackEvaluator
         (JudgementKind Kind, double T1, double? DistanceM, string Label)? best = null;
         foreach (var j in play.Judgements)
         {
+            if (j.Silent) continue;   // 文字を出さない判定（外野からの返球の悪送球）
             var dt = DisplayTimeOf(j);
             if (dt > t || t >= JudgementEndTime(play, j, holdSeconds)) continue;   // 表示窓の外
             if (best.HasValue && dt < best.Value.T1) continue; // 併殺等は直近の判定だけ出す

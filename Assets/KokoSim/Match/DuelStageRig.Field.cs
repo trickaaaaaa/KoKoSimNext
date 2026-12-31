@@ -7319,12 +7319,12 @@ namespace KokoSim.Unity.Match
             // 遅らせるのは特定が終わった後。以降の据え枠・カメラ窓・カット遅延はみな遅延後の時刻に乗る
             // トンネル（issue #2285）は遅らせない＝球がグラブの下を抜けた瞬間に「！」を出す（オーナー指示 2026-12-12）。
             // 抜かれた野手は構えたまま振り返るだけなので、遅らせると「抜けた後しばらくして出る」絵になる
-            // 内野手の悪送球は、球を離した瞬間に出し、カメラは球を追い続ける（issue #3582・オーナー決定 2026-12-31。それまでは球が塁を抜けた
+            // 悪送球（内野手・外野手とも）は、球を離した瞬間に出し、カメラは球を追い続ける（issue #3582・オーナー決定 2026-12-31。それまでは球が塁を抜けた
             // 0.5秒後に投げた野手へ切り替えて出していて、球がどうなったか分からなかった・#2592）
             _errorOnRelease = false;
             if (!float.IsPositiveInfinity(_errorMarkAt))
             {
-                if (PlaybackEvaluator.InfieldWildThrowReleaseTime(play, _errorMarkAt) is { } release)
+                if (PlaybackEvaluator.WildThrowReleaseTime(play, _errorMarkAt) is { } release)
                 {
                     _errorMarkAt = (float)release;
                     _errorOnRelease = true;
