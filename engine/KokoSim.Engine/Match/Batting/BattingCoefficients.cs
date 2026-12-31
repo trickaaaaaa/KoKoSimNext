@@ -166,6 +166,16 @@ public sealed record BattingCoefficients
     public double WhiffIntercept { get; init; } = -2.45;
     /// <summary>ミートが空振りを下げる強さ。</summary>
     public double WhiffContactSlope { get; init; } = 0.030;
+    /// <summary>
+    /// 平均（実効50）より上のミートが、空振りをさらに下げる強さ。ミートとパワーの釣り合い（issue #3565・2026-12-31 オーナー決定）:
+    /// 合計が同じなら、ミート型は打率と三振の少なさ・パワー型は長打で勝ち、得点は近くする。以前はパワーに代償が無く、ゴロ・ライナー・フライの
+    /// 全部で安打率が上がるので、打率でもパワー型が上だった。この項と <see cref="WhiffPowerAboveSlope"/>・<see cref="QualityContactAboveSlope"/>・
+    /// <see cref="QualityPowerAboveSlope"/> の4つで1組。どれも平均より上の分だけ＝平均以下の打者は変わらない（平均より下にも効かせると、
+    /// パワーの低い打者が得をして、開始直後の自校が相手校に大負けしやすくなった）。
+    /// </summary>
+    public double WhiffContactAboveSlope { get; init; } = 0.020;
+    /// <summary>平均より上のパワーが空振りを上げる強さ（大振り・issue #3565）。</summary>
+    public double WhiffPowerAboveSlope { get; init; } = 0.025;
     /// <summary>ゾーン外スイング時の空振り加算（対数オッズ）。</summary>
     public double WhiffOutOfZonePenalty { get; init; } = 0.85;
     /// <summary>
@@ -431,6 +441,11 @@ public sealed record BattingCoefficients
     public double QualityMean { get; init; } = 0.650;
     /// <summary>コンタクト品質へのミート寄与((Contact−50)あたり)。</summary>
     public double QualityContactSlope { get; init; } = 0.0020;
+    /// <summary>平均より上のミートが、芯で捉える強さをさらに上げる分（issue #3565）。</summary>
+    public double QualityContactAboveSlope { get; init; } = 0.0008;
+    /// <summary>平均より上のパワーがコンタクト品質を下げる強さ（強く振るほど芯を外しやすい・issue #3565）。
+    /// 満初速（<see cref="ExitVeloPerPower"/>）は変えない＝当たれば飛ぶ。</summary>
+    public double QualityPowerAboveSlope { get; init; } = 0.0015;
     /// <summary>コンタクト品質の標準偏差。</summary>
     public double QualitySigma { get; init; } = 0.17;
     /// <summary>コンタクト品質の上限（クランプ値。バレル＝1超で満初速を少し越える）。下限は <c>ContactModel.QualityMin</c>（品質の定義域の端で固定）。</summary>

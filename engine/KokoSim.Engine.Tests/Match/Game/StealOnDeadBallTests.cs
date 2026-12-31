@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
@@ -118,14 +119,12 @@ public sealed class StealOnDeadBallTests
     /// 比べる相手は<b>投げる前の局面</b>（LivePitch の塁・アウトは投げ終えた直後の値）。
     /// 前の球と比べると、1球目で崩れていても2球目と一致してしまい巻き戻しの漏れを見逃す。
     /// </summary>
-    [Theory]
-    [InlineData(1UL)]
-    [InlineData(7UL)]
-    [InlineData(42UL)]
-    [InlineData(2026UL)]
-    public void FoulPitch_LeavesBasesAndOutsUntouched(ulong seed)
+    [Fact]
+    public void FoulPitch_LeavesBasesAndOutsUntouched()
     {
-        var pitches = PlayStealingEveryPitchWithBefore(seed, StealTarget.Second);
+        // 一塁走者がいるファウルは1試合に0〜数球しか無い。1試合ごとに「あること」を求めると、打球が動くたびに種を選び直すことになる
+        // （#3565 で 2026 が 0 球になった）ので、4試合を合わせて数える。
+        var pitches = new[] { 1UL, 7UL, 42UL, 2026UL }.SelectMany(seed => PlayStealingEveryPitchWithBefore(seed, StealTarget.Second));
 
         var foulsWithRunnerOnFirst = 0;
         foreach (var (before, cur) in pitches)
