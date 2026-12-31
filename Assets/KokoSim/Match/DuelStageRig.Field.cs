@@ -279,6 +279,7 @@ namespace KokoSim.Unity.Match
             SlidePlace(a, ref x, ref z);        // 内野手の滑り込み: 捕る瞬間も滑り続ける
             HomeBackupPlace(a, ref x, z);       // 本塁のカバーの投手: 捕手と球審をよける
             HomeTagLeavePlace(a, ref x, ref z); // 本塁で触った捕手: 触った所から続ける
+            CatcherThrowPlace(a, ref x, ref z); // 捕手の送球: 収録の通りに踏み出す
             StepPlace(a, ref x, ref z);         // 走り抜けて塁を踏む: 球の少し外野側を通る
             var step = StepThrowShiftNow(a);      // 二塁を踏みながら投げる遊撃手: 軸足をベースに置いたまま投げる
             x += step.x;
@@ -629,6 +630,7 @@ namespace KokoSim.Unity.Match
                 // 送球の振りかぶりは体を閉じてグラブの腕を的へ向け、リリースに向けて開く（issue #1095）
                 if (HomeTagThrowYaw(pos, t, out float tagThrowYaw)) st.Yaw = tagThrowYaw;   // 本塁で触ったあとの送球（issue #3555）
                 else if (StepThrowYaw(pos, t, st.Yaw, out float stepYaw)) st.Yaw = stepYaw;
+                else if (CatcherThrowYaw(pos, t, out float catcherYaw)) { st.Yaw = catcherYaw; st.ThrowYawRate = 0f; }   // 捕手の送球: 収録のひねりを足す
                 else if (ThrowClosedYaw(pos, t, out float closedYaw, out float closeRate))
                 {
                     float turnRate = Mathf.Max(st.ThrowYawRate, closeRate);
@@ -4369,7 +4371,7 @@ namespace KokoSim.Unity.Match
         private Actor _duelThrowActor;
         private bool _duelThrowActive;
         private bool _duelThrowFired;
-        private float _duelThrowX, _duelThrowZ, _duelThrowYaw, _duelThrowYawRate, _duelThrowLastT;
+        private float _duelThrowX, _duelThrowZ, _duelThrowYaw;
         // 対決ビュー据え置きの送球（issue #512）が実際に発火したか＝投げ手ごとに BeginFieldPlay まで
         // 持ち越す控え。EndDuelThrow は姿勢（transform）を意図的に触らないため（下記コメント参照）、
         // BeginFieldPlay の Snapshot がそのまま撮ると送球フォロースルーの途中を「戻り先」に焼いてしまう
@@ -4447,22 +4449,13 @@ namespace KokoSim.Unity.Match
                 _duelThrowYaw = StageYaw(_duelThrowActor);
                 _duelThrowBasePos = _duelThrowActor.BasePos;   // 基準を控える（EndDuelThrow で戻す。上の項）
                 _duelThrowBaseRot = _duelThrowActor.BaseRot;
-                float rest = Mathf.Abs(Mathf.DeltaAngle(_duelThrowYaw, e.Yaw));
-                float span = Mathf.Max(1f / PoseFps, e.TRelease - 1f / PoseFps - t);
-                _duelThrowYawRate = rest / span;
-                _duelThrowLastT = t;
+                _ctFire = float.NaN; BeginCatcherThrow(e, _duelThrowYaw);
             }
 
-            if (_duelThrowYawRate > 0f)
-            {
-                _duelThrowYaw = Mathf.MoveTowardsAngle(_duelThrowYaw, e.Yaw,
-                    _duelThrowYawRate * Mathf.Max(0f, t - _duelThrowLastT));
-                if (Mathf.Abs(Mathf.DeltaAngle(_duelThrowYaw, e.Yaw)) < 1e-3f) _duelThrowYawRate = 0f;
-            }
-            _duelThrowLastT = t;
-            // XZ は据え置き（対決ビューの立ち位置のまま）。PlaceFielder は向きの反映と GroundFix
-            // （しゃがみ→立ちの縦の追従）だけを借りる
-            PlaceFielder(_duelThrowActor, _duelThrowX, _duelThrowZ, _duelThrowYaw);
+            // 立ち位置は対決ビューのまま、収録のひねりと踏み出しだけを足す（守備ビューも同じ式の続きを描く）。
+            // PlaceFielder は向きの反映と GroundFix（しゃがみ→立ちの縦の追従）を借りる
+            float mirror = MirrorSign(_duelThrowActor); var step = CatcherThrowStepAt(e, t, mirror);
+            PlaceFielder(_duelThrowActor, _duelThrowX + step.x, _duelThrowZ + step.y, CatcherThrowYawAt(e, t, mirror));
         }
 
         /// <summary>
@@ -4627,6 +4620,7 @@ namespace KokoSim.Unity.Match
                         //    （当てたい瞬間に間に合わせる作法は design-18 §4.5-③ の IK と同じ）。
                         st.ThrowYawTo = e.Yaw;
                         if (IsStepThrowEvent(e.From, e.TRelease)) { _stepThrow.YawAtFire = st.Yaw; a.LoopCarry = false; }   // ここから投げる向きへ回す
+                        if (e.From == FieldPosition.Catcher) BeginCatcherThrow(e, st.Yaw);
                         float rest = Mathf.Abs(Mathf.DeltaAngle(st.Yaw, e.Yaw));
                         float span = Mathf.Max(1f / PoseFps, e.TRelease - 1f / PoseFps - t);
                         st.ThrowYawRate = rest / span;
