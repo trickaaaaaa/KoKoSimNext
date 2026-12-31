@@ -148,12 +148,14 @@ public sealed record TacticsCoefficients
     /// 0アウトは後ろの打者が還せるので確実なときだけ送る。1アウトは <see cref="SendHomeOnHitOneOutMinSuccess"/>、
     /// 2アウトは <see cref="SendHomeOnHitTwoOutMinSuccess"/>（アウト数ごとに閾値そのものを置く＝引き算で合わせない・issue #2368）。内野ゴロの三塁走者・タッチアップは
     /// <see cref="SendHomeMinSuccess"/> のまま（この閾値を使わない）。
+    /// 2026-12-31 オーナー決定「本塁のアウトを増やす」: 0.92／0.82／0.20 → 0.84／0.67／0.10。外野からの返球の校正項を 0.2秒引くと同じ場面の見込みが
+    /// 下がるので、送る数が変わらないよう、見込みの式（幅 0.25秒）の上で同じ 0.2秒だけ緩めた値。
     /// </summary>
-    public double SendHomeOnHitMinSuccess { get; init; } = 0.92;
+    public double SendHomeOnHitMinSuccess { get; init; } = 0.84;
     /// <summary>安打の本塁送りの1アウトの閾値（中立采配）。issue #2333（0アウトより少し積極的に）。</summary>
-    public double SendHomeOnHitOneOutMinSuccess { get; init; } = 0.82;
-    /// <summary>安打の本塁送りの2アウトの閾値（中立采配）。issue #2333（従来の 2アウトの閾値 0.50−0.30 と同じ 0.20）。</summary>
-    public double SendHomeOnHitTwoOutMinSuccess { get; init; } = 0.20;
+    public double SendHomeOnHitOneOutMinSuccess { get; init; } = 0.67;
+    /// <summary>安打の本塁送りの2アウトの閾値（中立采配）。issue #2333（従来の 2アウトの閾値 0.50−0.30 と同じ 0.20）。2026-12-31 に 0.10。</summary>
+    public double SendHomeOnHitTwoOutMinSuccess { get; init; } = 0.10;
     /// <summary>aggression(0=超慎重, 0.5=中立, 1=超積極)で閾値を動かす幅。機動力校・攻めの監督で下がる。</summary>
     public double SendHomeAggressionSpan { get; init; } = 0.50;
 

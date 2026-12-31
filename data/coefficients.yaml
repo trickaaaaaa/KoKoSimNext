@@ -1001,7 +1001,7 @@ baserunning:
   normal_depth_home_throw_max_runner_success: 0.70
   home_margin_scale: 0.25                    # margin→生還確率のlogistic幅
   home_success_bias: 1.24                    # #316: 走者の加速をモデル化した分(-0.43s)を引いて 2.00→1.57。issue #1139: home_tag_secondsの増分(+0.16)をさらに引いて 1.57→1.41。issue #1870 案C: タッチ秒の増分(+0.17)を引いて 1.41→1.24
-  outfield_home_success_bias: 0.84           # issue #1870 案A: 外野で処理した球の本塁レースの校正項。home_success_bias から持ち替えの延び(1.00−0.60)を引いた値＝margin不変。内野ゴロの本塁・スクイズは home_success_bias のまま。案C: タッチ秒の増分(+0.17)も引いて 1.01→0.84
+  outfield_home_success_bias: 0.64           # 2026-12-31 オーナー決定「本塁のアウトを増やす」で0.2秒引いた（外野からの返球だけ。送る数は send_home_on_hit_* の閾値で同じに保つ）: 0.84→0.64。以下は経緯。issue #1870 案A: 外野で処理した球の本塁レースの校正項。home_success_bias から持ち替えの延び(1.00−0.60)を引いた値＝margin不変。内野ゴロの本塁・スクイズは home_success_bias のまま。案C: タッチ秒の増分(+0.17)も引いて 1.01→0.84
   # 本塁でのダブルタッチアウト（issue #984, OPEN-QUESTIONS Q27選択肢2, 監督決定2026-11-15）: 1人目を本塁で
   # 刺した直後、同じボールを持った捕手がそのまま2人目にもタッチできるかを物理層で解く。新しい送球は
   # 引かない＝守備所要は「1人目のタッチ完了時刻（送球到達＋タッチと1人目の到達の遅い方）＋切り替え秒」だけ
@@ -1067,7 +1067,7 @@ baserunning:
   # 守備も同じ捕球時刻から送球＝共通起点が捕球時刻。深い外野フライは送球が長く生還、浅いフライは自重/憤死。
   tag_up_margin_scale: 0.40                   # margin→生還確率のlogistic幅（本塁クロスプレーより広め＝深さ・肩を効かせる）
   tag_up_success_bias: 1.17                   # 生還率・本塁憤死頻度を現実値へ校正（Heavy実測, Issue #90。球質タイプ中立を維持）。issue #1139: home_tag_secondsの増分(+0.16)を引いて 1.50→1.34。issue #1870 案C: タッチ秒の増分(+0.17)を引いて 1.34→1.17。issue #2225 以降は内野で捕った球のタッチアップだけが使う
-  tag_up_outfield_success_bias: 0.77          # issue #2225 案A': 外野で捕ったフライのタッチアップ（本塁）の校正項。外野手の持ち替えを home_throw_hold_seconds(1.00)で数え、延び(1.00−0.60)を tag_up_success_bias から引いた値＝margin不変
+  tag_up_outfield_success_bias: 0.57          # 2026-12-31: 0.77→0.57（同じ決定）。issue #2225 案A': 外野で捕ったフライのタッチアップ（本塁）の校正項。外野手の持ち替えを home_throw_hold_seconds(1.00)で数え、延び(1.00−0.60)を tag_up_success_bias から引いた値＝margin不変
   # 犠飛以外のタッチアップ（一塁→二塁 / 二塁→三塁, design-14 P3-11）: 置換前は両方とも
   # productive_out_advance_prob の18%固定で深さ・肩・走力を見ていなかった（浅いライトフライでも一塁走者が
   # 18%で二塁へ）。塁ごとに送球距離が大きく違うため、本塁用の tag_up_success_bias(1.17)／tag_up_outfield_success_bias(0.77) は流用せず塁固有に持つ。
@@ -1510,9 +1510,10 @@ tactics:
   send_home_two_out_relax: 0.30      # 2アウトは緩和（積極的に還す）
   # 外野への安打（単打・長打）の本塁送り（issue #2333・2026-12-13 オーナー決定）。0アウトは後ろの打者が還せるので確実なときだけ。
   # 単打の二塁走者の生還率をアウト数別の帯（0アウト5割・1アウト6割・2アウト8割）へ。閾値は 0.92／0.82／0.20（アウト数ごとの値そのもの。issue #2368 で引き算の形から直した）
-  send_home_on_hit_min_success: 0.92
-  send_home_on_hit_one_out_min_success: 0.82
-  send_home_on_hit_two_out_min_success: 0.20
+  # 2026-12-31: 外野からの返球の校正項を0.2秒引いた分だけ緩めて 0.84／0.67／0.10（送る数は同じ）。
+  send_home_on_hit_min_success: 0.84
+  send_home_on_hit_one_out_min_success: 0.67
+  send_home_on_hit_two_out_min_success: 0.10
   send_home_aggression_span: 0.50    # aggression(0..1)で閾値を±動かす幅
   # 三塁への送り判定（単打の一塁→三塁, Issue #89）: 三塁は失うものが小さく閾値は本塁より低め
   send_third_min_success: 0.60       # 中立采配で三塁へ回す閾値

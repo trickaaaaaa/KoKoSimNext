@@ -217,7 +217,8 @@ public sealed class FenceCaromTests
             if (e.Timeline is null) continue;
             if (!e.Timeline.Captions.Any(c => c.Text == "フェンス直撃！")) continue;
 
-            var rolls = e.Timeline.Ball.Where(b => b.Kind == BallSegmentKind.Roll).ToList();
+            // 最初の送球より前の転がりだけ（そのあとの悪送球が後ろへ転がる区間は、跳ね返りの続きではない）
+            var rolls = e.Timeline.Ball.TakeWhile(b => b.Kind != BallSegmentKind.Throw).Where(b => b.Kind == BallSegmentKind.Roll).ToList();
             if (rolls.Count < 2) continue;
             checkedPlays++;
 

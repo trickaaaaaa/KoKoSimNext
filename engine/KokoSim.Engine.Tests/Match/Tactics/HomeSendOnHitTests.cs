@@ -20,9 +20,9 @@ public sealed class HomeSendOnHitTests
     [Fact]
     public void OnHitThreshold_IsStrictestWithNoOuts()
     {
-        Assert.Equal(0.92, HomeSendDecision.SendOnHitThreshold(0, 0.5, T), 9);
-        Assert.Equal(0.82, HomeSendDecision.SendOnHitThreshold(1, 0.5, T), 9);
-        Assert.Equal(0.20, HomeSendDecision.SendOnHitThreshold(2, 0.5, T), 9);
+        Assert.Equal(0.84, HomeSendDecision.SendOnHitThreshold(0, 0.5, T), 9);
+        Assert.Equal(0.67, HomeSendDecision.SendOnHitThreshold(1, 0.5, T), 9);
+        Assert.Equal(0.10, HomeSendDecision.SendOnHitThreshold(2, 0.5, T), 9);
     }
 
     [Fact]
