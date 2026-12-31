@@ -38,21 +38,28 @@ namespace KokoSim.Unity.Match
             var a = batted.At(0.0); var b = batted.At(dt); double x = b.X - a.X, y = b.Y - a.Y, h = b.H - a.H; return (float)(System.Math.Sqrt(x * x + y * y + h * h) / dt * 3.6);
         }
 
-        /// <summary>体の前でとらえる奥行き[m]（本塁から投手側へ）と、空振りでバットを通す奥行き。ふつうの振りは <see cref="ContactAheadM"/>。</summary>
-        private const float LgAheadM = 0.62f, LgMissAheadM = 0.42f;
+        /// <summary>体の前でとらえる奥行き[m]（本塁から投手側へ）。空振りも同じ所を通す。ふつうの振りは <see cref="ContactAheadM"/>。</summary>
+        private const float LgAheadM = 0.50f;
         /// <summary>空振りのとき、バットが球より先に通り過ぎる時間[秒]。</summary>
-        private const float LgEarlySec = 0.07f;
-        // 当たるまで: 前の足を余分に踏み出す量・腰が前へ流れる量・腰の沈み[m]と、流れる区間[クリップ秒]・上体の突っ込み[度]
-        private const float LgStrideM = 0.17f, LgHipsM = 0.14f, LgSinkM = 0.06f, LgHipsFrom = 0.48f, LgHipsTo = 1.05f, LgLeanPre = 8f;
+        private const float LgEarlySec = 0.05f;
+        // 球が来ないと気づいて、腕とバットが待つ時間[秒]。速い球のつもりで、そのぶん早く振り始めている。待ちに入る〜抜けるまでの長さと、抜けてから当たるまで
+        private const float LgWaitSec = 0.15f, LgWaitSpan = 0.29f, LgWaitEnd = 0.03f;
+        // 待つ間に体だけが流れる: 流れ始め（当たる何秒前）・腰が前へ[m]・沈み[m]・引きずるつま先[m]・浮くかかと[度]・上体の突っ込み[度]
+        private const float LgDriftSec = 0.24f, LgHipsM = 0.03f, LgSinkM = 0.03f, LgDragPreM = 0.07f, LgHeelDeg = 22f, LgLeanPre = 12f;
         // 当たった後[秒]: 膝が落ち始める・着く・そのあとの沈み込みの終わり
-        private const float LgFallAt = 0.02f, LgKneeAt = 0.38f, LgSettleTo = 0.74f;
-        private const float LgKneeY = 0.075f, LgThighFwdDeg = 14f, LgSettleM = 0.02f, LgDragM = 0.25f;   // 着いた膝の高さ・後ろの腿の傾き・着いた後の沈み・後ろのつま先を引きずる量
+        private const float LgFallAt = 0.10f, LgKneeAt = 0.54f, LgSettleTo = 0.90f;
+        private const float LgKneeY = 0.075f, LgThighFwdDeg = 14f, LgSettleM = 0.02f, LgDragM = 0.12f;   // 着いた膝の高さ・後ろの腿の傾き・着いた後の沈み・後ろのつま先を引きずる量
         private const float LgLean = 44f, LgLeanEnd = 52f, LgLeanPlate = 0.35f;          // 上体の倒れ[度]と、ホームベース側へ倒す割合
-        private const float LgLetGoAt = 0.03f, LgLetGoBy = 0.13f;                          // 後ろの手が離れ始める・離れ切る
-        // バット: 回る角度・終わりの向き・上下・かける秒数。前の手: 向き（投手側0・背中側が負）と、肩からの高さ
-        private const float LgWrap = 200f, LgYaw = 226f, LgElev = 34f, LgElevEnd = 14f, LgSec = 0.40f;
-        private const float LgHand0 = 12f, LgHand1 = -72f, LgHandUp = 0.13f, LgHandEnd = -0.02f, LgReach = 1.02f;
+        private const float LgLetGoAt = 0.03f, LgLetGoBy = 0.10f;                          // 後ろの手が離れ始める・離れ切る
+        private const float LgSec = 0.46f, LgReach = 0.97f, LgHandM = 0.085f;              // 振り切るまでの秒数・前の腕の伸び・手首から握りまで[m]
         private const float LgReturnSeconds = 1.10f;                                       // 立ち上がって構えへ戻る時間
+        // 前の手1本の振り（当たってからの秒, 腕の向き, 腕の上下, バットの向き, バットの上下）。向きは本塁側0・投手側90・背中側180。
+        // 腕とバットは一直線に近づけず（手がバットの周りを回る）、60度より折らない（手首が折れて見える）
+        private static readonly (float T, float ArmYaw, float ArmUp, float BatYaw, float BatUp)[] LgPath =
+        {
+            (0.033f, 72f, -42f, 57f, -3f), (0.067f, 86f, -36f, 90f, 9f), (0.10f, 98f, -28f, 115f, 17f), (0.133f, 109f, -19f, 134f, 25f), (0.167f, 119f, -10f, 149f, 32f), (0.20f, 128f, -3f, 160f, 35f),
+            (0.25f, 138f, 4f, 173f, 40f), (0.32f, 147f, 9f, 186f, 43f), (0.42f, 154f, 9f, 197f, 42f), (0.55f, 158f, 4f, 203f, 36f), (0.75f, 160f, -3f, 206f, 26f), (0.90f, 160f, -5f, 206f, 22f),
+        };
 
         private Vector3 _lgFront, _lgToe, _lgAnkle; private Quaternion _lgFrontR, _lgRearR; private bool _lgSet;   // 当たった瞬間の足（ステージの座標）
         private Vector3 _lgToeEnd; private Quaternion _lgFrontREnd, _lgRearREnd;                                     // 膝をついた形の足（戻り始め）
@@ -62,29 +69,36 @@ namespace KokoSim.Unity.Match
         internal bool LungeSwing => _swingSide == SwingSide.Lunge;
         private bool LungeOn => LungeSwing && FnOn;
 
-        /// <summary>当たるまでに、前の足と腰が投手側へ余分に出る量[m]と、腰の沈み[m]。</summary>
-        private (float Foot, float Hips, float Sink) LungeNow(float t)
+        private float _lgLoadSpeed = 1f;   // 足上げの再生の速さ（球ごとに合わせ直した値）
+
+        /// <summary>バットが通るまでの実時間[秒]（通った後は負）。</summary>
+        private float LungeLeft => _ballT < 0f ? -1f : (_batAimsBall ? _ballArrival : _ballFlight - LgEarlySec) - _ballT;
+        /// <summary>振りの進みで数えた残り。待つ間はほとんど減らない（前後はふつうの振りと同じ進み方）。</summary>
+        private static float LungeWarp(float left) => left - LgWaitSec * Ssr(LgWaitEnd, LgWaitEnd + LgWaitSpan, left);
+        /// <summary>体が前へ流れた割合（0=ふつうの振り 1=当たる瞬間から後）。</summary>
+        private float LungeDrift => LungeSwing ? 1f - Ssr(0f, LgDriftSec, LungeLeft) : 0f;
+        /// <summary>予約する振りの時刻。前へ出される球は、待つぶん早く始める。</summary>
+        private float SwingArrival(float at) => LungeSwing ? at - LgWaitSec : at;
+
+        /// <summary>振り出してから当たるまでの進み。途中で腕とバットが待つ。</summary>
+        private bool LungeStep(Actor a, out float adv)
         {
-            if (!LungeSwing) return (0f, 0f, 0f);
-            float body = Ssr(LgHipsFrom, LgHipsTo, t);
-            return (LgStrideM * Ssr(_stepInAt, Mathf.Max(StepInLand, _stepInAt + StepInMinSec), t), LgHipsM * body, -LgSinkM * body);
+            adv = 0f; if (a != _batter || !LungeSwing || a.Clip != _swingMissClip || _swingAnchorClip <= 0f || _ballT < 0f || _swingPathSet && a.Time >= _swingContact - 1e-4f) return false;
+            float k = Mathf.Max(0.1f, _cal.SwingSpeed), tail = (_swingAnchorClip - TakeLoadStopSec) / k, left = LungeLeft, v = LungeWarp(left);
+            if (a.SpeedSwitchAt > 0f) _lgLoadSpeed = a.Speed; if (left > LgWaitEnd + LgWaitSpan) return false;   // 待ちに入るまでは、いつもの進み方
+            float want = v > tail ? TakeLoadStopSec - (v - tail) * _lgLoadSpeed : _swingAnchorClip - k * v;
+            if (v <= tail) { a.Speed = k; a.SpeedSwitchAt = -1f; }
+            adv = Mathf.Max(1e-4f, want - a.Time); return true;
         }
 
-        // 当たる瞬間の握りの実測値の、ふつうの振りからのずれ[m]（ステージの座標・右打者）。空振り・当てる球
-        private static readonly Vector3 LgGripAtMiss = new(0.04f, -0.15f, 0.30f), LgGripAtHit = new(-0.03f, -0.16f, 0.28f);
-        private Vector3 LungeGripShift(float k)
-        {
-            if (!LungeSwing) return Vector3.zero; var v = Vector3.Lerp(LgGripAtMiss, LgGripAtHit, k); return new Vector3(_batter.Mirrored ? -v.x : v.x, v.y, v.z);
-        }
-
-        /// <summary>空振りでバットを通す所。早く振り出しているので、体の前で球の下を通す。</summary>
-        private Vector3 LungeMissPoint(Vector3 p) => LungeSwing ? new Vector3(p.x, p.y, LgMissAheadM) : p;
+        /// <summary>絵の上で当たる時刻[クリップ秒]。進み方が一定でないので、実時間のコマで数える。</summary>
+        private float LungeContact(float contact) { float left = LungeLeft; return contact - Mathf.Max(0.1f, _cal.SwingSpeed) * (left - Mathf.Round(left * PoseFps) / PoseFps); }
 
         /// <summary>当たるまでの、上体の突っ込み。</summary>
         private void LungeLeanIn()
         {
             if (!LungeSwing || FnOn || _batter.Clip != _swingMissClip || BatterOnOwnIdle) return;
-            LungeLean(LgLeanPre * Ssr(LgHipsFrom, LgHipsTo, _batter.Time), 0f);
+            LungeLean(LgLeanPre * LungeDrift, 0f);
         }
 
         private void LungeLean(float deg, float headDeg)
@@ -96,6 +110,13 @@ namespace KokoSim.Unity.Match
             Tilt(HumanBodyBones.Spine, deg * 0.55f); Tilt(HumanBodyBones.Chest, deg * 0.45f);
             head.rotation = Quaternion.AngleAxis(headDeg, axis) * face;   // 顔は球を見たまま
         }
+
+        /// <summary>当たる瞬間の握りの実測値の、ふつうの当てる振りからのずれ[m]（ステージの座標・右打者）。流れる量や突っ込みを変えたら測り直す。</summary>
+        private static readonly Vector3 LgGripAtHit = new(-0.01f, -0.12f, 0.16f);
+        private Vector3 LungeGripShift() => !LungeSwing ? Vector3.zero : new Vector3(_batter.Mirrored ? -LgGripAtHit.x : LgGripAtHit.x, LgGripAtHit.y, LgGripAtHit.z);
+
+        /// <summary>空振りでバットを通す所。早く振り出しているので、体の前で球の下を通す。</summary>
+        private Vector3 LungeMissPoint(Vector3 p) => LungeSwing ? new Vector3(p.x, p.y, LgAheadM) : p;
 
         /// <summary>当たった後の足腰: 前の足は踏んだまま、後ろの足はつま先を残して、膝から地面へ落ちる。</summary>
         private void LungeBody()
@@ -110,7 +131,7 @@ namespace KokoSim.Unity.Match
             }
             float fall = Mathf.Pow(Mathf.Clamp01((t - LgFallAt) / (LgKneeAt - LgFallAt)), 1.7f), settle = Ssr(LgKneeAt, LgSettleTo, t);   // 支えが抜けて落ちる＝だんだん速く
             float thigh = Vector3.Distance(rThigh.position, rShin.position), shin = Vector3.Distance(rShin.position, rear.position), footLen = Vector3.Distance(_lgAnkle, _lgToe);
-            Vector3 fwd = root.forward, toe0 = root.TransformPoint(_lgToe), ankle0 = root.TransformPoint(_lgAnkle), toeW = toe0 + fwd * (LgDragM * Ssr(0f, LgKneeAt + 0.04f, t));
+            Vector3 fwd = root.forward, toe0 = root.TransformPoint(_lgToe), ankle0 = root.TransformPoint(_lgAnkle), toeW = toe0 + fwd * (LgDragM * Ssr(LgFallAt, LgKneeAt + 0.04f, t));
 
             // 後ろの足: 体に引かれてつま先が地面を擦り、かかとが上がり切る
             var stand = (ankle0 - toe0).normalized; var tucked = (up * 0.95f - fwd * 0.30f).normalized; var sole = Vector3.Slerp(stand, tucked, fall);
@@ -123,7 +144,7 @@ namespace KokoSim.Unity.Match
             float leg = Vector3.Distance(fThigh.position, fShin.position) + Vector3.Distance(fShin.position, front.position);
             for (int i = 0; i < 4; i++) { float over = Vector3.Distance(fThigh.position, toFront) - leg * WpLegReach; if (over > 0f) hips.position -= up * over; }
 
-            float lean = Mathf.Lerp(Mathf.Lerp(LgLeanPre, LgLean, Ssr(0f, LgKneeAt, t)), LgLeanEnd, settle);
+            float lean = Mathf.Lerp(Mathf.Lerp(LgLeanPre, LgLean, Ssr(0.02f, LgKneeAt, t)), LgLeanEnd, settle);
             LungeLean(lean, 16f * settle);
 
             var outward = root.right * (_batter.Mirrored ? 1f : -1f);
@@ -132,19 +153,27 @@ namespace KokoSim.Unity.Match
             _lgToeEnd = root.InverseTransformPoint(toe.position); _lgFrontREnd = _lgFrontR; _lgRearREnd = Quaternion.Inverse(root.rotation) * rearRot;
         }
 
-        /// <summary>前の手1本で振り切る間の、握りの場所。前の肩から腕を伸ばしたまま、投手側から背中側へ回し、膝が着いた後に少し下がる。</summary>
-        private Vector3 LungeGrip(Vector3 grip, float k)
+        private (Vector3 Arm, Vector3 Bat) LungePath()
         {
-            float t = _finT; var an = _batter.Animator; Vector3 P(HumanBodyBones b) => an.GetBoneTransform(b).position; var root = _root.transform; var s = P(HumanBodyBones.LeftUpperArm);
-            float arm = Vector3.Distance(s, P(HumanBodyBones.LeftLowerArm)) + Vector3.Distance(P(HumanBodyBones.LeftLowerArm), P(HumanBodyBones.LeftHand));
-            float yaw = Mathf.Lerp(LgHand0, LgHand1, Ssr(0.02f, LgSec - 0.04f, t));
-            float high = Mathf.Lerp(Mathf.Lerp(-0.20f, LgHandUp, Ssr(0.02f, 0.28f, t)), LgHandEnd, Ssr(LgKneeAt, LgSettleTo, t));
-            var dir = root.TransformDirection(Quaternion.Euler(0f, yaw * (_batter.Mirrored ? -1f : 1f), 0f) * Vector3.forward); float flat = Mathf.Sqrt(Mathf.Max(0.05f, arm * arm * LgReach * LgReach - high * high));
-            return Vector3.Lerp(grip, s + dir * flat + root.up * high, k);
+            int n = LgPath.Length, i = 0; while (i < n - 2 && _finT > LgPath[i + 1].T) i++;
+            var (a, b) = (LgPath[i], LgPath[i + 1]); float u = Mathf.InverseLerp(a.T, b.T, _finT), side = _batter.Mirrored ? -1f : 1f;
+            Vector3 Dir(float yaw, float up) { yaw *= Mathf.Deg2Rad; up *= Mathf.Deg2Rad; return _root.transform.TransformDirection(new Vector3(Mathf.Cos(yaw) * Mathf.Cos(up) * side, Mathf.Sin(up), Mathf.Sin(yaw) * Mathf.Cos(up))); }
+            return (Vector3.Slerp(Dir(a.ArmYaw, a.ArmUp), Dir(b.ArmYaw, b.ArmUp), u), Vector3.Slerp(Dir(a.BatYaw, a.BatUp), Dir(b.BatYaw, b.BatUp), u));
         }
 
+        /// <summary>前の手1本で振り切る間の、握りの場所。前の肩から腕を伸ばしたまま、投手側から背中側へ回し、膝が着いた後に少し下がる。</summary>
+        private Vector3 LungeGrip(Vector3 grip)
+        {
+            var an = _batter.Animator; Vector3 P(HumanBodyBones b) => an.GetBoneTransform(b).position; var s = P(HumanBodyBones.LeftUpperArm);
+            float arm = Vector3.Distance(s, P(HumanBodyBones.LeftLowerArm)) + Vector3.Distance(P(HumanBodyBones.LeftLowerArm), P(HumanBodyBones.LeftHand));
+            return Vector3.Lerp(grip, s + LungePath().Arm * (arm * LgReach + LgHandM), Ssr(0f, 0.13f, _finT));
+        }
+
+        /// <summary>同じ間の、バットの向き。</summary>
+        private Vector3 LungeAxis(Vector3 axis) => Vector3.Slerp(axis, LungePath().Bat, Ssr(0f, 0.07f, _finT)).normalized;
+
         /// <summary>後ろの手がバットに掛かっている割合（1=握っている 0=離れている）。構えへ戻る途中で握り直す。</summary>
-        private float LungeRearOnBat => LungeOn ? 1f - Ssr(LgLetGoAt, LgLetGoBy, _finT) : LungeReturning ? Ssr(0.18f, 0.48f, 1f - FnReturn) : 1f;
+        private float LungeRearOnBat => LungeOn ? 1f - Ssr(LgLetGoAt, LgLetGoBy, _finT) : LungeReturning ? Ssr(0f, 0.80f, 1f - FnReturn) : 1f;
         private bool LungeReturning => _lgPosed && !BuntReturning && FnReturn > 0f;
 
         /// <summary>離れた後ろの手: 体の前で下へ流れ、膝が着くころに体を支えるように低く出す。</summary>
@@ -152,7 +181,7 @@ namespace KokoSim.Unity.Match
         {
             float t = _finT; var an = _batter.Animator; var root = _root.transform; var outward = root.right * (_batter.Mirrored ? 1f : -1f);
             var ua = an.GetBoneTransform(HumanBodyBones.RightUpperArm); var la = an.GetBoneTransform(HumanBodyBones.RightLowerArm); var hd = an.GetBoneTransform(HumanBodyBones.RightHand);
-            Vector3 fwd = root.forward, up = Vector3.up, plate = -outward; float low = Ssr(0.10f, LgKneeAt, t), rest = Ssr(LgKneeAt, LgSettleTo, t);
+            Vector3 fwd = root.forward, up = Vector3.up, plate = -outward; float low = Ssr(0.14f, LgKneeAt, t), rest = Ssr(LgKneeAt, LgSettleTo, t);
             var open = fwd * 0.40f + plate * 0.16f - up * 0.18f; var down = fwd * 0.22f + plate * 0.27f - up * 0.37f; var hang = fwd * 0.15f + plate * 0.25f - up * 0.42f;
             var to = ua.position + Vector3.Lerp(Vector3.Lerp(open, down, low), hang, rest);
             DuelIk.TwoBoneIk(ua, la, hd, to, 0f, (plate * 0.8f - up * 0.5f - fwd * 0.35f).normalized);

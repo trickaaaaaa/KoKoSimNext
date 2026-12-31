@@ -3104,15 +3104,15 @@ namespace KokoSim.Unity.Match
                 // 打ち切りだけで据え置きが無いと、打ち切った瞬間に待機へ戻る
                 case DuelPitchOutcome.SwingMiss:
                     // 空振り専用の収録が無いので同じスイングを使う（バントは Bunt_Miss を使う）
-                    if (useBunt) ScheduleBunt(outcome); else SetSwing(missClip, missAnchor, LungeSwing ? flight - LgEarlySec : flight, EffectiveSwingFinishSec(), SwingFinishHoldSeconds);
+                    if (useBunt) ScheduleBunt(outcome); else SetSwing(missClip, LungeSwing ? hitAnchor : missAnchor, LungeSwing ? SwingArrival(flight - LgEarlySec) : flight, EffectiveSwingFinishSec(), SwingFinishHoldSeconds);
                     break;
                 // 当てる球は判定面でなく**捌く瞬間**（_ballArrival＝判定面の ContactAheadM 手前）で合わせる。
                 // flight を渡すと、前で捌くぶんバットが遅れて着く（0.30m/40m·s⁻¹ ≒ 8ms）
                 case DuelPitchOutcome.FoulContact:
-                    if (useBunt) ScheduleBunt(outcome); else SetSwing(hitClip, hitAnchor, _ballArrival, EffectiveSwingFinishSec(), SwingFinishHoldSeconds);
+                    if (useBunt) ScheduleBunt(outcome); else SetSwing(hitClip, hitAnchor, SwingArrival(_ballArrival), EffectiveSwingFinishSec(), SwingFinishHoldSeconds);
                     break;
                 case DuelPitchOutcome.InPlayContact:
-                    if (useBunt) ScheduleBunt(outcome); else SetSwing(hitClip, hitAnchor, _ballArrival, EffectiveSwingFinishSec(), SwingFinishHoldSeconds);
+                    if (useBunt) ScheduleBunt(outcome); else SetSwing(hitClip, hitAnchor, SwingArrival(_ballArrival), EffectiveSwingFinishSec(), SwingFinishHoldSeconds);
                     break;
                 // 見逃し（Take／CalledStrike）: 旧 #291 は待機のまま何もしなかった（呆然と見送る）。
                 // 実物は見逃す球でも足を上げてトップを作り、振らないと決めて止める＝同じ打撃クリップの

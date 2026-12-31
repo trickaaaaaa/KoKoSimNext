@@ -7,8 +7,8 @@ using UnityEngine;
 namespace KokoSim.EditorTests
 {
     /// <summary>
-    /// タイミングを外され、体が前へ出された振り（<c>DuelStageRig.LungeSwing.cs</c>・design-18 §4.5）。前の足を大きく踏み出し、
-    /// 後ろの手が離れて、前の手1本で振り切りながら後ろの膝が地面に着く。素体・収録の無い端末では組めないので Ignore する。
+    /// タイミングを外され、体が前へ出された振り（<c>DuelStageRig.LungeSwing.cs</c>・design-18 §4.5-55）。踏み出しまではふつうの振りで、途中で
+    /// 腕とバットが待つ間に体が前へ流れ、片手で合わせにいったあと、後ろの膝が地面に着く。素体・収録の無い端末では組めないので Ignore する。
     /// 回し方: python3 tools/run-editmode-tests.py LungeSwingTests
     /// </summary>
     public class LungeSwingTests
@@ -26,7 +26,7 @@ namespace KokoSim.EditorTests
         };
         private const int Hips = 0, Head = 1, FrontHand = 2, RearHand = 3, FrontFoot = 4, FrontKnee = 6, RearKnee = 7, RearToe = 10;
 
-        private sealed class Frame { public float T, Clip, Contact, Gap, FrontOnBat, RearOnBat; public bool OnSwing; public Vector3[] P; public Vector3 Sweet, Axis, Target; }
+        private sealed class Frame { public float T, Clip, Contact, Gap, FrontOnBat, RearOnBat, FrontWrist; public bool OnSwing; public Vector3[] P; public Vector3 Sweet, Axis, Target; }
 
         /// <summary>1球ぶんを録る。side＝コース[m]（外角が正）。座標は、左打者も右打者にそろえる（x を裏返す）。</summary>
         private List<Frame> Record(DuelPitchOutcome outcome, bool left, bool lunge, float side, float height, float after)
@@ -51,11 +51,12 @@ namespace KokoSim.EditorTests
                 var p = Vector3.Lerp(an.GetBoneTransform(hand).position, an.GetBoneTransform(mid).position, 0.65f); float along = Mathf.Clamp(Vector3.Dot(p - bat.position, bat.up), -half, half);
                 return Vector3.Distance(p, bat.position + bat.up * along);
             }
+            float Wrist() => Vector3.Angle(an.GetBoneTransform(HumanBodyBones.LeftHand).position - an.GetBoneTransform(HumanBodyBones.LeftLowerArm).position, an.GetBoneTransform(HumanBodyBones.LeftMiddleProximal).position - an.GetBoneTransform(HumanBodyBones.LeftHand).position);
             var s = _rig.SwingForTest; var sweet = _rig.BatSweetForTest;
             return new Frame
             {
                 T = t, Clip = s.Clip, Contact = s.Contact, OnSwing = s.Swinging, P = System.Array.ConvertAll(Bones, P), Sweet = Side(sweet.Sweet), Axis = Side(sweet.Axis), Target = Side(s.Target), Gap = gap.Metres(),
-                FrontOnBat = OnBat(HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal), RearOnBat = OnBat(HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal),
+                FrontOnBat = OnBat(HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal), RearOnBat = OnBat(HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal), FrontWrist = Wrist(),
             };
         }
 
@@ -90,19 +91,32 @@ namespace KokoSim.EditorTests
             Assert.That(_rig.SwingFinishForTest.Side, Is.EqualTo(bunt ? DuelStageRig.SwingSide.Center : DuelStageRig.SwingSide.Lunge));
         }
 
-        /// <summary>前の足は、ふつうの振りより投手側へ踏み出し、体も前へ流れる。当たってから0.45秒までに後ろの膝が地面に着き、後ろの手だけがバットを離れる。</summary>
+        /// <summary>
+        /// 踏み出しはふつうの振りと同じ所へ。バットが通るまでに体は前へ流れるが、後ろの膝はまだ折れていない（オーナー指摘 2027-01-01
+        /// 「右膝が折れるのが早い」「途中までは普通のスイング」）。
+        /// </summary>
+        [Test]
+        public void TheSwingStartsNormally_ThenTheBodyDrifts([Values(false, true)] bool left, [Values(DuelPitchOutcome.SwingMiss, DuelPitchOutcome.FoulContact)] DuelPitchOutcome outcome)
+        {
+            var plain = Record(outcome, left, false, 0.12f, 0.60f, 0.9f); var l = Record(outcome, left, true, 0.12f, 0.60f, 0.9f); int hit = HitAt(l), hit0 = HitAt(plain);
+            Assert.That(Vector3.Distance(l[hit].P[FrontFoot], plain[hit0].P[FrontFoot]), Is.LessThan(0.04f), "踏み出す所が、ふつうの振りとちがう"); Assert.That(l[hit].P[Hips].z - plain[hit0].P[Hips].z, Is.GreaterThan(0.12f), "体が前へ流れていない");
+            Assert.That(l[hit].P[RearKnee].y, Is.GreaterThan(0.24f), "バットが通る前に、後ろの膝が折れている"); Assert.That(l[hit].P[Hips].y, Is.GreaterThan(0.59f), "バットが通る前に、腰が落ちている");
+            int waits = 0; for (int i = hit - 9; i < hit; i++) if (l[i].Clip - l[i - 1].Clip < 0.033f) waits++;   // ふつうの振りは1コマで0.067秒ぶん進む
+            Assert.That(waits, Is.InRange(3, 6), "振り出してから、腕とバットが待っていない");
+        }
+
+        /// <summary>当たってから0.6秒までに後ろの膝が地面に着き、後ろの手だけがバットを離れる。前の手首は折れない（オーナー指摘 2027-01-01「腕がねじれてる」）。</summary>
         [Test]
         public void TheBatterEndsOnOneKnee_WithOneHand([Values(false, true)] bool left, [Values(DuelPitchOutcome.SwingMiss, DuelPitchOutcome.FoulContact)] DuelPitchOutcome outcome)
         {
-            var plain = Record(outcome, left, false, 0.12f, 0.60f, 0.9f); var l = Record(outcome, left, true, 0.12f, 0.60f, 0.9f); int hit = HitAt(l), hit0 = HitAt(plain);
-            Assert.That(l[hit].P[FrontFoot].z - plain[hit0].P[FrontFoot].z, Is.GreaterThan(0.12f), "前の足を大きく踏み出していない"); Assert.That(l[hit].P[Hips].z - plain[hit0].P[Hips].z, Is.GreaterThan(0.20f), "体が前へ流れていない");
-            Assert.That(l[hit].RearOnBat, Is.LessThan(0.06f), "当たる瞬間までは両手");
+            var l = Record(outcome, left, true, 0.12f, 0.60f, 0.95f); int hit = HitAt(l); Assert.That(l[hit].RearOnBat, Is.LessThan(0.06f), "当たる瞬間までは両手");
             for (int i = hit; i < l.Count; i++)
             {
                 var f = l[i]; float t = (i - hit) * Pose; Assert.That(f.FrontOnBat, Is.LessThan(0.06f), $"前の手がバットから離れた（当たって {t:F2} 秒）");
-                if (t < 0.45f) continue;
+                Assert.That(f.FrontWrist, Is.LessThan(t < 0.12f ? 60f : 42f), $"前の手首が折れた（{t:F2} 秒）");
+                if (t > 0.15f) Assert.That(f.RearOnBat, Is.GreaterThan(0.15f), $"後ろの手が離れていない（{t:F2} 秒）");
+                if (t < 0.6f) continue;
                 Assert.That(f.P[RearKnee].y, Is.InRange(0.04f, 0.12f), $"後ろの膝が地面に着いていない（{t:F2} 秒）"); Assert.That(f.P[FrontKnee].y, Is.GreaterThan(0.33f), $"前の膝は立てたまま（{t:F2} 秒）");
-                Assert.That(f.RearOnBat, Is.GreaterThan(0.20f), $"後ろの手が離れていない（{t:F2} 秒）");
             }
         }
 
@@ -128,7 +142,7 @@ namespace KokoSim.EditorTests
         public void TheBatReachesOutInFront([Values(false, true)] bool left, [Values(DuelPitchOutcome.SwingMiss, DuelPitchOutcome.FoulContact)] DuelPitchOutcome outcome, [Values(0f, 0.22f)] float side)
         {
             var l = Record(outcome, left, true, side, 0.60f, 0.3f); var f = l[HitAt(l)];
-            Assert.That(Vector3.Distance(f.Sweet, f.Target), Is.LessThan(outcome == DuelPitchOutcome.SwingMiss ? 0.12f : 0.05f), "芯が狙いを通っていない"); Assert.That(f.Sweet.z, Is.GreaterThan(outcome == DuelPitchOutcome.SwingMiss ? 0.33f : 0.5f), "体の前でとらえていない");
+            Assert.That(Vector3.Distance(f.Sweet, f.Target), Is.LessThan(outcome == DuelPitchOutcome.SwingMiss ? 0.10f : 0.05f), "芯が狙いを通っていない"); Assert.That(f.Sweet.z, Is.GreaterThan(0.42f), "体の前でとらえていない");
         }
 
         /// <summary>立ち上がって構えへ戻る（空振り・ファウル）。戻り始めも途中も跳ばず、バットは頭に当たらない。</summary>
@@ -139,7 +153,7 @@ namespace KokoSim.EditorTests
             for (int i = back; i < l.Count; i++)
             {
                 string at = $"戻り始めて {(i - back) * Pose:F2} 秒"; Assert.That(l[i].Gap, Is.GreaterThan(0.03f), $"バットが頭に近すぎる（{at}）");
-                foreach (int b in new[] { Hips, Head, FrontHand, RearHand, FrontFoot, RearToe }) Assert.That(Vector3.Distance(l[i].P[b], l[i - 1].P[b]), Is.LessThan(0.13f), $"{Bones[b]} が跳んだ（{at}）");
+                foreach (int b in new[] { Hips, Head, FrontHand, RearHand, FrontFoot, RearToe }) Assert.That(Vector3.Distance(l[i].P[b], l[i - 1].P[b]), Is.LessThan(0.13f), $"{Bones[b]} が跳んだ（{at}・{l[i - 1].P[b]:F2}→{l[i].P[b]:F2}）");
             }
             foreach (int b in new[] { Hips, Head, FrontFoot, RearToe }) Assert.That(Vector3.Distance(l[^1].P[b], _stance.P[b]), Is.LessThan(0.08f), $"{Bones[b]} が構えに戻っていない");
         }

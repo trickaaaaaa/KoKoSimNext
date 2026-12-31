@@ -89,9 +89,9 @@ namespace KokoSim.Unity.Match
         private FootPlan Feet => _swingSide == SwingSide.Oppo ? (_batter.Mirrored ? FeetOppoL : FeetOppoR)
             : _batter.Mirrored ? FootPlan.Lerp(FeetPullL, FeetPullLowL, _finLow) : FootPlan.Lerp(FeetPullR, FeetPullLowR, _finLow);
 
-        private float FnWrap => LungeSwing ? LgWrap : _swingSide == SwingSide.Pull ? FnPullWrap : _swingSide == SwingSide.Oppo ? FnOppoWrap : SwingWrapDeg;
-        private float FnYaw => LungeSwing ? LgYaw : _swingSide == SwingSide.Pull ? FnPullYaw + (_finT > 0f ? FnDrift(_finT) : 0f) : _swingSide == SwingSide.Oppo ? FnOppoYaw : SwingFinishYawDeg;
-        private float FnElev => LungeSwing ? Mathf.Lerp(LgElev, LgElevEnd, Ssr(LgKneeAt, LgSettleTo, _finT)) : _swingSide == SwingSide.Pull ? FnPullElev : _swingSide == SwingSide.Oppo ? Mathf.Lerp(FnOppoElev, FnOppoElevEnd, Ssr(FnOppoUpAt, FnOppoUpEnd, _finT)) : SwingFinishElevDeg;
+        private float FnWrap => _swingSide == SwingSide.Pull ? FnPullWrap : _swingSide == SwingSide.Oppo ? FnOppoWrap : SwingWrapDeg;
+        private float FnYaw => _swingSide == SwingSide.Pull ? FnPullYaw + (_finT > 0f ? FnDrift(_finT) : 0f) : _swingSide == SwingSide.Oppo ? FnOppoYaw : SwingFinishYawDeg;
+        private float FnElev => _swingSide == SwingSide.Pull ? FnPullElev : _swingSide == SwingSide.Oppo ? Mathf.Lerp(FnOppoElev, FnOppoElevEnd, Ssr(FnOppoUpAt, FnOppoUpEnd, _finT)) : SwingFinishElevDeg;
         private float FnSec => LungeSwing ? LgSec : _swingSide == SwingSide.Pull ? FnPullSec : _batter.Mirrored ? FnStaySec : FnOppoSec;
         private static float FnDrift(float t) => FnPullDrift * Ssr(0.26f, FnSettleSec, t);   // 振り切った後も、腕とバットはすぐには止まらない
 
@@ -140,7 +140,7 @@ namespace KokoSim.Unity.Match
                 return;
             }
             _finT += Mathf.Max(1, _lastQuantumSteps) / (float)PoseFps;
-            if (_batter.PoseAdvanced || _batter.HoldRemaining <= 0f || _finT > FnSettleSec) return;
+            if (_batter.PoseAdvanced || _batter.HoldRemaining <= 0f || _finT > (LungeSwing ? LgSettleTo : FnSettleSec)) return;
             EvaluateGraph(_batter, 0f); _batter.PoseAdvanced = true;
         }
 
@@ -218,6 +218,7 @@ namespace KokoSim.Unity.Match
         /// <summary>当たった後のバットの向き。左打者の流しだけ、先が一塁側まで返らない道へ乗り換える。</summary>
         private Vector3 SwingFinishAxis(Vector3 axis)
         {
+            if (LungeOn) return LungeAxis(axis);
             if (!StayOn) return axis;
             int n = StayPath.Length, i = 0; while (i < n - 2 && _finT > StayPath[i + 1].x) i++;
             Vector3 Dir(Vector3 k) { float y = k.y * Mathf.Deg2Rad, e = k.z * Mathf.Deg2Rad; return _root.transform.TransformDirection(new Vector3(-Mathf.Cos(y) * Mathf.Cos(e), Mathf.Sin(e), Mathf.Sin(y) * Mathf.Cos(e))); }
@@ -229,8 +230,8 @@ namespace KokoSim.Unity.Match
         private Vector3 SwingFinishGrip(Vector3 grip)
         {
             if (!FnOn) return grip;
+            if (LungeSwing) return LungeGrip(grip);
             float t = _finT, k = Ssr(0.03f, 0.13f, t); if (k <= 0f) return grip;
-            if (LungeSwing) return LungeGrip(grip, k);
             var an = _batter.Animator; Vector3 P(HumanBodyBones b) => an.GetBoneTransform(b).position; var root = _root.transform;
             if (StayOn)
             {
@@ -355,7 +356,8 @@ namespace KokoSim.Unity.Match
                 bool lead = s == 0; var ua = an.GetBoneTransform(lead ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm); var la = an.GetBoneTransform(lead ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm); var hd = an.GetBoneTransform(lead ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
                 var at = grip + axis * (lead ? -0.04f : 0.04f); at -= (at - ua.position).normalized * 0.07f;   // 手首は、こぶしより肩に近い
                 var elbow = (-up * 0.6f + across * (lead ? -0.7f : 0.7f)).normalized; var turned = hd.rotation;
-                DuelIk.TwoBoneIk(ua, la, hd, Vector3.Lerp(hd.position, at, on), 0f, Vector3.Slerp((la.position - ua.position).normalized, elbow, on)); hd.rotation = turned;
+                float hold = !lead && _lgPosed ? on * LungeRearOnBat : on;   // 離れていた後ろの手は、遅れて握り直す
+                DuelIk.TwoBoneIk(ua, la, hd, Vector3.Lerp(hd.position, at, hold), 0f, Vector3.Slerp((la.position - ua.position).normalized, elbow, hold)); hd.rotation = turned;
             }
         }
 

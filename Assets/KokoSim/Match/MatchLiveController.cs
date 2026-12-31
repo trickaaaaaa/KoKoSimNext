@@ -362,8 +362,8 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public static float BattedMinWatchSeconds = 0.4f;
 
-        /// <summary>前へ出された振りのときの同じ秒数。膝が着く（約0.4秒）所で切れないように、少し長く残す。</summary>
-        internal const float LungeMinWatchSeconds = 0.6f;
+        /// <summary>前へ出された振りのときの同じ秒数。膝が着く（約0.55秒）所まで映す。</summary>
+        internal const float LungeMinWatchSeconds = 0.7f;
 
         /// <summary>上の秒数で残しても、守備ビューに切り替わってから最初に捕る・弾むまでに、これだけは残す。</summary>
         private const float FieldLeadBeforeFirstTouchSeconds = 0.5f;
