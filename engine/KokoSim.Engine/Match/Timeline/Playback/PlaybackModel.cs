@@ -556,6 +556,25 @@ public static class PlaybackEvaluator
     }
 
     /// <summary>
+    /// 内野手（投手・捕手を含む）の悪送球のエラーなら、その球を<b>離した時刻</b>[s]。お手玉・トンネル・捕り損ない・外野手の送球は null
+    /// （issue #3582・オーナー決定 2026-12-31「悪送球なら、投げた瞬間にビックリマーク、あとはカメラはボールを追う」）。
+    /// 見分け方は <see cref="ErrorFielderFromBall"/> と同じ（塁に届かない送球＝悪送球）。
+    /// </summary>
+    public static double? InfieldWildThrowReleaseTime(PlaybackPlay play, double errorT)
+    {
+        double? at = null;
+        if (play?.Ball == null) return null;
+        foreach (var s in play.Ball)
+        {
+            if (s is not EndpointBallSegment eb || eb.FromRole is not { } from) continue;
+            if (eb.Kind == BallSegmentKind.Roll && Math.Abs(eb.T0 - errorT) < 0.05) at = null;   // 弾いた球
+            if (eb.Kind == BallSegmentKind.Throw && eb.ToBase == null && eb.T0 <= errorT + WildThrowStartToleranceSeconds)
+                at = from is FieldPosition.LeftField or FieldPosition.CenterField or FieldPosition.RightField ? null : eb.T0;
+        }
+        return at;
+    }
+
+    /// <summary>
     /// 判定テロップの表示起点[s]。<see cref="PlaybackJudgement.DisplayT"/> があればそれ、無ければ確定時刻 T。
     /// エラーは打者が一塁でセーフになった瞬間（issue #806。値は TimelineBuilder が組む＝engine が単一ソース）。
     /// 判定・帯・タイムラインの意味（T）は動かさない＝表示窓の起点だけがずれる。

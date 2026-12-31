@@ -65,4 +65,42 @@ public sealed class ErrorFielderFromBallTests
         var play = PlayOf(Seg(BallSegmentKind.Throw, 2.2, 3.4, FieldPosition.ThirdBase, FieldPosition.FirstBase, "first"));
         Assert.Null(PlaybackEvaluator.ErrorFielderFromBall(play, 3.0));
     }
+
+    // ===== 内野手の悪送球の「！」は、球を離した瞬間（issue #3582） =====
+
+    [Theory]
+    [InlineData(FieldPosition.Pitcher)]
+    [InlineData(FieldPosition.Catcher)]
+    [InlineData(FieldPosition.FirstBase)]
+    [InlineData(FieldPosition.SecondBase)]
+    [InlineData(FieldPosition.ThirdBase)]
+    [InlineData(FieldPosition.Shortstop)]
+    public void InfieldWildThrow_StartsWhenTheBallLeavesTheHand(FieldPosition who)
+    {
+        // 二塁へ投げて封殺（2.0〜2.5）→ 転送が逸れる（2.9 に離し、3.4 に塁へ着くはずだった）
+        var play = PlayOf(
+            Seg(BallSegmentKind.Throw, 2.0, 2.5, FieldPosition.Shortstop, FieldPosition.SecondBase, "second"),
+            Seg(BallSegmentKind.Throw, 2.9, 3.8, who));
+        Assert.Equal(2.9, PlaybackEvaluator.InfieldWildThrowReleaseTime(play, 3.4));
+    }
+
+    [Theory]
+    [InlineData(FieldPosition.LeftField)]
+    [InlineData(FieldPosition.CenterField)]
+    [InlineData(FieldPosition.RightField)]
+    public void OutfieldWildThrow_KeepsItsOldTiming(FieldPosition who)
+        => Assert.Null(PlaybackEvaluator.InfieldWildThrowReleaseTime(PlayOf(Seg(BallSegmentKind.Throw, 4.0, 6.0, who)), 5.8));
+
+    [Fact]
+    public void FumbleAndGoodThrows_AreNotWildThrows()
+    {
+        // お手玉のあとの返球・塁に届いた送球（受け手が落とした）は、悪送球ではない
+        Assert.Null(PlaybackEvaluator.InfieldWildThrowReleaseTime(PlayOf(
+            Seg(BallSegmentKind.Roll, 2.0, 2.4, FieldPosition.Shortstop),
+            Seg(BallSegmentKind.Throw, 4.5, 5.2, FieldPosition.LeftField, FieldPosition.SecondBase)), 2.0));
+        Assert.Null(PlaybackEvaluator.InfieldWildThrowReleaseTime(PlayOf(
+            Seg(BallSegmentKind.Throw, 2.2, 3.0, FieldPosition.ThirdBase, FieldPosition.FirstBase, "first"),
+            Seg(BallSegmentKind.Roll, 3.0, 3.6, FieldPosition.FirstBase)), 3.0));
+        Assert.Null(PlaybackEvaluator.InfieldWildThrowReleaseTime(PlayOf(), 1.0));
+    }
 }

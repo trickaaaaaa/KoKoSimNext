@@ -65,6 +65,30 @@ public sealed class WildThrowAtBaseScenarioTests
             $"捕り損ねた点 {miss.To} が {baseName} から遠い");
     }
 
+    /// <summary>
+    /// 本物のプレーで、「！」の時刻が投げた瞬間になる（内野手だけ・issue #3582）。投げた瞬間＝エラーの時刻（塁に着くはずだった時刻）より前で、
+    /// その時の球は投げた野手の手元にある。外野からの返球は今までどおり（null）。
+    /// </summary>
+    [Theory]
+    [InlineData("of-grounder-runner-lf-lab", ForcedOutcome.WildPivotDoublePlay, true)]
+    [InlineData("of-home-throw-single-2329", ForcedOutcome.WildThrowHome, false)]
+    [InlineData("steal-sign-lab", ForcedOutcome.WildThrowThird, false)]
+    public void TheMarkTime_IsTheRelease_OnlyForInfielders(string scenario, ForcedOutcome force, bool infield)
+    {
+        var (e, tried) = FirstWild(scenario, force, 30);
+        Assert.True(e is not null, $"{tried} シードで悪送球が出ない");
+        var play = PlayTimelineAdapter.ToPlaybackPlay(e!.Timeline!);
+        var error = play.Judgements.Last(j => j.Kind == JudgementKind.Error);
+        var release = PlaybackEvaluator.InfieldWildThrowReleaseTime(play, error.T);
+        Assert.Equal(infield, release is not null);
+        if (release is not { } at) return;
+        Assert.InRange(error.T - at, 0.2, 2.0);
+        var who = PlaybackEvaluator.ErrorFielderFromBall(play, error.T)!.Value;
+        var ball = PlaybackEvaluator.BallAt(play, at)!.Value;
+        var man = PlaybackEvaluator.FielderAt(play, who, at).Pos;
+        Assert.InRange(Math.Sqrt(Math.Pow(ball.X - man.X, 2) + Math.Pow(ball.Y - man.Y, 2)), 0, 2.5);
+    }
+
     [Theory]
     [InlineData("steal-sign-lab", 1)]          // 二盗の企図中の一塁走者（A2）
     [InlineData("steal-third-safe-lab", 2)]    // 三盗の企図中の二塁走者（A3）
