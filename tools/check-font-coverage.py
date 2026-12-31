@@ -23,7 +23,7 @@ import sys
 
 FONTS = [
     "NotoSansJP-Regular", "NotoSansJP-Medium", "NotoSansJP-Bold",
-    "ShipporiMinchoB1-Bold", "ShipporiMinchoB1-ExtraBold", "DotGothic16-Regular",
+    "ShipporiMinchoB1-Bold", "ShipporiMinchoB1-ExtraBold", "DotGothic16-Regular", "ZenMaruGothic-Black",
 ]
 # 本文の書体。画面のコードに書いた字は、この書体に字形が無ければ必ず □ になる（FontCoverageTests と同じ）。
 BODY_FONT = "NotoSansJP-Regular"

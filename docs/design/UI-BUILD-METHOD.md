@@ -149,7 +149,7 @@ C#から差し込むデータは、UXMLの `name` 属性で明示的に受け渡
 
 - 主ボタンは応援団赤（`--color-cta`）のまま・文字は白（例外: 試合開始前の画面の「試合開始」はスクールカラーの地に白・2026-11-25 オーナー決定）
 - 画面固有の Label の余白リセットは**画面ルート**（例 `.lu-root Label`）に置く。`.sbk Label` に置くと全データ画面の文字がくっつく
-- 撮影のたびに書体の監査を回す（`ScreenshotBatch` が `<prefix>fonts.txt` を書く＝`FontAudit`。許可は Noto Sans JP・Shippori Mincho B1・DotGothic16・Dela Gothic One（ランクの文字だけ）だけ）
+- 撮影のたびに書体の監査を回す（`ScreenshotBatch` が `<prefix>fonts.txt` を書く＝`FontAudit`。許可は Noto Sans JP・Shippori Mincho B1・DotGothic16・Zen Maru Gothic（会話のせりふだけ）・Dela Gothic One（ランクの文字だけ）だけ）
 
 > **例外（2026-11-28 オーナー決定・issue #1673）**: 上の「自作カードclassを新設しない」には**2画面だけ例外**がある。試合結果画面（`MatchResult.uxml`・`.mres-card`＋`MatchResult.uss`・色は `tokens.uss` の `--mr-*`／`--ms-*`。#1198）と、試合画面の左右のチーム欄（`.mside-*`＠`components.uss`・色は `--ms-*`。#1197）は専用の器で作られ、`.card`／`sbk` を使わない。この見た目を正とし、**部品辞書には載せない**（他の画面へ広げない）。器・色・書体の中身は design-22 §10。
 
@@ -175,6 +175,7 @@ UIの文字は**役割で書体を割り当てる**。役割ごとにユーテ�
 | 数字 | Noto Sans JP | `.f-num`（Medium）／`.f-num-bd`（Bold・その画面で決め手になる数字） | 数字のセル（能力値・打率・スコア・金額・背番号・回別得点）。クラス名は残し向き先だけ Noto |
 | 掲示板（電光） | DotGothic16 | `.f-dot` | **掲示板部品の中だけ**（ScoreboardStrip / LineScorePanel）。外に出たら明朝＋サンセリフに戻す |
 | ランクの文字 | Dela Gothic One | `.f-rank`（components.uss） | **ランクの文字（S〜G）だけ**＝`RankBadge` 部品の中（試合開始前の画面の総合ランク）。焼く字は S〜G の8字だけ（`FontAssetBuilder.BuildRankSet`）。2026-11-25 オーナー決定の例外 |
+| 会話のせりふ | Zen Maru Gothic | `.f-talk` | **会話イベントの箱の中（せりふ・地の文・結果の行）だけ**（2026-12-31 オーナー決定・#3573）。焼くのは `FontAssetBuilder.BuildTalkSet`。無い記号は Noto Sans JP Bold で補う。ブラウザ版の容量は約5MB増える |
 
 ### 適用の鉄則
 

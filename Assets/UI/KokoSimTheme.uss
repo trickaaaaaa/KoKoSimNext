@@ -976,7 +976,7 @@ Button.tp-cta:hover { background-color: var(--color-cta-hi); }
 /* 会話ボックス。白面＋インク枠＋ベタ影（案イ＝右下だけ枠を太らせる。部品級）。 */
 .ev__box {
     flex-shrink: 0;
-    min-height: 168px;
+    min-height: var(--h-ev-box);
     background-color: var(--sf-card);
     border-color: var(--ink);
     border-top-width: var(--nb-border);
@@ -987,13 +987,31 @@ Button.tp-cta:hover { background-color: var(--color-cta-hi); }
     margin-top: var(--sp-3);
 }
 .ev__speaker {
-    font-size: var(--fs-page);
+    font-size: var(--fs-ev-speaker);
     color: var(--ink);
-    margin-bottom: var(--sp-2);
+    margin: 0;
+    padding: 0 14px 3px 2px;           /* 左の2px は、下のせりふの頭とそろえるぶん */
+    border-bottom-width: 4px;          /* 名前の下だけ太い線 */
+    border-bottom-color: var(--ink);
 }
-.ev__speaker--none { display: none; }
+/* 名前の段。横いっぱいの細い線で、下のせりふと分ける（issue #3573）。 */
+.ev__speaker-row {
+    flex-direction: row;
+    flex-shrink: 0;
+    margin-bottom: 10px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--tx-2);
+}
+.ev__speaker-row--none { display: none; }
+/* 話す人ごとの色（名前と下線・issue #3573・オーナー決定）。クラスは EventNovelView.WhoColors が付ける。 */
+.ev__speaker--team_manager, .ev__speaker--team_manager_outgoing { color: var(--ev-who-team-manager); border-bottom-color: var(--ev-who-team-manager); }
+.ev__speaker--captain { color: var(--ev-who-captain); border-bottom-color: var(--ev-who-captain); }
+.ev__speaker--manager { color: var(--ev-who-manager); border-bottom-color: var(--ev-who-manager); }
+.ev__speaker--player { color: var(--ev-who-player); border-bottom-color: var(--ev-who-player); }
+.ev__speaker--scout { color: var(--ev-who-scout); border-bottom-color: var(--ev-who-scout); }
+.ev__speaker--principal, .ev__speaker--ob, .ev__speaker--local { color: var(--ev-who-adult); border-bottom-color: var(--ev-who-adult); }
 .ev__say {
-    font-size: var(--fs-body);
+    font-size: var(--fs-ev-say);
     color: var(--ink);
     white-space: normal;
     flex-grow: 1;
@@ -1048,5 +1066,5 @@ Button.tp-cta:hover { background-color: var(--color-cta-hi); }
    「山田 のミートが ＋5 上がった！」を太字＋色で言い切る。色は通知フィードの Up/Warn と
    同じ意味づけ＝吉報は空の青、凶報（怪我・スランプ・破損）は警告色。太字は実ウェイト
    （.f-body-bd をコード側で付ける）。中央寄せは地の文と同じ「誰の声でもない行」の扱い。 */
-.ev__say--result { color: var(--ev-result-good); -unity-text-align: middle-center; }
+.ev__say--result { font-size: var(--fs-ev-result); color: var(--ev-result-good); -unity-text-align: middle-center; }
 .ev__say--result-bad { color: var(--color-warn); }

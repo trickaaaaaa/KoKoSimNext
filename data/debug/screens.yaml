@@ -3245,6 +3245,50 @@ screens:
       - wait: 20
       - shot: 01-summary
 
+  # 会話イベントの文字の大きさ（issue #3573）: 地の文・短いせりふ・いちばん長いせりふ（67字）・結果の行。箱の高さが変わらないこと。
+  - id: event-novel-text
+    name: "会話の文字: 地の文→短いせりふ→67字のせりふ→結果の行（1600×900）"
+    steps:
+      - new_game: {seed: 2}
+      - call: EventService.Clear()
+      - boost_roster: {level: 28, cap: 60}
+      - call: PracticeMatchSeeds.Play(1)
+      - advance_weeks: 1
+      - show: HomeDashboard
+      - wait: 20
+      - shot: 01-narration
+      - click: ev-novel
+      - wait: 300ms
+      - shot: 02-short
+      - set_text: ev-say = まずは新チームの主将を決めます。主将がスタメンにいると、チーム全体が少しずつ締まります。ベンチに置いて、伝令で走らせる手もありますよ。
+      - wait: 300ms
+      - shot: 03-longest
+      - click: ev-novel
+      - click: ev-novel
+      - wait: 300ms
+      - shot: 04-captain
+      - click: ev-novel
+      - click: ev-novel
+      - click: ev-novel
+      - wait: 300ms
+      - shot: 05-result
+      - call: EventService.Clear()
+      - call: EventService.PushChoiceEvent("skipping_practice", 0)
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 06-name1
+      - click: ev-novel
+      - wait: 5
+      - shot: 07-name2
+      - click: ev-novel
+      - wait: 5
+      - shot: 08-choices
+      - call: EventService.Clear()
+      - call: TutorialService.OnNewSchoolStarted()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 09-dash
+
   # 年契約の更新（2026-12-30 オーナー決定「A 1枚で全部決める」）。スカウト網は夏に決めるので選べない。
   - id: contract-renewal
     name: "年契約の更新（契約中の3つ→打撃コーチをやめる→全部やめる→確定してホームへ）"

@@ -146,7 +146,7 @@
                             </ui:VisualElement>
                             <ui:VisualElement class="ss-cr">
                                 <ui:Label class="ss-cr__k" text="フォント" />
-                                <ui:Label class="ss-cr__v" text="Noto Sans JP・しっぽり明朝 B1・DotGothic16・Anton・Dela Gothic One（SIL OFL 1.1）" />
+                                <ui:Label class="ss-cr__v" text="Noto Sans JP・しっぽり明朝 B1・DotGothic16・Anton・Dela Gothic One・Zen Maru Gothic（SIL OFL 1.1）" />
                             </ui:VisualElement>
                         </ui:VisualElement>
                     </ui:VisualElement>
@@ -188,6 +188,14 @@
                         </ui:VisualElement>
                         <ui:VisualElement class="card__body">
                             <ui:Label name="credits-delagothic-body" class="f-body ss-credits-body" text="" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="card">
+                        <ui:VisualElement class="card__hd card__hd--tight">
+                            <ui:Label class="card__hd-title" text="Zen Maru Gothic" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="card__body">
+                            <ui:Label name="credits-zenmarugothic-body" class="f-body ss-credits-body" text="" />
                         </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:VisualElement class="card">

@@ -57,7 +57,7 @@ namespace KokoSim.EditorTools
                 // 本文・数字の Plex / Oswald は design-22 で Noto Sans JP（ScorebookSources）に置き換えて削除した（2026-11-10）。
                 "ShipporiMinchoB1-Bold", "ShipporiMinchoB1-ExtraBold",
                 "DotGothic16-Regular",
-            }.Concat(ScorebookSources).ToArray();
+            }.Concat(ScorebookSources).Append(TalkFontSource).ToArray();
 
             if (!AssetDatabase.IsValidFolder(OutDir)) AssetDatabase.CreateFolder(FontDir, "Generated");
 
@@ -76,6 +76,22 @@ namespace KokoSim.EditorTools
         {
             "NotoSansJP-Regular", "NotoSansJP-Medium", "NotoSansJP-Bold",
         };
+
+        /// <summary>会話イベントのせりふの書体（Zen Maru Gothic・OFL。issue #3573）。</summary>
+        public const string TalkFontSource = "ZenMaruGothic-Black";
+        /// <summary>会話の書体に無い字（― ▶ ‼ など）を補う書体。</summary>
+        public const string TalkFallback = "NotoSansJP-Bold";
+
+        /// <summary>会話の書体だけを本番の文字セットで焼く（他の書体は触らない）。</summary>
+        [MenuItem("KokoSim/Fonts/会話用の SDF を生成（Zen Maru Gothic）")]
+        public static void BuildTalkSet()
+        {
+            if (!AssetDatabase.IsValidFolder(OutDir)) AssetDatabase.CreateFolder(FontDir, "Generated");
+            var chars = ProductionCharacterSet();
+            var log = new StringBuilder();
+            log.AppendLine("文字セット " + chars.Length + " 字（data/ の語彙を含む）");
+            BuildMany("SDF生成（Zen Maru Gothic）", new[] { TalkFontSource }, chars, production: true, log);
+        }
 
         /// <summary>試作スキン用の Noto Sans JP 3書体だけを本番の文字セットで焼く（他の書体は触らない）。</summary>
         [MenuItem("KokoSim/Fonts/スコアブック試作用の SDF を生成（Noto Sans JP）")]
@@ -167,12 +183,20 @@ namespace KokoSim.EditorTools
             asset.name = fontFileName;
             string missing;
             asset.TryAddCharacters(characters, out missing);
+            // TTF を同じ GUID のまま差し替えた直後は、Unity が前の書体の読み込み結果を持ったままで1字も焼けない（#3573）。空のまま上書きしない。
+            if (asset.characterTable.Count == 0) return "  失敗 " + fontFileName + ": 1字も焼けなかった（Unity を立て直してから焼く）";
 
             // 追加が終わってから Static へ固定する（Dynamic のままだと終了時にクリアされる）。
             asset.atlasPopulationMode = AtlasPopulationMode.Static;
 
+            if (fontFileName == TalkFontSource)
+                asset.fallbackFontAssetTable = new List<FontAsset> { AssetDatabase.LoadAssetAtPath<FontAsset>(OutDir + "/" + TalkFallback + ".asset") };
+
             var path = OutDir + "/" + fontFileName + ".asset";
+            // 焼き直しても GUID を変えない（USS は GUID で書体を指している）。
+            var meta = File.Exists(path + ".meta") ? File.ReadAllText(path + ".meta") : null;
             AssetDatabase.DeleteAsset(path);
+            if (meta != null) File.WriteAllText(path + ".meta", meta);
             AssetDatabase.CreateAsset(asset, path);
 
             // アトラステクスチャとマテリアルはサブアセットとして同じ .asset に格納する

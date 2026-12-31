@@ -62,6 +62,7 @@ supersedes: design-19「デーゲーム・フルNB」の面・枠・影・カー
 | 本文・ラベル・ボタン | Noto Sans JP Medium（既定）/ Bold / Regular（脇役だけ） | `.f-body`＝`.f-body-md` / `.f-body-bd` / `.f-minor` |
 | 数字 | Noto Sans JP Medium / Bold | `.f-num` / `.f-num-bd`（クラス名は残し、向き先だけ Noto に変える） |
 | 掲示板（試合中のスコア部品の中だけ） | DotGothic16 | `.f-dot`（変更なし） |
+| 会話イベントのせりふだけ（2026-12-31 オーナー決定・#3573・設計書06 §3.10） | Zen Maru Gothic Black | `.f-talk` |
 
 - 3役 → 実質2役（明朝＋Noto）。Noto は和文を持つので「数字＋和文の混植は Label を分ける」規則は不要になる（既存の分割はそのままでよい）
 - Plex と Oswald は全画面の切替（G0）が終わったら使わない。アセットの削除は G3 で判断する

@@ -235,6 +235,18 @@
     --brk-line-win: #131512;  /* 勝ち上がりの太線（= --ink） */
     --brk-line-fav: #3E8ED0;  /* 自校の印（線・校名・得点）。--sky と別のトークン＝.sbk の読み替えで墨にならない（issue #2943）。Painter2D 用に値を直書き */
     --ev-result-good: #3E8ED0;  /* イベント結果行の吉報（空の青）。--sky と別のトークン＝.sbk の読み替えで墨にならない（issue #2973） */
+    /* 会話イベントの文字（issue #3573・オーナー指示「もっと太く大きく」）。箱の高さは名前＋2行ぶんで決め打ち＝1行でも2行でも立ち絵が動かない。 */
+    --fs-ev-say: 32px;
+    --fs-ev-speaker: 30px;
+    --fs-ev-result: 36px;
+    --h-ev-box: 250px;
+    /* 話す人の名前と下線の色（同）。文の中の大事な言葉の色は TalkColors.cs。白地でコントラスト比 4.5 以上。 */
+    --ev-who-team-manager: #D6336C;   /* マネージャー（引退する側も） */
+    --ev-who-captain: #1F6FC4;
+    --ev-who-manager: #23408E;        /* 監督 */
+    --ev-who-player: #1E8449;
+    --ev-who-scout: #7A3DB8;
+    --ev-who-adult: #8A5A14;          /* 校長・OB・地域の人 */
     --gain: #2E7D4F;            /* 増えた分（年度のまとめの棒と数字）。--grass は .sbk で白に読み替わるので別のトークン（issue #3571） */
 
     /* ── 練習試合：申込先テーブル（ヘッダーとデータが同一変数を参照） ─────── */
@@ -628,6 +640,12 @@ Button.tp-cta,
 .chip-btn,
 .choice-btn {
     -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/NotoSansJP-Bold.asset?fileID=11400000&guid=0a6535b0156cd4b349a9c2b1c707ba43&type=2#NotoSansJP-Bold");
+}
+
+/* ── 会話イベントのせりふ Zen Maru Gothic（issue #3573・2026-12-31 オーナー決定「B」）─────────────
+   会話の箱の中（せりふ・地の文・結果の行）だけで使う。太さは Black（ゲームの描画は見本より約2割細く出るので、1段太くして合わせた）。無い記号（― ▶ など）は Noto Sans JP Bold で補う（FontAssetBuilder.TalkFontSource）。 */
+.f-talk {
+    -unity-font-definition: url("project://database/Assets/UI/Fonts/Generated/ZenMaruGothic-Black.asset?fileID=11400000&guid=5afa98baf1a24a4fa85234c69f559ecd&type=2#ZenMaruGothic-Black");
 }
 
 /* ── 掲示板（ドット）DotGothic16 ───────────────────────────────────────

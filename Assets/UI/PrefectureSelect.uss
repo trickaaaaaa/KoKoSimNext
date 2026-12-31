@@ -48,6 +48,6 @@
 .pms-step__v { flex-grow: 1; font-size: 22px; color: var(--tx-1); white-space: nowrap; }
 .pms-stadium { font-size: 36px; color: var(--tx-1); white-space: nowrap; }
 .pms-root .pms-stadium { margin-top: 6px; }
-.pms-stadium--long { font-size: 26px; }
+.pms-stadium--long { font-size: 24px; }
 .pms-ok { height: 80px; flex-shrink: 0; margin: 16px 0 0 0; padding: 0; font-size: 28px; color: var(--color-on-fill); background-color: var(--color-cta); border-width: 0; border-radius: var(--sbk-r-panel); }
 .pms-ok:hover { background-color: var(--color-cta-hi); }

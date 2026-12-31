@@ -247,8 +247,11 @@
 
         <!-- 会話ボックス（話者名＝明朝／本文＝サンセリフ） -->
         <ui:VisualElement class="ev__box">
-          <ui:Label name="ev-speaker" class="ev__speaker f-display" text="コーチ" />
-          <ui:Label name="ev-say" class="ev__say" text="" />
+          <!-- 話者名は下線つきの見出し（issue #3573・オーナー指示「話者と会話内容を判別しやすく」）。話者のいない行では段ごと消す。 -->
+          <ui:VisualElement name="ev-speaker-row" class="ev__speaker-row">
+            <ui:Label name="ev-speaker" class="ev__speaker f-display" text="コーチ" />
+          </ui:VisualElement>
+          <ui:Label name="ev-say" class="ev__say f-talk" text="" />
           <ui:VisualElement class="ev__foot">
             <ui:Label name="ev-progress" class="ev__progress f-minor" text="" />
             <!-- 会話を飛ばす（赴任イベント・チュートリアルだけ・issue #1496）。押すと最後の行（選択肢）まで進む。 -->

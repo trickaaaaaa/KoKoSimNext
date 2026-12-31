@@ -16,6 +16,8 @@ namespace KokoSim.Unity.Shell
         public string Name;
         /// <summary>本文。</summary>
         public string Say;
+        /// <summary>本文に色の印を入れたもの（人の名前・数字・学校と大会。issue #3573）。null＝色を付けない（結果の行など）。</summary>
+        public string Painted;
         /// <summary>
         /// 話者がマネージャー（<see cref="EventRoles.TeamManager"/> / <see cref="EventRoles.TeamManagerOutgoing"/>）のとき、
         /// <b>会話を積んだ時点</b>の立ち絵番号（0＝控え無し＝表示時の今の番号を使う）。入れ替え（3年の夏）の前に積んだ会話が
@@ -919,6 +921,7 @@ namespace KokoSim.Unity.Shell
                     Who = l.Who,
                     Name = EventTextFormat.Apply(name, values),
                     Say = say,
+                    Painted = TalkColors.Paint(EventTalkWords.Split(l.Say, values)),
                     Portrait = l.Who == EventRoles.TeamManager ? teamManagerPortrait
                         : l.Who == EventRoles.TeamManagerOutgoing ? m.OutgoingTeamManagerPortrait
                         : 0,

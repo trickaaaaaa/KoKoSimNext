@@ -1,4 +1,5 @@
 using System;
+using NUnit.Framework;
 using System.Reflection;
 using UnityEditor;
 using UnityEngine;
@@ -51,9 +52,13 @@ namespace KokoSim.EditorTests
             }
         }
 
-        /// <summary>文字が要る幅[px]。</summary>
+        /// <summary>文字が要る幅[px]。文字があるのに測れない（0）なら、書体が使えていない＝欠けの検査が素通りするので落とす。</summary>
         public static float NeededWidth(TextElement l)
-            => l.MeasureTextSize(l.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+        {
+            var w = l.MeasureTextSize(l.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+            if (!string.IsNullOrWhiteSpace(l.text)) Assert.Greater(w, 0f, "文字の幅が測れていない（-unity-text-generator: standard が効いていない）: " + l.text);
+            return w;
+        }
 
         public void Dispose()
         {
