@@ -6673,20 +6673,28 @@ namespace KokoSim.Unity.Match
         /// <summary>余裕で還った走者が、本塁の先まで駆け抜ける距離[m]と、続けて還る走者どうしの間[m]。</summary>
         private const float HomeOverrunDistanceM = 4.0f, HomeOverrunGapM = 1.6f;
 
+        /// <summary>あとの走者が本塁で勝負する場面で、先に還った走者が抜ける距離[m]。近いと、アップの中でカバーの投手と重なって見える。</summary>
+        private const float HomeOverrunBeforeCloseM = 8.0f;
+
         /// <summary>
         /// 余裕のセーフ（<see cref="PlaybackPlay.HomeEasySafe"/>）で還る走者に、本塁を踏んで駆け抜けるレッグを足す（表示専用）。足さないと、
         /// 走者は本塁の上で止まる。先に還った走者ほど遠くまで抜ける＝続けて還っても重ならない。得点の時刻は engine の本塁に着く時刻のまま。
+        /// 余裕のセーフでなくても、あとから別の走者が本塁へ来るなら（際どい勝負・アウトも）、先に還った走者は駆け抜けて場所を空ける。残っていると、
+        /// 本塁のアップで捕手・次の走者と体が重なる。本塁打は、返球も勝負も無いので変えない。
         /// </summary>
         private static PlaybackPlay AddHomeOverrunLegs(PlaybackPlay play)
         {
-            if (!play.HomeEasySafe || play.Runners == null) return play;
-            var home = new List<int>();
+            if (play.HomeRun != null || play.Runners == null) return play;
+            var home = new List<int>(); double lastAt = double.NegativeInfinity;
             for (int i = 0; i < play.Runners.Count; i++)
             {
                 var s = play.Runners[i].Segs; if (s == null || s.Count == 0) continue;
                 var l = s[s.Count - 1];
-                if (System.Math.Abs(l.To.X) + System.Math.Abs(l.To.Y) < 0.5 && !l.OutAtEnd && !l.CloseCall && !PlaybackDisplaySync.IsStationaryLeg(l)) home.Add(i);
+                if (System.Math.Abs(l.To.X) + System.Math.Abs(l.To.Y) >= 0.5 || PlaybackDisplaySync.IsStationaryLeg(l)) continue;
+                lastAt = System.Math.Max(lastAt, l.T1);
+                if (!l.OutAtEnd && !l.CloseCall) home.Add(i);
             }
+            if (!play.HomeEasySafe) home.RemoveAll(i => play.Runners[i].Segs[play.Runners[i].Segs.Count - 1].T1 >= lastAt - 1e-6);
             if (home.Count == 0) return play;
             home.Sort((a, b) => play.Runners[b].Segs[play.Runners[b].Segs.Count - 1].T1.CompareTo(play.Runners[a].Segs[play.Runners[a].Segs.Count - 1].T1));
             var list = new List<PlaybackRunner>(play.Runners);
@@ -6694,7 +6702,7 @@ namespace KokoSim.Unity.Match
             {
                 var r = list[home[k]]; var l = r.Segs[r.Segs.Count - 1];
                 double dx = l.To.X - l.From.X, dz = l.To.Y - l.From.Y, len = System.Math.Sqrt(dx * dx + dz * dz); if (len < 1e-6) continue;
-                double far = HomeOverrunDistanceM + HomeOverrunGapM * k, speed = len / System.Math.Max(0.05, l.T1 - l.T0);
+                double far = (play.HomeEasySafe ? HomeOverrunDistanceM : HomeOverrunBeforeCloseM) + HomeOverrunGapM * k, speed = len / System.Math.Max(0.05, l.T1 - l.T0);
                 var segs = new List<PlaybackRun>(r.Segs)
                 {
                     new PlaybackRun(l.T1, l.T1 + System.Math.Max(0.3, 2.0 * far / System.Math.Max(1.0, speed)), l.To,
