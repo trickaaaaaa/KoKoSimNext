@@ -112,24 +112,12 @@ namespace KokoSim.Unity.Audio
             PlayCheer();
         }
 
-        // ── 新入部員のお披露目（ホームの演出）。野球の音だけで組む＝新しい素材を足さない ──
-
-        /// <summary>名札が1枚積み上がった（ミットの音）。続けて鳴るので控えめ・後ろの札ほど少し高く。</summary>
-        public static void PlayShowcaseLand(float progress01)
-            => Play(SfxDir + "catch_light", 0.55f, Mathf.Lerp(0.92f, 1.12f, Mathf.Clamp01(progress01)));
-
-        /// <summary>全員そろって虹に変わった（快音＋歓声）。</summary>
-        public static void PlayShowcaseLit()
+        /// <summary>優勝の号外が出た（快音＋歓声）。</summary>
+        public static void PlayChampionPaper()
         {
             Play(SfxDir + "bat_hit_strong", 0.9f, 1f);
             Play(CheerDir + "cheer_local", 0.45f, 1f);
         }
-
-        /// <summary>リールが1つ止まった（ミットの音）。</summary>
-        public static void PlayShowcaseStop() => Play(SfxDir + "catch_mid", 0.6f, 1f);
-
-        /// <summary>その部員の一番の武器が出た（快音）。</summary>
-        public static void PlayShowcaseGem() => Play(SfxDir + "bat_hit_strong", 0.85f, 1.03f);
 
         /// <summary>主将が決まった（名前に判子が押された。ミットの音を低く）。</summary>
         public static void PlayCaptainStamp() => Play(SfxDir + "catch_mid", 0.95f, 0.72f);

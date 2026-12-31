@@ -45,6 +45,9 @@ namespace KokoSim.EditorTests
             return new FreshmanShowcaseView(tree.Instantiate(), () => _closed++);
         }
 
+        /// <summary>1人ぶんの能力と約束が全部出るのに足りる秒数。</summary>
+        private const float OneSec = 2f;
+
         private static void Run(FreshmanShowcaseView v, float seconds)
         {
             for (var t = 0f; t < seconds; t += 1f / 60f) v.Tick(1f / 60f);
@@ -132,14 +135,13 @@ namespace KokoSim.EditorTests
         {
             var view = NewView();
             view.Open();
-            view.SkipDrop();
             for (var j = 0; j < view.CountForTest; j++)
             {
                 Assert.IsFalse(view.CanCloseForTest);
                 view.CloseForTest();
                 Assert.AreEqual(0, _closed, "全員を見る前に閉じた");
                 view.Show(j);
-                Run(view, FreshmanShowcasePlan.SheetAt + 0.1f);
+                Run(view, OneSec);
                 Assert.AreEqual(j + 1, view.SeenForTest);
             }
             view.CloseForTest();
@@ -147,35 +149,51 @@ namespace KokoSim.EditorTests
             Assert.IsFalse(view.IsOpen);
         }
 
-        /// <summary>リールの途中で次の部員へ移っても、見た人数が抜けたり二重に数えたりしない。</summary>
+        /// <summary>能力が出ている途中で次の部員へ移っても、見た人数が抜けたり二重に数えたりしない。</summary>
         [Test]
-        public void SwitchingMidReel_CountsEachOnce()
+        public void SwitchingMidway_CountsEachOnce()
         {
             var view = NewView();
             view.Open();
-            view.SkipDrop();
             for (var j = 0; j < view.CountForTest; j++) { view.Show(j); Run(view, 0.2f); }
             Assert.AreEqual(view.CountForTest - 1, view.SeenForTest);
-            view.Show(0);   // 見た部員へ戻る＝リールは回らない
-            Assert.AreEqual("Main", view.PhaseForTest);
+            view.Show(0);   // 見た部員へ戻る＝もう一度は動かない
+            Assert.IsFalse(view.OpeningForTest);
             Assert.AreEqual(view.CountForTest, view.SeenForTest);
         }
 
-        /// <summary>通り過ぎただけの部員は開かない。止まったら開く。降っている間に触れた分は持ち越さない。</summary>
+        /// <summary>通り過ぎただけの部員は開かない。止まったら開く。名簿が出そろう前に触れた分は持ち越さない。</summary>
         [Test]
         public void Pointer_OpensOnlyWhereItRests()
         {
             var view = NewView();
             view.Open();
             view.Point(1);
-            view.SkipDrop();
-            Run(view, 1f);
-            Assert.AreEqual("Main", view.PhaseForTest, "降っている間に触れた部員が勝手に開いた");
+            Run(view, 2f);
+            Assert.AreEqual(-1, view.CurrentForTest, "名簿が出る途中に触れた部員が勝手に開いた");
 
             for (var j = 0; j < view.CountForTest; j++) { view.Point(j); Run(view, 0.05f); }
-            Assert.AreEqual("Main", view.PhaseForTest, "通り過ぎただけで開いた");
+            Assert.AreEqual(-1, view.CurrentForTest, "通り過ぎただけで開いた");
             Run(view, FreshmanShowcasePlan.DwellSec);
-            Assert.AreEqual("Main/Roll", view.PhaseForTest, "止まっても開かない");
+            Assert.AreEqual(view.CountForTest - 1, view.CurrentForTest, "止まっても開かない");
+        }
+
+        /// <summary>
+        /// どこで止めても（名簿の途中・能力の途中・押して飛ばす）、出そろった形は同じ＝薄いままの物や「？」が残らない。
+        /// </summary>
+        [Test]
+        public void StoppingMidway_LeavesNothingFaded()
+        {
+            var root = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/UI/Components/FreshmanShowcase.uxml").Instantiate();
+            var view = new FreshmanShowcaseView(root, () => _closed++);
+            view.Open();
+            Run(view, 0.2f);   // 名簿がまだ出ている途中
+            for (var j = 0; j < view.CountForTest; j++) { view.Show(j); Run(view, 0.05f + 0.13f * j); }
+            view.Show(0);
+            var faded = root.Query<VisualElement>().Where(e => e.style.opacity.keyword == StyleKeyword.Undefined && e.style.opacity.value < 1f
+                && e.style.opacity != default(StyleFloat)).ToList();
+            CollectionAssert.IsEmpty(faded.Select(e => e.name + "." + string.Join(".", e.GetClasses())), "薄いまま残った");
+            Assert.AreEqual(0, root.Query(className: "fs-row__q").ToList().Count, "見た部員の名簿が「？」のまま");
         }
 
         // ===== スカウトで来た子 =====
@@ -261,14 +279,12 @@ namespace KokoSim.EditorTests
             var view = new FreshmanShowcaseView(root, () => _closed++);
             Assert.IsTrue(view.Open());
             var recalls = FreshmanShowcasePlan.Freshmen().Select(FreshmanShowcasePlan.Scouted).ToList();
-            view.SkipDrop();
             for (var j = 0; j < recalls.Count; j++)
             {
                 var r = recalls[j];
                 Assert.AreEqual(r != null, root.Q("fs-row-" + j).Q(className: "fs-scouted") != null, "名札の印");
                 view.Show(j);
-                Assert.AreEqual(r != null, root.Q("fs-board").Q(className: "fs-scouted") != null, "開いた場面の印");
-                Run(view, FreshmanShowcasePlan.SheetAt + 0.1f);
+                Run(view, OneSec);
                 var sheet = root.Q("fs-sheet");
                 Assert.AreEqual(r != null, sheet.Q(className: "fs-scouted") != null, "能力の紙の印");
                 Assert.AreEqual(r != null ? DisplayStyle.Flex : DisplayStyle.None, sheet.Q("fs-recall").style.display.value);
@@ -288,11 +304,10 @@ namespace KokoSim.EditorTests
 
             var view = new FreshmanShowcaseView(tree, () => _closed++);
             Assert.IsTrue(view.Open());
-            view.SkipDrop();
             var j = FreshmanShowcasePlan.Freshmen().FindIndex(r => FreshmanShowcasePlan.Scouted(r)?.Promise.Length > 0);
             view.Show(j);
             _panel.Layout();
-            Run(view, FreshmanShowcasePlan.SheetAt + 3f);
+            Run(view, OneSec);
             var sheet = tree.Q("fs-sheet");
             var row = tree.Q("fs-row-" + j);
             row.Q<Label>(className: "fs-row__name").text = "小笠原　健太郎";
@@ -328,7 +343,6 @@ namespace KokoSim.EditorTests
             AprilWithScouts();
             var view = NewView();
             view.Open();
-            view.SkipDrop();
             var rows = FreshmanShowcasePlan.Freshmen();
             var promised = rows.FindIndex(r => FreshmanShowcasePlan.Scouted(r)?.Promise.Length > 0);
             var plain = rows.FindIndex(r => FreshmanShowcasePlan.Scouted(r) == null);
@@ -340,45 +354,22 @@ namespace KokoSim.EditorTests
             Run(view, 0.2f);
             view.Show(promised);
             Assert.AreEqual(1, view.SeenForTest);
-            Assert.AreEqual("Main/Roll", view.PhaseForTest, "約束のある子がもう一度開かない");
-            Run(view, FreshmanShowcasePlan.SheetAt + 0.1f);
+            Assert.IsTrue(view.OpeningForTest, "約束のある子がもう一度開かない");
+            Run(view, OneSec);
             Assert.AreEqual(2, view.SeenForTest);
         }
 
         // ===== 時間割 =====
 
-        [TestCase(1)]
-        [TestCase(8)]
-        [TestCase(13)]
-        public void Plates_LandFromTheBottomUp_AndTheLastOneWaits(int count)
-        {
-            for (var i = 1; i < count; i++)
-                Assert.Greater(FreshmanShowcasePlan.LandTime(i, count), FreshmanShowcasePlan.LandTime(i - 1, count));
-            if (count > 2)
-                Assert.Greater(FreshmanShowcasePlan.DropStart(count - 1, count) - FreshmanShowcasePlan.DropStart(count - 2, count),
-                    2f * (FreshmanShowcasePlan.DropStart(1, count) - FreshmanShowcasePlan.DropStart(0, count)), "最後の1枚に溜めが無い");
-            Assert.Less(FreshmanShowcasePlan.MainTime(count), 4.5f, "降ってくる場面が長すぎる");
-        }
-
+        /// <summary>4つの力は1つずつ、続けて残り。1人が約1秒で出そろう（特殊能力が多い部員でも延びすぎない）。</summary>
         [Test]
-        public void Plate_StartsAboveAndStopsInPlace()
+        public void Items_ComeOneByOne_AndFinishQuickly()
         {
-            Assert.AreEqual(-300f, FreshmanShowcasePlan.FallY(0f, 300f, 10f));
-            Assert.AreEqual(0f, FreshmanShowcasePlan.FallY(FreshmanShowcasePlan.LandAt01, 300f, 10f), 0.01f);
-            Assert.AreEqual(0f, FreshmanShowcasePlan.FallY(1f, 300f, 10f));
-            for (var t = 0f; t <= 1f; t += 0.02f)
-                Assert.LessOrEqual(FreshmanShowcasePlan.FallY(t, 300f, 10f), 0.01f, "置き場所より下へめり込んだ");
-        }
-
-        [Test]
-        public void Gem_IsTheHighestShownAbility()
-        {
-            var state = new PlayerDetailState();
-            foreach (var r in FreshmanShowcasePlan.Freshmen())
-            {
-                var v = state.BuildView(r.Index);
-                Assert.AreEqual(v.FielderAbilities.Concat(v.PitcherAbilities).Max(a => a.Value), FreshmanShowcasePlan.Gem(v).Value);
-            }
+            for (var i = 1; i < 30; i++)
+                Assert.Greater(FreshmanShowcasePlan.ItemAt(i), FreshmanShowcasePlan.ItemAt(i - 1));
+            Assert.GreaterOrEqual(FreshmanShowcasePlan.ItemAt(1), 0.1f, "4つの力が目で追えない");
+            Assert.Less(FreshmanShowcasePlan.ItemAt(29) + FreshmanShowcasePlan.ItemSec, 1.2f, "1人が長すぎる");
+            Assert.Less(FreshmanShowcasePlan.ListSec(13), 1.2f, "名簿が出そろうのが遅い");
         }
     }
 }

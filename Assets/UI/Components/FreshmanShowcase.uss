@@ -1,37 +1,16 @@
 /* ═══════════════════════════════════════════════════════════════════════
    FreshmanShowcase.uss — 新入部員のお披露目（ホームの全画面の幕・2026-12-30 オーナー決定）
-   右の紙の部品（pl-*）は PlayerList.uss と同じ物。ここは名札・リール・大きい4つの力だけを持つ。
-   光とグラデーションは「数字を飾らない・グロー禁止」（.claude/rules/ui.md 7箇条③）の例外＝この演出の間だけ。
+   右の紙の部品（pl-*）は PlayerList.uss と同じ物。ここは名簿と大きい4つの力だけを持つ。
+   光・グラデーション・揺れは使わない（2026-12-31 オーナー決定「虹色やめて、落ち着かせよう」・issue #3586）。
    ═══════════════════════════════════════════════════════════════════════ */
 .fs-host { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
 
-/* 演出の色（読むのは Components/ShowcaseFx.cs） */
 .fs {
-    --fx-night: #14131C;
-    --fx-night-hi: #4A4766;
-    --fx-gold: #F3BE3A;
-    --fx-gold-hi: #FFF6CF;
-    --fx-hue-1: #FF5B7F;
-    --fx-hue-2: #FFB63D;
-    --fx-hue-3: #F8F05A;
-    --fx-hue-4: #5BE08A;
-    --fx-hue-5: #4DB8FF;
-    --fx-hue-6: #B57BFF;
     flex-grow: 1;
     overflow: hidden;
     background-color: var(--sbk-paper);
 }
 .fs Label { margin: 0; padding: 0; }
-.fs--drop { background-color: var(--fx-night); }
-.fs-cover { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
-.fs-flash { background-color: var(--sbk-card); opacity: 0; }
-.fx-spark { position: absolute; width: 26px; height: 26px; }
-
-/* 放射状の光（画面の中央から・画面の角まで届く大きさ） */
-.fs-rays { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; }
-.fs--drop > .fs-rays, .fs-rays--board { opacity: 1; }
-.fs-rays--board { top: 38%; }
-.fx-rays { position: absolute; left: -1200px; top: -1200px; width: 2400px; height: 2400px; }
 
 /* ── 上の帯 ── */
 .fs-band { position: absolute; left: 0; top: 0; right: 0; height: 64px; padding: 0 24px 0 32px; flex-direction: row; align-items: center; background-color: var(--sbk-night); }
@@ -42,25 +21,19 @@
 /* ── 名簿 ── */
 .fs-body { flex-grow: 1; min-height: 0; flex-direction: row; padding: 80px 24px 16px 24px; }
 .fs-list { width: 640px; flex-shrink: 0; margin-right: 16px; }
-.fs--drop .fs-list { background-color: rgba(0, 0, 0, 0); border-color: rgba(0, 0, 0, 0); }
 .fs-line { flex-direction: row; align-items: center; height: 56px; padding: 0 10px 0 20px; flex-shrink: 0; }
 .fs-line--head { height: 44px; border-bottom-width: 2px; border-bottom-color: var(--ink); }
-.fs--drop .fs-line--head { opacity: 0; }
 .fs-head__t { font-size: 17px; color: var(--tx-1); }
 .fs-c-name { width: 256px; flex-shrink: 0; }
 .fs-c-power { flex-grow: 1; flex-basis: 0; min-width: 0; }
 .fs-rows { flex-shrink: 0; }
 .fs-row { border-bottom-width: 1px; border-bottom-color: var(--sbk-rule-soft); background-color: var(--sbk-card); }
-.fs--drop .fs-row { height: 51px; margin-bottom: 5px; border-bottom-width: 0; border-radius: 9px; overflow: hidden; }
-.fs-row__shine { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; }
-.fx-shine { position: absolute; left: 0; top: 0; bottom: 0; width: 200%; }
-.fs-row--done .fs-row__shine { display: none; }
 .fs-row__who { flex-direction: row; align-items: center; }
 .fs-row__name { font-size: 24px; color: var(--tx-1); white-space: nowrap; }
 .fs-row__power { flex-direction: row; align-items: center; }
 .fs-row__power .rank-chip { min-width: 28px; width: 28px; height: 31px; padding: 0; margin: 0; flex-shrink: 0; }
 .fs-row__v { width: 36px; font-size: 21px; color: var(--tx-1); -unity-text-align: middle-right; }
-.fs-row__q { width: 28px; font-size: 21px; color: var(--tx-1); -unity-text-align: middle-center; }
+.fs-row__q { width: 28px; font-size: 21px; -unity-text-align: middle-center; }
 .fs-row__frame { position: absolute; left: 0; right: 0; top: 0; bottom: 0; border-width: 3px; border-color: var(--sbk-ink); border-radius: 4px; display: none; }
 .fs-row--on { background-color: var(--sbk-rule-soft); }
 .fs-row--on .fs-row__frame { display: flex; }
@@ -84,7 +57,6 @@
 .fs-from__blurb { font-size: 19px; color: var(--tx-1); white-space: nowrap; flex-shrink: 0; }
 .fs .fs-from__blurb { margin-left: 12px; }
 .fs .sc-card__visits { font-size: 18px; color: var(--tx-1); margin-right: 4px; }
-.fs-board .sc-card__visits { color: var(--color-on-fill); }
 .fs-recall { flex-shrink: 0; display: none; }
 .fs-promise { flex-direction: row; align-items: center; height: 48px; margin-top: 2px; padding: 0 14px 0 0; background-color: var(--sbk-rule-soft); border-radius: var(--sbk-r-tag); }
 .fs-promise__k { width: 72px; height: 48px; font-size: 20px; color: var(--color-on-fill); background-color: var(--sbk-ink); -unity-text-align: middle-center; border-top-left-radius: var(--sbk-r-tag); border-bottom-left-radius: var(--sbk-r-tag); }
@@ -94,23 +66,6 @@
 .fs-promise--broken { background-color: var(--sbk-injury-bg); }
 .fs-promise--broken .fs-promise__k { background-color: var(--sbk-injury-fg); }
 .fs-promise--broken .fs-promise__v, .fs-promise--broken .fs-promise__note { color: var(--sbk-injury-fg); }
-.fs-board .fs-scouted { color: var(--sbk-ink); background-color: var(--sbk-card); }
-.fs-board .fs-from__pref, .fs-board .fs-from__blurb { color: var(--color-on-fill); }
-
-/* 開く場面 */
-.fs-board { position: absolute; left: 0; top: 0; right: 0; bottom: 0; padding: 16px 26px; overflow: hidden; background-color: var(--fx-night); }
-.fs-board .fs-top__name, .fs-board .fs-top__tb { color: var(--color-on-fill); }
-.fs-reels { flex-direction: row; justify-content: space-around; margin-top: 22px; height: 344px; flex-shrink: 0; }
-.fs-reel { width: 196px; align-items: center; }
-.fs-reel__k { font-size: 28px; height: 44px; color: var(--color-on-fill); }
-.fs-reel__win { width: 180px; height: 190px; margin-top: 6px; overflow: hidden; border-radius: 14px; border-width: 3px; border-color: rgba(255, 255, 255, 0.35); background-color: rgba(0, 0, 0, 0.45); }
-.fs-reel__win .rank-chip { height: 184px; min-width: 174px; padding: 0; margin: 0; background-size: 124px 137px; flex-shrink: 0; }
-.fs-reel__q { height: 184px; font-size: 110px; color: rgba(255, 255, 255, 0.55); -unity-text-align: middle-center; }
-.fs-reel__v { height: 86px; font-size: 72px; color: var(--color-on-fill); -unity-text-align: middle-center; }
-.fs-gem { flex-direction: row; justify-content: center; align-items: center; flex-grow: 1; min-height: 0; }
-.fs-gem__k { font-size: 92px; color: var(--color-on-fill); white-space: nowrap; }
-.fs-gem .rank-chip { width: 200px; height: 222px; padding: 0; margin: 0 26px; }
-.fs-gem__v { font-size: 150px; color: var(--color-on-fill); }
 
 /* 能力の紙 */
 .fs-sheet { flex-grow: 1; min-height: 0; padding: 16px 26px; }
@@ -122,6 +77,9 @@
 .fs-power__row { flex-direction: row; align-items: center; }
 .fs-power__row .rank-chip { width: 104px; min-width: 104px; height: 122px; padding: 0; margin: 0; }
 .fs-power__v { font-size: 62px; color: var(--tx-1); }
+.fs-power__q { height: 122px; font-size: 62px; -unity-text-align: middle-left; }
+/* まだ誰も開いていない紙は、4つの力の欄だけ */
+.fs-sheet--empty .fs-cols, .fs-sheet--empty .fs-skills { visibility: hidden; }
 .fs-cols { flex-direction: row; height: 316px; flex-shrink: 0; margin-top: 8px; }
 .fs-col { width: 264px; flex-shrink: 0; }
 .fs-col--next { margin-left: 26px; }
