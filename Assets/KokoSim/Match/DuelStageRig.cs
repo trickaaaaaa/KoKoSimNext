@@ -2186,7 +2186,7 @@ namespace KokoSim.Unity.Match
         /// <summary>切り口のクロスフェード長[秒]。12fps量子化で3コマぶん。</summary>
         private const float CrossfadeSeconds = 0.25f;
 
-        private const float FollowSeconds = 1.5f;   // リリース後に見せるフォロースルーの長さ
+        internal const float FollowSeconds = 1.5f;   // リリース後に見せるフォロースルーの長さ
         private float _cutCountdown = -1f;   // 次のカットバックまでの残り（プレー時間秒）。負=予約なし
         private float _cutClipTime;
 
@@ -2259,7 +2259,7 @@ namespace KokoSim.Unity.Match
             BeginPitcherSweat();   // 動揺中なら投球動作の入りで汗が飛ぶ（issue #1178）
             // 打者の足上げはリリースの前から（issue batter-timing-load-earlier）。この球の速さが分かっていればそれで（issue #2246）
             AimCatcherAhead(aimX, CatcherAimSlideSeconds);
-            SchedulePreLoad(WindupSeconds, thisPitchFlight > 0f ? thisPitchFlight : _preLoadFlight.Estimate(TimingPitcherKey));
+            SchedulePreLoad(PitcherWindupSeconds, thisPitchFlight > 0f ? thisPitchFlight : _preLoadFlight.Estimate(TimingPitcherKey));
         }
 
         /// <summary>
@@ -2288,7 +2288,7 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private void SchedulePreLoad(float releaseIn, float expectedFlight)
         {
-            PldOnSchedule(releaseIn, Mathf.Approximately(releaseIn, WindupSeconds));   // 撮影用（issue #2246）
+            PldOnSchedule(releaseIn, Mathf.Approximately(releaseIn, PitcherWindupSeconds));   // 撮影用（issue #2246）
             _preLoadCountdown = -1f;
             if (_batter == null || _swingMissClip == null || releaseIn <= 0.05f) return;
             float kLoad = Mathf.Max(0.1f, _cal.LoadSpeed);
@@ -2958,7 +2958,7 @@ namespace KokoSim.Unity.Match
             // 40°ばらつく（実測: 1球目 -107° / 2球目 -148°）。向きは Seek の値をそのまま使う。
             // 実測用（issue #770）: 球を出す瞬間に投手のクリップがどこにいたか。0 ならフォームと球が合っている
 #if UNITY_EDITOR
-            ReleaseDriftsForCapture.Add(_pitcher.Time - _cal.BallReleaseClipTime);
+            ReleaseDriftsForCapture.Add(_pitcher.Time - BallReleaseClipTime);
 #endif
             var keepPos = _pitcher.Go.transform.localPosition;
             // 先に**発射時刻**の姿勢へ送って球の出所を採る（アンカーの ReleaseTime では手が振り下ろされた後）。
@@ -2970,7 +2970,7 @@ namespace KokoSim.Unity.Match
             //   ・アンカーの ReleaseTime 自体は捕球・ミート・コールの逆算基準として調整済み（#331/#335）で動かせない
             //   ・80ms は12fpsコマ打ちの1コマ弱＝投手のポーズはどちらにしても振り下ろし後になる
             // 好みの追い込みは BallReleaseClipTime のつまみ（キャリブレーション窓）で行う
-            SeekActor(_pitcher, _cal.BallReleaseClipTime);
+            SeekActor(_pitcher, BallReleaseClipTime);
             _pitcher.Go.transform.localPosition = keepPos;
             GroundFix(_pitcher);
             FixPitcherArmSlot();   // 投法の補正も当て直す＝球の発射点を補正後の手から採る
@@ -3004,7 +3004,7 @@ namespace KokoSim.Unity.Match
                 PostArrivalLingerSeconds = CallMomentSeconds - _ballArrival;
             }
 
-            SeekActor(_pitcher, ReleaseTime);
+            SeekActor(_pitcher, PitcherAnchorTime);
             _pitcher.Go.transform.localPosition = keepPos;
             GroundFix(_pitcher);
             FixPitcherPoseFixes();   // 頭出しは骨を書き直す＝グラブ・首・投法の補正を当て直す（issue #2925。首が抜けるとリリースの1〜5コマだけ収録の向きが映る）
@@ -3016,9 +3016,9 @@ namespace KokoSim.Unity.Match
             {
                 // 上限は WindupSeconds＝カットバック先が DeliveryStartTime より手前（＝振りかぶり区間）に
                 // 入らないようにする。間隔が足りないときだけ下限0.5まで削って間に合わせる
-                float preRoll = Mathf.Clamp(nextReleaseIn - FollowSeconds, 0.5f, WindupSeconds);
+                float preRoll = Mathf.Clamp(nextReleaseIn - PitcherFollowSeconds, 0.5f, PitcherWindupSeconds);
                 _cutCountdown = nextReleaseIn - preRoll;
-                _cutClipTime = ReleaseTime - preRoll;
+                _cutClipTime = PitcherClipBeforeRelease(preRoll);
                 SchedulePreLoad(nextReleaseIn, _preLoadFlight.Estimate(TimingPitcherKey));   // 次球の足上げも次のリリースの前から
             }
             else
@@ -4123,7 +4123,7 @@ namespace KokoSim.Unity.Match
             CancelFade(_pitcher);
             _cutCountdown = -1f;
             _umpireCallCountdown = -1f;
-            SeekActor(_pitcher, _cal.BallReleaseClipTime);
+            SeekActor(_pitcher, BallReleaseClipTime);
             GroundFix(_pitcher);
             FixPitcherArmSlot();
             _pitcher.Holding = true;   // Tick で進めない（StepActor が Holding で降りる）
@@ -4763,12 +4763,17 @@ namespace KokoSim.Unity.Match
             ResetPitcherToSet();
         }
 
-        /// <summary>投法の補正（<see cref="DuelPitcherArmSlot"/>）。横手の投手だけ。本塁＝ステージ根の原点。</summary>
+        /// <summary>
+        /// 投法の補正（<see cref="DuelPitcherArmSlot"/>）。横手の投手だけ。本塁＝ステージ根の原点。
+        /// 続けて投球フォームのずれを当てる（フォームがあれば、土台が上手か横手かはフォームが決める）。
+        /// </summary>
         private void FixPitcherArmSlot()
         {
-            if (!(_pitcherSidearm || DuelPitcherArmSlot.Enabled) || _pitcher == null || _pitcher.Animator == null || _root == null) return;
-            DuelPitcherArmSlot.Apply(_pitcher.Animator, _pitcher.Time, _root.transform.position,
-                _pitcher.Mirrored ? _pitcher.MirrorNode : null);
+            if (_pitcher == null || _pitcher.Animator == null || _root == null) return;
+            if (ActivePitchingForm?.Sidearm ?? (_pitcherSidearm || DuelPitcherArmSlot.Enabled))
+                DuelPitcherArmSlot.Apply(_pitcher.Animator, _pitcher.Time, _root.transform.position,
+                    _pitcher.Mirrored ? _pitcher.MirrorNode : null);
+            FixPitchingForm();
         }
 
         /// <summary>投手の頭（打者の視線の狙点）。</summary>
@@ -5932,6 +5937,7 @@ namespace KokoSim.Unity.Match
                 }
             }
             if (a == _batter) adv = BuntRecoverStep(step, SwingFollowStep(a, step, adv));   // 振り終わりへ向けて緩める
+            else if (a == _pitcher) adv = PitcherTempoStep(adv);   // 投球フォームのテンポ
             a.Time += adv;
             float end = a.EndAt > 0f && a.EndAt < a.Clip.length ? a.EndAt : a.Clip.length;
             if (a.Time >= end)

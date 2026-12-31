@@ -89,7 +89,7 @@ namespace KokoSim.Unity.Match
             // リリースを過ぎたら PostReleaseReturnSeconds かけて収録のフォロースルーへ返す
             // 汗をぬぐって横を向く間も同じ首で通す（収録は首が前へ突き出していて、セットで急に起き上がって見える。issue #3312）
             bool inDelivery = _wpOn || (_rtnOn && _rtnPitcher >= 1) || (_pitcher != null && _pitcher.Clip != null && _pitcher.Clip == _pitchClip
-                && _pitcher.Time <= ReleaseTime);
+                && _pitcher.Time <= PitcherAnchorTime);
             // 返球を受けてから横を向く間も同じ首で通す。投げ終わって立ち上がる所（収録の4秒から）で、受け取りより先に起こし終える（issue #3296）
             if (_rtnOn && _rtnPitcher == 0 && !inDelivery && _pitcher.Time > 4f)
             {

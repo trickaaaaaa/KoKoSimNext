@@ -10,6 +10,8 @@ Mixamo プロファイルで FBX エクスポートしたもの。自作物な�
   **素材単体の再配布はNG＝gitignore**（`Assets/Animo/` と同じ扱い）。インポート既定は
   `Assets/Motions/` 配下で効くのでサブフォルダに置いたままでよい。手元に無い環境では
   `LoadClip` が null を返すので、`BatterClipName` が Mixamo を指している間はその環境で打者が立たない。
+- **`PitchingForms/` は投球フォームエディターの保存先**（JSON・追跡する）。収録からのずれだけを持つので、購入した収録は含まれない。
+  使い方は設計書18 §4.6。
 - **インポート設定はコードで固定**: `Assets/Editor/DuelMotionImportDefaults.cs`（AssetPostprocessor）が
   初回インポート時だけ Humanoid / Create From This Model / 圧縮オフ / クリップ名＝ファイル名を当てる。
   以後の微調整は Inspector が勝つ（`importSettingsMissing` 判定）。
