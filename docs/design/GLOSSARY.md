@@ -34,6 +34,7 @@
 | 部費の決算 | YearSettlement | 3月の総括で部費に足し引きした額の内訳（表示用の写し）。年度のまとめの画面に出す（design-04 §1.1b・issue #3571） |
 | 年度のまとめ | YearSummaryService / ManagerYearLog | 3月に、監督の1年分の成長と部費の決算を1枚で見せる画面（design-06 §3.10d）。年度の始めの値とその年のイベントは ManagerYearLog が控える |
 | 大敗の振り返り | BlowoutReview / BigLossStory | 大敗した試合の記録から、いちばん悪かった分野と会話の文を作る（design-04 §1.1b） |
+| 会話の大事な言葉 | EventTalkWords / TalkWord | 会話の文のうち色を付ける言葉（人の名前・数字・学校と大会）。差し込み語から決める（design-06 §3.10・issue #3573） |
 | 訪問の手応え | VisitResponse(Cold/Lukewarm/Warm/Eager) | スカウト候補を訪問した時点の成功率を4段に丸めた感触。入部の見込み（%）は出さず、これだけを返す（設計書04 §2.4） |
 | 入部の条件（約束） | ScoutPromiseKind / ScoutPromiseStatus(Active/Kept/Broken) / ScoutPromises | 訪問のときたまに候補が出す条件（レギュラー確約・4番確約・連投させない等12種）。約束すると口説きやすくなり、入部後は本人が持つ（`DevelopingPlayer.Promise`）。公式戦で破ると信頼度と名声が下がる（設計書04 §2.4）。判定は `ScoutPromiseJudge`、采配AIに守らせる除外は `Team.PromiseGuard`（`MatchPromiseGuard`・自校の公式戦だけ・null＝従来どおり） |
 | 練習分野 / 練習道具 | TrainingField(Batting/Defense/BaseRunning/Pitching) / EquipmentBonus | 施設の効率係数が全メニュー一律なのに対し、道具は**振っているメニューの分野にだけ**効く。メニュー→分野の写像は `TrainingFields` が単一ソース |

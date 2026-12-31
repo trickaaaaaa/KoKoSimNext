@@ -201,6 +201,7 @@ namespace KokoSim.Unity.Saves
             SetText("credits-dotgothic-body", LoadLicenseText("OFL-dotgothic16"));
             SetText("credits-anton-body", LoadLicenseText("OFL-anton"));
             SetText("credits-delagothic-body", LoadLicenseText("OFL-delagothicone"));
+            SetText("credits-zenmarugothic-body", LoadLicenseText("OFL-zenmarugothic"));
             SetText("credits-handcraft-body", LoadLicenseText("MIT-handcraft"));
             SetShown("credits-row-announcer", KokoSim.Unity.Audio.MatchAnnouncer.Available);
         }

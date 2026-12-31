@@ -21,6 +21,13 @@ namespace KokoSim.Unity.Home
     public sealed class EventNovelView
     {
         private readonly VisualElement _root;       // ev-novel
+        private readonly VisualElement _speakerRow;
+        /// <summary>名前と下線に色を持つ役割（KokoSimTheme.uss の .ev__speaker--*。issue #3573）。</summary>
+        internal static readonly string[] WhoColors =
+        {
+            EventRoles.TeamManager, EventRoles.TeamManagerOutgoing, EventRoles.Captain, EventRoles.Manager, EventRoles.Player, EventRoles.Scout,
+            EventRoles.Principal, EventRoles.Ob, EventRoles.Local,
+        };
         private readonly VisualElement _portrait;
         private readonly VisualElement _portraitImage;
         private readonly VisualElement _background; // 場面の背景（issue #1516）
@@ -43,6 +50,7 @@ namespace KokoSim.Unity.Home
             _eyebrow = root?.Q<Label>("ev-eyebrow");
             _role = root?.Q<Label>("ev-portrait-role");
             _speaker = root?.Q<Label>("ev-speaker");
+            _speakerRow = root?.Q("ev-speaker-row");
             _say = root?.Q<Label>("ev-say");
             _progress = root?.Q<Label>("ev-progress");
             _hint = root?.Q<Label>("ev-hint");
@@ -196,19 +204,19 @@ namespace KokoSim.Unity.Home
             if (_speaker != null)
             {
                 _speaker.text = line.Name ?? "";
-                _speaker.EnableInClassList("ev__speaker--none", string.IsNullOrEmpty(line.Name));
+                foreach (var r in WhoColors) _speaker.EnableInClassList("ev__speaker--" + r, r == line.Who);   // 名前と下線の色
+                _speakerRow?.EnableInClassList("ev__speaker-row--none", string.IsNullOrEmpty(line.Name));   // 話者のいない行は下線ごと消す
             }
             if (_say != null)
             {
-                _say.text = line.Say ?? "";
+                _say.text = line.Painted ?? line.Say ?? "";
                 _say.EnableInClassList("ev__say--narration", narration);
                 // 結果行（監督指示 2026-08-19）: 太字＋色で会話の中に「誰の・何が・いくつ」を言い切る。
                 // 色は通知フィードの Up/Warn と同じ意味づけ（吉報＝空の青／凶報＝警告色）。
-                // 太字は実ウェイト（.f-body-bd）で出す＝疑似ボールド禁止（設計書16）。
+                // 太字は会話の文字すべてに付ける（UXML の .f-body-bd・issue #3573）。結果行は色と大きさで見分ける。
                 var bad = result && _event.Effect != null && _event.Effect.Tone == EffectTone.Bad;
                 _say.EnableInClassList("ev__say--result", result);
                 _say.EnableInClassList("ev__say--result-bad", bad);
-                _say.EnableInClassList("f-body-bd", result);
             }
 
             // 何行の会話の何行目か（残りが見えないと読み飛ばしていいのか判断できない）。

@@ -26,7 +26,7 @@ namespace KokoSim.EditorTests
         private static readonly string[] Fonts =
         {
             "NotoSansJP-Regular", "NotoSansJP-Medium", "NotoSansJP-Bold",
-            "ShipporiMinchoB1-Bold", "ShipporiMinchoB1-ExtraBold", "DotGothic16-Regular",
+            "ShipporiMinchoB1-Bold", "ShipporiMinchoB1-ExtraBold", "DotGothic16-Regular", "ZenMaruGothic-Black",
         };
 
         [TestCaseSource(nameof(Fonts))]
