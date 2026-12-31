@@ -312,12 +312,10 @@ namespace KokoSim.Unity.Match
             float k = FnReturn; if (k <= 0f) return;
             if (BuntReturning) NoteEaseTarget();
             var an = _batter.Animator; var root = _root.transform; var hips = an.GetBoneTransform(HumanBodyBones.Hips); var turned = Quaternion.Slerp(hips.rotation, root.rotation * _finHipsR, k);
-            var front = an.GetBoneTransform(HumanBodyBones.LeftFoot); var rear = an.GetBoneTransform(HumanBodyBones.RightFoot);
-            var (front1, frontR1, toe1, rearR1) = (front.position, front.rotation, an.GetBoneTransform(HumanBodyBones.RightToes).position, rear.rotation);   // 構えの足
             for (int i = 0; i < _finPose.Length; i++) { var b = an.GetBoneTransform((HumanBodyBones)i); if (b != null) b.localRotation = Quaternion.Slerp(b.localRotation, _finPose[i], k); }
             hips.rotation = turned;
             hips.position = Vector3.Lerp(hips.position, root.TransformPoint(_finHips), k);
-            if (BuntReturning) StepFeetBack(an, k); else if (_lgPosed) LungeFeetBack(an, k, front1, frontR1, toe1, rearR1); else LiftReturningFoot(an, k);
+            if (BuntReturning) StepFeetBack(an, k); else LiftReturningFoot(an, k);
             if (!RunningToFirst) BringBatAround(an, k);
         }
 
@@ -340,7 +338,7 @@ namespace KokoSim.Unity.Match
             Vector3 toGrip = _bat.transform.position - toAxis * down, fromGrip = root.TransformPoint(_finBatP) - fromAxis * down, a = neck + W(ReturnBendA), b = neck + W(ReturnBendB);
             if (BuntReturning)
             {
-                if (_batter.Clip != _batter.IdleClip || _batter.Clip == _buntLoopClip || _easeFrom == _buntMissClip) { _bat.transform.SetPositionAndRotation(Vector3.Lerp(_bat.transform.position, root.TransformPoint(_finBatP), k) + SafetyBatRound(k), Quaternion.FromToRotation(up, Vector3.Slerp(toAxis, fromAxis, k))); KeepHandsOnBat(k); return; }
+                if (_batter.Clip != _batter.IdleClip || _batter.Clip == _buntLoopClip || _easeFrom == _buntMissClip || _easeFrom == _riseClip) { _bat.transform.SetPositionAndRotation(Vector3.Lerp(_bat.transform.position, root.TransformPoint(_finBatP), k) + SafetyBatRound(k), Quaternion.FromToRotation(up, Vector3.Slerp(toAxis, fromAxis, k))); KeepHandsOnBat(k); return; }
                 a = neck + W(BuntReturnBendA); b = neck + W(BuntReturnBendB);
             }
             var grip = k * k * k * fromGrip + 3f * k * k * u * a + 3f * k * u * u * b + u * u * u * toGrip;
@@ -356,8 +354,7 @@ namespace KokoSim.Unity.Match
                 bool lead = s == 0; var ua = an.GetBoneTransform(lead ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm); var la = an.GetBoneTransform(lead ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm); var hd = an.GetBoneTransform(lead ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
                 var at = grip + axis * (lead ? -0.04f : 0.04f); at -= (at - ua.position).normalized * 0.07f;   // 手首は、こぶしより肩に近い
                 var elbow = (-up * 0.6f + across * (lead ? -0.7f : 0.7f)).normalized; var turned = hd.rotation;
-                float hold = !lead && _lgPosed ? on * LungeRearOnBat : on;   // 離れていた後ろの手は、遅れて握り直す
-                DuelIk.TwoBoneIk(ua, la, hd, Vector3.Lerp(hd.position, at, hold), 0f, Vector3.Slerp((la.position - ua.position).normalized, elbow, hold)); hd.rotation = turned;
+                DuelIk.TwoBoneIk(ua, la, hd, Vector3.Lerp(hd.position, at, on), 0f, Vector3.Slerp((la.position - ua.position).normalized, elbow, on)); hd.rotation = turned;
             }
         }
 

@@ -4097,7 +4097,7 @@ captures:
     scenario: of-grounder-norunner-lab
     manager: home
     force: LinerFoul
-    duel_seconds: 3.5
+    duel_seconds: 6.5
     video: {from: start, to: end, fps: 24}
     overrides: {DuelTuning.BatterForceLeftForCapture: true, DuelTuning.SwingSideForCapture: 3}
 

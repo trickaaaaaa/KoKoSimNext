@@ -88,7 +88,7 @@ namespace KokoSim.Unity.Match
         private void PlaceBatterInRecovery(bool fresh = false)
         {
             if (_batter?.Animator == null || !_batter.Go.activeSelf || _standingPreview || (!fresh && !_batter.PoseAdvanced)) return;
-            if (BuntRecovering || BuntReturning || _batter.Clip == _buntHitClip) GroundFix(_batter);
+            if (BuntRecovering || BuntReturning || LungeRising || _batter.Clip == _buntHitClip) GroundFix(_batter);
         }
 
         /// <summary>構え直しの進み（決まった速さ）と、入りのつなぎの時計。</summary>
@@ -142,7 +142,8 @@ namespace KokoSim.Unity.Match
         /// <summary>つなぐ間も、両手をバットの上に置く（骨だけ混ぜると、腕の曲がりが違う形どうしの途中で手がバットから離れる）。</summary>
         private void KeepHandsOnBat(float k)
         {
-            for (int s = 0; s < 2; s++) PlaceBuntHand(s, _bat.transform.position + _bat.transform.rotation * Vector3.Lerp(_newHandOnBat[s], _finHandOnBat[s], k));
+            int hands = LungeRising ? 1 : 2;   // 膝をついて立ち上がる間、後ろの手はバットを離している
+            for (int s = 0; s < hands; s++) PlaceBuntHand(s, _bat.transform.position + _bat.transform.rotation * Vector3.Lerp(_newHandOnBat[s], _finHandOnBat[s], k));
         }
 
         /// <summary>戻る間の足。前へ出たぶんを、捕手側の足・投手側の足の順に踏み直して戻す（両足いっぺんに寄せると、地面を滑って見える）。</summary>
@@ -154,7 +155,8 @@ namespace KokoSim.Unity.Match
                 bool lead = s == 0; var foot = an.GetBoneTransform(lead ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot); var from = _finFeet[s];
                 var to = _newFeet[s];
                 float step = lead ? Ssr(0.42f, 0.98f, r) : Ssr(0f, 0.72f, r), far = new Vector2(to.x - from.x, to.z - from.z).magnitude;
-                var at = Vector3.Lerp(from, to, step) + Vector3.up * (Mathf.Sin(step * Mathf.PI) * Mathf.Min(0.11f, far * 0.45f)); var turned = foot.rotation;
+                // 膝をついている間の後ろの足は、浮かせずに擦る
+                var at = Vector3.Lerp(from, to, step) + Vector3.up * (Mathf.Sin(step * Mathf.PI) * Mathf.Min(!lead && LungeRising && !RiseRegrips ? 0.015f : 0.11f, far * 0.45f)); var turned = foot.rotation;
                 DuelIk.TwoBoneIk(an.GetBoneTransform(lead ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg), an.GetBoneTransform(lead ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg), foot, root.TransformPoint(at), 0f);
                 foot.rotation = turned;
             }

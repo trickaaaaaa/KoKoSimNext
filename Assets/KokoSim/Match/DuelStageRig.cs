@@ -1453,6 +1453,7 @@ namespace KokoSim.Unity.Match
             _buntLoopClip = LoadClip(BatterBuntLoopClipName);
             _buntHitClip = LoadClip(BatterBuntHitClipName);
             _buntMissClip = LoadClip(BatterBuntMissClipName);
+            _riseClip = LoadClip(BatterRiseClipName);
             _catchClips = new AnimationClip[CatchAnchors.Length];
             for (int i = 0; i < CatchAnchors.Length; i++) _catchClips[i] = LoadClip(CatchAnchors[i].Clip);
             // 後逸（issue #525）。捕球クリップと同じ作り＝取れなかったものはnullで選択から外れる
@@ -1927,7 +1928,7 @@ namespace KokoSim.Unity.Match
         private void FixBatterPose()
         {
             if (_batter == null || _batter.Animator == null) return;
-            if (_hbOn && _hbStage >= 1) return;   // 死球の収録にスイング用の補正（膝・胴・頭・握り）をかけない（issue #3306）
+            if (_hbOn && _hbStage >= 1 || LungeRising) return;   // 死球（issue #3306）と、膝をついてから立ち上がる収録に、スイング用の補正（膝・胴・頭・握り）をかけない
             // 向きは補正より先（骨のワールド位置が動く＝視線の狙いが変わる）。
             // 構えを差し替えていないときは触らない＝従来の絵と1ビットも変えない
             if (_cal.IdleFromOwnClip >= 0.5f) SyncBatterYaw();
@@ -3104,15 +3105,15 @@ namespace KokoSim.Unity.Match
                 // 打ち切りだけで据え置きが無いと、打ち切った瞬間に待機へ戻る
                 case DuelPitchOutcome.SwingMiss:
                     // 空振り専用の収録が無いので同じスイングを使う（バントは Bunt_Miss を使う）
-                    if (useBunt) ScheduleBunt(outcome); else SetSwing(missClip, LungeSwing ? hitAnchor : missAnchor, LungeSwing ? SwingArrival(flight - LgEarlySec) : flight, EffectiveSwingFinishSec(), SwingFinishHoldSeconds);
+                    if (useBunt) ScheduleBunt(outcome); else SetSwing(missClip, LungeSwing ? hitAnchor : missAnchor, LungeSwing ? SwingArrival(flight - LgEarlySec) : flight, EffectiveSwingFinishSec(), SwingHold);
                     break;
                 // 当てる球は判定面でなく**捌く瞬間**（_ballArrival＝判定面の ContactAheadM 手前）で合わせる。
                 // flight を渡すと、前で捌くぶんバットが遅れて着く（0.30m/40m·s⁻¹ ≒ 8ms）
                 case DuelPitchOutcome.FoulContact:
-                    if (useBunt) ScheduleBunt(outcome); else SetSwing(hitClip, hitAnchor, SwingArrival(_ballArrival), EffectiveSwingFinishSec(), SwingFinishHoldSeconds);
+                    if (useBunt) ScheduleBunt(outcome); else SetSwing(hitClip, hitAnchor, SwingArrival(_ballArrival), EffectiveSwingFinishSec(), SwingHold);
                     break;
                 case DuelPitchOutcome.InPlayContact:
-                    if (useBunt) ScheduleBunt(outcome); else SetSwing(hitClip, hitAnchor, SwingArrival(_ballArrival), EffectiveSwingFinishSec(), SwingFinishHoldSeconds);
+                    if (useBunt) ScheduleBunt(outcome); else SetSwing(hitClip, hitAnchor, SwingArrival(_ballArrival), EffectiveSwingFinishSec(), SwingHold);
                     break;
                 // 見逃し（Take／CalledStrike）: 旧 #291 は待機のまま何もしなかった（呆然と見送る）。
                 // 実物は見逃す球でも足を上げてトップを作り、振らないと決めて止める＝同じ打撃クリップの
@@ -4391,6 +4392,7 @@ namespace KokoSim.Unity.Match
                 AlignBat();            // バットは骨から毎コマ組み直す純関数＝二度当てが無いので常に呼ぶ
                 ReachBunt();           // バントのバットを球へ届かせる（issue #3535）
                 PoseBatInRecovery();
+                PoseBatInRise();       // 膝をついてから立ち上がる間のバット
                 ReturnSwingFinish();   // 空振り・ファウルのあと、振り終わりの形から構えへ
                 RunWithBat();          // セーフティの走り出しのバット
                 SmoothIdleSeam();      // 構えの繰り返しの継ぎ目
@@ -6012,7 +6014,7 @@ namespace KokoSim.Unity.Match
             // 条件は「待機以外を再生中」（issue #2652）。以前は「待機と同じクリップで振っている」としていたが、
             // ApplyCalibration が待機を自作構えクリップへ差し替えるので、スイング・バントは必ず別クリップになり
             // 一度も働いていなかった
-            else if (a.RebaseXWhileSwinging && !SwingRebaseXOff && !(a == _batter && (BuntRecovering || a.Clip == _buntHitClip)) && (a.Clip != a.IdleClip || a.EndAt != a.IdleEndAt))
+            else if (a.RebaseXWhileSwinging && !SwingRebaseXOff && !(a == _batter && (BuntRecovering || LungeRising || a.Clip == _buntHitClip)) && (a.Clip != a.IdleClip || a.EndAt != a.IdleEndAt))
             {
                 var lp = a.Go.transform.localPosition;
                 lp.x = a.BasePos.x;
@@ -6023,7 +6025,7 @@ namespace KokoSim.Unity.Match
         /// <summary>末尾（またはホールド終了）到達時の後始末: 待機ループへ戻す、または恒久停止（投手）。</summary>
         private void FinishOneShot(Actor a)
         {
-            if (a == _batter && FinishBuntOneShot()) return;   // バントは、体を起こして構え直す（issue #3534）
+            if (a == _batter && (FinishBuntOneShot() || FinishLungeOneShot())) return;   // バント（issue #3534）と、膝をついた振りは、体を起こして構え直す
             // フェード中に末尾へ達しても畳んでから戻す（畳まないと applyRootMotion が切れたままになる）
             CancelFade(a);
             // 打者の一発物（スイング）が待機へ戻る＝バット軌跡の武装を解除（issue #444）。
@@ -6056,7 +6058,7 @@ namespace KokoSim.Unity.Match
                 if ((a == _batter && a.IdleClip == _batterOwnIdle) || a == _catcher)
                 {
                     bool swung = a == _batter && a.Clip == _swingHitClip && !wasTakeLoad;   // 振ったあとは、バットを胸の前へ回して戻す（issue #3518）
-                    CrossfadeActorToClip(a, a.IdleClip, 0f, a.IdleEndAt, swung ? (_lgPosed ? LgReturnSeconds : SwingReturnSeconds) : CrossfadeSeconds, 0f, null, stoppedAt);
+                    CrossfadeActorToClip(a, a.IdleClip, 0f, a.IdleEndAt, swung ? SwingReturnSeconds : CrossfadeSeconds, 0f, null, stoppedAt);
                     // 待機の置き場所へ、この1枚から戻す（次のコマまで待つと、戻り始めの1枚だけ体が横へ10cm跳ぶ）
                     if (a.RebaseXZWhileIdle) { var lp = a.Go.transform.localPosition; a.Go.transform.localPosition = new Vector3(a.BasePos.x, lp.y, a.BasePos.z); }
                 }

@@ -29,14 +29,14 @@ namespace KokoSim.EditorTests
         private sealed class Frame { public float T, Clip, Contact, Gap, FrontOnBat, RearOnBat, FrontWrist; public bool OnSwing; public Vector3[] P; public Vector3 Sweet, Axis, Target; }
 
         /// <summary>1球ぶんを録る。side＝コース[m]（外角が正）。座標は、左打者も右打者にそろえる（x を裏返す）。</summary>
-        private List<Frame> Record(DuelPitchOutcome outcome, bool left, bool lunge, float side, float height, float after)
+        private List<Frame> Record(DuelPitchOutcome outcome, bool left, bool lunge, float side, float height, float after, float next = -1f)
         {
             DuelTuning.SwingSideForCapture = lunge ? (int)DuelStageRig.SwingSide.Lunge : 0; _rig = new DuelStageRig();
             if (!_rig.Available) { _rig.Dispose(); _rig = null; Assert.Ignore("DuelStageRig が組めない（素体/クリップ未導入の端末）"); }
             _rig.EnsureSize(320, 180); _rig.SetHandedness(left, false); for (int i = 0; i < 24; i++) _rig.Tick(Pose);
             var (bat, helmet) = _rig.BatAndHelmetForTest; var gap = new SwingTopTests.BatHelmetGap(bat, helmet); float m = left ? -1f : 1f; _stance = Read(0f, m, gap);
             _rig.OnPitchWindup(Flight); for (float t = 0f; t < DuelStageRig.WindupSeconds - 1e-4f; t += Pose) _rig.Tick(Pose);
-            float x = side * m; _rig.OnPitchReleased(-1f, outcome, new DuelPitchFlight(x, height, x, height, Flight, 0.2f, 0.3f, 112f), outcome == DuelPitchOutcome.FoulContact ? new ArcSegment(0, 0, 0, 1.0, -16f * m, 34f, 18f) : null);
+            float x = side * m; _rig.OnPitchReleased(next, outcome, new DuelPitchFlight(x, height, x, height, Flight, 0.2f, 0.3f, 112f), outcome == DuelPitchOutcome.FoulContact ? new ArcSegment(0, 0, 0, 1.0, -16f * m, 34f, 18f) : null);
             var l = new List<Frame>(); for (float t = 0f; t < Flight + after; t += Pose) { _rig.Tick(Pose); l.Add(Read(t + Pose - Flight, m, gap)); }
             CleanUp(); return l;
         }
@@ -145,17 +145,31 @@ namespace KokoSim.EditorTests
             Assert.That(Vector3.Distance(f.Sweet, f.Target), Is.LessThan(outcome == DuelPitchOutcome.SwingMiss ? 0.10f : 0.05f), "芯が狙いを通っていない"); Assert.That(f.Sweet.z, Is.GreaterThan(0.42f), "体の前でとらえていない");
         }
 
-        /// <summary>立ち上がって構えへ戻る（空振り・ファウル）。戻り始めも途中も跳ばず、バットは頭に当たらない。</summary>
+        /// <summary>
+        /// 立ち上がって構えへ戻る（空振り・ファウル）。跳ばず、バットは頭に当たらない。倒れた動きを逆にたどらず、バットの先を下げたまま
+        /// 立ってから構え直す（オーナー指摘 2027-01-01「立ち上がる姿が逆再生ぽい」）。
+        /// </summary>
         [Test]
         public void TheBatterStandsUpAgain([Values(false, true)] bool left, [Values(DuelPitchOutcome.SwingMiss, DuelPitchOutcome.FoulContact)] DuelPitchOutcome outcome)
         {
-            var l = Record(outcome, left, true, 0.12f, 0.60f, 3.0f); int hit = HitAt(l), back = l.FindIndex(hit, f => !f.OnSwing); Assert.That(back, Is.GreaterThan(hit), "前提: 戻るところまで録れている");
+            var l = Record(outcome, left, true, 0.12f, 0.60f, 4.4f); int hit = HitAt(l), back = l.FindIndex(hit, f => !f.OnSwing); Assert.That(back, Is.GreaterThan(hit), "前提: 戻るところまで録れている"); int hanging = 0; float tallest = 0f;
             for (int i = back; i < l.Count; i++)
             {
-                string at = $"戻り始めて {(i - back) * Pose:F2} 秒"; Assert.That(l[i].Gap, Is.GreaterThan(0.03f), $"バットが頭に近すぎる（{at}）");
+                string at = $"戻り始めて {(i - back) * Pose:F2} 秒"; Assert.That(l[i].Gap, Is.GreaterThan(0.03f), $"バットが頭に近すぎる（{at}）"); var tip = l[i].Sweet + l[i].Axis * 0.15f; Assert.That(tip.y, Is.GreaterThan(0f), $"バットの先が地面に潜った（{at}）");
                 foreach (int b in new[] { Hips, Head, FrontHand, RearHand, FrontFoot, RearToe }) Assert.That(Vector3.Distance(l[i].P[b], l[i - 1].P[b]), Is.LessThan(0.13f), $"{Bones[b]} が跳んだ（{at}・{l[i - 1].P[b]:F2}→{l[i].P[b]:F2}）");
+                Assert.That(l[i].FrontOnBat, Is.LessThan(0.06f), $"前の手がバットから離れた（{at}）"); tallest = Mathf.Max(tallest, l[i].P[Hips].y); if (l[i].Axis.y < -0.5f && l[i].P[Hips].y > 0.65f) hanging++;
             }
+            Assert.That(hanging, Is.GreaterThan(10), "バットの先を下げたまま立っていない"); Assert.That(tallest, Is.GreaterThan(_stance.P[Hips].y + 0.03f), "構える前に、体を起こして立っていない");
             foreach (int b in new[] { Hips, Head, FrontFoot, RearToe }) Assert.That(Vector3.Distance(l[^1].P[b], _stance.P[b]), Is.LessThan(0.08f), $"{Bones[b]} が構えに戻っていない");
+        }
+
+        /// <summary>早送りなどで次の球が早く来て、立ち上がる途中で足上げに入っても、体は跳ばない。</summary>
+        [Test]
+        public void AnEarlyNextPitch_InterruptsTheRiseSmoothly([Values(false, true)] bool left, [Values(2.6f, 3.6f)] float next)
+        {
+            var l = Record(DuelPitchOutcome.SwingMiss, left, true, 0.12f, 0.60f, next + 0.2f, next); int hit = HitAt(l);
+            for (int i = hit + 2; i < l.Count; i++)
+                foreach (int b in new[] { Hips, Head, FrontFoot, RearToe }) Assert.That(Vector3.Distance(l[i].P[b], l[i - 1].P[b]), Is.LessThan(0.20f), $"{Bones[b]} が跳んだ（当たって {(i - hit) * Pose:F2} 秒・{l[i - 1].P[b]:F2}→{l[i].P[b]:F2}）");
         }
     }
 }

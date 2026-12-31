@@ -5651,6 +5651,7 @@ namespace KokoSim.Unity.Match
             yield return BatterBuntLoopClipName;
             yield return BatterBuntHitClipName;
             yield return BatterBuntMissClipName;
+            yield return BatterRiseClipName;
             foreach (var c in CatchAnchors) yield return c.Clip;
             foreach (var c in PassedBallAnchors) yield return c.Clip;   // 捕逸
 
