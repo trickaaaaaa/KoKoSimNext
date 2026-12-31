@@ -5840,7 +5840,7 @@ screens:
   # スカウトで来た子（印・出身・訪問の足あと・寸評）と、交わした約束。本物の週送りで4月まで進める。
   # 約束は 4番／無し／1年から試合に出す（いちばん長い名前）／寮（寮が無いので入部した日に破れる）
   - id: freshman-showcase-scouted
-    name: "新入部員の顔見せの演出にスカウトで来た子がいる（名札の印→開いた場面→能力の紙と約束）"
+    name: "新入部員の顔見せの演出にスカウトで来た子がいる（名簿の印→能力の紙と約束）"
     steps:
       - new_game: {seed: 1}
       - call: EventService.Clear()
@@ -5861,56 +5861,39 @@ screens:
       - call: StepShowcaseForCapture(0)
       - click: ev-novel
       - wait: 5
-      - call: StepShowcaseForCapture(2.45)
+      - call: StepShowcaseForCapture(1.5)
       - wait: 2
-      - shot: 01-lit
-      - call: StepShowcaseForCapture(3)
-      - wait: 2
-      - shot: 02-list
+      - shot: 01-list
       - click: .fs-scouted[0]
       - wait: 2
-      - call: StepShowcaseForCapture(1.0)
+      - call: StepShowcaseForCapture(2)
       - wait: 2
-      - shot: 03-reel
-      - call: StepShowcaseForCapture(1.0)
-      - wait: 2
-      - shot: 04-gem
-      - call: StepShowcaseForCapture(3)
-      - wait: 2
-      - shot: 05-sheet-1
+      - shot: 02-sheet-1
       - click: .fs-scouted[1]
       - wait: 2
-      - call: StepShowcaseForCapture(2.6)
-      - wait: 2
       - call: StepShowcaseForCapture(2)
       - wait: 2
-      - shot: 06-sheet-2
+      - shot: 03-sheet-2
       - click: .fs-scouted[2]
       - wait: 2
-      - call: StepShowcaseForCapture(2.6)
-      - wait: 2
       - call: StepShowcaseForCapture(2)
       - wait: 2
-      - shot: 07-sheet-3
+      - shot: 04-sheet-3
       - click: .fs-scouted[3]
       - wait: 2
-      - call: StepShowcaseForCapture(2.6)
-      - wait: 2
       - call: StepShowcaseForCapture(2)
       - wait: 2
-      - shot: 08-sheet-4
+      - shot: 05-sheet-4
       - click: fs-row-0
       - wait: 2
-      - call: StepShowcaseForCapture(2.6)
-      - wait: 2
       - call: StepShowcaseForCapture(2)
       - wait: 2
-      - shot: 09-not-scouted
+      - shot: 06-not-scouted
 
-  # 新入部員の顔見せの演出（2026-12-30 オーナー決定）。監督のひとこと → 名札が降る → 虹 → 1人を開く → 能力の紙 → 全員見た後。
+  # 新入部員の顔見せ（2026-12-30 オーナー決定・2026-12-31 に落ち着いた見せ方へ）。監督のひとこと → 名簿 → 1人を開く → 全員見た後。
   # 時計は StepShowcaseForCapture で進める＝撮るたびに同じ場面になる
   - id: freshman-showcase
-    name: "新入部員の顔見せの演出（監督のひとこと→名札が降る→虹→リール→一番の武器→能力の紙→全員見た後）"
+    name: "新入部員の顔見せの演出（監督のひとこと→名簿→能力が1つずつ出る→能力の紙→全員見た後）"
     steps:
       - new_game: {seed: 1}
       - call: EventService.Clear()
@@ -5921,26 +5904,23 @@ screens:
       - call: StepShowcaseForCapture(0)
       - click: ev-novel
       - wait: 5
-      - call: StepShowcaseForCapture(1.1)
+      - call: StepShowcaseForCapture(0.4)
       - wait: 2
-      - shot: 02-drop
-      - call: StepShowcaseForCapture(1.35)
+      - shot: 02-list-coming
+      - call: StepShowcaseForCapture(1.5)
       - wait: 2
-      - shot: 03-lit
-      - call: StepShowcaseForCapture(1.9)
-      - wait: 2
-      - shot: 04-list
+      - shot: 03-list
       - click: fs-row-3
       - wait: 2
-      - call: StepShowcaseForCapture(0.5)
+      - call: StepShowcaseForCapture(0.35)
       - wait: 2
-      - shot: 05-reel
-      - call: StepShowcaseForCapture(1.7)
+      - shot: 04-powers
+      - call: StepShowcaseForCapture(0.3)
       - wait: 2
-      - shot: 06-gem
-      - call: StepShowcaseForCapture(1.2)
+      - shot: 05-rest
+      - call: StepShowcaseForCapture(1.5)
       - wait: 2
-      - shot: 07-sheet
+      - shot: 06-sheet
       - click: fs-row-0
       - call: StepShowcaseForCapture(0.2)
       - click: fs-row-1
@@ -5961,10 +5941,10 @@ screens:
       - call: StepShowcaseForCapture(0.2)
       - call: StepShowcaseForCapture(3)
       - wait: 2
-      - shot: 08-all
+      - shot: 07-all
       - click: fs-go
       - wait: 5
-      - shot: 09-home
+      - shot: 08-home
 
   # ── 大会の順位の名声（issue #3524）。鳥取の夏を全勝し、決勝のあとの会話の最後の行に「優勝、名声 ＋6！」が出る ──
   - id: placing-fame-3524

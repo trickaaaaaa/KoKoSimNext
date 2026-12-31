@@ -39,7 +39,7 @@ namespace KokoSim.Unity.Match
             }
             _championTelop?.Hide();
             _championPaper.Open(page, national, shots, ring);
-            KokoSim.Unity.Audio.MatchSfx.PlayShowcaseLit();
+            KokoSim.Unity.Audio.MatchSfx.PlayChampionPaper();
         }
 
         /// <summary>紙面の形に合う写真を撮る。利き腕・打席・投法は、写す選手の打席の記録から取る。</summary>
