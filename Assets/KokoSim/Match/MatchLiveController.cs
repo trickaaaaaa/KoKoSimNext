@@ -348,6 +348,7 @@ namespace KokoSim.Unity.Match
         // と同じ値を上限にする（あちらより長く待たない＝二重の安全網にしない）。
         private bool _battedHoldActive;
         private float _battedHoldMin;   // この打球で、球が画面から出ても残す秒数（BattedMinWatchFor）
+        private float _battedHoldMax = BattedHoldSafetyCapSeconds;   // 球が画面に残っていても切り替える秒数（BattedMaxWatchFor）
         private float _battedHoldClock;
         public const float BattedHoldSafetyCapSeconds = 1.5f;   // 実測ツール（FoulReboundProbe）も読む
         // 伝令の3Dの場面（issue #1174/#1175）の打ち切り。通常は15秒前後で終わる＝その倍で切る。
@@ -375,6 +376,29 @@ namespace KokoSim.Unity.Match
                 first = play.Ball[1];
             }
             return Mathf.Clamp((float)(first.T1 - first.T0) - FieldLeadBeforeFirstTouchSeconds, 0f, BattedMinWatchSeconds);
+        }
+
+        /// <summary>野手が捕る前に、守備ビューで見せておく秒数と、対決ビューに残す上限の下限。</summary>
+        private const float FieldLeadBeforeFieldedSeconds = 1.0f, BattedMaxWatchFloorSeconds = 0.6f;
+
+        /// <summary>
+        /// 対決ビューに残す秒数の上限（design-18 §4.5-54）。バントや弱いゴロは画面から出ないので、1.5秒の上限まで棒立ちの投手を映し、
+        /// 見せた秒数も消えて、守備ビューが当たった瞬間から同じ球を流し直していた。野手が捕る1秒前には切り替え、走る所から見せる。
+        /// </summary>
+        internal static float BattedMaxWatchFor(PlaybackPlay play)
+        {
+            const float cap = BattedHoldSafetyCapSeconds - 0.05f;
+            if (play == null || play.Ball.Count < 2) return cap;
+            for (int i = 1; i < play.Ball.Count; i++)
+                if (play.Ball[i] is EndpointBallSegment { FromRole: { } who })
+                {
+                    float fielded = (float)(play.Ball[i - 1].T1 - play.Ball[0].T1);
+                    // 投手・捕手は対決ビューに映っている＝走り出すころに切り替える（映っているのに動かない絵にしない）。とっさのゴロは、そのぶん早く
+                    return who is KokoSim.Engine.Match.Field.FieldPosition.Pitcher or KokoSim.Engine.Match.Field.FieldPosition.Catcher
+                        ? Mathf.Clamp(fielded - BattedMaxWatchFloorSeconds, BattedMinWatchSeconds, BattedMaxWatchFloorSeconds)
+                        : Mathf.Clamp(fielded - FieldLeadBeforeFieldedSeconds, BattedMaxWatchFloorSeconds, cap);
+                }
+            return cap;
         }
 
         private bool IsNoDoubtHomeRun => _current?.Play?.HomeRun == KokoSim.Engine.Match.Timeline.HomeRunStyle.NoDoubt;
@@ -4067,7 +4091,7 @@ namespace KokoSim.Unity.Match
                     // 守備ビューで見せるファウル（issue #1074）もインプレーと同じく、球が画面から出たら切り替える
                     if (_battedHoldFoul != null)
                     {
-                        if (((_duelRig?.BattedOutOfFrame ?? true) && _battedHoldClock >= _battedHoldMin) || _battedHoldClock >= BattedHoldSafetyCapSeconds)
+                        if (((_duelRig?.BattedOutOfFrame ?? true) && _battedHoldClock >= _battedHoldMin) || _battedHoldClock >= _battedHoldMax)
                         {
                             _battedHoldActive = false;
                             var foul = _battedHoldFoul;
@@ -4087,7 +4111,7 @@ namespace KokoSim.Unity.Match
                         }
                         return;
                     }
-                    if (((_duelRig?.BattedOutOfFrame ?? true) && _battedHoldClock >= _battedHoldMin) || _battedHoldClock >= BattedHoldSafetyCapSeconds)
+                    if (((_duelRig?.BattedOutOfFrame ?? true) && _battedHoldClock >= _battedHoldMin) || _battedHoldClock >= _battedHoldMax)
                     {
                         _battedHoldActive = false;
                         EnterBattedBallOrHold();
@@ -4160,6 +4184,7 @@ namespace KokoSim.Unity.Match
                         // 無いので即座に結果保持へ入る。
                         // 「打った瞬間」の本塁打は球が画面の外でも据え置く＝打者を映したまま見送る（issue #704）
                         _battedHoldMin = BattedMinWatchFor(_current.Play);   // 振り終わりが見えるまで残す（issue #3473）
+                        _battedHoldMax = BattedMaxWatchFor(_current.Play);
                         if (_current.Play != null && DuelPacingActive
                             && (IsNoDoubtHomeRun || _battedHoldMin > 0f || !(_duelRig?.BattedOutOfFrame ?? true)))
                         {
@@ -4186,6 +4211,7 @@ namespace KokoSim.Unity.Match
                         var foul = _pendingFoulFlight;
                         _pendingFoulFlight = null;
                         _battedHoldMin = BattedMinWatchFor(foul);
+                        _battedHoldMax = BattedMaxWatchFor(foul);
                         if (_battedHoldMin > 0f || !_duelRig.BattedOutOfFrame)
                         {
                             _battedHoldActive = true;
@@ -5183,6 +5209,10 @@ namespace KokoSim.Unity.Match
             if (_prog != null) _duelRig.SetFieldIdentity(_prog.CurrentDefenseIdentity(_current.IsTop));
             _duelRig.SetFieldOutsBefore(_current.OutsBefore);   // 一塁手が捕った後、3アウト目なら力を抜く
             _duelRig.BeginFieldPlay(_current.Play, t0);
+            // 打者の情報・投球チャート・球速の札は、切り替えと同じコマで消す（次の Update を待つと、守備ビューに1コマ残る）
+            RefreshHudVisibility();
+            RefreshPitchLocationChart();
+            if (_pitchCallOn) HidePitchCall();
         }
 
         private void EndFieldPlay()

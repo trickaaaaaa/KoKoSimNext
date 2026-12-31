@@ -330,7 +330,7 @@ public static class BuntResolver
         => Math.Max(0.0, coverAtSeconds - HomePlayResolver.ResolveThrowPath(fielding.Situation, basePoint, c).ArriveAtSeconds);
 
     /// <summary>投手のフォロースルー復帰／捕手のしゃがみからの反応遅延（issue #1092）。それ以外の役割は0。</summary>
-    private static double RolePenaltySeconds(FieldPosition role, FieldingCoefficients fieldingCoeff, BaserunningCoefficients c)
+    internal static double RolePenaltySeconds(FieldPosition role, FieldingCoefficients fieldingCoeff, BaserunningCoefficients c)
         => role switch
         {
             FieldPosition.Pitcher => fieldingCoeff.PitcherFieldingReactionPenaltySeconds,

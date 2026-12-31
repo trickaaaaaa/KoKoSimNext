@@ -590,6 +590,8 @@ public static partial class TimelineBuilder
                                 ? Math.Max(arrive, Math.Min(wait, runnerAnchor - ReceiverSetSeconds))
                                 : Math.Max(arrive, wait);
                         }
+                        // 投手のゴロで余裕があるときは、一塁へ踏み出してから投げる
+                        if (firstOut && !play.RunningThrow) arrive += EasyThrowHoldSeconds(play.FielderRole, arrive, runnerAnchor);
                         firstThrowArriveAt = arrive;
                         ball.Add(new BallSegment
                         {
@@ -992,6 +994,9 @@ public static partial class TimelineBuilder
                     // 弱いゴロは行方を読むのに手間取って一歩目が遅れる（issue #2453）。判定はその遅れ込みで処理時刻を
                     // 決めているので、処理野手の出足にも同じ秒を足す（足さないと先に着いて球を待つ絵になる）。
                     if (isBallFielder && !play.IsFly) reaction += play.SoftGrounderReadSeconds;
+                    // 投手は投げ終わりの分だけ出遅れる。判定が数えている秒を絵にも足す（足さないと先に着いて棒立ちになる）
+                    var pitcherGrounder = isBallFielder && !play.IsFly && a.Position == FieldPosition.Pitcher;
+                    if (pitcherGrounder) reaction += PitcherLateStart(from, to, reachAt - ContactAt - reaction, speed, fieldingCoeff?.PitcherFieldingReactionPenaltySeconds ?? 0.0);
                     // 走路取りの巧さ（issue fielder-body-far-from-ball-at-catch 案C）: 判定は打球判断（守備の内訳・#2071）が50より上の野手に
                     // 滞空時間比例の到達猶予（CatchTimeBudget の routeFactor）を与える＝「脚力より長く走れる」ことにして
                     // いるので、絵の出足を接触＋反応にしたままだと体が落下点に届かない（守備80で 2%・最大 3.4m）。
@@ -1044,6 +1049,7 @@ public static partial class TimelineBuilder
                             : need < EasyJogMps ? Math.Min(speed, EasyJogMps)
                             : Math.Min(speed, need);
                     }
+                    if (pitcherGrounder) pace = PitcherGrounderPace(dist, reachAt - t0, speed);
                     var t1 = t0 + dist / pace;
                     IReadOnlyList<FielderMove>? afterLegs = null;
                     var chaseProfile = MoveProfile.Trapezoid;

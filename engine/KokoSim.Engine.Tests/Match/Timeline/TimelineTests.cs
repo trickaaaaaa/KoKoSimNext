@@ -305,7 +305,13 @@ public sealed class TimelineTests
         // 到達時刻(T1)は判定を決めたエンジンの値のまま（表示専用の修正で判定・帯には触れない）。
         // ただし一塁手の送球は、受け手の投手が一塁へ着くまで持って待つ（issue #672）＝判定より遅れうる。
         // その場合も判定の値より早くはならず、投げ始め(T0)が同じだけ後ろへずれるので上の速度は変わらない。
-        if (role == FieldPosition.FirstBase)
+        // 投手は、余裕があるときだけ踏み出してから投げる（最大0.35秒遅い・打者より0.75秒は先に着く。設計書18 §4.5-54）。
+        if (role == FieldPosition.Pitcher)
+        {
+            var judged = TimelineBuilder.ContactAt + play.ThrowArriveSeconds!.Value;
+            Assert.InRange(throwSeg.T1, judged - 1e-6, Math.Max(judged, Math.Min(judged + 0.35, tl.Runners.First(r => r.Label == "打").T1 - 0.75)) + 1e-6);
+        }
+        else if (role == FieldPosition.FirstBase)
             Assert.True(throwSeg.T1 >= TimelineBuilder.ContactAt + play.ThrowArriveSeconds!.Value - 1e-6, "受け手を待つ間で送球が判定より早く着いた");
         else
             Assert.Equal(TimelineBuilder.ContactAt + play.ThrowArriveSeconds!.Value, throwSeg.T1, 6);
@@ -2744,8 +2750,11 @@ public sealed class TimelineTests
         var contactAt = tl.Ball.Single(b => b.Kind == BallSegmentKind.Pitch).T1;
         var throwPath = HomePlayResolver.ResolveThrowPath(fielding.Situation, field.FirstBase, c);
         var throwSeg = tl.Ball.Single(b => b.Kind == BallSegmentKind.Throw);
-        Assert.Equal(contactAt + throwPath.ArriveAtSeconds, throwSeg.T1, 9);
-        Assert.Equal(contactAt + throwPath.ReleaseAtSeconds, throwSeg.T0, 9);
+        // 投手が余裕を持ってアウトにするときは、踏み出す分だけ（最大0.35秒）投げるのが遅い。速さは変わらず、打者より0.75秒は先に着く（設計書18 §4.5-54）
+        var easy = throwSeg.T1 - (contactAt + throwPath.ArriveAtSeconds);
+        Assert.InRange(easy, 0.0, 0.35 + 1e-9);
+        Assert.Equal(contactAt + throwPath.ReleaseAtSeconds + easy, throwSeg.T0, 9);
+        if (easy > 0) Assert.True(throwSeg.T1 <= tl.Runners.Single(r => r.Label == "打").T1 - 0.75 + 1e-6, "際どいのに投げるのを遅らせている");
 
         var roll = tl.Ball.Single(b => b.Kind == BallSegmentKind.Roll);
         Assert.Equal(contactAt + fielding.Situation.BallFieldedAtSeconds, roll.T1, 9);
