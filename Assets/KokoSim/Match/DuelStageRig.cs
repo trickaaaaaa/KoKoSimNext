@@ -1073,6 +1073,7 @@ namespace KokoSim.Unity.Match
         private Transform _capMount, _helmetMount;   // 被り物の位置オフセット枠（gear-head直下・実寸[m]）
         private Transform _cHelmetMount, _cMaskMount;   // 捕手のヘルメット・マスク（同上）
         private Transform _cChestMount;                 // 捕手の胸プロテクター（gear-chest直下）
+        private SkinnedMeshRenderer _cHarness;          // 同・背中で留めるベルト（issue #3558）
         private DuelChestTilt _cChestTilt;              // 肩と背骨の前傾へ毎コマ合わせる
 
         // 結果分岐の一発物クリップ（design-18 §7-2 第2弾。無いものはnull＝その分岐は待機のまま）
@@ -6899,14 +6900,8 @@ namespace KokoSim.Unity.Match
                             lp, shoulderScale, accent, layer);
                     }
                     }
-                    // 背面ストラップ: 肩から背中へ降りる縦帯2本＋背中の横バンド（バックルで留まる装具の記号）。
-                    // 濃色の細帯にして「体の一部」ではなくベルトに読ませる
-                    GearPart(c, PrimitiveType.Capsule, "strap-back-l",
-                        new Vector3(-0.075f, 0.055f, -0.095f), new Vector3(0.030f, 0.095f, 0.030f), dark, layer);
-                    GearPart(c, PrimitiveType.Capsule, "strap-back-r",
-                        new Vector3(0.075f, 0.055f, -0.095f), new Vector3(0.030f, 0.095f, 0.030f), dark, layer);
-                    GearPart(c, PrimitiveType.Cube, "strap-back-band",
-                        new Vector3(0f, -0.035f, -0.100f), new Vector3(0.24f, 0.035f, 0.015f), dark, layer);
+                    // 背中のベルト（issue #3558）: 上衣の面に貼り付く帯。球審はプロテクターを服の下に着るので付けない
+                    if (catcherGear) AttachCatcherHarness(actor, dark);
                 }
             }
 
@@ -7092,6 +7087,13 @@ namespace KokoSim.Unity.Match
             m.SetTriangles(tris, 0);
             m.RecalculateBounds();
             return m;
+        }
+
+        private void AttachCatcherHarness(Actor actor, Color color)
+        {
+            var body = DuelCatcherHarness.FindTorso(actor.Go, actor.Animator);
+            var go = body != null ? DuelCatcherHarness.Attach(body, actor.Animator, FlatMaterial(color)) : null; if (go == null) return;
+            _cHarness = go.GetComponent<SkinnedMeshRenderer>(); _meshes.Add(_cHarness.sharedMesh);
         }
 
         private GameObject GearMeshPart(GameObject container, Mesh mesh, string name,
