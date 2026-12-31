@@ -6309,7 +6309,6 @@ namespace KokoSim.Unity.Match
                 if (DuelTuning.InfieldFollowOnBall
                     && PlaybackEvaluator.BallAt(_fieldPlay, t + DuelTuning.InfieldBallFollowTauS) is { } ball)
                     aim = new Vector3((float)ball.X, Mathf.Max(FieldAimYMin, (float)ball.H * 0.5f), (float)ball.Y);
-                ApplyInfieldWildThrowMarkView(t, ref aim, ref frameH);   // issue #2592: 悪送球の「！」の間だけ投げた野手へカット
                 return;
             }
             if (_fieldInfieldFixed)
@@ -6349,26 +6348,6 @@ namespace KokoSim.Unity.Match
                     frameH = Mathf.Lerp(frameH, _errorCamFrameH, w);
                 }
             }
-        }
-
-        // ---- 内野の悪送球の「！」（issue #2592・オーナー決定 2026-12-25＝投げた野手へカット）----
-        // 球追いが「！」の据え枠より先に return する＝悪送球では野手が枠の外になる。
-        // 窓（約1.5秒）の間だけ投げた野手へカットして「！」を見せ、終われば球へ戻す。野手と球が離れている（悪送球）ときだけ。
-        /// <summary>エラー時刻の球が、エラーした野手から遠い（悪送球のように離れている）か。お手玉・トンネルは近い＝変えない。</summary>
-        private bool _errorFarFromBall;
-        private Vector3 _errorFielderAim;
-        private bool _errorWinShown;
-        /// <summary>悪送球の「！」でカットする場面か（内野の球追い＋窓＋野手と球が離れている）。</summary>
-        private bool WildThrowMarkViewActive =>
-            _fieldInfieldFollow && _errorFarFromBall
-            && _errorMarkRole.HasValue && !float.IsPositiveInfinity(_errorMarkAt);
-        private bool InErrorWindow(float t) => t >= _errorMarkAt && t <= _errorMarkAt + ErrorMarkSeconds;
-
-        private void ApplyInfieldWildThrowMarkView(float t, ref Vector3 aim, ref float frameH)
-        {
-            if (!WildThrowMarkViewActive || !InErrorWindow(t)) return;
-            aim = _errorFielderAim;
-            frameH = 10f;
         }
 
         /// <summary>マーク窓の出入りでカメラ枠をなじませる秒数（急なパン・ズームにしない）。</summary>
@@ -6453,7 +6432,7 @@ namespace KokoSim.Unity.Match
             // 据え位置カットもびっくりマークの窓の中で切らない（全景カットと同じ理由＝
             // マークを見せている1.5秒の間に視点そのものを変えない。窓の終わりへ寄せる）。
             // ⚠ 呼び出し順は BeginFieldPlay で PlanErrorMark → 本メソッドの順（_errorMarkAt が要る）
-            if (_errorMarkRole.HasValue && !float.IsPositiveInfinity(_errorMarkAt))
+            if (_errorMarkRole.HasValue && !float.IsPositiveInfinity(_errorMarkAt) && !_errorOnRelease)
             {
                 for (int i = 0; i < _fieldStationCuts.Count; i++)
                 {
@@ -6560,9 +6539,6 @@ namespace KokoSim.Unity.Match
             // 速度上限つきで寄せる（高さ=issue #399②-2、水平・ズーム=2026-08-05 監督報告で追加）。
             var station = FieldStationAt(ct);
             bool cut = t >= _fieldCamCutT || _fieldFrameHShown < 0f || station != _fieldStationShown;
-            bool wildWin = WildThrowMarkViewActive && InErrorWindow(ct);
-            if (wildWin != _errorWinShown) cut = true;
-            _errorWinShown = wildWin;
             _fieldStationShown = station;
             if (cut)
             {
@@ -6920,7 +6896,7 @@ namespace KokoSim.Unity.Match
             // 全景カットをびっくりマークの窓の中で切らない（2026-08-05 監督報告「カメラが見づらい・
             // 切り替えが早い」。実測: エラーの1秒後＝窓のど真ん中で回転298°/s・画角2273°/sのカットが
             // 直撃していた）。窓の終わり＝マーク消灯と同時に切る（据え→カットの2拍子に整える）
-            if (_errorMarkRole.HasValue && !float.IsPositiveInfinity(_errorMarkAt)
+            if (_errorMarkRole.HasValue && !float.IsPositiveInfinity(_errorMarkAt) && !_errorOnRelease
                 && _fieldCamCutT > _errorMarkAt - ErrorMarkCamBlendSeconds
                 && _fieldCamCutT < _errorMarkAt + ErrorMarkSeconds)
             {
@@ -7204,14 +7180,36 @@ namespace KokoSim.Unity.Match
         private Material[] _errorMarkMats;
         private FieldPosition? _errorMarkRole;
         private float _errorMarkAt = float.PositiveInfinity;
+        /// <summary>内野手の悪送球（「！」は球を離した瞬間・カメラは球を追ったまま。issue #3582）。</summary>
+        private bool _errorOnRelease;
         private const float ErrorMarkSeconds = 1.5f;
         /// <summary>撮影レシピの probes 用: エラーの「！」を付ける役と時刻（issue #1247 項目2）。</summary>
         public string ErrorMarkForCapture => _errorMarkRole == null ? "なし" : _errorMarkRole + " @" + _errorMarkAt.ToString("0.00");
+        /// <summary>検査用: 「！」の画面上の高さ[px]。出ていなければ 0。</summary>
+        public float ErrorMarkScreenPxForTest => _errorMark == null || !_errorMark.activeSelf || _camera == null ? 0f
+            : ((Vector2)(_camera.WorldToScreenPoint(_errorMark.transform.position + _camera.transform.up * (ErrorMarkHeightM * _errorMark.transform.localScale.y))
+                         - _camera.WorldToScreenPoint(_errorMark.transform.position))).magnitude;
+
+        /// <summary>撮影レシピの probes 用: 「！」と球が画面のどこにあるか（0〜1の外＝画面の外。issue #3582）。</summary>
+        public string ErrorMarkViewForCapture()
+        {
+            string At(Vector3 w)
+            {
+                var v = _camera.WorldToViewportPoint(w);
+                bool inside = v.z > 0f && v.x > 0f && v.x < 1f && v.y > 0f && v.y < 1f;
+                return v.x.ToString("0.00") + "," + v.y.ToString("0.00") + (inside ? " 中" : " 外");
+            }
+            if (_camera == null) return "なし";
+            return "！=" + (_errorMark != null && _errorMark.activeSelf ? At(_errorMark.transform.position) : "なし")
+                 + " 球=" + (_ball != null && _ball.activeSelf ? At(_ball.transform.position) : "なし");
+        }
         private const float ErrorMarkAboveHeadM = 0.35f;
         /// <summary>マークの見た目の全高[m]（可読性スケールの基準。棒0.75+点=原点〜0.75）。</summary>
         private const float ErrorMarkHeightM = 0.75f;
         /// <summary>画面上で保証するマークの高さ[px]（球の BallMinScreenPx と同じ考え方の下限）。</summary>
         private const float ErrorMarkMinScreenPx = 28f;
+        /// <summary>同・内野手の悪送球。カメラが球を追って約0.5秒で画面から出るので、2倍にして目に入るようにする（オーナー決定 2026-12-31「B」・issue #3582）。</summary>
+        private const float WildThrowMarkMinScreenPx = 56f;
         /// <summary>見かけ倍率の上限（全景で巨大な棒にならないための歯止め）。</summary>
         private const float ErrorMarkMaxScaleGain = 6f;
 
@@ -7272,15 +7270,24 @@ namespace KokoSim.Unity.Match
             // 遅らせるのは特定が終わった後。以降の据え枠・カメラ窓・カット遅延はみな遅延後の時刻に乗る
             // トンネル（issue #2285）は遅らせない＝球がグラブの下を抜けた瞬間に「！」を出す（オーナー指示 2026-12-12）。
             // 抜かれた野手は構えたまま振り返るだけなので、遅らせると「抜けた後しばらくして出る」絵になる
-            if (!float.IsPositiveInfinity(_errorMarkAt) && !IsTunnelAt(play, _errorMarkAt))
-                _errorMarkAt += (float)PlaybackEvaluator.ErrorMarkDelaySeconds;
+            // 内野手の悪送球は、球を離した瞬間に出し、カメラは球を追い続ける（issue #3582・オーナー決定 2026-12-31。それまでは球が塁を抜けた
+            // 0.5秒後に投げた野手へ切り替えて出していて、球がどうなったか分からなかった・#2592）
+            _errorOnRelease = false;
+            if (!float.IsPositiveInfinity(_errorMarkAt))
+            {
+                if (PlaybackEvaluator.InfieldWildThrowReleaseTime(play, _errorMarkAt) is { } release)
+                {
+                    _errorMarkAt = (float)release;
+                    _errorOnRelease = true;
+                }
+                else if (!IsTunnelAt(play, _errorMarkAt)) _errorMarkAt += (float)PlaybackEvaluator.ErrorMarkDelaySeconds;
+            }
 
             // マーク窓の据え枠を前計算する（ComputeFieldFrame が窓の間これに据える）。
             // 収めるのは①エラーした野手 ②エラー時刻の球 ③窓終端の球（転がり先。球が先に消える
             // プレーでは手前の時刻へ落ちる）。枠は動かさない＝球は枠の中で転がる
             _errorCamFrameH = 0f;
-            _errorFarFromBall = false;
-            if (_errorMarkRole != null)
+            if (_errorMarkRole != null && !_errorOnRelease)
             {
                 var pts = new System.Collections.Generic.List<Vector2>(3);
                 var fp = PlaybackEvaluator.FielderAt(play, _errorMarkRole.Value, _errorMarkAt);
@@ -7293,8 +7300,6 @@ namespace KokoSim.Unity.Match
                 var min = pts[0]; var max = pts[0];
                 foreach (var p in pts) { min = Vector2.Min(min, p); max = Vector2.Max(max, p); }
                 var c = (min + max) * 0.5f;
-                _errorFielderAim = new Vector3(pts[0].x, FieldAimYMin + 0.6f, pts[0].y);
-                _errorFarFromBall = pts.Count > 1 && Vector2.Distance(pts[0], pts[1]) > 8f;
                 _errorCamAim = new Vector3(c.x, FieldAimYMin, c.y);
                 // 対角で収める＝縦横どちらへ散っても入る。縦寸へは最悪アスペクト(4:3)換算（安全側）
                 _errorCamFrameH = Mathf.Max(12f,
@@ -7330,7 +7335,7 @@ namespace KokoSim.Unity.Match
                 if (sa.z > 0f)
                 {
                     var px = Mathf.Abs(sb.y - sa.y);
-                    if (px > 0.001f) scale = Mathf.Min(Mathf.Max(1f, ErrorMarkMinScreenPx / px), ErrorMarkMaxScaleGain);
+                    if (px > 0.001f) scale = Mathf.Min(Mathf.Max(1f, (_errorOnRelease ? WildThrowMarkMinScreenPx : ErrorMarkMinScreenPx) / px), ErrorMarkMaxScaleGain);
                 }
                 _errorMark.transform.localScale = Vector3.one * scale;
             }
