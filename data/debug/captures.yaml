@@ -3556,7 +3556,7 @@ captures:
     force: WildThrowHome
     attempts: 3
     shots: [release+3.0]
-    video: {from: release+1.0, to: release+5.6, fps: 30}
+    video: {from: release-0.4, to: end, fps: 30}
   - id: wild-throw-third-2327
     name: "右前打で一塁走者を三塁へ・送球が逸れて三塁手の後ろへ抜ける（issue #2327）"
     scenario: steal-sign-lab
@@ -3564,7 +3564,7 @@ captures:
     force: WildThrowThird
     attempts: 3
     shots: [release+1.0]
-    video: {from: release-0.6, to: release+3.2, fps: 30}
+    video: {from: release-0.4, to: end, fps: 30}
   - id: wild-pivot-2327
     name: "併殺の転送（二塁→一塁）が逸れて一塁手の後ろへ抜け、打者が二塁へ（issue #2327 A2）"
     scenario: of-grounder-runner-lf-lab

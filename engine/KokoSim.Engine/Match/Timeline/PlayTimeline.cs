@@ -273,6 +273,11 @@ public sealed record JudgementEvent
     /// 取り損ないの瞬間（「！」マーク・寄りカメラの起点）、テロップは打者が一塁でセーフになった瞬間。
     /// </summary>
     public double? DisplayT { get; init; }
+    /// <summary>
+    /// 文字を画面に出さない判定（表示専用）。いまは外野からの返球の悪送球だけ＝打者はエラーで出塁したわけではないので「エラー」の文字は出さず、
+    /// 投げた人の頭の上の「！」だけにする（オーナー決定 2026-12-31）。
+    /// </summary>
+    public bool Silent { get; init; }
 
     /// <summary>
     /// エラーの「！」マーク・寄りカメラを取り損ないの物理時刻からどれだけ遅らせるか[s]

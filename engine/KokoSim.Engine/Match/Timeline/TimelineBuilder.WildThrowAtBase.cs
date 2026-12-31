@@ -46,6 +46,17 @@ public static partial class TimelineBuilder
     }
 
     /// <summary>
+    /// この送球が、外野からの返球か（外野手が投げた・外野手から受けた中継の内野手が投げた）。安打や飛球で走者が余分に進むだけの悪送球で、
+    /// 打者はエラーで出塁していない＝「エラー」の文字は出さず、投げた瞬間の「！」だけにする（オーナー決定 2026-12-31・設計書14 P1-6）。
+    /// </summary>
+    private static bool IsReturnFromTheOutfield(IReadOnlyList<BallSegment> ball, int index)
+    {
+        for (var i = index; i >= 0; i--)
+            if (ball[i] is { Kind: BallSegmentKind.Throw, FromRole: FieldPosition.LeftField or FieldPosition.CenterField or FieldPosition.RightField }) return true;
+        return false;
+    }
+
+    /// <summary>
     /// 塁（一塁・二塁・三塁・本塁）へ投げた送球を悪送球の絵に描き替える（issue #2327）。最後にその塁へ届く送球の区間を探し、
     /// 受け手が捕り損ねて球が後ろへ抜ける区間へ置き換える。受け手は置き換える送球の宛先の野手（その塁に実際に入った野手。
     /// 中堅・右翼のフライの二塁への戻し送球なら遊撃手）で、宛先が無いときだけ <paramref name="receiver"/>（塁の担当）を使う
@@ -160,7 +171,7 @@ public static partial class TimelineBuilder
 
         var judgements = new List<JudgementEvent>(timeline.Judgements)
         {
-            new() { Label = runnerLabel, T = tBase, Kind = JudgementKind.Error },
+            new() { Label = runnerLabel, T = tBase, Kind = JudgementKind.Error, Silent = IsReturnFromTheOutfield(timeline.Ball, index) },
         };
 
         var moves = new List<FielderMove>(timeline.Moves);

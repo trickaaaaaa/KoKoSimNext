@@ -81,26 +81,26 @@ public sealed class ErrorFielderFromBallTests
         var play = PlayOf(
             Seg(BallSegmentKind.Throw, 2.0, 2.5, FieldPosition.Shortstop, FieldPosition.SecondBase, "second"),
             Seg(BallSegmentKind.Throw, 2.9, 3.8, who));
-        Assert.Equal(2.9, PlaybackEvaluator.InfieldWildThrowReleaseTime(play, 3.4));
+        Assert.Equal(2.9, PlaybackEvaluator.WildThrowReleaseTime(play, 3.4));
     }
 
     [Theory]
     [InlineData(FieldPosition.LeftField)]
     [InlineData(FieldPosition.CenterField)]
     [InlineData(FieldPosition.RightField)]
-    public void OutfieldWildThrow_KeepsItsOldTiming(FieldPosition who)
-        => Assert.Null(PlaybackEvaluator.InfieldWildThrowReleaseTime(PlayOf(Seg(BallSegmentKind.Throw, 4.0, 6.0, who)), 5.8));
+    public void OutfieldWildThrow_IsMarkedAtTheRelease_Too(FieldPosition who)
+        => Assert.Equal(4.0, PlaybackEvaluator.WildThrowReleaseTime(PlayOf(Seg(BallSegmentKind.Throw, 4.0, 6.0, who)), 5.8));
 
     [Fact]
     public void FumbleAndGoodThrows_AreNotWildThrows()
     {
         // お手玉のあとの返球・塁に届いた送球（受け手が落とした）は、悪送球ではない
-        Assert.Null(PlaybackEvaluator.InfieldWildThrowReleaseTime(PlayOf(
+        Assert.Null(PlaybackEvaluator.WildThrowReleaseTime(PlayOf(
             Seg(BallSegmentKind.Roll, 2.0, 2.4, FieldPosition.Shortstop),
             Seg(BallSegmentKind.Throw, 4.5, 5.2, FieldPosition.LeftField, FieldPosition.SecondBase)), 2.0));
-        Assert.Null(PlaybackEvaluator.InfieldWildThrowReleaseTime(PlayOf(
+        Assert.Null(PlaybackEvaluator.WildThrowReleaseTime(PlayOf(
             Seg(BallSegmentKind.Throw, 2.2, 3.0, FieldPosition.ThirdBase, FieldPosition.FirstBase, "first"),
             Seg(BallSegmentKind.Roll, 3.0, 3.6, FieldPosition.FirstBase)), 3.0));
-        Assert.Null(PlaybackEvaluator.InfieldWildThrowReleaseTime(PlayOf(), 1.0));
+        Assert.Null(PlaybackEvaluator.WildThrowReleaseTime(PlayOf(), 1.0));
     }
 }

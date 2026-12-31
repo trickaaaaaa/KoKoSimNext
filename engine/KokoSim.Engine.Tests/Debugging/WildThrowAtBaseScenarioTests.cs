@@ -66,27 +66,56 @@ public sealed class WildThrowAtBaseScenarioTests
     }
 
     /// <summary>
-    /// 本物のプレーで、「！」の時刻が投げた瞬間になる（内野手だけ・issue #3582）。投げた瞬間＝エラーの時刻（塁に着くはずだった時刻）より前で、
+    /// 本物のプレーで、「！」の時刻が投げた瞬間になる（内野手も外野手も・issue #3582）。投げた瞬間＝エラーの時刻（塁に着くはずだった時刻）より前で、
     /// その時の球は投げた野手の手元にある。外野からの返球は今までどおり（null）。
     /// </summary>
     [Theory]
-    [InlineData("of-grounder-runner-lf-lab", ForcedOutcome.WildPivotDoublePlay, true)]
-    [InlineData("of-home-throw-single-2329", ForcedOutcome.WildThrowHome, false)]
-    [InlineData("steal-sign-lab", ForcedOutcome.WildThrowThird, false)]
-    public void TheMarkTime_IsTheRelease_OnlyForInfielders(string scenario, ForcedOutcome force, bool infield)
+    [InlineData("of-grounder-runner-lf-lab", ForcedOutcome.WildPivotDoublePlay, 2.0)]
+    [InlineData("of-home-throw-single-2329", ForcedOutcome.WildThrowHome, 4.0)]
+    [InlineData("steal-sign-lab", ForcedOutcome.WildThrowThird, 4.0)]
+    public void TheMarkTime_IsTheRelease(string scenario, ForcedOutcome force, double longestFlight)
     {
         var (e, tried) = FirstWild(scenario, force, 30);
         Assert.True(e is not null, $"{tried} シードで悪送球が出ない");
         var play = PlayTimelineAdapter.ToPlaybackPlay(e!.Timeline!);
         var error = play.Judgements.Last(j => j.Kind == JudgementKind.Error);
-        var release = PlaybackEvaluator.InfieldWildThrowReleaseTime(play, error.T);
-        Assert.Equal(infield, release is not null);
-        if (release is not { } at) return;
-        Assert.InRange(error.T - at, 0.2, 2.0);
+        var release = PlaybackEvaluator.WildThrowReleaseTime(play, error.T);
+        var at = Assert.NotNull(release);
+        Assert.InRange(error.T - at, 0.2, longestFlight);
         var who = PlaybackEvaluator.ErrorFielderFromBall(play, error.T)!.Value;
         var ball = PlaybackEvaluator.BallAt(play, at)!.Value;
         var man = PlaybackEvaluator.FielderAt(play, who, at).Pos;
         Assert.InRange(Math.Sqrt(Math.Pow(ball.X - man.X, 2) + Math.Pow(ball.Y - man.Y, 2)), 0, 2.5);
+    }
+
+    /// <summary>
+    /// 外野からの返球の悪送球は、「エラー」の文字を出さない（オーナー決定 2026-12-31。打者はエラーで出塁したわけではない）。中継の内野手が投げた
+    /// 球も同じ。「！」と失策の記録は残る。併殺の転送など、内野の中だけの悪送球は今までどおり出す。
+    /// </summary>
+    [Theory]
+    [InlineData("of-home-throw-single-2329", ForcedOutcome.WildThrowHome, true)]
+    [InlineData("steal-sign-lab", ForcedOutcome.WildThrowThird, true)]
+    [InlineData("of-grounder-runner-lf-lab", ForcedOutcome.WildPivotDoublePlay, false)]
+    public void AWildReturnFromTheOutfield_ShowsNoErrorCall(string scenario, ForcedOutcome force, bool silent)
+    {
+        Assert.True(DebugScenarioLoader.LoadFromRepoOrEmpty().TryGet(scenario, out var def), scenario + " が無い");
+        int seen = 0, relayed = 0;
+        for (ulong seed = 1; seed <= 60; seed++)
+        {
+            var built = ScenarioBuilder.Build(def! with { Seed = null }, new GameContext { CaptureTimelines = true }, seed);
+            var prog = new MatchProgression(built.Away, built.Home, built.Ctx, built.Seed, built.Start);
+            prog.ForceNext(force);
+            while (prog.PlayLog.Count == 0 && prog.AdvancePitch() == AdvancePitchResult.Pitch) { }
+            if (prog.PlayLog.FirstOrDefault() is not { ThrowErrors.Count: 1, Timeline: { } tl } e) continue;
+            if (tl.Ball.FirstOrDefault(b => b.WildThrow is not null) is not { } wild || tl.Judgements.Count(j => j.Kind == JudgementKind.Error) != 1) continue;
+            seen++;
+            if (silent && e.ThrowErrors[0].Role is not (FieldPosition.LeftField or FieldPosition.CenterField or FieldPosition.RightField)) relayed++;
+            var play = PlayTimelineAdapter.ToPlaybackPlay(tl);
+            var shown = Enumerable.Range(0, (int)(play.Dur * 50) + 50).Any(i => PlaybackEvaluator.JudgementAt(play, i * 0.02, 0.6) is { Kind: JudgementKind.Error });
+            Assert.True(shown != silent, $"種{seed}: 「エラー」が{(shown ? "出た" : "出ない")}（投げたのは {e.ThrowErrors[0].Role}・{wild.T0:F1}秒）");
+        }
+        Assert.True(seen >= 10, $"悪送球 {seen}");
+        if (force == ForcedOutcome.WildThrowHome) Assert.True(relayed >= 1, "中継の内野手が投げた悪送球が1つも無い");
     }
 
     [Theory]
