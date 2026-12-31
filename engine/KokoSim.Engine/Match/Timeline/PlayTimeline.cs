@@ -332,6 +332,17 @@ public sealed record PlayTimeline
     public double? OutfieldFumbleAt { get; init; }
 
     /// <summary>
+    /// 余裕のセーフで、中継の内野手が本塁への返球を捕って止めた時刻（絵の時刻・表示専用）。球はそこで終わり、カメラは還ってくる走者へ移る。
+    /// null＝止めていない。
+    /// </summary>
+    public double? HomeThrowCutAt { get; init; }
+
+    /// <summary>
+    /// 本塁へ還った走者が余裕のセーフか（表示専用）。走者は本塁を踏んで駆け抜け、捕手は通り道を空けて本塁の前に立つ。
+    /// </summary>
+    public bool HomeEasySafe { get; init; }
+
+    /// <summary>
     /// 内野手が球を弾く時刻（絵の時刻・表示専用・issue #2594）。捕球ミスを拾い直してアウト（#817）＝捕球点の区間の終わり、
     /// 一塁手の捕球ミス（Receive・#810）＝送球の区間の終わり。判定（<see cref="Judgements"/>）には弾いた時刻が無い打席があるので別に渡す。
     /// null＝内野手の弾きではない。

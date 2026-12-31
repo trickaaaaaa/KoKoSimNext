@@ -4404,13 +4404,27 @@ captures:
     video: {from: judgement-2.6, to: end, fps: 30}
     probes: [TagOutDiag, FielderDiag, FieldCatchDiag]
   - id: home-offline-safe-3550
-    name: "本塁返球が一塁側へ約3.4mそれ、タッチがあと0.2秒間に合わずセーフ（issue #3550）"
+    name: "本塁返球が一塁側へ約3.2mそれ、タッチがあと0.2秒間に合わずセーフ（issue #3550）"
     scenario: home-offline-safe-lab
     manager: home
     view: panel
     attempts: 1
     video: {from: judgement-2.6, to: end, fps: 30}
     probes: [TagOutDiag, FielderDiag, FieldCatchDiag]
+  - id: home-easy-cut
+    name: "余裕の生還・中継の内野手が本塁への返球を捕って止める"
+    scenario: home-easy-cut-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: release-0.3, to: end, fps: 30}
+  - id: home-easy-late
+    name: "余裕の生還・本塁まで投げるが走者が先に着く"
+    scenario: home-easy-late-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: release-0.3, to: end, fps: 30}
 
   # ── 2アウト・フルカウントの自動スタート（issue #3567）──
   - id: full-count-single-3567

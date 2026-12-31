@@ -3283,7 +3283,8 @@ public static partial class GameEngine
                     // ここで本塁への演出用送球を描くと、実際にアウトを取った送球が下のブロックで
                     // 握りつぶされてしまう（issue outfield-hit-home-safe-and-third-out-throw-missing）。
                     timeline = Match.Timeline.TimelineBuilder.AppendBackHomeThrows(
-                        timeline, bhPlay, ctx.Field, s.T1, runnerOut: false, paBaserunning, tagScatter: SafeAtHomeScatter(runnerMoves));
+                        timeline, bhPlay, ctx.Field, s.T1, runnerOut: false, paBaserunning, tagScatter: SafeAtHomeScatter(runnerMoves),
+                        safeChance: SafeAtHomeChance(runnerMoves));
                     homeThrowAdded = true;
                 }
             }
@@ -3931,6 +3932,10 @@ public static partial class GameEngine
     /// </summary>
     private static Match.Fielding.ThrowScatterModel.Scatter? SafeAtHomeScatter(IReadOnlyList<RunnerMove> moves)
         => moves.Any(m => m.WildThrowBy is not null) ? null : moves.LastOrDefault(m => m.ToBase == 4 && !m.Out && m.ThrowScatter is not null)?.ThrowScatter;
+
+    /// <summary>本塁の勝負に勝って還った走者の、判定の上での生還の見込み。選ぶ走者は <see cref="SafeAtHomeScatter"/> と同じ。</summary>
+    private static double? SafeAtHomeChance(IReadOnlyList<RunnerMove> moves)
+        => moves.Any(m => m.WildThrowBy is not null) ? null : moves.LastOrDefault(m => m.ToBase == 4 && !m.Out && m.HomeSafeChance is not null)?.HomeSafeChance;
 
     /// <summary>
     /// 本塁以外（三塁等）で憤死した走者がこの打球にいるか（issue

@@ -92,6 +92,8 @@ public static class PlayTimelineAdapter
             CatchMargin = t.CatchMarginSeconds,
             Fumbled = t.FumbledCatch,
             OutfieldFumbleAt = t.OutfieldFumbleAt,
+            HomeThrowCutAt = t.HomeThrowCutAt,
+            HomeEasySafe = t.HomeEasySafe,
             InfieldFumbleAt = t.InfieldFumbleAt,
             BobbleError = t.BobbleError,
             RunningThrowBy = RunningThrowOf(t),

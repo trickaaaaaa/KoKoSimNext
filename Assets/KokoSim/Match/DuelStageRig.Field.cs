@@ -5254,11 +5254,21 @@ namespace KokoSim.Unity.Match
         {
             lastIdx = LastNonWalkBackIndex(r);
             bagIdx = lastIdx;
+            if (OverrunsHome(r)) return;   // 本塁の駆け抜けは最後の1本（一塁から還った走者は、一塁から出るレッグも持つ）
             for (int i = 1; i <= lastIdx; i++)
             {
                 double fx = r.Segs[i].From.X - FieldDiagramGeometry.First.X, fz = r.Segs[i].From.Y - FieldDiagramGeometry.First.Y;
                 if (fx * fx + fz * fz < 1.0) { bagIdx = i; return; }
             }
+        }
+
+        /// <summary>この走者が、本塁を踏んで駆け抜けるか（<see cref="AddHomeOverrunLegs"/> が足したレッグで終わる）。</summary>
+        private static bool OverrunsHome(PlaybackRunner r)
+        {
+            if (r?.Segs == null || r.Segs.Count < 2) return false;
+            var last = r.Segs[r.Segs.Count - 1]; var before = r.Segs[r.Segs.Count - 2];
+            return System.Math.Abs(last.From.X) + System.Math.Abs(last.From.Y) < 0.5 && System.Math.Abs(before.To.X) + System.Math.Abs(before.To.Y) < 0.5
+                && !PlaybackDisplaySync.IsStationaryLeg(before) && !PlaybackDisplaySync.IsStationaryLeg(last);
         }
 
         /// <summary>この走者が、本塁でタッチアウトになるか（<see cref="HomeOutBack"/> の対象）。</summary>
@@ -5354,7 +5364,7 @@ namespace KokoSim.Unity.Match
             // 到達の予定。**絶対時刻で判定する**（途中の時刻から再生しても同じ絵）
             float t1;
             bool outAtEnd, closeCall, force, returning;
-            bool firstBaseArrival = IsBatterArrivingAtFirst(r);
+            bool firstBaseArrival = IsBatterArrivingAtFirst(r) || OverrunsHome(r);   // 塁を踏んで駆け抜ける（一塁・余裕の本塁）
             if (!st.ArriveFired && RunnerFinal(r, out t1, out outAtEnd, out closeCall, out force, out returning))
             {
                 if (firstBaseArrival)
@@ -6660,6 +6670,41 @@ namespace KokoSim.Unity.Match
             return list == null ? play : play with { Runners = list };
         }
 
+        /// <summary>余裕で還った走者が、本塁の先まで駆け抜ける距離[m]と、続けて還る走者どうしの間[m]。</summary>
+        private const float HomeOverrunDistanceM = 4.0f, HomeOverrunGapM = 1.6f;
+
+        /// <summary>
+        /// 余裕のセーフ（<see cref="PlaybackPlay.HomeEasySafe"/>）で還る走者に、本塁を踏んで駆け抜けるレッグを足す（表示専用）。足さないと、
+        /// 走者は本塁の上で止まる。先に還った走者ほど遠くまで抜ける＝続けて還っても重ならない。得点の時刻は engine の本塁に着く時刻のまま。
+        /// </summary>
+        private static PlaybackPlay AddHomeOverrunLegs(PlaybackPlay play)
+        {
+            if (!play.HomeEasySafe || play.Runners == null) return play;
+            var home = new List<int>();
+            for (int i = 0; i < play.Runners.Count; i++)
+            {
+                var s = play.Runners[i].Segs; if (s == null || s.Count == 0) continue;
+                var l = s[s.Count - 1];
+                if (System.Math.Abs(l.To.X) + System.Math.Abs(l.To.Y) < 0.5 && !l.OutAtEnd && !l.CloseCall && !PlaybackDisplaySync.IsStationaryLeg(l)) home.Add(i);
+            }
+            if (home.Count == 0) return play;
+            home.Sort((a, b) => play.Runners[b].Segs[play.Runners[b].Segs.Count - 1].T1.CompareTo(play.Runners[a].Segs[play.Runners[a].Segs.Count - 1].T1));
+            var list = new List<PlaybackRunner>(play.Runners);
+            for (int k = 0; k < home.Count; k++)
+            {
+                var r = list[home[k]]; var l = r.Segs[r.Segs.Count - 1];
+                double dx = l.To.X - l.From.X, dz = l.To.Y - l.From.Y, len = System.Math.Sqrt(dx * dx + dz * dz); if (len < 1e-6) continue;
+                double far = HomeOverrunDistanceM + HomeOverrunGapM * k, speed = len / System.Math.Max(0.05, l.T1 - l.T0);
+                var segs = new List<PlaybackRun>(r.Segs)
+                {
+                    new PlaybackRun(l.T1, l.T1 + System.Math.Max(0.3, 2.0 * far / System.Math.Max(1.0, speed)), l.To,
+                        new PlaybackVec(l.To.X + dx / len * far, l.To.Y + dz / len * far)),
+                };
+                list[home[k]] = r with { Segs = segs };
+            }
+            return play with { Runners = list };
+        }
+
         /// <summary>
         /// 3Dの守備ビュー用に、決着後の定位置復帰レッグ（Backup/Cutoff の戻り・寄った内野手の戻り
         /// [Issue #336②]）を取り除いた <see cref="PlaybackPlay"/> を作る（issue #406①）。
@@ -6729,6 +6774,7 @@ namespace KokoSim.Unity.Match
             if (!DuelTuning.BatterOverrunLegOffForCapture)
 #endif
                 play = AddBatterOverrunLeg(play);
+            play = AddHomeOverrunLegs(play);   // 余裕で還る走者は、本塁を踏んで駆け抜ける
             // 走りながら投げる野手は持ち替えでもたつかない（握り替えの窓が短い場面だけが対象・issue #3288）
             _stepThrow = PlanStepThrow(ref play);
             _bobble = DuelTuning.HandleBobbleEnabled && !_rt.Active && !_stepThrow.On ? HandleBobblePlanner.Plan(play) : HandleBobble.NoneValue;

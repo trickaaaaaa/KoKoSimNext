@@ -3488,9 +3488,11 @@ public static partial class TimelineBuilder
     public static PlayTimeline AppendBackHomeThrows(
         PlayTimeline timeline, FieldingPlay play, FieldGeometry field, double homeArriveAnchor, bool runnerOut,
         BaserunningCoefficients? coefficients = null, bool forceAtHome = false,
-        ThrowScatterModel.Scatter? tagScatter = null)
+        ThrowScatterModel.Scatter? tagScatter = null, double? safeChance = null)
     {
         var c = coefficients ?? new BaserunningCoefficients();
+        var easySafe = !runnerOut && safeChance > HomeCloseSafeMaxChance;
+        if (easySafe) tagScatter = null;   // 余裕のセーフはタッチを争わない
         var fieldPoint = FieldPointOf(play);
         var throwFrom = CaughtPointOf(play);
         var fieldedAt = ContactAt + (play.FieldedAtSeconds ?? play.HangTimeSeconds);
@@ -3518,7 +3520,8 @@ public static partial class TimelineBuilder
         var lateralM = (tagScatter?.LateralCm ?? 0.0) / 100.0;
         var tagSeconds = tagScatter is { } ts
             ? HomeTagModel.TagSeconds(situation.BallFieldedPoint, lateralM, ts.VerticalCm, c) : c.HomeTagSeconds;
-        var tagAnchor = homeArriveAnchor - tagSeconds;
+        // 余裕のセーフは、球の到着そのものを走者の到着より後にする（タッチの間を引かない）。
+        var tagAnchor = easySafe ? homeArriveAnchor : homeArriveAnchor - tagSeconds;
 
         // 中継: カットマン位置は陣形ルールが実際に配置した中継野手と同一座標ソースにする（#136）。
         // 陣形は送球先を知らず中継を二塁寄りに置くので、判定と同じ理論位置（捕球点→本塁の直線上）へ引き直す。
@@ -3533,6 +3536,9 @@ public static partial class TimelineBuilder
             path.HasRelay ? path.CutoffPoint.Z : fieldPoint.Z * c.CutoffFractionFromHome);
         timeline = AimCutoffAtThrowLine(timeline, linePoint);
         var arm = ThrowSpeedOf(play);
+        if (easySafe) timeline = timeline with { Moves = ClearPlateForRunner(timeline), HomeEasySafe = true };
+        if (safeChance > HomeCutMinChance && easySafe && CutHomeThrow(timeline, play, path, fieldPoint, throwFrom, homeArriveAnchor, arm, transferFactor, c) is { } cutPicture)
+            return cutPicture;
         var relayDrawn = path.HasRelay;
         if (!relayDrawn && !runnerOut && Distance(fieldPoint, Home) > FieldGeometry.OutfieldBoundaryM)
         {
@@ -3580,9 +3586,9 @@ public static partial class TimelineBuilder
         var plan = PlanThrowChain(releaseAt, homeArrive, leg1, leg2, relayHold, cutoff is not null, caps);
 
         var ball = new List<BallSegment>(timeline.Ball);
-        AddThrowChain(ball, throwFrom, Home, cutoff, plan,
+        AddThrowChain(ball, throwFrom, easySafe ? ClearCatchPoint(cutoff ?? throwFrom) : Home, cutoff, plan,
             play.FielderRole, FindCutoffFielderRole(timeline),
-            CoverRoleAt(timeline, Home, FieldPosition.Catcher), "home");
+            easySafe ? FieldPosition.Catcher : CoverRoleAt(timeline, Home, FieldPosition.Catcher), "home");
         var moves = timeline.Moves;
         if (tagScatter is { } scatter)
         {
@@ -3615,6 +3621,92 @@ public static partial class TimelineBuilder
             ? RetimeForceOutToThrowArrive(timeline.Runners, timeline.Judgements, Home, homeArrive)
             : timeline.Judgements;
         return timeline with { Ball = ball, Moves = moves, Captions = captions, Duration = duration, Judgements = homeJudgements };
+    }
+
+    /// <summary>
+    /// 本塁のセーフを「際どい」絵にする、判定の上での生還の見込みの上限（オーナー決定 2026-12-31「絵を判定に合わせる」）。これを超える
+    /// セーフは、球が走者より先に着く絵にしない。見込みの式の幅から、本塁は約0.43秒・犠飛は約0.69秒の余裕に当たる。表示専用。
+    /// </summary>
+    internal const double HomeCloseSafeMaxChance = 0.85;
+
+    /// <summary>
+    /// 生還の見込みがこれを超える余裕のセーフは、中継の内野手が捕って止める。これ以下（<see cref="HomeCloseSafeMaxChance"/> まで）は
+    /// 本塁まで投げ、球が走者より後に着く。表示専用。
+    /// </summary>
+    internal const double HomeCutMinChance = 0.95;
+
+    /// <summary>
+    /// 余裕のセーフで捕手が立つ所（本塁の前・一塁寄り）。三塁から還ってくる走者の通り道（本塁を抜けて一塁側のファウルグラウンドへ）から
+    /// 約1.2m離れる＝駆け抜ける走者と体が重ならない。
+    /// </summary>
+    private static readonly TimelinePoint ClearCatcherStand = new(0.85, 0.85);
+
+    /// <summary>余裕のセーフで捕手が球を捕る点: 立つ所から、投げてくる方へ体と球の間だけ前。</summary>
+    private static TimelinePoint ClearCatchPoint(TimelinePoint thrower)
+    {
+        var d = Math.Max(1e-6, Distance(thrower, ClearCatcherStand));
+        return new TimelinePoint(ClearCatcherStand.X + (thrower.X - ClearCatcherStand.X) / d * OffLineBodyGapM,
+            ClearCatcherStand.Z + (thrower.Z - ClearCatcherStand.Z) / d * OffLineBodyGapM);
+    }
+
+    /// <summary>本塁に入る捕手の行き先を <see cref="ClearCatcherStand"/> へ替えた、野手の動き。人と出足は変えない。表示専用。</summary>
+    private static IReadOnlyList<FielderMove> ClearPlateForRunner(PlayTimeline timeline)
+    {
+        var moves = new List<FielderMove>(timeline.Moves);
+        for (var i = 0; i < moves.Count; i++)
+        {
+            var m = moves[i];
+            if (m.Role != FieldPosition.Catcher || m.Task != FielderTask.CoverBase || Distance(m.To, Home) > 0.5) continue;
+            var from = FielderPositionAt(timeline, FieldPosition.Catcher, m.T0);
+            moves[i] = m with { To = ClearCatcherStand, T1 = Math.Max(m.T1, m.T0 + Distance(from, ClearCatcherStand) / OffLineRunMps) };
+        }
+        return moves;
+    }
+
+    /// <summary>中継の内野手が捕って止めたあと、定位置へ戻り始めるまで[s]。</summary>
+    private const double CutHoldSeconds = 1.2;
+
+    /// <summary>
+    /// 余裕のセーフで、時計どおりに投げ切ると球が走者より先に着いてしまう返球を、中継の内野手が送球の線上で捕って止める絵にする
+    /// （捕手の「カット」＝もう間に合わない）。球の速さも投げ始めも時計どおりのまま＝外野手に待たせない。
+    /// 投げ切っても走者より後に着く返球・中継役がいない／線上に間に合わない場面・ほかの走者（打者の二塁を含む）がまだ先の塁へ走っている
+    /// 場面は null（本塁まで投げる＝その進塁は本塁への送球の間に起きる）。表示専用・乱数不使用。
+    /// </summary>
+    private static PlayTimeline? CutHomeThrow(
+        PlayTimeline timeline, FieldingPlay play, HomePlayResolver.ThrowPath path, TimelinePoint fieldPoint, TimelinePoint throwFrom,
+        double homeArriveAnchor, double arm, double transferFactor, BaserunningCoefficients c)
+    {
+        if (FindCutoffFielderRole(timeline) is not { } role || FindCutoffFielderPoint(timeline) is not { } cut) return null;
+        var toCut = HomePlayResolver.DirectThrowSeconds(Distance(fieldPoint, cut), arm, c);
+        var full = path.HasRelay
+            ? toCut + c.RelayTransferSeconds * transferFactor + LegSeconds(Distance(cut, Home), c.RelayThrowSpeedMps)
+            : HomePlayResolver.DirectThrowSeconds(Distance(fieldPoint, Home), arm, c);
+        if (path.ReleaseAtSeconds + full >= homeArriveAnchor) return null;
+
+        var caughtAt = path.ReleaseAtSeconds + toCut;
+        foreach (var m in timeline.Moves)
+            if (m.Role == role && m.Task == FielderTask.Cutoff && Distance(m.To, cut) < 1e-6 && m.T1 > caughtAt) return null;
+        foreach (var leg in timeline.Runners)
+            if (!leg.OutAtEnd && leg.T1 > caughtAt && Distance(leg.To, Home) > 0.5 && (leg.Label != "打" || Distance(leg.From, Home) > 0.5)) return null;
+        var ball = new List<BallSegment>(timeline.Ball)
+        {
+            new()
+            {
+                Kind = BallSegmentKind.Throw, T0 = path.ReleaseAtSeconds, T1 = caughtAt, From = throwFrom, To = cut,
+                FromRole = play.FielderRole, ToRole = role,
+            },
+        };
+        // 定位置へ戻るのは、捕って止めたのを見せてから。
+        var moves = new List<FielderMove>(timeline.Moves);
+        var back = moves.FindLastIndex(m => m.Role == role && m.Task == FielderTask.Cutoff && Distance(m.To, cut) > 0.5);
+        if (back >= 0 && moves[back].T0 < caughtAt + CutHoldSeconds)
+            moves[back] = moves[back] with { T0 = caughtAt + CutHoldSeconds, T1 = caughtAt + CutHoldSeconds + (moves[back].T1 - moves[back].T0) };
+        return timeline with
+        {
+            Ball = ball, Moves = moves, HomeThrowCutAt = caughtAt,
+            Captions = new List<TimelineCaption>(timeline.Captions) { new(homeArriveAnchor, "余裕の生還！") },
+            Duration = Math.Max(timeline.Duration, Math.Max(caughtAt, homeArriveAnchor) + 1.0),
+        };
     }
 
     /// <summary>捕手がずれた球へ動き出すまで（最後の送球が手を離れてから）[s]と、横へ動く速さ[m/s]。</summary>
