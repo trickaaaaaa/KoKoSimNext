@@ -1883,7 +1883,7 @@ public static partial class GameEngine
                 var pitchRes = session.ThrowNextPitch(rng, battingOverride, pitchOverride, gearOverride,
                     batterOverride: batterAttrsPitch,
                     fieldersOverride: fieldersOverride, thirdRunnerOverride: sqThirdOverride,
-                    squeezeWasteOverride: sqWasteOverride, basesNow: bases, pitchout: pitchoutThisPitch);
+                    squeezeWasteOverride: sqWasteOverride, basesNow: bases, pitchout: pitchoutThisPitch, outsNow: outs);
                 CountGear(dt.Gear, session.PitchCount - countBeforePitch);
 
                 beforeLastPitch = (steal0Outs, steal0First is not null, steal0Second is not null, steal0Third is not null,

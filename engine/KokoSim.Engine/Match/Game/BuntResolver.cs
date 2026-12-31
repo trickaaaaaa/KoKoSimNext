@@ -71,6 +71,12 @@ public static class BuntResolver
         /// 0＝見ない（投げていない・捕手が受ける本塁・レースだけを引いたとき）。
         /// </summary>
         public double CoverAtSeconds { get; init; }
+
+        /// <summary>
+        /// 一塁側（一塁か、狙った封殺の塁）へ投げたときに走者がセーフになる見込み（投げる前に守備が見る値＝送球の逸れは含まない）。
+        /// スクイズの守備が本塁と一塁側のどちらへ投げるかを比べるのに使う（issue #3538）。送球先を選んでいなければ 0。
+        /// </summary>
+        public double ThrowSafeProbability { get; init; }
     }
 
     /// <summary>バントの送球を受けて塁を踏む野手（判定と絵の単一ソース）。塁へ入る野手が自分で処理したときは隣の野手が入る。</summary>
@@ -462,6 +468,7 @@ public static class BuntResolver
         {
             CoverAtSeconds = CoverAtSeconds(fielders, rolled, bestSafeP is null ? 1 : bestResult.ForceBase(), field, c),
         };
+        rolled = rolled with { ThrowSafeProbability = bestSafeP ?? InfieldHitProbability(batter, safety, side, field, rolled, c, fieldingCoeff) };
         fielding = rolled;
         if (bestSafeP is not null && realizedSafeP is not null)
         {

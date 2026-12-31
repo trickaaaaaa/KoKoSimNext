@@ -257,6 +257,7 @@ public sealed class AtBatSession
     /// <param name="squeezeWasteOverride">
     /// スクイズのウエストを読まれる確率をこの球の局面で取り直す（issue #492 C）。null=打席頭スナップショット。
     /// </param>
+    /// <param name="outsNow">この球を投げる時点のアウト数。スクイズの守備の送球先だけが見る（issue #3538）。</param>
     public PitchResolution ThrowNextPitch(
         IRandomSource rng,
         Tactics.PitchBattingOverride? battingOverride = null,
@@ -267,7 +268,8 @@ public sealed class AtBatSession
         Player? thirdRunnerOverride = null,
         double? squeezeWasteOverride = null,
         Game.BaseState? basesNow = null,
-        bool pitchout = false)
+        bool pitchout = false,
+        int outsNow = 0)
     {
         // この球を投げる時点の塁上（issue #740 の統計回帰で発覚）。打席頭のスナップショットのままだと、打席中に
         // 盗塁した走者を元の塁の走者として扱う（例: 二塁へ盗んだ走者をバントの小フライで「一塁走者の飛び出し」にして
@@ -494,7 +496,7 @@ public sealed class AtBatSession
             var sq = SqueezeResolver.Resolve(
                 batterPlayer, thirdRunner, pitcher, plan.Stuff, squeezeCourseDifficulty,
                 _runnersNow.First, _runnersNow.Second, ctx.Field, fielders, ctx.Fielding,
-                wasteProb, ctx.Baserunning, rng);
+                wasteProb, ctx.Baserunning, rng, outsNow);
 
             // バントが不成立（sq.Bunt が MissedBunt / Foul）。issue #1061 で3つに分けた:
             //  ① ウエスト（外された球）: ボール。打者はバットを出せず、飛び出した三塁走者は挟殺される。

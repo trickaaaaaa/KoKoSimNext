@@ -388,7 +388,8 @@ public sealed record BaserunningCoefficients
 
     /// <summary>スクイズで守備が本塁へ投げる判断のしきい値（issue #1258）。三塁走者の「セーフになる確率」が
     /// これ未満のときだけ本塁へ投げる＝その1本でアウトを取りに行く（打者は一塁で生きる）。以上なら走者は
-    /// 間に合うので一塁側の処理だけを行い、走者は無条件で生還する。守備は送球先を1つだけ選ぶ（二重送球をしない）。</summary>
+    /// 間に合うので一塁側の処理だけを行い、走者は無条件で生還する。守備は送球先を1つだけ選ぶ（二重送球をしない）。
+    /// 2アウトではさらに、一塁側よりアウトにしやすいときだけ本塁へ投げる（<see cref="SqueezeResolver.ThrowsHome"/>・issue #3538）。</summary>
     public double SqueezeHomeThrowSafeThreshold { get; init; } = 0.90;
 
     // === 本塁クロスプレー（バックホーム憤死, 設計書12 §3, F2）===

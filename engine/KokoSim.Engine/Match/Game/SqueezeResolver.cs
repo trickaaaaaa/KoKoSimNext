@@ -38,12 +38,13 @@ public static class SqueezeResolver
     /// （投球1球ごとの球威・コース難度）。firstRunner/secondRunner/field は一塁走者の二塁封殺
     /// （<see cref="BuntResult.ForceOutAtSecond"/>）・二塁走者の三塁封殺（<see cref="BuntResult.ForceOutAtThird"/>）
     /// 判定用（issue bunt-no-take-on-ball-pitches）。field は三塁走者の本塁レースにも必須。
-    /// <paramref name="fielders"/>・<paramref name="fieldingCoeff"/> は打球の物理レース（issue #1092）に使う。</summary>
+    /// <paramref name="fielders"/>・<paramref name="fieldingCoeff"/> は打球の物理レース（issue #1092）に使う。
+    /// <paramref name="outs"/> は投げる前のアウト数（2アウトの送球先・issue #3538）。</summary>
     public static SqueezeOutcome Resolve(
         Player batter, Player thirdRunner, PitcherAttributes pitcher, double pitchStuff, double courseDifficulty,
         Player? firstRunner, Player? secondRunner, FieldGeometry field,
         IReadOnlyList<Fielder> fielders, FieldingCoefficients fieldingCoeff,
-        double wasteProbability, BaserunningCoefficients c, IRandomSource rng)
+        double wasteProbability, BaserunningCoefficients c, IRandomSource rng, int outs = 0)
     {
         // ウエストを読まれた場合: 打者はバントできず、飛び出した三塁走者が挟殺される大惨事。
         if (MathUtil.Chance(MathUtil.Clamp(wasteProbability, 0.0, 1.0), rng))
@@ -73,9 +74,9 @@ public static class SqueezeResolver
                     HomePlayResolver.SqueezeHomeParams(c), c.SqueezeThirdRunnerStartDelaySeconds);
                 // 乱数消費は送球先によらず常に1回（本塁へ投げないときは使わない）。
                 var homeSafe = MathUtil.Chance(homeSafeP, rng);
-                if (homeSafeP >= c.SqueezeHomeThrowSafeThreshold)
+                if (!ThrowsHome(homeSafeP, buntFielding.Value.ThrowSafeProbability, outs, c))
                 {
-                    // 走者は間に合う＝本塁へは投げない。一塁側の結果はそのまま、三塁走者は生還する。
+                    // 本塁へは投げない（走者が間に合う・2アウトで一塁側のほうがアウトにしやすい）。一塁側の結果はそのまま、三塁走者は生還する。
                     return new SqueezeOutcome(1, BatterOut: bunt == BuntResult.SacrificeSuccess, RunnerOut: false, bunt)
                         with { BuntThrowScatter = buntScatter, BuntFielding = buntFielding };
                 }
@@ -102,4 +103,14 @@ public static class SqueezeResolver
                     with { BuntThrowScatter = buntScatter, BuntFielding = buntFielding };
         }
     }
+
+    /// <summary>
+    /// 守備が本塁へ投げるか。投げる前の見込みだけで選ぶ（どちらの勝負がどう転ぶかは見ない）。
+    /// <para>2アウトなら、どこかで1つアウトを取れば点は入らない（一塁でも封殺でも）＝アウトにしやすいほうへ投げる（issue #3538）。
+    /// 0・1アウトは、一塁でアウトを取っても点が入るので、三塁走者を刺せる見込みがあれば本塁へ投げる。</para>
+    /// しきい値を1より大きくすると、アウト数によらず必ず本塁へ投げる（撮影用の強制・<see cref="Debugging.ForcedOutcome.SqueezeHomeOut"/>）。
+    /// </summary>
+    internal static bool ThrowsHome(double homeSafeProbability, double otherSafeProbability, int outs, BaserunningCoefficients c)
+        => homeSafeProbability < c.SqueezeHomeThrowSafeThreshold
+           && (outs < 2 || c.SqueezeHomeThrowSafeThreshold > 1.0 || homeSafeProbability < otherSafeProbability);
 }
