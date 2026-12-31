@@ -1101,10 +1101,7 @@ public static partial class TimelineBuilder
             }
 
             ball.Add(new BallSegment { Kind = BallSegmentKind.Roll, T0 = ContactAt, T1 = fieldAt, From = Home, To = fieldPt });
-            moves.Add(new FielderMove
-            {
-                Role = resolvedFielding.Fielder, T0 = ContactAt, T1 = fieldAt, To = fieldPt, Task = FielderTask.FieldBall,
-            });
+            moves.Add(BuntFieldLeg(resolvedFielding.Fielder, charged, fieldPt, fieldAt, c, fc));
             if (resolvedFielding.Fielder == FieldPosition.Catcher)
             {
                 // 捕手が自分で処理したら本塁は自分で踏む（自分へは投げない）。捕った点から本塁へ運んで踏む。
@@ -1211,7 +1208,14 @@ public static partial class TimelineBuilder
                 throwRelease += late;
                 batterArrive = batterArriveRaw;
             }
-            else batterArrive = Math.Max(batterArriveRaw, throwArrive + BuntThrowGuardSeconds);
+            else
+            {
+                // 余裕があるときは、一塁へ踏み出してから投げる
+                var easy = EasyThrowHoldSeconds(resolvedFielding.Fielder, throwArrive, batterArriveRaw);
+                throwArrive += easy;
+                throwRelease += easy;
+                batterArrive = Math.Max(batterArriveRaw, throwArrive + BuntThrowGuardSeconds);
+            }
 
             // 処理者が一塁手なら一塁は二塁手が入る（自分へ送球しない）。
             var firstCover = BuntResolver.CoverRole(resolvedFielding.Fielder, 1);
@@ -1222,10 +1226,7 @@ public static partial class TimelineBuilder
                 Kind = BallSegmentKind.Throw, T0 = throwRelease, T1 = throwArrive, From = fieldPt, To = firstPt,
                 FromRole = resolvedFielding.Fielder, ToRole = firstCover, ToBase = "first",
             });
-            moves.Add(new FielderMove
-            {
-                Role = resolvedFielding.Fielder, T0 = ContactAt, T1 = fieldAt, To = fieldPt, Task = FielderTask.FieldBall,
-            });
+            moves.Add(BuntFieldLeg(resolvedFielding.Fielder, charged, fieldPt, fieldAt, c, fc));
             moves.Add(new FielderMove
             {
                 Role = firstCover, T0 = ContactAt, T1 = CoverArriveSeconds(charged, firstCover, firstCoverPt, throwArrive, ContactAt),
@@ -1472,10 +1473,7 @@ public static partial class TimelineBuilder
             Kind = BallSegmentKind.Throw, T0 = throwRelease, T1 = throwArrive, From = fieldPt, To = basePt,
             FromRole = resolvedFielding.Fielder, ToRole = cover, ToBase = baseName,
         });
-        moves.Add(new FielderMove
-        {
-            Role = resolvedFielding.Fielder, T0 = ContactAt, T1 = fieldAt, To = fieldPt, Task = FielderTask.FieldBall,
-        });
+        moves.Add(BuntFieldLeg(resolvedFielding.Fielder, charged, fieldPt, fieldAt, c, fc));
         moves.Add(new FielderMove
         {
             Role = cover, T0 = ContactAt, T1 = CoverArriveSeconds(charged, cover, basePt, throwArrive, ContactAt),

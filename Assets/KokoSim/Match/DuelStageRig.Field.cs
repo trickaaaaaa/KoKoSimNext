@@ -532,21 +532,6 @@ namespace KokoSim.Unity.Match
         /// <summary>速度を採る中央差分の刻み[秒]。</summary>
         private const float LocoSampleDt = 1f / 60f;
 
-        /// <summary>立ち位置の不連続を吸収する時間[秒]（下の <see cref="FielderMotion.Entry"/>）。</summary>
-        private const float EntryFadeSeconds = 0.3f;
-
-        /// <summary>
-        /// 時刻 t に残っている立ち位置の不連続[m]（<see cref="FielderMotion.Entry"/> を 0 へ落とす途中の値）。
-        /// 野手を engine の位置へ置くところは、走り・捕球・送球・タッチの窓を問わず**必ずこれを足す**
-        /// （窓の中だけ足さないと、プレー頭0.3秒以内に始まる捕球・送球で残りが1コマで跳ぶ）。
-        /// </summary>
-        private Vector2 EntryOffsetAt(in FielderMotion st, float t)
-        {
-            float fade = EntryFadeSeconds <= 0f ? 0f
-                : Mathf.Clamp01(1f - (t - _fieldT0) / EntryFadeSeconds);
-            return st.Entry * fade;
-        }
-
         private struct FielderMotion
         {
             /// <summary>いま流している段（-1=待機）。</summary>
@@ -561,10 +546,12 @@ namespace KokoSim.Unity.Match
             ///
             /// 対決ステージの投手 z=18.44・捕手 z=−1.0 に対し engine の定位置は 17.4／−2.2 で、
             /// **構造的に 1.347m／1.200m ずれている**（F2 実測）。差をそのまま無視すると
-            /// 打球の瞬間に2人だけワープする。0.3秒かけて 0 へ落として吸収する。
+            /// 打球の瞬間に2人だけワープする。最初に動き出してから球に着くまでの走りに混ぜて 0 へ落とす（<see cref="PlanEntry"/>）。
             /// 投手・捕手以外は 0（守備ビューへ切り替わる瞬間に engine の位置へ置く。issue #1936）。
             /// </summary>
             public Vector2 Entry;
+            /// <summary>↑を 0 へ落とす区間（プレーの時計）。動かない野手は終わりが無限大＝立っている所のまま。</summary>
+            public float EntryT0, EntryT1;
 
             /// <summary>捕球クリップを流し終える時刻（プレーの時計）。この間は走りの段が触らない。</summary>
             public float CatchUntil;
@@ -688,8 +675,9 @@ namespace KokoSim.Unity.Match
             float vx = (float)(pb.Pos.X - pa.Pos.X) / span;
             float vz = (float)(pb.Pos.Y - pa.Pos.Y) / span;
             var underFlyV = UnderFlyShiftVelocity(pos, ta, tb);   // 落下点で待つ飛球の寄せは足で運ぶ
-            vx += underFlyV.x;
-            vz += underFlyV.y;
+            var entryV = EntryVelocityAt(st, t);                  // 立ち位置のずれを直す分も、足で運ぶ
+            vx += underFlyV.x + entryV.x;
+            vz += underFlyV.y + entryV.y;
             float speed = Mathf.Sqrt(vx * vx + vz * vz);
             bool moving = speed >= FielderIdleSpeedMps;
             // 鏡映中（左投げ）は収録の左右が世界で裏返る（issue #2591）。収録の選び分け（球が左→左を見る収録）と
@@ -941,14 +929,14 @@ namespace KokoSim.Unity.Match
 
             // 受け入れの実測。**どちらも絵では読めない**（位置のずれは「野手が立っている」だけ、
             // 向きの飛びは1コマなので静止画に残らない）ので、通しながら最悪値を溜める
-            if (dt > 0f && t > _fieldT0 + EntryFadeSeconds)
+            if (dt > 0f)
             {
                 var lp = StagePos(a);
                 // 体の寄せ（#782）・フェンス際のずらし（#2451）は意図した差なので引いてから比べる。
                 // 引いた分の最大値は別の数字（shiftMax）で出す
                 var sh = _lastPlaceShift;
                 _locoMaxPosErr = Mathf.Max(_locoMaxPosErr,
-                    new Vector2(lp.x - (float)cur.Pos.X - sh.x, lp.z - (float)cur.Pos.Y - sh.y).magnitude);
+                    new Vector2(lp.x - (float)cur.Pos.X - sh.x - entry.x, lp.z - (float)cur.Pos.Y - sh.y - entry.y).magnitude);
                 _locoMaxShift = Mathf.Max(_locoMaxShift, sh.magnitude);
             }
             if (dt > 0f && hadYaw)
@@ -1582,14 +1570,17 @@ namespace KokoSim.Unity.Match
                 if (clip != null) tail = Mathf.Max(0f, clip.length - an.Moment);
                 break;
             }
-            if (tail > CatchHoldSeconds && throwStart - (float)catchAt > CatchHoldSeconds + HoldFollowMinExtraSeconds)
+            // 投手・捕手が余裕を持って投げるとき（design-18 §4.5-54）は、胸に収めて待たずに、すぐ的へ踏み出す
+            bool battery = holder is FieldPosition.Pitcher or FieldPosition.Catcher && _bobble.Kind == HandleBobbleKind.None
+                && throwStart - (float)catchAt >= CatchHoldSeconds + (float)HandleBobblePlanner.StepMinSeconds;
+            if (!battery && tail > CatchHoldSeconds && throwStart - (float)catchAt > CatchHoldSeconds + HoldFollowMinExtraSeconds)
                 _holdFollow = (holder, (float)catchAt, Mathf.Min((float)catchAt + tail, throwStart), throwStart);
 
             // ② 余りを横歩きで寄る。歩き出すのは尻尾（握り直しならその芝居も）の後
             float settle = Mathf.Max(CatchHoldSeconds, _holdFollow.TailEnd > 0f ? tail : 0f);
             if (_bobble.Kind == HandleBobbleKind.Juggle)
                 settle = Mathf.Max(settle, JuggleStartAfterCatchS + JuggleAirS);
-            var stepped = HandleBobblePlanner.ApplyStep(play, settle, lead, out var step, out var stepper);
+            var stepped = HandleBobblePlanner.ApplyStep(play, settle, lead, out var step, out var stepper, battery ? BatteryStepMps : HandleBobblePlanner.StepSpeedMps);
             if (step != null)
             {
                 _sideStep = (stepper, (float)step.T0, (float)step.T1);
@@ -1598,6 +1589,9 @@ namespace KokoSim.Unity.Match
             }
             return stepped;
         }
+
+        /// <summary>投手・捕手が送球の的へ踏み出す速さ[m/s]（横歩きの収録が滑らない範囲）。</summary>
+        private const double BatteryStepMps = 1.8;
 
         /// <summary>尻尾を流すのは、通常の据え置きよりこれ以上長く空くときだけ[s]（わずかな差で芝居を替えない）。</summary>
         private const float HoldFollowMinExtraSeconds = 0.15f;
@@ -4364,7 +4358,7 @@ namespace KokoSim.Unity.Match
         // 従来どおり BeginFieldPlay(play, TRelease) へ引き渡す（このカット自体は変更しない）。
         // 位置は動かさない（PlaceFielder で XZ を書き換えない）＝対決ビューの立ち位置のまま、
         // 向きだけ的へ寄せる。リリースでの立ち位置の不連続は BeginFieldPlay 側の Entry フェード
-        // （既存・EntryFadeSeconds）が吸収する＝ここで新たに作らない。リリースで始まる送球・その直後の
+        // （既存・PlanEntry）が吸収する＝ここで新たに作らない。リリースで始まる送球・その直後の
         // 捕球の窓も EntryOffsetAt を足して置くので、窓の中でフェードの残りが跳ぶことは無い。
 
         private FieldThrowEvent _duelThrow;
@@ -6837,6 +6831,7 @@ namespace KokoSim.Unity.Match
                         ? new Vector2(lp.x - (float)want.Pos.X, lp.z - (float)want.Pos.Y)
                         : Vector2.zero,
                 };
+                PlanEntry(play, pos, t0, ref motion);
                 // 対決ビューから続く送球（盗塁の送球）は、的へ向く「前」のコマを
                 // 一枚も見せていない＝カットの初手がそのまま送球の全て（issue #511）。
                 // 未初期化の 0° を渡すと FireDueThrows が的とのズレ全部を回頭レートへ乗せる上、

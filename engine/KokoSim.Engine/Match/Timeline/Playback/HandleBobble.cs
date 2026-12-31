@@ -132,7 +132,7 @@ public static class HandleBobblePlanner
 
     /// <summary><see cref="ApplyStep(PlaybackPlay,double,double)"/> と同じ。足した一歩（無ければ null）と、その野手を返す。</summary>
     public static PlaybackPlay ApplyStep(PlaybackPlay play, double settleSeconds, double throwLeadSeconds,
-        out PlaybackMove? step, out FieldPosition stepper)
+        out PlaybackMove? step, out FieldPosition stepper, double speedMps = StepSpeedMps)
     {
         step = null;
         stepper = FieldPosition.Pitcher;
@@ -167,12 +167,12 @@ public static class HandleBobblePlanner
         var dz = to.Y - from.Y;
         var throwM = Math.Sqrt(dx * dx + dz * dz);
         if (throwM < 1e-6) return play;
-        var stepM = Math.Min(StepMaxM, Math.Min((stepEnd - windowStart) * StepSpeedMps, throwM * StepMaxThrowShare));
+        var stepM = Math.Min(StepMaxM, Math.Min((stepEnd - windowStart) * speedMps, throwM * StepMaxThrowShare));
         if (stepM < StepMinM) return play;
         dx /= throwM; dz /= throwM;
 
         var fp = PlaybackEvaluator.FielderAt(play, fielder, catchT).Pos;
-        var stepStart = stepEnd - stepM / StepSpeedMps;
+        var stepStart = stepEnd - stepM / speedMps;
         var legs = new List<PlaybackMove>();
         if (had != null) legs.AddRange(had);
         step = new PlaybackMove(stepStart, stepEnd, new PlaybackVec(fp.X + dx * stepM, fp.Y + dz * stepM));
