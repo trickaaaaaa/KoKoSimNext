@@ -435,13 +435,15 @@ namespace KokoSim.Unity.Match
                 JudgementKind.Fair => "tl-call-fair",
                 JudgementKind.Error => "tl-call-error",
                 JudgementKind.Foul => "tl-call-foul",
+                JudgementKind.InfieldFly => "tl-call-infieldfly",
                 JudgementKind.HomeRun => "tl-call-homerun",   // フォールバック経路のみ到達
                 _ => "tl-call-safe",
             };
             _judgementTelop?.SetFace(callClass);
             // elapsed=このプレー時間軸での経過＝t − T1（T1=表示が始まる時刻。PlaybackEvaluator.JudgementAt）。
             var elapsed = t - found.Value.T1;
-            _judgementTelop?.Tick(elapsed, JudgementHoldSeconds, JudgementCallInSeconds, JudgementCallOutSeconds);
+            var hold = kind == JudgementKind.InfieldFly ? PlaybackEvaluator.InfieldFlyHoldSeconds : JudgementHoldSeconds;   // 文字が長い（issue #3531）
+            _judgementTelop?.Tick(elapsed, hold, JudgementCallInSeconds, JudgementCallOutSeconds);
 
             // 下段の飛距離（ホームランのフォールバック経路のみ。engine が判定に使った着地距離を
             // そのまま出す, issue #354）。通常のCalls（HomeRun以外）はこの行を畳む。

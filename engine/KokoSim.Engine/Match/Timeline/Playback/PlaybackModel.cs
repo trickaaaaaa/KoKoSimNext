@@ -602,8 +602,11 @@ public static class PlaybackEvaluator
         var start = DisplayTimeOf(j);
         if (j.Kind == JudgementKind.HomeRun && BatterHomeTouchTime(play) is { } touch && touch > start)
             return touch + holdSeconds;
-        return start + holdSeconds;
+        return start + (j.Kind == JudgementKind.InfieldFly ? InfieldFlyHoldSeconds : holdSeconds);
     }
+
+    /// <summary>「インフィールドフライ」を出しておく秒数（issue #3531）。10文字あるので、ほかの判定より長い。</summary>
+    public const double InfieldFlyHoldSeconds = 1.3;
 
     /// <summary>
     /// 時刻 t で表示すべき判定（Issue #59 の判定オーバーレイ、Issue #328②で「フェア」を追加）。<paramref name="holdSeconds"/> は表示保持[s]。

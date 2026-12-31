@@ -6,7 +6,7 @@
    位置は画面中央(left/top 50%)からの相対（margin）。16:9以外の画面でもずれない（#2945）。margin(-半幅,-半高)で中心合わせする
    （UI Toolkitのtranslateはコードのアニメーションだけのために空けておく）。 */
 
-/* ── Calls（判定11種・pitch-call/judgement-call 共用の画像面） ── */
+/* ── Calls（判定12種・pitch-call/judgement-call 共用の画像面） ── */
 /* 判定の器に画像ぶんの高さを持たせる（画像は absolute なので器が高さ0になり、下の球種・球速・
    見逃し/空振りの行が画像の真ん中に重なっていた）。判定画像の高さは143〜154＝150で揃える */
 .pitch-call__stack {
@@ -28,6 +28,7 @@
 .tl-call-foul { width: 385.5px; height: 142.5px; margin-left: -192.75px; margin-top: -71.25px; background-image: url("project:///Assets/UI/Telops/Calls/call_foul.png"); }
 .tl-call-fair { width: 310px; height: 142px; margin-left: -155px; margin-top: -71px; background-image: url("project:///Assets/UI/Telops/Calls/call_fair.png"); }
 .tl-call-error { width: 311px; height: 144px; margin-left: -155.5px; margin-top: -72px; background-image: url("project:///Assets/UI/Telops/Calls/call_error.png"); }
+.tl-call-infieldfly { width: 654px; height: 116px; margin-left: -327px; margin-top: -58px; background-image: url("project:///Assets/UI/Telops/Calls/call_infieldfly.png"); }
 /* ホームランのフォールバック面（issue #1179）。SetHomeRunHost されていない画面（試合詳細の2D再生等）だけ、
    judgement-call（Calls画像と同じ器）でこの面を出す。通常のMatchLiveはhomerun-telopの専用アニメを使う。 */
 .tl-call-homerun { width: 583px; height: 171.5px; margin-left: -291.5px; margin-top: -85.75px; background-image: url("project:///Assets/UI/Telops/HomeRun/homerun_base.png"); }

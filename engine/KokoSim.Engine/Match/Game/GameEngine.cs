@@ -891,6 +891,7 @@ public static partial class GameEngine
                 Debugging.ForcedOutcome.FieldingError or Debugging.ForcedOutcome.TunnelError
                     or Debugging.ForcedOutcome.OutfieldFumble or Debugging.ForcedOutcome.LongOutfieldFumble
                     or Debugging.ForcedOutcome.InfieldFumbleRecoveredOut or Debugging.ForcedOutcome.FirstBaseReceiveError
+                    or Debugging.ForcedOutcome.InfieldFlyCaught or Debugging.ForcedOutcome.InfieldFlyDropped
                     => ctx with { Fielding = Debugging.ForcedOutcomes.ApplyFielding(ctx.Fielding, force) },
                 Debugging.ForcedOutcome.SlowHandleGrounder => ctx with { Fielding = Debugging.ForcedOutcomes.ApplySlowHandle(ctx.Fielding) },
                 // 併殺の転送の悪送球の撮影（issue #2327 A2）: 打球の処理での失策は起こさない（もたつきも0）
@@ -1216,6 +1217,7 @@ public static partial class GameEngine
                                or Debugging.ForcedOutcome.RunningThrowThird or Debugging.ForcedOutcome.RunningThrowShort
                                or Debugging.ForcedOutcome.BareHandThird or Debugging.ForcedOutcome.BareHandShort
                                or Debugging.ForcedOutcome.OutfieldFumble or Debugging.ForcedOutcome.LongOutfieldFumble
+                               or Debugging.ForcedOutcome.InfieldFlyCaught or Debugging.ForcedOutcome.InfieldFlyDropped
                     ? built with { ForcedFirstPitch = force }
                     : built;
             }
@@ -2608,6 +2610,9 @@ public static partial class GameEngine
             var preSecond = bases.Second is not null;
             var preThird = bases.Third is not null;
 
+            // インフィールドフライ（issue #3531）: 走者とアウト数を見て宣告する。落ちても打者はアウト＝下の走塁は動かさない。
+            res = InfieldFlyRule.Apply(res, preFirst, preSecond, outs, ctx.Fielding);
+
             // エンドランの空振り（憤死の危機。設計書09 §1）は投球ループ内（毎球）で判定・解決済み
             // （上のブロック）。旧実装は「打席を終わらせた最後の球だけ」を特別扱いしてここで
             // extraOutsFromSign へ積んでいたが、途中の空振りにも同じリスクを持たせたため
@@ -2726,7 +2731,7 @@ public static partial class GameEngine
             var (runs, extraOuts, baseOuts, batterSafeOnFc, errorExtraAdvanceOccurred, runnerMoves) = BaserunningModel.ApplyDetailed(
                 bases, res.Result, batter, outs, paBaserunning, tape ?? rng, collectMoves: true,
                 homePlay, r1Start, errorThrowAccuracy, errorKind, r1StealBreak, r2StealBreak, r3StealBreak,
-                plainOut: res.CutOffAtPitchLimit, r2Contact: r2Contact, r3Contact: contactPlay, fullCount: fullCount);
+                plainOut: res.CutOffAtPitchLimit || res.Play is { InfieldFlyDropped: true }, r2Contact: r2Contact, r3Contact: contactPlay, fullCount: fullCount);
             if (fumble is not null)
             {
                 var clean = BaserunningModel.ApplyDetailed(
@@ -3860,6 +3865,7 @@ public static partial class GameEngine
             FoulFly = play?.FoulFly ?? false,
             MixupBy = play?.MixupBy,
             MixupWith = play?.MixupWith,
+            InfieldFly = play?.InfieldFlyCallAtSeconds is null ? InfieldFlyCall.None : play.InfieldFlyDropped ? InfieldFlyCall.Dropped : InfieldFlyCall.Caught,
             ErrorThrowBase = result == PlateAppearanceResult.ReachedOnError
                 && play is { ErrorKind: Match.Fielding.FieldingErrorKind.Throw or Match.Fielding.FieldingErrorKind.Receive }
                 ? play.ErrorThrow?.Base ?? 1 : null,

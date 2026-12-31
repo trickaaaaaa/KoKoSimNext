@@ -4804,6 +4804,7 @@ public static partial class TimelineBuilder
             ? play.ErrorFielderRole ?? play.FielderRole
             : play.FielderRole;
         var pos = namedRole is { } r ? PositionName(r) : "";
+        if (play.InfieldFlyDropped) return "インフィールドフライでアウト";   // 落ちても打者はアウト（issue #3531）
         return play.Result switch
         {
             BattedBallResult.HomeRun => "ホームラン",

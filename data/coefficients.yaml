@@ -782,6 +782,11 @@ fielding:
   fly_mixup_reach_gap_seconds: 0.6    # 2人が着く時刻の差の上限
   fly_mixup_min_hang_seconds: 2.5     # 対象にする滞空の下限
   fly_mixup_hesitate_seconds: 0.9     # 落ちた球を拾いに行くまでのためらい
+  # インフィールドフライ（issue #3531）: 「内野手が普通の守備で捕れる」とみなす条件と、宣告の間
+  infield_fly_min_hang_seconds: 2.5    # 滞空の下限
+  infield_fly_min_margin_seconds: 0.8  # 落下点へ着いてからの余裕の下限
+  infield_fly_max_run_m: 15.0          # 内野手が落下点まで走る距離の上限
+  infield_fly_call_delay_seconds: 0.25 # 打球が上がり切ってから手を上げるまで
   infield_descending_catch_height_m: 2.2
   # 守備位置適性→実効守備力の補正（設計書01 §1.1）。基準50で×1.0、本職＝高適性でボーナス、慣れないポジでペナルティ。
   aptitude_neutral: 50.0

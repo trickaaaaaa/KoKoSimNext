@@ -1049,6 +1049,10 @@ public static class CoefficientsLoader
         public double FlyMixupReachGapSeconds { get; set; } = D.FlyMixupReachGapSeconds;
         public double FlyMixupMinHangSeconds { get; set; } = D.FlyMixupMinHangSeconds;
         public double FlyMixupHesitateSeconds { get; set; } = D.FlyMixupHesitateSeconds;
+        public double InfieldFlyMinHangSeconds { get; set; } = D.InfieldFlyMinHangSeconds;
+        public double InfieldFlyMinMarginSeconds { get; set; } = D.InfieldFlyMinMarginSeconds;
+        public double InfieldFlyMaxRunM { get; set; } = D.InfieldFlyMaxRunM;
+        public double InfieldFlyCallDelaySeconds { get; set; } = D.InfieldFlyCallDelaySeconds;
         public double WallCatchZoneM { get; set; } = D.WallCatchZoneM;
         public double WallCatchPenaltySeconds { get; set; } = D.WallCatchPenaltySeconds;
         public double ThrowTransferSeconds { get; set; } = D.ThrowTransferSeconds;
@@ -1194,6 +1198,10 @@ public static class CoefficientsLoader
             FlyMixupReachGapSeconds = FlyMixupReachGapSeconds,
             FlyMixupMinHangSeconds = FlyMixupMinHangSeconds,
             FlyMixupHesitateSeconds = FlyMixupHesitateSeconds,
+            InfieldFlyMinHangSeconds = InfieldFlyMinHangSeconds,
+            InfieldFlyMinMarginSeconds = InfieldFlyMinMarginSeconds,
+            InfieldFlyMaxRunM = InfieldFlyMaxRunM,
+            InfieldFlyCallDelaySeconds = InfieldFlyCallDelaySeconds,
             WallCatchZoneM = WallCatchZoneM,
             WallCatchPenaltySeconds = WallCatchPenaltySeconds,
             ThrowTransferSeconds = ThrowTransferSeconds,

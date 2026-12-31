@@ -296,6 +296,18 @@ public sealed record FieldingPlay
     /// <summary>ファウルフライのアウト（issue #830）。落下点はファウルグラウンド。</summary>
     public bool FoulFly { get; init; }
 
+    /// <summary>
+    /// フェアのフライ（ライナーを除く）に、内野手（投手・捕手を含む）がどれだけ余裕を持って追いつけるか[s]（issue #3531）。
+    /// 落下点を普通に捕れる内野手がいなければ null。インフィールドフライの宣告（<see cref="Game.InfieldFlyRule"/>）だけが読む。
+    /// </summary>
+    public double? InfieldCatchMarginSeconds { get; init; }
+
+    /// <summary>インフィールドフライを宣告した時刻[s]（接触からの秒・issue #3531）。null＝宣告なし。</summary>
+    public double? InfieldFlyCallAtSeconds { get; init; }
+
+    /// <summary>宣告された打球が捕られずに落ちた（お見合い・落球）。打者はアウトで、走者は押し出されない。</summary>
+    public bool InfieldFlyDropped { get; init; }
+
     // --- 打球のバウンド（Issue #63 / OPEN-QUESTIONS Q14） ---
 
     /// <summary>
@@ -414,6 +426,8 @@ public static class FieldingResolver
         var avg = new AverageInputs();
         var play = ResolveCore(ball, field, aero, batter, fielders, coeff, rng, avg);
         if (avg.Ground is not { } ground) return play;
+        if (play is { IsFly: true, FoulFly: false, Class: BattedBallClass.Fly } && !ground.CrossedFence)
+            play = play with { InfieldCatchMarginSeconds = InfieldCatchMargin(fielders, ground, coeff) };
         var (margin, role) = AverageFielderMargin(field, fielders, coeff, play.BatterToFirstSeconds, ground, avg);
         return margin is null ? play : play with { AverageMarginSeconds = margin, AverageResponsible = role };
     }
@@ -2391,6 +2405,24 @@ public static class FieldingResolver
         var prob = MathUtil.Clamp(coeff.FlyMixupBaseProb - (catching - 50.0) * coeff.FlyMixupCatchingSlope, coeff.FlyMixupMinProb, coeff.FlyMixupMaxProb);
         if (!IsOutfield(catcher.Position) && !IsOutfield(other.Position)) prob *= coeff.FlyMixupInfieldMult;
         return MathUtil.Chance(prob, rng) ? (catcher, other) : null;
+    }
+
+    /// <summary>
+    /// 落下点を普通の守備で捕れる内野手（投手・捕手を含む）の、いちばん大きい余裕[s]（捕球予算−到達・issue #3531）。
+    /// <see cref="FieldingCoefficients.InfieldFlyMaxRunM"/> より遠くまで走る野手は数えない。該当者がいなければ null。乱数不使用。
+    /// </summary>
+    private static double? InfieldCatchMargin(IReadOnlyList<Fielder> fielders, BallisticIntegrator.GroundResult ground, FieldingCoefficients coeff)
+    {
+        double? best = null;
+        foreach (var f in fielders)
+        {
+            if (IsOutfield(f.Position)) continue;
+            var landing = new Vector3D(ground.LandingPosition.X, 0.0, ground.LandingPosition.Z);
+            if ((landing - new Vector3D(f.Location.X, 0.0, f.Location.Z)).Length > coeff.InfieldFlyMaxRunM) continue;
+            var margin = CatchTimeBudget(ground.HangTimeSeconds, f, coeff) - AirReachTime(f, landing, coeff);
+            if (best is not { } b || margin > b) best = margin;
+        }
+        return best;
     }
 
     private static Fielder NearestInfielder(IReadOnlyList<Fielder> fielders, Vector3D target)

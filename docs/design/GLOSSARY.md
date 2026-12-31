@@ -9,6 +9,7 @@
 | 選球眼 / 走力 / 肩 | Discipline / Speed / ArmStrength | |
 | 守備 / 捕球 | Fielding / Catching | Fieldingは反応・判断 |
 | お見合い（2人とも捕れるフライを譲り合って落とす） | FlyMixup | 安打になる（失策ではない）。設計書14 P3-17 |
+| インフィールドフライ | InfieldFly | 0・1アウトの一二塁か満塁。落ちても打者アウト・走者は押し出されない。設計書14 P3-18 |
 | 球速 / コントロール / スタミナ | Velocity / Control / Stamina | |
 | キレ（球種ランク） | PitchRank | 変化球の有効軸（Sharpness→rpm→変化量）。変化球練習(BreakingBall)の主効果。ストレートでは未使用 |
 | 球威（ストレートホップ） | Stuff | ストレートの有効軸（Power→rpm→ホップ量）。球速練習(VelocityTraining)の副効果。変化球では未使用（Issue #274 で新設）。**見えない能力**＝画面に値・ランクを出さず、回転数(rpm)を選手分析の［投球］（E2・F5）で読ませる（#1976） |
