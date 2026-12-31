@@ -188,6 +188,9 @@ public sealed record FieldingPlay
     /// </summary>
     public FieldPosition? ErrorFielderRole { get; init; }
 
+    /// <summary>エラーになった送球の宛先（issue #3568）。null＝一塁への送球（送球のエラーでないときも null）。</summary>
+    public ErrorThrowTarget? ErrorThrow { get; init; }
+
     /// <summary>
     /// 失策が確定した瞬間[s]（表示専用, issue #632）。トンネルでは<b>抜かれた瞬間</b>＝
     /// 外野手が球を回収する <see cref="FieldedAtSeconds"/> よりずっと前。

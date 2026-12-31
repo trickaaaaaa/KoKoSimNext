@@ -58,6 +58,8 @@ namespace KokoSim.Engine.Match.Game;
 /// 内野ゴロは併殺や一塁より先に本塁で勝負する。判定は試合側（<see cref="GameEngine"/>）の1か所だけ。</param>
 /// <param name="FielderRunVelocity">処理野手が捕った瞬間に走っていた速度[m/s]（<see cref="Fielding.FieldingPlay.RunVelocityAfterCatch"/>）。
 /// 自分でベースを踏む一段目は、このうち塁へ向かう成分の勢いを持って走り出す。既定（0）＝止まって捕った＝従来どおり。</param>
+/// <param name="SelfForceRelayWild">自分で塁を踏んだ後の一塁への送球が逸れると、もう決まっている（issue #3568。
+/// 打球の処理で引いた送球のエラーを、その送球へ当てる）。</param>
 public readonly record struct HomePlayContext(
     FieldGeometry Field,
     HomePlaySituation Situation,
@@ -76,4 +78,5 @@ public readonly record struct HomePlayContext(
     int? DoublePlayPivotThrowAccuracy = null,
     bool RunEndsGame = false,
     int? DoublePlayPivotTransfer = null,
-    Vector3D FielderRunVelocity = default);
+    Vector3D FielderRunVelocity = default,
+    bool SelfForceRelayWild = false);

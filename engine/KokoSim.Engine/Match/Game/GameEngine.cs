@@ -2694,6 +2694,21 @@ public static partial class GameEngine
             var leadRunnerBefore = bases.Third ?? bases.Second ?? bases.First;
 
             // 走塁詳細（走者の動き）はタイムライン捕捉時のみ収集（判定・乱数順は同一）。
+            // 内野ゴロの送球エラーは、守備が選んだ送球に当てる（issue #3568）。エラーが無ければどこへ投げたかを、塁の写しと
+            // 枝分かれした乱数で先に解く（本流の乱数も塁も動かさない）。以前はどんな場面でも一塁への悪送球になっていた。
+            if (homePlay is { } errorHome && InfieldErrorThrow.Applies(res, preFirst || preSecond || preThird, outs))
+            {
+                var trial = BaserunningModel.ApplyDetailed(
+                    new BaseState { First = bases.First, Second = bases.Second, Third = bases.Third },
+                    PlateAppearanceResult.InPlayOut, batter, outs, paBaserunning, rng.Fork(ThrowChoiceStreamId(inning, isTop, log.Count)),
+                    collectMoves: true, errorHome, r1Start, errorKind: null, r1StealBreak: r1StealBreak, r2StealBreak: r2StealBreak,
+                    r3StealBreak: r3StealBreak, r2Contact: r2Contact, r3Contact: contactPlay);
+                var choice = InfieldErrorThrow.ChoiceOf(trial.Moves, trial.BatterSafeOnFc);
+                (res, var relayWild) = InfieldErrorThrow.Retarget(res, choice, errorHome, paBaserunning, ctx.Fielding, ballFielders,
+                    bases.First is { } forced
+                        ? HomePlayResolver.RunnerTimeSeconds(forced, 1, 2, ctx.Field, paBaserunning, paBaserunning.DoublePlayR1StartDelaySeconds) : null);
+                if (relayWild) homePlay = errorHome with { SelfForceRelayWild = true };
+            }
             // 失策連鎖（design-14 P1-6b）の送球精度連動用: 失策を犯した野手の ThrowAccuracy（未処理球では既定50）。
             var errorThrowAccuracy = res.Play?.FielderThrowAccuracy ?? 50;
             // 失策種別（issue #629）: 連鎖は悪送球にだけ乗る。強制結果（設計書17 §6.1）は物理層を
@@ -3053,7 +3068,8 @@ public static partial class GameEngine
                 // 走り出させない（issue error-extra-advance-phantom-runner）。悪送球＝一塁へ届くはずだった時刻。
                 var errorAt = res.Play is { Result: Match.Fielding.BattedBallResult.Error } chainErrPlay
                     ? chainErrPlay.ErrorAtSeconds
-                      ?? (chainErrPlay.ErrorKind == Match.Fielding.FieldingErrorKind.Throw ? chainErrPlay.ThrowArriveSeconds : null)
+                      ?? (chainErrPlay.ErrorKind == Match.Fielding.FieldingErrorKind.Throw
+                          ? chainErrPlay.ErrorThrow?.ArriveSeconds ?? chainErrPlay.ThrowArriveSeconds : null)
                     : null;
                 timeline = Match.Timeline.TimelineBuilder.AppendRunnerLegs(
                     timeline, runnerMoves, ctx.Field, paBaserunning, ctx.Fielding, flyCaughtAt, errorAt);
@@ -3156,7 +3172,8 @@ public static partial class GameEngine
                         : null;
                     timeline = Match.Timeline.TimelineBuilder.AppendSelfForceDoublePlayThrows(
                         timeline, sfPlay, ctx.Field, batterArrive, sfl.ToBase, ctx.Baserunning,
-                        batterOut: !batterSafeOnFc, relayToFirst: !forceOnlyDraw, selfForceSprintSpeedMps: sfSprint);
+                        batterOut: !batterSafeOnFc, relayToFirst: !forceOnlyDraw, selfForceSprintSpeedMps: sfSprint,
+                        wildRelay: runnerMoves.Any(m => m.FromBase == 0 && m.WildThrowBy is not null));
                 }
                 // 併殺の代替ルート（一塁手の自己フォース→二塁タッチ, issue 3-6-tag-double-play）:
                 // 一塁手が自打球を自分で一塁へ運んでフォース（送球なし）→二塁へ送球して一塁走者にタッチ。
@@ -3843,6 +3860,9 @@ public static partial class GameEngine
             FoulFly = play?.FoulFly ?? false,
             MixupBy = play?.MixupBy,
             MixupWith = play?.MixupWith,
+            ErrorThrowBase = result == PlateAppearanceResult.ReachedOnError
+                && play is { ErrorKind: Match.Fielding.FieldingErrorKind.Throw or Match.Fielding.FieldingErrorKind.Receive }
+                ? play.ErrorThrow?.Base ?? 1 : null,
             FieldedBySourceId = fieldedBy is { } pos ? defense.PlayerAtPosition(pos)?.SourceId : null,
             AverageMarginSeconds = play?.AverageMarginSeconds,
             AverageResponsible = play?.AverageResponsible,
@@ -4016,6 +4036,12 @@ public static partial class GameEngine
         => PitchStreamId(inning, isTop, paIndex, pitchNumber: 0, FumbleReplaySalt);
 
     private const ulong FumbleReplaySalt = 0xF0B1_3527_0000UL;
+
+    /// <summary>送球エラーの打席で、守備がどこへ投げたかを先に解くときの列（issue #3568）。本流は進めない。</summary>
+    private static ulong ThrowChoiceStreamId(int inning, bool isTop, int paIndex)
+        => PitchStreamId(inning, isTop, paIndex, pitchNumber: 0, ThrowChoiceSalt);
+
+    private const ulong ThrowChoiceSalt = 0x7420_3568_0000UL;
     private const ulong CallDefenseSalt = 0xCA1D_0000UL;          // 守備指示（CallDefense）
     private const ulong CallDefenseTimeoutSalt = 0xCA1D_7000UL;   // 守備伝令（CallDefenseTimeout）
     private const ulong CallOffenseTimeoutSalt = 0x0FFE_0000UL;   // 攻撃伝令（CallOffenseTimeout）

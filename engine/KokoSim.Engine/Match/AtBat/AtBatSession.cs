@@ -732,6 +732,7 @@ public sealed class AtBatSession
         {
             Timeline = timeline,
             TimelineWithoutRecoveredThrow = timelineWithoutRecoveredThrow,
+            RedrawTimeline = ctx.CaptureTimeline ? p => BuildBattedBallTimeline(p, ctx, fielders, drawRecoveredThrow: true) : null,
             // F2: 本塁クロスプレー（バックホーム憤死）が結果に効くため、幾何を常時保持する
             // （F1では捕捉時のみ＝統計シムゼロコストだったが、F2で判定入力になったので常時計算）。
             Play = play,

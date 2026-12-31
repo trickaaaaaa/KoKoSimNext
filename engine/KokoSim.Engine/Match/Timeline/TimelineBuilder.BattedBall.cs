@@ -219,6 +219,7 @@ public static partial class TimelineBuilder
             AddJudgements();
             DetermineResolvedAt();
             AddFielderMoves();
+            AddErrorThrowCover();
             RunUpToCarom();
             AddOutfieldFumble();
             AddFlyDropError();
@@ -399,12 +400,38 @@ public static partial class TimelineBuilder
                         // 出塁」という矛盾がこの issue の症状そのもの。受け手なし（ToRole=null）で誰も捕らない。
                         // 逸れ方（issue #812）は判定で引いた逸れ幅から決める（WildThrowStyles）。どれも球は
                         // 一塁手の後ろへ逃げる＝失策連鎖（約9割）の追加進塁と食い違わない。
-                        var wild = BuildWildThrow(play, fieldPoint, firstBase, arrive, fieldedAt, firstBaseCoverer);
+                        // 守備が一塁以外を選んだ送球のエラー（issue #3568）は、その塁へ向かって逸れる。
+                        var (wildBase, wildReceiver, wildArrive) = ErrorThrowOf(firstBase, arrive);
+                        var wild = BuildWildThrow(play, fieldPoint, wildBase, wildArrive, fieldedAt, wildReceiver,
+                            play.ErrorThrow is null ? FirstThrowSpeedOf(play) : ThrowSpeedOf(play));
                         ball.AddRange(wild.Segments);
                         errorBallRest = wild.Rest;
                         errorBallDeadAt = wild.DeadAt;
-                        errorChaser = firstBaseCoverer;
+                        errorChaser = wildReceiver;
                         wildStep = wild.Step;
+                    }
+                    else if (play is { Result: BattedBallResult.Error, ErrorKind: FieldingErrorKind.Receive, ErrorThrow: not null })
+                    {
+                        // 二塁・本塁の受け手が落とした（issue #3568）: 送球は正しく届き、受け手が弾く。弾む距離・時間は一塁手の捕球ミスと同じ。
+                        var (dropBase, dropReceiver, dropArrive) = ErrorThrowOf(firstBase, arrive);
+                        var dropRest = Overshoot(fieldPoint, dropBase, ErrorDeflectM);
+                        ball.Add(new BallSegment
+                        {
+                            Kind = BallSegmentKind.Throw,
+                            T0 = Math.Max(fieldedAt, dropArrive - LegSeconds(Distance(fieldPoint, dropBase), ThrowSpeedOf(play))), T1 = dropArrive,
+                            From = fieldPoint, To = dropBase,
+                            FromRole = play.FielderRole, ToRole = dropReceiver, ToBase = BaseName(play.ErrorThrow!.Value.Base),
+                        });
+                        ball.Add(new BallSegment
+                        {
+                            Kind = BallSegmentKind.Roll, T0 = dropArrive, T1 = dropArrive + ErrorDeflectSeconds,
+                            From = dropBase, To = dropRest, FromRole = dropReceiver,
+                        });
+                        firstThrowArriveAt = dropArrive;
+                        infieldFumbleAt = dropArrive;
+                        errorBallRest = dropRest;
+                        errorBallDeadAt = dropArrive + ErrorDeflectSeconds;
+                        errorChaser = dropReceiver;
                     }
                     else if (play.Result == BattedBallResult.Error
                              && play.ErrorKind != FieldingErrorKind.Bobble && play.ErrorKind != FieldingErrorKind.Receive)
@@ -597,6 +624,39 @@ public static partial class TimelineBuilder
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// エラーになった送球の行き先・受け手・届く時刻（issue #3568）。守備が一塁以外を選んだときは、受け手がその塁へ入る時刻より前に
+        /// 届く絵にしない（だれもいない塁へ投げない。投げるのを待つ＝送球の速さは変えない）。
+        /// </summary>
+        private (TimelinePoint Base, FieldPosition Receiver, double Arrive) ErrorThrowOf(TimelinePoint firstBase, double firstArrive)
+        {
+            if (play.ErrorThrow is not { } t) return (firstBase, firstBaseCoverer, firstArrive);
+            var to = BasePoint(field, BaseName(t.Base));
+            return (to, t.Receiver, Math.Max(ContactAt + t.ArriveSeconds, ErrorThrowCoverAt(t.Receiver, to) + ReceiverSetSeconds));
+        }
+
+        /// <summary>エラーの送球を受ける野手が塁に着く時刻（反応 0.35s＋距離÷走力。ほかのベースカバーと同じ式）。</summary>
+        private double ErrorThrowCoverAt(FieldPosition receiver, TimelinePoint to)
+            => Find(fielders, receiver) is { } who
+                ? ContactAt + 0.35 + Distance(new TimelinePoint(who.Location.X, who.Location.Z), to) / Math.Max(4.0, who.Attributes.SprintSpeedMps)
+                : ContactAt;
+
+        /// <summary>
+        /// 段7b エラーの送球を受ける野手を、送球の塁へ入れる（issue #3568）。陣形の表はゾーンごとの持ち場で動くので、
+        /// 送球の相手が別の持ち場へ走っていることがある＝その野手の接触後の動きを、塁へ入る1本へ差し替える。
+        /// </summary>
+        private void AddErrorThrowCover()
+        {
+            if (play.ErrorThrow is not { } t || Find(fielders, t.Receiver) is not { } who) return;
+            var to = BasePoint(field, BaseName(t.Base));
+            moves.RemoveAll(m => m.Role == t.Receiver && m.T0 >= ContactAt);
+            if (Distance(new TimelinePoint(who.Location.X, who.Location.Z), to) < 0.5) return;
+            moves.Add(new FielderMove
+            {
+                Role = t.Receiver, T0 = ContactAt + 0.35, T1 = ErrorThrowCoverAt(t.Receiver, to), To = to, Task = FielderTask.CoverBase,
+            });
         }
 
         /// <summary>段4 打者走者: 一塁へのレッグと一塁駆け抜け（オーバーラン）。</summary>
@@ -1410,7 +1470,7 @@ public static partial class TimelineBuilder
                     var catchReadyAt = CatchErrorReadyAt(play);
                     var t0 = (play.ErrorKind == FieldingErrorKind.Receive && firstThrowArriveAt is { } receiveChaseFrom
                             ? receiveChaseFrom
-                            : play.ErrorKind == FieldingErrorKind.Throw ? ContactAt + (play.ThrowArriveSeconds ?? 0.0) : fieldedAt)
+                            : play.ErrorKind == FieldingErrorKind.Throw ? ContactAt + (play.ErrorThrow?.ArriveSeconds ?? play.ThrowArriveSeconds ?? 0.0) : fieldedAt)
                              + (catchReadyAt is null ? ErrorChaseReactionSeconds : 0.0);
                     // ⚠ 自分の直前のレッグ（一塁カバーへの走り込み等）が終わってから追いかけ始め、
                     // 出発点はそのレッグの行き先＝**実際に立っている位置**から距離を出す。

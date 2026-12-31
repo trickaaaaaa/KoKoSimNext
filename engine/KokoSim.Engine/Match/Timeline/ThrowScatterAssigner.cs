@@ -145,7 +145,8 @@ public static class ThrowScatterAssigner
             // 一塁手の自己フォース→二塁タッチの転送は一塁→二塁（それ以外の転送は一塁行き）。
             if (m.RelayThrowScatter is { } r) list.Add(new JudgedThrow(m.FirstBaseSelfForceTag ? 2 : 1, r));
         }
-        if (play?.FirstThrowScatter is { } f) list.Add(new JudgedThrow(1, f));
+        // 一塁以外へ投げてエラーになった送球（issue #3568）は、その塁への送球として渡す。
+        if (play?.FirstThrowScatter is { } f) list.Add(new JudgedThrow(play.ErrorThrow?.Base ?? 1, f));
         return list;
     }
 }

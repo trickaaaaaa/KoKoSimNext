@@ -24,6 +24,12 @@ public sealed record AtBatResult(PlateAppearanceResult Result, int Pitches)
     public PlayTimeline? TimelineWithoutRecoveredThrow { get; init; }
 
     /// <summary>
+    /// 守備の結果を差し替えたときに、同じ打球の絵を組み直す（issue #3568。撮っていない打席は null）。送球エラーの宛先は塁の状況を
+    /// 知っている GameEngine が決めるので、打席の側が組んだ「一塁への送球」の絵を作り直すのに使う。乱数不使用。
+    /// </summary>
+    internal System.Func<FieldingPlay, PlayTimeline>? RedrawTimeline { get; init; }
+
+    /// <summary>
     /// 守備解決の幾何（設計書12 §2.2, F1）。通常の打撃で飛んだ打球で決着した打席（ファウルフライのアウトも含む）では、
     /// タイムライン捕捉の有無によらず必ず入る。本塁クロスプレー（バックホーム憤死）の判定入力になるため、省くと本塁の判定が変わる。
     /// 三振・四死球・バント・スクイズ・球数上限での打ち切り（<see cref="CutOffAtPitchLimit"/>）・打席結果の強制発動では null
