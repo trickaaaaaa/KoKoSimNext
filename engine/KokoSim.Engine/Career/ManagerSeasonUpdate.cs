@@ -57,14 +57,16 @@ public static class ManagerSeasonUpdate
         bool attendSeminar = true,
         Season.CampCosts campCosts = default,
         Func<double, ContractEffects>? fitContracts = null,
-        int springWins = 0)
+        int springWins = 0,
+        Action<YearSettlement>? settled = null,
+        Action<ManagerSkillChange>? mentored = null)
     {
         var c = careerCoeff ?? new CareerCoefficients();
         var mg = growthCoeff ?? new ManagerGrowthCoefficients();
 
         // 自然増（指導力・采配・育成眼・名声・信頼度・資金）。
         CareerEngine.ApplyResults(m, reachedKoshien, nationalChampion, wins, upsetFameGain, upsetFameLoss, c, contracts,
-            nationalStageWins, draftFameGain, campSkips, campCosts, fitContracts, springWins);
+            nationalStageWins, draftFameGain, campSkips, campCosts, fitContracts, springWins, settled);
         m.CareerYears++;
         m.YearsAtSchool++;
         if (reachedKoshien) m.KoshienAppearances++;
@@ -72,7 +74,9 @@ public static class ManagerSeasonUpdate
         TeamManagerLifecycle.AdvanceGrade(m);
 
         // 名伯楽が付いている年は、自然増に全分野の上乗せ（issue #1679）。残りが尽きた年は別れの通知を先頭に置く。
-        var farewell = ManagerGrowthEvents.ApplyMentorYear(m, mg);
+        var farewell = false;
+        var coached = ManagerSkillChange.Measure(m, () => farewell = ManagerGrowthEvents.ApplyMentorYear(m, mg));
+        if (coached != default) mentored?.Invoke(coached);
 
         // 節目イベント（甲子園経験・大敗の学び・講習会・OB訪問等）。独立ストリームで既存の乱数列を乱さない。
         var yearly = ManagerGrowthEvents.Yearly(m, reachedKoshien, wins, milestoneRng, mg, hasProProtege,
@@ -81,7 +85,7 @@ public static class ManagerSeasonUpdate
 
         var all = new List<ManagerGrowthNotice>(yearly.Count + 1)
         {
-            new(ManagerGrowthEventType.MentorFarewell, mg.MentorAnnualBoost),
+            new(ManagerGrowthEventType.MentorFarewell, mg.MentorAnnualBoost) { Moved = coached },
         };
         all.AddRange(yearly);
         return all;

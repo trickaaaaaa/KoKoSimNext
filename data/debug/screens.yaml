@@ -3166,6 +3166,85 @@ screens:
       - wait: 10
       - shot: 07-setup
 
+  # 大敗からの学び（issue #3571）: 弱くした部で練習試合→次の週に、その試合の話。種は、その年の抽選に当たるもの。
+  # 年度のまとめ: 監督の節目の会話のあとに1枚出る。
+  - id: big-loss-year-summary
+    name: "大敗した次の週の会話→3月の年度のまとめ→次へ（1600×900）"
+    steps:
+      - new_game: {seed: 2}
+      - call: EventService.Clear()
+      - boost_roster: {level: 28, cap: 60}
+      - advance_weeks: 1
+      - call: EventService.Clear()
+      - call: PracticeMatchSeeds.Play(1)
+      - advance_weeks: 1
+      - show: HomeDashboard
+      - wait: 20
+      - read: =EventService.Pending.0.Id
+      - shot: 01-line1
+      - click: ev-novel
+      - wait: 300ms
+      - shot: 01-line2
+      - click: ev-novel
+      - wait: 300ms
+      - shot: 01-line3
+      - click: ev-novel
+      - wait: 300ms
+      - shot: 01-line4
+      - click: ev-novel
+      - wait: 300ms
+      - shot: 01-line5
+      - click: ev-novel
+      - wait: 300ms
+      - shot: 01-line6
+      - click: ev-novel
+      - wait: 300ms
+      - shot: 01-line7
+      - call: EventService.Clear()
+      - boost_roster: 50
+      - advance_to_week: {week: 45, year: 1}   # 総括は3月1週（46）
+      - call: EventService.Clear()
+      - call: HomeState.Current.AdvanceWeek()   # advance_weeks は見せるだけの画面を閉じて進む
+      - read: =YearSummaryService.Pending
+      - read: =EventService.Pending
+      - show: HomeDashboard
+      - wait: 20
+      - shot: 02-year-end
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 20
+      - shot: 03-summary
+      - click: ys-ok
+      - wait: 20
+      - read: =YearSummaryService.Pending
+      - shot: 04-after
+
+  # 年度のまとめのいちばん行が多い年（甲子園に出て優勝・年契約あり・大敗の学びあり）。甲子園の経験の会話の結果の行に、部費や名声が混ざらないこと。
+  - id: year-summary-full
+    name: "年度のまとめ: 甲子園に出た年（監督の節目の会話の結果の行→まとめ）"
+    steps:
+      - new_game: {seed: 2}
+      - call: EventService.Clear()
+      - boost_roster: {level: 28, cap: 60}
+      - call: PracticeMatchSeeds.Play(1)
+      - advance_weeks: 1
+      - call: EventService.Clear()
+      - boost_roster: 99
+      - set: {ManagerService.Manager.Funds: 600}
+      - call: ManagerService.Contracts.SetLevel("coach_batting", 1)
+      - call: ManagerService.Contracts.SetLevel("expedition", 1)
+      - advance_to_week: {week: 45, year: 1}
+      - call: EventService.Clear()
+      - call: HomeState.Current.AdvanceWeek()
+      - read: =EventService.Pending.0.Id
+      - read: =EventService.Pending.0.Effect.Sentence
+      - show: HomeDashboard
+      - wait: 20
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 20
+      - shot: 01-summary
+
   # 年契約の更新（2026-12-30 オーナー決定「A 1枚で全部決める」）。スカウト網は夏に決めるので選べない。
   - id: contract-renewal
     name: "年契約の更新（契約中の3つ→打撃コーチをやめる→全部やめる→確定してホームへ）"

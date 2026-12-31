@@ -53,6 +53,7 @@ namespace KokoSim.Unity.Home
 
         // 年契約の更新モーダル（issue #1034）。会話（ノベル）を読み終えたあとに開く。
         private ContractRenewalPage _renewal;
+        private YearSummaryPage _yearSummary;
         private DemoEndPanel _demoEnd;   // 体験版の終了画面（#1323）
 
         private void OnEnable()
@@ -89,6 +90,7 @@ namespace KokoSim.Unity.Home
             _opening = new TournamentOpeningView(_root.Q<VisualElement>("to-host"), () => TryShowEvent());
             _transferOffer = new TransferOfferPage(_root.Q<VisualElement>("xo-host"), OnTransferDecided);
             _renewal = new ContractRenewalPage(_root.Q<VisualElement>("cr-host"), OnRenewalClosed);
+            _yearSummary = new YearSummaryPage(_root.Q<VisualElement>("ys-host"), OnYearSummaryClosed);
             _demoEnd = new DemoEndPanel(_root);
             _demoEnd.Bind();
             // 本文域は必ず見える状態から始める。ツリーは無効化で捨てられ、有効化のたびに UIDocument が作り直すが、
@@ -110,6 +112,7 @@ namespace KokoSim.Unity.Home
             // その回送分もこの1箇所で受けて指名モーダル／開幕バナーを出す（演出の導線をホームに集約する）。
             if (KokoSim.Unity.Shell.NewTeamService.Pending) ContinueNewTeamFlow();
             else if (KokoSim.Unity.Shell.UniformNumberService.Pending) GoToUniformNumbers();
+            else if (KokoSim.Unity.Shell.YearSummaryService.Pending) ContinueYearSummary();
             else if (KokoSim.Unity.Shell.ManagerTransferService.Pending) ShowTransferOffer();
             else if (_state.BannerPending) ShowBanner();
             // 年契約の更新の待ち（別画面へ出ていて戻ってきた場合も、ここで会話→更新の画面へ戻す）。
@@ -160,6 +163,7 @@ namespace KokoSim.Unity.Home
             if (_captainPick != null) { _captainPick.Dispose(); _captainPick = null; }
             if (_opening != null) { _opening.Dispose(); _opening = null; }
             if (_renewal != null) { _renewal.Dispose(); _renewal = null; }
+            if (_yearSummary != null) { _yearSummary.Dispose(); _yearSummary = null; }
             if (_demoEnd != null) { _demoEnd.Close(); _demoEnd.Unbind(); _demoEnd = null; }
 
         }
@@ -182,6 +186,8 @@ namespace KokoSim.Unity.Home
             _stopReason = null;
             // 新チームの背番号を確定するまで週を進めない（issue #954）。確定の画面へ戻す。
             if (KokoSim.Unity.Shell.UniformNumberService.Pending) { GoToUniformNumbers(); return; }
+            // 年度のまとめを見るまで週を進めない（issue #3571）。
+            if (KokoSim.Unity.Shell.YearSummaryService.Pending) { ContinueYearSummary(); return; }
             // 年契約の更新を確定するまで週を進めない（総括が選んだ段の年額を引くため）。
             if (KokoSim.Unity.Shell.ContractRenewalService.Pending) { ContinueRenewal(); return; }
             // 体験版は2年目の夏が全部終わったところで止める（#1323）。週を進めず終了画面を出す。
@@ -298,6 +304,12 @@ namespace KokoSim.Unity.Home
                 Render();
                 ContinueNewTeamFlow();
             }
+            else if (KokoSim.Unity.Shell.YearSummaryService.Pending)      // 年度のまとめ（issue #3571）。転任の打診より先に見せる
+            {
+                _stopReason = "年度のまとめ";
+                Render();
+                ContinueYearSummary();
+            }
             else if (KokoSim.Unity.Shell.ManagerTransferService.Pending)  // 転任判定（設計書04 §1.3）
             {
                 _stopReason = "転任の打診";
@@ -395,6 +407,8 @@ namespace KokoSim.Unity.Home
                 KokoSim.Unity.Shell.ScreenRouter.Instance?.ShowDeferred("LineupSetting");
             // 夏の引退の会話を読み終えたら主将指名へ続ける（issue #954: 引退の会話 → 主将指名 → 背番号決定）。
             else if (KokoSim.Unity.Shell.NewTeamService.Pending) ShowNewTeam();
+            // 監督の節目の会話を読み終えたら、年度のまとめへ続ける（issue #3571）。
+            else if (KokoSim.Unity.Shell.YearSummaryService.Pending) OpenYearSummary();
             // 優勝して次の大会へ連鎖した試合: 試合後の会話を読み終えてから開幕バナーを出す（issue #1845）。
             else if (ResultFollowUp.AfterNovelClosed(_state.BannerPending)) ShowBanner();
             // 試合の日の説明（issue #1496）を読み終えたら、試合の開始確認へ続ける。
@@ -405,6 +419,33 @@ namespace KokoSim.Unity.Home
                 KokoSim.Unity.Shell.ScreenRouter.Instance?.ShowDeferred("ScoutScreen");
             // 年契約の更新の会話を読み終えたら、段を選び直す画面へ（issue #1034）。
             else if (KokoSim.Unity.Shell.ContractRenewalService.Pending) OpenRenewal();
+        }
+
+        /// <summary>年度のまとめを進める。監督の節目などの会話が残っていれば先に出し（読み終えたら <see cref="OnNovelClosed"/> が画面を開く）、無ければすぐ開く。</summary>
+        private void ContinueYearSummary()
+        {
+            if (KokoSim.Unity.Shell.EventService.HasPending && _novel != null && _novel.OpenNext())
+            {
+                SetBodyVisible(false);
+                return;
+            }
+            OpenYearSummary();
+        }
+
+        private void OpenYearSummary()
+        {
+            if (_yearSummary != null && _yearSummary.OpenIfPending()) SetBodyVisible(false);
+        }
+
+        /// <summary>年度のまとめを見終わった＝この週に待っている次の画面（転任の打診など）へ続ける。</summary>
+        private void OnYearSummaryClosed()
+        {
+            SetBodyVisible(true);
+            Render();
+            if (KokoSim.Unity.Shell.ManagerTransferService.Pending) ShowTransferOffer();
+            else if (_state.BannerPending) ShowBanner();
+            else if (KokoSim.Unity.Shell.ContractRenewalService.Pending) ContinueRenewal();
+            else TryShowEvent();
         }
 
         /// <summary>年契約の更新を進める。会話が残っていれば先に出し（読み終えたら <see cref="OnNovelClosed"/> が画面を開く）、無ければ画面を開く。</summary>

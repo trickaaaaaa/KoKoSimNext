@@ -34,6 +34,8 @@ namespace KokoSim.Unity.Shell
         public const ulong ManagerMilestone = 0xA6A6_0000UL;
         public const ulong ManagerTransferRoll = 0xA6A7_0000UL;
         public const ulong ManagerRoll = 0xA6A9_0000UL;
+        /// <summary>大敗からの学びの抽選（その年の最初の大敗で1回・issue #3571）。</summary>
+        public const ulong ManagerBigLoss = 0xA6AA_0000UL;
 
         /// <summary>年度つきで種に使う列（重ならないことを検査する対象）。</summary>
         public static readonly (string Name, ulong Stream)[] WithYear =
@@ -43,6 +45,7 @@ namespace KokoSim.Unity.Shell
             (nameof(TransferRoster), TransferRoster), (nameof(YearRollover), YearRollover),
             (nameof(DraftNomination), DraftNomination), (nameof(ScoutList), ScoutList), (nameof(ScoutResolve), ScoutResolve),
             (nameof(ManagerMilestone), ManagerMilestone), (nameof(ManagerTransferRoll), ManagerTransferRoll), (nameof(ManagerRoll), ManagerRoll),
+            (nameof(ManagerBigLoss), ManagerBigLoss),
         };
 
         /// <summary>年度なしで種に使う列（年度0として一緒に検査する）。</summary>

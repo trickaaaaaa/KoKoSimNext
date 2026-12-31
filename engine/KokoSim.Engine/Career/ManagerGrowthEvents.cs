@@ -9,7 +9,7 @@ public enum ManagerGrowthEventType
 {
     KoshienExperience,  // 甲子園経験: 采配が大きく上昇（頂点の空気を知る）
     FamousRivalLesson,  // 名将との練習試合: 采配 or 指導力上昇（教えを乞う）
-    LessonFromBigLoss,  // 大敗からの学び: 弱点分野の指導力上昇
+    LessonFromBigLoss,  // 大敗からの学び: その試合でいちばん悪かった分野の指導力上昇（キャリアシムは弱点分野）
     CoachingSeminar,    // 指導者講習会（オフ・費用と引き換え）
     ProObVisit,         // 教え子（プロ入りした自分の教え子）の訪問: 采配・育成眼上昇
     MentorCoach,        // 名伯楽との出会い（稀）: 出会った年から MentorYears 年、毎年の自然増に全分野 +MentorAnnualBoost
@@ -23,7 +23,23 @@ public enum CoachingArea { Batting, Pitching, Defense }
 /// 発火した監督成長イベント（UIフィード用の観測データ）。<paramref name="Area"/> は伸びた指導力の分野
 /// （大敗からの学び＝弱点分野。それ以外は null）。会話に「どの分野を学んだか」を出すのに使う。
 /// </summary>
-public sealed record ManagerGrowthNotice(ManagerGrowthEventType Type, double Amount, CoachingArea? Area = null);
+public sealed record ManagerGrowthNotice(ManagerGrowthEventType Type, double Amount, CoachingArea? Area = null)
+{
+    /// <summary>このイベントで<b>実際に動いた量</b>（issue #3571）。画面の結果の行はこれだけを出す＝年度末の自然な伸び・名声・部費の決算を混ぜない。</summary>
+    public ManagerSkillChange Moved { get; init; }
+}
+
+/// <summary>監督の能力の動き（指導力3分野・采配・育成眼）。上限の99で止まった分は入らない。</summary>
+public readonly record struct ManagerSkillChange(double Batting, double Pitching, double Defense, double Tactical, double TalentEye)
+{
+    /// <summary><paramref name="apply"/> の前後を測る。</summary>
+    public static ManagerSkillChange Measure(Manager m, Action apply)
+    {
+        var (b, p, d, t, e) = (m.CoachingBatting, m.CoachingPitching, m.CoachingDefense, m.TacticalSense, m.TalentEye);
+        apply();
+        return new ManagerSkillChange(m.CoachingBatting - b, m.CoachingPitching - p, m.CoachingDefense - d, m.TacticalSense - t, m.TalentEye - e);
+    }
+}
 
 /// <summary>監督成長イベントの係数（設計書04 §1.1b）。🟡確率・上昇量は検証で調整。</summary>
 public sealed record ManagerGrowthCoefficients
@@ -60,7 +76,8 @@ public static class ManagerGrowthEvents
     /// </param>
     /// <param name="hadBlowoutLoss">
     /// その年に大差負け（<c>FormCoefficients.MatchBlowoutLossMargin</c> 点差以上）が1試合でもあったか（issue #1483）。
-    /// 大敗からの学びの条件。null＝試合ごとの得点差を持たない呼び出し（キャリアシム）は、従来どおり
+    /// 大敗からの学びの条件。実ゲームは大敗した次の週に <see cref="LearnFromBigLoss"/> をその場で適用するので false を渡す（issue #3571）。
+    /// null＝試合ごとの得点差を持たない呼び出し（キャリアシム）は、従来どおり
     /// 未勝利の年を大敗の年とみなす＝帯不変。
     /// </param>
     /// <param name="facedPowerhouse">
@@ -82,38 +99,41 @@ public static class ManagerGrowthEvents
         // 甲子園経験（出場した年に確定。采配が大きく伸びる）。
         if (reachedKoshien)
         {
-            m.TacticalSense = Math.Min(c.Cap, m.TacticalSense + c.KoshienTacticalBoost);
-            fired.Add(new ManagerGrowthNotice(ManagerGrowthEventType.KoshienExperience, c.KoshienTacticalBoost));
+            var moved = ManagerSkillChange.Measure(m, () => m.TacticalSense = Math.Min(c.Cap, m.TacticalSense + c.KoshienTacticalBoost));
+            fired.Add(new ManagerGrowthNotice(ManagerGrowthEventType.KoshienExperience, c.KoshienTacticalBoost) { Moved = moved });
         }
 
         // 大敗からの学び（文脈: その年に大差負けがあった年のみ。弱点分野が伸びる）。
         if ((hadBlowoutLoss ?? wins == 0) && MathUtil.Chance(c.BigLossProb, rng))
         {
-            var area = BoostWeakest(m, c.BigLossBoost, c.Cap);
-            fired.Add(new ManagerGrowthNotice(ManagerGrowthEventType.LessonFromBigLoss, c.BigLossBoost, area));
+            fired.Add(LearnFromBigLoss(m, WeakestArea(m), c));
         }
 
         // 名将との練習試合（文脈: 強さティアS/Aの学校と戦った年のみ。采配が伸びる）。乱数は条件によらず引く。
         if (MathUtil.Chance(c.FamousRivalProb, rng) && facedPowerhouse)
         {
-            m.TacticalSense = Math.Min(c.Cap, m.TacticalSense + c.FamousRivalBoost);
-            fired.Add(new ManagerGrowthNotice(ManagerGrowthEventType.FamousRivalLesson, c.FamousRivalBoost));
+            var moved = ManagerSkillChange.Measure(m, () => m.TacticalSense = Math.Min(c.Cap, m.TacticalSense + c.FamousRivalBoost));
+            fired.Add(new ManagerGrowthNotice(ManagerGrowthEventType.FamousRivalLesson, c.FamousRivalBoost) { Moved = moved });
         }
 
         // 指導者講習会（参加するなら確定。抽選なし）。
         if (attendSeminar && CanAttendSeminar(m, c))
         {
-            var area = AttendSeminar(m, SeminarTheme(rng), c);
-            fired.Add(new ManagerGrowthNotice(ManagerGrowthEventType.CoachingSeminar, c.SeminarBoost, area));
+            var area = SeminarTheme(rng);
+            var moved = ManagerSkillChange.Measure(m, () => AttendSeminar(m, area, c));
+            fired.Add(new ManagerGrowthNotice(ManagerGrowthEventType.CoachingSeminar, c.SeminarBoost, area) { Moved = moved });
         }
 
         // 教え子（プロ入りした自分の教え子）の訪問（名声で微増）。教え子がいなければ起こさない（乱数は引く）。
         var proVisitRoll = MathUtil.Chance(c.ProObVisitBaseProb + m.Fame * c.ProObVisitFameSlope, rng);
         if (proVisitRoll && hasProProtege)
         {
-            m.TalentEye = Math.Min(c.Cap, m.TalentEye + c.ProObVisitBoost);
-            m.TacticalSense = Math.Min(c.Cap, m.TacticalSense + c.ProObVisitBoost * 0.5);
-            fired.Add(new ManagerGrowthNotice(ManagerGrowthEventType.ProObVisit, c.ProObVisitBoost));
+            var moved = ManagerSkillChange.Measure(m, () =>
+            {
+                m.TalentEye = Math.Min(c.Cap, m.TalentEye + c.ProObVisitBoost);
+                m.TacticalSense = Math.Min(c.Cap, m.TacticalSense + c.ProObVisitBoost * 0.5);
+            });
+            fired.Add(new ManagerGrowthNotice(ManagerGrowthEventType.ProObVisit, c.ProObVisitBoost) { Moved = moved });
         }
 
         // 名伯楽との出会い（稀）。出会った年から MentorYears 年、毎年の自然増に全分野を上乗せする（issue #1679）。
@@ -121,8 +141,10 @@ public static class ManagerGrowthEvents
         if (MathUtil.Chance(c.MentorProb, rng) && m.MentorYearsLeft == 0 && c.MentorYears > 0)
         {
             m.MentorYearsLeft = c.MentorYears;
-            fired.Add(new ManagerGrowthNotice(ManagerGrowthEventType.MentorCoach, c.MentorAnnualBoost));
-            if (ApplyMentorYear(m, c))
+            var last = false;
+            var moved = ManagerSkillChange.Measure(m, () => last = ApplyMentorYear(m, c));
+            fired.Add(new ManagerGrowthNotice(ManagerGrowthEventType.MentorCoach, c.MentorAnnualBoost) { Moved = moved });
+            if (last)
                 fired.Add(new ManagerGrowthNotice(ManagerGrowthEventType.MentorFarewell, c.MentorAnnualBoost));
         }
 
@@ -163,14 +185,21 @@ public static class ManagerGrowthEvents
         return area;
     }
 
-    private static CoachingArea BoostWeakest(Manager m, double amount, double cap)
+    /// <summary>
+    /// 大敗からの学び。<paramref name="area"/> の指導力が <see cref="ManagerGrowthCoefficients.BigLossBoost"/> 上がる。実ゲームは大敗した次の週に、
+    /// その試合でいちばん悪かった分野（<see cref="Season.BlowoutReview.Area"/>）で呼ぶ（issue #3571・オーナー決定 2026-12-31）。
+    /// </summary>
+    public static ManagerGrowthNotice LearnFromBigLoss(Manager m, CoachingArea area, ManagerGrowthCoefficients c)
     {
-        var area = m.CoachingBatting <= m.CoachingPitching && m.CoachingBatting <= m.CoachingDefense
+        var moved = ManagerSkillChange.Measure(m, () => Boost(m, area, c.BigLossBoost, c.Cap));
+        return new ManagerGrowthNotice(ManagerGrowthEventType.LessonFromBigLoss, c.BigLossBoost, area) { Moved = moved };
+    }
+
+    /// <summary>いちばん低い指導力の分野（試合ごとの中身を持たないキャリアシムが使う）。</summary>
+    private static CoachingArea WeakestArea(Manager m)
+        => m.CoachingBatting <= m.CoachingPitching && m.CoachingBatting <= m.CoachingDefense
             ? CoachingArea.Batting
             : m.CoachingPitching <= m.CoachingDefense ? CoachingArea.Pitching : CoachingArea.Defense;
-        Boost(m, area, amount, cap);
-        return area;
-    }
 
     private static void Boost(Manager m, CoachingArea area, double amount, double cap)
     {

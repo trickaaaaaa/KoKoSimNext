@@ -117,7 +117,7 @@ public sealed class SaveState
     public List<double> ManagerPendingUpsetDeltas { get; set; } = new();
     /// <summary>
     /// 今年度に大差負け（<see cref="Season.MatchConditionModel.IsBlowoutLoss"/>）があったか（大敗からの学びの条件・issue #1483・v51）。
-    /// 年度末の総括で落とす。旧セーブは false。
+    /// 年度末の総括で落とす。旧セーブは false。v66 からは「今年の抽選を済ませたか」（大敗した試合ごとには引かない・issue #3571）。
     /// </summary>
     public bool ManagerBlowoutLossThisYear { get; set; }
     /// <summary>今年度の春季大会の勝ち数（年度末の名声だけ割り引く・issue #1820・v65）。年度末の総括で 0 に戻す。旧セーブは 0。</summary>
@@ -127,6 +127,8 @@ public sealed class SaveState
     /// 年度末の総括で落とす。旧セーブは -1。
     /// </summary>
     public int ManagerPowerhouseSchoolId { get; set; } = -1;
+    /// <summary>監督の1年の記録（年度の始めの値・その年のイベント・次の週に出す大敗の話。issue #3571・v66）。旧セーブは空。</summary>
+    public Career.ManagerYearLog ManagerYear { get; set; } = new();
     /// <summary>
     /// 最後に練習試合を消化した絶対週（未消化は null）。「週1回まで」の判定を保存→読込で消さないための値。
     /// v36 で追加（issue #1114）。

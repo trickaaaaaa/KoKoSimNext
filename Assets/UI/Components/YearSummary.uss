@@ -1,0 +1,45 @@
+/* 年度のまとめ（issue #3571）。帯・見出し・ボタンは ContractRenewal.uss の部品。 */
+.ys-host { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; }
+.ys-card { overflow: hidden; border-radius: 14px; background-color: var(--sbk-card); }
+.ys-card--skills { flex-grow: 1; flex-basis: 0; min-width: 0; margin-right: 16px; }
+.ys-card--money { flex-grow: 1; min-height: 0; }
+
+/* 監督の能力（6行を縦に等分） */
+.ys-skills { flex-grow: 1; padding: 4px 24px; }
+.ys-skill { flex-grow: 1; flex-basis: 0; flex-direction: row; align-items: center; border-top-width: 1px; border-top-color: var(--sbk-rule-soft); }
+.ys-skill--first { border-top-width: 0; }
+.ys-skill__ic { width: 68px; height: 68px; flex-shrink: 0; }
+.ys-skill__name { width: 122px; flex-shrink: 0; font-size: 25px; color: var(--tx-1); }
+.cr .ys-skill__name { margin-left: 12px; }
+.ys-skill__rank { width: 44px; height: 44px; flex-shrink: 0; }
+.ys-bar { width: 210px; height: 20px; flex-shrink: 0; margin-left: 14px; flex-direction: row; overflow: hidden; border-radius: 10px; background-color: var(--sbk-rule-soft); }
+.ys-bar__had { background-color: var(--sbk-ink); }
+.ys-bar__got { background-color: var(--gain); }
+.ys-skill__before { width: 58px; flex-shrink: 0; font-size: 26px; color: var(--tx-2); -unity-text-align: middle-right; }
+.ys-skill__arrow { width: 36px; flex-shrink: 0; font-size: 16px; color: var(--tx-2); -unity-text-align: middle-center; }
+.ys-skill__after { width: 50px; flex-shrink: 0; font-size: 32px; color: var(--tx-1); -unity-text-align: middle-left; }
+.ys-skill__change { width: 88px; flex-shrink: 0; font-size: 40px; color: var(--gain); -unity-text-align: middle-left; }
+.ys-skill__change--down { color: var(--color-warn); }
+.ys-skill__marks { flex-grow: 1; flex-shrink: 1; min-width: 0; flex-direction: row; flex-wrap: wrap; align-items: center; }
+.ys-mark { border-radius: 7px; font-size: 17px; color: var(--tx-1); background-color: var(--sbk-rule-soft); white-space: nowrap; }
+.cr .ys-mark { margin: 3px 8px 3px 0; padding: 4px 12px; }
+
+/* 部費の決算 */
+.ys-money { flex-grow: 1; min-height: 0; padding: 4px 28px 0 28px; }
+.ys-money__row { flex-grow: 1; flex-basis: 0; max-height: 84px; flex-direction: row; align-items: center; justify-content: space-between; border-top-width: 1px; border-top-color: var(--sbk-rule-soft); }
+.ys-money__row--first { border-top-width: 0; }
+.ys-money__k { font-size: 21px; color: var(--tx-1); }
+.ys-money__v { font-size: 27px; color: var(--tx-1); }
+.ys-total { height: 124px; flex-shrink: 0; margin: 4px 28px 0 28px; flex-direction: row; align-items: center; border-top-width: 3px; border-top-color: var(--tx-1); }
+.ys-total__ic { width: 76px; height: 76px; }
+.ys-total__k { font-size: 25px; color: var(--tx-1); }
+.cr .ys-total__k { margin-left: 12px; }
+.ys-total__before { font-size: 26px; color: var(--tx-2); }
+.ys-total__arrow { width: 34px; font-size: 16px; color: var(--tx-2); -unity-text-align: middle-center; }
+.ys-total__v { font-size: 62px; color: var(--tx-1); }
+.ys-total__u { font-size: 22px; color: var(--tx-1); }
+.cr .ys-total__u { margin-left: 6px; padding-top: 24px; }
+
+.mn-ic--tactics { background-image: url("project:///Assets/UI/Images/manage/tactics.png"); }
+.mn-ic--eye { background-image: url("project:///Assets/UI/Images/manage/eye.png"); }
+.mn-ic--fame { background-image: url("project:///Assets/UI/Images/records/koshien.png"); }

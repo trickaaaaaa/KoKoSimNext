@@ -912,11 +912,13 @@ namespace KokoSim.Unity.Shell
             foreach (var l in script.Lines)
             {
                 var name = string.IsNullOrEmpty(l.Name) ? EventRoles.DefaultName(l.Who) : l.Name;
+                var say = EventTextFormat.Apply(l.Say, values);
+                if (say.Length == 0 && l.Say.Length > 0) continue;   // 言えることが無い差し込み語だけの行は出さない（大敗の報告・issue #3571）
                 lines.Add(new PresentedLine
                 {
                     Who = l.Who,
                     Name = EventTextFormat.Apply(name, values),
-                    Say = EventTextFormat.Apply(l.Say, values),
+                    Say = say,
                     Portrait = l.Who == EventRoles.TeamManager ? teamManagerPortrait
                         : l.Who == EventRoles.TeamManagerOutgoing ? m.OutgoingTeamManagerPortrait
                         : 0,
