@@ -87,6 +87,66 @@ public sealed class PlaybackDisplaySyncTests
         Assert.Equal(new[] { 7.7, 9.9 }, PlaybackDisplaySync.RunScoreTimes(play, 2, 0.5));
     }
 
+    // 得点は走者が還るたびに1点ずつ掲げる（issue #3589）: 1-1 からの2点タイムリーは「2-1」→「3-1」。着く前には何も出さない。
+    [Fact]
+    public void RunScoreReveal_ShowsOneRunAtEachHomeTouch()
+    {
+        var final = new KokoSim.Engine.Match.Game.LiveLineScore("桜丘", new[] { 0, 1 }, 2, 3, 5, 0);
+        var reveal = new RunScoreReveal(); reveal.Begin(new[] { 4.0, 7.56 });
+        var shown = new System.Collections.Generic.List<(double T, int Score, bool First)>();
+        for (var i = 0; i < 1000; i++)
+            if (reveal.At(i * 0.01) is { } s) shown.Add((i * 0.01, final.WithRunsStillRunning(s.StillRunning).Runs, s.First));
+        Assert.Equal(new[] { (4.0, 2, true), (7.56, 3, false) }, shown.Select(x => (Math.Round(x.T, 2), x.Score, x.First)));
+    }
+
+    // 同時に着いた点・まとめて飛んだ時刻では1回で出す。最後まで行けば、必ず最終の得点になる。
+    [Fact]
+    public void RunScoreReveal_JumpingAhead_EndsOnTheFinalScore()
+    {
+        var reveal = new RunScoreReveal(); reveal.Begin(new[] { 4.0, 7.5, 7.5, 9.0 });
+        Assert.Null(reveal.At(3.99));
+        Assert.Equal(new RunScoreStep(1, 3, true), reveal.At(4.0));
+        Assert.Equal(new RunScoreStep(2, 1, false), reveal.At(8.0));
+        Assert.Equal(new RunScoreStep(1, 0, false), reveal.At(99.0));
+        Assert.Null(reveal.At(100.0));
+        reveal.Begin(System.Array.Empty<double>());   // 点の入らない次の打球
+        Assert.Null(reveal.At(99.0));
+    }
+
+    // 1アウト一・三塁の内野ゴロ（オーナー指示 2026-12-31「ネタバレにならんように」）: 併殺になれば点は入らないので、打者が一塁に生きるまで
+    // 点を出さない。一塁に走者がいない・外野へ抜けた・0アウトなら、打者がアウトでも点は入る＝還った瞬間に出す。
+    [Theory]
+    [InlineData(1, true, FieldPosition.ThirdBase, 5.08)]
+    [InlineData(1, true, FieldPosition.Pitcher, 5.08)]
+    [InlineData(1, true, FieldPosition.LeftField, 4.03)]
+    [InlineData(1, false, FieldPosition.ThirdBase, 4.03)]
+    [InlineData(0, true, FieldPosition.ThirdBase, 4.03)]
+    [InlineData(2, false, FieldPosition.LeftField, 5.08)]
+    public void RunScore_WaitsForTheBatter_WhenHeCouldBeTheThirdOut(int outs, bool runnerOnFirst, FieldPosition fielder, double expected)
+    {
+        var runners = new System.Collections.Generic.List<PlaybackRunner>
+        {
+            Runner("打", new PlaybackRun(0.85, 5.08, Home, First)),
+            Runner("走1", new PlaybackRun(0.4, 4.03, new PlaybackVec(-19.4, 19.4), Home)),
+        };
+        if (runnerOnFirst) runners.Add(Runner("走2", new PlaybackRun(0.0, 0.85, new PlaybackVec(18.6, 20.2), new PlaybackVec(16.9, 21.9)), new PlaybackRun(0.85, 4.4, new PlaybackVec(16.9, 21.9), Second)));
+        var play = Play(1.8, runners.ToArray()) with
+        {
+            Ball = new PlaybackBallSegment[] { EndpointBallSegment.From(new BallSegment { Kind = BallSegmentKind.Throw, T0 = 2.4, T1 = 3.2, From = new TimelinePoint(-15, 25), To = new TimelinePoint(0, 38.8), FromRole = fielder }) },
+        };
+        Assert.Equal(new[] { expected }, PlaybackDisplaySync.RunScoreTimes(play, 1, 0.5, outs));
+    }
+
+    // まだ還っていない走者の点は引いて掲げる（issue #3589）。安打や回別の得点は変えない。
+    [Fact]
+    public void WithRunsStillRunning_HidesOnlyTheRunsNotHomeYet()
+    {
+        var line = new KokoSim.Engine.Match.Game.LiveLineScore("桜丘", new[] { 1, 0 }, 3, 4, 6, 1);
+        Assert.Equal(new[] { 2, 3, 4 }, new[] { 2, 1, 0 }.Select(n => line.WithRunsStillRunning(n).Runs));
+        Assert.Equal(line with { Runs = 2 }, line.WithRunsStillRunning(2));
+        Assert.Equal(0, line.WithRunsStillRunning(9).Runs);
+    }
+
     // 本塁到達が生還数より多い（第3アウトと同時のタイムプレー）: 先着から数える。
     [Fact]
     public void RunScore_MoreArrivalsThanRuns_TakesEarliest()

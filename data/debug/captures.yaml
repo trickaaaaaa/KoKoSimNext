@@ -4491,3 +4491,33 @@ captures:
     view: panel
     attempts: 1
     video: {from: start, to: end, fps: 30}
+
+  # ── 走者が還るたびに得点を1点ずつ（issue #3589）──
+  - id: score-each-two-run
+    name: "得点の表示・二・三塁の2点タイムリー（1人目と2人目で1点ずつ）（issue #3589）"
+    scenario: score-each-two-run-lab
+    manager: away
+    view: panel
+    attempts: 1
+    video: {from: result-0.6, to: end, fps: 15}
+  - id: score-each-close
+    name: "得点の表示・二・三塁の2点タイムリー・2人目が本塁で際どい（issue #3589）"
+    scenario: score-each-close-lab
+    manager: away
+    view: panel
+    attempts: 1
+    video: {from: result-0.6, to: end, fps: 15}
+  - id: score-each-three-run
+    name: "得点の表示・満塁から走者一掃の二塁打（3点）（issue #3589）"
+    scenario: score-each-three-run-lab
+    manager: away
+    view: panel
+    attempts: 1
+    video: {from: result-0.6, to: end, fps: 15}
+  - id: score-each-slam
+    name: "得点の表示・満塁本塁打（4点）（issue #3589）"
+    scenario: score-each-slam-lab
+    manager: away
+    view: panel
+    attempts: 1
+    video: {from: result-0.6, to: end, fps: 15}

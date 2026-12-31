@@ -122,7 +122,14 @@ public sealed record LiveTeamSnapshot(
 /// <param name="Hits">安打 H。</param>
 /// <param name="Errors">失策 E。</param>
 public sealed record LiveLineScore(
-    string Name, IReadOnlyList<int> InningRuns, int PendingRuns, int Runs, int Hits, int Errors);
+    string Name, IReadOnlyList<int> InningRuns, int PendingRuns, int Runs, int Hits, int Errors)
+{
+    /// <summary>
+    /// まだ本塁に着いていない走者の <paramref name="runs"/> 点を引いた総得点（issue #3589）。集計は打席まるごと解決済みなので、
+    /// 1点ずつ掲げる画面はこれで「いま還った点まで」を出す。回別の得点・安打・失策はそのまま＝最後の点で掲示板へ出す。
+    /// </summary>
+    public LiveLineScore WithRunsStillRunning(int runs) => runs <= 0 ? this : this with { Runs = System.Math.Max(0, Runs - runs) };
+}
 
 /// <summary>
 /// 試合のライブ観戦スナップショット（両チームのスタメン列・現投手・現在の攻撃側/打者・ラインスコア）。

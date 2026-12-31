@@ -518,7 +518,7 @@ namespace KokoSim.Unity.Match
         private double _lineScorePostAt;             // ラインスコア掲示＝最後の生還走者の本塁到達後
         private System.Collections.Generic.IReadOnlyList<double> _runScoreShowAt
             = System.Array.Empty<double>();          // 各走者の本塁到達T1（昇順）。大型スコアは最後の到達で開く（issue #643）
-        private int _runScoreShown;                  // 発火済みの本数
+        private readonly RunScoreReveal _runReveal = new();   // 走者が還るたびに1点ずつ掲げる順番（issue #3589）
 
 
         // 交代テロップ（issue #920）。交代を確定した瞬間（自校は交代パネルを閉じて再開した瞬間、AI は次の球の前）に
@@ -4458,13 +4458,13 @@ namespace KokoSim.Unity.Match
                 _lineScorePosted = false;   // 巻き戻し（キャプチャのシーク）は掲示前へ戻す＝旧 resolved=false と同型
             }
 
-            // 大型スコア（issue #438/#643）: **最後の得点走者の本塁到達**（プレー時計）で、加算後の
-            // 最終スコアのまま開く。加点前スコアを先に見せると「1-1→2-1」が2点入ったように読める（#643）。
-            if (_runScoreShowAt.Count > 0 && _runScoreShown < _runScoreShowAt.Count
-                && _t >= _runScoreShowAt[_runScoreShowAt.Count - 1])
+            // 大型スコアと左上の得点（issue #438/#643/#3589）: 走者が本塁に着くたびに（プレー時計）、その点までのスコアを掲げる。
+            // 加点前のスコアは出さない（「1-1→2-1」が2点入ったように読める・#643）。
+            // 「ホームラン」の文字と重なって読めないので、その間に還った点は文字が消えた瞬間に掲げる（満塁本塁打の三塁走者など）。
+            if (!(_homeRunTelop?.IsPlaying ?? false) && _runReveal.At(_t) is { } step)
             {
-                BeginScoreCall(_current.IsTop, _runScoreShowAt.Count);
-                _runScoreShown = _runScoreShowAt.Count;
+                ShowRunsOnScoreBug(_current.Inning, _current.IsTop, step.StillRunning);
+                BeginScoreCall(_current.IsTop, step.NewRuns, step.StillRunning, cheer: step.First);
             }
         }
 
@@ -4474,7 +4474,7 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private void PrepareDisplayTimings(LivePlateAppearance item)
         {
-            _runScoreShown = 0;
+            _runReveal.Begin(System.Array.Empty<double>());
             var play = item?.Play;
             if (play == null)
             {
@@ -4488,6 +4488,7 @@ namespace KokoSim.Unity.Match
             // ①打席途中に暴投・本盗で入って既に掲げた点を二度祝わない ②RunsScored に乗らない得点
             //（暴投での生還・重盗の生還。MatchProgression のコメント参照）を取りこぼさない。
             _runScoreShowAt = PlaybackDisplaySync.RunScoreTimes(play, RunsNotYetPosted(item.IsTop), scoreCallStepSeconds, item.OutsBefore);
+            _runReveal.Begin(_runScoreShowAt);
             _lineScorePostAt = _runScoreShowAt.Count > 0
                 ? System.Math.Max(_resultShowAt, _runScoreShowAt[_runScoreShowAt.Count - 1])
                 : _resultShowAt;
@@ -4539,6 +4540,19 @@ namespace KokoSim.Unity.Match
             // 掲げた点を控える（issue #628）。次に掲げるときの「まだ出していない点」の基準になる。
             _postedAwayRuns = snap.AwayLine.Runs;
             _postedHomeRuns = snap.HomeLine.Runs;
+        }
+
+        /// <summary>
+        /// 左上の得点だけを「いま還った点まで」にする（issue #3589）。<paramref name="stillRunning"/>＝この打席の点のうち、まだ本塁に着いて
+        /// いない数。⚠ 掲げ終えた点の基準（<c>_postedAwayRuns</c>/<c>_postedHomeRuns</c>）は動かさない＝<see cref="PostLineScore"/> が
+        /// 最後の点で1回だけ更新する（途中で動かすと、残りの点の数え方とサヨナラの判定がずれる）。
+        /// </summary>
+        private void ShowRunsOnScoreBug(int inning, bool isTop, int stillRunning)
+        {
+            if (_prog == null) return;
+            var snap = _prog.Snapshot();
+            ScoreBug.Fill(_root, isTop ? snap.AwayLine.WithRunsStillRunning(stillRunning) : snap.AwayLine,
+                isTop ? snap.HomeLine : snap.HomeLine.WithRunsStillRunning(stillRunning), inning, isTop, finished: false);
         }
 
         /// <summary>まだ掲示板へ出していない得点（攻撃側ぶん）。負にはしない。</summary>
@@ -4764,34 +4778,33 @@ namespace KokoSim.Unity.Match
         }
 
         // ── 得点時の大型スコアオーバーレイ（issue #60） ──
-        // 並びは自校－相手校固定（先攻/後攻に依存しない）。**加算後の最終スコアだけ**を掲げ、
-        // 一呼吸おいて自動的に消える（issue #643）。加点前スコア→+1 の加算演出は、1-1 から 2-1 への
-        // 変化が「2点入った」ように読めるので撤去した。
-        // 開く時刻（issue #438）: 通常再生は**最後の得点走者の本塁到達**（プレー時計・RenderReplayFrame が
-        // PlaybackDisplaySync.RunScoreTimes の最後の時刻で駆動）。打球の無い得点・打席途中の得点・
+        // 並びは自校－相手校固定（先攻/後攻に依存しない）。**加算後のスコアだけ**を掲げ、一呼吸おいて自動的に消える
+        // （issue #643）。加点前のスコアを先に見せると、1-1 から 2-1 への変化が「2点入った」ように読める。
+        // 開く時刻（issue #438/#3589）: 通常再生は**走者が本塁に着くたび**（プレー時計・RenderReplayFrame が
+        // PlaybackDisplaySync.RunScoreTimes の時刻で駆動）。打球の無い得点・打席途中の得点・
         // キャプチャ（結果時点へ一気に飛ぶ）は掲示の瞬間に開く。
         /// <summary>
         /// 得点コール（issue #60）を始める。<paramref name="runs"/> は<b>これから掲げる点</b>だけ
         /// （issue #628）。打席の得点（<c>RunsScored</c>）で数えると、暴投での生還のように打席に
         /// 紐づかない点や、打席途中に既に掲げた点を二度祝う。スコアはエンジン集計から加点前を逆算し、
         /// その点を足した最終値を出す。
+        /// <paramref name="stillRunning"/>＝同じ打球でまだ本塁に着いていない点（issue #3589）。その分を引いて出し、次の点で数字だけ変える。
+        /// <paramref name="cheer"/>＝歓声とブラスバンドを鳴らす。続けて還る点では鳴らし直さない。
         /// </summary>
-        private void BeginScoreCall(bool isTop, int runs)
+        private void BeginScoreCall(bool isTop, int runs, int stillRunning = 0, bool cheer = true)
         {
             if (_scoreCall == null || _scoreCallOwnNum == null || _scoreCallOppNum == null) return;
             if (_prog == null || runs <= 0) return;
 
             var ownIsAway = _managerIsAway;
             var snap = _prog.Snapshot();
-            var awayBefore = isTop ? snap.AwayLine.Runs - runs : snap.AwayLine.Runs;
-            var homeBefore = isTop ? snap.HomeLine.Runs : snap.HomeLine.Runs - runs;
-            var awayAfter = isTop ? awayBefore + runs : awayBefore;
-            var homeAfter = isTop ? homeBefore : homeBefore + runs;
+            var awayAfter = isTop ? snap.AwayLine.WithRunsStillRunning(stillRunning).Runs : snap.AwayLine.Runs;
+            var homeAfter = isTop ? snap.HomeLine.Runs : snap.HomeLine.WithRunsStillRunning(stillRunning).Runs;
             _scoreCallOwnScore = ownIsAway ? awayAfter : homeAfter;
             _scoreCallOppScore = ownIsAway ? homeAfter : awayAfter;
             _scoreCallClock = 0f;
             _scoreCallOn = true;
-            if (!_fastMode)
+            if (cheer && !_fastMode)
             {
                 KokoSim.Unity.Audio.MatchBrassBand.Scored(isTop);
                 KokoSim.Unity.Audio.MatchSfx.PlayCheer();
@@ -4808,6 +4821,8 @@ namespace KokoSim.Unity.Match
         private void AdvanceScoreCall(float dt)
         {
             _scoreCallClock += dt;
+            // 1点目を掲げている間に次の走者のクロスプレーでアップへ切り替わったら、足もとより下へ移す（下げたら消えるまで戻さない）
+            if (_duelRig is { HomePlayCloseUp: true }) _scoreCall?.EnableInClassList("score-call--low", true);
             if (_scoreCallClock >= scoreCallFinalHoldSeconds) HideScoreCall();
         }
 
