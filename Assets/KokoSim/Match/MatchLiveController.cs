@@ -1281,9 +1281,14 @@ namespace KokoSim.Unity.Match
             if (thrown != null && FlightOf(thrown.Pitch) is { } nextFlight)
                 _duelRig.AimCatcherAhead(nextFlight.AimX, DuelStageRig.CatcherAimSlideSeconds);
             // 次の球の指示も分かった。打つのにバントの構えのまま・バントなのにふつうの構えのまま、にしない（issue #3534）。
-            // セーフティは構えを見せない（リリースで構える・issue #1658）
+            // セーフティは構えを見せない（リリースの直前に構える・issue #1658）。予約はここで入れる＝リリースまで待つと、打者は先に
+            // 「打つための足上げ」を始めていて、球が転がった後で構える絵になる（2026-12-31 オーナーが発見）
             if (thrown != null)
-                PrepareBuntStance(IsBuntSign(thrown.Pitch) && !IsSafetyBuntSign(thrown.Pitch), DuelPitchInterval + _foulClockShift - _pitchClock);
+            {
+                var releaseIn = DuelPitchInterval + _foulClockShift - _pitchClock;
+                PrepareBuntStance(IsBuntSign(thrown.Pitch) && !IsSafetyBuntSign(thrown.Pitch), releaseIn);
+                if (IsSafetyBuntSign(thrown.Pitch)) ScheduleSafetySquare(releaseIn);
+            }
             ShowRunnerGo(thrown);
         }
 
@@ -2462,7 +2467,9 @@ namespace KokoSim.Unity.Match
             // issue #818）。前の球の予約は当て直しのときに捨ててあるので、予約頼みでは投げ始めない
             var awaitsWindup = _duelRig != null && _duelRig.Available && _duelRig.PitcherAwaitsWindup;
             var useWindup = (index == 0 || afterField || awaitsWindup) && DuelPacingActive;
-            PrepareBuntStance(buntNow && !safetyNow, useWindup ? DuelStageRig.WindupSeconds : 0f);
+            // 打席の途中のセーフティは、振りかぶりで入れた予約（TryPreResolveNextPitch）でもうバットを出し始めている＝下ろさない
+            if (!(safetyNow && !useWindup && (_duelRig?.SafetySquareStarted ?? false)))
+                PrepareBuntStance(buntNow && !safetyNow, useWindup ? DuelStageRig.WindupSeconds : 0f);
 
             if (useWindup)
             {

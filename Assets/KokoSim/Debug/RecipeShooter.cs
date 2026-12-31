@@ -197,8 +197,10 @@ namespace KokoSim.Unity.Debugging
                     bool duelPrevWin = false;
                     void PressSignAtWindow()
                     {
-                        bool w = ctrl.AtWindowForCapture;
-                        if (duelHasSign && w && !duelPrevWin && ctrl.ManagerOnOffenseForCapture) ctrl.SelectPitchBattingForCapture(duelSign);
+                        // 振りかぶりで先に解決した球を預かっている間は、画面のカードも押せない＝押さない（構えが一度戻って写る）
+                        bool w = (ctrl.AtWindowForCapture || ctrl.PitchGapForCapture) && !ctrl.EngineAheadForCapture;
+                        if (duelHasSign && w && !duelPrevWin && ctrl.ManagerOnOffenseForCapture)
+                            ctrl.SelectPitchBattingForCapture(ctrl.NextPitchNumberForCapture >= _r.SignFrom ? duelSign : PitchBattingOverride.ForceTake);
                         duelPrevWin = w;
                     }
                     float waitedDuel = 0f;

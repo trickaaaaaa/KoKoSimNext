@@ -1762,16 +1762,22 @@ namespace KokoSim.Unity.Match
             _safetySquareCountdown = releaseIn - SafetySquareLeadSeconds;
         }
 
+        /// <summary>セーフティバントの構え直しが、もう始まっているか。</summary>
+        public bool SafetySquareStarted => Available && _batterBunting && _buntSafety;
+
         private void StartSafetySquare()
         {
             _safetySquareCountdown = -1f;
             if (_batter == null || _batterBunting) return;
             if (_buntLoopClip == null) return;   // 収録が無い環境は、ふつうの構えのまま（無いものはnull流儀）
-            bool wasIdling = _batter.Clip == _batter.IdleClip;
             _batterBunting = true;
             _batter.IdleClip = _buntLoopClip;
             _batter.IdleEndAt = 0f;
-            if (!wasIdling) return;   // 一発物の最中は復帰時に切り替わる（SetBatterBunting と同じ作法）
+            // 足上げ（PreLoad）や前の球の構え直しの途中でも、いまの形からすぐバットを出す。終わるのを待つと、球が転がった後で構える
+            _batterPreLoaded = false;
+            _batterTakeLoad = false;
+            _batterTakeLoadReturning = false;
+            _swingCountdown = -1f;
             _buntSafety = true;
             EaseBatterTo(_buntLoopClip, 0f, 0f, SafetySquareSeconds);
             GroundFix(_batter);
@@ -1790,6 +1796,7 @@ namespace KokoSim.Unity.Match
             if (bunting && _buntLoopClip == null) bunting = false;
             if (bunting == _batterBunting) return;
             _batterBunting = bunting;
+            if (bunting) _buntSafety = false;   // 同じ打席で前にセーフティを出していても、送りバントは送りの形で構える
             if (!bunting)
             {
                 ApplyBatterIdleClip(_cal, ease: true, leadSeconds);   // 通常の構え（較正の own/購入クリップ選択）へ戻す

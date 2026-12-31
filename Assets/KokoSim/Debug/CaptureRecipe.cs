@@ -26,6 +26,8 @@ namespace KokoSim.Unity.Debugging
         public string Force;
         /// <summary>監督の攻撃中、毎球の采配窓で押す打撃の指示（PitchBattingOverride の enum 名。例: Bunt）。</summary>
         public string Sign;
+        /// <summary>duel_seconds の撮影で、sign を押し始める球（その打席の何球目か。既定 1）。それより前の球は「待て」を押す＝打席を終わらせない。</summary>
+        public int SignFrom = 1;
         /// <summary>監督が先攻か（null＝シナリオどおり）。</summary>
         public bool? ManagerAway;
         /// <summary>本番の試合と同じく、監督のチームの交代は監督が選ぶ（採配AIの付いていない側。issue #3305）。</summary>
@@ -188,6 +190,7 @@ namespace KokoSim.Unity.Debugging
                 case "timeout": return TryFloat(v, out r.TimeoutSeconds) && r.TimeoutSeconds > 0;
                 case "force": r.Force = Unquote(v); return true;
                 case "sign": r.Sign = Unquote(v); return true;
+                case "sign_from": return int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out r.SignFrom) && r.SignFrom > 0;
                 case "manager":
                     var m = Unquote(v);
                     if (m == "away") { r.ManagerAway = true; return true; }
