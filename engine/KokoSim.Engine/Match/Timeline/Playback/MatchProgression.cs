@@ -1064,8 +1064,10 @@ public sealed partial class MatchProgression
         {
             // 変換は PitchTokenFactory の1本に集約（1球ごとの供給 LivePitch と同じ経路＝描き方が食い違わない）。
             pitchSeq = new PitchSequence(
-                pitchLog.Select(p => PitchTokenFactory.From(
-                    p, _ctx, e.BaseFirstBefore, e.BaseSecondBefore, e.BaseThirdBefore)).ToList());
+                pitchLog.Select((p, i) => PitchTokenFactory.From(
+                    p, _ctx, e.BaseFirstBefore, e.BaseSecondBefore, e.BaseThirdBefore,
+                    i == 0 ? default : FullCountStart.Runners(e.OutsBefore, pitchLog[i - 1].BallsAfter, pitchLog[i - 1].StrikesAfter,
+                        e.BaseFirstBefore, e.BaseSecondBefore, e.BaseThirdBefore))).ToList());
         }
         else
         {

@@ -511,10 +511,12 @@ public static class CameraPlanBuilder
             // ⚠ 追う走者を探すのは actualT（先取りしない）。leadT で探すと、レッグが終わる
             // LeadSeconds 秒前に「もう誰も走っていない」と判断して枠が離れ始める＝
             // <b>走者が塁を踏む直前に画面から外れる</b>（実測: 本塁到達 0.25 秒前に枠が外れた）。
-            if (RunningRunnerLegAt(play, actualT) is { } trailing)
+            // ファウルでは追わない: 走っていた走者は戻るだけで、見せ場は追った野手と打球のほう（issue #3567）。
+            var follow = play.FoulView == KokoSim.Engine.Match.Fielding.FoulViewKind.None;
+            if (follow && RunningRunnerLegAt(play, actualT) is { } trailing)
                 return FitBox(trailing.From, trailing.To, fr);
             // 追っていた走者が着いた直後は、その塁間の枠のまま据える（着いた瞬間に別の場所へ跳ばない）。
-            if (LastRunnerLegEndedAfter(play, actualT, wideStart) is { } settled)
+            if (follow && LastRunnerLegEndedAfter(play, actualT, wideStart) is { } settled)
                 return FitBox(settled.From, settled.To, fr);
             // 誰も動いていないなら**戻し始める時刻の枠のまま**止める（wideStart を +∞ にして再入を断つ）。
             return RawTargetAt(play, wideStart, wideStart, fr, double.PositiveInfinity);

@@ -1135,6 +1135,7 @@ public static partial class GameEngine
             var r2StealBreak = false;
             var r3StealBreak = false;
             var r2Contact = brainHitAndRun && bases.Second is not null;   // 二塁走者もエンドランで投球と同時に走る（issue #2617）
+            var fullCount = default(FullCountRunners);   // 2アウト・フルカウントで自動で走った走者（issue #3567）。投球ループが毎球入れ直す
 
             // 打順消費（設計書15 Phase D-2e）: 打席が実際に確定した時点まで遅らせる（下の squeezeAbandoned/
             // stealEndedHalf ガード直後）。ここでは進めない＝Peekのみでこの打者を握ったまま投球ループへ入る。
@@ -1548,6 +1549,11 @@ public static partial class GameEngine
                 // この球でスタートを切った走者の元の塁（bit1=一塁 / bit2=二塁 / bit3=三塁。issue #696・観測専用）。
                 // 盗塁は打球・ファウルで巻き戻しても「走った」事実は残る＝巻き戻しでは消さない。
                 var runnersStartedMask = 0;
+                // 2アウト・フルカウントは、詰まっている走者が指示なしで走る（issue #3567）。投げる前の塁で決める＝同じ球に盗塁の指示が重なって
+                // も走者は1人ずつ（この状況の盗塁は、三振・四球・ファウル・打球のどれでも取り消される）。乱数を引かない。
+                fullCount = FullCountStart.Runners(outs, session.Balls, session.Strikes,
+                    bases.First is not null, bases.Second is not null, bases.Third is not null,
+                    SkillModel.QuickDeliveryOffsetSeconds(currentPitcher.Skills, ctx.Skills));
                 var stealRecSuccess = false;
                 var stealRecThird = false;          // 取り消し対象が三盗か（集計の内数を対で戻すため）
                 Player? stealRecScorer = null;      // 重盗で得点した走者（帰属の取り消し対象）
@@ -2140,7 +2146,8 @@ public static partial class GameEngine
                     p.LastPitch = new Timeline.Playback.LivePitch
                     {
                         Pitch = Timeline.Playback.PitchTokenFactory.From(rec, ctx,
-                            bases.First is not null, bases.Second is not null, bases.Third is not null),
+                            bases.First is not null, bases.Second is not null, bases.Third is not null,
+                            fullCount, new Timeline.TimelineBuilder.RunnersOnBase(bases.First, bases.Second, bases.Third)),
                         EndsPlateAppearance = pitchRes.EndsPlateAppearance,
                         // 塁・アウトはこの球を投げ終えた時点の実状態（盗塁・盗塁死で打席途中に動く）。
                         Outs = outs,
@@ -2156,6 +2163,7 @@ public static partial class GameEngine
                         // 打席途中の盗塁はこの1球観測が唯一の運び口（打球は Current.Play が運ぶ）。
                         StealPlay = stealPlay,
                         RunnersStarted = runnersStartedMask,
+                        FullCountStarted = fullCount,
                         // スクイズ不成立で三塁走者が挟殺された再生データ（issue #1061）。
                         SqueezeRundownPlay = squeezeRundownPlay,
                     };
@@ -2703,14 +2711,14 @@ public static partial class GameEngine
             var (runs, extraOuts, baseOuts, batterSafeOnFc, errorExtraAdvanceOccurred, runnerMoves) = BaserunningModel.ApplyDetailed(
                 bases, res.Result, batter, outs, paBaserunning, tape ?? rng, collectMoves: true,
                 homePlay, r1Start, errorThrowAccuracy, errorKind, r1StealBreak, r2StealBreak, r3StealBreak,
-                plainOut: res.CutOffAtPitchLimit, r2Contact: r2Contact, r3Contact: contactPlay);
+                plainOut: res.CutOffAtPitchLimit, r2Contact: r2Contact, r3Contact: contactPlay, fullCount: fullCount);
             if (fumble is not null)
             {
                 var clean = BaserunningModel.ApplyDetailed(
                     cleanBases!, OutfieldFumbleRule.CleanResult(fumble.UnfumbledResult!.Value), batter, outs, paBaserunning,
                     tape!.Replay(FumbleReplayStreamId(inning, isTop, log.Count)), collectMoves: true,
                     homePlay!.Value with { Situation = homePlay.Value.Situation with { BallFieldedAtSeconds = fumble.OutfieldFumbleAtSeconds!.Value } },
-                    r1Start, errorThrowAccuracy, errorKind: null, r1StealBreak, r2StealBreak, r3StealBreak, r2Contact: r2Contact, r3Contact: contactPlay);
+                    r1Start, errorThrowAccuracy, errorKind: null, r1StealBreak, r2StealBreak, r3StealBreak, r2Contact: r2Contact, r3Contact: contactPlay, fullCount: fullCount);
                 // だれも余分に進んでいなければ失策ではない（規則 9.12）。印を外せば、失策数・自責点・「エラー」の表示がまとめて付かない。
                 if (!OutfieldFumbleRule.CostABase(new[] { batter, preFirstPlayer, preSecondPlayer, preThirdPlayer }, bases, runnerMoves, cleanBases!, clean.Moves))
                     res = OutfieldFumbleRule.WithoutError(res);
@@ -2820,7 +2828,7 @@ public static partial class GameEngine
             var timeline = ComposePlateAppearanceTimeline(
                 res, runnerMoves, batterSafeOnFc, ctx, paBaserunning, defense,
                 preFirst, preSecond, preThird, preFirstPlayer, preSecondPlayer, preThirdPlayer, outsBefore, extraOuts,
-                infieldRead);
+                infieldRead, fullCount);
 
             // 振り逃げ（第3ストライク不捕球, design-14 P1-2）: 一塁空き or 2アウトの三振でのみ判定。
             // 0 を渡す(DropThirdStrikeReachProb=0・無効)と分岐自体に入らずrng消費ゼロ。投手にはKを計上したまま
@@ -3024,7 +3032,7 @@ public static partial class GameEngine
         GameContext ctx, BaserunningCoefficients paBaserunning, TeamState defense,
         bool preFirst, bool preSecond, bool preThird,
         Player? preFirstPlayer, Player? preSecondPlayer, Player? preThirdPlayer, int outsBefore, int extraOuts,
-        DefenseDepth infield)
+        DefenseDepth infield, FullCountRunners fullCount)
     {
         var timeline = res.Timeline;
         // 悪送球を拾い直してアウト（issue #1735）: 走者がいても、併殺・封殺・転送などで最初の送球を差し替える
@@ -3180,7 +3188,7 @@ public static partial class GameEngine
             timeline = Match.Timeline.TimelineBuilder.AppendHeldRunners(
                 timeline, preFirst, preSecond, preThird,
                 preFirstPlayer, preSecondPlayer, preThirdPlayer,
-                runnerMoves, ctx.Field, outsBefore, res.Play, paBaserunning, endsInning: outsBefore + extraOuts + (batterSafeOnFc ? 0 : 1) >= 3, infield: infield);
+                runnerMoves, ctx.Field, outsBefore, res.Play, paBaserunning, endsInning: outsBefore + extraOuts + (batterSafeOnFc ? 0 : 1) >= 3, infield: infield, fullCount: fullCount);
 
             // ゴロの進塁打で二塁走者が三塁で刺された（issue #801）: 打者を取った一塁から三塁へ転送する。
             // 判定はこの転送との勝負で決まっているのに、絵には一塁への送球しか無かった。

@@ -1042,3 +1042,37 @@ scenarios:
     bases: [1, 2, 3]
     force: LateRelayToFirst
     seed: 20300089 # issue #3434: 四死球率の調整で選び直し／issue #2447: 本塁封殺をフォース用の秒で解くようにして選び直し（旧 20262400）
+
+  # 2アウト・フルカウントの自動スタート（issue #3567）。初球の結果はシードで選ぶ（FullCountStartScenarioTests が見張る）
+  - id: full-count-single-lab
+    name: 2死一塁フルカウント・中前打で一塁走者が三塁へ
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 3
+    top: true
+    outs: 2
+    bases: [1]
+    count: { balls: 3, strikes: 2 }
+    seed: 20263912
+
+  - id: full-count-foul-lab
+    name: 2死一塁フルカウント・野手が追うファウルフライ（走者は走って戻る）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 3
+    top: true
+    outs: 2
+    bases: [1]
+    count: { balls: 3, strikes: 2 }
+    seed: 20264210
+
+  - id: full-count-loaded-grounder-lab
+    name: 2死満塁フルカウント・遊ゴロ（3人とも走っている）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 3
+    top: true
+    outs: 2
+    bases: [1, 2, 3]
+    count: { balls: 3, strikes: 2 }
+    seed: 20263711

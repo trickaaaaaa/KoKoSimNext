@@ -43,8 +43,9 @@ public static class MatchReplayVersion
     /// 9: 内野が普通の守備位置のとき、ゴロで三塁走者が本塁へ走り出すまでの遅れを1.55→0.90秒にした（issue #3520）。
     /// 10: 采配AIが、1アウト三塁で相手の内野が前進のとき、半分の割合でゴロゴーを出すようにした（issue #3521）。
     /// 11: 本塁への送球の横のずれを距離で伸ばし、タッチの秒を捕った位置で決めるようにした（issue #3550）。
+    /// 12: 2アウト・フルカウントで、詰まっている走者が投球と同時に走るようにした（issue #3567）。
     /// </summary>
-    public const int Schema = 11;
+    public const int Schema = 12;
 
     private static readonly Lazy<string> Probe = new(Compute, LazyThreadSafetyMode.ExecutionAndPublication);
 

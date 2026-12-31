@@ -270,10 +270,12 @@ public static partial class TimelineBuilder
     /// </summary>
     /// <param name="displayOnly">打球のデータが無いファウルに作った表示用の打球（<see cref="DisplayFoulBall"/>・issue #2433）。
     /// 守備ビューへは移さず、対決ビューで画面の外まで飛ばす。</param>
+    /// <param name="fullCount">2アウト・フルカウントで投球と同時に走っていた走者（issue #3567）。塁に立たせず、走り出してファウルと分かったら歩いて戻る。</param>
+    /// <param name="runners0">塁上の走者本人（足の速さ）。省略すると平均の走者。</param>
     public static PlayTimeline BuildFoulFlight(
         BattedBall ball, Aerodynamics aero, FieldingCoefficients coeff, FieldGeometry field,
         bool runnerOnFirst, bool runnerOnSecond, bool runnerOnThird, FoulChase? chase = null,
-        bool displayOnly = false)
+        bool displayOnly = false, FullCountRunners fullCount = default, RunnersOnBase? runners0 = null, BaserunningCoefficients? baserunning = null)
     {
         var ground = BallisticIntegrator.IntegrateToGround(
             ball.ContactPoint(), ball.InitialVelocity(), ball.SpinVector(), aero, wind: field.Wind);
@@ -347,15 +349,22 @@ public static partial class TimelineBuilder
         var duration = end + (view == FoulViewKind.None ? 0.6 : 1.2);
 
         var runners = new List<RunnerLeg>();
-        void Held(bool occupied, string baseName, string label)
+        void Held(bool occupied, int b, string label)
         {
             if (!occupied) return;
-            var pt = BasePoint(field, baseName);
+            var pt = BasePoint(field, BaseName(b));
+            if (fullCount.From(b))
+            {
+                var on = runners0 is { } o ? b switch { 1 => o.First, 2 => o.Second, _ => o.Third } : null;
+                AppendFoulReturnLegs(runners, on ?? new Player(), b, label, fullCount, field, baserunning ?? new BaserunningCoefficients(),
+                    foulKnownAt: Math.Min(landAt, end), duration);
+                return;
+            }
             runners.Add(new RunnerLeg { Label = label, T0 = 0, T1 = duration, From = pt, To = pt, OutAtEnd = false });
         }
-        Held(runnerOnFirst, "first", "走一");
-        Held(runnerOnSecond, "second", "走二");
-        Held(runnerOnThird, "third", "走三");
+        Held(runnerOnFirst, 1, "走一");
+        Held(runnerOnSecond, 2, "走二");
+        Held(runnerOnThird, 3, "走三");
 
         return new PlayTimeline
         {
@@ -2005,6 +2014,12 @@ public static partial class TimelineBuilder
             // ことになる（実測: 塁間27.43mを2.87秒＝9.56 m/s。リードを描くと 8.34 m/s＝脚力×1.15 ちょうど）。
             // 引くのは移動全体で1回（RunnerClock が出発塁からの累積で引くのと同じ）＝最初のレッグだけ。
             var lead = fromBox ? 0.0 : Math.Max(0.0, ctx.LeadDistanceM);
+            // 2アウト・フルカウントで先に走っていた走者（issue #3567）は、絵の頭より前に出ていることがある＝頭の時刻に居る所から描く。
+            if (!fromBox && t < 0.0)
+            {
+                lead -= t * speed * ctx.TopSpeedFactor;
+                t = 0.0;
+            }
 
             // フライを読んで待った走者（issue #1130）: 打った瞬間に待つ位置（ハーフウェー／塁）へ動き、落ちたのを
             // 見てからそこを出る。判定の時計は「出発を遅らせる」形（追加スタート遅延）なので、到達時刻はそのまま
@@ -2035,8 +2050,9 @@ public static partial class TimelineBuilder
             // 投球の間にリードを取るので、待機レッグの終端はリード位置にする。
             if (holdPt is null && m.FromBase >= 1 && m.ToBase > m.FromBase && t > 0)
             {
-                var stand = BasePoint(field, BaseName(m.FromBase));
                 var leadPt = LeadPoint(field, m.FromBase, lead);
+                // 投球と同時に走る走者（issue #3567）は、投げる前にリードを取り終えている（走り出すまでの短い間に塁から出させない）。
+                var stand = m.ExtraStartDelaySeconds < 0.0 ? leadPt : BasePoint(field, BaseName(m.FromBase));
                 legs.Add(new RunnerLeg { Label = label, T0 = 0, T1 = t, From = stand, To = leadPt, OutAtEnd = false, Runner = m.Runner });
             }
 
@@ -2470,7 +2486,7 @@ public static partial class TimelineBuilder
         Player? firstPlayer, Player? secondPlayer, Player? thirdPlayer,
         IReadOnlyList<RunnerMove> moves, FieldGeometry field,
         int outsBefore, FieldingPlay? play, BaserunningCoefficients baserunning, bool endsInning = false,
-        Tactics.DefenseDepth infield = Tactics.DefenseDepth.Normal)
+        Tactics.DefenseDepth infield = Tactics.DefenseDepth.Normal, FullCountRunners fullCount = default)
     {
         var movedFrom = new HashSet<int>();
         foreach (var m in moves) movedFrom.Add(m.FromBase); // 1/2/3（0=打者）
@@ -2494,10 +2510,11 @@ public static partial class TimelineBuilder
                 // 走者の時計は判定と共通（Issue #316）。塁上からのスタートなので
                 // AppendRunnerLegs の「塁上から」文脈とまったく同じ扱いにする。
                 var ctx = HomePlayResolver.RunnerContextOf(runner, baserunning);
-                var t0 = ContactAt + ctx.StartDelaySeconds;
+                // 2アウト・フルカウントで先に走っていた走者は、その分だけ早く出る（issue #3567。判定と同じ秒）。
+                var t0 = Math.Max(0.0, ContactAt + ctx.StartDelaySeconds + FullCountStart.DelayFor(fullCount, b, runner, field, baserunning));
                 // 二次リードは AppendRunnerLegs と同じ扱い（時計が塁間から引いている距離を絵にも乗せる）。
                 var leadPt = LeadPoint(field, b, Math.Max(0.0, ctx.LeadDistanceM));
-                legs.Add(new RunnerLeg { Label = label, T0 = 0, T1 = t0, From = pt, To = leadPt, OutAtEnd = false, Runner = runner });
+                legs.Add(new RunnerLeg { Label = label, T0 = 0, T1 = t0, From = fullCount.From(b) ? leadPt : pt, To = leadPt, OutAtEnd = false, Runner = runner });
                 if (outsBefore < 2 && !Forced(b)) t0 += b == 3 ? baserunning.HomeGrounderDelayFor(infield) : baserunning.GrounderAdvanceStartDelaySeconds;
                 if (stopAt > t0)
                 {

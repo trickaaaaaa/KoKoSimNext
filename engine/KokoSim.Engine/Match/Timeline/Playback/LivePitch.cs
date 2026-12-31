@@ -111,6 +111,12 @@ public sealed record LivePitch
     /// </summary>
     public int RunnersStarted { get; init; }
 
+    /// <summary>
+    /// 2アウト・フルカウントで自動で走った走者（issue #3567）。毎回必ず走る場面なので「走った！」は出さない（オーナー決定 2026-12-31）
+    /// ＝<see cref="RunnersStarted"/> には入れず、ここに分けて載せる。観測専用（乱数を引かない）。
+    /// </summary>
+    public FullCountRunners FullCountStarted { get; init; }
+
     /// <summary><paramref name="fromBase"/>（1〜3）の走者がこの球でスタートを切ったか。</summary>
     public bool RunnerStarted(int fromBase) => (RunnersStarted & (1 << fromBase)) != 0;
 
@@ -151,8 +157,10 @@ public sealed record LivePitch
 public static class PitchTokenFactory
 {
     /// <param name="runnerOnFirst">ファウルの打球再生に載せる走者。判定には使わない（絵だけ）。</param>
+    /// <param name="fullCount">2アウト・フルカウントで投球と同時に走っていた走者（issue #3567）。ファウルの再生で、走り出してから戻る。</param>
     public static PitchToken From(PitchRecord p, GameContext ctx,
-        bool runnerOnFirst, bool runnerOnSecond, bool runnerOnThird)
+        bool runnerOnFirst, bool runnerOnSecond, bool runnerOnThird,
+        FullCountRunners fullCount = default, TimelineBuilder.RunnersOnBase? runners = null)
     {
         // ファウルの打球タイムライン（Issue #313）: 打った瞬間から
         // 着地までの短い再生を添える。守備解決は経由しない＝BuildFoulFlight は純関数で乱数を消費しない。
@@ -161,7 +169,8 @@ public static class PitchTokenFactory
         PlaybackPlay? foulFlight = p.Kind == PitchKind.Foul
             ? PlayTimelineAdapter.ToPlaybackPlay(TimelineBuilder.BuildFoulFlight(
                 p.BattedBall ?? DisplayFoulBall.For(p), ctx.Aerodynamics, ctx.Fielding, ctx.Field,
-                runnerOnFirst, runnerOnSecond, runnerOnThird, p.FoulChase, displayOnly: p.BattedBall is null))
+                runnerOnFirst, runnerOnSecond, runnerOnThird, p.FoulChase, displayOnly: p.BattedBall is null,
+                fullCount: fullCount, runners0: runners, baserunning: ctx.Baserunning))
             : null;
         // コース・弾道（Issue #332）: 判定に使われた実着弾位置と観測専用弾道をそのまま渡す（新規抽選なし）。
         // 狙い位置（Issue #396）: PitchPlan.AimX/AimY の写し。捕手は投球前からこの狙いを知っているため
