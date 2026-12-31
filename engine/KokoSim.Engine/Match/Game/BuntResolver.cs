@@ -63,7 +63,26 @@ public static class BuntResolver
     /// 狙っていない・封殺が成立した・一塁の勝負なら 0（issue #2570。絵は一塁ではなくこの塁への送球とセーフを描く）。</param>
     public readonly record struct BuntFielding(
         FieldPosition Fielder, HomePlaySituation Situation, double LaunchSpeedMps, double LaunchBearingDeg,
-        int ForceAttemptBase = 0);
+        int ForceAttemptBase = 0)
+    {
+        /// <summary>
+        /// 投げた塁へ入る野手が塁に着く時刻[s]（接触基準・<see cref="BuntResolver.CoverAtSeconds"/>。issue #3539）。
+        /// 球がこれより早く着いても、踏む野手がいないのでアウトにならない＝判定も絵も遅いほうで見る。
+        /// 0＝見ない（投げていない・捕手が受ける本塁・レースだけを引いたとき）。
+        /// </summary>
+        public double CoverAtSeconds { get; init; }
+    }
+
+    /// <summary>バントの送球を受けて塁を踏む野手（判定と絵の単一ソース）。塁へ入る野手が自分で処理したときは隣の野手が入る。</summary>
+    /// <param name="fielder">バントを処理して投げる野手。</param>
+    /// <param name="toBase">投げる塁（1・2・3。本塁＝4 は捕手）。</param>
+    public static FieldPosition CoverRole(FieldPosition fielder, int toBase) => toBase switch
+    {
+        1 => fielder == FieldPosition.FirstBase ? FieldPosition.SecondBase : FieldPosition.FirstBase,
+        2 => fielder == FieldPosition.SecondBase ? FieldPosition.Shortstop : FieldPosition.SecondBase,
+        3 => fielder == FieldPosition.ThirdBase ? FieldPosition.Shortstop : FieldPosition.ThirdBase,
+        _ => FieldPosition.Catcher,
+    };
 
     /// <summary>投手の反応球速がバント基準を超えた分[km/h]（速いほど大きい。0が下限）。
     /// 成功率・空振り率・小フライ率が共有する。</summary>
@@ -108,7 +127,8 @@ public static class BuntResolver
     /// <summary>
     /// バント内野安打確率（設計書02 §4.1b/§4.3, issue #1092）。犠打・セーフティ共通で
     /// 「打者走者→一塁」対「バント処理→一塁送球」の秒勝負を logistic に通す。処理点・処理時刻・処理野手の肩は
-    /// <paramref name="fielding"/>（<see cref="RollFielding"/> の物理レース）から取り、一塁送球と同じ
+    /// <paramref name="fielding"/>（<see cref="RollFielding"/> の物理レース。一塁へ入る野手が着く時刻
+    /// <see cref="BuntFielding.CoverAtSeconds"/> も含む）から取り、一塁送球と同じ
     /// <see cref="HomePlayResolver.DefenseTimeSeconds"/> を使う＝一塁送球と封殺を同じ1つのモデルで判定する
     /// （旧実装は「誰が処理したか特定しない」固定3.70秒を使っていた）。
     /// </summary>
@@ -119,7 +139,8 @@ public static class BuntResolver
     {
         var batterTime = BatterToFirstSeconds(batter, safety, side, c, f);
         var defenseTime = HomePlayResolver.DefenseTimeSeconds(fielding.Situation, field.FirstBase, c.FirstForceTagSeconds, c);
-        var margin = defenseTime - batterTime + throwNoiseSeconds;
+        // 一塁へ入る野手が球より遅いぶんも守備の時間（issue #3539）。間に合っていれば 0。
+        var margin = defenseTime + CoverLateSeconds(fielding, field.FirstBase, fielding.CoverAtSeconds, c) - batterTime + throwNoiseSeconds;
         return MathUtil.Clamp(MathUtil.Logistic(margin / c.BuntInfieldHitTimeScale), 0.01, 0.95);
     }
 
@@ -277,6 +298,31 @@ public static class BuntResolver
         }
     }
 
+    /// <summary>
+    /// <paramref name="toBase"/>（1・2・3）へ入る野手（<see cref="CoverRole"/>）が塁に着く時刻[s]（接触基準・issue #3539）。
+    /// 当たった瞬間に <see cref="ChargedStart"/> から走り出し、絵（<see cref="Timeline.TimelineBuilder.BuildBunt"/>）と同じ
+    /// 立ち位置（<see cref="Timeline.TimelineBuilder.BaseCoverPoint"/>）まで走る。乱数は使わない。
+    /// 本塁は構えている捕手が受ける・守備にその野手がいないときは 0（遅れない）。
+    /// </summary>
+    public static double CoverAtSeconds(
+        IReadOnlyList<Fielder> fielders, BuntFielding fielding, int toBase, FieldGeometry field, BaserunningCoefficients c)
+    {
+        if (toBase is < 1 or > 3) return 0.0;
+        var role = CoverRole(fielding.Fielder, toBase);
+        foreach (var f in fielders)
+        {
+            if (f.Position != role) continue;
+            var from = ChargedStart(f, c);
+            var spot = Timeline.TimelineBuilder.BaseCoverPoint(field, toBase, fielding.Situation.BallFieldedPoint);
+            return Timeline.TimelineBuilder.CoverRunSeconds(from, spot, f.Attributes.SprintSpeedMps);
+        }
+        return 0.0;
+    }
+
+    /// <summary>投げた球が塁に着いてから、入る野手が着くまでの遅れ[s]（間に合っていれば 0。issue #3539）。</summary>
+    private static double CoverLateSeconds(BuntFielding fielding, Vector3D basePoint, double coverAtSeconds, BaserunningCoefficients c)
+        => Math.Max(0.0, coverAtSeconds - HomePlayResolver.ResolveThrowPath(fielding.Situation, basePoint, c).ArriveAtSeconds);
+
     /// <summary>投手のフォロースルー復帰／捕手のしゃがみからの反応遅延（issue #1092）。それ以外の役割は0。</summary>
     private static double RolePenaltySeconds(FieldPosition role, FieldingCoefficients fieldingCoeff, BaserunningCoefficients c)
         => role switch
@@ -382,9 +428,7 @@ public static class BuntResolver
         Func<double>? realizedSafeP = null;   // 選んだ封殺の、逸れの遅れ込みの確率
         if (firstRunner is not null)
         {
-            var r1SafeP = HomePlayResolver.SuccessProbability(
-                firstRunner, fromBase: 1, rolled.Situation, field, c,
-                HomePlayResolver.SecondForceParams(field, c), c.BuntForceR1StartDelaySeconds);
+            var r1SafeP = ExpectedSafeP(firstRunner, 1, HomePlayResolver.SecondForceParams(field, c), c.BuntForceR1StartDelaySeconds);
             if (r1SafeP < threshold)
             {
                 bestSafeP = r1SafeP; bestResult = BuntResult.ForceOutAtSecond;
@@ -393,9 +437,7 @@ public static class BuntResolver
 
             if (secondRunner is not null)
             {
-                var r2SafeP = HomePlayResolver.SuccessProbability(
-                    secondRunner, fromBase: 2, rolled.Situation, field, c,
-                    HomePlayResolver.ThirdForceParams(field, c), c.BuntForceR2StartDelaySeconds);
+                var r2SafeP = ExpectedSafeP(secondRunner, 2, HomePlayResolver.ThirdForceParams(field, c), c.BuntForceR2StartDelaySeconds);
                 if (r2SafeP < threshold && (bestSafeP is null || r2SafeP < bestSafeP))
                 {
                     bestSafeP = r2SafeP;
@@ -405,9 +447,7 @@ public static class BuntResolver
 
                 if (thirdRunner is not null)
                 {
-                    var r3SafeP = HomePlayResolver.SuccessProbability(
-                        thirdRunner, fromBase: 3, rolled.Situation, field, c,
-                        HomePlayResolver.HomeForceParams(c), c.BuntForceR3StartDelaySeconds);
+                    var r3SafeP = ExpectedSafeP(thirdRunner, 3, HomePlayResolver.HomeForceParams(c), c.BuntForceR3StartDelaySeconds);
                     if (r3SafeP < threshold && (bestSafeP is null || r3SafeP < bestSafeP))
                     {
                         bestSafeP = r3SafeP;
@@ -417,6 +457,12 @@ public static class BuntResolver
                 }
             }
         }
+        // 投げる塁が決まった＝そこへ入る野手が着く時刻を結果に添える（判定と絵が同じ値を見る・issue #3539）。
+        rolled = rolled with
+        {
+            CoverAtSeconds = CoverAtSeconds(fielders, rolled, bestSafeP is null ? 1 : bestResult.ForceBase(), field, c),
+        };
+        fielding = rolled;
         if (bestSafeP is not null && realizedSafeP is not null)
         {
             var forceSafe = MathUtil.Chance(realizedSafeP(), rng);
@@ -444,9 +490,17 @@ public static class BuntResolver
         if (MathUtil.Chance(InfieldHitProbability(batter, safety, side, field, rolled, c, fieldingCoeff, noise), rng)) return BuntResult.InfieldHit;
         return BuntResult.SacrificeSuccess;
 
+        // 封殺の margin。塁へ入る野手が球より遅いぶんは走者に有利（issue #3539）＝だれも間に合わない塁は狙う候補から外れる。
+        double ForceMargin(Player runner, int fromBase, HomePlayResolver.BasePlayParams bp, double delay)
+            => HomePlayResolver.Margin(runner, fromBase, rolled.Situation, field, c, bp, delay)
+               + CoverLateSeconds(rolled, bp.TargetPoint, CoverAtSeconds(fielders, rolled, bp.TargetBase, field, c), c);
+
+        // 守備が投げる前に見込む確率（逸れは含まない）
+        double ExpectedSafeP(Player runner, int fromBase, HomePlayResolver.BasePlayParams bp, double delay)
+            => MathUtil.Clamp(MathUtil.Logistic(ForceMargin(runner, fromBase, bp, delay) / bp.MarginScale), 0.01, 0.99);
+
         double ForceSafeP(Player runner, int fromBase, HomePlayResolver.BasePlayParams bp, double delay)
-            => MathUtil.Logistic(
-                (HomePlayResolver.Margin(runner, fromBase, rolled.Situation, field, c, bp, delay) + noise) / bp.MarginScale);
+            => MathUtil.Logistic((ForceMargin(runner, fromBase, bp, delay) + noise) / bp.MarginScale);
     }
 
     /// <summary>小フライからのライナー併殺（design-09「小フライ併殺」）。firstRunner/field が非null のときだけ

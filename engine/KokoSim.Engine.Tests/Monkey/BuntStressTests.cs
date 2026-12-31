@@ -23,10 +23,10 @@ public sealed class BuntStressTests
 
     /// <summary>
     /// いま分かっている不具合（2026-12-31 の調べで見つけた。直したら、ここから外す）。
-    /// T3＝犠打でないのに文字が「犠打成功」・T5＝スクイズで得点したのに文字に出ない（issue #3532）／
-    /// B8＝一塁カバーが球より遅れて塁に着く（issue #3539）。
+    /// T3＝犠打でないのに文字が「犠打成功」・T5＝スクイズで得点したのに文字に出ない（issue #3532。この文字は試合の画面に
+    /// 出ないので対応不要で閉じた。画面に出すことになったら先に直す）。
     /// </summary>
-    private static readonly string[] Known = { "T3", "T5", "B8" };
+    private static readonly string[] Known = { "T3", "T5" };
 
     /// <summary>毎球バント系のサインを出す両校の試合で、ルール・記録・動きの食い違いが無いこと（いまの不具合は除く）。</summary>
     [Fact]
@@ -132,6 +132,8 @@ public sealed class BuntStressTests
         Catches("R3", e => e with { OutsBefore = 2 }, e => e.IsSacBunt);
         Catches("R8", e => e with { Rbi = e.RunsScored + 1 });
         Catches("B1", e => Move(e, t => t with { Ball = t.Ball.Select(b => b with { To = b.To with { X = double.NaN } }).ToList() }));
+        Catches("B8", e => Move(e, t => t with { Moves = t.Moves.Select(m => m.Task == KokoSim.Engine.Match.Timeline.FielderTask.CoverBase ? m with { T1 = m.T1 + 2.0 } : m).ToList() }),
+            e => e.Timeline!.Moves.Any(m => m.Role == KokoSim.Engine.Match.Field.FieldPosition.SecondBase && m.Task == KokoSim.Engine.Match.Timeline.FielderTask.CoverBase));
         Catches("B10", e => Move(e, t => t with { Ball = t.Ball.Select((b, i) => i == t.Ball.Count - 1 ? b with { From = b.From with { X = b.From.X + 40 } } : b).ToList() }), e => e.Timeline!.Ball.Count > 2);
         Catches("F1", e => Move(e, t => t with { Moves = t.Moves.Select(m => m with { To = m.To with { X = m.To.X + 60 } }).ToList() }), e => e.Timeline!.Moves.Any());
         Catches("N6", e => Move(e, t => t with { Runners = t.Runners.Where(r => r.Label == "打").ToList() }), e => e.OutsBefore + e.OutsThisPa < 3 && e.Timeline!.Runners.Any(r => r.Label != "打" && !r.OutAtEnd));
