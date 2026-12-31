@@ -21,7 +21,7 @@ namespace KokoSim.Unity.Match
         /// <summary>球へ寄せ始めてから、当たる点に着くまで（球が着くまでの時間の割合）。</summary>
         private const float BuntReachFrom = 0.25f, BuntReachTo = 0.97f;
         /// <summary>バットを動かせる量と、腕が足りないときに腰を寄せる量の上限[m]。</summary>
-        private const float BuntReachMaxM = 0.80f, BuntHipMaxM = 0.42f;
+        private const float BuntReachMaxM = 0.80f, BuntHipMaxM = 0.42f, SafetyHipMaxM = 0.60f;
         /// <summary>低い球の空振りで、球の上を通す量[m]。</summary>
         private const float BuntMissOverM = 0.17f;
         /// <summary>空振りでバットを追わせる横の限り[m]。体に近い球まで追うと、腕がたたみ切れない。</summary>
@@ -58,7 +58,7 @@ namespace KokoSim.Unity.Match
         private void ScheduleBunt(DuelPitchOutcome outcome)
         {
             _swingCountdown = -1f; _batterPreLoaded = false; _buntRuns = outcome == DuelPitchOutcome.InPlayContact;
-            _buntActIn = _buntRuns ? _ballArrival + BuntFoulPause : outcome == DuelPitchOutcome.FoulContact ? _ballArrival + BuntFoulPause : _ballFlight + BuntMissPause;
+            _buntActIn = _buntRuns ? _ballArrival + (_buntSafety ? 0.03f : BuntFoulPause) : outcome == DuelPitchOutcome.FoulContact ? _ballArrival + BuntFoulPause : _ballFlight + BuntMissPause;
         }
 
         /// <summary>予約の時計。毎コマ、体を動かす前に呼ぶ。</summary>
@@ -68,6 +68,7 @@ namespace KokoSim.Unity.Match
             if (_buntActIn < 0f || _batter?.Animator == null) return;
             _buntActIn -= dt; if (_buntActIn > 0f) return;
             _buntActIn = -1f; if (!IsBuntClip(_batter.Clip) || BuntRecovering) return;
+            if (_buntRuns && _buntSafety && _buntHitClip != null) { StartBuntRun(); return; }
             if (_buntRuns) EaseBuntInto(_buntMissClip, RecoverFrom, BuntWatchTo, BuntWatchHoldSeconds, RecoverFadeIn); else BeginBuntRecovery();
         }
 
@@ -79,7 +80,7 @@ namespace KokoSim.Unity.Match
             float w = BuntReachWeight(); if (w <= 0.001f) return;
             var root = _root.transform; var bat = _bat.transform; float half = Mathf.Max(0.1f, _cal.BatLengthM) * 0.5f;
             // 立ち位置は毎コマ基準へ戻されている（StepActor）ので、ここで足す。左打者は鏡の親の中で右打席に立っている＝動いた量は外から見た場所で測る
-            var stood = _batter.Go.transform.position; _batter.Go.transform.localPosition += Vector3.right * (-Mathf.Sign(_batter.BasePos.x) * BuntStandCloserM * w);
+            var stood = _batter.Go.transform.position; _batter.Go.transform.localPosition += Vector3.right * (-Mathf.Sign(_batter.BasePos.x) * (BuntStandCloserM + (_buntSafety ? Safety.StandCloser : 0f)) * w);
             bat.position += _batter.Go.transform.position - stood;
             var sweet = root.InverseTransformPoint(bat.position + bat.up * (half - BatSweetInsetM));
             var to = new Vector3(BuntReadyX, BuntReadyY, sweet.z);
@@ -90,17 +91,19 @@ namespace KokoSim.Unity.Match
             }
             var off = Vector3.ClampMagnitude(to - sweet, BuntReachMaxM) * w;
             // 低い球は、下の手を軸にバットの先も下げる
-            var turn = Quaternion.identity; var pivot = bat.position - bat.up * (half - 0.12f); float lever = 2f * half - BatSweetInsetM - 0.12f, low = Mathf.Clamp(-off.y * 0.55f, 0f, lever * Mathf.Sin(BuntTiltMaxDeg * Mathf.Deg2Rad));
-            if (low > 0.001f) { turn = Quaternion.AngleAxis(-Mathf.Asin(low / lever) * Mathf.Rad2Deg, Vector3.Cross(bat.up, Vector3.up).normalized); }
+            float go = _buntSafety ? SafetyGo() : 0f, back = go > 0f ? Safety.BatBackHit * go * (_batter.Mirrored ? -1f : 1f) : 0f, droop = go > 0f ? Safety.DroopHit * go : 0f;
+            var turn = Quaternion.AngleAxis(back, Vector3.up); var pivot = bat.position - bat.up * (half - 0.12f); float lever = 2f * half - BatSweetInsetM - 0.12f, low = Mathf.Clamp(-off.y * 0.55f, lever * Mathf.Sin(droop * Mathf.Deg2Rad), lever * Mathf.Sin(BuntTiltMaxDeg * Mathf.Deg2Rad));
+            if (low > 0.001f) turn = Quaternion.AngleAxis(-Mathf.Asin(low / lever) * Mathf.Rad2Deg, Vector3.Cross(turn * bat.up, Vector3.up).normalized) * turn;
             var move = root.TransformVector(off) - (turn * (bat.position + bat.up * (half - BatSweetInsetM) - pivot) - (bat.position + bat.up * (half - BatSweetInsetM) - pivot));
             Vector3 Carry(Vector3 at) => pivot + turn * (at - pivot) + move;
 
             var an = _batter.Animator; Transform B(HumanBodyBones b) => an.GetBoneTransform(b);
             Transform hips = B(HumanBodyBones.Hips), lh = B(HumanBodyBones.LeftHand), rh = B(HumanBodyBones.RightHand), lu = B(HumanBodyBones.LeftUpperArm), ru = B(HumanBodyBones.RightUpperArm), ll = B(HumanBodyBones.LeftLowerArm), rl = B(HumanBodyBones.RightLowerArm);
             Vector3 lt = Carry(lh.position), rt = Carry(rh.position); Quaternion lr = turn * lh.rotation, rr = turn * rh.rotation;
+            if (_buntSafety) PoseSafetyBody();
             float reachL = (Vector3.Distance(lu.position, ll.position) + Vector3.Distance(ll.position, lh.position)) * BuntArmStretch, reachR = (Vector3.Distance(ru.position, rl.position) + Vector3.Distance(rl.position, rh.position)) * BuntArmStretch;
             Vector3 Short(Vector3 from, Vector3 at, float reach) { var d = at - from; return d.magnitude <= reach ? Vector3.zero : d.normalized * (d.magnitude - reach); }
-            Vector3 lean = Short(ru.position, rt, reachR); lean += Short(lu.position + lean, lt, reachL); lean = Vector3.ClampMagnitude(lean, BuntHipMaxM);
+            Vector3 lean = Short(ru.position, rt, reachR); lean += Short(lu.position + lean, lt, reachL); lean = Vector3.ClampMagnitude(lean, _buntSafety ? SafetyHipMaxM : BuntHipMaxM);
             if (lean.sqrMagnitude > 1e-8f)
             {
                 var f = new Transform[] { B(HumanBodyBones.LeftFoot), B(HumanBodyBones.RightFoot) }; Vector3 p0 = f[0].position, p1 = f[1].position; Quaternion q0 = f[0].rotation, q1 = f[1].rotation;

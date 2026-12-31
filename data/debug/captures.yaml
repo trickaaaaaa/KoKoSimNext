@@ -199,6 +199,26 @@ captures:
     attempts: 1
     duel_seconds: 22
     probes: [BatterClipDiag]
+  # セーフティバント: 投げる直前まで打つ構え → すっとバットを出す → 当てて一塁へ走る（左右の打者）
+  - id: safety-bunt-run-R
+    name: "セーフティバント・右打者：当てて一塁へ走り出す"
+    scenario: offense-timeout-top-lab
+    manager: away
+    force: BuntInPlay
+    sign: SafetyBunt
+    view: rig
+    duel_seconds: 4.5
+    probes: [BatterClipDiag]
+  - id: safety-bunt-run-L
+    name: "セーフティバント・左打者：当てて一塁へ走り出す（三塁側へ走らない）"
+    scenario: offense-timeout-left-lab
+    overrides: {DuelTuning.BatterForceLeftForCapture: true}
+    manager: away
+    force: BuntInPlay
+    sign: SafetyBunt
+    view: rig
+    duel_seconds: 4.5
+    probes: [BatterClipDiag]
   - id: bunt-throw-1089
     name: "バント処理の送球が低く速い（issue #1089）"
     scenario: steal-sign-lab

@@ -955,6 +955,7 @@ namespace KokoSim.Unity.Match
         // 打撃クリップへフォールバックする（他の一発物クリップと同じ「無いものはnull」流儀）。
         public const string BatterIdleToBuntClipName = "AA_Baseball_Batter_Idle_To_Bunt";
         public const string BatterBuntLoopClipName = "AA_Baseball_Batter_Bunt_Loop";
+        public const string BatterBuntHitClipName = "AA_Baseball_Batter_Bunt_Hitting";
         public const string BatterBuntMissClipName = "AA_Baseball_Batter_Bunt_Miss";
 
         /// <summary>
@@ -1080,7 +1081,7 @@ namespace KokoSim.Unity.Match
         private AnimationClip _pendingUmpireClip;
         // バント構え一式（issue #490）。無い環境ではすべてnull＝バント指示が出ても通常の打撃構えのまま
         // （他の一発物クリップと同じ「無いものは待機のまま」流儀）。
-        private AnimationClip _buntIdleToStanceClip, _buntLoopClip, _buntMissClip;
+        private AnimationClip _buntIdleToStanceClip, _buntLoopClip, _buntHitClip, _buntMissClip;
         private AnimationClip _batterOwnIdle;   // 自作Rokokoの打撃クリップ（構えだけ使う。無い環境ならnull）
 
         // 捕球クリップ（5方向）。CatchAnchors と同じ並び。取れなかったものはnull＝選択から外れる
@@ -1449,6 +1450,7 @@ namespace KokoSim.Unity.Match
             // 通常の打撃構え・スイングで代用する（他の一発物と同じ「無いものは待機のまま」流儀）。
             _buntIdleToStanceClip = LoadClip(BatterIdleToBuntClipName);
             _buntLoopClip = LoadClip(BatterBuntLoopClipName);
+            _buntHitClip = LoadClip(BatterBuntHitClipName);
             _buntMissClip = LoadClip(BatterBuntMissClipName);
             _catchClips = new AnimationClip[CatchAnchors.Length];
             for (int i = 0; i < CatchAnchors.Length; i++) _catchClips[i] = LoadClip(CatchAnchors[i].Clip);
@@ -1742,9 +1744,8 @@ namespace KokoSim.Unity.Match
         // 構えへの移行クリップ（Idle_To_Bunt 1.10秒）を速回しして収める＝送りバント・スクイズの早い構えとは別の絵。
         // 構え直しは打者のスイング予約（バント当て／空振りはリリースの約0.06秒後に始まる）より前に終える。
         private float _safetySquareCountdown = -1f;
-        private const float SafetySquareSeconds = 0.45f;       // 移行クリップを見せ切る実秒
-        private const float SafetySquareLeadSeconds = 0.50f;   // リリースの何秒前に構え直しを始めるか
-        private const float SafetySquareFadeSeconds = 0.10f;   // 打つ構え→移行の繋ぎ（速回しなので通常の繋ぎより短く）
+        private const float SafetySquareSeconds = 0.36f;       // 打つ構えからバットを出し切るまでの実秒
+        private const float SafetySquareLeadSeconds = 0.14f;   // リリースの何秒前に構え直しを始めるか（早いと奇襲に見えない）
 
         /// <summary>
         /// セーフティバントの球で、打者の構え直しを「リリースの <see cref="SafetySquareLeadSeconds"/> 前」に予約する。
@@ -1756,12 +1757,7 @@ namespace KokoSim.Unity.Match
             if (!Available || _batter == null || _batterBunting) return;
             _preLoadCountdown = -1f;
             _batterPreLoaded = false;
-            if (releaseIn <= SafetySquareLeadSeconds + 0.02f)
-            {
-                _safetySquareCountdown = -1f;
-                SetBatterBunting(true, 0f);
-                return;
-            }
+            if (releaseIn <= SafetySquareLeadSeconds + 0.02f) { StartSafetySquare(); return; }
             _safetySquareCountdown = releaseIn - SafetySquareLeadSeconds;
         }
 
@@ -1769,18 +1765,14 @@ namespace KokoSim.Unity.Match
         {
             _safetySquareCountdown = -1f;
             if (_batter == null || _batterBunting) return;
-            if (_buntLoopClip == null || _buntIdleToStanceClip == null)
-            {
-                SetBatterBunting(true, 0f);   // 移行クリップが無い環境は直接バント構え（無いものはnull流儀）
-                return;
-            }
+            if (_buntLoopClip == null) return;   // 収録が無い環境は、ふつうの構えのまま（無いものはnull流儀）
             bool wasIdling = _batter.Clip == _batter.IdleClip;
             _batterBunting = true;
             _batter.IdleClip = _buntLoopClip;
             _batter.IdleEndAt = 0f;
             if (!wasIdling) return;   // 一発物の最中は復帰時に切り替わる（SetBatterBunting と同じ作法）
-            CrossfadeActorToClip(_batter, _buntIdleToStanceClip, 0f, 0f, SafetySquareFadeSeconds);
-            _batter.Speed = _buntIdleToStanceClip.length / SafetySquareSeconds;   // SetActorClip の後（差し替えで持ち越さないため）
+            _buntSafety = true;
+            EaseBatterTo(_buntLoopClip, 0f, 0f, SafetySquareSeconds);
             GroundFix(_batter);
             RefixPoseAtFadeStart(_batter);
         }
@@ -1826,7 +1818,7 @@ namespace KokoSim.Unity.Match
             float W(AnimationClip clip, float time)
             {
                 if (clip == null) return 0f;
-                if (clip == _buntLoopClip || clip == _buntMissClip) return 1f;
+                if (clip == _buntLoopClip || clip == _buntHitClip || clip == _buntMissClip) return 1f;
                 if (clip == _buntIdleToStanceClip && clip.length > 1e-4f)
                     return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(time / clip.length));
                 return 0f;
@@ -1894,6 +1886,7 @@ namespace KokoSim.Unity.Match
             if (clip != null && clip == _batterOwnIdle && _batterOwnIdle != _swingMissClip)
                 return _cal.IdleYawDeg;
             if (clip != null && clip == _buntIdleToStanceClip) return _cal.BuntTransitionYawDeg;
+            if (clip != null && clip == _buntHitClip) return _cal.BuntYawDeg + BuntRunTurn();
             if (clip != null && (clip == _buntLoopClip || clip == _buntMissClip))
                 return _cal.BuntYawDeg;
             return _cal.BatterYawDeg;
@@ -2442,7 +2435,7 @@ namespace KokoSim.Unity.Match
                 }
             }
             _batTrailSwing = false;   // 打席の仕切り直し＝バット軌跡の武装も持ち越さない（issue #444）
-            _buntAim = BuntAim.None; _buntActIn = -1f;   // 前の球へ出したバットの行き先も持ち越さない（issue #3535）
+            _buntAim = BuntAim.None; _buntActIn = -1f; _buntSafety = false; _batDropT = -1f;   // 前の球へ出したバットの行き先も持ち越さない（issue #3535）
             _safetySquareCountdown = -1f;
             _swingCountdown = -1f;   // 打席をまたいで「幽霊スイング」を引き継がない
             _swingPendingIsLoad = false;
@@ -3271,6 +3264,7 @@ namespace KokoSim.Unity.Match
                 AlignBat();
                 ReachBunt(true);
                 ReturnSwingFinish(true);
+                RunWithBat(true);
                 PoseBatterStance(true);
                 ApplyBatGrip(true);
             }
@@ -4389,6 +4383,7 @@ namespace KokoSim.Unity.Match
                 ReachBunt();           // バントのバットを球へ届かせる（issue #3535）
                 PoseBatInRecovery();
                 ReturnSwingFinish();   // 空振り・ファウルのあと、振り終わりの形から構えへ
+                RunWithBat();          // セーフティの走り出しのバット
                 SmoothIdleSeam();      // 構えの繰り返しの継ぎ目
                 PoseBatterStance();    // 選手ごとの構えの形
                 PoseBatterHabit();     // 構え直すしぐさ。バットの行き先を決めて腕を寄せる
@@ -6002,7 +5997,7 @@ namespace KokoSim.Unity.Match
             // 条件は「待機以外を再生中」（issue #2652）。以前は「待機と同じクリップで振っている」としていたが、
             // ApplyCalibration が待機を自作構えクリップへ差し替えるので、スイング・バントは必ず別クリップになり
             // 一度も働いていなかった
-            else if (a.RebaseXWhileSwinging && !SwingRebaseXOff && !(a == _batter && BuntRecovering) && (a.Clip != a.IdleClip || a.EndAt != a.IdleEndAt))
+            else if (a.RebaseXWhileSwinging && !SwingRebaseXOff && !(a == _batter && (BuntRecovering || a.Clip == _buntHitClip)) && (a.Clip != a.IdleClip || a.EndAt != a.IdleEndAt))
             {
                 var lp = a.Go.transform.localPosition;
                 lp.x = a.BasePos.x;
@@ -6293,6 +6288,7 @@ namespace KokoSim.Unity.Match
         {
             if (_bat == null || _batter == null) return;
             if (_standingPreview) { _bat.SetActive(false); return; }   // プレビューは配色以外を画から追い出す
+            if (RunningToFirst) return;   // セーフティで走り出したあと（RunWithBat が置く）
             if (!_batter.Go.activeSelf) return;   // 守備ビューの間は打者を隠している＝バットは地面に置いたまま（LayBatOnGround）
             var lhT = _batter.Animator.GetBoneTransform(HumanBodyBones.LeftHand);
             var rhT = _batter.Animator.GetBoneTransform(HumanBodyBones.RightHand);

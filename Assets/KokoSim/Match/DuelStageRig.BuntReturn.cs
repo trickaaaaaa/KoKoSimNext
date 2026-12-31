@@ -23,7 +23,7 @@ namespace KokoSim.Unity.Match
         private bool BuntRecovering => _batter.Clip == _buntMissClip && _batter.Time >= RecoverFrom;
 
         private bool IsBuntClip(AnimationClip c)
-            => c != null && (c == _buntLoopClip || c == _buntMissClip || c == _buntIdleToStanceClip);
+            => c != null && (c == _buntLoopClip || c == _buntHitClip || c == _buntMissClip || c == _buntIdleToStanceClip);
 
         /// <summary>控えた形（<see cref="KeepBuntPose"/>）から次の動きへつないでいる途中か。</summary>
         private bool BuntReturning => BuntEaseLeft > 0f;
@@ -88,13 +88,14 @@ namespace KokoSim.Unity.Match
         private void PlaceBatterInRecovery(bool fresh = false)
         {
             if (_batter?.Animator == null || !_batter.Go.activeSelf || _standingPreview || (!fresh && !_batter.PoseAdvanced)) return;
-            if (BuntRecovering || BuntReturning) GroundFix(_batter);
+            if (BuntRecovering || BuntReturning || _batter.Clip == _buntHitClip) GroundFix(_batter);
         }
 
         /// <summary>構え直しの進み（決まった速さ）と、入りのつなぎの時計。</summary>
         private float BuntRecoverStep(float step, float adv)
         {
             if (_easeFrom == null && _easeTo != null && _batter.Clip == _easeTo) _easeLeft = Mathf.Max(0f, _easeLeft - step);
+            if (_batter.Clip == _buntHitClip) { _buntRunT += step; return step * BuntRunSpeed; }
             if (!BuntRecovering) return adv;
             return _batter.EndAt < RecoverTo ? step * Mathf.Clamp01((_batter.EndAt - _batter.Time) / 0.25f + 0.04f) : step * RecoverSpeed;   // 打球を見る所では、止まる手前で緩める
         }
@@ -127,12 +128,16 @@ namespace KokoSim.Unity.Match
             _bat.transform.SetPositionAndRotation(Vector3.Lerp(_bat.transform.position, center, k), Quaternion.FromToRotation(Vector3.up, axis));
         }
 
-        private readonly Vector3[] _finFeet = new Vector3[2];   // 左, 右（ステージの座標）
+        private readonly Vector3[] _finFeet = new Vector3[2], _newFeet = new Vector3[2];   // 左, 右（ステージの座標）。控えた形と、つなぐ先
 
         private readonly Vector3[] _finHandOnBat = new Vector3[2], _newHandOnBat = new Vector3[2];   // 左, 右の手の場所（バットから見た）
 
         private Vector3 HandOnBat(int s) => Quaternion.Inverse(_bat.transform.rotation) * (_batter.Animator.GetBoneTransform(s == 0 ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand).position - _bat.transform.position);
-        private void NoteHandsOnBat() { for (int s = 0; s < 2; s++) _newHandOnBat[s] = HandOnBat(s); }
+        /// <summary>つなぐ先の形の、手（バットから見た所）と足の場所を控える。骨を混ぜる前に呼ぶ。</summary>
+        private void NoteEaseTarget()
+        {
+            for (int s = 0; s < 2; s++) { _newHandOnBat[s] = HandOnBat(s); _newFeet[s] = _root.transform.InverseTransformPoint(_batter.Animator.GetBoneTransform(s == 0 ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot).position); }
+        }
 
         /// <summary>つなぐ間も、両手をバットの上に置く（骨だけ混ぜると、腕の曲がりが違う形どうしの途中で手がバットから離れる）。</summary>
         private void KeepHandsOnBat(float k)
@@ -147,9 +152,9 @@ namespace KokoSim.Unity.Match
             for (int s = 0; s < 2; s++)
             {
                 bool lead = s == 0; var foot = an.GetBoneTransform(lead ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot); var from = _finFeet[s];
-                var now = root.InverseTransformPoint(foot.position); var to = k < 0.98f ? (now - from * k) / (1f - k) : from;   // いまの場所は、控えた場所と行き先を k で混ぜたもの
-                float step = lead ? Ssr(0.42f, 0.98f, r) : Ssr(0f, 0.60f, r), far = new Vector2(to.x - from.x, to.z - from.z).magnitude;
-                var at = Vector3.Lerp(from, to, step) + Vector3.up * (Mathf.Sin(step * Mathf.PI) * Mathf.Min(0.09f, far * 0.35f)); var turned = foot.rotation;
+                var to = _newFeet[s];
+                float step = lead ? Ssr(0.42f, 0.98f, r) : Ssr(0f, 0.72f, r), far = new Vector2(to.x - from.x, to.z - from.z).magnitude;
+                var at = Vector3.Lerp(from, to, step) + Vector3.up * (Mathf.Sin(step * Mathf.PI) * Mathf.Min(0.11f, far * 0.45f)); var turned = foot.rotation;
                 DuelIk.TwoBoneIk(an.GetBoneTransform(lead ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg), an.GetBoneTransform(lead ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg), foot, root.TransformPoint(at), 0f);
                 foot.rotation = turned;
             }
