@@ -4385,6 +4385,19 @@ public static class CoefficientsLoader
         public double SummerNodeShare { get; set; } = D.SummerNodeShare;
         public double AutumnNodeShare { get; set; } = D.AutumnNodeShare;
         public double WinterNodeShare { get; set; } = D.WinterNodeShare;
+        public double StaffDeepFromStrength { get; set; } = D.StaffDeepFromStrength;
+        public double StaffOneManShare { get; set; } = D.StaffOneManShare;
+        public double StaffTwinAcesShare { get; set; } = D.StaffTwinAcesShare;
+        public double StaffOneManGapMin { get; set; } = D.StaffOneManGapMin;
+        public double StaffOneManGapMax { get; set; } = D.StaffOneManGapMax;
+        public double StaffStandardGapMin { get; set; } = D.StaffStandardGapMin;
+        public double StaffStandardGapMax { get; set; } = D.StaffStandardGapMax;
+        public double StaffTwinAcesGap { get; set; } = D.StaffTwinAcesGap;
+        public double StaffTwinAcesWithin { get; set; } = D.StaffTwinAcesWithin;
+        public double StaffAceShare { get; set; } = D.StaffAceShare;
+        public double StaffOneManAceShare { get; set; } = D.StaffOneManAceShare;
+        public double StaffAceGrowthFactor { get; set; } = D.StaffAceGrowthFactor;
+        public double StaffOneManAceGrowthFactor { get; set; } = D.StaffOneManAceGrowthFactor;
         // 怪物（Phenom）
         public double PhenomSpikeRatePerSchoolYear { get; set; } = PD.SpikeRatePerSchoolYear;
         public double PhenomAllRoundRatePerSchoolYear { get; set; } = PD.AllRoundRatePerSchoolYear;
@@ -4424,6 +4437,19 @@ public static class CoefficientsLoader
             SummerNodeShare = SummerNodeShare,
             AutumnNodeShare = AutumnNodeShare,
             WinterNodeShare = WinterNodeShare,
+            StaffDeepFromStrength = StaffDeepFromStrength,
+            StaffOneManShare = StaffOneManShare,
+            StaffTwinAcesShare = StaffTwinAcesShare,
+            StaffOneManGapMin = StaffOneManGapMin,
+            StaffOneManGapMax = StaffOneManGapMax,
+            StaffStandardGapMin = StaffStandardGapMin,
+            StaffStandardGapMax = StaffStandardGapMax,
+            StaffTwinAcesGap = StaffTwinAcesGap,
+            StaffTwinAcesWithin = StaffTwinAcesWithin,
+            StaffAceShare = StaffAceShare,
+            StaffOneManAceShare = StaffOneManAceShare,
+            StaffAceGrowthFactor = StaffAceGrowthFactor,
+            StaffOneManAceGrowthFactor = StaffOneManAceGrowthFactor,
             Phenom = new PhenomCoefficients
             {
                 SpikeRatePerSchoolYear = PhenomSpikeRatePerSchoolYear,

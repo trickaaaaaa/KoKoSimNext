@@ -331,10 +331,11 @@ public static class AiTeamBuilder
     /// 同じ実力でも本格派（+6）が技巧派（−2）・軟投派（−5）より上に来て、エースが本格派に偏っていた
     /// （実測: 生成 本格25%/技巧22%/軟投8% に対しエース 35%/18%/4.5%）。ランク付け専用（乱数不使用）。
     /// </summary>
-    internal static double PitcherScore(AiPlayer p, PitcherArchetypeCoefficients ac)
-    {
-        return p.Snapshot.Pitching.PhysicalStrengthSum(ac);   // 今の物差しで合成（issue #1080）
-    }
+    internal static double PitcherScore(AiPlayer p, PitcherArchetypeCoefficients ac) => PitcherScore(p.Snapshot, ac);
+
+    /// <inheritdoc cref="PitcherScore(AiPlayer, PitcherArchetypeCoefficients)"/>
+    internal static double PitcherScore(Players.Player p, PitcherArchetypeCoefficients ac)
+        => p.Pitching.PhysicalStrengthSum(ac);   // 今の物差しで合成（issue #1080）
 
     /// <summary>野手の起用序列スコア（打撃＋守備＋走の素点和）。ランク付け専用（帯には効かない）。</summary>
     private static double FielderScore(AiPlayer p)

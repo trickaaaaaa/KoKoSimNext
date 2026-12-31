@@ -85,6 +85,9 @@ public static class AiRosterFactory
         var fielderStyle = Players.SchoolStyleAllocation.ForFielder(school.Style, styleSharpness, rc.SchoolStyles);
         var aceStyle = Players.SchoolStyleAllocation.ForPitcher(school.Style, styleSharpness, isAce: true, rc.SchoolStyles);
         var otherPitcherStyle = Players.SchoolStyleAllocation.ForPitcher(school.Style, styleSharpness, isAce: false, rc.SchoolStyles);
+        // ワンマンの学校（issue #3562）は、学年ごとのエース格を作らない＝入学時は全員が控えの力で、エースになった年に伸びる
+        // （上乗せすると、次のエースが2番手として並んでしまう）。
+        if (AiPitchingStaff.TypeFor(school, deps) == PitchingStaffType.OneMan) starPitchers = new HashSet<int>();
 
         for (var i = 0; i < pc.CohortSize; i++)
         {

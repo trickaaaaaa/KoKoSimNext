@@ -156,6 +156,10 @@ public static class AiRosterCycle
     /// 乱数を使わない逆算（新入生の先読みは専用シード＝主乱数を進めない）。
     /// </summary>
     public static void PlanNextYear(AiSchoolRoster roster, School school, int yearIndex, AiRosterDeps deps)
+        => PlanNextYearCore(roster, school, yearIndex, deps);
+
+    /// <summary><see cref="PlanNextYear"/> の本体。投手陣の型でエースに足した伸び[Lv]（予算に含めて積んである）を返す。</summary>
+    private static IReadOnlyList<(AiPlayer Ace, int Extra)> PlanNextYearCore(AiSchoolRoster roster, School school, int yearIndex, AiRosterDeps deps)
     {
         var pc = deps.Persistent;
         var nextYear = yearIndex + 1;
@@ -200,15 +204,16 @@ public static class AiRosterCycle
         // 非怪物は翌夏のチームでターゲットを逆算（学年係数は翌年度の学年）。
         var gradeFactor = NonPhenomGradeFactor(pc);
         var growable = GrowableNonPhenomPlayers(future, gradeFactor);
-        if (growable.Count == 0) return;
+        if (growable.Count == 0) return Array.Empty<(AiPlayer, int)>();
         var bases = growable.Select(p => (Player: p, Base: p.Snapshot)).ToList();
         var gSolved = SolveGrowthG(future, school, nextYear, deps, bases, gradeFactor);
         foreach (var (real, next) in pairs)
         {
             if (real.Phenom.IsPhenom()) continue;
             real.PendingBudget = gradeFactor(next.Grade) * gSolved.Bat;
-            real.PendingPitchBudget = gradeFactor(next.Grade) * gSolved.Pitch;
+            real.PendingPitchBudget = Math.Max(0.0, gradeFactor(next.Grade) * gSolved.Pitch + gSolved.Staff.GetValueOrDefault(next));
         }
+        return pairs.Where(x => gSolved.Staff.GetValueOrDefault(x.Next) > 0).Select(x => (x.Real, gSolved.Staff[x.Next])).ToList();
     }
 
     /// <summary>
@@ -217,7 +222,12 @@ public static class AiRosterCycle
     /// </summary>
     public static void ApplySummerNode(AiSchoolRoster roster, School school, int yearIndex, AiRosterDeps deps)
     {
-        PlanNextYear(roster, school, yearIndex, deps);
+        // 投手陣の型でエースに足した伸び（issue #3562）は、分けずにここで乗せる＝新チームのエースは秋の大会にはもう抜けている。
+        foreach (var (ace, extra) in PlanNextYearCore(roster, school, yearIndex, deps))
+        {
+            ace.Snapshot = BumpTo(ace.Snapshot, 0.0, deps.Roster, pitchAmount: extra);
+            ace.PendingPitchBudget = Math.Max(0.0, ace.PendingPitchBudget - extra);
+        }
         ApplyGrowthNode(roster, deps, AiGrowthNode.Summer);
     }
 
@@ -329,7 +339,7 @@ public static class AiRosterCycle
     /// 投手の球速にも同じ式で乗り、3年生の150km/h以上が 11人→34人に増えた（<c>VelocityDistributionByTierTests</c>）。
     /// 打者と投手の成長量を分けることで、学校の強さとチーム総合の対応と、投手の分布の両方を型の導入前と揃える。</para>
     /// </summary>
-    private static (double Bat, double Pitch) SolveGrowthG(AiSchoolRoster roster, School school, int yearIndex, AiRosterDeps deps,
+    private static (double Bat, double Pitch, IReadOnlyDictionary<AiPlayer, int> Staff) SolveGrowthG(AiSchoolRoster roster, School school, int yearIndex, AiRosterDeps deps,
         List<(AiPlayer Player, Player Base)> bases, Func<int, double> gradeFactor, bool correction = false)
     {
         var target = GrowthTarget(school, deps);
@@ -346,13 +356,17 @@ public static class AiRosterCycle
                 p.Snapshot = BumpTo(b, gradeFactor(p.Grade) * g, deps.Roster, ignoreBatterArchetype: true);
         }, Overall, target, correction);
 
+        // 投手陣の型（issue #3562）: 決まった投手の伸びを、エースとほかの投手で配り直す。1段目の解には混ぜない
+        // （混ぜると、控えを抑えたぶん全員の g が上がり、エースの球速まで上がる）。総合のずれは2段目が打者の伸びで合わせる。
+        var staff = StaffChange(roster, school, deps, bases, p => BumpLevels(gradeFactor(p.Grade) * gPitch));
+
         // 型を持つ選手がいなければ（自校由来・旧セーブ）1段目の量で確定。ただし1段目は天井が物理99（表示92）の解き専用なので、
         // そのまま残すと表示93以上の能力が92へ切り下げられる（issue #3000）。同じ量を実際の天井（99+Δ）で当て直す。
-        if (!bases.Any(x => x.Base.BatterArchetype is not null))
+        if (staff.Count == 0 && !bases.Any(x => x.Base.BatterArchetype is not null))
         {
             foreach (var (p, b) in bases)
                 p.Snapshot = BumpTo(b, gradeFactor(p.Grade) * gPitch, deps.Roster);
-            return (gPitch, gPitch);
+            return (gPitch, gPitch, staff);
         }
 
         // 2段目: 投手能力は1段目の量に固定し、打者能力だけ型ありの成長でチーム総合が目標に届く量を解き直す。
@@ -361,10 +375,28 @@ public static class AiRosterCycle
             foreach (var (p, b) in bases)
             {
                 var f = gradeFactor(p.Grade);
-                p.Snapshot = BumpTo(b, f * g, deps.Roster, pitchAmount: f * gPitch);
+                p.Snapshot = BumpTo(b, f * g, deps.Roster, pitchAmount: f * gPitch + staff.GetValueOrDefault(p));
             }
         }, Overall, target, correction, deps.Roster.BatterArchetypes.GrowthSolveMaxG);
-        return (gBat, gPitch);
+        return (gBat, gPitch, staff);
+    }
+
+    /// <summary>投手陣の型（<see cref="AiPitchingStaff"/>）による投手の伸びの増減。<paramref name="growth"/>＝もとの伸び（整数Lv）。</summary>
+    private static IReadOnlyDictionary<AiPlayer, int> StaffChange(AiSchoolRoster roster, School school, AiRosterDeps deps,
+        List<(AiPlayer Player, Player Base)> bases, Func<AiPlayer, int> growth)
+    {
+        var type = AiPitchingStaff.TypeFor(school, deps);
+        if (type == PitchingStaffType.Deep) return new Dictionary<AiPlayer, int>();
+        var pc = deps.Persistent;
+        var before = bases.ToDictionary(x => x.Player, x => x.Base);
+        // 伸ばさない選手（新入生・怪物）も差の相手に数える
+        var pitchers = roster.Players.Where(p => p.Grade is >= 1 and <= 3)
+            .Select(p => (p, AiTeamBuilder.PitcherScore(before.GetValueOrDefault(p, p.Snapshot), deps.Roster.Archetypes) / 4.0,
+                before.ContainsKey(p) ? growth(p) : 0)).ToList();
+        var oneMan = type == PitchingStaffType.OneMan;
+        return AiPitchingStaff.Redistribute(pitchers, type, AiPitchingStaff.Gap(type, school, deps),
+            oneMan ? pc.StaffOneManAceGrowthFactor : pc.StaffAceGrowthFactor,
+            oneMan ? pc.StaffOneManAceShare : pc.StaffAceShare, pc.StaffTwinAcesWithin);
     }
 
     /// <summary>
