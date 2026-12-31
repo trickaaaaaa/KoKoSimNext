@@ -113,6 +113,30 @@ public sealed class PlaybackDisplaySyncTests
         Assert.Null(reveal.At(99.0));
     }
 
+    // 1アウト一・三塁の内野ゴロ（オーナー指示 2026-12-31「ネタバレにならんように」）: 併殺になれば点は入らないので、打者が一塁に生きるまで
+    // 点を出さない。一塁に走者がいない・外野へ抜けた・0アウトなら、打者がアウトでも点は入る＝還った瞬間に出す。
+    [Theory]
+    [InlineData(1, true, FieldPosition.ThirdBase, 5.08)]
+    [InlineData(1, true, FieldPosition.Pitcher, 5.08)]
+    [InlineData(1, true, FieldPosition.LeftField, 4.03)]
+    [InlineData(1, false, FieldPosition.ThirdBase, 4.03)]
+    [InlineData(0, true, FieldPosition.ThirdBase, 4.03)]
+    [InlineData(2, false, FieldPosition.LeftField, 5.08)]
+    public void RunScore_WaitsForTheBatter_WhenHeCouldBeTheThirdOut(int outs, bool runnerOnFirst, FieldPosition fielder, double expected)
+    {
+        var runners = new System.Collections.Generic.List<PlaybackRunner>
+        {
+            Runner("打", new PlaybackRun(0.85, 5.08, Home, First)),
+            Runner("走1", new PlaybackRun(0.4, 4.03, new PlaybackVec(-19.4, 19.4), Home)),
+        };
+        if (runnerOnFirst) runners.Add(Runner("走2", new PlaybackRun(0.0, 0.85, new PlaybackVec(18.6, 20.2), new PlaybackVec(16.9, 21.9)), new PlaybackRun(0.85, 4.4, new PlaybackVec(16.9, 21.9), Second)));
+        var play = Play(1.8, runners.ToArray()) with
+        {
+            Ball = new PlaybackBallSegment[] { EndpointBallSegment.From(new BallSegment { Kind = BallSegmentKind.Throw, T0 = 2.4, T1 = 3.2, From = new TimelinePoint(-15, 25), To = new TimelinePoint(0, 38.8), FromRole = fielder }) },
+        };
+        Assert.Equal(new[] { expected }, PlaybackDisplaySync.RunScoreTimes(play, 1, 0.5, outs));
+    }
+
     // まだ還っていない走者の点は引いて掲げる（issue #3589）。安打や回別の得点は変えない。
     [Fact]
     public void WithRunsStillRunning_HidesOnlyTheRunsNotHomeYet()

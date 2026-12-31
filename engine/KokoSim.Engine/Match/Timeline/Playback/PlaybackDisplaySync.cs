@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using KokoSim.Engine.Match.Field;
 
 namespace KokoSim.Engine.Match.Timeline.Playback;
 
@@ -136,8 +137,9 @@ public static class PlaybackDisplaySync
     /// 本塁へ着き、点が打球の行方より先に出てしまう）。
     /// <list type="bullet">
     /// <item>打球の行方が決まった時刻（<see cref="PlaybackPlay.ResAt"/>＝捕球・着地・ゴロの処理）</item>
-    /// <item>2アウトのときだけ、打者走者が一塁に生きた時刻（アウトなら3アウトで点は入らない）。
-    /// 2アウト未満は打者がアウトでも点が入る（犠飛・内野ゴロの間の生還）ので下限にしない</item>
+    /// <item>打者走者が3つ目のアウトになり得るときは、打者走者が一塁に生きた時刻（アウトなら点は入らない）。先に点を出すと、一塁の結果が
+    /// わかってしまう（オーナー指示 2026-12-31「ネタバレにならんように」）。2アウトと、1アウトで一塁に走者がいる内野の打球（併殺がある）。
+    /// それ以外は打者がアウトでも点が入る（犠飛・内野ゴロの間の生還）ので下限にしない</item>
     /// </list>
     /// 下限は全員一律＝昇順（1点ずつの順）は保たれる。
     /// 生還数より本塁到達が多い場合（第3アウトと同時のタイムプレー等）は先着から
@@ -150,7 +152,7 @@ public static class PlaybackDisplaySync
     {
         if (play is null || runsScored <= 0) return Array.Empty<double>();
         var floor = play.ResAt;
-        if (outsBefore >= 2 && BatterFirstArrival(play) is { } firstArrival && firstArrival > floor) floor = firstArrival;
+        if (BatterCouldEndTheInning(play, outsBefore) && BatterFirstArrival(play) is { } firstArrival && firstArrival > floor) floor = firstArrival;
 
         var arrivals = new List<double>();
         foreach (var r in play.Runners)
@@ -170,6 +172,29 @@ public static class PlaybackDisplaySync
         }
         return arrivals;
     }
+
+    /// <summary>打者走者が3つ目のアウトになり得た打球か。1アウトなら、一塁に走者がいて、球を内野（投手・捕手を含む）が処理したとき＝併殺がある。</summary>
+    private static bool BatterCouldEndTheInning(PlaybackPlay play, int outsBefore)
+    {
+        if (outsBefore >= 2) return true;
+        if (outsBefore < 1) return false;
+        var fromFirst = false;
+        foreach (var r in play.Runners)
+        {
+            if (r.Label == "打" || r.Segs is null || r.Segs.Count == 0) continue;
+            double dx = r.Segs[0].From.X - FieldDiagramGeometry.First.X, dz = r.Segs[0].From.Y - FieldDiagramGeometry.First.Y;
+            if (dx * dx + dz * dz < RunnerAtFirstRadiusSq) fromFirst = true;
+        }
+        if (!fromFirst) return false;
+        foreach (var b in play.Ball)
+            if (b is EndpointBallSegment { Kind: BallSegmentKind.Throw or BallSegmentKind.Carry } first)
+                return first.FromRole is FieldPosition.Pitcher or FieldPosition.Catcher or FieldPosition.FirstBase
+                    or FieldPosition.SecondBase or FieldPosition.ThirdBase or FieldPosition.Shortstop;
+        return false;
+    }
+
+    /// <summary>一塁にいた走者とみなす、最初の位置と一塁の距離[m]の2乗（投球の間に取るリードを含む）。</summary>
+    private const double RunnerAtFirstRadiusSq = 8.0 * 8.0;
 
     /// <summary>打者走者が最初の塁へ生きて着いた時刻（最初に動くレッグの T1。アウトなら null）。</summary>
     private static double? BatterFirstArrival(PlaybackPlay play)
