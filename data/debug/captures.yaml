@@ -4408,3 +4408,19 @@ captures:
     view: panel
     attempts: 1
     window_calls: [FreezeLiveForCapture(false), wait_until(PitchInFlightForCapture), shot]
+
+  - id: infield-fly-3531
+    name: "インフィールドフライ。塁審が手を上げ、文字が出て、捕ってアウト（issue #3531）"
+    scenario: infield-fly-lab
+    manager: away
+    view: panel
+    attempts: 1
+    video: {from: start, to: end, fps: 30}
+
+  - id: infield-fly-drop-3531
+    name: "インフィールドフライをお見合いで落とす。打者はアウト・走者は塁に残る（issue #3531）"
+    scenario: infield-fly-drop-lab
+    manager: away
+    view: panel
+    attempts: 1
+    video: {from: start, to: end, fps: 30}

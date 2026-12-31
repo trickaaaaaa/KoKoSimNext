@@ -210,6 +210,13 @@ public enum ForcedOutcome
     BatterCramp,
     /// <summary>凡打で走った打者の足が、この試合で2回目につって続けられない（issue #3305 の撮影用）。</summary>
     BatterCrampOut,
+    /// <summary>
+    /// 打席の初球を、二塁手か遊撃手がほとんど動かずに捕る高い内野フライにする（issue #3531 の撮影用）。
+    /// 0・1アウトの一二塁か満塁なら、インフィールドフライが宣告される。打球は決まった順で探す（乱数を引かない）。
+    /// </summary>
+    InfieldFlyCaught,
+    /// <summary><see cref="InfieldFlyCaught"/> の落とす版。二塁手と遊撃手などがお見合いして、間に落ちる。</summary>
+    InfieldFlyDropped,
 }
 
 /// <summary>強制発動の分類と、打席結果への写像。</summary>
@@ -276,6 +283,8 @@ public static class ForcedOutcomes
         {
             ErrorBaseProb = 1.0, ErrorMinProb = 1.0, ErrorMaxProb = 1.0, FlyErrorBaseProb = 0.0, TunnelShareProb = 0.0, CatchFumbleScatterSigmaM = 0.3,
         },
+        ForcedOutcome.InfieldFlyCaught => c with { ErrorMinProb = 0.0, FlyErrorBaseProb = 0.0, FlyMixupBaseProb = 0.0 },
+        ForcedOutcome.InfieldFlyDropped => c with { FlyMixupBaseProb = 10.0, FlyMixupMaxProb = 1.0, FlyMixupInfieldMult = 1.0 },
         ForcedOutcome.FirstBaseReceiveError => c with
         {
             ErrorBaseProb = 0.0, ErrorMinProb = 0.0, ErrorMaxProb = 1.0, FlyErrorBaseProb = 0.0, ThrowErrorBaseProb = 0.0, ReceiveErrorBaseProb = 1.0,

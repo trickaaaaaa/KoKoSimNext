@@ -236,8 +236,9 @@ public sealed record TimelineCaption(double T, string Text);
 /// 「アウトの絵に見えるのに黙って出塁する」を防ぐため、エラーは常時表示（セーフと違い際どさ条件なし）。
 /// Foul=守備ビューで見せるファウル（issue #1074）がファウルと確定した瞬間（ファウルゾーンへ落ちた／スタンドへ入った時刻）。
 /// 対決ビューのまま流れるふつうのファウルには積まない（球審コールが出るので二重になる, issue #1134）。
+/// InfieldFly=インフィールドフライの宣告（issue #3531）。打球が上がり切ったころに1回だけ。捕っても落ちても打者のアウトは別に積む。
 /// </summary>
-public enum JudgementKind { Out, Safe, Fair, HomeRun, Error, Foul }
+public enum JudgementKind { Out, Safe, Fair, HomeRun, Error, Foul, InfieldFly }
 
 /// <summary>
 /// 判定イベント1件（判定オーバーレイ, Issue #260）。走者レッグの副産物（終端T1・OutAtEnd/CloseCall流用）

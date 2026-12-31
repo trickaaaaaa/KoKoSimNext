@@ -715,6 +715,14 @@ public static partial class TimelineBuilder
             // 判定イベント（Issue #260）: 走者レッグの終端に縛られない、確定時刻付きの独立イベント。
             // フライ・ライナー・ファウルフライの捕球アウトは捕球の瞬間（fieldedAt）に確定する。
             // 内野ゴロの一塁フォースは送球到達の瞬間（＝フォース成立。走者到達を待たない, Issue #328①）。
+            if (play.InfieldFlyCallAtSeconds is { } callAt)
+                judgements.Add(new JudgementEvent { Label = "打", T = ContactAt + callAt, Kind = JudgementKind.InfieldFly });
+            // 宣告された打球が落ちた（issue #3531）: 絵は落ちた打球のまま、打者は落ちた瞬間にアウト。エラーは付かない
+            if (play.InfieldFlyDropped)
+            {
+                judgements.Add(new JudgementEvent { Label = "打", T = landAt, Kind = JudgementKind.Out });
+                return;
+            }
             if (play.Result == BattedBallResult.HomeRun)
             {
                 // 柵越えは着地の瞬間に確定（＝resolvedAt と同じ landAt）。飛距離は判定に使った

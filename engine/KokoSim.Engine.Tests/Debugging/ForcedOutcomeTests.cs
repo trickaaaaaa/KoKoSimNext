@@ -93,6 +93,8 @@ public sealed class ForcedOutcomeTests
         [ForcedOutcome.RunningThrowShort] = "ForcedRunningThrowTests",
         [ForcedOutcome.BareHandThird] = "ForcedRunningThrowTests",
         [ForcedOutcome.BareHandShort] = "ForcedRunningThrowTests",
+        [ForcedOutcome.InfieldFlyCaught] = "InfieldFlyTests",
+        [ForcedOutcome.InfieldFlyDropped] = "InfieldFlyTests",
     };
 
     /// <summary>全種別が、打席結果を固定する種別（このテストが見る）か、個別テストの表に載っているか。</summary>

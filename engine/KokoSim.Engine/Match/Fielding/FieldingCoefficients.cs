@@ -918,4 +918,14 @@ public sealed record FieldingCoefficients
     public double FlyMixupMinHangSeconds { get; init; } = 2.5;
     /// <summary>落ちた球を拾いに行くまでのためらい[s]。</summary>
     public double FlyMixupHesitateSeconds { get; init; } = 0.9;
+
+    /// <summary>
+    /// インフィールドフライ（issue #3531）で「内野手が普通の守備で捕れる」とみなす条件: 滞空の下限[s]・落下点へ着いてからの余裕の下限[s]・
+    /// 内野手が落下点まで走る距離の上限[m]。宣告は約8試合に1回。滞空の下限を大きくすれば宣告しなくなる。
+    /// </summary>
+    public double InfieldFlyMinHangSeconds { get; init; } = 2.5;
+    public double InfieldFlyMinMarginSeconds { get; init; } = 0.8;
+    public double InfieldFlyMaxRunM { get; init; } = 15.0;
+    /// <summary>打球が上がり切ってから審判が手を上げるまで[s]。</summary>
+    public double InfieldFlyCallDelaySeconds { get; init; } = 0.25;
 }

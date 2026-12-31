@@ -138,6 +138,45 @@ public static class ForcedInfieldLineOutBall
 }
 
 /// <summary>
+/// 強制発動「内野フライ」（<see cref="ForcedOutcome.InfieldFlyCaught"/>／<see cref="ForcedOutcome.InfieldFlyDropped"/>・issue #3531 の撮影用）の打球を作る。
+/// 乱数は本流から引かず、決まった順に候補を試して、内野手が余裕を持って捕れる（お見合いなら2人とも内野手の）高いフライのうち、滞空が4.5秒に近いものを返す。
+/// 見つからなければ null。
+/// </summary>
+public static class ForcedInfieldFlyBall
+{
+    public static BattedBall? For(
+        ForcedOutcome kind, FieldGeometry field, Aerodynamics aero,
+        IReadOnlyList<Fielder> fielders, FieldingCoefficients coeff)
+    {
+        if (kind is not (ForcedOutcome.InfieldFlyCaught or ForcedOutcome.InfieldFlyDropped)) return null;
+        BattedBall? best = null;
+        var bestGap = double.PositiveInfinity;
+        foreach (var bearing in new[] { -14.0, -10.0, 0.0, 4.0, -4.0, 10.0, 14.0, -20.0, 20.0, -26.0, 26.0 })
+            for (var launch = 56.0; launch <= 74.0; launch += 2.0)
+                for (var exit = 24.0; exit <= 34.0; exit += 1.0)
+                {
+                    var ball = new BattedBall { ExitVelocityMps = exit, LaunchAngleDeg = launch, BearingDeg = bearing };
+                    var play = FieldingResolver.ResolveDetailed(
+                        ball, field, aero, BatterAttributes.LeagueAverage, fielders, coeff, new Xoshiro256Random(1));
+                    if (!(play.InfieldCatchMarginSeconds >= coeff.InfieldFlyMinMarginSeconds) || play.HangTimeSeconds < coeff.InfieldFlyMinHangSeconds) continue;
+                    if (kind == ForcedOutcome.InfieldFlyCaught
+                            ? play.Result != BattedBallResult.Out || play.FielderRole is not (FieldPosition.SecondBase or FieldPosition.Shortstop)
+                            : play.MixupBy is not { } by || play.MixupWith is not { } with || !IsInfielder(by) || !IsInfielder(with)) continue;
+                    // マウンドの上は避ける（投手と重なって、捕る野手が見えない）
+                    if (fielders.Any(f => f.Position == FieldPosition.Pitcher && Math.Abs(f.Location.X - play.LandingX) < 6.0 && Math.Abs(f.Location.Z - play.LandingZ) < 6.0)) continue;
+                    var gap = Math.Abs(play.HangTimeSeconds - 4.5);
+                    if (gap >= bestGap - 1e-9) continue;
+                    bestGap = gap;
+                    best = ball;
+                }
+        return best;
+    }
+
+    private static bool IsInfielder(FieldPosition p) =>
+        p is FieldPosition.FirstBase or FieldPosition.SecondBase or FieldPosition.ThirdBase or FieldPosition.Shortstop;
+}
+
+/// <summary>
 /// 強制発動「走りながら一塁へ投げるゴロ」（<see cref="ForcedOutcome.RunningThrowThird"/>／<see cref="ForcedOutcome.RunningThrowShort"/>、
 /// 素手でつかむ版は <see cref="ForcedOutcome.BareHandThird"/>／<see cref="ForcedOutcome.BareHandShort"/>・
 /// issue #3288 の撮影用）の打球を作る。乱数は本流から引かず、決まった順に候補を試して、その野手が突っ込んで捕り

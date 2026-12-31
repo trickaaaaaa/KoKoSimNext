@@ -6711,7 +6711,7 @@ namespace KokoSim.Unity.Match
             // の前提はエラーでは成り立たない
             if (play.Judgements != null)
                 foreach (var j in play.Judgements)
-                    if (j.Kind == JudgementKind.Error) return play;
+                    if (j.Kind == JudgementKind.Error || play.Fumbled && j.Kind == JudgementKind.InfieldFly) return play;   // 落球の宣告も拾い直しが続く（issue #3531）
             // 本塁への送球を横へ動いて捕り、戻ってタッチする捕手（issue #3550）も本編＝剥がさない
             EndpointBallSegment homeTag = null;
             if (play.Ball != null)
@@ -6824,6 +6824,7 @@ namespace KokoSim.Unity.Match
             BuildFieldThrowPlan(play);         // ⚠ 捕球の後（投げ始めの下限に「その野手の捕球時刻」を使う）
             BuildFieldTagPlan(play);           // ⚠ 捕球の後（タッチする野手を捕球の予定表から引く。issue #489）
             BuildBaseCallPlan(play);           // 塁審のアウト／セーフの演技（issue #1595）
+            BuildInfieldFlyCall(play);         // インフィールドフライの宣告（issue #3531）
             PlanSlideStop(play);               // ⚠ 捕球・送球の後（予定表から引く）。内野手の逆シングルのスライディング捕球（design-18 §4.5-㊵）
             PlanHomeTag();                     // ⚠ タッチ・送球の予定の後（本塁のタッチは、捕る所から捕手の芝居をまとめて決める・issue #3555）
             PlanHomeRunStandHit(play);         // 本塁打の球が外野スタンドに当たる点（issue #704）
@@ -7132,6 +7133,7 @@ namespace KokoSim.Unity.Match
             PoseStepThrow(t);    // 二塁を踏みながら投げる遊撃手（軸足をベースに固定する）
             PoseFlyCall(t);      // 落下点に入って、両手を広げて声をかける
             PoseFlyMixup(t);     // お見合い: 手前で止まって顔を見合わせる
+            PoseInfieldFlyCall(t);   // 塁審がインフィールドフライを宣告する
             ApplyPoseBlend(t);   // 収録の切り替わりをつなぐ。フェンスの離しと球はこの後＝描かれている体で見る
             StepTakeBall(t);     // 二塁を踏みながら投げる野手が、グラブから球をつかむ手
             // フェンス際の離しは、体の動きが全部済んだ後にもう一度見る。Tick の側はポーズが進むコマ（1/12秒）だけなので、

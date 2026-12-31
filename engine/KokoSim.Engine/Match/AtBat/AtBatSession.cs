@@ -611,6 +611,7 @@ public sealed class AtBatSession
         if (forcedFirstPitchNow && (Debugging.ForcedThroughInfieldBall.For(ctx.ForcedFirstPitch, ctx.Field, ctx.Aerodynamics, fielders, ctx.Fielding)
                 ?? Debugging.ForcedSlowHandleGrounder.For(ctx.ForcedFirstPitch, ctx.Field, ctx.Aerodynamics, fielders, ctx.Fielding)
                 ?? Debugging.ForcedInfieldLineOutBall.For(ctx.ForcedFirstPitch, ctx.Field, ctx.Aerodynamics, fielders, ctx.Fielding)
+                ?? Debugging.ForcedInfieldFlyBall.For(ctx.ForcedFirstPitch, ctx.Field, ctx.Aerodynamics, fielders, ctx.Fielding)
                 ?? Debugging.ForcedRunningThrowGrounder.For(ctx.ForcedFirstPitch, ctx.Field, ctx.Aerodynamics, fielders, ctx.Fielding)) is { } forcedThrough)
         {
             var forcedPlay = FieldingResolver.ResolveDetailed(
