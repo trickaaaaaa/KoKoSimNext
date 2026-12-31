@@ -29,6 +29,12 @@ public sealed record RunnerMove(Player Runner, int FromBase, int ToBase, bool Ou
     public double ExtraStartDelaySeconds { get; init; }
 
     /// <summary>
+    /// 本塁の勝負に勝って還った走者の、判定の上での生還の見込み（0〜1・送球の運を引く前）。null＝勝負をしていない・悪送球で還った。
+    /// 絵が「際どいセーフ」と「余裕のセーフ」を描き分けるために読む（<c>TimelineBuilder.HomeCloseSafeMaxChance</c>）。表示専用・結果不変。
+    /// </summary>
+    public double? HomeSafeChance { get; init; }
+
+    /// <summary>
     /// この走者へのプレーで投げた送球の逸れ（issue #859）。判定（遅れ・悪送球）に使った値そのもの＝絵は受け手を
     /// この逸れへ寄せて描く。勝負を抽選しない送球・送球の無い移動は null（絵の側が別に決める）。
     /// </summary>
@@ -581,6 +587,9 @@ public static class BaserunningModel
         // 直前の本塁の勝負で悪送球を投げた野手（TryHome が立て、呼び出し側が走者の動きへ載せて消す）。
         Field.FieldPosition? pendingWildThrower = null;
         Field.FieldPosition? TakeWildThrower() { var w = pendingWildThrower; pendingWildThrower = null; return w; }
+        // 直前の本塁の勝負に勝った走者の生還の見込み（同じ受け渡し。絵の描き分け専用）。
+        double? pendingHomeChance = null;
+        double? TakeHomeChance() { var p = pendingHomeChance; pendingHomeChance = null; return p; }
         // ダブルタッチアウト（issue #984, OPEN-QUESTIONS Q27選択肢2）: 本塁で1人目を刺した
         // 「タッチ完了時刻」（接触＝0秒基準）。null＝まだ誰も本塁で刺していない
         // （outThrowUsed が三塁等で立った場合はここは null のまま＝後続は従来どおり無条件生還）。
@@ -659,7 +668,11 @@ public static class BaserunningModel
             // 送球を他の塁（三塁等）で使い切っていれば本塁には球が無い＝従来どおり無条件生還（乱数の消費順も従来どおり）。
             if (outcome == HomePlayResolver.HomeThrowOutcome.Safe || outThrowUsed)
             {
-                if (!outThrowUsed) homeThrowMade = true;
+                if (!outThrowUsed)
+                {
+                    homeThrowMade = true;
+                    pendingHomeChance = MathUtil.Logistic(margin / coeff.HomeMarginScale);
+                }
                 return (HomeVerdict.Scored, closeCall, startDelay, scatter);
             }
             outThrowUsed = true;
@@ -691,7 +704,7 @@ public static class BaserunningModel
                 var (verdict3, closeCall3, delay3, scatter3) = TryHome(r3, 3, 0.0, tableUnconditional: true, readDelay: d3);
                 switch (verdict3)
                 {
-                    case HomeVerdict.Scored: runs++; mv?.Add(Mark(new RunnerMove(r3, 3, 4, false) { CloseCall = closeCall3, ExtraStartDelaySeconds = delay3, ThrowScatter = scatter3, WildThrowBy = TakeWildThrower() })); break;
+                    case HomeVerdict.Scored: runs++; mv?.Add(Mark(new RunnerMove(r3, 3, 4, false) { CloseCall = closeCall3, ExtraStartDelaySeconds = delay3, ThrowScatter = scatter3, WildThrowBy = TakeWildThrower(), HomeSafeChance = TakeHomeChance() })); break;
                     case HomeVerdict.OutAtHome: extraOuts++; homeOuts++; mv?.Add(Mark(new RunnerMove(r3, 3, 4, Out: true) { CloseCall = closeCall3, ExtraStartDelaySeconds = delay3, ThrowScatter = scatter3 })); break;
                     default: third = r3; break; // 自重＝三塁で止まる（移動なし）
                 }
@@ -715,7 +728,7 @@ public static class BaserunningModel
                 : TryHome(r2, 2, coeff.SecondToHomeOnSingle, tableUnconditional: isDouble, homeCap2, readDelay: d2 + groundRead2);
             switch (verdict2)
             {
-                case HomeVerdict.Scored: runs++; mv?.Add(Mark(new RunnerMove(r2, 2, 4, false) { CloseCall = closeCall2, ExtraStartDelaySeconds = delay2, ThrowScatter = scatter2, WildThrowBy = TakeWildThrower() })); break;
+                case HomeVerdict.Scored: runs++; mv?.Add(Mark(new RunnerMove(r2, 2, 4, false) { CloseCall = closeCall2, ExtraStartDelaySeconds = delay2, ThrowScatter = scatter2, WildThrowBy = TakeWildThrower(), HomeSafeChance = TakeHomeChance() })); break;
                 case HomeVerdict.OutAtHome: extraOuts++; homeOuts++; mv?.Add(Mark(new RunnerMove(r2, 2, 4, Out: true) { CloseCall = closeCall2, ExtraStartDelaySeconds = delay2, ThrowScatter = scatter2 })); break;
                 default:
                     if (!r2Forced && third is null && !outThrowUsed && !homeThrowMade && currentOuts + extraOuts < 3
@@ -744,7 +757,7 @@ public static class BaserunningModel
                     : TryHome(r1, 1, coeff.FirstToHomeOnDouble, tableUnconditional: false, readDelay: d1);
                 switch (verdict1)
                 {
-                    case HomeVerdict.Scored: runs++; mv?.Add(Mark(new RunnerMove(r1, 1, 4, false) { CloseCall = closeCall1, ExtraStartDelaySeconds = delay1, ThrowScatter = scatter1, WildThrowBy = TakeWildThrower() })); break;
+                    case HomeVerdict.Scored: runs++; mv?.Add(Mark(new RunnerMove(r1, 1, 4, false) { CloseCall = closeCall1, ExtraStartDelaySeconds = delay1, ThrowScatter = scatter1, WildThrowBy = TakeWildThrower(), HomeSafeChance = TakeHomeChance() })); break;
                     case HomeVerdict.OutAtHome: extraOuts++; homeOuts++; mv?.Add(Mark(new RunnerMove(r1, 1, 4, Out: true) { CloseCall = closeCall1, ExtraStartDelaySeconds = delay1, ThrowScatter = scatter1 })); break;
                     default:
                         if (third is null) { third = r1; mv?.Add(Mark(new RunnerMove(r1, 1, 3, false) { ExtraStartDelaySeconds = d1 })); }
@@ -1594,6 +1607,7 @@ public static class BaserunningModel
                         runs++;
                         mv?.Add(new RunnerMove(r3, 3, 4, false)
                             { CloseCall = tagCloseCall && tagOutcome != HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow, TagUpCatchAtSeconds = tagCatchAt, ThrowScatter = tagScatter,
+                              HomeSafeChance = tagOutcome == HomePlayResolver.HomeThrowOutcome.Safe ? MathUtil.Logistic(tagMargin / coeff.TagUpMarginScale) : null,
                               WildThrowBy = tagOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow ? HomeThrowerRole(hfly, coeff) : null });
                         if (tagOutcome == HomePlayResolver.HomeThrowOutcome.SafeOnWildThrow)
                         {

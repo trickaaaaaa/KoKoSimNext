@@ -218,6 +218,10 @@ public sealed record PlaybackPlay
     public bool Fumbled { get; init; }
     /// <summary>外野手が弾く時刻（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.OutfieldFumbleAt"/> の写し）。</summary>
     public double? OutfieldFumbleAt { get; init; }
+    /// <summary>中継の内野手が本塁への返球を止めた時刻（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.HomeThrowCutAt"/> の写し）。</summary>
+    public double? HomeThrowCutAt { get; init; }
+    /// <summary>本塁へ余裕で還ったか（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.HomeEasySafe"/> の写し）。</summary>
+    public bool HomeEasySafe { get; init; }
     /// <summary>内野手が弾く時刻（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.InfieldFumbleAt"/> の写し）。</summary>
     public double? InfieldFumbleAt { get; init; }
     /// <summary>お手玉の失策か（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.BobbleError"/> の写し）。</summary>

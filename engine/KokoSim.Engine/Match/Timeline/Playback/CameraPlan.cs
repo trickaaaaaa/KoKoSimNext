@@ -496,6 +496,13 @@ public static class CameraPlanBuilder
 
     private static CameraViewport RawTargetCore(PlaybackPlay play, double actualT, double leadT, CameraFraming fr, double wideStart)
     {
+        if (!fr.ReturnsToWide && CutThenHome(play, actualT) is { } scoring)
+        {
+            // 走者が近づくほど点へ縮んで寄りすぎないよう、本塁のまわり（駆け抜ける先まで）は必ず入れる
+            var h = scoring.Home;
+            return FitBox(new PlaybackVec(Math.Min(scoring.Pos.X, h.X - CutHomeBoxM), Math.Min(scoring.Pos.Y, h.Y - CutHomeBoxM)),
+                new PlaybackVec(Math.Max(scoring.Pos.X, h.X + CutHomeBoxM), Math.Max(scoring.Pos.Y, h.Y + CutHomeBoxM)), fr);
+        }
         if (leadT >= wideStart)
         {
             if (fr.ReturnsToWide) return Wide();
@@ -606,6 +613,34 @@ public static class CameraPlanBuilder
                 fr);
         }
         return FitBox(curV, aheadV, fr);
+    }
+
+    /// <summary>中継の内野手が球を止めたのを見せてから、カメラが還ってくる走者へ動き出すまで[s]。</summary>
+    private const double CutLookSeconds = 0.3;
+
+    /// <summary>還ってくる走者を映すとき、本塁から必ず枠に入れる幅[m]（駆け抜ける先と捕手が入る）。</summary>
+    private const double CutHomeBoxM = 3.0;
+
+    /// <summary>
+    /// 中継の内野手が本塁への返球を止めたプレー（<see cref="PlaybackPlay.HomeThrowCutAt"/>）で、止めた後に映す「還ってくる走者」と本塁。
+    /// 還ったあともそのまま据える（打者走者や、球を持って立っている内野手へ流れると、ホームインが映らない）。それ以外は null。
+    /// </summary>
+    private static (PlaybackVec Pos, PlaybackVec Home)? CutThenHome(PlaybackPlay play, double t)
+    {
+        if (play.HomeThrowCutAt is not { } cutAt || t < cutAt + CutLookSeconds) return null;
+        (PlaybackVec Pos, PlaybackVec Home)? found = null;
+        var latest = double.NegativeInfinity;
+        foreach (var runner in play.Runners)
+        {
+            foreach (var leg in runner.Segs)   // 本塁を駆け抜けるレッグが後ろに付くことがある＝本塁に着くレッグを探す
+            {
+                if (PlaybackDisplaySync.IsStationaryLeg(leg) || Math.Abs(leg.To.X) + Math.Abs(leg.To.Y) > 0.5 || leg.T1 <= latest) continue;
+                if (PlaybackEvaluator.RunnerAt(runner, Math.Min(t, leg.T1)) is not { } at) continue;
+                latest = leg.T1;
+                found = (at, leg.To);
+            }
+        }
+        return found;
     }
 
     /// <summary>
