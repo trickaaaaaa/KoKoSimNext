@@ -70,7 +70,7 @@ namespace KokoSim.EditorTools
             if (e.type == EventType.Repaint)
             {
                 RenderStage(r);
-                if (_ghost && _form.HasKeys && _ghostRt != null)
+                if (_ghost && Changed && _ghostRt != null)
                 {
                     GUI.DrawTexture(r, _rig.Target, ScaleMode.StretchToFill, false);
                     var c = GUI.color; GUI.color = new Color(1f, 1f, 1f, 0.35f);
@@ -92,7 +92,7 @@ namespace KokoSim.EditorTools
             float px = EditorGUIUtility.pixelsPerPoint;
             _rig.EnsureSize(Mathf.RoundToInt(r.width * px), Mathf.RoundToInt(r.height * px));
             AimCamera();
-            if (_ghost && _form.HasKeys)
+            if (_ghost && Changed)
             {
                 _rig.SetPitchingForm(new PitchingForm { Sidearm = _form.Sidearm });
                 _rig.PosePitcherAt(_time);
@@ -256,7 +256,7 @@ namespace KokoSim.EditorTools
         {
             if (!_trail || _formSamples.Count == 0) return;
             Line(_baseSamples, new Color(1f, 1f, 1f, 0.55f), 2f);
-            if (_form.HasKeys) Line(_formSamples, PartColor(PitchingFormPart.ThrowArm), 3f);
+            if (Changed) Line(_formSamples, PartColor(PitchingFormPart.ThrowArm), 3f);
 
             void Line(List<PitchingFormSample> s, Color c, float width)
             {
@@ -265,7 +265,7 @@ namespace KokoSim.EditorTools
                 UnityEditor.Handles.color = c;
                 UnityEditor.Handles.DrawAAPolyLine(width, pts.ToArray());
                 // 球を離す瞬間
-                UnityEditor.Handles.DrawSolidDisc(ToGui(PitchingFormChecks.PathAt(s, x => x.ThrowHand, _rig.BallReleaseClipTime)), Vector3.forward, width + 1.5f);
+                UnityEditor.Handles.DrawSolidDisc(ToGui(PitchingFormChecks.PathAt(s, x => x.ThrowHand, s == _baseSamples ? _rig.UsualBallReleaseClipTime : ReleaseAt)), Vector3.forward, width + 1.5f);
             }
         }
 

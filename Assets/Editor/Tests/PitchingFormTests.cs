@@ -232,6 +232,93 @@ namespace KokoSim.EditorTests
             Assert.Less(Hand(low).y, Hand(null).y - 0.12f, "試合の流れでフォームが効いていない");
         }
 
+        // ===== テンポと、球を離す時刻 =====
+
+        private static PitchingForm Tempo(float at, float speed, float fade = 0.15f)
+        {
+            var f = Form(PitchingFormPart.Tempo, at, new PitchingFormPose { Tempo = Mathf.Log(speed, 2f) });
+            f.SetKey(PitchingFormPart.Tempo, at - fade, default);
+            f.SetKey(PitchingFormPart.Tempo, at + fade, default);
+            return f;
+        }
+
+        /// <summary>何も変えていなければ、長さはいつもの定数そのもの。遅くすると延び、速くすると縮む。行きと帰りは逆になる。</summary>
+        [Test]
+        public void Tempo_StretchesTheDelivery_AndTimesConvertBothWays()
+        {
+            var plain = Form(PitchingFormPart.Head, 2.5f, Shift(turn: Vector3.up));
+            Assert.AreEqual(DuelStageRig.WindupSeconds, plain.WindupSeconds);
+            Assert.AreEqual(DuelStageRig.FollowSeconds, plain.FollowSeconds);
+            Assert.AreEqual(2.6f, plain.Advance(2.5f, 0.1f), 1e-6f);
+
+            var pause = Tempo(2.1f, 0.25f);
+            var quick = Tempo(2.4f, 2f, 0.4f);
+            Assert.AreEqual(0.25f, pause.SpeedAt(PitchingForm.Snap(2.1f)), 0.001f);
+            Assert.AreEqual(1f, pause.SpeedAt(2.6f), 0.001f, "溜めの外まで遅くなった");
+            Assert.Greater(pause.WindupSeconds, DuelStageRig.WindupSeconds + 0.2f);
+            Assert.AreEqual(DuelStageRig.FollowSeconds, pause.FollowSeconds, 0.001f, "離した後まで変わった");
+            Assert.Less(quick.WindupSeconds, DuelStageRig.WindupSeconds - 0.15f);
+            foreach (var f in new[] { pause, quick })
+                for (float t = PitchingForm.StartTime; t <= PitchingForm.EndTime; t += 0.07f)
+                {
+                    Assert.AreEqual(t, f.ClipAt(f.RealAt(t)), 0.002f);
+                    Assert.Greater(f.RealAt(t + 0.01f), f.RealAt(t), "時間が戻った");
+                }
+            var back = PitchingForm.FromJson(pause.ToJson());
+            Assert.AreEqual(pause.WindupSeconds, back.WindupSeconds, 1e-4f);
+        }
+
+        /// <summary>
+        /// 試合の流れ: 溜めがあっても、クイックでも、球が出る瞬間に投手がちょうど離す形になる。次の球も同じ。
+        /// </summary>
+        [TestCase(2.1f, 0.2f)]
+        [TestCase(2.4f, 2.5f)]
+        [TestCase(3.4f, 0.4f)]
+        public void Tempo_StaysInStepWithTheMatchClock(float at, float speed)
+        {
+            using var rig = NewRig();
+            var form = Tempo(at, speed);
+            rig.SetPitchingForm(form);
+            const float dt = 1f / 60f;
+            float interval = DuelStageRig.DefaultPitchInterval + rig.PitcherExtraSeconds;
+            rig.OnPitchWindup(0.47f);
+            for (float t = 0f; t < rig.PitcherWindupSeconds - dt * 0.5f; t += dt) rig.Tick(dt);
+            Assert.AreEqual(form.AnchorTime, rig.PitcherClipTime, 0.06f, "1球目: 球が出る瞬間に、投手が離す形に居ない");
+
+            rig.OnPitchReleased(interval, DuelPitchOutcome.Take, new DuelPitchFlight(0.05f, 0.75f, 0.05f, 0.75f, 0.47f, 0.4f, 0f));
+            float startedAt = -1f, waited = 0f;
+            for (float t = 0f; t < interval - dt * 0.5f; t += dt)
+            {
+                rig.Tick(dt);
+                if (startedAt < 0f && rig.HasCutToNextWindup) startedAt = t + dt;
+                if (startedAt < 0f && rig.PitcherClipTime < 0.05f) waited += dt;
+            }
+            Assert.AreEqual(form.AnchorTime, rig.PitcherClipTime, 0.06f, "2球目: 球が出る瞬間に、投手が離す形に居ない");
+            Assert.AreEqual(interval - form.WindupSeconds, startedAt, 0.05f, "次の球の投げ始めがずれた");
+            Assert.Greater(waited, 0.5f, "セットで待つ間が削られた");
+        }
+
+        /// <summary>球を離す時刻をずらすと、球はその時刻の手から出る。</summary>
+        [Test]
+        public void ReleaseShift_MovesWhereTheBallLeaves()
+        {
+            using var rig = NewRig();
+            var spots = new List<Vector3>();
+            foreach (var shift in new[] { -0.06f, 0f, 0.05f })
+            {
+                var form = new PitchingForm { ReleaseShift = shift };
+                rig.SetPitchingForm(form);
+                var hand = PitchingFormChecks.PathAt(rig.SamplePitchingForm(form), x => x.ThrowHand, rig.BallReleaseClipTime);
+                rig.OnPitchWindup(0.47f);
+                for (float t = 0f; t < rig.PitcherWindupSeconds; t += 1f / 60f) rig.Tick(1f / 60f);
+                rig.OnPitchReleased(-1f, DuelPitchOutcome.Take, new DuelPitchFlight(0.05f, 0.75f, 0.05f, 0.75f, 0.47f, 0.4f, 0f));
+                spots.Add(rig.BallWorldPointForTest());
+                Assert.Less(Vector3.Distance(hand, spots.Last()), 0.35f, shift + ": 球が手から離れた所に出た");
+            }
+            Assert.Greater(Vector3.Distance(spots[0], spots[1]), 0.15f);
+            Assert.Greater(Vector3.Distance(spots[1], spots[2]), 0.15f);
+        }
+
         // ===== 点検 =====
 
         [Test]
@@ -240,10 +327,11 @@ namespace KokoSim.EditorTests
             using var rig = NewRig();
             var basis = rig.SamplePitchingForm(new PitchingForm());
             Assert.Greater(basis.Count, 150);
-            Assert.IsEmpty(PitchingFormChecks.Run(basis, basis));
+            float release = rig.UsualBallReleaseClipTime;
+            Assert.IsEmpty(PitchingFormChecks.Run(basis, basis, release, release));
             Assert.That(PitchingFormChecks.LandingTime(basis), Is.InRange(2.5f, 2.95f), "踏み出した足の着地");
 
-            string Bad(PitchingForm f) => string.Join(" / ", PitchingFormChecks.Run(rig.SamplePitchingForm(f), basis).Select(x => x.Text));
+            string Bad(PitchingForm f) => string.Join(" / ", PitchingFormChecks.Run(rig.SamplePitchingForm(f), basis, release + f.ReleaseShift, release).Select(x => x.Text));
             var slide = Form(PitchingFormPart.PivotLeg, 2.1f, Shift(new Vector3(0f, 0f, 0.15f)));
             StringAssert.Contains("軸足が着いたまま", Bad(slide));
             StringAssert.Contains("届かない", Bad(Form(PitchingFormPart.ThrowArm, 2.6f, Shift(new Vector3(0.9f, 0.6f, 0f)))));
@@ -252,6 +340,7 @@ namespace KokoSim.EditorTests
             jump.SetKey(PitchingFormPart.GloveArm, 2.40f + PitchingForm.MinGap, Shift(new Vector3(0.25f, 0.2f, 0f)));
             jump.SetKey(PitchingFormPart.GloveArm, 2.40f + 2f * PitchingForm.MinGap, default);
             StringAssert.Contains("1コマで急に動く", Bad(jump));
+            StringAssert.Contains("球を離す瞬間の手が", Bad(new PitchingForm { ReleaseShift = PitchingForm.MinReleaseShift }), "腕が振られる前に離している");
         }
 
         // ===== 窓 =====
@@ -348,6 +437,12 @@ namespace KokoSim.EditorTests
                 Mouse(EventType.MouseDrag, w.TimelinePoint(PitchingFormPart.GloveArm, was + 0.1f));
                 Mouse(EventType.MouseUp, w.TimelinePoint(PitchingFormPart.GloveArm, was + 0.1f));
                 Assert.AreEqual(was + 0.1f, w.Form.Find(PitchingFormPart.GloveArm).Keys[1].Time, 0.01f, "キーが動かない");
+
+                float release = w.Rig.BallReleaseClipTime;
+                Mouse(EventType.MouseDown, w.RulerPoint(release));
+                Mouse(EventType.MouseDrag, w.RulerPoint(release - 0.05f));
+                Mouse(EventType.MouseUp, w.RulerPoint(release - 0.05f));
+                Assert.AreEqual(-0.05f, w.Form.ReleaseShift, 0.006f, "「球を離す」の線が動かない");
             }
             finally { w.Close(); }
         }

@@ -16,7 +16,8 @@ namespace KokoSim.EditorTools
     public sealed partial class PitchingFormEditorWindow : EditorWindow
     {
         private const float PanelWidth = 330f;
-        private const float FadeIn = 0.4f, FadeOut = 0.5f;   // 最初のキーの前後で、土台へ戻るまでの秒数
+        // 最初のキーの前後で、土台へ戻るまでの秒数。テンポは狭く効かせる（溜めは一瞬の間）
+        private const float FadeIn = 0.4f, FadeOut = 0.5f, TempoFade = 0.15f;
 
         [SerializeField] private PitchingForm _form = new PitchingForm();
         [SerializeField] private PitchingFormPart _part = PitchingFormPart.ThrowSwing;
@@ -110,7 +111,7 @@ namespace KokoSim.EditorTools
             // つかんでいる間は点検を待つ（1回に0.1秒ほどかかる）。手が止まってから測り直す
             if (_samplesDirty && _drag == null && now - _changedAt > 0.2) { Measure(); Repaint(); }
             if (!_playing) return;
-            _time += dt * _speed;
+            _time = _form.Advance(_time, dt * _speed);   // テンポ込みで流れる
             if (_time > PitchingForm.EndTime) _time = PitchingForm.StartTime;
             Repaint();
         }
@@ -127,14 +128,14 @@ namespace KokoSim.EditorTools
         {
             _samplesDirty = false;
             _baseSamples = _rig.SamplePitchingForm(new PitchingForm { Sidearm = _form.Sidearm });
-            _formSamples = _form.HasKeys ? _rig.SamplePitchingForm(_form) : _baseSamples;
+            _formSamples = Changed ? _rig.SamplePitchingForm(_form) : _baseSamples;
             if (_baseSamples.Count == 0) return;
             _rubber = _baseSamples[0].PivotFoot;
             _rubber.y = _rig.StageRoot.position.y;
             _landing = PitchingFormChecks.LandingTime(_baseSamples);
-            _findings = _form.HasKeys ? PitchingFormChecks.Run(_formSamples, _baseSamples) : new List<PitchingFormChecks.Finding>();
-            _release = PitchingFormChecks.MeasureRelease(_formSamples, _rig.BallReleaseClipTime, _rig.PitcherFrame, _rubber);
-            _baseRelease = PitchingFormChecks.MeasureRelease(_baseSamples, _rig.BallReleaseClipTime, _rig.PitcherFrame, _rubber);
+            _findings = Changed ? PitchingFormChecks.Run(_formSamples, _baseSamples, ReleaseAt, _rig.UsualBallReleaseClipTime) : new List<PitchingFormChecks.Finding>();
+            _release = PitchingFormChecks.MeasureRelease(_formSamples, ReleaseAt, _rig.PitcherFrame, _rubber);
+            _baseRelease = PitchingFormChecks.MeasureRelease(_baseSamples, _rig.UsualBallReleaseClipTime, _rig.PitcherFrame, _rubber);
         }
 
         internal IReadOnlyList<PitchingFormChecks.Finding> Findings => _findings;
@@ -188,6 +189,20 @@ namespace KokoSim.EditorTools
             if (!_playing) SeekTo(_time);
         }
 
+        /// <summary>このフォームが球を離す時刻[収録の秒]。</summary>
+        private float ReleaseAt => _rig.UsualBallReleaseClipTime + _form.ReleaseShift;
+
+        /// <summary>土台から何か変えているか。</summary>
+        private bool Changed => _form.HasKeys || _form.ReleaseShift != 0f;
+
+        /// <summary>球を離す時刻を変える（収録の秒で渡す）。</summary>
+        internal void SetRelease(float clipTime)
+        {
+            float shift = Mathf.Round((clipTime - _rig.UsualBallReleaseClipTime) * 200f) / 200f;
+            shift = Mathf.Clamp(shift, PitchingForm.MinReleaseShift, PitchingForm.MaxReleaseShift);
+            if (shift != _form.ReleaseShift) Edit("球を離す時刻", () => _form.ReleaseShift = shift);
+        }
+
         /// <summary>1/60秒のコマを送る・戻す。</summary>
         internal void StepFrames(int frames) => SeekTo(_time + frames / 60f);
 
@@ -195,7 +210,7 @@ namespace KokoSim.EditorTools
         internal void SeekTo(float t)
         {
             _playing = false;
-            float release = _rig != null ? _rig.BallReleaseClipTime : -1f;
+            float release = _rig != null ? ReleaseAt : -1f;
             _time = Mathf.Abs(t - release) < PitchingForm.MinGap * 0.5f ? release : PitchingForm.Snap(t);
         }
 
@@ -324,8 +339,9 @@ namespace KokoSim.EditorTools
                 _form.SetKey(part, _time, pose);
                 if (!first) return;
                 // 最初の1つだけだと、投げ始めから終わりまで広く効いてしまう＝前後に土台へ戻るキーを置く（動かしても消してもよい）
-                if (_time - FadeIn > PitchingForm.StartTime) _form.SetKey(part, _time - FadeIn, default);
-                if (_time + FadeOut < PitchingForm.EndTime) _form.SetKey(part, _time + FadeOut, default);
+                float before = part == PitchingFormPart.Tempo ? TempoFade : FadeIn, after = part == PitchingFormPart.Tempo ? TempoFade : FadeOut;
+                if (_time - before > PitchingForm.StartTime) _form.SetKey(part, _time - before, default);
+                if (_time + after < PitchingForm.EndTime) _form.SetKey(part, _time + after, default);
             });
         }
 
@@ -340,7 +356,7 @@ namespace KokoSim.EditorTools
         {
             PitchingFormPart.Hips => "腰", PitchingFormPart.Waist => "腰の上", PitchingFormPart.Chest => "胸", PitchingFormPart.Head => "頭",
             PitchingFormPart.ThrowShoulder => "投げる肩", PitchingFormPart.ThrowSwing => "投げる腕の振り", PitchingFormPart.ThrowArm => "投げる手",
-            PitchingFormPart.GloveShoulder => "グラブの肩", PitchingFormPart.GloveSwing => "グラブの腕の振り", PitchingFormPart.GloveArm => "グラブの手", PitchingFormPart.PivotLeg => "軸足", _ => "踏み出す足",
+            PitchingFormPart.GloveShoulder => "グラブの肩", PitchingFormPart.GloveSwing => "グラブの腕の振り", PitchingFormPart.GloveArm => "グラブの手", PitchingFormPart.PivotLeg => "軸足", PitchingFormPart.StrideLeg => "踏み出す足", _ => "テンポ",
         };
 
         internal static Color PartColor(PitchingFormPart p) => p switch
@@ -349,6 +365,7 @@ namespace KokoSim.EditorTools
             PitchingFormPart.GloveShoulder or PitchingFormPart.GloveSwing or PitchingFormPart.GloveArm => new Color(0.35f, 0.75f, 1f),
             PitchingFormPart.PivotLeg => new Color(0.95f, 0.85f, 0.25f),
             PitchingFormPart.StrideLeg => new Color(0.55f, 0.9f, 0.45f),
+            PitchingFormPart.Tempo => new Color(0.85f, 0.6f, 1f),
             _ => Color.white,
         };
     }

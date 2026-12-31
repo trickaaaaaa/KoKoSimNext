@@ -6,7 +6,8 @@ namespace KokoSim.Unity.Match
     /// <summary>1コマぶんの投手の体（世界座標）。通り道の線と、フォームの点検に使う。</summary>
     public sealed class PitchingFormSample
     {
-        public float Time;
+        /// <summary>収録の時刻と、投げ始めてからの実際の時刻[秒]。</summary>
+        public float Time, Real;
         public Vector3 Hips, Chest, Neck, Head, ThrowShoulder, ThrowElbow, ThrowHand, GloveShoulder, GloveElbow, GloveHand,
             PivotHip, PivotKnee, PivotFoot, StrideHip, StrideKnee, StrideFoot;
         public PitchingFormReach Reach;
@@ -47,8 +48,43 @@ namespace KokoSim.Unity.Match
             }
         }
 
-        /// <summary>球を離す瞬間（収録の中の秒）。</summary>
-        internal float BallReleaseClipTime => _cal.BallReleaseClipTime;
+        /// <summary>球を離す瞬間[収録の秒]。フォームがずらしていればその分だけ動く。</summary>
+        internal float BallReleaseClipTime => _cal.BallReleaseClipTime + (ActivePitchingForm?.ReleaseShift ?? 0f);
+
+        /// <summary>フォームでずらす前の、いつもの球を離す瞬間[収録の秒]。</summary>
+        internal float UsualBallReleaseClipTime => _cal.BallReleaseClipTime;
+
+        /// <summary>試合の時計の0秒（球が出る瞬間）に投手が居る所[収録の秒]。フォームが無ければ <see cref="ReleaseTime"/>。</summary>
+        private float PitcherAnchorTime => ActivePitchingForm?.AnchorTime ?? ReleaseTime;
+
+        /// <summary>
+        /// いまの投手が、投げ始めてから球を離すまでの長さ[秒]。フォームのテンポで変わる（無ければ <see cref="WindupSeconds"/>）。
+        /// 試合の時計・打者の足上げ・次の球の予約は、必ずこの同じ値を使う（別々に決めると球と投手がずれる）。
+        /// </summary>
+        public float PitcherWindupSeconds => ActivePitchingForm?.WindupSeconds ?? WindupSeconds;
+
+        /// <summary>球を離してから、フォロースルーが終わるまでの長さ[秒]。</summary>
+        public float PitcherFollowSeconds => ActivePitchingForm?.FollowSeconds ?? FollowSeconds;
+
+        /// <summary>
+        /// いつもの投げ方より長くかかる分[秒]（短いときは0）。球と球の間に足す＝セットで待つ間を削らない。
+        /// </summary>
+        public float PitcherExtraSeconds => Mathf.Max(0f, PitcherWindupSeconds + PitcherFollowSeconds - WindupSeconds - FollowSeconds);
+
+        /// <summary>球を離す <paramref name="seconds"/> 秒前に居る所[収録の秒]。</summary>
+        private float PitcherClipBeforeRelease(float seconds)
+        {
+            var form = ActivePitchingForm;
+            return form != null && form.ChangesTime ? form.ClipAt(form.WindupSeconds - seconds) : ReleaseTime - seconds;
+        }
+
+        /// <summary>投手の1コマで、収録を何秒進めるか（テンポが無ければ渡された秒のまま）。</summary>
+        private float PitcherTempoStep(float seconds)
+        {
+            var form = ActivePitchingForm;
+            if (form == null || seconds <= 0f || !form.ChangesTime || _pitcher.Clip != _pitchClip) return seconds;
+            return form.Advance(_pitcher.Time, seconds) - _pitcher.Time;
+        }
 
         internal PitchingFormFrame PitcherFrame
             => new PitchingFormFrame(_root.transform.position - PitcherBone(HumanBodyBones.Hips), PitcherMirrored);
@@ -89,17 +125,20 @@ namespace KokoSim.Unity.Match
             _pitcher.Holding = true;   // Tick では進めない
             _cutCountdown = -1f;
             GroundFix(_pitcher);
-            _setHeadW = clipTime <= ReleaseTime ? 1f : Mathf.Clamp01(1f - (clipTime - ReleaseTime) / PostReleaseReturnSeconds);
+            _setHeadW = clipTime <= PitcherAnchorTime ? 1f : Mathf.Clamp01(1f - (clipTime - PitcherAnchorTime) / PostReleaseReturnSeconds);
             _headLookW = PitcherAtSet ? 0f : 1f;
             _setGloveW = PitcherAtSet ? 1f : Mathf.Clamp01(1f - (clipTime - DeliveryStartTime) / CrossfadeSeconds);
             FixPitcherPoseFixes();
-            if (clipTime <= _cal.BallReleaseClipTime) HoldBallInHand();
+            if (clipTime <= BallReleaseClipTime) HoldBallInHand();
             else if (_ball != null) _ball.SetActive(false);
         }
 
         private bool _pitcherPosed;
 
-        /// <summary>【開発用】投球を頭から終わりまで動かして、体の通り道を採る。終わったら元の時刻の姿勢へ戻す。</summary>
+        /// <summary>
+        /// 【開発用】投球を頭から終わりまで動かして、体の通り道を採る（<paramref name="step"/> は実際の秒＝テンポ込み）。
+        /// 終わったら元の時刻の姿勢へ戻す。
+        /// </summary>
         internal List<PitchingFormSample> SamplePitchingForm(PitchingForm form, float step = 1f / 60f)
         {
             var list = new List<PitchingFormSample>();
@@ -110,12 +149,12 @@ namespace KokoSim.Unity.Match
             _pitcherPosed = false;
             for (int i = 0; ; i++)
             {
-                float t = PitchingForm.StartTime + step * i;
+                float t = form != null ? form.ClipAt(step * i) : PitchingForm.StartTime + step * i;
                 if (t > PitchingForm.EndTime + 1e-4f) break;
                 PosePitcherAt(t);
                 list.Add(new PitchingFormSample
                 {
-                    Time = t, Reach = _pitchingFormReach, Hips = PitcherBone(HumanBodyBones.Hips), Chest = PitcherBone(HumanBodyBones.Chest),
+                    Time = t, Real = step * i, Reach = _pitchingFormReach, Hips = PitcherBone(HumanBodyBones.Hips), Chest = PitcherBone(HumanBodyBones.Chest),
                     Neck = PitcherBone(HumanBodyBones.Neck), Head = PitcherBone(HumanBodyBones.Head),
                     ThrowShoulder = PitcherBone(HumanBodyBones.RightUpperArm), ThrowElbow = PitcherBone(HumanBodyBones.RightLowerArm), ThrowHand = PitcherBone(HumanBodyBones.RightHand),
                     GloveShoulder = PitcherBone(HumanBodyBones.LeftUpperArm), GloveElbow = PitcherBone(HumanBodyBones.LeftLowerArm), GloveHand = PitcherBone(HumanBodyBones.LeftHand),

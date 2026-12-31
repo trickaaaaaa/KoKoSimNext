@@ -17,6 +17,8 @@ namespace KokoSim.Unity.Match
         ThrowArm,
         GloveShoulder, GloveSwing, GloveArm,
         PivotLeg, StrideLeg,
+        /// <summary>体でなく、動きの進む速さ</summary>
+        Tempo,
     }
 
     /// <summary>
@@ -31,20 +33,22 @@ namespace KokoSim.Unity.Match
         public Vector3 Turn;
         /// <summary>ひじ・ひざの張り出す向きを、肩と手（股と足）を結ぶ線のまわりに回す角度[度]。</summary>
         public float Swivel;
+        /// <summary>動きの進む速さの段（<see cref="PitchingFormPart.Tempo"/> だけが使う）。0＝収録のまま・1＝2倍・−1＝半分。</summary>
+        public float Tempo;
 
-        public bool IsZero => Move == Vector3.zero && Turn == Vector3.zero && Swivel == 0f;
+        public bool IsZero => Move == Vector3.zero && Turn == Vector3.zero && Swivel == 0f && Tempo == 0f;
 
-        public bool Equals(PitchingFormPose o) => Move == o.Move && Turn == o.Turn && Swivel == o.Swivel;
+        public bool Equals(PitchingFormPose o) => Move == o.Move && Turn == o.Turn && Swivel == o.Swivel && Tempo == o.Tempo;
         public override bool Equals(object o) => o is PitchingFormPose p && Equals(p);
-        public override int GetHashCode() => Move.GetHashCode() ^ (Turn.GetHashCode() * 397) ^ Swivel.GetHashCode();
+        public override int GetHashCode() => Move.GetHashCode() ^ (Turn.GetHashCode() * 397) ^ Swivel.GetHashCode() ^ (Tempo.GetHashCode() * 31);
 
         internal float this[int i]
         {
-            get => i < 3 ? Move[i] : i < 6 ? Turn[i - 3] : Swivel;
-            set { if (i < 3) Move[i] = value; else if (i < 6) Turn[i - 3] = value; else Swivel = value; }
+            get => i < 3 ? Move[i] : i < 6 ? Turn[i - 3] : i == 6 ? Swivel : Tempo;
+            set { if (i < 3) Move[i] = value; else if (i < 6) Turn[i - 3] = value; else if (i == 6) Swivel = value; else Tempo = value; }
         }
 
-        internal const int Channels = 7;
+        internal const int Channels = 8;
 
         /// <summary>向きのずれを回転にする（x＝利き腕側・y＝上・z＝本塁側 の座標）。</summary>
         public static Quaternion ToRotation(Vector3 turn)
@@ -87,7 +91,8 @@ namespace KokoSim.Unity.Match
 
     /// <summary>
     /// 投球フォーム1つ。収録した上手投げ（またはサイドスローの補正を当てた形）を土台に、**ずらす分だけ**をキーで持つ
-    /// ＝収録そのものと、投げる速さ・球を離す時刻は変えない（design-18 の掟「クリップ内部の緩急は改変しない」）。
+    /// ＝収録そのものは変えない。動きの進む速さ（テンポ）と球を離す時刻も、土台からの差で持つ
+    /// （design-18 の掟「クリップ内部の緩急は改変しない」の例外・2026-12-31 オーナー指示）。
     /// 開発用の「投球フォームエディター」で作る。骨への当て方は <see cref="PitchingFormBones"/>。
     /// </summary>
     [Serializable]
@@ -107,6 +112,8 @@ namespace KokoSim.Unity.Match
         public string Name = "";
         /// <summary>土台をサイドスローにするか（false＝上手投げ）。</summary>
         public bool Sidearm;
+        /// <summary>球を離す所を、いつもの時刻からどれだけずらすか[収録の秒]。マイナス＝早く離す。</summary>
+        public float ReleaseShift;
         public List<PitchingFormTrack> Tracks = new List<PitchingFormTrack>();
 
         public bool HasKeys => Tracks.Any(t => t.Keys.Count > 0);
@@ -194,6 +201,70 @@ namespace KokoSim.Unity.Match
             return (w0 + w1) / (w0 / d0 + w1 / d1);
         }
 
+        // ===== 時間 =====
+
+        /// <summary>球を離す所をずらせる範囲[収録の秒]。これより外は、手が体の後ろか、振り下ろした後になる。</summary>
+        public const float MinReleaseShift = -0.12f, MaxReleaseShift = 0.08f;
+        /// <summary>速さの段の範囲（1/16倍〜4倍）。</summary>
+        public const float MinTempo = -4f, MaxTempo = 2f;
+
+        public bool ChangesTime => ReleaseShift != 0f || Find(PitchingFormPart.Tempo)?.Keys.Count > 0;
+
+        /// <summary>試合の時計の0秒（球が出る瞬間）に、体が居る所[収録の秒]。</summary>
+        public float AnchorTime => DuelStageRig.ReleaseTime + ReleaseShift;
+
+        /// <summary>この時刻の動きの速さ[倍]。1＝収録のまま。</summary>
+        public float SpeedAt(float clipTime) => Mathf.Pow(2f, Evaluate(PitchingFormPart.Tempo, clipTime).Tempo);
+
+        /// <summary>投げ始めから球が出るまで・そこから終わりまでの、実際の長さ[秒]。</summary>
+        public float WindupSeconds => ChangesTime ? RealAt(AnchorTime) : DuelStageRig.WindupSeconds;
+        public float FollowSeconds => ChangesTime ? RealAt(EndTime) - RealAt(AnchorTime) : DuelStageRig.FollowSeconds;
+
+        private const int TableRate = 240;
+        [NonSerialized] private float[] _real;   // 収録の時刻（StartTime から 1/240秒ごと）→ 投げ始めからの実際の秒
+        [NonSerialized] private int _realKey;
+
+        private float[] RealTable()
+        {
+            var keys = Find(PitchingFormPart.Tempo)?.Keys;
+            if (keys == null || keys.Count == 0) return null;
+            int key = keys.Count;
+            foreach (var k in keys) key = unchecked((key * 397) ^ k.Time.GetHashCode() ^ (k.Pose.Tempo.GetHashCode() * 31));
+            if (_real != null && _realKey == key) return _real;
+            int n = Mathf.CeilToInt((EndTime - StartTime) * TableRate);
+            var table = new float[n + 1];
+            for (int i = 1; i <= n; i++) table[i] = table[i - 1] + 1f / TableRate / SpeedAt(StartTime + (i - 0.5f) / TableRate);
+            _realKey = key;
+            return _real = table;
+        }
+
+        /// <summary>収録のこの時刻の形になるのは、投げ始めてから何秒後か。</summary>
+        public float RealAt(float clipTime)
+        {
+            var table = RealTable();
+            float x = (clipTime - StartTime) * TableRate;
+            if (table == null || x <= 0f) return clipTime - StartTime;
+            if (x >= table.Length - 1) return table[table.Length - 1] + (x - (table.Length - 1)) / TableRate;
+            int i = (int)x;
+            return Mathf.Lerp(table[i], table[i + 1], x - i);
+        }
+
+        /// <summary><see cref="RealAt"/> の逆: 投げ始めて <paramref name="seconds"/> 秒後は、収録のどの時刻の形か。</summary>
+        public float ClipAt(float seconds)
+        {
+            var table = RealTable();
+            if (table == null || seconds <= 0f) return StartTime + seconds;
+            int hi = table.Length - 1;
+            if (seconds >= table[hi]) return StartTime + hi / (float)TableRate + (seconds - table[hi]);
+            int lo = 0;
+            while (hi - lo > 1) { int m = (lo + hi) / 2; if (table[m] <= seconds) lo = m; else hi = m; }
+            return StartTime + (lo + (seconds - table[lo]) / Mathf.Max(1e-6f, table[hi] - table[lo])) / TableRate;
+        }
+
+        /// <summary>この時刻から <paramref name="seconds"/> 秒たったときの、収録の時刻。</summary>
+        public float Advance(float clipTime, float seconds)
+            => Find(PitchingFormPart.Tempo)?.Keys.Count > 0 ? ClipAt(RealAt(clipTime) + seconds) : clipTime + seconds;
+
         public string ToJson() => JsonUtility.ToJson(this, true);
 
         /// <summary>保存ファイルから読む。壊れていれば null。</summary>
@@ -205,6 +276,7 @@ namespace KokoSim.Unity.Match
             catch (ArgumentException) { return null; }
             if (f?.Tracks == null) return null;
             // 手で書き換えたファイルでも、時刻は並び順・区間の内側にそろえる
+            f.ReleaseShift = Mathf.Clamp(f.ReleaseShift, MinReleaseShift, MaxReleaseShift);
             foreach (var t in f.Tracks)
             {
                 foreach (var k in t.Keys) k.Time = Snap(k.Time);

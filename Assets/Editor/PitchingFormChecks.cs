@@ -27,8 +27,8 @@ namespace KokoSim.EditorTools
             public float Height, Side, Forward;
             /// <summary>肩から手への角度[度]。90＝真上・0＝真横・マイナス＝下手。</summary>
             public float ArmAngle;
-            /// <summary>手がいちばん速い瞬間の速さ[m/s]と時刻[収録の秒]。</summary>
-            public float PeakSpeed, PeakTime;
+            /// <summary>手がいちばん速い瞬間の速さ[m/s]と時刻[収録の秒]。球を離す瞬間の手の速さ[m/s]。</summary>
+            public float PeakSpeed, PeakTime, HandSpeed;
         }
 
         /// <summary>踏み出した足が着く時刻[収録の秒]。</summary>
@@ -58,13 +58,18 @@ namespace KokoSim.EditorTools
             {
                 Height = hand.y, Side = hand.x, Forward = hand.z,
                 ArmAngle = Mathf.Atan2(arm.y, new Vector2(arm.x, arm.z).magnitude) * Mathf.Rad2Deg,
-                PeakSpeed = Speed(s, peak, x => x.ThrowHand), PeakTime = s[peak].Time,
+                PeakSpeed = Speed(s, peak, x => x.ThrowHand), PeakTime = s[peak].Time, HandSpeed = SpeedAt(s, x => x.ThrowHand, releaseTime),
             };
         }
 
-        public static List<Finding> Run(IReadOnlyList<PitchingFormSample> form, IReadOnlyList<PitchingFormSample> basis)
+        /// <param name="releaseTime">このフォームが球を離す時刻と、土台が離す時刻[収録の秒]。</param>
+        public static List<Finding> Run(IReadOnlyList<PitchingFormSample> form, IReadOnlyList<PitchingFormSample> basis, float releaseTime, float baseReleaseTime)
         {
             var found = new List<Finding>();
+            // 手がいちばん速い所から離れた所で球を離すと、球だけが勝手に飛び出して見える
+            float whip = Whip(form, releaseTime);
+            if (whip < Whip(basis, baseReleaseTime) - 0.15f)
+                found.Add(new Finding(releaseTime, $"球を離す瞬間の手が、いちばん速い時の {whip * 100f:0}% の速さしかない"));
             float land = LandingTime(basis), lift = PivotLiftTime(basis);
             float strideEnd = DuelStageRig.ReleaseTime + 0.4f;
 
@@ -140,8 +145,20 @@ namespace KokoSim.EditorTools
             return 0.5f * (2f * b + (c - a) * u + (2f * a - 5f * b + 4f * c - d) * (u * u) + (3f * b - a - 3f * c + d) * (u * u * u));
         }
 
+        /// <summary>実際の速さ[m/s]（テンポ込み）。</summary>
         private static float Speed(IReadOnlyList<PitchingFormSample> s, int i, Func<PitchingFormSample, Vector3> p)
-            => Vector3.Distance(p(s[i]), p(s[i - 1])) / Mathf.Max(1e-4f, s[i].Time - s[i - 1].Time);
+            => Vector3.Distance(p(s[i]), p(s[i - 1])) / Mathf.Max(1e-4f, s[i].Real - s[i - 1].Real);
+
+        private static float SpeedAt(IReadOnlyList<PitchingFormSample> s, Func<PitchingFormSample, Vector3> p, float t)
+        {
+            int i = 1;
+            while (i < s.Count - 1 && s[i].Time < t) i++;
+            return Speed(s, i, p);
+        }
+
+        /// <summary>球を離す瞬間の手の速さが、腕の振りでいちばん速い時の何割か。</summary>
+        private static float Whip(IReadOnlyList<PitchingFormSample> s, float releaseTime)
+            => SpeedAt(s, x => x.ThrowHand, releaseTime) / Mathf.Max(0.1f, Enumerable.Range(1, s.Count - 1).Max(i => Speed(s, i, x => x.ThrowHand)));
 
         /// <summary>着いている間に、着いた所から水平にいちばん離れた距離と時刻。</summary>
         private static (float Meters, float Time) Slip(IReadOnlyList<PitchingFormSample> s, Func<PitchingFormSample, Vector3> p, float from, float to)

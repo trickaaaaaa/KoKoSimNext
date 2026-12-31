@@ -2493,19 +2493,19 @@ namespace KokoSim.Unity.Match
             var useWindup = (index == 0 || afterField || awaitsWindup) && DuelPacingActive;
             // 打席の途中のセーフティは、振りかぶりで入れた予約（TryPreResolveNextPitch）でもうバットを出し始めている＝下ろさない
             if (!(safetyNow && !useWindup && (_duelRig?.SafetySquareStarted ?? false)))
-                PrepareBuntStance(buntNow && !safetyNow, useWindup ? DuelStageRig.WindupSeconds : 0f);
+                PrepareBuntStance(buntNow && !safetyNow, useWindup ? DuelWindupSeconds : 0f);
 
             if (useWindup)
             {
                 // セットポジション投球なのでクリップ先頭からではなく DeliveryStartTime から流れる＝
-                // 巻き戻すのは ReleaseTime ではなく WindupSeconds。
-                _pitchClock = -DuelStageRig.WindupSeconds + carry;
+                // 巻き戻すのは ReleaseTime ではなく WindupSeconds（投手の投球フォームで長さが変わる）。
+                _pitchClock = -DuelWindupSeconds + carry;
                 _pitchFirstPending = true;
                 // 打者の足上げの予約に、この球の到達時間と投手を渡す（この球は解決済み。issue #2246）
                 _duelRig.TimingPitcherKey = DuelTimingPitcherKey();
                 var windupFlight = index >= 0 && index < _paQueue.Count ? FlightOf(_paQueue[index].Token) : null;
                 _duelRig.OnPitchWindup(windupFlight?.FlightSeconds ?? 0f, windupFlight?.AimX ?? float.NaN);
-                if (safetyNow) ScheduleSafetySquare(DuelStageRig.WindupSeconds);   // OnPitchWindup が打者を構えへ戻すので、その後に予約する
+                if (safetyNow) ScheduleSafetySquare(DuelWindupSeconds);   // OnPitchWindup が打者を構えへ戻すので、その後に予約する
                 return;
             }
             _pitchClock = carry;
@@ -3289,7 +3289,7 @@ namespace KokoSim.Unity.Match
                     _returnThrowExtra = 0f;
                 }
                 // 自分で出したバントが決まらなかった: 続けるかを考える間を足す（issue #3547）。投手の予約も同じだけ遅らせる
-                _buntThinkExtra = _buntUndecided && !PlayFollows(q) ? BuntThinkExtra(_speed, DuelPitchInterval, _duelRig.CallMomentSeconds) : 0f;
+                _buntThinkExtra = _buntUndecided && !PlayFollows(q) ? BuntThinkExtra(_speed, DuelPitchInterval, _duelRig.CallMomentSeconds, DuelWindupSeconds) : 0f;
                 _duelRig.ShiftNextRelease(_buntThinkExtra);
                 // 優勝を決める三振: 球が捕手に届いた直後から、対決ビューのまま投手がガッツポーズ（2026-12-30 オーナー指摘）
                 if (isLast && pt.StrikesAfter >= 3 && (outcome == DuelPitchOutcome.SwingMiss || outcome == DuelPitchOutcome.CalledStrike)
@@ -3311,7 +3311,10 @@ namespace KokoSim.Unity.Match
         private float _returnThrowExtra;   // この球のあと、捕手が投手へ投げるために足した間[s]。0＝投げない（issue #3296・#3525）
 
         /// <summary>この球を離してから次の球を離すまで[s]。返球を見せる球だけ長い。リグの予約と試合の時計は、必ずこの同じ値を使う。</summary>
-        private float DuelPitchInterval => duelPitchIntervalSeconds + _returnThrowExtra + _buntThinkExtra;
+        private float DuelPitchInterval => duelPitchIntervalSeconds + _returnThrowExtra + _buntThinkExtra + (_duelRig?.PitcherExtraSeconds ?? 0f);
+
+        /// <summary>いまの投手が、投げ始めてから球を離すまで[s]。投球フォームのテンポで変わる。</summary>
+        private float DuelWindupSeconds => _duelRig?.PitcherWindupSeconds ?? DuelStageRig.WindupSeconds;
 
         private bool _buntUndecided;       // この球は、プレイヤーが出したバントの指示で、打席が続く（空振り・見逃し・ボール・ファウル）
         private float _buntThinkExtra;     // そのあと、次もバントさせるかを考えるために足した間[s]（issue #3547）
@@ -3323,8 +3326,8 @@ namespace KokoSim.Unity.Match
         internal const float BuntThinkSeconds = 5f;
 
         /// <summary>次の球までの間 <paramref name="interval"/> に足す秒。判定は球を離して <paramref name="callAt"/> 秒後、締切は次に離す <see cref="DuelStageRig.WindupSeconds"/> 秒前。4倍速は流す速さ＝足さない。</summary>
-        internal static float BuntThinkExtra(float speed, float interval, float callAt)
-            => speed < 4f ? Mathf.Max(0f, callAt + BuntThinkSeconds + DuelStageRig.WindupSeconds - interval) : 0f;
+        internal static float BuntThinkExtra(float speed, float interval, float callAt, float windup = DuelStageRig.WindupSeconds)
+            => speed < 4f ? Mathf.Max(0f, callAt + BuntThinkSeconds + windup - interval) : 0f;
 
         /// <summary>守備ビュー（スクイズの挟殺・暴投など）から戻ったあとに待つ秒（試合の時計）。2倍速は、対決ビューのままの球と同じ割合の実時間を残す。</summary>
         internal static float BuntThinkHoldSeconds(float speed) => BuntThinkSeconds * speed / PitchClockScale(speed, true);

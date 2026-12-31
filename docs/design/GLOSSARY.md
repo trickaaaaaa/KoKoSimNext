@@ -79,7 +79,7 @@
 | 場面ジャンプ / 強制発動 | ScenarioStart / ForcedOutcome | デバッグ注入。`GameResult.ScenarioId` / `HasForcedOutcomes` が立った試合は digest・統計から除外（設計書17 §3.4/§6.1） |
 | デバッグ橋渡し | DebugBridge | MCP `execute_code`（C#6）から叩く static＋JSON文字列のみのAPI（設計書17 §7） |
 | 新入部員のお披露目 | FreshmanShowcase（View / Plan）・freshman_showcase | 4月の入学式の会話に続く全画面の演出（「はじめから」の日は出ない）。名簿が出て、1人ずつ能力を開く（設計書06 §3.10a）。選手ごとの差は付けない |
-| 投球フォーム / 土台 | PitchingForm / Sidearm（false＝上手投げ） | 収録した投げ方からの「ずれ」をキーで持つデータ。開発用の投球フォームエディター（PitchingFormEditorWindow）で作る（設計書18 §4.6）。投法（オーバー・サイド）は能力側の属性 PitcherStyle で別物 |
+| 投球フォーム / 土台 / テンポ | PitchingForm / Sidearm（false＝上手投げ） / PitchingFormPart.Tempo | 収録した投げ方からの「ずれ」をキーで持つデータ。開発用の投球フォームエディター（PitchingFormEditorWindow）で作る（設計書18 §4.6）。投法（オーバー・サイド）は能力側の属性 PitcherStyle で別物 |
 | 赴任イベント / チュートリアル | Tutorial（arrival_new_school / arrival_transfer）/ TutorialScene・TutorialProgress | マネージャーが出迎え・場面ごとに1回だけ進め方を教える。「はじめから」だけ・スキップ可・「もう説明はいらない」で以降出ない。進み具合はセーブ v42（design-04 §3.4・issue #1496） |
 | 打席・投球・打球・走塁・守備の記録 | PlateAppearanceEvent / PitchEvent / BattedBallEvent / BaseRunningEvent / FieldingEvent | 設計書24 §9（実装済み・engine/KokoSim.Engine/Analytics/Events）。自校の試合だけ残す分析用の記録。1試合ぶん＝GameEventLog、保管＝AnalyticsEventStore。判定（Barrel 等）は持たず閾値から毎回出す |
 | 指標の定義 / 指標の値 | MetricCatalog / MetricValue | 設計書24（実装済み・engine/KokoSim.Engine/Analytics/Metrics）。計算は MetricCalculator が単一ソース＝画面に式を書かない。値は分子・分母・状態（正常／サンプル不足／なし）と組で返す |
