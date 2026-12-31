@@ -38,16 +38,21 @@ namespace KokoSim.EditorTests
                 BuntResult.ForceOutAtHome, null, null, runner, null, null, null, C, Field, isSqueeze: true, fielding: fielding, homeThrow: true));
         }
 
-        [TestCase(-4.0, 8.0, 1.2, TestName = "三塁側へ転がったスクイズ")]
-        [TestCase(1.0, 10.0, 1.3, TestName = "投手の正面のスクイズ")]
-        [TestCase(5.0, 8.0, 1.2, TestName = "一塁側へ転がったスクイズ")]
-        public void SqueezeOut_IsShownLikeTheOtherPlaysAtThePlate(double x, double z, double fieldedAt)
+        // 際どい＝処理が遅れて、走者が着くまでの余裕が約0.2秒。余裕＝約0.6〜0.7秒（アップは際どいアウトだけ。オーナー決定 2026-12-31）
+        [TestCase(-4.0, 8.0, 1.75, true, TestName = "三塁側へ転がったスクイズ（際どい）")]
+        [TestCase(1.0, 10.0, 1.7, true, TestName = "投手の正面のスクイズ（際どい）")]
+        [TestCase(5.0, 8.0, 1.7, true, TestName = "一塁側へ転がったスクイズ（際どい）")]
+        [TestCase(-4.0, 8.0, 1.2, false, TestName = "三塁側へ転がったスクイズ（余裕）")]
+        [TestCase(1.0, 10.0, 1.3, false, TestName = "投手の正面のスクイズ（余裕）")]
+        [TestCase(5.0, 8.0, 1.2, false, TestName = "一塁側へ転がったスクイズ（余裕）")]
+        public void SqueezeOut_IsShownLikeTheOtherPlaysAtThePlate(double x, double z, double fieldedAt, bool close)
         {
             var play = Squeeze(x, z, fieldedAt); float outAt = -1f;
             foreach (var r in play.Runners) foreach (var s in r.Segs) if (s.OutAtEnd) outAt = (float)s.T1;
             using var rig = Rig(); rig.BeginFieldPlay(play, 0.9f);
             Assert.That(rig.HomeTagForTest(out float tCatch, out _, out _, out bool isOut), Is.True, "本塁のクロスプレーとして扱われていない");
             Assert.That(isOut, Is.True);
+            Assert.That(rig.HomeOutSpareForTest, close ? Is.InRange(0.05f, 0.25f) : Is.GreaterThan(0.45f), "前提: 余裕の大きさ");
             float step = 0f, stepAt = 0f, near = float.MaxValue, high = 0f; bool closeUp = false; Vector3 last = default; int after = 0;
             for (float t = 0.9f; t < (float)play.Dur; t += Dt)
             {
@@ -60,7 +65,7 @@ namespace KokoSim.EditorTests
                 near = Mathf.Min(near, new Vector2(run.x - hips.x, run.z - hips.z).magnitude); high = Mathf.Max(high, run.y);
             }
             TestContext.WriteLine($"捕手の1コマの動き {step * 100f:F0}cm（{stepAt:F2}秒）・アウトの後の走者と捕手 {near:F2}m・走者の腰の高さ {high:F2}m・コマ {after}");
-            Assert.That(closeUp, Is.True, "本塁のアップに切り替わっていない");
+            Assert.That(closeUp, Is.EqualTo(close), close ? "際どいのに、本塁のアップに切り替わっていない" : "余裕のあるアウトなのに、アップになった");
             Assert.That(step, Is.LessThan(0.30f), $"{stepAt:F2}秒に捕手が1コマで{step:F2}m 跳んだ");
             Assert.That(after, Is.GreaterThan(5));
             Assert.That(near, Is.GreaterThan(0.45f), "アウトになった走者と捕手の体が重なっている");

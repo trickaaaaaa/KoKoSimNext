@@ -26,10 +26,30 @@ namespace KokoSim.Unity.Match
 
         private bool _hpUmpMoved, _hpCalled; private Vector2 _hpUmpHome; private Quaternion _hpUmpRot;
 
+        /// <summary>
+        /// アウトをアップで見せる余裕の上限[秒]。余裕＝捕手がタッチの用意を終えてから、走者が着くまで。0.3秒は、走者がまだ約2m手前に居るくらい
+        /// （本塁のタッチアウトの約1割がこれより余裕がある・1,200試合で測定）。オーナー決定 2026-12-31「余裕のあるアウトは出さない」。
+        /// </summary>
+        private const float HpCloseOutSeconds = 0.3f;
+        /// <summary>この点差以上では、アップで見せない（同「5点差以上は出さない」）。</summary>
+        public const int HomeCloseUpMaxDiff = 5;
+
+        /// <summary>プレーの前の得点で、本塁のアップを使ってよいか。</summary>
+        public static bool HomeCloseUpForScore(int awayRuns, int homeRuns) => Mathf.Abs(awayRuns - homeRuns) < HomeCloseUpMaxDiff;
+
+        /// <summary>この打席で本塁のアップを使ってよいか（点差。<see cref="BeginFieldPlay"/> の前に渡す）。</summary>
+        public bool HomePlayCloseUpAllowed { get; set; } = true;
+
+        /// <summary>アウトの余裕[秒]。セーフは、球が先に着いてタッチが間に合わなかったときだけ対象になる＝いつも際どい。</summary>
+        private static float HomeOutSpare(HomeTagTrack s, float tagAt) => tagAt - (s.TCatch + s.TagSeconds);
+
+        /// <summary>検査用: 本塁のタッチアウトの余裕[秒]。対象のプレーでなければ NaN。</summary>
+        public float HomeOutSpareForTest => _ht is { Tag: true, Out: true } s ? s.SpareShown : float.NaN;
+
         /// <summary>いま本塁のアップを見せているか（得点の表示などが場所を譲るのに使う）。</summary>
         public bool HomePlayCloseUp => _fieldPlay != null && HomePlayCameraOn(_fieldT);
 
-        private bool HomePlayCameraOn(float t) => _ht is { Tag: true } s && t >= s.TCatch - HpLeadSeconds && t <= s.TTouch + HpStaySeconds;
+        private bool HomePlayCameraOn(float t) => _ht is { Tag: true, CloseUp: true } s && t >= s.TCatch - HpLeadSeconds && t <= s.TTouch + HpStaySeconds;
 
         private void ApplyHomePlayCamera(float t)
         {
