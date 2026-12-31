@@ -340,6 +340,10 @@ namespace KokoSim.EditorTests
             jump.SetKey(PitchingFormPart.GloveArm, 2.40f + PitchingForm.MinGap, Shift(new Vector3(0.25f, 0.2f, 0f)));
             jump.SetKey(PitchingFormPart.GloveArm, 2.40f + 2f * PitchingForm.MinGap, default);
             StringAssert.Contains("1コマで急に動く", Bad(jump));
+            // 足上げのところで両手だけを下げる＝グラブが太ももに入る
+            var low = Form(PitchingFormPart.GloveArm, 2.05f, Shift(new Vector3(0f, -0.15f, 0f)));
+            low.SetKey(PitchingFormPart.ThrowArm, 2.05f, Shift(new Vector3(0f, -0.15f, 0f)));
+            StringAssert.Contains("太ももにめり込む", Bad(low));
             StringAssert.Contains("球を離す瞬間の手が", Bad(new PitchingForm { ReleaseShift = PitchingForm.MinReleaseShift }), "腕が振られる前に離している");
         }
 

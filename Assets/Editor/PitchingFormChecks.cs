@@ -93,7 +93,21 @@ namespace KokoSim.EditorTools
             Near2("グラブの手が頭に当たる", x => Vector3.Distance(x.GloveHand, HeadCenter(x)), 0.17f);
             Near2("投げる腕が胴にめり込む", x => SegmentToSegment(x.ThrowElbow, x.ThrowHand, x.Hips, x.Neck), 0.13f);
             Near2("グラブの腕が胴にめり込む", x => SegmentToSegment(x.GloveElbow, x.GloveHand, x.Hips, x.Neck), 0.13f);
+            HandsInThigh();
             return found.OrderBy(f => f.Time).ToList();
+
+            // 足上げで太ももとグラブは元から近い＝全体の最小でなく、**同じ時刻の土台**と比べる
+            void HandsInThigh()
+            {
+                PitchingFormSample worst = null;
+                float by = 0f;
+                foreach (var x in form)
+                {
+                    float gap = HandsToThigh(x), usual = HandsToThigh(basis[NearestIndex(basis, x.Time)]);
+                    if (gap < 0.165f && usual - gap > Mathf.Max(0.03f, by)) { worst = x; by = usual - gap; }
+                }
+                if (worst != null) found.Add(new Finding(worst.Time, "グラブが、上げた足の太ももにめり込む"));
+            }
 
             void Slide(string name, Func<PitchingFormSample, Vector3> p, float from, float to)
             {
@@ -127,6 +141,16 @@ namespace KokoSim.EditorTools
                 var worst = form.OrderBy(gap).First();
                 if (gap(worst) < limit && gap(worst) < basis.Min(gap) - 0.01f) found.Add(new Finding(worst.Time, text));
             }
+        }
+
+        /// <summary>両手（グラブの厚みの真ん中）から、上げた足の太ももまでの距離[m]。</summary>
+        internal static float HandsToThigh(PitchingFormSample x) => SegmentToSegment(x.GloveHand, x.ThrowHand, x.StrideHip, x.StrideKnee);
+
+        private static int NearestIndex(IReadOnlyList<PitchingFormSample> s, float t)
+        {
+            int i = 0;
+            while (i < s.Count - 1 && Mathf.Abs(s[i + 1].Time - t) <= Mathf.Abs(s[i].Time - t)) i++;
+            return i;
         }
 
         /// <summary>頭の骨は首の付け根寄りにある＝頭の中心はその少し上。</summary>
