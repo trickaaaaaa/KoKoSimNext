@@ -25,14 +25,17 @@ public sealed class OutfieldHomeHoldTests
     private static HomePlaySituation At(double distanceM, double fieldedAt = 3.0, int fielding = 50)
         => new(new Vector3D(0, 0, distanceM), fieldedAt, FielderAttributes.LeagueAverage.ThrowSpeedMps, fielding);
 
-    /// <summary>移す前の margin（外野手の持ち替え 0.60・校正項 1.41）。</summary>
+    /// <summary>外野からの返球の校正項から、本塁のアウトを増やすために引いた秒（2026-12-31 オーナー決定）。持ち替えの移し替えとは別。</summary>
+    private const double MoreOutsSeconds = 0.20;
+
+    /// <summary>移す前の margin（外野手の持ち替え 0.60・校正項は内野と同じ値）。</summary>
     private static double MarginBefore(Player runner, int fromBase, HomePlaySituation s)
         => HomePlayResolver.DefenseTimeSeconds(s, Home, HomePlayResolver.ExpectedHomeTagSeconds(s, C), C)
            - HomePlayResolver.RunnerTimeSeconds(runner, fromBase, 4, Field, C) + C.HomeSuccessBias;
 
     [Fact]
     public void Coefficients_MoveExactlyTheHoldExtension()
-        => Assert.Equal(C.HomeSuccessBias - (C.HomeThrowHoldSeconds - C.OutfieldTransferSeconds), C.OutfieldHomeSuccessBias, 12);
+        => Assert.Equal(C.HomeSuccessBias - (C.HomeThrowHoldSeconds - C.OutfieldTransferSeconds) - MoreOutsSeconds, C.OutfieldHomeSuccessBias, 12);
 
     [Theory]
     [InlineData(60.0, 2)]
@@ -43,7 +46,7 @@ public sealed class OutfieldHomeHoldTests
         var runner = new Player();
         var s = At(distanceM);
 
-        Assert.Equal(MarginBefore(runner, fromBase, s), HomePlayResolver.Margin(runner, fromBase, s, Field, C), 9);
+        Assert.Equal(MarginBefore(runner, fromBase, s) - MoreOutsSeconds, HomePlayResolver.Margin(runner, fromBase, s, Field, C), 9);
 
         var before = HomePlayResolver.ResolveThrowPath(s, Home, C);
         var hold = HomePlayResolver.OutfieldHomeHoldSeconds(s, C);
@@ -76,7 +79,7 @@ public sealed class OutfieldHomeHoldTests
 
     [Fact]
     public void TagUpCoefficients_MoveExactlyTheHoldExtension()
-        => Assert.Equal(C.TagUpSuccessBias - (C.HomeThrowHoldSeconds - C.OutfieldTransferSeconds), C.TagUpOutfieldSuccessBias, 12);
+        => Assert.Equal(C.TagUpSuccessBias - (C.HomeThrowHoldSeconds - C.OutfieldTransferSeconds) - MoreOutsSeconds, C.TagUpOutfieldSuccessBias, 12);
 
     /// <summary>移す前のタッチアップの margin（外野手の持ち替え 0.60・校正項 tag_up_success_bias）。</summary>
     private static double TagUpMarginBefore(Player runner, HomePlaySituation s)
@@ -94,7 +97,7 @@ public sealed class OutfieldHomeHoldTests
         Assert.Equal(C.HomeThrowHoldSeconds, p.OutfieldHoldSeconds);
         var runner = new Player();
         var s = At(distanceM);
-        Assert.Equal(TagUpMarginBefore(runner, s), HomePlayResolver.TagUpMargin(runner, 3, s, Field, C, p), 9);
+        Assert.Equal(TagUpMarginBefore(runner, s) - MoreOutsSeconds, HomePlayResolver.TagUpMargin(runner, 3, s, Field, C, p), 9);
     }
 
     /// <summary>内野で捕った球のタッチアップは持ち替えも校正項も従来どおり。</summary>

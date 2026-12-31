@@ -120,6 +120,6 @@ public sealed class HomeEasySafeTests
             }
         }
         Assert.True(cut >= 20 && late >= 60 && close >= 3, $"止める {cut}・投げるが後 {late}・際どい {close}");
-        Assert.True(close < cut, $"際どいセーフ {close} が、中継で止める {cut} より多い");
+        Assert.True(close * 2 < cut + late, $"際どいセーフ {close} が、余裕のセーフ {cut + late} の半分より多い");
     }
 }

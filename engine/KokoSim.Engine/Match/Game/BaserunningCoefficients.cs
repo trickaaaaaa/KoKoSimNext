@@ -574,8 +574,10 @@ public sealed record BaserunningCoefficients
     /// 外野手の持ち替えを <see cref="HomeThrowHoldSeconds"/> へ延ばした分（1.00−0.60＝0.40）を引いた値。
     /// 内野ゴロの本塁・スクイズは <see cref="HomeSuccessBias"/> のまま（2026-12-09 オーナー決定＝外野専用に分ける）。
     /// 案C のタッチ秒の増分(0.17)も同じく引いて 1.01 → 0.84。
+    /// 2026-12-31 オーナー決定「本塁のアウトを増やす」: 0.84 → 0.64。<b>ここまでと違い、判定を変える 0.2秒</b>。外野からの返球だけ（内野ゴロの本塁・
+    /// スクイズは変えない）。送る走者の数は変えないよう、安打の送りの閾値（<see cref="Tactics.TacticsCoefficients.SendHomeOnHitMinSuccess"/> ほか）を同じ秒だけ緩めた。
     /// </summary>
-    public double OutfieldHomeSuccessBias { get; init; } = 0.84;
+    public double OutfieldHomeSuccessBias { get; init; } = 0.64;
     /// <summary>ゴロ凡打で三塁走者が本塁を狙う際の追加スタート遅延[s]（G1, 設計書12 §4）。
     /// ヒットの走者(既に進行中)と違い、打球を読んでから走り出すぶん遅い＝内野前進で刺せる余地を作る。
     /// 1.55 で「内野前進は生還率を抑える(通常より下)＝AIの前進判断が正しく報われる」。</summary>
@@ -800,8 +802,9 @@ public sealed record BaserunningCoefficients
     /// <summary>外野で捕ったフライのタッチアップ（本塁）の校正項[s]（issue #2225 案A'・2026-12-09 オーナー決定）。
     /// 本塁レース（#1870 案A）と同じく、外野手の捕球→送球を <see cref="HomeThrowHoldSeconds"/>（1.00秒）で数え、
     /// 延ばした秒（1.00−<see cref="OutfieldTransferSeconds"/> 0.60＝0.40）を <see cref="TagUpSuccessBias"/> から引いた値
-    /// （1.17−0.40＝0.77）。守備50なら判定の margin は移す前と同じ＝帯は動かない。</summary>
-    public double TagUpOutfieldSuccessBias { get; init; } = 0.77;
+    /// （1.17−0.40＝0.77）。守備50なら判定の margin は移す前と同じ＝帯は動かない。
+    /// 本塁のアウトを増やす 0.2秒（2026-12-31・<see cref="OutfieldHomeSuccessBias"/> と同じ決定）を引いて 0.77 → 0.57。</summary>
+    public double TagUpOutfieldSuccessBias { get; init; } = 0.57;
 
     // === 犠飛以外のタッチアップ（一塁→二塁 / 二塁→三塁, design-14 P3-11）===
     // 犠飛（三塁→本塁）と同じ機構を目標塁だけ替えて使う（走者の式・幅は共有し、塁固有はバイアスだけ分離）。
