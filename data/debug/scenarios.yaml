@@ -1139,3 +1139,41 @@ scenarios:
     bases: [1, 2]
     force: InfieldFlyDropped
     seed: 20263531
+
+  # 走者が還るたびに得点を1点ずつ出す（issue #3589）。最初の打席で複数の点が入る場面。種は ScoreEachRunScenarioTests が見張る
+  - id: score-each-two-run-lab
+    name: 得点の表示・二・三塁の2点タイムリー（1人目と2人目で1点ずつ）
+    away: { school: "AI:tier=C", score: 1 }
+    home: { school: "AI:tier=C", score: 1 }
+    inning: 5
+    top: true
+    outs: 1
+    bases: [2, 3]
+    seed: 35890056
+  - id: score-each-close-lab
+    name: 得点の表示・二・三塁の2点タイムリー・2人目が本塁で際どい
+    away: { school: "AI:tier=C", score: 1 }
+    home: { school: "AI:tier=C", score: 1 }
+    inning: 5
+    top: true
+    outs: 2
+    bases: [2, 3]
+    seed: 35890033
+  - id: score-each-three-run-lab
+    name: 得点の表示・満塁から走者一掃の二塁打（3点）
+    away: { school: "AI:tier=C", score: 1 }
+    home: { school: "AI:tier=C", score: 1 }
+    inning: 5
+    top: true
+    outs: 1
+    bases: [1, 2, 3]
+    seed: 35890675
+  - id: score-each-slam-lab
+    name: 得点の表示・満塁本塁打（4点）
+    away: { school: "AI:tier=C", score: 1 }
+    home: { school: "AI:tier=C", score: 1 }
+    inning: 5
+    top: true
+    outs: 1
+    bases: [1, 2, 3]
+    seed: 35890374
