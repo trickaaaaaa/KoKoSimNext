@@ -89,6 +89,7 @@ namespace KokoSim.Unity.Match
         {
             if (_batter?.Animator == null || !_batter.Go.activeSelf || _standingPreview || (!fresh && !_batter.PoseAdvanced)) return;
             if (BuntRecovering || BuntReturning || LungeRising || _batter.Clip == _buntHitClip) GroundFix(_batter);
+            TurnInRise();
         }
 
         /// <summary>構え直しの進み（決まった速さ）と、入りのつなぎの時計。</summary>

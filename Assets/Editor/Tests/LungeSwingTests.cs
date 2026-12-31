@@ -26,7 +26,7 @@ namespace KokoSim.EditorTests
         };
         private const int Hips = 0, Head = 1, FrontHand = 2, RearHand = 3, FrontFoot = 4, FrontKnee = 6, RearKnee = 7, RearToe = 10;
 
-        private sealed class Frame { public float T, Clip, Contact, Gap, FrontOnBat, RearOnBat, FrontWrist; public bool OnSwing; public Vector3[] P; public Vector3 Sweet, Axis, Target; }
+        private sealed class Frame { public float T, Clip, Contact, Gap, FrontOnBat, RearOnBat, FrontWrist, Turned; public bool OnSwing; public Vector3[] P; public Vector3 Sweet, Axis, Target; }
 
         /// <summary>1球ぶんを録る。side＝コース[m]（外角が正）。座標は、左打者も右打者にそろえる（x を裏返す）。</summary>
         private List<Frame> Record(DuelPitchOutcome outcome, bool left, bool lunge, float side, float height, float after, float next = -1f)
@@ -51,12 +51,13 @@ namespace KokoSim.EditorTests
                 var p = Vector3.Lerp(an.GetBoneTransform(hand).position, an.GetBoneTransform(mid).position, 0.65f); float along = Mathf.Clamp(Vector3.Dot(p - bat.position, bat.up), -half, half);
                 return Vector3.Distance(p, bat.position + bat.up * along);
             }
+            float HipsYaw() { var d = P(HumanBodyBones.RightUpperLeg) - P(HumanBodyBones.LeftUpperLeg); return Mathf.Atan2(d.z, -d.x) * Mathf.Rad2Deg; }   // 腰の向き。Turned は投手側0・本塁側90・捕手側180
             float Wrist() => Vector3.Angle(an.GetBoneTransform(HumanBodyBones.LeftHand).position - an.GetBoneTransform(HumanBodyBones.LeftLowerArm).position, an.GetBoneTransform(HumanBodyBones.LeftMiddleProximal).position - an.GetBoneTransform(HumanBodyBones.LeftHand).position);
             var s = _rig.SwingForTest; var sweet = _rig.BatSweetForTest;
             return new Frame
             {
                 T = t, Clip = s.Clip, Contact = s.Contact, OnSwing = s.Swinging, P = System.Array.ConvertAll(Bones, P), Sweet = Side(sweet.Sweet), Axis = Side(sweet.Axis), Target = Side(s.Target), Gap = gap.Metres(),
-                FrontOnBat = OnBat(HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal), RearOnBat = OnBat(HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal), FrontWrist = Wrist(),
+                FrontOnBat = OnBat(HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal), RearOnBat = OnBat(HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal), FrontWrist = Wrist(), Turned = Mathf.DeltaAngle(180f, HipsYaw()),
             };
         }
 
@@ -159,6 +160,8 @@ namespace KokoSim.EditorTests
                 foreach (int b in new[] { Hips, Head, FrontHand, RearHand, FrontFoot, RearToe }) Assert.That(Vector3.Distance(l[i].P[b], l[i - 1].P[b]), Is.LessThan(0.13f), $"{Bones[b]} が跳んだ（{at}・{l[i - 1].P[b]:F2}→{l[i].P[b]:F2}）");
                 Assert.That(l[i].FrontOnBat, Is.LessThan(0.06f), $"前の手がバットから離れた（{at}）"); tallest = Mathf.Max(tallest, l[i].P[Hips].y); if (l[i].Axis.y < -0.5f && l[i].P[Hips].y > 0.65f) hanging++;
             }
+            // 投手側から構えの向きへ、行き過ぎずに回る（オーナー指摘 2027-01-01「横を向いていて、最後正面に向き直す感じ」。旧は50度行き過ぎていた）
+            for (int i = back; i < l.Count; i++) Assert.That(l[i].Turned, Is.LessThan(_stance.Turned + 12f), $"立ち上がる向きが、構えを通り越している（戻り始めて {(i - back) * Pose:F2} 秒）");
             Assert.That(hanging, Is.GreaterThan(10), "バットの先を下げたまま立っていない"); Assert.That(tallest, Is.GreaterThan(_stance.P[Hips].y + 0.03f), "構える前に、体を起こして立っていない");
             foreach (int b in new[] { Hips, Head, FrontFoot, RearToe }) Assert.That(Vector3.Distance(l[^1].P[b], _stance.P[b]), Is.LessThan(0.08f), $"{Bones[b]} が構えに戻っていない");
         }
