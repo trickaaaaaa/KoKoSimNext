@@ -122,8 +122,10 @@
 .rc-panel { flex-basis: 0; min-width: 0; border-radius: 14px; background-color: var(--hm-card); overflow: hidden; }
 .rc-panel--year { flex-grow: 1; margin-right: 12px; }
 .rc-panel--people { flex-grow: 0; flex-basis: 800px; flex-shrink: 0; }
-.rc-hd { flex-direction: row; align-items: center; flex-shrink: 0; height: 40px; padding: 0 16px; background-color: var(--sbk-ink); }
+.rc-hd { flex-direction: row; align-items: center; flex-shrink: 0; height: 54px; padding: 0 16px; background-color: var(--sbk-ink); }
 .rc-hd__title { flex-shrink: 0; font-size: 21px; color: var(--color-on-fill); white-space: nowrap; }
+.rc-hd__stack { flex-shrink: 0; }
+.rc-hd__span { font-size: 14px; color: var(--color-on-fill); white-space: nowrap; }
 .rc-hd__school { flex-grow: 1; flex-basis: 0; min-width: 0; margin-left: 16px; align-items: flex-start; }
 .rc-main .rc-hd__side { flex-shrink: 0; font-size: 18px; color: var(--color-on-fill); margin-left: 12px; }
 .rc-main Button.rc-tab {

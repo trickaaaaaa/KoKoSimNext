@@ -227,7 +227,7 @@ namespace KokoSim.Unity.Records
         private static void FillYear(VisualElement panel, RecordsView v, RecordsActions on)
         {
             panel.Clear();
-            var head = Header(panel, v.YearTitle);
+            var head = Header(panel, v.YearTitle, v.YearSpan);
             var schoolBox = Box("rc-hd__school rc-fit");
             var school = Text(v.YearSchool, "rc-hd__title", "f-display");
             schoolBox.Add(school);
@@ -323,10 +323,18 @@ namespace KokoSim.Unity.Records
         }
 
         // ── 小道具 ─────────────────────────────────────────
-        private static VisualElement Header(VisualElement panel, string title)
+        private static VisualElement Header(VisualElement panel, string title, string span = "")
         {
             var head = Box("rc-hd");
-            head.Add(Text(title, "rc-hd__title", "f-display"));
+            var label = Text(title, "rc-hd__title", "f-display");
+            if (span == "") head.Add(label);
+            else
+            {
+                var stack = Box("rc-hd__stack");   // 長い校名に幅を譲るため、範囲は見出しの下の段に置く
+                stack.Add(label);
+                stack.Add(Text(span, "rc-hd__span", "f-body"));
+                head.Add(stack);
+            }
             panel.Add(head);
             return head;
         }

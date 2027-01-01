@@ -106,8 +106,10 @@ namespace KokoSim.Unity.Records
 
         // その年の試合
         public int Year;
-        /// <summary>見出し（「2029年のチーム（2028年秋〜2029年夏）」。最初の年は秋が無いので括弧を付けない）。</summary>
+        /// <summary>見出し（「2029年のチーム」）。</summary>
         public string YearTitle = "";
+        /// <summary>区切りの範囲（「2028年秋〜2029年夏」）。最初の年は秋が無いので空＝存在しない前年の秋を書かない。</summary>
+        public string YearSpan = "";
         public string YearSchool = "";
         public string YearResult = "";
         public IReadOnlyList<RecordsMatch> Matches = Array.Empty<RecordsMatch>();
@@ -448,8 +450,8 @@ namespace KokoSim.Unity.Records
         {
             var games = matches.Where(r => YearOf(r) == v.Year)
                 .OrderBy(PlayedYear).ThenBy(r => r.Month).ThenBy(r => r.Day).ToList();   // 秋の試合が先頭（安定ソート＝同日は記録順）
-            v.YearTitle = v.Year <= FirstYear ? v.Year + "年のチーム"
-                : v.Year + "年のチーム（" + (v.Year - 1) + "年秋〜" + v.Year + "年夏）";
+            v.YearTitle = v.Year + "年のチーム";
+            v.YearSpan = v.Year <= FirstYear ? "" : (v.Year - 1) + "年秋〜" + v.Year + "年夏";
             v.YearSchool = games.Count > 0 ? SchoolsIn(v.Year, matches) : SchoolNameFor(TournamentKind.Summer, v.Year - FirstYear + 1);
             if (games.Count > 0)
             {
