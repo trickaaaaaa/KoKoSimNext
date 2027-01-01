@@ -386,6 +386,7 @@ namespace KokoSim.EditorTests
             var w = ScriptableObject.CreateInstance<PitchingFormEditorWindow>();
             try
             {
+                DuelStageRig.PitcherShoulderOff = true;   // 腕を上げると肩も付いて上がり、引いた量より多く動く（ねらいどおり）。ここでは引いた量の計算だけを見る
                 float t = PitchingForm.Snap(2.7f);
                 foreach (var h in PitchingFormEditorWindow.Handles3D)
                 {
@@ -406,7 +407,7 @@ namespace KokoSim.EditorTests
                     Assert.That(moved.magnitude, Is.InRange(pull.magnitude * 0.6f, pull.magnitude * 1.4f), h.Label + "の動く量");
                 }
             }
-            finally { Object.DestroyImmediate(w); }
+            finally { Object.DestroyImmediate(w); DuelStageRig.PitcherShoulderOff = false; }
         }
 
         [Test]

@@ -39,9 +39,10 @@ namespace KokoSim.EditorTools
         /// 焼きの版。焼く中身（領域の分け方・縞の刻み座標など）を変えたら 1 上げる（issue #2242）。焼いたメッシュは Git 管理外で
         /// checkout では変わらないため、直したはずの絵を古い焼きで見て判断する事故が2回あった。焼くたびに <see cref="BakeVersionFile"/>
         /// へ書き、Play に入るとき古ければ <see cref="DuelBakeVersionCheck"/> が Console に警告する。
-        /// 2＝縞を型紙の座標で解く（#2242）。3＝体つきを細身に直し、「がっしり」との差を持たせる（§3.5.1c）
+        /// 2＝縞を型紙の座標で解く（#2242）。3＝体つきを細身に直し、「がっしり」との差を持たせる（§3.5.1c）。
+        /// 4＝袖を袖口の近くだけ広げ、肩の付け根の布をなだらかにする（§3.5.1d）
         /// </summary>
-        internal const int BakeVersion = 3;
+        internal const int BakeVersion = 4;
 
         /// <summary>焼いた版を書く場所（焼いたメッシュと同じ Git 管理外の置き場）。</summary>
         internal const string BakeVersionFile = OutDir + "/bake-version.txt";
@@ -167,6 +168,7 @@ namespace KokoSim.EditorTools
                     {
                         regionPerVertex = ClassifySuit(copy, suitTex, out note);
                         note += " / " + FlareSleeves(copy, regionPerVertex, r as SkinnedMeshRenderer, anim);
+                        note += " / " + DuelVendorShoulder.SmoothSeam(copy, r as SkinnedMeshRenderer, anim);   // 縞を引く前に形を決める
                     }
                     else if (r.name == PantsMeshName)
                     {
@@ -215,6 +217,9 @@ namespace KokoSim.EditorTools
                     // 体つき（design-18 §3.5.1c）。上衣・ズボン・バックルに同じ場を当てる。縞の処理は三角形を割って頂点を足すので、その後で
                     if (r.name == SuitMeshName || r.name == PantsMeshName || r.name == BuckleMeshName)
                         note += " / " + DuelVendorPhysique.Apply(copy, r as SkinnedMeshRenderer, anim);
+                    // 肩の付け根（design-18 §3.5.1d）。上の処理は「布がどの骨に付いているか」で袖と胴を見分けるので、付け替えは最後に
+                    if (r.name == SuitMeshName)
+                        note += " / " + DuelVendorShoulder.Apply(copy, r as SkinnedMeshRenderer, anim);
 
                     var outPath = OutDir + "/" + r.name + "_Regions.asset";
                     // 実行時に三角形を読めるようにしておく。グラブをはめた手を抜く処理
@@ -729,7 +734,13 @@ namespace KokoSim.EditorTools
         }
 
         /// <summary>袖口での半径倍率。実物のユニフォームの袖はアンダーシャツの腕より明らかに太い。</summary>
-        private const float SleeveFlare = 1.45f;
+        private const float SleeveFlare = 1.25f;
+
+        /// <summary>
+        /// 広げ始める所（肩の関節＝0・袖口＝1）。ここまでは腕に沿わせる。肩から広げると、太い筒の中を細い腕が動いているように見える
+        /// （オーナー指摘 2027-01-01。それまでは肩から 1.45 倍へ広げていた）。
+        /// </summary>
+        private const float SleeveFlareFrom = 0.35f;
 
         /// <summary>この回のベイクで使う倍率（既定は <see cref="SleeveFlare"/>）。切り分け用に差し替える。</summary>
         private static float _flare = SleeveFlare;
@@ -740,7 +751,7 @@ namespace KokoSim.EditorTools
         /// （2026-07-29 監督指摘「袖口は大きく、それが再現されていない」）。
         ///
         /// 袖はアンダーシャツの腕とは**別のシェル**（袖口は塞がっていて、腕の筒がその中を通っている）
-        /// なので、外へ広げても穴は開かない。肩から袖口へ向けて半径を <see cref="SleeveFlare"/> 倍まで
+        /// なので、外へ広げても穴は開かない。<see cref="SleeveFlareFrom"/> から袖口へ向けて半径を <see cref="SleeveFlare"/> 倍まで
         /// なめらかに太らせる。
         ///
         /// 腕の軸は**上腕ボーンのバインドポーズ**から取る。素体はAポーズで腕がX軸に平行でないため、
@@ -786,7 +797,7 @@ namespace KokoSim.EditorTools
                 {
                     if (region[i] != (int)Region.Shirt || Dominant(bw[i]) != bi) continue;
                     float t = Mathf.Clamp01(Vector3.Dot(verts[i] - p0, u) / len / tMax);
-                    float w = t * t * (3f - 2f * t);   // 肩=0・袖口=1 のなめらかな立ち上がり
+                    float w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(SleeveFlareFrom, 1f, t));   // 袖口の近くだけ
                     var d = verts[i] - p0;
                     var along = u * Vector3.Dot(d, u);
                     verts[i] = p0 + along + (d - along) * Mathf.Lerp(1f, _flare, w);

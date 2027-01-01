@@ -254,8 +254,8 @@ namespace KokoSim.Unity.Match
         private sealed class WpArm
         {
             public bool Left, Ready;
-            public Transform Clavicle, Upper, Fore, Hand, Middle, Index, Little, Roll;
-            public Quaternion ArmBind, ForearmBind, HandBind, RollHome; public Vector3 ArmAxis, ForearmAxis;
+            public Transform Clavicle, Upper, Fore, Hand, Middle, Index, Little, Roll, SleeveRoll;
+            public Quaternion ArmBind, ForearmBind, HandBind, RollHome, SleeveRollHome; public Vector3 ArmAxis, ForearmAxis;
         }
 
         private WpArm _wpArmR, _wpArmL;
@@ -275,10 +275,13 @@ namespace KokoSim.Unity.Match
                 Middle = B(HumanBodyBones.RightMiddleProximal, HumanBodyBones.LeftMiddleProximal), Index = B(HumanBodyBones.RightIndexProximal, HumanBodyBones.LeftIndexProximal),
                 Little = B(HumanBodyBones.RightLittleProximal, HumanBodyBones.LeftLittleProximal),
             };
+            if (a.Clavicle == null || a.Upper == null || a.Fore == null || a.Hand == null) return a;
             foreach (Transform c in a.Fore) if (c != a.Hand && c.name.EndsWith("Roll")) { a.Roll = c; a.RollHome = c.localRotation; }
+            foreach (Transform c in a.Upper) if (c != a.Fore && c.name.EndsWith("Roll")) { a.SleeveRoll = c; a.SleeveRollHome = c.localRotation; }
             bool arm = false, hand = false;
             foreach (var sk in who.Go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
+                if (sk.sharedMesh == null) continue;
                 int At(Transform t) => System.Array.IndexOf(sk.bones, t); var bp = sk.sharedMesh.bindposes; Quaternion R(int b) => bp[b].inverse.rotation;
                 int ic = At(a.Clavicle), iu = At(a.Upper), il = At(a.Fore), ih = At(a.Hand);
                 if (!arm && ic >= 0 && iu >= 0 && il >= 0)
