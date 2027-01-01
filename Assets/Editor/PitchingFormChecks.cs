@@ -40,6 +40,22 @@ namespace KokoSim.EditorTools
             return DuelStageRig.ReleaseTime;
         }
 
+        /// <summary>
+        /// 球を離した後に、踏み出した足が地面を離れる時刻と、着き直す時刻[収録の秒]。跳ばない投げ方は、どちらも <see cref="float.MaxValue"/>。
+        /// </summary>
+        public static (float Up, float Down) StrideHop(IReadOnlyList<PitchingFormSample> s)
+        {
+            float ground = s.Where(x => x.Time > 2.3f && x.Time < DuelStageRig.ReleaseTime + 0.3f).Min(x => x.StrideFoot.y);
+            int top = -1;
+            for (int i = 0; i < s.Count; i++)
+                if (s[i].Time > DuelStageRig.ReleaseTime && s[i].StrideFoot.y > ground + 0.08f) { top = i; break; }
+            if (top < 0) return (float.MaxValue, float.MaxValue);
+            int up = top, down = top;
+            while (up > 0 && s[up - 1].StrideFoot.y > ground + 0.03f) up--;
+            while (down < s.Count - 1 && s[down].StrideFoot.y > ground + 0.01f) down++;
+            return (s[up].Time, s[down].Time);
+        }
+
         /// <summary>軸足が地面を離れる時刻[収録の秒]。</summary>
         public static float PivotLiftTime(IReadOnlyList<PitchingFormSample> s)
         {
@@ -71,10 +87,13 @@ namespace KokoSim.EditorTools
             if (whip < Whip(basis, baseReleaseTime) - 0.15f)
                 found.Add(new Finding(releaseTime, $"球を離す瞬間の手が、いちばん速い時の {whip * 100f:0}% の速さしかない"));
             float land = LandingTime(basis), lift = PivotLiftTime(basis);
-            float strideEnd = DuelStageRig.ReleaseTime + 0.4f;
+            // 投げた後に勢いで跳ぶ投げ方は、踏み出した足が地面を離れるまでと、着き直してからを別々に見る
+            float strideEnd = Mathf.Min(DuelStageRig.ReleaseTime + 0.4f, StrideHop(form).Up);
+            float again = StrideHop(form).Down;
 
             Slide("軸足", x => x.PivotFoot, basis[0].Time, lift);
             Slide("踏み出した足", x => x.StrideFoot, land, strideEnd);
+            if (again < float.MaxValue) Slide("跳んで着き直した足", x => x.StrideFoot, again, again + 0.3f);
             Below("軸足", x => x.PivotFoot);
             Below("踏み出した足", x => x.StrideFoot);
             Reach("投げる手", x => x.Reach.ThrowHand);

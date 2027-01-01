@@ -168,6 +168,44 @@ namespace KokoSim.EditorTests
             Assert.That(late, Is.GreaterThan(-0.03f), say);
         }
 
+        /// <summary>
+        /// 「片足で止まって腕を隠す左腕」は、腰が先に回り、腕は後から振られる（オーナー指摘 2027-01-02「腕の振りはもっと溜めて、腰の回転でくるっと投げるように」）。
+        /// 球を離す直前に腰はもう打者へ正対していて、そのとき投げる手はまだ頭より後ろにある。
+        /// </summary>
+        [Test]
+        public void StillBalance_TurnsTheHipsWhileTheHandStaysBehindTheHead()
+        {
+            using var rig = NewRig(); var form = PitcherForms.Load(PitcherFormKind.StillBalance, false); float at = rig.UsualBallReleaseClipTime + form.ReleaseShift - 0.035f;
+            var x = rig.SamplePitchingForm(form).OrderBy(v => Mathf.Abs(v.Time - at)).First();
+            var hips = rig.PitcherFrame.ToForm(x.PivotHip - x.StrideHip); float turn = Mathf.Atan2(hips.z, hips.x) * Mathf.Rad2Deg, hand = rig.PitcherFrame.ToForm(x.ThrowHand - x.Head).z;
+            string say = $"腰の向き {turn:0}度（0=打者へ正対・負=まだ横向き）・手は頭から前へ {hand * 100f:0}cm";
+            Assert.That(turn, Is.InRange(-15f, 25f), say);
+            Assert.That(hand, Is.LessThan(-0.08f), say);
+        }
+
+        /// <summary>
+        /// 「片足で止まって腕を隠す左腕」は、投げ終わりに勢いで前へ軽く跳ぶ（オーナー指摘 2027-01-02「勢いで軽くジャンプするような形に」）。
+        /// 両足がそろって浮いている間があり、踏み出した足は少し前へ着き直す。ほかの投げ方は、踏み出した足を着けたまま終わる。
+        /// </summary>
+        [Test]
+        public void StillBalance_HopsForwardAfterTheThrow()
+        {
+            using var rig = NewRig();
+            foreach (var kind in All)
+            {
+                var form = PitcherForms.Load(kind, false); var s = rig.SamplePitchingForm(form); float release = rig.UsualBallReleaseClipTime + form.ReleaseShift; var (up, down) = PitchingFormChecks.StrideHop(s);
+                if (kind != PitcherFormKind.StillBalance) { Assert.That(up, Is.EqualTo(float.MaxValue), kind.ToString()); continue; }
+                PitchingFormSample At(float t) => s.OrderBy(x => Mathf.Abs(x.Time - t)).First();
+                float ground = At(release).StrideFoot.y, step = rig.PitcherFrame.ToForm(At(down).StrideFoot - At(release).StrideFoot).z;
+                var air = s.Where(x => x.Time > release && x.Time < release + 0.8f && x.StrideFoot.y > ground + 0.04f && x.PivotFoot.y > ground + 0.04f).ToList();
+                float aloft = air.Count == 0 ? 0f : air.Last().Real - air.First().Real;
+                string say = $"離してから {up - release:0.00}〜{down - release:0.00}秒・両足が浮いている間 {aloft:0.00}秒・前へ {step * 100f:0}cm";
+                Assert.That(up - release, Is.InRange(0.2f, 0.45f), say);
+                Assert.That(aloft, Is.InRange(0.08f, 0.25f), say);
+                Assert.That(step, Is.InRange(0.12f, 0.30f), say);
+            }
+        }
+
         /// <summary>どの投げ方でも、胸が腰に置いていかれない（オーナー指摘 2027-01-01「肩が後ろに入りすぎなのかな？」。「深く沈む速球派」が77度あった）。</summary>
         [Test]
         public void EveryForm_TurnsTheChestWithTheHips([ValueSource(nameof(All))] PitcherFormKind kind)
