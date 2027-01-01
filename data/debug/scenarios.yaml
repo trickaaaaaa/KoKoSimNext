@@ -683,6 +683,16 @@ scenarios:
     outs: 0
     bases: []
     seed: 20371487
+  # 内野を抜ける打球の弾み方（issue #3613）。計算した弾みのとおりに、弾むたびに低くなって転がる
+  - id: bounce-through-lab
+    name: 守備検証・高く弾んで内野を越えるセンター前ヒット（1回表無死走者なし）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: []
+    seed: 20388806
   - id: of-grounder-runner-lf-lab
     name: 守備検証・走者一塁でレフトが転がる球を走りながら掬う（1回表無死一塁）
     away: { school: "AI:tier=C", score: 0 }

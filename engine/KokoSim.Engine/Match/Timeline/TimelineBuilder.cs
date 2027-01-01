@@ -25,11 +25,46 @@ public static partial class TimelineBuilder
     /// 内野で処理されたゴロ系の弾み列を、本塁→捕球点の区間の進み u へ写す（issue #759・表示専用）。
     /// 弾み列の時計で捕球点に着いた時刻を u=1 に置く＝チョッパー待ちのぶんは区間全体を一様に伸ばして吸収する
     /// （球が捕球点の上で止まって見えない）。最初の滞空（打点→最初の接地）も1つ目の山として含める。
-    /// 弾み列が無い打球（内野を抜けた・旧データ）は null＝従来の決め打ちプロファイル。
+    /// 弾み列が無い打球（旧データ）は null＝従来の決め打ちプロファイル。内野を抜けた打球は <see cref="HopsToTheRoll"/> と
+    /// <see cref="HopsInTheRoll"/> が受け持つ（issue #3613）。
     /// </summary>
     internal static IReadOnlyList<SegmentHop>? GroundSegmentHops(FieldingPlay play)
     {
-        if (play.GroundHops is not { } hops || play.GroundPathCatchSeconds is not { } catchT || catchT <= 1e-6) return null;
+        if (play.GroundPathCatchSeconds is not { } catchT) return null;
+        return HopsUpTo(play, catchT, catchT);
+    }
+
+    /// <summary>
+    /// 内野を抜けた打球の、本塁→転がり始めの弾み列（issue #3613・表示専用）。区間の長さ <paramref name="seconds"/> が転がり始めより
+    /// 長いとき（転がり始めた所で外野手がそのまま拾う）は、残りを地面に置く。
+    /// </summary>
+    internal static IReadOnlyList<SegmentHop>? HopsToTheRoll(FieldingPlay play, double seconds)
+        => play.GroundRollFrom is { } from ? HopsUpTo(play, seconds, Math.Min(from.Seconds, seconds)) : null;
+
+    /// <summary>
+    /// 内野を抜けた打球の、転がり始めてから <paramref name="seconds"/> 秒の区間に残っている小さな弾み（issue #3613・表示専用）。
+    /// 転がりの計算は高さを持たないので、弾みの計算の続きをそのまま使う（1回ごとに約5分の1の高さ）。区間の終わり（外野手が拾う・
+    /// フェンスに当たる）にかかる弾みは、そこで地面に着く短い弾みにする＝拾う瞬間に球が宙に浮かない。
+    /// </summary>
+    internal static IReadOnlyList<SegmentHop>? HopsInTheRoll(FieldingPlay play, double seconds)
+    {
+        if (play.GroundHops is not { } hops || play.GroundRollFrom is not { } from || seconds <= 1e-6) return null;
+        var list = new List<SegmentHop>();
+        foreach (var h in hops)
+        {
+            var t0 = h.T0 - from.Seconds;
+            if (t0 < -1e-6) continue;
+            var dur = Math.Min(h.DurationSeconds, seconds - t0);
+            if (dur <= 0.02) break;
+            list.Add(new SegmentHop(t0 / seconds, (t0 + dur) / seconds, BouncePath.GravityMps2 * dur * dur / 8.0));
+        }
+        return list.Count > 0 ? list : null;
+    }
+
+    /// <summary>打ってから <paramref name="until"/> 秒までに始まる弾みを、長さ <paramref name="catchT"/> 秒の区間の進みへ写す（最初の滞空を含む）。</summary>
+    private static IReadOnlyList<SegmentHop>? HopsUpTo(FieldingPlay play, double catchT, double until)
+    {
+        if (play.GroundHops is not { } hops || catchT <= 1e-6) return null;
         var list = new List<SegmentHop>(hops.Count + 1);
         var landU = play.HangTimeSeconds / catchT;
         if (landU > 0)
@@ -39,7 +74,7 @@ public static partial class TimelineBuilder
         foreach (var h in hops)
         {
             var u0 = h.T0 / catchT;
-            if (u0 >= 1.0) break;
+            if (h.T0 >= until - 1e-9) break;
             list.Add(new SegmentHop(u0, (h.T0 + h.DurationSeconds) / catchT, h.ApexHeightM));
         }
         return list;

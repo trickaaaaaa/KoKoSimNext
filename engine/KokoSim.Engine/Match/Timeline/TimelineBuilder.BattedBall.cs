@@ -259,37 +259,7 @@ public static partial class TimelineBuilder
                 // 経路・時刻はエンジンの転がり結果（FieldedX/Z・FieldedAtSeconds）をそのまま使い、
                 // 表示側で独自の転がりを発明しない。空中捕球（fieldedAt≤landAt）・本塁打・ファウル
                 // （回収点＝着地点）は差が出ないので区間を足さない。
-                if (play.Carom is { } carom)
-                {
-                    // フェンス直撃（issue fence-carom-and-over-the-head-cues）: 転がりを**当たる瞬間で区切り**、
-                    // 残速×反発係数から出した跳ね返りを内野側へ足す。「0.40秒の無」だった区間に絵が付く。
-                    var hitPt = new TimelinePoint(carom.HitPoint.X, carom.HitPoint.Z);
-                    var hitAt = ContactAt + carom.HitAtSeconds;
-                    if (hitAt > landAt + 1e-9 && Distance(landing, hitPt) >= 0.5)
-                    {
-                        ball.Add(new BallSegment
-                        {
-                            Kind = BallSegmentKind.Roll, T0 = landAt, T1 = hitAt, From = landing, To = hitPt,
-                            StartSpeedMps = play.RollStartSpeedMps,
-                        });
-                    }
-                    if (reachAt > hitAt + 1e-9 && (outfieldFumble || Distance(hitPt, fieldPoint) >= 0.5))
-                    {
-                        ball.Add(new BallSegment
-                        {
-                            Kind = BallSegmentKind.Roll, T0 = hitAt, T1 = reachAt, From = hitPt, To = fieldPoint,
-                        });
-                    }
-                }
-                else if (reachAt > landAt + 1e-9 && (outfieldFumble || Distance(landing, fieldPoint) >= 0.5))
-                {
-                    ball.Add(new BallSegment
-                    {
-                        Kind = BallSegmentKind.Roll, T0 = landAt, T1 = reachAt,
-                        From = landing, To = fieldPoint,
-                        StartSpeedMps = play.RollStartSpeedMps,
-                    });
-                }
+                AddRollToRetrieval(landing, landAt);
             }
             else
             {
@@ -326,13 +296,51 @@ public static partial class TimelineBuilder
                         return;
                     }
                 }
+                // 高く弾んで内野を抜けた打球（issue #3613）: 転がりの計算へ引き継いだ所までを弾み列のとおりに、その先を転がりとして描く。
+                // 以前は本塁から外野の回収点までを1本の「決め打ちの3山」で描いていて、外野でもまだ高く跳ねていた。
+                // ゴロは従来どおり1本（平均の速さで地を這う）。判定の速さで描くと、あと一歩で届かない内野手の滑り込み（設計書18 §4.5-㊵）が
+                // 人の足では間に合わなくなり、絵から消える。
+                var bounced = play.Class == BattedBallClass.Bouncer;
+                if (bounced && play.GroundRollFrom is { } rollFrom && ContactAt + rollFrom.Seconds < reachAt - 1e-6
+                    && (play.Carom is not null || outfieldFumble || Distance(new TimelinePoint(rollFrom.X, rollFrom.Z), fieldPoint) >= 0.5))
+                {
+                    var rollPt = new TimelinePoint(rollFrom.X, rollFrom.Z);
+                    ball.Add(new BallSegment
+                    {
+                        Kind = groundKind, T0 = ContactAt, T1 = ContactAt + rollFrom.Seconds,
+                        From = Home, To = rollPt, ApexHeightM = play.BounceApexHeightM,
+                        Hops = HopsToTheRoll(play, rollFrom.Seconds),
+                    });
+                    AddRollToRetrieval(rollPt, ContactAt + rollFrom.Seconds);
+                    return;
+                }
                 ball.Add(new BallSegment
                 {
                     Kind = groundKind, T0 = ContactAt, T1 = Math.Max(landAt, reachAt),
                     From = Home, To = fieldPoint, ApexHeightM = play.BounceApexHeightM,
-                    Hops = GroundSegmentHops(play),
+                    Hops = GroundSegmentHops(play) ?? (bounced ? HopsToTheRoll(play, Math.Max(landAt, reachAt) - ContactAt) : null),
                 });
             }
+        }
+
+        /// <summary>
+        /// 地面に着いた打球を、<paramref name="start"/> から外野手が拾う所まで転がす。フェンスに当たるなら、当たる瞬間で区切り、
+        /// 残速×反発係数から出した跳ね返りを内野側へ足す（issue fence-carom-and-over-the-head-cues）。内野を抜けた打球は、残っている小さな弾みも載せる。
+        /// </summary>
+        private void AddRollToRetrieval(TimelinePoint start, double startAt)
+        {
+            var end = play.Carom is { } c ? ContactAt + c.HitAtSeconds : reachAt;
+            var to = play.Carom is { } k ? new TimelinePoint(k.HitPoint.X, k.HitPoint.Z) : fieldPoint;
+            if (end > startAt + 1e-9 && ((play.Carom is null && outfieldFumble) || Distance(start, to) >= 0.5))
+            {
+                ball.Add(new BallSegment
+                {
+                    Kind = BallSegmentKind.Roll, T0 = startAt, T1 = end, From = start, To = to,
+                    StartSpeedMps = play.RollStartSpeedMps, Hops = HopsInTheRoll(play, end - startAt),
+                });
+            }
+            if (play.Carom is null || reachAt <= end + 1e-9 || (!outfieldFumble && Distance(to, fieldPoint) < 0.5)) return;
+            ball.Add(new BallSegment { Kind = BallSegmentKind.Roll, T0 = end, T1 = reachAt, From = to, To = fieldPoint });
         }
 
         /// <summary>段2 打った瞬間の実況: 投球・打球種別の実況と、打球の行方の手がかり（頭を越えた／フェンス直撃）。</summary>
