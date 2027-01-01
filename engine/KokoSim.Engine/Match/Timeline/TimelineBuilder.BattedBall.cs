@@ -1662,6 +1662,7 @@ public static partial class TimelineBuilder
                 FielderStarts = StartsOf(fielders),
                 // 表示専用の観測（既に決まった値の写し＝新規計算・乱数消費ゼロ）
                 CatchMarginSeconds = play.CatchMarginSeconds,
+                ExitSpeedKmh = play.ExitSpeedKmh,
                 // 拾い直してアウトに戻った打席（issue #817）も実際には弾いている＝真のまま広げる。
                 // 外野手のファンブル（issue #2393）も弾いた＝3D がお手玉の収録を流す。
                 FumbledCatch = play.ErrorKind == FieldingErrorKind.Catch || play.RecoveredCatchScatterM is not null || outfieldFumble,

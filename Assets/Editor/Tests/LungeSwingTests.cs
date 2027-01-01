@@ -78,7 +78,8 @@ namespace KokoSim.EditorTests
         {
             foreach (var o in new[] { DuelPitchOutcome.SwingMiss, DuelPitchOutcome.FoulContact, DuelPitchOutcome.InPlayContact }) Assert.That(Lunges(o, left: left), Is.True, $"{o}");
             foreach (var o in new[] { DuelPitchOutcome.Take, DuelPitchOutcome.CalledStrike, DuelPitchOutcome.HitByPitch, DuelPitchOutcome.NotCaught }) Assert.That(Lunges(o, left: left), Is.False, $"{o}");
-            Assert.That(Lunges(DuelPitchOutcome.InPlayContact, left: left, hit: 130f), Is.False, "強い当たり"); Assert.That(Lunges(DuelPitchOutcome.FoulContact, left: left, hit: 130f), Is.True, "ファウルは速さによらない");
+            Assert.That(Lunges(DuelPitchOutcome.InPlayContact, left: left, hit: 130f), Is.False, "強い当たり"); Assert.That(Lunges(DuelPitchOutcome.FoulContact, left: left, hit: 130f), Is.False, "大きなファウルも強い当たり（issue #3637）"); Assert.That(Lunges(DuelPitchOutcome.FoulContact, left: left, hit: 90f), Is.True, "弱いファウル");
+            foreach (var o in new[] { DuelPitchOutcome.InPlayContact, DuelPitchOutcome.FoulContact }) { Assert.That(Lunges(o, left: left, hit: 140f), Is.False, $"{o} 140km/h"); Assert.That(Lunges(o, left: left, hit: 110f), Is.True, $"{o} 110km/h"); }
             Assert.That(Lunges(DuelPitchOutcome.SwingMiss, left: left, kmh: 119f), Is.False, "球速の差が小さい"); Assert.That(Lunges(DuelPitchOutcome.SwingMiss, left: left, kmh: 130f, previous: 110f), Is.False, "前より速い球"); Assert.That(Lunges(DuelPitchOutcome.SwingMiss, left: left, previous: 0f), Is.False, "打席の頭");
             Assert.That(Lunges(DuelPitchOutcome.SwingMiss, left: left, outside: -0.15f, y: 0.80f), Is.False, "内角の高さのある球"); Assert.That(Lunges(DuelPitchOutcome.SwingMiss, left: left, outside: -0.15f, y: 0.50f), Is.True, "低め"); Assert.That(Lunges(DuelPitchOutcome.SwingMiss, left: left, y: 0.80f), Is.True, "外");
             Assert.That(Lunges(DuelPitchOutcome.SwingMiss, left: left, y: 1.0f), Is.False, "高すぎる球");

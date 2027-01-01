@@ -329,6 +329,9 @@ public sealed record PlayTimeline
     /// </summary>
     public double? CatchMarginSeconds { get; init; }
 
+    /// <summary>打球の本当の初速[km/h]（<see cref="Fielding.FieldingPlay.ExitSpeedKmh"/> の写し・表示専用・issue #3637）。打球でないプレーは null。</summary>
+    public double? ExitSpeedKmh { get; init; }
+
     /// <summary>
     /// 打球処理で球を弾いたか（<c>FieldingPlay.ErrorKind</c> が Catch か、外野手の Fumble の写し。表示専用）。
     /// 3Dの守備が「お手玉」の収録を流す条件そのもの。悪送球（Throw）は false。

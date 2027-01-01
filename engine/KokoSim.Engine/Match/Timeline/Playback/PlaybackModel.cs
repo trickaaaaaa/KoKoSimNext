@@ -218,6 +218,8 @@ public sealed record PlaybackPlay
     /// 3Dの守備が飛び込み系の収録を選ぶ唯一の入力。null＝フライ/ライナーでない（またはモック）。
     /// </summary>
     public double? CatchMargin { get; init; }
+    /// <summary>打球の本当の初速[km/h]（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.ExitSpeedKmh"/> の写し・表示専用・issue #3637）。</summary>
+    public double? ExitSpeedKmh { get; init; }
     /// <summary>球を弾いたか（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.FumbledCatch"/> の写し）。</summary>
     public bool Fumbled { get; init; }
     /// <summary>外野手が弾く時刻（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.OutfieldFumbleAt"/> の写し）。</summary>

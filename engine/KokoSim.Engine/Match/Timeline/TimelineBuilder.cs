@@ -423,6 +423,7 @@ public static partial class TimelineBuilder
             // 追ったが届かなかった＝空中捕球の余裕は負（落下 − 到達）。3Dの守備はこの値で「届かない」芝居を選び、
             // 球をグラブへ吸わせない（インプレーの落球と同じ入力。判定が決めた到達時刻の写し）
             CatchMarginSeconds = view == FoulViewKind.ChasedFly ? -chase!.LateSeconds : null,
+            ExitSpeedKmh = ball.ExitVelocityKmh,
         };
     }
 
