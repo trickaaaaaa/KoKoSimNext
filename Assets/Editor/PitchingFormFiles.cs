@@ -11,8 +11,11 @@ namespace KokoSim.EditorTools
     [InitializeOnLoad]
     public static class PitchingFormFiles
     {
-        /// <summary>作ったフォームの置き場。土台からのずれだけなので、購入した収録は含まれない＝コミットしてよい。</summary>
-        public const string Folder = "Assets/Motions/PitchingForms";
+        /// <summary>
+        /// 作ったフォームの置き場（ゲームもここから読む＝<see cref="PitcherForms"/>）。土台からのずれだけなので、購入した収録は含まれない＝コミットしてよい。
+        /// 置いただけでは誰も使わない。投手に使わせるには <see cref="PitcherFormKind"/> に足す。
+        /// </summary>
+        public const string Folder = "Assets/Resources/PitchingForms";
 
         private const string TrialKey = "KokoSim.PitchingForm.Trial";
 
@@ -52,6 +55,7 @@ namespace KokoSim.EditorTools
             Directory.CreateDirectory(Folder);
             File.WriteAllText(PathOf(form.Name), form.ToJson() + "\n");
             AssetDatabase.ImportAsset(PathOf(form.Name));
+            PitcherForms.Forget();
             if (Trial == form.Name) LoadTrial();
         }
 

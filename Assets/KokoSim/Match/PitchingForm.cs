@@ -271,6 +271,28 @@ namespace KokoSim.Unity.Match
         public float Advance(float clipTime, float seconds)
             => Find(PitchingFormPart.Tempo)?.Keys.Count > 0 ? ClipAt(RealAt(clipTime) + seconds) : clipTime + seconds;
 
+        /// <summary>腕を振り始める手前[収録の秒]。ここより前の「止まる所」だけが、走者がいるときに縮む。</summary>
+        private const float HoldUntil = 2.60f;
+
+        /// <summary>
+        /// 走者がいるときの投げ方: 投げ始めてから球が出るまでが <paramref name="windupSeconds"/> 秒に収まるよう、止まる所（動きが遅い所）だけを縮める。
+        /// 体の形と、踏み出してからの腕の振りの速さは変えない。もともと収まっていれば自分をそのまま返す。
+        /// </summary>
+        public PitchingForm Quickened(float windupSeconds)
+        {
+            if (WindupSeconds <= windupSeconds + 0.005f) return this;
+            float lo = MinTempo, hi = 0f;   // 動きの遅さの下限（速さの段）。0＝止まらずに収録の速さで動く
+            for (int i = 0; i < 20; i++) { float mid = 0.5f * (lo + hi); if (Hurried(mid).WindupSeconds > windupSeconds) lo = mid; else hi = mid; }
+            return Hurried(hi);
+        }
+
+        private PitchingForm Hurried(float slowest)
+        {
+            var form = Clone();
+            foreach (var key in form.Find(PitchingFormPart.Tempo).Keys) if (key.Time < HoldUntil) key.Pose.Tempo = Mathf.Max(key.Pose.Tempo, slowest);
+            return form;
+        }
+
         public string ToJson() => JsonUtility.ToJson(this, true);
 
         /// <summary>保存ファイルから読む。壊れていれば null。</summary>

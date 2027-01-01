@@ -94,7 +94,20 @@ namespace KokoSim.EditorTools
             Near2("投げる腕が胴にめり込む", x => SegmentToSegment(x.ThrowElbow, x.ThrowHand, x.Hips, x.Neck), 0.13f);
             Near2("グラブの腕が胴にめり込む", x => SegmentToSegment(x.GloveElbow, x.GloveHand, x.Hips, x.Neck), 0.13f);
             HandsInThigh();
+            // 球を離した後、投げた手は前の太ももとグラブの腕のあいだを抜ける。収録のままだとどちらにもめり込むので、
+            // ここだけは土台と比べず、決めた幅で見る（何も直していない土台そのものには言わない）
+            if (!form.Zip(basis, (a, b) => Vector3.Distance(a.ThrowHand, b.ThrowHand) < 0.001f).All(x => x))
+            {
+                Through("投げた手が、踏み出した足の太ももを通り抜ける", ThrowingHandToThigh, ThighRoom);
+                Through("投げた腕が、グラブの腕を通り抜ける", ArmToArm, ArmRoom);
+            }
             return found.OrderBy(f => f.Time).ToList();
+
+            void Through(string text, Func<PitchingFormSample, float> gap, float room)
+            {
+                var worst = form.Where(x => x.Time > releaseTime && x.Time < releaseTime + FollowWindow).OrderBy(gap).FirstOrDefault();
+                if (worst != null && gap(worst) < room) found.Add(new Finding(worst.Time, $"{text}（芯から {gap(worst) * 100f:0}cm）"));
+            }
 
             // 足上げで太ももとグラブは元から近い＝全体の最小でなく、**同じ時刻の土台**と比べる
             void HandsInThigh()
@@ -103,7 +116,8 @@ namespace KokoSim.EditorTools
                 float by = 0f;
                 foreach (var x in form)
                 {
-                    float gap = HandsToThigh(x), usual = HandsToThigh(basis[NearestIndex(basis, x.Time)]);
+                    bool thrown = x.Time > releaseTime;   // 投げた後は両手が組まれることが無い＝手ごとに測る
+                    float gap = HandsToThigh(x, thrown), usual = HandsToThigh(basis[NearestIndex(basis, x.Time)], thrown);
                     if (gap < 0.165f && usual - gap > Mathf.Max(0.03f, by)) { worst = x; by = usual - gap; }
                 }
                 if (worst != null) found.Add(new Finding(worst.Time, "グラブが、上げた足の太ももにめり込む"));
@@ -153,12 +167,24 @@ namespace KokoSim.EditorTools
         /// 両手（グラブの厚みの真ん中）から、上げた足の太ももまでの距離[m]。組んでいる間は両手の間も含めて測り、
         /// 割れた後は手ごとに測る（離れた両手の間には何も無い＝すり足で太ももの両側に手がある形を、めり込みと言わない）。
         /// </summary>
-        internal static float HandsToThigh(PitchingFormSample x)
+        internal static float HandsToThigh(PitchingFormSample x, bool eachHand = false)
         {
-            if (Vector3.Distance(x.GloveHand, x.ThrowHand) < HandsApart) return SegmentToSegment(x.GloveHand, x.ThrowHand, x.StrideHip, x.StrideKnee);
+            if (!eachHand && Vector3.Distance(x.GloveHand, x.ThrowHand) < HandsApart) return SegmentToSegment(x.GloveHand, x.ThrowHand, x.StrideHip, x.StrideKnee);
             return Mathf.Min(SegmentToSegment(x.GloveHand, x.GloveHand, x.StrideHip, x.StrideKnee),
                 SegmentToSegment(x.ThrowHand, x.ThrowHand, x.StrideHip, x.StrideKnee) + BareHandSlack);
         }
+
+        /// <summary>球を離した後に見る長さ[収録の秒]と、あけておく幅[m]（骨の芯から芯。太もも・前腕の太さの分）。</summary>
+        internal const float FollowWindow = 0.45f, ThighRoom = 0.09f, ArmRoom = 0.08f;
+
+        /// <summary>投げる腕のひじから指の付け根の先までと、踏み出した足の太ももの近さ[m]。</summary>
+        internal static float ThrowingHandToThigh(PitchingFormSample x) => SegmentToSegment(x.ThrowElbow, Beyond(x.ThrowElbow, x.ThrowHand, 0.09f), x.StrideHip, x.StrideKnee);
+
+        /// <summary>投げる腕のひじから先と、グラブの腕のひじから先（グラブの厚みまで）の近さ[m]。</summary>
+        internal static float ArmToArm(PitchingFormSample x)
+            => SegmentToSegment(x.ThrowElbow, Beyond(x.ThrowElbow, x.ThrowHand, 0.09f), x.GloveElbow, Beyond(x.GloveElbow, x.GloveHand, 0.18f));
+
+        private static Vector3 Beyond(Vector3 elbow, Vector3 hand, float more) => hand + (hand - elbow).normalized * more;
 
         private static int NearestIndex(IReadOnlyList<PitchingFormSample> s, float t)
         {

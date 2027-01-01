@@ -16,7 +16,7 @@ namespace KokoSim.Unity.Match
     /// <summary>
     /// 投球フォーム（<see cref="KokoSim.Unity.Match.PitchingForm"/>）を投手へ当てる口。
     /// 当てる場所は投法の補正（<c>FixPitcherArmSlot</c>）の続き＝骨を書き直すたびに必ず通る所。
-    /// 試合ではまだ誰にも割り当てていない（<see cref="SetPitchingForm"/> を呼ぶのは開発用のエディターだけ）。
+    /// 試合では <see cref="SetPitcherForm"/> で投手ごとの投げ方を渡す（誰がどれかは <see cref="PitcherForms"/>）。<see cref="SetPitchingForm"/> は開発用のエディターと検査の口。
     /// </summary>
     public sealed partial class DuelStageRig
     {
@@ -29,7 +29,30 @@ namespace KokoSim.Unity.Match
         /// </summary>
         internal static PitchingForm FormOnTrial;
 
-        internal PitchingForm ActivePitchingForm => _pitchingForm ?? FormOnTrial;
+        internal PitchingForm ActivePitchingForm => _pitchingForm ?? FormOnTrial ?? _pitcherForm;
+
+        private PitchingForm _pitcherForm;
+        private (PitcherFormKind Kind, bool RunnersOn)? _pitcherFormOf;
+
+        /// <summary>いまの投手の投げ方が、渡された物と違うか（MatchLive の食い違い検出用）。</summary>
+        public bool PitcherFormDiffers(PitcherFormKind kind, bool runnersOn) => _pitcherFormOf != (kind, runnersOn);
+
+        /// <summary>
+        /// 投手の投げ方を決める。打席の始まり・継投・走者の出入りで、MatchLive 側から <see cref="SetHandedness"/> と並べて呼ぶ。
+        /// 形が変わったときだけ投手をセット姿勢へ戻す＝投げている途中で体が跳ばない（<see cref="SetPitcherSidearm"/> と同じ作法）。
+        /// </summary>
+        public void SetPitcherForm(PitcherFormKind kind, bool runnersOn)
+        {
+            if (!Available || !PitcherFormDiffers(kind, runnersOn)) return;
+            _pitcherFormOf = (kind, runnersOn);
+            var form = PitcherForms.Load(kind, runnersOn);
+            if (ReferenceEquals(form, _pitcherForm)) return;
+            _pitcherForm = form;
+            ResetPitcherToSet();
+        }
+
+        /// <summary>投手の投げ方を、収録のままへ戻す（新聞の写真は、収録の時刻と体の場所で構図を決めてある）。</summary>
+        private void ClearPitcherForm() { _pitcherForm = null; _pitcherFormOf = null; }
 
         /// <summary>投手のフォームを差し替える（null＝いつもの投げ方）。次に骨を書き直すところから効く。</summary>
         public void SetPitchingForm(PitchingForm form) => _pitchingForm = form;
