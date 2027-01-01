@@ -28,6 +28,7 @@ internal static class CareerSaves
         .Add("funds", m.Funds)
         .Add("careerYears", m.CareerYears)
         .Add("yearsAtSchool", m.YearsAtSchool)
+        .Add("freeInviteDeclined", m.FreeInviteDeclined)
         .Add("koshienApp", m.KoshienAppearances)
         .Add("teamManagerPortrait", m.TeamManagerPortrait)
         .Add("teamManagerGrade", m.TeamManagerGrade)
@@ -50,6 +51,7 @@ internal static class CareerSaves
         // 在任年数（最低在任年数ガード）は今回追加。旧セーブには無いので0で読む＝赴任したてとして
         // 猶予から数え直す（安全側＝いきなり転任対象になることはない）。
         YearsAtSchool = o.Has("yearsAtSchool") ? o.Int("yearsAtSchool") : 0,
+        FreeInviteDeclined = o.Has("freeInviteDeclined") && o.Bool("freeInviteDeclined"),
         KoshienAppearances = o.Int("koshienApp"),
         // マネージャー（NPC）の入れ替わりは v39（issue #1430）。旧セーブは SaveCodec.Migrate が
         // 乱数で「2年か3年のマネージャーを1人付ける」補完をしてから読むので、ここは素直に読む。

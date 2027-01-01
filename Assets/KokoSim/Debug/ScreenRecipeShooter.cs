@@ -485,6 +485,7 @@ namespace KokoSim.Unity.Debugging
 
             /// <summary>
             /// transfer_offer: ""＝同じ県の他校3つ（強い順）からのオファーを開くだけで確定しない（残留も選べる）。
+            /// forced＝強制の転任（1校・残れない）／invite＝教員への監督就任の誘い（2校・教員のままでいられる）。
             /// 続けて show: HomeDashboard で赴任先の一覧を撮る（#3014 項目4）。
             /// </summary>
             private IEnumerator TransferOffer(ScreenStep s)
@@ -496,14 +497,17 @@ namespace KokoSim.Unity.Debugging
                     if (sc.PrefectureId == NationService.PrefectureId) picks.Add(sc);
                 picks.Sort((a, b) => b.Strength.CompareTo(a.Strength));
                 var forced = s.Arg == "forced";
-                var count = forced ? 1 : int.TryParse(s.Arg, out var asked) ? asked : 3;
+                var free = s.Arg == "invite";
+                var count = forced ? 1 : free ? 2 : int.TryParse(s.Arg, out var asked) ? asked : 3;
                 if (picks.Count > count) picks.RemoveRange(count, picks.Count - count);
                 if (picks.Count == 0) { Fail(s, "オファー先が見つからない"); yield break; }
                 var cands = new List<KokoSim.Engine.Career.TransferCandidate>();
                 foreach (var pick in picks)
                     cands.Add(new KokoSim.Engine.Career.TransferCandidate(pick.Id, pick.Name, pick.PrefectureId, pick.DistrictId, pick.Strength, pick.Fame));
                 ManagerTransferService.Open(new KokoSim.Engine.Career.TransferResult(
-                    forced ? KokoSim.Engine.Career.TransferEventKind.ForcedTransfer : KokoSim.Engine.Career.TransferEventKind.FreeAgentOffer,
+                    forced ? KokoSim.Engine.Career.TransferEventKind.ForcedTransfer
+                        : free ? KokoSim.Engine.Career.TransferEventKind.TeacherInvited
+                        : KokoSim.Engine.Career.TransferEventKind.FreeAgentOffer,
                     cands, CanStay: !forced));
                 yield return null;
                 _notes.Add($"transfer_offer: {picks.Count}校");

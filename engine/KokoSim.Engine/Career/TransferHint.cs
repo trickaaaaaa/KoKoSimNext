@@ -25,7 +25,8 @@ public static class TransferHint
     {
         if (manager.Status != ManagerStatus.Teacher) return null;
         if (manager.YearsAtSchool + 1 < c.MinTenureYears) return null;
-        if (manager.KoshienAppearances >= c.FreeKoshienThreshold || manager.Fame >= c.FreeFameThreshold) return null;
+        // 初めての就任の誘いが必ず来る年は、転任の抽選が無い。一度断った後は、誘いが来ない年に抽選がある
+        if (ManagerTransferModel.IsInvitable(manager, c) && !manager.FreeInviteDeclined) return null;
 
         var z = ManagerTransferModel.RetainZ(manager.Trust, c);
         if (z >= 1.0) return TransferHintTier.High;

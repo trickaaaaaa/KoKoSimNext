@@ -111,6 +111,7 @@ public static class SaveCodec
             .Add("uniformNumberPending", s.UniformNumberPending)
             .Add("newTeamStartedYear", s.NewTeamStartedYear)
             .Add("managerTransferPending", s.ManagerTransferPending)
+            .Add("managerTransferTalked", s.ManagerTransferTalked)
             .Add("managerTransferKind", s.ManagerTransferKind)
             .Add("managerTransferCandidates", TransferCandidatesToJson(s.ManagerTransferCandidates))
             .Add("teamColorOverride", CareerSaves.TeamColorsToJson(s.TeamColorOverride))
@@ -752,6 +753,7 @@ public static class SaveCodec
             NewTeamStartedYear = root.Int("newTeamStartedYear"),
             // 監督オファー待ちは v18 で追加。Migrate が旧セーブへ false/0/空配列を補うので素直に読む。
             ManagerTransferPending = root.Bool("managerTransferPending"),
+            ManagerTransferTalked = root.Has("managerTransferTalked") && root.Bool("managerTransferTalked"),
             ManagerTransferKind = root.Int("managerTransferKind"),
             ManagerTransferCandidates = TransferCandidatesFromJson(root.Arr("managerTransferCandidates")),
             TeamColorOverride = CareerSaves.TeamColorsFromJson(root["teamColorOverride"]),

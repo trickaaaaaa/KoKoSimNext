@@ -13,8 +13,8 @@ public enum TransferEventKind
     None,
     /// <summary>教員: 残留ならず、選択肢なしで強制転任（拒否できない）。</summary>
     ForcedTransfer,
-    /// <summary>教員: フリー化資格を獲得。以降の本拠地を選ぶ（残留も選べる）。</summary>
-    BecameFreeAgent,
+    /// <summary>教員: ほかの県の学校から監督就任の誘いが来た。受ければフリー監督になり、断れば教員のまま（issue #3630）。</summary>
+    TeacherInvited,
     /// <summary>フリー: 他校からオファーが届いた（残留も選べる）。</summary>
     FreeAgentOffer,
 }
@@ -51,12 +51,14 @@ public static class ManagerTransferModel
         if (manager.Status == ManagerStatus.Teacher)
         {
             // フリー化資格（設計書04 §1.3）。このタイミングで教員身分を離れる＝以降は県境の制約を受けない。
-            if (manager.KoshienAppearances >= c.FreeKoshienThreshold || manager.Fame >= c.FreeFameThreshold)
+            // 実績のある教員には、ほかの県の学校から監督就任の誘いが来る（issue #3630・2027-01-01 オーナー決定）。受ければ教員を離れてフリーになり、
+            // 断れば教員のまま。初めての誘いは必ず来る。一度断った後は、フリーの監督への誘いと同じ割合で時々来て、来ない年は下の転任の判定へ進む。
+            if (IsInvitable(manager, c) && (!manager.FreeInviteDeclined || rng.NextDouble() < c.FreeAgentOfferChance))
             {
                 var candidates = PickCandidates(
                     nation, currentPrefectureId, samePrefectureOnly: false,
                     c.FreeChoiceSchoolStrength, c.FreeAgentOfferSpread, OfferCandidateCount(manager.Fame, c), rng);
-                return new TransferResult(TransferEventKind.BecameFreeAgent, candidates, CanStay: true);
+                return new TransferResult(TransferEventKind.TeacherInvited, candidates, CanStay: true);
             }
 
             // 最低在任年数（設計書04 §1.3追記）。最低在任年数（#3238: 5年）のあいだは
@@ -87,6 +89,10 @@ public static class ManagerTransferModel
         return TransferResult.Stayed;
     }
 
+    /// <summary>教員に、ほかの県の学校から監督就任の誘いが来る実績か（甲子園に出た、または名声が線に届いた）。</summary>
+    public static bool IsInvitable(Manager m, CareerCoefficients c)
+        => m.KoshienAppearances >= c.FreeKoshienThreshold || m.Fame >= c.FreeFameThreshold;
+
     /// <summary>残留ロジスティックの正規化済み入力 z（信頼度が中点より上なら正）。判定と匂わせ（<see cref="TransferHint"/>）の共通の物差し。</summary>
     public static double RetainZ(double trust, CareerCoefficients c)
         => (trust - c.RetainTrustThreshold) / c.RetainTrustSpread;
@@ -106,14 +112,17 @@ public static class ManagerTransferModel
 
     /// <summary>
     /// 転任判定の選択を確定したときの監督メタの更新（issue #777）。<paramref name="transferred"/>=false は残留。
-    /// フリー化資格（<see cref="TransferEventKind.BecameFreeAgent"/>）は<b>残留・転任のどちらを選んでも</b>
-    /// 教員身分を離れる＝以降は <see cref="TransferEventKind.FreeAgentOffer"/> の抽選だけになる
-    /// （<see cref="CareerEngine"/> と同じ。ここを書かないと毎年フリー化資格が出続ける）。
+    /// 教員への就任の誘い（<see cref="TransferEventKind.TeacherInvited"/>）は、受けたときだけ教員身分を離れてフリーになる。
+    /// 断ったら教員のまま＝辞令の転任は今までどおり起きうる（2027-01-01 オーナー決定・issue #3630。それまでは残ってもフリーになった）。
     /// 強制転任は教員のまま。転任したときは <see cref="ApplyTransfer"/> も当てる。
     /// </summary>
     public static void ApplyDecision(Manager m, TransferEventKind kind, bool transferred, CareerCoefficients c)
     {
-        if (kind == TransferEventKind.BecameFreeAgent) m.Status = ManagerStatus.Free;
+        if (kind == TransferEventKind.TeacherInvited)
+        {
+            if (transferred) m.Status = ManagerStatus.Free;
+            else m.FreeInviteDeclined = true;
+        }
         if (transferred) ApplyTransfer(m, c);
     }
 

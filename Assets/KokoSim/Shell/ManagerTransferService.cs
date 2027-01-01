@@ -33,6 +33,8 @@ namespace KokoSim.Unity.Shell
         public string Lead = "";
         /// <summary>残留を選べるか（強制転任は不可＝拒否できない, 設計書04 §1.3）。</summary>
         public bool CanStay;
+        /// <summary>今の学校に残るボタンの文字。教員への就任の誘いでは「教員のままでいる」（issue #3630）。</summary>
+        public string StayLabel = "残る";
         /// <summary>今の学校。</summary>
         public TransferOfferRow Current;
         /// <summary>打診の来た学校。</summary>
@@ -53,6 +55,8 @@ namespace KokoSim.Unity.Shell
         private static readonly KokoSim.Engine.Season.SeasonCalendar SeasonCalendarInstance =
             new KokoSim.Engine.Season.SeasonCalendar();
         private static List<TransferCandidate> _candidates = new List<TransferCandidate>();
+        /// <summary>選ぶ画面の前の校長との会話（issue #3630）を出したか。セーブにも載せる＝読み直しても二重に出ない。</summary>
+        private static bool _talked;
 
         /// <summary>年度末の転任判定フックから呼ぶ。Kind=None（残留・オファーなし）なら何もしない。</summary>
         internal static void Open(TransferResult result)
@@ -60,7 +64,36 @@ namespace KokoSim.Unity.Shell
             if (result.Kind == TransferEventKind.None) return;
             _kind = result.Kind;
             _candidates = new List<TransferCandidate>(result.Candidates);
+            _talked = false;
             Pending = true;
+        }
+
+        /// <summary>
+        /// 選ぶ画面の前の校長との会話を、まだなら会話の列の先頭へ積む（issue #3630）。積んだら true＝先に会話を読ませる。
+        /// 会話は判定のとき（<see cref="Open"/>）でなく画面を出す直前に積む: 先に積むと、間に入る年度のまとめより前に読むことになる。
+        /// </summary>
+        public static bool RaiseTalk()
+        {
+            if (!Pending || _talked) return false;
+            _talked = true;
+            var id = TransferTalk.EventIdOf(_kind, ManagerService.Manager.KoshienAppearances, ManagerService.Coefficients);
+            if (id == null) return false;
+            var from = EventService.Mark();
+            EventService.PushUncapped(id, null, null, GameClock.YearIndex);
+            var raised = EventService.Mark() > from;   // 文が読めないとき（events.yaml に無い）は、会話なしで画面へ進む
+            EventService.MoveToFront(from);
+            return raised;
+        }
+
+        /// <summary>校長との会話がまだ読み終わっていないか（途中で別の画面へ移って戻ったときも、続きから読ませる）。</summary>
+        public static bool TalkWaiting
+        {
+            get
+            {
+                if (!Pending || EventService.Peek() is not { } e) return false;
+                foreach (var id in TransferTalk.AllEventIds) if (id == e.Id) return true;
+                return false;
+            }
         }
 
         /// <summary>テスト・リセット用（新規ゲームの完全リセットも兼ねる）。</summary>
@@ -69,6 +102,7 @@ namespace KokoSim.Unity.Shell
             Pending = false;
             _kind = TransferEventKind.None;
             _candidates.Clear();
+            _talked = false;
         }
 
         /// <summary>セーブ保存: 選択待ちの種別と候補を DTO へ写す。</summary>
@@ -77,6 +111,7 @@ namespace KokoSim.Unity.Shell
             s.ManagerTransferPending = Pending;
             s.ManagerTransferKind = (int)_kind;
             s.ManagerTransferCandidates = new List<TransferCandidate>(_candidates);
+            s.ManagerTransferTalked = _talked;
         }
 
         /// <summary>セーブ復元: 選択待ちの種別と候補を据える。</summary>
@@ -85,6 +120,7 @@ namespace KokoSim.Unity.Shell
             Pending = s.ManagerTransferPending;
             _kind = (TransferEventKind)s.ManagerTransferKind;
             _candidates = new List<TransferCandidate>(s.ManagerTransferCandidates);
+            _talked = s.ManagerTransferTalked;
         }
 
         public static TransferOfferView BuildView()
@@ -96,13 +132,14 @@ namespace KokoSim.Unity.Shell
                     view.Headline = "強制転任";
                     view.Lead = "今年度をもって転任が決まりました。新しい赴任先です。";
                     break;
-                case TransferEventKind.BecameFreeAgent:
-                    view.Headline = "フリー監督への昇格";
-                    view.Lead = "実績が認められ、フリー監督の資格を得ました。本拠地を選んでください。";
+                case TransferEventKind.TeacherInvited:
+                    view.Headline = "監督就任の誘い";
+                    view.Lead = "ほかの県の学校から、監督就任の誘いが届いています。教員のまま、今の学校に残ることもできます。";
+                    view.StayLabel = "教員のままでいる";
                     break;
                 default:
                     view.Headline = "監督オファー";
-                    view.Lead = "他校から監督就任の打診が届いています。";
+                    view.Lead = "他校から監督就任の打診が届いています。今の学校に残ることもできます。";
                     break;
             }
 

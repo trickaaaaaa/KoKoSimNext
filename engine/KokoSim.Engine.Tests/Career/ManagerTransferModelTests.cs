@@ -28,7 +28,7 @@ public sealed class ManagerTransferModelTests
 
         var result = ManagerTransferModel.Evaluate(m, currentPrefectureId: 13, nation, new Xoshiro256Random(1), C);
 
-        Assert.Equal(TransferEventKind.BecameFreeAgent, result.Kind);
+        Assert.Equal(TransferEventKind.TeacherInvited, result.Kind);
         Assert.True(result.CanStay);
         Assert.Equal(C.FreeAgentOfferCount, result.Candidates.Count);
     }
@@ -47,7 +47,7 @@ public sealed class ManagerTransferModelTests
     public void Evaluate_Teacher_WithOneKoshien_BecomesFree_EvenWithoutFame()
     {
         var m = new Manager { Status = ManagerStatus.Teacher, KoshienAppearances = 1, Fame = 0 };
-        Assert.Equal(TransferEventKind.BecameFreeAgent, ManagerTransferModel.Evaluate(m, 0, BuildNation(), new Xoshiro256Random(1), C).Kind);
+        Assert.Equal(TransferEventKind.TeacherInvited, ManagerTransferModel.Evaluate(m, 0, BuildNation(), new Xoshiro256Random(1), C).Kind);
     }
 
     /// <summary>もうフリーの監督は、名声が線より低くてもフリーのまま＝教員の転任（拒否できない異動）には戻らない（issue #3629）。</summary>
@@ -73,7 +73,7 @@ public sealed class ManagerTransferModelTests
 
         var result = ManagerTransferModel.Evaluate(m, currentPrefectureId: 13, nation, new Xoshiro256Random(1), C);
 
-        Assert.Equal(TransferEventKind.BecameFreeAgent, result.Kind);
+        Assert.Equal(TransferEventKind.TeacherInvited, result.Kind);
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public sealed class ManagerTransferModelTests
         var nation = BuildNation();
         var becameFreeResult = ManagerTransferModel.Evaluate(
             becameFree, currentPrefectureId: 13, nation, new Xoshiro256Random(1), C);
-        Assert.Equal(TransferEventKind.BecameFreeAgent, becameFreeResult.Kind);
+        Assert.Equal(TransferEventKind.TeacherInvited, becameFreeResult.Kind);
         Assert.All(becameFreeResult.Candidates, cand => Assert.NotEqual(13, cand.PrefectureId));
 
         var alreadyFree = new Manager { Status = ManagerStatus.Free };
@@ -293,28 +293,51 @@ public sealed class ManagerTransferModelTests
         Assert.Equal(1000, m.Funds, 9);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ApplyDecision_BecameFreeAgent_MakesManagerFree_WhetherStayingOrMoving(bool transferred)
+    /// <summary>就任の誘いを受けると教員を離れてフリー監督になり、辞令の転任も就任の誘い（教員向け）も、もう起きない（issue #777・#3630）。</summary>
+    [Fact]
+    public void ApplyDecision_AcceptingTheInvitation_MakesTheManagerFree()
     {
-        // issue #777: 昇格を確定したら残留でも転任でも身分がフリーになり、翌年はフリー化資格を再び返さない。
         var m = new Manager { Status = ManagerStatus.Teacher, KoshienAppearances = 1, Trust = 80, YearsAtSchool = 4 };
         var nation = BuildNation();
-        var first = ManagerTransferModel.Evaluate(m, 13, nation, new Xoshiro256Random(1), C);
-        Assert.Equal(TransferEventKind.BecameFreeAgent, first.Kind);
+        Assert.Equal(TransferEventKind.TeacherInvited, ManagerTransferModel.Evaluate(m, 13, nation, new Xoshiro256Random(1), C).Kind);
 
-        ManagerTransferModel.ApplyDecision(m, first.Kind, transferred, C);
+        ManagerTransferModel.ApplyDecision(m, TransferEventKind.TeacherInvited, transferred: true, C);
 
         Assert.Equal(ManagerStatus.Free, m.Status);
-        Assert.Equal(transferred ? C.TrustReset : 80, m.Trust);
-        Assert.Equal(transferred ? 0 : 4, m.YearsAtSchool);
+        Assert.Equal(C.TrustReset, m.Trust);
+        Assert.Equal(0, m.YearsAtSchool);
         for (ulong seed = 0; seed < 50; seed++)
         {
             var next = ManagerTransferModel.Evaluate(m, 13, nation, new Xoshiro256Random(seed), C);
-            Assert.NotEqual(TransferEventKind.BecameFreeAgent, next.Kind);
+            Assert.NotEqual(TransferEventKind.TeacherInvited, next.Kind);
             Assert.NotEqual(TransferEventKind.ForcedTransfer, next.Kind);
         }
+    }
+
+    /// <summary>
+    /// 誘いを断ると教員のまま（オーナー決定 2027-01-01・issue #3630）。信頼度も在任年数も変わらない。次の年からは、誘いが時々また来て、
+    /// 来ない年は今までどおり辞令の転任がありうる。
+    /// </summary>
+    [Fact]
+    public void ApplyDecision_DecliningTheInvitation_KeepsTheManagerATeacher_AndItComesAgainSometimes()
+    {
+        var m = new Manager { Status = ManagerStatus.Teacher, KoshienAppearances = 1, Trust = 60, YearsAtSchool = C.MinTenureYears };
+        var nation = BuildNation();
+        // 初めての誘いは必ず来る
+        for (ulong seed = 0; seed < 20; seed++)
+            Assert.Equal(TransferEventKind.TeacherInvited, ManagerTransferModel.Evaluate(m, 13, nation, new Xoshiro256Random(seed), C).Kind);
+
+        ManagerTransferModel.ApplyDecision(m, TransferEventKind.TeacherInvited, transferred: false, C);
+
+        Assert.Equal(ManagerStatus.Teacher, m.Status);
+        Assert.True(m.FreeInviteDeclined);
+        Assert.Equal(60, m.Trust);
+        Assert.Equal(C.MinTenureYears, m.YearsAtSchool);
+        var kinds = Enumerable.Range(0, 400).Select(i => ManagerTransferModel.Evaluate(m, 13, nation, new Xoshiro256Random((ulong)i), C).Kind).ToList();
+        Assert.InRange(kinds.Count(k => k == TransferEventKind.TeacherInvited) / 400.0, C.FreeAgentOfferChance - 0.08, C.FreeAgentOfferChance + 0.08);
+        Assert.Contains(TransferEventKind.ForcedTransfer, kinds);
+        Assert.Contains(TransferEventKind.None, kinds);
+        Assert.DoesNotContain(TransferEventKind.FreeAgentOffer, kinds);
     }
 
     [Fact]
@@ -386,12 +409,12 @@ public sealed class ManagerTransferModelTests
     }
 
     [Theory]
-    [InlineData(TransferEventKind.BecameFreeAgent)]
+    [InlineData(TransferEventKind.TeacherInvited)]
     [InlineData(TransferEventKind.FreeAgentOffer)]
     public void Evaluate_HighFame_ListsMoreDistinctOutOfPrefectureSchools(TransferEventKind kind)
     {
         var nation = BuildNation();
-        Manager Make(double fame) => kind == TransferEventKind.BecameFreeAgent
+        Manager Make(double fame) => kind == TransferEventKind.TeacherInvited
             ? new Manager { Status = ManagerStatus.Teacher, KoshienAppearances = 1, Fame = fame }
             : new Manager { Status = ManagerStatus.Free, Fame = fame };
         // FreeAgentOffer は最初の NextDouble がオファー確率を下回る種でないと届かない＝その種を探す。

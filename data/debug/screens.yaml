@@ -27,7 +27,7 @@
 #                       本番の既定どおり自動で答える（主将＝暫定主将／背番号・契約＝そのまま確定／転任＝残留）。summary の notes に残る
 #   advance_to_week: 39 | {week: 39, year: 2}   途中の大会を消化しながら指定の週まで進める（year は1始まりの年度・週は 0〜49）
 #   advance_to_kind: Regional   途中の大会を消化しながら、その種別（TournamentKind の名前）の大会に自校が入る開幕前まで進める。入れなければ FAILED
-#   transfer_offer: "" | 10 | forced   同じ県の強い順3校（数を書けばその数・forced は1校で残留できない）からのオファーを開くだけ（確定しない）。続けて show: HomeDashboard で赴任先の一覧を撮る
+#   transfer_offer: "" | 10 | forced | invite   同じ県の強い順3校（数を書けばその数・forced は1校で残留できない）からのオファーを開くだけ（確定しない）。続けて show: HomeDashboard で赴任先の一覧を撮る
 #   boost_roster: 95 | {level: 95, cap: 99}     自校の部員の全能力を上げる（勝ち進む分岐を見る用）
 #   transfer: "" | weakest | {school: 123}   監督を転任させる（""＝同じ県でいちばん強い他校・weakest＝いちばん弱い他校）。年度末の判定を待たずに
 #                       打診を開き、ホームの「転任する」と同じ確定処理を通す（記録・配色の持ち越しを見る用）
@@ -3331,10 +3331,14 @@ screens:
       - advance_to_week: {week: 30, year: 3}
       - call: EventService.Clear()
       - transfer_offer: ""
+      - call: ManagerTransferService.RaiseTalk()   # 校長との会話（#3630）は読み終えたことにして、選ぶ画面を撮る
+      - call: EventService.Clear()
       - show: HomeDashboard
       - wait: 10
       - shot: 01-three
       - transfer_offer: 10
+      - call: ManagerTransferService.RaiseTalk()   # 校長との会話（#3630）は読み終えたことにして、選ぶ画面を撮る
+      - call: EventService.Clear()
       - show: HomeDashboard
       - wait: 10
       - shot: 02-ten
@@ -3342,6 +3346,8 @@ screens:
       - wait: 3
       - shot: 03-ten-picked
       - transfer_offer: forced
+      - call: ManagerTransferService.RaiseTalk()   # 校長との会話（#3630）は読み終えたことにして、選ぶ画面を撮る
+      - call: EventService.Clear()
       - show: HomeDashboard
       - wait: 10
       - shot: 04-forced
@@ -3350,6 +3356,86 @@ screens:
       - read: =ManagerTransferService.Pending
       - read: =NationService.ManagerSchoolDisplayName
       - shot: 05-new-school
+
+  # 学校を選ぶ画面の前の校長との会話（issue #3630）。教員への就任の誘い（甲子園／評判）・強制の転任・フリーの監督への誘い。
+  # 会話の行の数は文ごとに違う（3〜5行）。選ばれる文が変わったら click の数を合わせる。最後の1枚（*-offer）が選ぶ画面になっているかを見る
+  - id: transfer-talk-3630
+    name: "転任の校長との会話 → 学校を選ぶ画面（就任の誘い・強制の転任・フリーの監督への誘い。issue #3630）"
+    steps:
+      - new_game: {seed: 1, prefecture: 25}
+      - advance_to_week: {week: 1, year: 2}
+      - call: EventService.Clear()
+      - set: {ManagerService.Manager.KoshienAppearances: 1}
+      - transfer_offer: invite
+      - show: HomeDashboard
+      - wait: 8
+      - shot: 01-koshien-talk-1
+      - click: ev-novel
+      - wait: 5
+      - shot: 01-koshien-talk-2
+      - click: ev-novel
+      - wait: 5
+      - shot: 01-koshien-talk-3
+      - click: ev-novel
+      - wait: 5
+      - shot: 01-koshien-talk-4
+      - click: ev-novel
+      - wait: 10
+      - shot: 01-koshien-offer
+      - call: ManagerTransferService.Clear()
+      - call: EventService.Clear()
+      - set: {ManagerService.Manager.KoshienAppearances: 0}
+      - transfer_offer: invite
+      - show: HomeDashboard
+      - wait: 8
+      - shot: 02-fame-talk-1
+      - click: ev-novel
+      - wait: 5
+      - shot: 02-fame-talk-2
+      - click: ev-novel
+      - wait: 5
+      - shot: 02-fame-talk-3
+      - click: ev-novel
+      - wait: 5
+      - shot: 02-fame-talk-4
+      - click: ev-novel
+      - wait: 10
+      - shot: 02-fame-offer
+      - call: ManagerTransferService.Clear()
+      - call: EventService.Clear()
+      - transfer_offer: forced
+      - show: HomeDashboard
+      - wait: 8
+      - shot: 03-forced-talk-1
+      - click: ev-novel
+      - wait: 5
+      - shot: 03-forced-talk-2
+      - click: ev-novel
+      - wait: 5
+      - shot: 03-forced-talk-3
+      - click: ev-novel
+      - wait: 5
+      - shot: 03-forced-talk-4
+      - click: ev-novel
+      - wait: 10
+      - shot: 03-forced-offer
+      - call: ManagerTransferService.Clear()
+      - call: EventService.Clear()
+      - transfer_offer: ""
+      - show: HomeDashboard
+      - wait: 8
+      - shot: 04-year-talk-1
+      - click: ev-novel
+      - wait: 5
+      - shot: 04-year-talk-2
+      - click: ev-novel
+      - wait: 5
+      - shot: 04-year-talk-3
+      - click: ev-novel
+      - wait: 10
+      - shot: 04-year-offer
+      - call: ManagerTransferService.Clear()
+      - call: EventService.Clear()
 
   # 主将を決める画面（2026-12-30 オーナー決定「A 名簿と1人」）。始めた日（公式戦の欄なし）→ 引退の後 → 選び直す → 判子 → 背番号決定へ
   - id: captain-pick
@@ -5407,6 +5493,8 @@ screens:
       - call: ManagerService.Contracts.SetLevel("scouting", 2)
       - call: ManagerService.Contracts.SetLevel("coach_batting", 1)
       - transfer_offer: ""
+      - call: ManagerTransferService.RaiseTalk()   # 校長との会話（#3630）は読み終えたことにして、選ぶ画面を撮る
+      - call: EventService.Clear()
       - show: HomeDashboard
       - wait: 15
       - shot: 03-transfer-offer
