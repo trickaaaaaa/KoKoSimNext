@@ -210,6 +210,13 @@ captures:
     view: rig
     duel_seconds: 4.5
     probes: [BatterClipDiag]
+  # セーフティの打ち上げ（issue #3605）。捕手が捕る前に守備ビューへ切り替わること。連番は view: board なので、等速で見るには fps の半分で再生する
+  - id: safety-pop-3605
+    name: "セーフティバントの打ち上げ：捕手が捕る前に守備ビューへ切り替わる（issue #3605）"
+    scenario: safety-pop-lab
+    manager: away
+    sign: SafetyBunt
+    duel_seconds: 6
   # 打席の途中の球のセーフティ。足上げ（打つ準備）に入ってから構えに回ると、転がった後で構える絵になっていた（2倍速でオーナーが発見・2026-12-31）
   - id: safety-bunt-second-pitch-1x
     name: "2球目のセーフティバント・1倍速：球が来る前にバットを出し終える"

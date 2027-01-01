@@ -15,7 +15,7 @@ namespace KokoSim.Engine.Tests.Debugging;
 /// <summary>
 /// 撮影用の場面（data/debug/scenarios.yaml）が、<b>最初の1打席で狙いの結果を出す</b>こと（issue #2994）。
 /// 係数や選手の生成が変わって結果がずれたら赤くなる→シードを選び直す。
-/// 見張る場面: home-tag-out-lab・if-grounder-1b-cover-lab・if-errant-toss-cover-lab・fb-stretch-lab・fb-stretch-runner-lab・p-fly-lab・p-fly-lab-fast・dropped-third-strike-ai-lab。
+/// 見張る場面: home-tag-out-lab・if-grounder-1b-cover-lab・if-errant-toss-cover-lab・safety-pop-lab・fb-stretch-lab・fb-stretch-runner-lab・p-fly-lab・p-fly-lab-fast・dropped-third-strike-ai-lab。
 /// </summary>
 public sealed class CaptureScenarioFirstPlayTests
 {
@@ -57,6 +57,28 @@ public sealed class CaptureScenarioFirstPlayTests
         forced.ForceNext(def.ResolveForce());
         Assert.True(forced.Advance());
         Assert.Equal(PlateAppearanceResult.Single, forced.PlayLog[^1].Result);
+    }
+
+    /// <summary>初球のセーフティバントを打ち上げ、捕手が捕る（issue #3605）。撮影レシピと同じく、毎球セーフティの指示を出す。</summary>
+    [Fact]
+    public void SafetyPop_FirstPitch_IsPoppedUpToTheCatcher()
+    {
+        var built = ScenarioBuilder.Build(Def("safety-pop-lab"), new GameContext { CaptureTimelines = true, CapturePitches = true }, ScenarioBuilder.DeclaredSeedTeamBase);
+        var prog = new MatchProgression(built.Away, built.Home, built.Ctx, built.Seed, built.Start);
+        for (var i = 0; i < 2 && prog.PlayLog.Count == 0; i++)
+        {
+            prog.SetPitchBattingOverride(true, KokoSim.Engine.Match.Tactics.PitchBattingOverride.SafetyBunt);
+            prog.AdvancePitch();
+        }
+        var e = Assert.Single(prog.PlayLog);
+        Assert.Equal((1, "小フライ"), (e.Pitches, e.Timeline!.Result));
+
+        // 3m まで上がる球は、自由落下の秒で描く（判定の0.55秒だと実際の倍の速さになる）。捕手は見上げてから走り、球と同時に着く
+        var fly = Assert.Single(e.Timeline.Ball, b => b.Kind == BallSegmentKind.Flight);
+        Assert.InRange(fly.T1 - fly.T0, 1.0, 1.3);
+        var run = Assert.Single(e.Timeline.Moves, m => m.Role == FieldPosition.Catcher);
+        Assert.InRange(run.T0 - fly.T0, 0.2, 0.5);
+        Assert.Equal(fly.T1, run.T1, 6);
     }
 
     /// <summary>一塁手の送球がそれ、カバーの投手が拾い直してアウト（issue #3602）。球が届くとき、投手はもう一塁に着いている。</summary>

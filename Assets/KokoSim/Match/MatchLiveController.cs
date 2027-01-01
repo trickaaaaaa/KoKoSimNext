@@ -392,6 +392,9 @@ namespace KokoSim.Unity.Match
         {
             const float cap = BattedHoldSafetyCapSeconds - 0.05f;
             if (play == null || play.Ball.Count < 2) return cap;
+            // そのまま捕った打球（フライ・ライナー・バントの打ち上げ）は、捕る0.5秒前までに切り替える（BattedMinWatchFor と同じ間）。投げずに
+            // 終わると下の「だれが持ったか」が無く、上限まで残って、捕ったあとの1コマしか守備ビューが出なかった（issue #3605）
+            if (CaughtInTheAirAt(play) is { } caught) return Mathf.Clamp((float)(caught - play.Ball[0].T1) - FieldLeadBeforeFirstTouchSeconds, 0f, BattedMaxWatchFloorSeconds);
             for (int i = 1; i < play.Ball.Count; i++)
                 if (play.Ball[i] is EndpointBallSegment { FromRole: { } who })
                 {
@@ -402,6 +405,15 @@ namespace KokoSim.Unity.Match
                         : Mathf.Clamp(fielded - FieldLeadBeforeFieldedSeconds, BattedMaxWatchFloorSeconds, cap);
                 }
             return cap;
+        }
+
+        /// <summary>打球を弾ませずに捕ってアウトにした時刻。そういうプレーでなければ null。</summary>
+        private static double? CaughtInTheAirAt(PlaybackPlay play)
+        {
+            if (play.Ball[1] is not EndpointBallSegment { Kind: BallSegmentKind.Flight } fly) return null;
+            foreach (var j in play.Judgements)
+                if (j.Kind == JudgementKind.Out && System.Math.Abs(j.T - fly.T1) < 0.05) return fly.T1;
+            return null;
         }
 
         private bool IsNoDoubtHomeRun => _current?.Play?.HomeRun == KokoSim.Engine.Match.Timeline.HomeRunStyle.NoDoubt;

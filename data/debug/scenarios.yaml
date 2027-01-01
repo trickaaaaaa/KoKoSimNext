@@ -429,6 +429,16 @@ scenarios:
     outs: 0
     seed: 20260771
 
+  # 二死・走者なしの初球のセーフティバントが小フライ（issue #3605）。係数変更で解が動いたら選び直す（CaptureScenarioFirstPlayTests が赤くなる）
+  - id: safety-pop-lab
+    name: セーフティバントを打ち上げて捕手が捕る（3回表二死・走者なし）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 3
+    top: true
+    outs: 2
+    seed: 20330020
+
   - id: offense-timeout-left-lab
     name: 攻撃伝令の場面・左打者（1回表・走者なし・3番から）
     away: { school: "AI:tier=C", score: 0 }
