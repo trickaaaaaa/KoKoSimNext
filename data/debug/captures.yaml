@@ -1588,6 +1588,20 @@ captures:
     attempts: 1
     video: {from: start, to: release+0.3, fps: 30}
 
+  # 選手ごとのグラブの色（issue #3622）。投手・捕手・野手の9人がそれぞれの色を着ける
+  - id: glove-colors-3622
+    name: "グラブの色：対決画面の投手と捕手（issue #3622）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    duel_seconds: 5
+  - id: glove-colors-field-3622
+    name: "グラブの色：守備の画面の野手（issue #3622）"
+    scenario: bounce-through-lab
+    manager: home
+    view: panel
+    shots: [start+0.3, catch+0.4, release+0.6]
+
   - id: steal-catcher-throw-third
     name: "三盗への捕手の送球。グラブの腕が三塁を指す"
     scenario: steal-third-safe-lab
