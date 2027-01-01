@@ -68,7 +68,7 @@ namespace KokoSim.Unity.Records
                 SelectPage = SelectPage,
                 OpenMatch = m => MatchResultController.ShowPast(m.Record, () =>
                 {
-                    ReturnYear = SeasonClock.TournamentCalendarYear(m.Record.Kind, m.Record.Year);
+                    ReturnYear = SeasonClock.TeamYear(m.Record.Kind, m.Record.Year);
                     ScreenRouter.Instance?.ShowDeferred("RecordsScreen");
                 }),
             });

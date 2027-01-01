@@ -54,7 +54,7 @@ namespace KokoSim.EditorTests
 
         // ── 歩みの表 ──
 
-        /// <summary>9年目の5月。2030年までは前の学校。表は、試合をした暦年の列に入る（センバツは翌年3月）。</summary>
+        /// <summary>9年目の5月。2030年までは前の学校。表は「秋〜夏」のチームの年の列に入る（秋の大会だけ翌年の列）。</summary>
         [Test]
         public void Grid_ShowsHowFarWeWent_InTheYearItWasPlayed()
         {
@@ -62,12 +62,12 @@ namespace KokoSim.EditorTests
             var v = View();
             CollectionAssert.AreEqual(Enumerable.Range(2026, 10), v.Years, "始めたうちは10年ぶんを並べる");
             Assert.AreEqual((2034, false, false), (v.LastYear, v.CanGoOlder, v.CanGoNewer));
-            CollectionAssert.AreEqual(new[] { "センバツ", "春", "夏", "甲子園", "秋" }, v.Rows.Select(r => r.Name));
+            CollectionAssert.AreEqual(new[] { "秋", "センバツ", "春", "夏", "甲子園" }, v.Rows.Select(r => r.Name));
             Assert.AreEqual("||||||ベスト8 旗 6|||", RowText(v, "センバツ"));
             Assert.AreEqual("地区予選 1|3回戦 3|地区予選 1|準優勝 カップ2 7|地区予選 1|3回戦 3|地区予選 1|準優勝 カップ2 7|2回戦 2|", RowText(v, "春"));
             Assert.AreEqual("2回戦 2|3回戦 3|ベスト8 5|優勝 カップ1 8|準優勝 カップ2 7|1回戦 1|2回戦 2|優勝 カップ1 8||", RowText(v, "夏"));
             Assert.AreEqual("|||2回戦 旗 6||||優勝 カップ1 8||", RowText(v, "甲子園"));
-            Assert.AreEqual("地区予選 1|地区予選 1|地区大会 ベスト8 6|地区予選 1|地区予選 1|神宮大会 ベスト4 カップ3 6|地区予選 1|地区予選 1||", RowText(v, "秋"));
+            Assert.AreEqual("|地区予選 1|地区予選 1|地区大会 ベスト8 6|地区予選 1|地区予選 1|神宮大会 ベスト4 カップ3 6|地区予選 1|地区予選 1|", RowText(v, "秋"), "秋の大会は1つ後ろの列（最初の年の秋は空）");
         }
 
         [Test]
@@ -80,7 +80,7 @@ namespace KokoSim.EditorTests
             StringAssert.IsMatch("^夏 " + pref + " 3回戦敗退\n（優勝 .+高校）$", Tip("夏", 2027));
             Assert.AreEqual("夏 " + pref + " 優勝", Tip("夏", 2029), "自分が優勝した年は、優勝校を繰り返さない");
             Assert.AreEqual("春季地区予選 1勝 2敗", Tip("春", 2026));
-            var autumn = Tip("秋", 2031).Split('\n');
+            var autumn = Tip("秋", 2032).Split('\n');
             Assert.AreEqual(5, autumn.Length, "県大会・地区大会・神宮大会と、負けた2つの大会の優勝校");
             StringAssert.StartsWith("秋 " + pref + " 準優勝", autumn[0]);
             StringAssert.StartsWith("（優勝 ", autumn[1]);
@@ -96,9 +96,9 @@ namespace KokoSim.EditorTests
             var book = GameSession.Current.MatchHistory;
             void Add(TournamentKind kind) => book.Add(new MatchRecord { Year = 1, Kind = kind, Month = 9, Day = 12, RoundName = "1回戦", OwnRuns = 3, OpponentRuns = 1 });
             Add(TournamentKind.AutumnDistrict);
-            StringAssert.StartsWith("地区予選 1|", RowText(View(), "秋"));
+            StringAssert.StartsWith("|地区予選 1|", RowText(View(), "秋"));
             Add(TournamentKind.Autumn);
-            StringAssert.StartsWith("|", RowText(View(), "秋"));
+            StringAssert.StartsWith("||", RowText(View(), "秋"));
         }
 
         [Test]
@@ -162,7 +162,7 @@ namespace KokoSim.EditorTests
             Assert.AreEqual(("優勝", "cup-1", Own, "2033年 甲子園", 2033), (best.Value, best.Icon, best.Who, best.When, best.Year));
 
             var records = GameSession.Current.MatchHistory.Records;
-            int Cal(MatchRecord r) => SeasonClock.TournamentCalendarYear(r.Kind, r.Year);
+            int Cal(MatchRecord r) => SeasonClock.TeamYear(r.Kind, r.Year);
             var most = records.Where(r => r.Won).OrderBy(r => r.OwnRuns).ThenByDescending(r => r.OpponentRuns).Last();
             Assert.AreEqual((most.OwnRuns + "-" + most.OpponentRuns, Cal(most)), (Card("runs").Value, Card("runs").Year));
             Assert.AreEqual(most.OpponentName, Card("runs").Who, "打った相手の学校");
@@ -181,6 +181,7 @@ namespace KokoSim.EditorTests
             Assert.IsTrue(v.Cards.All(c => c.Empty && c.Unit == "" && c.Year == 0));
             Assert.IsTrue(v.Rows.All(r => r.Cells.All(c => c.Depth == 0 && c.Tip == "")));
             Assert.AreEqual((2026, Own, "", 0, 0), (v.Year, v.YearSchool, v.YearResult, v.Matches.Count, v.Categories.Count));
+            Assert.AreEqual("2026年のチーム", v.YearTitle, "最初の年は春に赴任するので、存在しない前年の秋を書かない");
             Assert.AreEqual((Own, 1), (v.Schools.Single().Name, v.Schools.Single().Columns));
             Assert.AreEqual("教員監督\n" + Own + " 1年目", v.StatusTip);
         }
@@ -205,15 +206,15 @@ namespace KokoSim.EditorTests
         // ── その年の試合 ──
 
         [Test]
-        public void Year_ListsEveryMatchOfTheCalendarYear_InOrder()
+        public void Year_ListsEveryMatchOfTheTeamYear_InOrder()
         {
             RecordsSeeds.Career(9);
             var state = new RecordsState();
             state.SelectYear(2032);
             var v = state.BuildView();
-            Assert.AreEqual("3/20", v.Matches[0].Date, "前の年度のセンバツから始まる");
-            Assert.AreEqual("センバツ 1回戦", v.Matches[0].Cup);
-            CollectionAssert.AreEqual(new[] { 3, 4, 7, 9 }, v.Matches.Select(m => m.Record.Month).Distinct());
+            Assert.AreEqual("9/18", v.Matches[0].Date, "前の年の秋の大会から始まる");
+            CollectionAssert.AreEqual(new[] { 9, 10, 11, 3, 4, 7 }, v.Matches.Select(m => m.Record.Month).Distinct());
+            Assert.AreEqual("2032年のチーム（2031年秋〜2032年夏）", v.YearTitle);
             Assert.AreEqual(v.Matches.Count(m => m.Record.Won) + "勝 " + v.Matches.Count(m => m.Record.Lost) + "敗", v.YearResult);
             Assert.AreEqual(GameSession.Current.MatchHistory.Count, Enumerable.Range(2026, 9).Sum(y =>
             {
@@ -234,6 +235,87 @@ namespace KokoSim.EditorTests
             var v = state.BuildView();
             Assert.AreEqual(GameSession.Current.PostingHistory.Closed.Single().SchoolName + "・" + Own, v.YearSchool);
             StringAssert.EndsWith(" 1分", v.YearResult);
+        }
+
+        private static void Played(int yearIndex, TournamentKind kind, int month, bool won = true)
+            => GameSession.Current.MatchHistory.Add(new MatchRecord
+            {
+                Year = yearIndex, Kind = kind, Month = month, Day = 10, RoundName = "1回戦",
+                OwnRuns = won ? 3 : 1, OpponentRuns = won ? 1 : 3,
+            });
+
+        /// <summary>2028年の秋（年度3）は2029年の列へ、2028年の夏までは2028年の列へ。</summary>
+        [Test]
+        public void Year_StartsInTheAutumn_AndEndsAtTheSummer()
+        {
+            GameClock.Restore(new SaveState { Week = 5, YearIndex = 5 });
+            Played(3, TournamentKind.Summer, 7);
+            Played(3, TournamentKind.AutumnDistrict, 9);
+            Played(3, TournamentKind.AutumnDistrict, 10, false);
+            Played(3, TournamentKind.SenbatsuKoshien, 3);
+            Played(4, TournamentKind.Spring, 4);
+            Played(4, TournamentKind.Summer, 7);
+            var state = new RecordsState();
+            state.SelectYear(2028);
+            var y2028 = state.BuildView();
+            Assert.AreEqual(1, y2028.Matches.Count, "2028年の夏まで＝年度3の夏（前の年の秋と春は無い）");
+            Assert.AreEqual("2028年のチーム（2027年秋〜2028年夏）", y2028.YearTitle);
+            state.SelectYear(2029);
+            var y2029 = state.BuildView();
+            CollectionAssert.AreEqual(new[] { 9, 10, 3, 4, 7 }, y2029.Matches.Select(m => m.Record.Month), "秋の試合が先頭");
+            Assert.AreEqual("3勝 1敗", y2029.YearResult);
+            Assert.AreEqual(1, y2029.Rows.Single(r => r.Name == "秋").Cells[3].Depth, "秋の大会は2029年の列");
+            Assert.AreEqual(0, y2028.Rows.Single(r => r.Name == "秋").Cells[2].Depth, "2028年の列に2028年の秋は入らない");
+        }
+
+        /// <summary>全部の列の勝敗を足すと、通算と一致する。</summary>
+        [Test]
+        public void Year_ColumnsAddUpToTheCareer()
+        {
+            RecordsSeeds.Career(9);
+            var state = new RecordsState();
+            int wins = 0, losses = 0;
+            for (var y = 2026; y <= 2034; y++)
+            {
+                state.SelectYear(y);
+                var v = state.BuildView();
+                wins += v.Matches.Count(m => m.Record.Won);
+                losses += v.Matches.Count(m => m.Record.Lost);
+            }
+            var records = GameSession.Current.MatchHistory.Records;
+            Assert.AreEqual((records.Count(r => r.Won), records.Count(r => r.Lost)), (wins, losses));
+        }
+
+        /// <summary>夏が終わると新チームの列が1つ増える。秋の大会の前は空欄。</summary>
+        [Test]
+        public void Year_NewTeamColumnAppears_RightAfterTheSummer()
+        {
+            GameClock.Restore(new SaveState { Week = 16, YearIndex = 3 });
+            Played(3, TournamentKind.Summer, 7);
+            Assert.AreEqual(2028, View().LastYear);
+            GameClock.Restore(new SaveState { Week = 18, YearIndex = 3 });
+            var state = new RecordsState();
+            Assert.AreEqual(2029, state.BuildView().LastYear, "代替わりで列が増える");
+            state.SelectYear(2029);
+            var v = state.BuildView();
+            Assert.AreEqual(0, v.Matches.Count);
+            Assert.AreEqual("2029年のチーム（2028年秋〜2029年夏）", v.YearTitle);
+            Assert.IsTrue(v.Rows.All(r => r.Cells[3].Depth == 0), "秋の大会が始まる前は空欄");
+        }
+
+        /// <summary>カードの日付は実際に試合をした年のまま。押すとその試合が入っている列を選ぶ。</summary>
+        [Test]
+        public void Cards_KeepThePlayedYear_AndPickTheTeamYear()
+        {
+            GameClock.Restore(new SaveState { Week = 5, YearIndex = 5 });
+            Played(3, TournamentKind.Autumn, 9);
+            var v = View();
+            var streak = v.Cards.Single(c => c.Id == "streak");
+            Assert.AreEqual(("2027年", 2028), (streak.When, streak.Year), "年度3の秋＝2027年の秋（列は2028年）");
+            var runs = v.Cards.Single(c => c.Id == "runs");
+            Assert.AreEqual(2028, runs.Year);
+            StringAssert.StartsWith("2027年 ", runs.When);
+            Assert.AreEqual(2028, v.Cards.Single(c => c.Id == "wins").Year);
         }
 
         // ── 個人記録 ──
@@ -313,7 +395,7 @@ namespace KokoSim.EditorTests
                 new RecordsCell { Label = "3回戦", Depth = 6, Flag = true }, new RecordsCell { Label = "準優勝", Depth = 7, Cup = 2 },
             };
             foreach (var r in v.Rows) r.Cells = Enumerable.Range(0, 17).Select(i => cells[i % cells.Length]).ToList();
-            (v.YearSchool, v.YearResult) = (school + "・" + school, "38勝 12敗 1分");
+            (v.YearTitle, v.YearSchool, v.YearResult) = ("2045年のチーム（2044年秋〜2045年夏）", school + "・" + school, "38勝 12敗 1分");
             var rounds = new[] { "1回戦", "準々決勝", "3位決定戦", "リーグ第3戦", "出場校決定戦" };
             v.Matches = System.Enum.GetValues(typeof(TournamentKind)).Cast<TournamentKind>().SelectMany(k => rounds.Select(n => new RecordsMatch
             {

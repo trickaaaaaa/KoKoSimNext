@@ -111,5 +111,20 @@ namespace KokoSim.Unity.Shell
             => kind == TournamentKind.SenbatsuKoshien
                 ? CalendarYear(yearIndex, Calendar.SenbatsuAnnounceWeek)
                 : SeasonBaseYear + (yearIndex - 1);
+
+        /// <summary>秋の大会（地区予選・県・地区・神宮）か。チームの年では翌年の列に入る。</summary>
+        public static bool IsAutumnSeason(TournamentKind kind)
+            => kind is TournamentKind.AutumnDistrict or TournamentKind.Autumn or TournamentKind.Regional or TournamentKind.Jingu;
+
+        /// <summary>
+        /// 記録の画面の「チームの年」（issue #3631）。1つの区切り＝秋の大会→センバツ→春→夏→甲子園で、最後の夏の年で呼ぶ
+        /// （2028年の秋〜2029年の夏＝2029年）。秋の大会だけが <see cref="TournamentCalendarYear"/> より1つ後ろになる。
+        /// </summary>
+        public static int TeamYear(TournamentKind kind, int yearIndex)
+            => IsAutumnSeason(kind) ? SeasonBaseYear + yearIndex : TournamentCalendarYear(kind, yearIndex);
+
+        /// <summary>いまのチームの年。夏の引退（代替わり）の週から新チームの年になる。</summary>
+        public static int CurrentTeamYear(int yearIndex, int week)
+            => SeasonBaseYear + (yearIndex - 1) + (week >= Calendar.SummerRetireWeek ? 1 : 0);
     }
 }

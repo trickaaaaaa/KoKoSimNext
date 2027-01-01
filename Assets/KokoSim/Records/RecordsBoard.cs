@@ -227,7 +227,7 @@ namespace KokoSim.Unity.Records
         private static void FillYear(VisualElement panel, RecordsView v, RecordsActions on)
         {
             panel.Clear();
-            var head = Header(panel, v.Year + "年");
+            var head = Header(panel, v.YearTitle);
             var schoolBox = Box("rc-hd__school rc-fit");
             var school = Text(v.YearSchool, "rc-hd__title", "f-display");
             schoolBox.Add(school);
