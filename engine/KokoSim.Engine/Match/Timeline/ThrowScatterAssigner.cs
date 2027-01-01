@@ -52,7 +52,7 @@ public static class ThrowScatterAssigner
             if (seg.ThrowScatter is not null)
             {
                 // 組み立てるときに判定の逸れを載せ終えた送球（本塁のタッチ・issue #3550）: 同じ逸れを別の送球へもう一度割り当てない。
-                if (seg.TagSeconds is not null)
+                if (seg.TagSeconds is not null && seg.ToBase is not ("second" or "third"))
                     for (var k = 0; k < queue.Count; k++)
                         if (!used[k] && queue[k].Base == 4) { used[k] = true; break; }
                 continue;

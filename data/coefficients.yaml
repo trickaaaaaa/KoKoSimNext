@@ -830,20 +830,21 @@ baserunning:
   steal_jump_credit_seconds: 0.07  # issue #1139: tag_seconds の増分(+0.12)を引いて 0.19→0.07。 # ジャンプ[s]。走者は投手の始動を読んで既に動き出している＝遅延から差し引く（床の後に引く）。steal_success_bias 0.38 を物理層へ移した半分（2026-08-14）。走力50/盗塁50の二塁到達 3.94→3.75秒（高校生の実測3.6〜3.8秒へ）は #1139 前の値。jump_credit 0.07 の現在はおよそ3.87秒（要再測）
   pitcher_quick_seconds: 1.40      # 投手クイック（投法補正は後回し）
   pop_transfer_seconds: 0.70       # 捕手の握り替え（ポップ = これ＋立ち上がり＋送球時間）
-  catcher_pop_rise_seconds: 0.32   # issue #2169: 0.19→0.32（走る線 0.65 へ上げたぶんの盗塁の回数を戻す・2026-12-08 オーナー判断。走者のジャンプで足すと一塁→二塁が 3.52秒と速すぎたので、ポップタイム 2.06→2.19秒の側へ）。捕手の立ち上がり[s]（守備力で縮まない固定部分）。steal_success_bias 0.38 を物理層へ移した残り半分（2026-08-14）。肩50のポップタイム 1.91→2.10秒（高校生の実測2.0〜2.3秒へ）。⚠ pop_transfer_seconds へ足し込むと守備力で伸縮して「移しただけ」でなくなる
+  catcher_pop_rise_seconds: 0.14   # issue #3617: 0.32→0.14（送球のずれを広げ、タッチまでが平均0.18秒延びた分を引いた＝守備の合計は同じ。ポップタイム2.01秒）。issue #2169: 0.19→0.32（走る線 0.65 へ上げたぶんの盗塁の回数を戻す・2026-12-08 オーナー判断。走者のジャンプで足すと一塁→二塁が 3.52秒と速すぎたので、ポップタイム 2.06→2.19秒の側へ）。捕手の立ち上がり[s]（守備力で縮まない固定部分）。steal_success_bias 0.38 を物理層へ移した残り半分（2026-08-14）。肩50のポップタイム 1.91→2.10秒（高校生の実測2.0〜2.3秒へ）。⚠ pop_transfer_seconds へ足し込むと守備力で伸縮して「移しただけ」でなくなる
   transfer_fielding_slope: 0.004   # 走塁系トランスファーの守備連動（Issue #36）。fielding.throw_transfer_fielding_slope と揃える
   transfer_factor_min: 0.70        # 走塁系トランスファー倍率の下限（Issue #36）
   tag_seconds: 0.22                           # 二塁タッチ[s]（issue #1139: 0.10→0.22・フォースと区別。増分+0.12は steal_jump_credit_seconds から同じだけ引いて判定の差を不変に保つ）
   steal_margin_scale: 0.22         # margin→成功確率のlogistic幅（Step4再校正: 肩差が効く幅に拡張）
   steal_success_bias: 0.0          # リーグ平均成功率の校正項（🟡）。2026-08-14 に 0.38→0.0＝中身を物理層の秒（steal_jump_credit_seconds 0.19 ＋ catcher_pop_rise_seconds 0.19）へ移した。判定の秒だけを動かして絵の秒に出ない項なので、0以外にすると「送球が先に届いた絵なのにセーフ」が戻る（実測: 成功50%の場面で送球が0.48秒先着）。平均成功率を動かすときは移した先の2項を動かす
   catch_throw_to_third_distance_m: 27.4  # 本塁→三塁の送球距離（design-14 P1-4、三盗）
-  steal_third_lead_m: 6.0          # 三盗の二塁走者のリード[m]（issue #949）。走る距離＝塁間27.43m−これ。旧 steal_third_success_bias −0.35（判定にだけ効き絵に出ない補正）を撤去し物理だけで決める。「同じ走力・同じ捕手で二盗より少し下」に校正（起票時の3〜4mでは二盗の4〜6割にしかならず、監督決定で6.0mに改訂・2026-11-14）
+  steal_third_lead_m: 6.2          # issue #3617: 6.0→6.2（三塁は送球のずれが小さく、捕手の立ち上がりから引いた分が約0.03秒多い＝その分を戻す）。三盗の二塁走者のリード[m]（issue #949）。走る距離＝塁間27.43m−これ。旧 steal_third_success_bias −0.35（判定にだけ効き絵に出ない補正）を撤去し物理だけで決める。「同じ走力・同じ捕手で二盗より少し下」に校正（起票時の3〜4mでは二盗の4〜6割にしかならず、監督決定で6.0mに改訂・2026-11-14）
   steal_home_distance_m: 21.5      # 三塁走者が本塁を突くときの残り距離[m]（issue #637）。三塁→本塁27.43mからリード約6mを引く。単独本盗は採用しない（issue #788）ので一・三塁重盗の絵の到達時刻にだけ使う
   double_steal_third_break_prob: 0.12  # 一・三塁重盗（design-14 P1-4）: 三塁走者も同時スタート（2026-07-17校正・#1275 で 0.4→0.12＝二盗の企図を目標の約6倍へ上げた結果 重盗が 0.017→0.118/試合に増え、参考帯 0〜0.05 を超えたので企図に対する割合を絞った）
   # 送球の逸れ（捕手の盗塁送球, issue #841）: 送球精度から決まる散布σ（FielderAttributes.ThrowScatterSigmaCm）を
   # ThrowScatterModel で2次元正規分布へサンプリングし、横・浮き・ショートバウンドをそれぞれ重みづけて受け手の
   # タッチ/捕球までの秒へ加算する。受け手の捕球能力(Catching)で縮む。
-  steal_throw_scatter_lateral_sec_per_cm: 0.0015
+  steal_throw_miss_angle_deg: 1.5   # 捕手の送球の横のずれの標準偏差[度]（送球精度50。二塁まで38.8mで約1.0m。issue #3617・オーナー決定 2027-01-01。タッチへ戻す秒は home_tag_* と共通）
+  steal_throw_scatter_lateral_sec_per_cm: 0.0015   # 絵で捕り直す秒の目安にだけ使う（判定は上の角度）
   steal_throw_scatter_high_sec_per_cm: 0.0010
   steal_throw_scatter_short_hop_sec_per_cm: 0.0030
   steal_throw_scatter_catching_relief_slope: 0.004

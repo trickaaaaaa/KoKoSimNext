@@ -1704,7 +1704,7 @@ public static partial class GameEngine
                                 secondStealer, defense.Catcher, steal.Result,
                                 paBaserunning, ctx.Field, StealTarget.Second, pitchout, stealStart, doubleScorer,
                                 steal.RunnerSeconds, steal.DefenseSeconds, steal.ThrowScatter, quickOffset,
-                                before: pitchRunnersBefore));
+                                before: pitchRunnersBefore, tagSeconds: steal.TagSeconds));
 
                     // 3アウト目の盗塁死でもこの球は投げる（issue #779）。成否はこの球の結果で決まる（下）。
                     if (outs >= 3) runnerOutEndsHalf = true;
@@ -1775,7 +1775,7 @@ public static partial class GameEngine
                                 thirdStealer, defense.Catcher, steal.Result,
                                 paBaserunning, ctx.Field, StealTarget.Third, pitchout, thirdStart,
                                 doubleStealScorer: null, steal.RunnerSeconds, steal.DefenseSeconds, steal.ThrowScatter,
-                                thirdQuickOffset, stealTrailer, pitchRunnersBefore));
+                                thirdQuickOffset, stealTrailer, pitchRunnersBefore, steal.TagSeconds));
                     if (outs >= 3) runnerOutEndsHalf = true;   // issue #779: この球は投げる
                 }
                 // 単独の本盗は採用しない（issue #788・2026-11-08 監督決定）＝三塁のみ在塁では StealTargets が null を返し、

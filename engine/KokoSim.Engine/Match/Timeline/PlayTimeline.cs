@@ -104,7 +104,8 @@ public sealed record BallSegment
     public string? ToBase { get; init; }
 
     /// <summary>
-    /// 本塁のタッチの送球で、球が届いてからタッチし終えるまでの秒（判定が使った、その1本の値・issue #3550）。
+    /// 本塁のタッチの送球と、盗塁を刺す捕手の送球（issue #3617。<see cref="ToBase"/> が二塁・三塁）で、球が届いてからタッチし終えるまでの秒
+    /// （判定が使った、その1本の値・issue #3550）。
     /// null＝判定の値が無い送球（従来どおり <see cref="Game.BaserunningCoefficients.HomeTagSeconds"/> とみなす）。
     /// </summary>
     public double? TagSeconds { get; init; }

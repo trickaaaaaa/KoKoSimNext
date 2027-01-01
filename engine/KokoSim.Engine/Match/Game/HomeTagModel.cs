@@ -38,11 +38,8 @@ public static class HomeTagModel
     /// <summary>球が捕手に届いてから、タッチし終えるまでの秒。</summary>
     public static double TagSeconds(Vector3D throwFrom, double lateralM, double verticalCm, BaserunningCoefficients c)
     {
-        var a = Math.Abs(lateralM);
         var side = SideFactor(throwFrom, lateralM < 0 ? -1.0 : 1.0, c);
-        return c.HomeTagOnTargetSeconds
-               + side * (c.HomeTagReachSeconds * Math.Min(a, c.HomeTagGloveReachM) / c.HomeTagGloveReachM
-                         + Math.Max(0.0, a - c.HomeTagGloveReachM) / c.HomeTagReturnMps)
+        return c.HomeTagOnTargetSeconds + side * SidewaysSeconds(Math.Abs(lateralM), c)
                + c.HomeTagHighSecPerCm * Math.Max(0.0, verticalCm) + c.HomeTagLowSecPerCm * Math.Max(0.0, -verticalCm);
     }
 
@@ -50,13 +47,24 @@ public static class HomeTagModel
     public static double ExpectedTagSeconds(Vector3D throwFrom, double throwDistanceM, int throwAccuracy, BaserunningCoefficients c)
     {
         var sigma = LateralSigmaM(throwAccuracy, throwDistanceM, c);
-        var mean = sigma * 0.7978845608028654;                          // |X| の平均 σ√(2/π)
-        var beyond = HalfNormalExcess(sigma, c.HomeTagGloveReachM);     // max(0, |X|−届く幅) の平均
         var side = (SideFactor(throwFrom, 1.0, c) + SideFactor(throwFrom, -1.0, c)) / 2.0;
         var vertical = ThrowScatterModel.SigmaCmForAccuracy(throwAccuracy) * 0.3989422804014327;   // max(0, X) の平均 σ/√(2π)
         return c.HomeTagOnTargetSeconds
-               + side * (c.HomeTagReachSeconds * (mean - beyond) / c.HomeTagGloveReachM + beyond / c.HomeTagReturnMps)
+               + side * ExpectedSidewaysSeconds(sigma, c)
                + (c.HomeTagHighSecPerCm + c.HomeTagLowSecPerCm) * vertical;
+    }
+
+    /// <summary>横へ <paramref name="awayM"/>[m] ずれた球を捕って、タッチへ戻すまでに余分にかかる秒（走者と反対の側。走者の側は倍率を掛ける）。塁の受け手（<see cref="StealTagModel"/>）も同じ。</summary>
+    internal static double SidewaysSeconds(double awayM, BaserunningCoefficients c)
+        => c.HomeTagReachSeconds * Math.Min(awayM, c.HomeTagGloveReachM) / c.HomeTagGloveReachM
+           + Math.Max(0.0, awayM - c.HomeTagGloveReachM) / c.HomeTagReturnMps;
+
+    /// <summary>ずれ ~ N(0,σ) のときの <see cref="SidewaysSeconds"/> の平均。</summary>
+    internal static double ExpectedSidewaysSeconds(double sigma, BaserunningCoefficients c)
+    {
+        var mean = sigma * 0.7978845608028654;                          // |X| の平均 σ√(2/π)
+        var beyond = HalfNormalExcess(sigma, c.HomeTagGloveReachM);     // max(0, |X|−届く幅) の平均
+        return c.HomeTagReachSeconds * (mean - beyond) / c.HomeTagGloveReachM + beyond / c.HomeTagReturnMps;
     }
 
     private static double SideFactor(Vector3D throwFrom, double lateralSign, BaserunningCoefficients c)

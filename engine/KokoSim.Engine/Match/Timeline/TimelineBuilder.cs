@@ -449,12 +449,13 @@ public static partial class TimelineBuilder
     /// 省略すると<b>ゆらぎ0</b>から結果に矛盾しない最小の秒を組む（絵づくり用の呼び出し）。</param>
     /// <param name="defenseSeconds">同じく守備の秒。<paramref name="runnerSeconds"/> と対で渡す。</param>
     /// <param name="trailingRunner">一・二塁の重盗で二塁へ走る一塁走者（issue #2429。三盗のときだけ）。送球されず、必ず二塁に着く。</param>
+    /// <param name="tagSeconds">球が受け手に届いてからタッチし終えるまでの秒（判定がその1本に使った値・issue #3617）。省略すると、この捕手の平均。</param>
     public static PlayTimeline BuildSteal(
         Player runner, Player catcher, StealResult result, BaserunningCoefficients c, FieldGeometry field,
         StealTarget target = StealTarget.Second, bool pitchout = false, Tactics.StartType startType = Tactics.StartType.Normal,
         Player? doubleStealScorer = null, double? runnerSeconds = null, double? defenseSeconds = null,
         Fielding.ThrowScatterModel.Scatter? throwScatter = null, double pitcherQuickOffsetSeconds = 0.0,
-        Player? trailingRunner = null, RunnersOnBase? before = null)
+        Player? trailingRunner = null, RunnersOnBase? before = null, double? tagSeconds = null)
     {
         if (target == StealTarget.Home)
             throw new ArgumentException("単独の本盗は採用しない（issue #788）。重盗の三塁走者は doubleStealScorer で描く。", nameof(target));
@@ -493,11 +494,13 @@ public static partial class TimelineBuilder
         {
             // 到達は判定が使った秒そのもの（守備の巧拙・読み切り・ゆらぎは全部この中に入っている）。
             // 投げ始めは「到達 − 距離÷肩」で逆算する（issue #485 の性質＝差が球の速さに化けない）。
-            var throwArrive = defenseTime - c.TagSeconds;   // 送球到達（判定が使った秒。ゆらぎ込み）
+            var throwDistance = target == StealTarget.Third ? c.CatchThrowToThirdDistanceM : c.CatchThrowDistanceM;
+            var catcherAbility = catcher.ToFielder(c.AbilityEffect);
+            var tag = tagSeconds ?? play.TagSeconds ?? StealTagModel.ExpectedTagSeconds(catcherAbility.ThrowScatterSigmaCm, throwDistance, 50, c);
+            var throwArrive = defenseTime - tag;   // 送球到達（判定が使った秒。ゆらぎ込み）
             // 送球区間の長さは常に「距離÷肩」（issue #485）。ゆらぎ（握り替えのもたつき/速いポップ）は
             // 投げ始めの位置に出す＝球の見た目の速さは肩どおりのまま。
-            var throwDistance = target == StealTarget.Third ? c.CatchThrowToThirdDistanceM : c.CatchThrowDistanceM;
-            var flightToBase = throwDistance / catcher.ToFielder(c.AbilityEffect).ThrowSpeedMps;
+            var flightToBase = throwDistance / catcherAbility.ThrowSpeedMps;
             var throwStart = Math.Max(pitchArrive, throwArrive - flightToBase);   // 捕る前には投げられない
             ball.Add(new BallSegment
             {
@@ -505,17 +508,25 @@ public static partial class TimelineBuilder
                 Kind = BallSegmentKind.Throw, T0 = throwStart, T1 = throwArrive, From = Home, To = catchPt,
                 FromRole = FieldPosition.Catcher, ToRole = receiver, ToBase = toName,
                 ThrowScatter = throwScatter,   // 判定に使った逸れ（issue #859）
+                TagSeconds = tag,
             });
             moves.Add(new FielderMove
             {
-                // カバーに入る野手は球より先に塁へ着く（塁に入るのは送球の都合と無関係）。
+                // カバーに入る野手は、捕手が投げるまでに塁へ着く（塁に入るのは送球の都合と無関係。それた球へは、そこから動く）。
                 Role = receiver, T0 = 0.3,
                 // 標準位置から人の脚力で入れる秒を下限にする（近すぎる送球でも秒速15mで走らせない）。
-                T1 = Math.Max(Math.Max(0.9, throwArrive - 0.2),
+                T1 = Math.Max(Math.Max(0.9, throwStart),
                     0.3 + Distance(StandardStarts()[receiver], catchPt) / new FielderAttributes().SprintSpeedMps),
                 To = catchPt, Task = FielderTask.CoverBase,
             });
             captions.Add(new TimelineCaption(throwStart, $"キャッチャー、{baseLabel}へ送球——"));
+            // グラブの届く幅より横へそれた球は、受け手が動いて捕り、戻ってタッチする（issue #3617。本塁の #3550 と同じ絵）
+            if (throwScatter is { } miss && Math.Abs(miss.LateralCm) / 100.0 > c.HomeTagGloveReachM)
+            {
+                var (dx, dz) = (toPt.X / Distance(Home, toPt), toPt.Z / Distance(Home, toPt));   // 進行方向の左が正
+                var lateral = miss.LateralCm / 100.0;
+                moves = AddOffLineCatch(moves, StandardStarts(), ball, toPt, toName, new Core.Vector3D(-dz * lateral, 0, dx * lateral), miss.VerticalCm, tag);
+            }
         }
 
         var runners = new List<RunnerLeg>
@@ -562,10 +573,11 @@ public static partial class TimelineBuilder
             });
             // 後ろの走者が走り着くまで三塁手が球を持つ（球が止まった扱いになると、走り着く前に場面が閉じる・issue #2421 と同じ）。
             var caughtAt = ball[^1].T1;
+            var held = ball[^1].To;
             if (trailArrive > caughtAt)
                 ball.Add(new BallSegment
                 {
-                    Kind = BallSegmentKind.Carry, T0 = caughtAt, T1 = trailArrive, From = catchPt, To = catchPt,
+                    Kind = BallSegmentKind.Carry, T0 = caughtAt, T1 = trailArrive, From = held, To = held,
                     FromRole = receiver, ToRole = receiver,
                 });
             lastEvent = Math.Max(lastEvent, trailArrive);
@@ -3649,7 +3661,7 @@ public static partial class TimelineBuilder
         {
             ball[^1] = ball[^1] with { ThrowScatter = scatter, TagSeconds = tagSeconds };
             if (Math.Abs(lateralM) > c.HomeTagGloveReachM)
-                moves = AddOffLineCatch(timeline, ball, HomeTagModel.CatchOffset(situation.BallFieldedPoint, lateralM), scatter.VerticalCm, tagSeconds);
+                moves = AddOffLineCatch(timeline.Moves, timeline.FielderStarts, ball, Home, "home", HomeTagModel.CatchOffset(situation.BallFieldedPoint, lateralM), scatter.VerticalCm, tagSeconds);
         }
 
         var captions = new List<TimelineCaption>(timeline.Captions)
@@ -3774,35 +3786,36 @@ public static partial class TimelineBuilder
     private const double OffLineBodyGapM = 0.60, OffLineTagGapM = 0.65;
 
     /// <summary>
-    /// グラブが届く幅より横へずれた本塁への送球を、捕手が動いて捕り、球を持って戻る絵にする（issue #3550）。最後の送球の終点を
-    /// 捕る位置へ移し、その後へ「球を持って本塁へ戻る」運びを足す。運びの長さは判定のタッチの秒＝運び終えた時がタッチの済む時。
+    /// グラブが届く幅より横へずれた本塁（盗塁では二塁・三塁、issue #3617）への送球を、受け手が動いて捕り、球を持って戻る絵にする（issue #3550）。
+    /// 最後の送球の終点を捕る位置へ移し、その後へ「球を持って <paramref name="bag"/> へ戻る」運びを足す。運びの長さは判定のタッチの秒＝運び終えた時がタッチの済む時。
     /// 戻り値は捕手の動きを足した野手のレッグ。表示専用・乱数不使用。
     /// </summary>
-    private static IReadOnlyList<FielderMove> AddOffLineCatch(
-        PlayTimeline timeline, List<BallSegment> ball, Core.Vector3D offset, double verticalCm, double tagSeconds)
+    private static List<FielderMove> AddOffLineCatch(
+        IReadOnlyList<FielderMove> before, IReadOnlyDictionary<FieldPosition, TimelinePoint>? starts, List<BallSegment> ball,
+        TimelinePoint bag, string bagName, Core.Vector3D offset, double verticalCm, double tagSeconds)
     {
         var last = ball[^1];
-        if (last.ToRole is not { } catcher) return timeline.Moves;
+        if (last.ToRole is not { } catcher) return before.ToList();
         var len = Math.Sqrt(offset.X * offset.X + offset.Z * offset.Z);
         var (ux, uz) = (offset.X / len, offset.Z / len);
-        var spot = new TimelinePoint(offset.X, offset.Z);
-        var stand = new TimelinePoint(ux * (len - OffLineBodyGapM), uz * (len - OffLineBodyGapM));
-        var tagStand = new TimelinePoint(ux * OffLineTagGapM, uz * OffLineTagGapM);
+        var spot = new TimelinePoint(bag.X + offset.X, bag.Z + offset.Z);
+        var stand = new TimelinePoint(bag.X + ux * (len - OffLineBodyGapM), bag.Z + uz * (len - OffLineBodyGapM));
+        var tagStand = new TimelinePoint(bag.X + ux * OffLineTagGapM, bag.Z + uz * OffLineTagGapM);
 
         // 横のずれは終点そのものへ移した＝逸れには縦だけ残す。
         ball[^1] = last with { To = spot, ThrowScatter = new ThrowScatterModel.Scatter(0.0, verticalCm) };
         ball.Add(new BallSegment
         {
-            Kind = BallSegmentKind.Carry, T0 = last.T1, T1 = last.T1 + tagSeconds, From = spot, To = Home,
-            FromRole = catcher, ToRole = catcher, ToBase = "home",
+            Kind = BallSegmentKind.Carry, T0 = last.T1, T1 = last.T1 + tagSeconds, From = spot, To = bag,
+            FromRole = catcher, ToRole = catcher, ToBase = bagName,
         });
 
         // 送球が手を離れてから動き出す。球の届くまでに走り切れない遠さなら、その分だけ早く出る。先のレッグが残っていれば終わってから。
-        var moves = new List<FielderMove>(timeline.Moves);
+        var moves = new List<FielderMove>(before);
         moves.RemoveAll(m => m.Role == catcher && m.T0 >= last.T0);
         var free = 0.0;
         foreach (var m in moves) if (m.Role == catcher) free = Math.Max(free, m.T1);
-        var from = FielderPositionAt(timeline with { Moves = moves }, catcher, last.T0);
+        var from = FielderPositionAt(new PlayTimeline { Duration = last.T1, Result = "", ResolvedAt = last.T1, FielderStarts = starts, Ball = ball, Moves = moves, Runners = Array.Empty<RunnerLeg>() }, catcher, last.T0);
         var runSeconds = Distance(from, stand) / OffLineRunMps;
         var arrive = last.T1 - 0.05;
         var go = Math.Max(free, Math.Min(last.T0 + OffLineReactSeconds, arrive - runSeconds));
