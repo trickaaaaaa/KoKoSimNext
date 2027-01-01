@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Match.Field;
+using KokoSim.Engine.Match.Timeline.Playback;
 
 namespace KokoSim.Engine.Match.Timeline;
 
@@ -55,9 +56,11 @@ public static class ContestedSlides
         var role = src[k].ToRole;
         var at = (moves ?? t.Moves).Select((m, i) => (m, i)).Where(x => x.m.Role == role && Distance(x.m.To, leg.To) < AtBagM).Select(x => x.i).ToList();
         if (at.Count == 0 || Distance(src[k].To, leg.To) > AtBagM) return;   // ベースに入っていない受け手は動かさない
-        var stand = TimelineBuilder.PastBag(leg.From, leg.To, TimelineBuilder.StealReceiverPastBagM);
         moves ??= new List<FielderMove>(t.Moves);
-        foreach (var i in at) moves[i] = moves[i] with { To = stand };
+        var last = moves[at[^1]].T0;
+        if (moves.Any(m => m.Role == role && m.T0 > last)) return;   // このあと球を追い直す受け手は、外すと次の走りが長くなる
+        var (stand, arrive) = Reachable(t, moves, at[0], leg, src[k].T1);
+        for (var n = 0; n < at.Count; n++) moves[at[n]] = moves[at[n]] with { To = stand, T1 = n == 0 ? arrive : moves[at[n]].T1 };
         ball ??= new List<BallSegment>(t.Ball);
         ball[k] = ball[k] with { To = stand };
         // 捕ったあとの続き（持ったまま・次の送球）は、捕った所から始める
@@ -68,6 +71,29 @@ public static class ContestedSlides
             ball[i] = ball[i] with { From = stand, To = stays ? stand : ball[i].To };
             if (!stays) break;
         }
+    }
+
+    /// <summary>
+    /// 受け手の立つ所と、そこへ着く時刻。外したぶん走る距離が伸びるので、速さを変えずに着く時刻を延ばす（延ばさないと人の脚より速く走る）。
+    /// 球が届くまで・次に動き出すまでに着けないときは、着ける所までベースへ寄せる。
+    /// </summary>
+    private static (TimelinePoint Stand, double Arrive) Reachable(PlayTimeline t, IReadOnlyList<FielderMove> moves, int i, RunnerLeg leg, double ballAt)
+    {
+        var move = moves[i];
+        var before = moves.Where(m => m.Role == move.Role && m.T0 < move.T0).OrderBy(m => m.T0).LastOrDefault();
+        var from = before?.To ?? (t.FielderStarts is { } starts && starts.TryGetValue(move.Role, out var p) ? p
+            : new TimelinePoint(PlaybackEvaluator.DefaultPositions[move.Role].X, PlaybackEvaluator.DefaultPositions[move.Role].Y));
+        var limit = moves.Where(m => m.Role == move.Role && m.T0 > move.T0).Select(m => m.T0).Append(ballAt).Min();   // 同じベースで待ち直す動きの前まで
+        var run = Distance(from, move.To);
+        var full = TimelineBuilder.PastBag(leg.From, leg.To, TimelineBuilder.StealReceiverPastBagM);
+        if (run < AtBagM || move.T1 - move.T0 < 1e-6) return (full, move.T1);
+        for (var share = 1.0; share > 0.0; share -= 0.1)
+        {
+            var stand = TimelineBuilder.PastBag(leg.From, leg.To, TimelineBuilder.StealReceiverPastBagM * share);
+            var arrive = move.T0 + (move.T1 - move.T0) * Math.Max(1.0, Distance(from, stand) / run);
+            if (arrive <= Math.Max(limit, move.T1) + 1e-9) return (stand, arrive);
+        }
+        return (leg.To, move.T1);
     }
 
     private static int LastLegIndex(PlayTimeline t, string label)

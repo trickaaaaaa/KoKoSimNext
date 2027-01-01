@@ -153,6 +153,67 @@ public sealed class ContestedSlidesTests
         Assert.True(safe >= 20 && caught >= 8, $"前提: 競ったプレーが足りない（セーフ{safe}・アウト{caught}）");
     }
 
+    /// <summary>
+    /// 受け手は、外して立つぶん遠くまで走っても、脚を速くしない（着く時刻を延ばす。球が先に届くならベースへ寄せる）。
+    /// 実測（2027-01-01）: 時刻を延ばさずに外していたため、三塁手が秒速9.14m（上限8.53m）で走るプレーがあった。
+    /// </summary>
+    [Theory]
+    [InlineData(3.0, 7.7, 0.5)]   // 球が来るまで余裕がある＝遅れて着いて、いつもの所に立つ
+    [InlineData(7.7, 7.7, 0.0)]   // 球とほぼ同時に着く＝外すとまに合わないので、ベースに立つ
+    public void Receiver_TakesLongerInsteadOfRunningFaster(double arrives, double ballAt, double past)
+    {
+        var before = ToThird(ballAt - 7.5) with { Moves = new[] { Cover(FieldPosition.ThirdBase, Third) with { T1 = arrives } }, FielderStarts = new Dictionary<FieldPosition, TimelinePoint> { [FieldPosition.ThirdBase] = new(-14.5, 24.0) } };
+        var after = ContestedSlides.Apply(before);
+        TimelinePoint from = new(-14.5, 24.0);
+        Assert.Equal(past, Dist(after.Moves[0].To, Third), 6);
+        Assert.Equal(after.Moves[0].To, after.Ball[0].To);
+        Assert.True(after.Moves[0].T1 <= ballAt + 1e-9, "球より遅れて着いている");
+        Assert.True(Speed(after.Moves[0], from) <= Speed(before.Moves[0], from) + 1e-9, "脚が速くなっている");
+    }
+
+    /// <summary>それた球を追い直す受け手は外さない（外すと、追う距離だけが伸びて脚が速くなる）。</summary>
+    [Fact]
+    public void ReceiverWhoChasesTheBall_StaysOnTheBag()
+    {
+        var t = ToThird(0.2);
+        t = t with { Moves = new[] { t.Moves[0], new FielderMove { Role = FieldPosition.ThirdBase, T0 = 7.4, T1 = 8.1, To = new(-19.1, 24.7), Task = FielderTask.Chase } } };
+        var after = ContestedSlides.Apply(t);
+        Assert.Equal(t.Moves, after.Moves);
+        Assert.True(after.Runners[2].Slide);
+    }
+
+    /// <summary>実際の試合でも、滑り込みのために受け手の脚が速くなるプレーは無く、ほとんどはいつもの所に立てる。</summary>
+    [Fact]
+    public void RealGames_ReceiverNeverRunsFaster()
+    {
+        int moved = 0, full = 0;
+        for (var g = 0; g < 80; g++)
+        {
+            var rng = new Xoshiro256Random(0x3622UL + (ulong)g * 7919UL);
+            var log = GameEngine.Play(StrengthTeamFactory.Create(45, "A", rng.Fork(1)), StrengthTeamFactory.Create(55, "B", rng.Fork(2)), new GameContext { CaptureTimelines = true }, rng.Fork(3)).Log;
+            foreach (var t in log.Select(e => e.Timeline).OfType<PlayTimeline>())
+            {
+                var after = ContestedSlides.Apply(t);
+                if (ReferenceEquals(t, after)) continue;
+                for (var i = 0; i < t.Moves.Count; i++)
+                {
+                    var (m, n) = (t.Moves[i], after.Moves[i]);
+                    if (Dist(m.To, n.To) < 1e-9) continue;
+                    var from = Before(t, m); var run = Dist(from, m.To);
+                    if (run < 0.05) continue;
+                    moved++; if (Dist(m.To, n.To) > TimelineBuilder.StealReceiverPastBagM - 1e-6) full++;
+                    Assert.True(Speed(n, from) <= Speed(m, from) + 1e-6, $"{t.Result}: {m.Role} の脚が {Speed(m, from):F2} → {Speed(n, from):F2} m/s");
+                    Assert.DoesNotContain(after.Moves, x => x.Role == n.Role && x.T0 > n.T0 && x.T0 < n.T1 - 1e-9);
+                }
+            }
+        }
+        Assert.True(moved >= 40 && full >= moved * 0.9, $"いつもの所に立てたのは {moved} 件中 {full} 件");
+    }
+
+    private static double Speed(FielderMove m, TimelinePoint from) => Dist(from, m.To) / (m.T1 - m.T0);
+
+    private static TimelinePoint Before(PlayTimeline t, FielderMove m) => t.Moves.Where(x => x.Role == m.Role && x.T0 < m.T0).OrderBy(x => x.T0).LastOrDefault()?.To ?? t.FielderStarts![m.Role];
+
     private static bool IsThird(PlaybackVec p) => p.X < -15 && Math.Abs(p.X + p.Y) < 1;
 
     private static bool ThrownTo(PlaybackPlay play, string bag, double at) => play.Ball.OfType<EndpointBallSegment>()

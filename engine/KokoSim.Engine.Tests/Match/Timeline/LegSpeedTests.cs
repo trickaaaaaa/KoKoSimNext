@@ -28,6 +28,8 @@ namespace KokoSim.Engine.Tests.Match.Timeline;
 public sealed class LegSpeedTests
 {
     private const int Games = 200;
+    /// <summary>日常ループで見る試合数。絵だけの変更では Heavy が走らない（tools/needs-heavy.sh）ので、ここで止める（#3615 で素通りした）。</summary>
+    private const int DailyGames = 80;
 
     private static Player Pos(FieldPosition pos, int speed) => new()
     {
@@ -58,7 +60,12 @@ public sealed class LegSpeedTests
 
     [Fact]
     [Trait("Category", "Heavy")]
-    public void NoLegRequiresMoreThanHumanLegs()
+    public void NoLegRequiresMoreThanHumanLegs() => AssertHumanLegs(Games);
+
+    [Fact]
+    public void NoLegRequiresMoreThanHumanLegs_Daily() => AssertHumanLegs(DailyGames);
+
+    private static void AssertHumanLegs(int games)
     {
         const int speedRating = 50;
         var sprint = Pos(FieldPosition.Shortstop, speedRating).ToFielder().SprintSpeedMps;
@@ -68,7 +75,7 @@ public sealed class LegSpeedTests
             new FieldingCoefficients().RunningTopSpeedFactor);
         const double tol = 1e-3;
 
-        var seeds = Enumerable.Range(1, Games).Select(i => (ulong)i).ToArray();
+        var seeds = Enumerable.Range(1, games).Select(i => (ulong)i).ToArray();
         var worstFielder = new (double Peak, string Where)[seeds.Length];
         var worstRunner = new (double Peak, string Where)[seeds.Length];
 
@@ -135,9 +142,14 @@ public sealed class LegSpeedTests
     /// </summary>
     [Fact]
     [Trait("Category", "Heavy")]
-    public void PictureNeverSplitsAFielder()
+    public void PictureNeverSplitsAFielder() => AssertNeverSplit(Games);
+
+    [Fact]
+    public void PictureNeverSplitsAFielder_Daily() => AssertNeverSplit(DailyGames);
+
+    private static void AssertNeverSplit(int games)
     {
-        var seeds = Enumerable.Range(1, Games).Select(i => (ulong)i).ToArray();
+        var seeds = Enumerable.Range(1, games).Select(i => (ulong)i).ToArray();
         var worst = new string?[seeds.Length];
 
         System.Threading.Tasks.Parallel.For(0, seeds.Length, i =>
