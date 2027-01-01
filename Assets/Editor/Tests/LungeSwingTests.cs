@@ -100,6 +100,24 @@ namespace KokoSim.EditorTests
         }
 
         /// <summary>
+        /// 区間から測った速さが110km/h以下でも、engine の本当の初速が強ければ出さない（issue #3637 の本題）。本当の初速が無いときだけ区間の速さに落ちる。
+        /// 値は1球ぶんだけ使い、次の呼び出しへ持ち越さない。
+        /// </summary>
+        [Test]
+        public void TheRealExitSpeedBeatsTheShortenedSegmentSpeed([Values(140f, 90f, 0f)] float realKmh)
+        {
+            var seg = new ArcSegment(0, 0, 0, 1.0, 0.0, 30.0, 0.0);
+            Assert.That(DuelStageRig.HitKmh(seg), Is.LessThanOrEqualTo(110f), "前提: 区間の速さは弱い当たりに見える");
+            Assert.That(DuelStageRig.GateKmh(realKmh, seg), Is.EqualTo(realKmh > 0f ? realKmh : DuelStageRig.HitKmh(seg)));
+            _rig = new DuelStageRig(); if (!_rig.Available) { _rig.Dispose(); _rig = null; Assert.Ignore("DuelStageRig が組めない（素体/クリップ未導入の端末）"); }
+            _rig.EnsureSize(320, 180); _rig.SetHandedness(false, false); for (int i = 0; i < 24; i++) _rig.Tick(Pose); _rig.OnPitchWindup(Flight); for (float t = 0f; t < DuelStageRig.WindupSeconds - 1e-4f; t += Pose) _rig.Tick(Pose);
+            _rig.PreviousPitchKmh = 132f; _rig.BattedExitKmh = realKmh;
+            _rig.OnPitchReleased(-1f, DuelPitchOutcome.InPlayContact, new DuelPitchFlight(0.15f, 0.55f, 0.15f, 0.55f, Flight, 0.2f, 0.3f, 112f), seg);
+            Assert.That(_rig.SwingFinishForTest.Side == DuelStageRig.SwingSide.Lunge, Is.EqualTo(realKmh <= 110f), $"本当の初速 {realKmh}km/h");
+            Assert.That(_rig.BattedExitKmh, Is.EqualTo(0f), "1球ぶんだけ使う");
+        }
+
+        /// <summary>
         /// 踏み出しはふつうの振りと同じ所へ。バットが通るまでに体は前へ流れるが、後ろの膝はまだ折れていない（オーナー指摘 2027-01-01
         /// 「右膝が折れるのが早い」「途中までは普通のスイング」）。
         /// </summary>

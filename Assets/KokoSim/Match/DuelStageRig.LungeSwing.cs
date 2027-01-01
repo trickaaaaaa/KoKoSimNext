@@ -34,6 +34,9 @@ namespace KokoSim.Unity.Match
             return outcome == DuelPitchOutcome.SwingMiss || (outcome == DuelPitchOutcome.FoulContact && hitKmh <= LgWeakKmh) || (outcome == DuelPitchOutcome.InPlayContact && hitKmh > 0f && hitKmh <= LgWeakKmh);
         }
 
+        /// <summary>判定に使う打球の初速[km/h]。engine の本当の初速があればそれ、無ければ（撮影・テスト）区間から測った速さ。</summary>
+        internal static float GateKmh(float exitKmh, PlaybackBallSegment batted) => exitKmh > 0f ? exitKmh : HitKmh(batted);
+
         /// <summary>打球の出だしの速さ[km/h]（打球が無ければ0）。</summary>
         internal static float HitKmh(PlaybackBallSegment batted)
         {
