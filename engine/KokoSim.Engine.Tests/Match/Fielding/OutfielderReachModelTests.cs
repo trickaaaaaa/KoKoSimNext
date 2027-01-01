@@ -10,7 +10,7 @@ namespace KokoSim.Engine.Tests.Match.Fielding;
 /// 外野手の空中捕球の到達の式（issue #1802）。加速（<see cref="FieldingCoefficients.OutfielderAccelMps2"/>）と
 /// 背走の割引（<see cref="FieldingCoefficients.OutfielderBackSpeedFactor"/>）の効き、内野手と回収には効かないこと。
 ///
-/// <para>採用した既定: 加速 6.0・外野の捕球予算 <see cref="FieldingCoefficients.OutfieldCatchReachFactor"/> 1.08（内野は 0.895 のまま）・背走の割引はオフ（1.0）。
+/// <para>採用した既定: 加速 6.0・外野の捕球予算 <see cref="FieldingCoefficients.OutfieldCatchReachFactor"/> 1.06（内野は 0.895 のまま。#1802 では 1.08・#3651 でフェンス際の減点を弱めた分を戻して 1.06）・背走の割引はオフ（1.0）。
 /// 旧式（一歩目から全力・予算 0.895）は滞空の短いライナーに甘く、打ってから 2.28s で 10.4m 先の打球を 97% 捕っていた
 /// （Statcast の Catch Probability: 投球から 2.7s・34ft で 6%）。新しい組で 66% まで下げ、外野の捕球率（53.0%）と得点は保った。</para>
 /// </summary>
@@ -27,7 +27,7 @@ public sealed class OutfielderReachModelTests
         var c = new FieldingCoefficients();
         Assert.Equal(6.0, c.OutfielderAccelMps2);
         Assert.Equal(1.0, c.OutfielderBackSpeedFactor);
-        Assert.Equal(1.08, c.OutfieldCatchReachFactor);
+        Assert.Equal(1.06, c.OutfieldCatchReachFactor);
         Assert.Equal(0.895, c.CatchReachFactor); // 内野手は従来どおり
     }
 

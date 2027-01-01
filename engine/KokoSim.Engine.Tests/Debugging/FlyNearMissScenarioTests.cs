@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using KokoSim.Config;
 using KokoSim.Engine.Debugging;
+using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Timeline;
@@ -56,6 +57,41 @@ public sealed class FlyNearMissScenarioTests
         double bearing = Math.Atan2(end.X, end.Y);
         double toFence = built.Ctx.Field.FenceDistance(bearing) - Math.Sqrt(end.X * end.X + end.Y * end.Y);
         Assert.Equal(nearFence, toFence < 4.0);
+    }
+
+    /// <summary>外野手が取りに行く絵の撮影用の場面（issue #3651）: フェンスの前で跳ぶ／下がりながら捕る（球が左手側・右手側）。</summary>
+    [Theory]
+    [InlineData("wall-leap-center-lab", 0)]
+    [InlineData("fly-back-run-catch-right-lab", -1)]
+    [InlineData("fly-back-run-catch-left-lab", 1)]
+    public void EffortScenes_ShowTheirPictureOnTheFirstPlateAppearance(string id, int side)
+    {
+        Assert.True(DebugScenarioLoader.LoadFromRepoOrEmpty().TryGet(id, out var def), $"{id} が無い");
+        var built = ScenarioBuilder.Build(def, new GameContext { CaptureTimelines = true, CapturePitches = true }, 1UL);
+        var prog = new MatchProgression(built.Away, built.Home, built.Ctx, built.Seed, built.Start);
+        Assert.True(prog.Advance());
+        var tl = prog.PlayLog[^1].Timeline!;
+        if (side == 0) { Assert.Equal(FieldPosition.CenterField, tl.WallLeapBy); return; }
+
+        Assert.Equal(PlateAppearanceResult.InPlayOut, prog.PlayLog[^1].Result);
+        var play = PlayTimelineAdapter.ToPlaybackPlay(tl);
+        var seg = play.Ball.First(b => b is EndpointBallSegment eb && eb.Kind == BallSegmentKind.Flight);
+        var carry = tl.Moves.Single(m => m.Profile == MoveProfile.RunOut);
+        Assert.Equal(seg.T1, carry.T0, 2);
+        Assert.Equal(side, Math.Sign(SignedBallSide(play, carry.Role, seg.T1 - 0.3, seg, seg.T1 - seg.T0)));
+    }
+
+    /// <summary>走る向きから見た球の来る側[度]（正＝左手側）。</summary>
+    private static double SignedBallSide(PlaybackPlay play, FieldPosition who, double t, PlaybackBallSegment seg, double tEnd)
+    {
+        var pa = PlaybackEvaluator.FielderAt(play, who, t - 1.0 / 60).Pos;
+        var pb = PlaybackEvaluator.FielderAt(play, who, t + 1.0 / 60).Pos;
+        var end = seg.At(tEnd);
+        var back = seg.At(Math.Max(0, tEnd - 0.1));
+        var ang = (Math.Atan2(back.Y - end.Y, back.X - end.X) - Math.Atan2(pb.Y - pa.Y, pb.X - pa.X)) * 180 / Math.PI;
+        while (ang > 180) ang -= 360;
+        while (ang < -180) ang += 360;
+        return ang;
     }
 
     private static double Dist2(PlaybackVec p, PlaybackBall b) => (p.X - b.X) * (p.X - b.X) + (p.Y - b.Y) * (p.Y - b.Y);

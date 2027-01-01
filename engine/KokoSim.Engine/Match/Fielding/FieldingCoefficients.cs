@@ -61,7 +61,7 @@ public sealed record FieldingCoefficients
     /// （1.0 を超えるのはグラブ・飛びつきで届く分の猶予）。内野手と分けたのは、共通の係数を上げると加速の無い内野手の
     /// ポップフライまで捕りやすくなり、内野フライのアウトが帯（1試合2〜4本）を超えたため（CI 実測 4.15本）。
     /// </summary>
-    public double OutfieldCatchReachFactor { get; init; } = 1.08;
+    public double OutfieldCatchReachFactor { get; init; } = 1.06;
 
     /// <summary>その守備位置の空中捕球の予算倍率（外野手は <see cref="OutfieldCatchReachFactor"/>、ほかは <see cref="CatchReachFactor"/>）。</summary>
     public double CatchReachFactorFor(KokoSim.Engine.Match.Field.FieldPosition position)
@@ -77,13 +77,15 @@ public sealed record FieldingCoefficients
     /// 減る秒＝<see cref="WallCatchPenaltySeconds"/>×(1 − フェンスまでの距離/この値)（フェンス上で最大・ゾーンの縁で0）。
     /// 本塁打を削った打球（柵を越えなかった大飛球・フェンス直撃）を<b>外野フライのアウトではなくフェンス際の長打</b>へ
     /// 振り替えるための物理量。浅い外野フライ・外野の間の打球は変わらない。0以下＝無効。
-    /// <para>校正値 10m・3.0s（issue #976）: フェンス上で3秒・5m手前で1.5秒減る。全外野フライに効く
+    /// <para>校正値 10m・1.0s（issue #3651・2027-01-02 オーナー決定）: フェンス上で1秒・5m手前で0.5秒減る。
+    /// はじめの 3.0s（#976）は、余裕で先に着ける打球まで捕れなくしていた（フェンスから0.5〜5mのフライを3%しか捕らない＝
+    /// 落下点で待っている外野手の目の前に落ちる）。減った得点は <see cref="OutfieldCatchReachFactor"/> 1.08→1.06 で戻した。全外野フライに効く
     /// <see cref="CatchReachFactor"/> を下げる案（0.845）より、同じ得点の戻しで打率の上がりが小さい。</para>
     /// </summary>
     public double WallCatchZoneM { get; init; } = 10.0;
 
     /// <summary>フェンス上（フェンスまでの距離0）での空中捕球の時間の減り[s]。<see cref="WallCatchZoneM"/> 参照。</summary>
-    public double WallCatchPenaltySeconds { get; init; } = 3.0;
+    public double WallCatchPenaltySeconds { get; init; } = 1.0;
 
     /// <summary>フェンスまでの距離 <paramref name="distanceToFenceM"/>[m] の落下点で空中捕球の時間から引く秒（0以上）。</summary>
     public double WallCatchPenalty(double distanceToFenceM)

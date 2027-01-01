@@ -1651,6 +1651,27 @@ namespace KokoSim.Unity.Match
             return false;
         }
 
+        /// <summary>
+        /// 下がりながら捕る外野フライの収録（issue #3651・オーナー要望 2027-01-02「半身で下がりながら片手で捕球」）。
+        /// 球の方を見ながら走って、片手を伸ばして捕る収録を、球が来る側で選ぶ。R90 が左を見る収録（<see cref="FieldDiveAnchors"/> の注記・#2966）。
+        /// </summary>
+        private int RunningFlyCatchAnchor(PlaybackPlay play, FieldPosition who, float tc, PlaybackBallSegment seg, double tLocal)
+            => FieldCatchAnchorIndex(BallOnLeftWhenRunning(play, who, tc - 0.3f, seg, tLocal)
+                ? "AA_Baseball_Defender_Movement_Run_R90_To_Catching_Type01"
+                : "AA_Baseball_Defender_Movement_Run_L90_To_Catching_Type01");
+
+        /// <summary>走る向きから見て、球が左手側（左投げは裏返る）から来るか。</summary>
+        private bool BallOnLeftWhenRunning(PlaybackPlay play, FieldPosition who, float t, PlaybackBallSegment seg, double tEnd)
+        {
+            var pa = PlaybackEvaluator.FielderAt(play, who, t - LocoSampleDt).Pos;
+            var pb = PlaybackEvaluator.FielderAt(play, who, t + LocoSampleDt).Pos;
+            var end = seg.At(tEnd);
+            var back = seg.At(System.Math.Max(0.0, tEnd - 0.1));
+            float ang = Vector2.SignedAngle(
+                new Vector2((float)(pb.X - pa.X), (float)(pb.Y - pa.Y)), new Vector2((float)(back.X - end.X), (float)(back.Y - end.Y)));
+            return ang * ClipSideSign(who) > 0f;
+        }
+
         /// <summary>走りながら掬う外野ゴロの捕球の収録の候補（issue #1079・見比べで選ぶ）。</summary>
         public enum OutfieldRunThroughPick
         {
@@ -2054,7 +2075,8 @@ namespace KokoSim.Unity.Match
                     aerialResolved = true;
                     if (catchMargin < 0f)
                     {
-                        if (catchMargin <= -MissMarginSeconds) continue;   // 抜けた当たり＝誰も触らない
+                        // 抜けた当たり＝誰も触らない。フェンスの前で跳んで届かない打球（issue #3651）は、遅れの大きさによらず跳ぶ
+                        if (catchMargin <= -MissMarginSeconds && play.WallLeapBy == null) continue;
                         kind = FieldCatchKind.DiveMiss;
                     }
                 }
@@ -2080,6 +2102,7 @@ namespace KokoSim.Unity.Match
                     bestD = float.MaxValue;
                     foreach (var pos in AllFieldPositions)
                     {
+                        if (kind == FieldCatchKind.DiveMiss && play.WallLeapBy is { } leaper && pos != leaper) continue;
                         var p = PlaybackEvaluator.FielderAt(play, pos, tc).Pos;
                         float d = new Vector2((float)(p.X - end.X), (float)(p.Y - end.Y)).magnitude;
                         if (d < bestD) { bestD = d; who = pos; }
@@ -2117,7 +2140,7 @@ namespace KokoSim.Unity.Match
                     && play.FenceHitAt is { } fenceHitAt && tc >= (float)fenceHitAt - 1e-3f;
                 if (caromCatch) app = CaromApproach(SpeedOf(play, who, tc - 0.4f));
                 int anchor;
-                bool runThroughCatch = false;
+                bool runThroughCatch = false, runningFly = false;
                 if (kind == FieldCatchKind.Fumble) anchor = SelectFumbleSide(play, who, tc, seg);
                 else if (kind == FieldCatchKind.Tunnel) anchor = TunnelAnchor;
                 else if (kind == FieldCatchKind.Miss)
@@ -2125,7 +2148,8 @@ namespace KokoSim.Unity.Match
                 else if (kind == FieldCatchKind.Drop)
                 {
                     // 高さ×近づき方で普通の捕球と同じ収録を選ぶ（落とすのは球の側で描く）
-                    anchor = SelectFieldCatch(h, app);
+                    if (aerial && IsOutfield(who) && RunsThroughCatch(play, who, tc)) { runningFly = true; anchor = RunningFlyCatchAnchor(play, who, tc, seg, tLocal); }
+                    else anchor = SelectFieldCatch(h, app);
                     if (anchor < 0) anchor = SelectFieldCatch(h, CatchApproach.Still);
                     if (anchor < 0) { kind = FieldCatchKind.Fumble; anchor = SelectFumbleSide(play, who, tc, seg); }
                 }
@@ -2133,9 +2157,10 @@ namespace KokoSim.Unity.Match
                 {
                     // 着地した球が野手の側へ弾み、それを走りながら掬う打球（engine が弾みの区間を足した＝issue #1084）は
                     // 届かない芝居を出さない＝弾んだ球の捕球（走りながら掬う収録）に任せる
-                    if (FollowedByShortHop(play, seg)) { _missDiag = $"届かない候補: {who} →弾んだ球を掬う"; continue; }
+                    if (play.WallLeapBy == null && FollowedByShortHop(play, seg)) { _missDiag = $"届かない候補: {who} →弾んだ球を掬う"; continue; }
                     // 追う向きで収録を選ぶ（issue #1084）。横っ飛び・スライディングは使わない（#674）
-                    app = MissApproachAt(play, who, tc - 0.4f, seg, tLocal);
+                    // フェンスの前（issue #3651）は、どちらから来ても跳ぶ
+                    app = play.WallLeapBy != null ? CatchApproach.Back : MissApproachAt(play, who, tc - 0.4f, seg, tLocal);
                     anchor = SelectFieldMiss(app);
                     _missDiag = $"届かない候補: {who} 距離={bestD:F2}m 近づき方={app}→{FieldDiveAnchors[anchor].Clip}";
                 }
@@ -2143,7 +2168,13 @@ namespace KokoSim.Unity.Match
                 {
                     // ぎりぎり届く飛球は「間に合わせ方」で選ぶ（高さの主軸より優先）
                     anchor = aerial ? SelectFieldDive(catchMargin, app) : -1;
-                    if (anchor >= 0) kind = FieldCatchKind.Dive;
+                    // 下がりながら捕る外野フライ（issue #3651）: engine が捕る瞬間まで減速しない形にした打球だけ
+                    if (aerial && !isThrow && IsOutfield(who) && RunsThroughCatch(play, who, tc))
+                    {
+                        runningFly = true;
+                        anchor = RunningFlyCatchAnchor(play, who, tc, seg, tLocal);
+                    }
+                    else if (anchor >= 0) kind = FieldCatchKind.Dive;
                     else
                     {
                         anchor = SelectFieldCatch(h, app);
@@ -2200,12 +2231,12 @@ namespace KokoSim.Unity.Match
                 bool aerialCatch = !isThrow && !missBy.HasValue && eb != null && eb.Kind == BallSegmentKind.Flight
                     && (kind == FieldCatchKind.Catch || kind == FieldCatchKind.Dive || kind == FieldCatchKind.Drop);
                 // 落下点で待って、上から降ってくる球を頭の上で捕る。落とす球も同じ構え（構えで落球が先に分からない）
-                bool underFly = aerialCatch && kind != FieldCatchKind.Dive && PicksUnderFly(app, seg, tLocal);
+                bool underFly = aerialCatch && !runningFly && kind != FieldCatchKind.Dive && PicksUnderFly(app, seg, tLocal);
                 if (underFly) { anchor = FieldCatchAnchorIndex(UnderFlyClip); an = AnchorOf(kind, anchor); }
                 if (aerialCatch)
                 {
                     double tg = underFly ? UnderFlyCrossLocalT(seg, an.GloveY, tLocal) : AerialGloveCrossLocalT(seg, an.GloveY, tLocal);
-                    if (!underFly && (kind == FieldCatchKind.Catch || kind == FieldCatchKind.Drop))
+                    if (!underFly && !runningFly && (kind == FieldCatchKind.Catch || kind == FieldCatchKind.Drop))
                     {
                         // 捕る高さ＝その時刻の engine の球の高さ。グラブが下りきれない低さなら、低く捕る収録へ選び直す
                         // （低いライナーを胸の高さの収録で捕ると、球を1m以上持ち上げることになる・issue #1858）
