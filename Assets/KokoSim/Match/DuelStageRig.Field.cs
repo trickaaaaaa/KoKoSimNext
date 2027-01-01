@@ -7121,9 +7121,9 @@ namespace KokoSim.Unity.Match
                     FixBatterPose();
                     AlignBat();
                     PoseBatterStance(true);
-                    ApplyBatGrip(true);
+                    ApplyBatGrip(true);   // 順序は Tick・ResetBatterToStance と同じ（ここで AlignBat を足さない）
                 }
-                AlignBat();   // 地面に置いたバットを手へ戻す
+                else AlignBat();   // 地面に置いたバットを手へ戻す
             }
             // 走行クリップのまま伏せると、次の打席の頭で走っている投手が出る
             Restore(_pitcher, _pitcherSnap);
