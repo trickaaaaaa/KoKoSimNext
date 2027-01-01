@@ -2770,6 +2770,14 @@ namespace KokoSim.Unity.Match
         /// 「はっきり外れたコースだけ方向クリップへ移る」ようにする閾値で、実測の並びから 0.08 と置いた。
         /// </summary>
         private const float CatchSelectionBias = 0.08f;
+
+        /// <summary>
+        /// 下からすくう捕り方（Catching_D）にする高さ[m]（本塁面で、これより低い球）。ふつうの捕り方は0.35mまで自然に届き、0.30mより低いと
+        /// 球がミットのふちに隠れる（2027-01-01 両方を並べて決めた・issue #3614）。ゾーンの下端は0.50m＝普通の低めの球ではすくわない。
+        /// </summary>
+        private const float CatchScoopBelowM = 0.33f;
+        /// <summary><see cref="CatchAnchors"/> の、下からすくう捕り方の添字。</summary>
+        private const int CatchScoopIndex = 2;
         // 球審ストライクコールのアンカー同期（#333の積み残し／#353）。
         //
         // 他の役者と同じ方式＝「クリップ内の実測アンカーが、球の時計上の狙った瞬間に一致する」よう
@@ -3412,10 +3420,10 @@ namespace KokoSim.Unity.Match
         /// 距離は本塁面の左右・高さで測る（奥行きの差は延長15ms＝2cm未満なので効かない）。
         /// 乱数を引かない純粋な選択＝同じコースなら常に同じクリップ（決定論）。
         ///
-        /// 基準は<b>狙い位置</b>（<see cref="DuelPitchFlight.AimX"/>/<see cref="DuelPitchFlight.AimY"/>。
-        /// issue #396）＝捕手は投球前からその狙いを知っているので、構え（クリップ選択）に使ってよい。
-        /// 実着弾位置は使わない（投球前に実着弾へ寄せると「捕手が未来を知っている」ことになり、
-        /// リリース後の残差の体寄せ（<see cref="FixCatcherPose"/>）の効果を自分で潰す）。
+        /// 高さは<b>実際に来る高さ</b>（<see cref="DuelPitchFlight.PlateY"/>）で見る（issue #3614）。以前は狙いの高さで選んでいて、低めを狙って
+        /// 真ん中へ来た球を、ワンバウンドをすくう形のまま真ん中の高さで捕っていた。捕球のクリップは捕る最大0.21秒前に始まる＝
+        /// 球を見てから選んでいる間合いなので、先を知っているようには見えない。投げる前から決まる左右の構え
+        /// （<see cref="StanceCatcherToAim"/>）は、狙い（<see cref="DuelPitchFlight.AimX"/>・issue #396）のまま。
         /// 基準のx は <see cref="StanceCatcherToAim"/> が体を寄せた後の位置（<see cref="CatcherBaseX"/>＋狙いのx）。
         /// 寄せる前の基準で選ぶと、体が狙いへ寄るぶんとクリップ側のミット相対位置で**横ずれを二重に数え**、
         /// 狙い −0.30 でミットが約 −0.56（狙いより 0.26m 外）になる（issue #1264③）。横は体寄せが受け持つので、
@@ -3431,13 +3439,14 @@ namespace KokoSim.Unity.Match
             if (!catcherCatches || _catcher == null || _catchClips == null) return -1;
 
             float px = pitch?.AimX ?? 0f;
-            float py = pitch?.AimY ?? DefaultPlateY;
+            float py = pitch?.PlateY ?? DefaultPlateY;
+            if (py < CatchScoopBelowM && _catchClips[CatchScoopIndex] != null) return CatchScoopIndex;
             float catcherX = CatcherBaseX + (pitch?.AimX ?? 0f);
             int best = -1;
             float bestCost = float.MaxValue;
             for (int i = 0; i < CatchAnchors.Length; i++)
             {
-                if (_catchClips[i] == null) continue;
+                if (_catchClips[i] == null || i == CatchScoopIndex) continue;
                 var m = CatchAnchors[i].Mitt;
                 float dx = px - (catcherX + m.x);
                 float dy = py - m.y;
@@ -3498,6 +3507,15 @@ namespace KokoSim.Unity.Match
             u = u * u * (3f - 2f * u);   // なめらかに寄って、なめらかに止まる
             SetActorXZ(_catcher, Mathf.Lerp(_aimSlideFromX, _aimSlideToX, u), _cal.CatcherZ);
             if (_aimSlideT >= _aimSlideDur) _aimSlideT = -1f;
+        }
+
+        /// <summary>テスト用（issue #3614）: 捕手のいまの捕球クリップ・ミットのくぼみと捕る点の距離[m]・球が捕る点へ着いたか。</summary>
+        internal (string Clip, float PocketToBallM, bool Arrived) CatchFormForTest()
+        {
+            var mitt = FindCatcherMitt();
+            float d = mitt == null ? float.NaN
+                : Vector3.Distance(_root.transform.InverseTransformPoint(mitt.TransformPoint(MittPocketBallLocal)), _ballCatchPoint);
+            return (_catcher?.Clip != null ? _catcher.Clip.name : "", d, _ballT < 0f || _ballT >= _ballArrival);
         }
 
         /// <summary>テスト用: 捕手の構えの横の位置（BasePos.x）。</summary>
