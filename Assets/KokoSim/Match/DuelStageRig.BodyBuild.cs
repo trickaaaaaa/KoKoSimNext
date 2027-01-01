@@ -18,14 +18,17 @@ namespace KokoSim.Unity.Match
         /// <summary>いまの打者の体つき（0＝細身〜1＝がっしり）。</summary>
         public float BatterBuild { get => _batterBuild; set { _batterBuild = value; SetBuild(_batter, value); } }
 
-        /// <summary>守備側9人の体つきを渡す。交代で変わるので打席の頭ごとに呼ぶ。</summary>
+        /// <summary>守備側9人の体つきとグラブの色を渡す。交代で変わるので打席の頭ごとに呼ぶ。</summary>
         public void SetDefenseBuilds(DuelFieldIdentity defense) { _defenseBuilds = defense; ApplyDefenseBuilds(); }
 
         private void ApplyDefenseBuilds()
         {
             if (_defenseBuilds == null) return;
             foreach (var kv in _defenseBuilds.Defense)
-                SetBuild(kv.Key == FieldPosition.Pitcher ? _pitcher : kv.Key == FieldPosition.Catcher ? _catcher : _fieldCast.TryGetValue(kv.Key, out var a) ? a : null, (float)kv.Value.Build);
+            {
+                var actor = kv.Key == FieldPosition.Pitcher ? _pitcher : kv.Key == FieldPosition.Catcher ? _catcher : _fieldCast.TryGetValue(kv.Key, out var a) ? a : null;
+                SetBuild(actor, (float)kv.Value.Build); SetGloveLeather(actor, kv.Value.Glove);
+            }
         }
 
         /// <summary>名前の分からない脇役（サヨナラで駆け寄る選手など）の体つき。10人に3人ほどをがっしりに。</summary>
