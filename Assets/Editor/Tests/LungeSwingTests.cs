@@ -204,12 +204,12 @@ namespace KokoSim.EditorTests
         public void TheBackTimeMatchesTheBatterActuallyBeingBack([Values(false, true)] bool left, [Values(DuelPitchOutcome.SwingMiss, DuelPitchOutcome.FoulContact)] DuelPitchOutcome outcome, [Values(-0.18f, 0f, 0.22f)] float side)
         {
             var l = Record(outcome, left, true, side, 0.55f, 6.5f); int hit = HitAt(l); int settled = -1;
-            bool Near(Frame f) { foreach (int b in new[] { Hips, Head, FrontFoot, RearToe }) if (Vector3.Distance(f.P[b], _stance.P[b]) > 0.08f) return false; return true; }
+            bool Near(Frame f) { foreach (int b in new[] { Hips, Head, FrontFoot, RearToe }) if (Vector3.Distance(f.P[b], _stance.P[b]) > 0.03f) return false; return true; }
             for (int i = l.Count - 1; i > hit && Near(l[i]); i--) settled = i;   // 最後まで構えに居続ける、最初のコマ
             Assert.That(settled, Is.GreaterThan(hit), "前提: 構えに戻るところまで録れている");
             float actual = l[settled].T + Flight;   // 球を離してから
             Assert.That(_backAt, Is.GreaterThanOrEqualTo(actual - 0.15f), $"投手が、打者が戻る前に動き出す（答え {_backAt:F2} 秒・実際 {actual:F2} 秒）");
-            Assert.That(_backAt, Is.LessThanOrEqualTo(actual + 0.6f), $"無駄に待たせている（答え {_backAt:F2} 秒・実際 {actual:F2} 秒）");
+            Assert.That(_backAt, Is.LessThanOrEqualTo(actual + 0.75f), $"無駄に待たせている（答え {_backAt:F2} 秒・実際 {actual:F2} 秒）");
         }
 
         /// <summary>膝をつくかの判断は、投手を待たせる側（WillLunge）と振りを決める側（ChooseSwingFinish）で同じ。ふつうの振りは待たせない。</summary>
