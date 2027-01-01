@@ -206,6 +206,25 @@ namespace KokoSim.EditorTests
             }
         }
 
+        /// <summary>
+        /// 「片足で止まって腕を隠す左腕」が跳んで着くとき、後から着く足のつま先は、先に着いた足と同じ向き（オーナー指摘 2027-01-02「着地の瞬間、左足が外向いている」）。
+        /// 着く直前に、つま先が外から後ろ（127度）まで回っていた。地面に近づいてからずっと見る。
+        /// </summary>
+        [Test]
+        public void StillBalance_LandsWithBothFeetPointingTheSameWay([Values(false, true)] bool left)
+        {
+            using var rig = NewRig(left); var form = PitcherForms.Load(PitcherFormKind.StillBalance, false); rig.SetPitchingForm(form); var s = rig.SamplePitchingForm(form); float down = PitchingFormChecks.StrideHop(s).Down;
+            float ground = s.Where(x => x.Time > down).Min(x => x.PivotFoot.y), near = s.First(x => x.Time > down - 0.1f && x.PivotFoot.y < ground + 0.08f).Time; int seen = 0;
+            for (float t = near; t < down + 0.35f; t += 0.02f, seen++)
+            {
+                rig.PosePitcherAt(0f); rig.PosePitcherAt(t);
+                float Toe(HumanBodyBones foot, HumanBodyBones toe) { var v = rig.PitcherFrame.ToForm(rig.PitcherAnimator.GetBoneTransform(toe).position - rig.PitcherAnimator.GetBoneTransform(foot).position); return Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg; }
+                float a = Toe(HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes), b = Toe(HumanBodyBones.RightFoot, HumanBodyBones.RightToes);
+                Assert.That(Mathf.Abs(Mathf.DeltaAngle(a, b)), Is.LessThan(20f), $"{t:0.00}秒 左足 {a:0}度・右足 {b:0}度");
+            }
+            Assert.That(seen, Is.GreaterThan(10));
+        }
+
         /// <summary>どの投げ方でも、胸が腰に置いていかれない（オーナー指摘 2027-01-01「肩が後ろに入りすぎなのかな？」。「深く沈む速球派」が77度あった）。</summary>
         [Test]
         public void EveryForm_TurnsTheChestWithTheHips([ValueSource(nameof(All))] PitcherFormKind kind)
