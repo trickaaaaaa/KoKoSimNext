@@ -50,6 +50,9 @@ namespace KokoSim.Unity.Match
 
         internal const int Channels = 8;
 
+        /// <summary>ある値から次の値までの差。ひじ・ひざの向き（<see cref="Swivel"/>）は角度なので、近いほうへ回る差＝170度と−170度の間は20度。</summary>
+        internal static float Step(int channel, float from, float to) => channel == 6 ? Mathf.DeltaAngle(from, to) : to - from;
+
         /// <summary>向きのずれを回転にする（x＝利き腕側・y＝上・z＝本塁側 の座標）。</summary>
         public static Quaternion ToRotation(Vector3 turn)
         {
@@ -168,7 +171,7 @@ namespace KokoSim.Unity.Match
 
         /// <summary>
         /// この時刻のずれ。キーの間は行き過ぎない3次の曲線（単調なエルミート）でつなぐ＝
-        /// キーの値より大きくはみ出さず、折れ曲がりもしない。
+        /// キーの値より大きくはみ出さず、折れ曲がりもしない。ひじ・ひざの向きは近いほうへ回してつなぐ（遠回りすると、間のコマで腕が1回転する）。
         /// </summary>
         public PitchingFormPose Evaluate(PitchingFormPart part, float t)
         {
@@ -181,8 +184,11 @@ namespace KokoSim.Unity.Match
             float u2 = u * u, u3 = u2 * u;
             var pose = new PitchingFormPose();
             for (int c = 0; c < PitchingFormPose.Channels; c++)
-                pose[c] = (2f * u3 - 3f * u2 + 1f) * ValueAt(keys, hi - 1, c) + (u3 - 2f * u2 + u) * h * SlopeAt(keys, hi - 1, c)
-                    + (3f * u2 - 2f * u3) * ValueAt(keys, hi, c) + (u3 - u2) * h * SlopeAt(keys, hi, c);
+            {
+                float from = ValueAt(keys, hi - 1, c);
+                pose[c] = from + (3f * u2 - 2f * u3) * PitchingFormPose.Step(c, from, ValueAt(keys, hi, c))
+                    + (u3 - 2f * u2 + u) * h * SlopeAt(keys, hi - 1, c) + (u3 - u2) * h * SlopeAt(keys, hi, c);
+            }
             return pose;
         }
 
@@ -195,7 +201,7 @@ namespace KokoSim.Unity.Match
             if (i < 0 || i >= k.Count) return 0f;
             float h0 = TimeAt(k, i) - TimeAt(k, i - 1), h1 = TimeAt(k, i + 1) - TimeAt(k, i);
             if (h0 < 1e-6f || h1 < 1e-6f) return 0f;
-            float d0 = (ValueAt(k, i, c) - ValueAt(k, i - 1, c)) / h0, d1 = (ValueAt(k, i + 1, c) - ValueAt(k, i, c)) / h1;
+            float d0 = PitchingFormPose.Step(c, ValueAt(k, i - 1, c), ValueAt(k, i, c)) / h0, d1 = PitchingFormPose.Step(c, ValueAt(k, i, c), ValueAt(k, i + 1, c)) / h1;
             if (d0 * d1 <= 0f) return 0f;
             float w0 = 2f * h1 + h0, w1 = h1 + 2f * h0;
             return (w0 + w1) / (w0 / d0 + w1 / d1);
