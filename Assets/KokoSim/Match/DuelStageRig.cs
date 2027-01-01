@@ -4417,6 +4417,7 @@ namespace KokoSim.Unity.Match
                 }
                 RtnAfter(true);             // 返球のつなぎ・足・球（issue #3296）
                 HbAfter(true, deltaTime);   // 死球の場面の骨の補正（issue #3306）。AlignBat の後＝バットも上書きする
+                TurnBatterArmRoll();        // 手のひねりを前腕の補助の骨へ分ける。手の向きが決まった後
                 if (!_bcOn) SampleBatTrail();      // AlignBat の**後**＝組み上がったバットの端点を採る
             }
             else { RtnAfter(false); HbAfter(false, deltaTime); }
