@@ -1133,6 +1133,7 @@ public static class CoefficientsLoader
         public double RunningTopSpeedFactor { get; set; } = D.RunningTopSpeedFactor;
         public double BaseTurnSeconds { get; set; } = D.BaseTurnSeconds;
         public double ExtraBaseMarginSeconds { get; set; } = D.ExtraBaseMarginSeconds;
+        public double SecondBaseMarginSeconds { get; set; } = D.SecondBaseMarginSeconds;
         public double AptitudeNeutral { get; set; } = D.AptitudeNeutral;
         public double AptitudeSlopePerPoint { get; set; } = D.AptitudeSlopePerPoint;
         public double AptitudeSlopeBelowNeutral { get; set; } = D.AptitudeSlopeBelowNeutral;
@@ -1282,6 +1283,7 @@ public static class CoefficientsLoader
             RunningTopSpeedFactor = RunningTopSpeedFactor,
             BaseTurnSeconds = BaseTurnSeconds,
             ExtraBaseMarginSeconds = ExtraBaseMarginSeconds,
+            SecondBaseMarginSeconds = SecondBaseMarginSeconds,
             AptitudeNeutral = AptitudeNeutral,
             AptitudeSlopePerPoint = AptitudeSlopePerPoint,
             AptitudeSlopeBelowNeutral = AptitudeSlopeBelowNeutral,

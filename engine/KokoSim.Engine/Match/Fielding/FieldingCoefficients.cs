@@ -586,6 +586,15 @@ public sealed record FieldingCoefficients
     /// </summary>
     public double ExtraBaseMarginSeconds { get; init; } = 0.40;
 
+    /// <summary>
+    /// 打者走者が<b>二塁</b>を狙う判断マージン[s]（二塁への所要＋この値 ≤ 二塁への送球到達 なら二塁を陥れる。issue #3651・
+    /// 2027-01-02 オーナー指摘「二塁までいけるんちゃうかという打球でも一塁ストップがある」）。
+    /// 以前は三塁と同じ <see cref="ExtraBaseMarginSeconds"/>（0.40）で、送球より0.4秒以上早く着けるときしか狙わなかった。
+    /// 送球を捕ってタッチする間があるので、送球より0.1秒遅れて着く打球まで狙う（それより際どい打球は止まる）。
+    /// 三塁は据え置き（下げると二塁打が三塁打へ移る）。
+    /// </summary>
+    public double SecondBaseMarginSeconds { get; init; } = -0.10;
+
     // --- 打球のバウンド（Issue #63 / OPEN-QUESTIONS Q14）: 着地後も物理層で軌道を継続する ---
 
     /// <summary>接地の反発係数 e（硬式球×内野土/芝の平均）。バウンド頂点は e² で減衰する。</summary>

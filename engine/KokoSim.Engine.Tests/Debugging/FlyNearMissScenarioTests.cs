@@ -81,6 +81,33 @@ public sealed class FlyNearMissScenarioTests
         Assert.Equal(side, Math.Sign(SignedBallSide(play, carry.Role, seg.T1 - 0.3, seg, seg.T1 - seg.T0)));
     }
 
+    /// <summary>打った直後から走り出す（issue #3651）の撮影用の場面: 20m以上走って、弾んだ球を走りながら掬う。</summary>
+    [Fact]
+    public void RunAtContact_StartsRightAway()
+    {
+        Assert.True(DebugScenarioLoader.LoadFromRepoOrEmpty().TryGet("of-run-at-contact-lab", out var def));
+        var built = ScenarioBuilder.Build(def, new GameContext { CaptureTimelines = true, CapturePitches = true }, 1UL);
+        var prog = new MatchProgression(built.Away, built.Home, built.Ctx, built.Seed, built.Start);
+        Assert.True(prog.Advance());
+        var tl = prog.PlayLog[^1].Timeline!;
+        var fly = tl.Ball.First(b => b.Kind == BallSegmentKind.Flight);
+        Assert.Contains(tl.Ball, b => b.Kind == BallSegmentKind.Bounce && Math.Abs(b.T0 - fly.T1) < 1e-3);
+        var run = tl.Moves.Where(m => m.Role == FieldPosition.CenterField).OrderBy(m => m.T0).First();
+        Assert.True(run.T0 - fly.T0 < 0.5, $"出足 {run.T0 - fly.T0:F2}s");
+    }
+
+    /// <summary>二塁を狙う判断（issue #3651）の撮影用の場面: 打者が二塁へ行き、送球と競って滑り込む。</summary>
+    [Fact]
+    public void SecondBaseHustle_SlidesInJustAheadOfTheTag()
+    {
+        Assert.True(DebugScenarioLoader.LoadFromRepoOrEmpty().TryGet("second-base-hustle-lab", out var def));
+        var built = ScenarioBuilder.Build(def, new GameContext { CaptureTimelines = true, CapturePitches = true }, 1UL);
+        var prog = new MatchProgression(built.Away, built.Home, built.Ctx, built.Seed, built.Start);
+        Assert.True(prog.Advance());
+        Assert.Equal(PlateAppearanceResult.Double, prog.PlayLog[^1].Result);
+        Assert.Contains(ContestedSlides.Apply(prog.PlayLog[^1].Timeline!).Runners, r => r.Label == "打" && r.Slide);
+    }
+
     /// <summary>走る向きから見た球の来る側[度]（正＝左手側）。</summary>
     private static double SignedBallSide(PlaybackPlay play, FieldPosition who, double t, PlaybackBallSegment seg, double tEnd)
     {

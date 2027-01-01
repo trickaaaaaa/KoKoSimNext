@@ -220,12 +220,15 @@ public sealed class MissedFlyChaseTests
     public void NearTheWall_PickedUpAtTheLanding_LeapsShortAndPicksUpTheRebound()
     {
         // 着地の瞬間に拾う打球は、壁際で減速して着くと「落下点で待って捕ったのに安打」の絵になる（issue #3651）。
-        // 壁のすぐ前では走りながら掬わず、跳んで届かずに跳ね返りを拾う（くわしくは OutfieldEffortTests）
-        var tl = BuildWithCoeff(MissedFlyAtWall(-0.25, beforeFenceM: 2.0, rollSeconds: 0.0));
+        // 壁のすぐ前では走りながら掬わず、跳んで届かずに跳ね返りを拾う（くわしくは OutfieldEffortTests）。
+        // 守備位置から壁際までは約35m＝滞空 5.4 秒の打球で見る
+        const double hang = 5.4;
+        var tl = BuildWithCoeff(MissedFlyAtWall(-0.25, beforeFenceM: 2.0, rollSeconds: 0.0) with { HangTimeSeconds = hang, FieldedAtSeconds = hang });
         var leg = Assert.Single(Legs(tl, FieldPosition.CenterField));
         Assert.NotEqual(MoveProfile.RunIn, leg.Profile);
         Assert.Equal(FieldPosition.CenterField, tl.WallLeapBy);
-        Assert.True(leg.T1 > LandAt + 0.3, $"壁際への到着 {leg.T1:F2}s が着地 {LandAt:F2}s とほぼ同じ");
+        var landAt = TimelineBuilder.ContactAt + hang;
+        Assert.True(leg.T1 >= landAt + 0.24, $"壁際への到着 {leg.T1:F2}s が着地 {landAt:F2}s とほぼ同じ");
     }
 
     [Fact]

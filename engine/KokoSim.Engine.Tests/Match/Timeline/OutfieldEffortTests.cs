@@ -50,7 +50,7 @@ public sealed class OutfieldEffortTests
         var tl = Build(PickedAtLanding(beforeFenceM, -0.2));
         Assert.Equal(FieldPosition.CenterField, tl.WallLeapBy);
         var leg = Assert.Single(Legs(tl));
-        Assert.InRange(leg.T1 - LandAt, 0.35, 0.61);
+        Assert.InRange(leg.T1 - LandAt, 0.24, 0.40);
         var after = tl.Ball.Where(b => b.T0 >= LandAt - 1e-9).OrderBy(b => b.T0).Take(2).ToArray();
         Assert.Equal(BallSegmentKind.Bounce, after[0].Kind);
         Assert.True(after[0].To.Z > after[0].From.Z, "球が奥へ抜けていない");

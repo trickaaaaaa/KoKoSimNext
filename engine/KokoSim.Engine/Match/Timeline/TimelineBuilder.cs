@@ -4657,9 +4657,9 @@ public static partial class TimelineBuilder
     /// <summary>落下点からフェンスまでがこの距離[m]より近い打球を、「跳んで届かず跳ね返りを拾う」絵にする（issue #3651）。</summary>
     private const double WallReboundZoneM = 4.0;
     /// <summary>跳ね返りを拾う時刻の、着地からの遅れ[s]の下限・上限（判定の遅れ＋<see cref="WallReboundExtraSeconds"/> をこの幅へ収める）。</summary>
-    private const double WallReboundMinSeconds = 0.40, WallReboundMaxSeconds = 0.60, WallReboundExtraSeconds = 0.25;
-    /// <summary>拾ってから投げ始めるまでに残す秒。</summary>
-    private const double WallReboundThrowLeadSeconds = 0.35;
+    private const double WallReboundMinSeconds = 0.32, WallReboundMaxSeconds = 0.36, WallReboundExtraSeconds = 0.25;
+    /// <summary>拾ってから球が手を離れるまでに残す秒（投げる動きは離す約0.5秒前から始まる。足りないと、しゃがんだ姿勢から1コマで投げる構えへ跳ぶ）。</summary>
+    private const double WallReboundThrowLeadSeconds = 0.62;
     /// <summary>グラブの先を抜けた球が、落下点から奥へ進む距離の上限[m]（これより近い壁には当たって戻る）。</summary>
     private const double WallReboundMaxOutM = 2.0;
 
@@ -4677,8 +4677,9 @@ public static partial class TimelineBuilder
         if (play.CatchMarginSeconds is not { } margin || total < RunThroughMinLegM || range < 1e-6) return null;
         var latest = readyAt - WallReboundThrowLeadSeconds;
         var tp = Math.Max(landAt + Math.Clamp(WallReboundExtraSeconds - margin, WallReboundMinSeconds, WallReboundMaxSeconds), startT + total / speed);
-        tp = Math.Min(tp, latest);
-        if (tp - landAt < 0.30 || total / (tp - startT) > speed * 1.0001) return null;
+        // 握り替えの速い野手は投げ始めが早い＝拾うのも早める。早められる下限は着地の0.25秒後（これより早いと、待って捕った絵に戻る）
+        tp = Math.Max(Math.Min(tp, latest), landAt + 0.25);
+        if (readyAt - tp < 0.30 || total / (tp - startT) > speed * 1.0001) return null;
         var outM = Math.Clamp(wallClearanceM, 0.3, WallReboundMaxOutM);
         var far = new TimelinePoint(landing.X + landing.X / range * outM, landing.Z + landing.Z / range * outM);
         var turnAt = landAt + (tp - landAt) * 0.45;

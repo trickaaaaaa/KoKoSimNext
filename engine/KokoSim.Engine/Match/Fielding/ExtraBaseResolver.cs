@@ -395,7 +395,7 @@ public static class ExtraBaseResolver
         var toSecond = batterToFirstSeconds + perBase;
         var toThird = toSecond + perBase;
 
-        if (toSecond + c.ExtraBaseMarginSeconds > ThrowArrivesAt(field.SecondBase))
+        if (toSecond + c.SecondBaseMarginSeconds > ThrowArrivesAt(field.SecondBase))
         {
             return BattedBallResult.Single;
         }

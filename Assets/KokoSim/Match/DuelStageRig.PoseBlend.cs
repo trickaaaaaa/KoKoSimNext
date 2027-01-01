@@ -22,6 +22,8 @@ namespace KokoSim.Unity.Match
         private const float PoseBlendBeforeCatchSec = 0.04f;
         /// <summary>フェンスまでこれより近い野手はつながない[m]。混ざった姿勢は手の向きが読めず、指先がフェンスへ入る（0.2秒で走る距離＋手の届く距離）。</summary>
         private const float PoseBlendFenceM = 3.5f;
+        /// <summary>フェンスの前で跳ね返りを拾い、深くしゃがんだ姿勢から投げる構えへ起き上がるまでの長さ[秒]（issue #3651）。</summary>
+        private const float WallLeapThrowBlendSec = 0.28f;
         /// <summary>飛びとみなす、腰のずれ[m]・腰の向き[度]・関節の角度[度]。</summary>
         private const float PoseJumpHipsM = 0.06f, PoseJumpHipsDeg = 12f, PoseJumpJointDeg = 18f;
 
@@ -113,9 +115,10 @@ namespace KokoSim.Unity.Match
             bool cut = b.Seen && !fading && !looped && (a.Clip != b.Clip || Mathf.Abs(a.Time - b.Time) > 0.25f);
             // つなぎの途中でまた切り替わったら、飛びが小さくても必ず取り直す。控えてある差は前の収録を基準にした量で、
             // 新しい収録へそのまま足すと行き過ぎる（歩き→横歩き→歩き と1コマだけ挟まる一塁手で、頭が32cm飛んだ）
-            bool again = cut && b.Running;
+            bool again = cut && b.Running, leapThrow = false;
             if (again) b.Running = false;
-            if (cut && (again || PoseJumped(b, hips, hipsRot)) && BodyClearanceAt(stand.x, stand.z) > PoseBlendFenceM)
+            if (cut && (again || PoseJumped(b, hips, hipsRot))
+                && (BodyClearanceAt(stand.x, stand.z) > PoseBlendFenceM || (leapThrow = pos is { } leaper && ThrowsAfterWallLeap(leaper, t))))
             {
                 float gap = headBone == null ? 0f : Vector3.Distance(root.InverseTransformPoint(headBone.position) - stand, b.ShownHead);
                 float untilCatch = float.PositiveInfinity;
@@ -124,7 +127,7 @@ namespace KokoSim.Unity.Match
                         if (e.Pos == p && e.TCatch > t) untilCatch = Mathf.Min(untilCatch, e.TCatch - t);
                 // 二塁を踏みながら投げる野手は、踏む瞬間に足がベースに乗っていること
                 if (_stepThrow.On && pos == _stepThrow.Who && _stepThrow.TStep > t) untilCatch = Mathf.Min(untilCatch, _stepThrow.TStep - t);
-                b.Seconds = PoseBlendSeconds(gap, untilCatch);
+                b.Seconds = leapThrow ? WallLeapThrowBlendSec : PoseBlendSeconds(gap, untilCatch);
                 b.Start = t; b.Running = true;
                 for (int i = 1; i < BlendBones; i++) if (b.Bones[i] != null) b.Offset[i] = Quaternion.Inverse(b.Raw[i]) * b.Shown[i];
                 b.HipsOffset = b.ShownHips - hips; b.HipsRotOffset = b.ShownHipsRot * Quaternion.Inverse(hipsRot);

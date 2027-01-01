@@ -651,6 +651,24 @@ scenarios:
     outs: 0
     seed: 2026010412 # issue #3651
 
+  - id: of-run-at-contact-lab
+    name: 守備検証・打った直後から走り、弾んだ球を走りながら掬う（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 2026041440 # issue #3651
+
+  - id: second-base-hustle-lab
+    name: 走塁検証・打者が二塁まで行き、送球と競って滑り込む（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 2026020312 # issue #3651
+
   - id: fly-back-run-catch-right-lab
     name: 守備検証・下がりながら捕る・球は右手側（1回表無死）
     away: { school: "AI:tier=C", score: 0 }
