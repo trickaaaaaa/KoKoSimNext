@@ -108,6 +108,8 @@ public static partial class TimelineBuilder
         private double? firstThrowArriveAt = null;
         // 悪送球を拾い直してアウト（issue #815）: 逸れた球の止まる点・止まる時刻・拾う役と時刻・アウトの時刻。
         private TimelinePoint? recoveredLanding = null;
+        // それた送球が一塁の脇を通る時刻（issue #3602）。塁へ正着しない球なので、受け手の急ぎ度の期限をここから採る。
+        private double? recoveredPassAt = null;
         private double recoveredBallDeadAt = 0.0;
         private FieldPosition? recoveredRole = null;
         private double recoveredPickupAt = 0.0;
@@ -469,7 +471,24 @@ public static partial class TimelineBuilder
                         var errantRest = Overshoot(fieldPoint, firstBase, scatterM);
                         var flightToFirst = LegSeconds(Distance(fieldPoint, firstBase), FirstThrowSpeedOf(play));
                         var t0 = Math.Max(fieldedAt, physicalArrive - flightToFirst);
-                        var deadAt = t0 + LegSeconds(Distance(fieldPoint, errantRest), FirstThrowSpeedOf(play));
+                        var flightToRest = LegSeconds(Distance(fieldPoint, errantRest), FirstThrowSpeedOf(play));
+                        // 拾い直しに掛かる秒（球が塁の脇を通ってからアウトまで）。自分で拾う＝塁の前の立ち位置から球まで走って塁へ戻る／
+                        // バックアップが拾う＝塁への短い送球
+                        var selfSpeed = Math.Max(4.0, Find(fielders, firstBaseCoverer)?.Attributes.SprintSpeedMps ?? 4.0);
+                        var backupArm = Find(fielders, ThrowRecovery.BackupRole(1))?.Attributes.ThrowSpeedMps ?? ThrowSpeedOf(play);
+                        var backSeconds = Distance(errantRest, firstBase) / selfSpeed;
+                        var recoverSeconds = play.RecoveredThrowByBackup
+                            ? flightToRest - flightToFirst + LegSeconds(Distance(errantRest, firstBase), backupArm)
+                            : Distance(FirstBaseCoverPoint(field, fieldPoint), errantRest) / selfSpeed + backSeconds;
+                        // 受け手が一塁へ着くまで球を持って待つ（issue #3602。ほかの枝の #672 と同じ扱い）。待たないと、投手が来る前の
+                        // 無人の一塁へ投げ、球が約0.9秒転がったままになる。上限は、そこから拾い直しても走者到達の少し前にアウトにできる時刻
+                        // （バックアップの形は判定のアウトの時刻）＝判定の「間に合う」を覆さない。
+                        if (coverReadyAt is { } throwReady)
+                        {
+                            var outLimit = play.RecoveredThrowByBackup ? ContactAt + recoveredOut : runnerAnchor - ReceiverSetSeconds;
+                            t0 = Math.Max(t0, Math.Min(throwReady + ReceiverSetSeconds, outLimit - recoverSeconds) - flightToFirst);
+                        }
+                        var deadAt = t0 + flightToRest;
                         ball.Add(new BallSegment
                         {
                             Kind = BallSegmentKind.Throw,
@@ -479,13 +498,13 @@ public static partial class TimelineBuilder
                         });
                         var outAt = Math.Max(ContactAt + recoveredOut, deadAt);
                         recoveredLanding = errantRest;
+                        recoveredPassAt = t0 + flightToFirst;
                         recoveredBallDeadAt = deadAt;
                         recoveredOutAt = outAt;
                         if (play.RecoveredThrowByBackup)
                         {
                             // バックアップが拾って一塁へ返す: 一塁で待つ一塁カバーへの短い送球の到達＝アウト
                             var backupRole = ThrowRecovery.BackupRole(1);
-                            var backupArm = Find(fielders, backupRole)?.Attributes.ThrowSpeedMps ?? ThrowSpeedOf(play);
                             var relayT0 = Math.Max(deadAt, outAt - LegSeconds(Distance(errantRest, firstBase), backupArm));
                             ball.Add(new BallSegment
                             {
@@ -504,12 +523,10 @@ public static partial class TimelineBuilder
                             // （判定の往復 2×逸れ幅÷脚力 の戻り半分と同じ式。issue #1735）。
                             recoveredRole = firstBaseCoverer;
                             recoveredReturnTo = firstBase;
-                            var selfSpeed = Math.Max(4.0, Find(fielders, firstBaseCoverer)?.Attributes.SprintSpeedMps ?? 4.0);
-                            var backSeconds = Distance(errantRest, firstBase) / selfSpeed;
                             // 一塁へ走り込む途中の投手カバーは、判定の往復式（塁にいる前提）より塁へ着くのが遅い（issue #672 と同じ事情）。
-                            // 着いてから往復できる時刻までアウトの絵を遅らせる（上限は走者到達の少し前＝判定の「間に合う」を覆さない）。
+                            // 着いて球が届いてから往復できる時刻までアウトの絵を遅らせる（上限は走者到達の少し前＝判定の「間に合う」を覆さない）。
                             if (coverReadyAt is { } selfReady)
-                                outAt = Math.Max(outAt, Math.Min(selfReady + 2.0 * backSeconds, runnerAnchor - ReceiverSetSeconds));
+                                outAt = Math.Max(outAt, Math.Min(selfReady + ReceiverSetSeconds + recoverSeconds, runnerAnchor - ReceiverSetSeconds));
                             recoveredOutAt = outAt;
                             recoveredPickupAt = Math.Max(deadAt, outAt - backSeconds);
                         }
@@ -1032,7 +1049,7 @@ public static partial class TimelineBuilder
                     }
                     else if (task == FielderTask.CoverBase)
                     {
-                        paceDeadline = (ThrowArriveAtBase(ball, a.Target) ?? resolvedAt) - CoverSetSeconds;
+                        paceDeadline = ((a.Target == "first" ? recoveredPassAt : null) ?? ThrowArriveAtBase(ball, a.Target) ?? resolvedAt) - CoverSetSeconds;
                     }
                     else if (task is FielderTask.Backup or FielderTask.Cutoff)
                     {

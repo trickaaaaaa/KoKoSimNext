@@ -942,6 +942,17 @@ scenarios:
     outs: 0
     seed: 20300597 # issue #3434: 四死球率の調整で選び直し／issue #2994: 旧 20263149 はファーストフライにずれたため選び直し（3-1。CaptureScenarioFirstPlayTests が見張る）
 
+  # 一塁手の送球がそれ、一塁カバーの投手が拾い直してアウト（issue #3602）。投手が着いてから球が届く。最初の打席がその打球（2球目）。
+  # 係数変更で解が動いたら選び直す（CaptureScenarioFirstPlayTests が赤くなる。約1万5千シードに1件しか無い）
+  - id: if-errant-toss-cover-lab
+    name: 守備検証・ファーストゴロの送球がそれ、カバーの投手が拾い直してアウト（1回表二死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:strength=50", score: 0 }
+    inning: 1
+    top: true
+    outs: 2
+    seed: 20327180
+
   # ピッチャーフライを投手が追って捕る（投手の足が滑って見えた件）。最初の打席が投手への飛球（初球）。
   # チームは呼び出し側シード 1 で組む前提（if-grounder-1b-cover-lab と同じ顔ぶれ）
   - id: p-fly-lab

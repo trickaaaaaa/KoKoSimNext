@@ -2128,6 +2128,15 @@ captures:
     video: {from: start, to: end, fps: 30}
     probes: [FielderIdleDiag, FielderRunDiag, SideCatchDiag]
 
+  # それた送球を一塁カバーの投手が拾い直す（issue #3602）。無人の一塁へ投げない＝球が届くとき投手が一塁に着いている
+  - id: errant-toss-cover-3602
+    name: "ファーストゴロの送球がそれ、カバーの投手が拾い直してアウト（投手が着いてから球が届く・issue #3602）"
+    scenario: if-errant-toss-cover-lab
+    manager: home
+    shots: [release, release+0.25, judgement]
+    video: {from: catch-0.5, to: judgement+1.0, fps: 30}
+    probes: [FielderDiag]
+
   # ピッチャーフライを追う投手の足（滑って見えた件）。slip は走りの足の滑りの実測
   - id: p-fly-run
     name: "ピッチャーフライを追って捕る投手（連番・足の滑りの実測）"

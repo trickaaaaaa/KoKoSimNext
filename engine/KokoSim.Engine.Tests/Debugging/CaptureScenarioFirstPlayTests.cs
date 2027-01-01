@@ -15,7 +15,7 @@ namespace KokoSim.Engine.Tests.Debugging;
 /// <summary>
 /// 撮影用の場面（data/debug/scenarios.yaml）が、<b>最初の1打席で狙いの結果を出す</b>こと（issue #2994）。
 /// 係数や選手の生成が変わって結果がずれたら赤くなる→シードを選び直す。
-/// 見張る場面: home-tag-out-lab・if-grounder-1b-cover-lab・fb-stretch-lab・fb-stretch-runner-lab・p-fly-lab・p-fly-lab-fast・dropped-third-strike-ai-lab。
+/// 見張る場面: home-tag-out-lab・if-grounder-1b-cover-lab・if-errant-toss-cover-lab・fb-stretch-lab・fb-stretch-runner-lab・p-fly-lab・p-fly-lab-fast・dropped-third-strike-ai-lab。
 /// </summary>
 public sealed class CaptureScenarioFirstPlayTests
 {
@@ -57,6 +57,20 @@ public sealed class CaptureScenarioFirstPlayTests
         forced.ForceNext(def.ResolveForce());
         Assert.True(forced.Advance());
         Assert.Equal(PlateAppearanceResult.Single, forced.PlayLog[^1].Result);
+    }
+
+    /// <summary>一塁手の送球がそれ、カバーの投手が拾い直してアウト（issue #3602）。球が届くとき、投手はもう一塁に着いている。</summary>
+    [Fact]
+    public void ErrantTossToTheCoverer_FirstPlateAppearance_IsPickedUpByThePitcherWhoIsAlreadyThere()
+    {
+        var (prog, tl) = FirstPlay(Def("if-errant-toss-cover-lab"), ScenarioBuilder.DeclaredSeedTeamBase);
+        Assert.True(prog.PlayLog[^1].ThrowRecovered, "送球がそれて拾い直した打席でない（シードを選び直す）");
+        var thrown = Assert.Single(tl!.Ball, b => b.Kind == BallSegmentKind.Throw);
+        Assert.Equal(FieldPosition.FirstBase, thrown.FromRole);
+        var carry = Assert.Single(tl.Ball, b => b.Kind == BallSegmentKind.Carry);
+        Assert.Equal(FieldPosition.Pitcher, carry.FromRole);
+        var cover = tl.Moves.Where(m => m.Role == FieldPosition.Pitcher && m.Task == FielderTask.CoverBase).OrderBy(m => m.T1).First();
+        Assert.True(cover.T1 <= thrown.T1, $"投手が一塁に着くのは {cover.T1:F2}s、送球が届くのは {thrown.T1:F2}s");
     }
 
     [Fact]
