@@ -234,16 +234,17 @@ namespace KokoSim.EditorTests
 
         /// <summary>膝をつくかの判断は、投手を待たせる側（WillLunge）と振りを決める側（ChooseSwingFinish）で同じ。ふつうの振りは待たせない。</summary>
         [Test]
-        public void TheWaitAndTheKneeAgree([Values(false, true)] bool left, [Values(DuelPitchOutcome.SwingMiss, DuelPitchOutcome.FoulContact, DuelPitchOutcome.Take)] DuelPitchOutcome outcome, [Values(140f, 125f)] float kmh)
+        public void TheWaitAndTheKneeAgree([Values(false, true)] bool left, [Values(DuelPitchOutcome.SwingMiss, DuelPitchOutcome.FoulContact, DuelPitchOutcome.Take)] DuelPitchOutcome outcome, [Values(140f, 125f)] float kmh, [Values(90f, 140f)] float exitKmh)
         {
             _rig = new DuelStageRig(); if (!_rig.Available) { _rig.Dispose(); _rig = null; Assert.Ignore("DuelStageRig が組めない（素体/クリップ未導入の端末）"); }
             _rig.EnsureSize(320, 180); _rig.SetHandedness(left, false); for (int i = 0; i < 24; i++) _rig.Tick(Pose);
             _rig.PreviousPitchKmh = 140f; var pitch = new DuelPitchFlight(0.2f * (left ? -1f : 1f), 0.55f, 0.2f, 0.55f, Flight, 0.2f, 0.3f, kmh);
+            if (outcome == DuelPitchOutcome.FoulContact) _rig.BattedExitKmh = exitKmh;   // engine の本当の初速（issue #3637）。強いファウルでは膝をつかない＝待たせない
             bool waits = _rig.WillLunge(outcome, pitch, outcome == DuelPitchOutcome.FoulContact ? new ArcSegment(0, 0, 0, 1.0, -16f, 34f, 18f) : null, false);
             _rig.OnPitchWindup(Flight); for (float t = 0f; t < DuelStageRig.WindupSeconds - 1e-4f; t += Pose) _rig.Tick(Pose);
             _rig.OnPitchReleased(-1f, outcome, pitch, outcome == DuelPitchOutcome.FoulContact ? new ArcSegment(0, 0, 0, 1.0, -16f, 34f, 18f) : null);
             Assert.That(_rig.LungeSwing, Is.EqualTo(waits), "待つ球と膝をつく球がずれた");
-            Assert.That(waits, Is.EqualTo(outcome != DuelPitchOutcome.Take && kmh <= 128f), "前の球より12km/h以上遅い空振り・ファウルだけ");
+            Assert.That(waits, Is.EqualTo(kmh <= 128f && (outcome == DuelPitchOutcome.SwingMiss || (outcome == DuelPitchOutcome.FoulContact && exitKmh <= 110f))), "前の球より12km/h以上遅い空振りと、弱いファウルだけ");
         }
 
         /// <summary>早送りなどで次の球が早く来て、立ち上がる途中で足上げに入っても、体は跳ばない。</summary>
