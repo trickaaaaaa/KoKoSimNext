@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Core;
+using KokoSim.Engine.Debugging;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
+using KokoSim.Engine.Match.Tactics;
 using KokoSim.Engine.Match.Timeline;
 using KokoSim.Engine.Match.Timeline.Playback;
 using KokoSim.Engine.Nation;
@@ -86,6 +88,54 @@ namespace KokoSim.EditorTests
                 }
                 finally { rig.Dispose(); }
             }
+        }
+
+        /// <summary>初球からバントの指示を出し続け、打ち上げて終わった打席を集める。</summary>
+        private static List<PlaybackPlay> BuntPops(PitchBattingOverride sign, int want)
+        {
+            var list = new List<PlaybackPlay>();
+            for (ulong g = 1; g <= 200 && list.Count < want; g++)
+            {
+                var rng = new Xoshiro256Random(g + 900);
+                var prog = new MatchProgression(StrengthTeamFactory.Create(50, "A", rng), StrengthTeamFactory.Create(50, "H", rng), new GameContext { CaptureTimelines = true, CapturePitches = true }, g,
+                    new ScenarioStart { Inning = 3, IsTop = true, Outs = sign == PitchBattingOverride.SafetyBunt ? 2 : 0, OnFirst = sign == PitchBattingOverride.Bunt, OnThird = sign == PitchBattingOverride.Squeeze });
+                for (int k = 0; k < 12 && prog.PlayLog.Count == 0; k++) { prog.SetPitchBattingOverride(true, sign); prog.AdvancePitch(); }
+                if (prog.PlayLog.Count > 0 && prog.Current?.Play is { } p && p.Result.StartsWith("小フライ")) list.Add(p);
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// バントを打ち上げたとき、捕手が捕る前に守備ビューへ切り替わる（issue #3605）。捕って終わりで投げる区間が無いので、上限の1.45秒まで
+        /// 対決ビューに残り、守備ビューが1コマしか出ていなかった（だれも捕っていないのにアウトになる）。
+        /// </summary>
+        [TestCase(PitchBattingOverride.SafetyBunt)]
+        [TestCase(PitchBattingOverride.Bunt)]
+        [TestCase(PitchBattingOverride.Squeeze)]
+        public void BuntPop_HandsOverBeforeTheCatcherCatchesIt(PitchBattingOverride sign)
+        {
+            var pops = BuntPops(sign, 3);
+            Assert.That(pops.Count, Is.EqualTo(3), "前提: 打ち上げた打席がある");
+            foreach (var p in pops)
+            {
+                float caught = (float)(p.Ball[1].T1 - p.Ball[0].T1), max = MatchLiveController.BattedMaxWatchFor(p);
+                Assert.That(max, Is.LessThanOrEqualTo(caught - 0.45f), $"{p.Result}: 捕るのは当たって{caught:F2}秒、切り替えは遅くて{max:F2}秒");
+                Assert.That(max, Is.GreaterThanOrEqualTo(MatchLiveController.BattedMinWatchFor(p)));
+            }
+        }
+
+        /// <summary>送球の無いアウトのフライ・ライナーも、捕る0.5秒前には（それより早く捕るならすぐに）切り替わる（issue #3605）。</summary>
+        [Test]
+        public void CaughtFlies_HandOverBeforeTheCatch()
+        {
+            Collect(); int seen = 0;
+            foreach (var p in _others)
+            {
+                if (p.Ball.Count != 2 || FirstHeld(p) != null || !p.Judgements.Any(j => j.Kind == JudgementKind.Out)) continue;
+                seen++; float caught = (float)(p.Ball[1].T1 - p.Ball[0].T1);
+                Assert.That(MatchLiveController.BattedMaxWatchFor(p), Is.LessThanOrEqualTo(Mathf.Max(0f, caught - 0.5f) + 1e-4f), $"{p.Result}: 捕るのは当たって{caught:F2}秒");
+            }
+            Assert.That(seen, Is.GreaterThan(10), "前提: 捕って終わりのフライがある");
         }
 
         private static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;

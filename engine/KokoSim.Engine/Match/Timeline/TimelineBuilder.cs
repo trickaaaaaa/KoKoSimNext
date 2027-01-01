@@ -88,6 +88,12 @@ public static partial class TimelineBuilder
     /// へ昇格済み（issue bunt-no-take-on-ball-pitches。判定層のライナー併殺判定と共有する単一ソース＝判定と絵を
     /// 食い違わせない）。</summary>
     private const double BuntPopApexM = 3.0;
+    /// <summary>バント: 小フライの絵の滞空秒（issue #3605）。バットの高さ約0.9mから頂点3.0mまで上がり、捕手が頭の上（約1.9m）で捕るまでの
+    /// 自由落下の秒（0.65＋0.47）に合わせた値。判定の秒（<see cref="BaserunningCoefficients.BuntPopHangSeconds"/>＝0.55）で描くと、球が
+    /// 実際の倍の速さで上下し、捕手が前へ出るところも映らない。絵だけの値＝一塁走者が戻れるかの判定は 0.55 のまま（結果は変わらない）。</summary>
+    private const double BuntPopDrawnHangSeconds = 1.15;
+    /// <summary>バント: 小フライの捕手が、球を見上げてから走り出すまでの秒（絵だけ）。当たった瞬間から歩き出すと小走りに見える。</summary>
+    private const double BuntPopCatcherReactionSeconds = 0.35;
     /// <summary>バント: 結果と矛盾しないための到達順の最小マージン[s]（矛盾ガード。他ビルダーと同じ作法）。</summary>
     private const double BuntThrowGuardSeconds = 0.15;
 
@@ -1328,7 +1334,7 @@ public static partial class TimelineBuilder
         string resultText;
         var popFielded = BuntResolver.PopFieldedPoint(c);
         var popPt = new TimelinePoint(popFielded.X, popFielded.Z);
-        var catchAt = ContactAt + c.BuntPopHangSeconds;
+        var catchAt = ContactAt + Math.Max(c.BuntPopHangSeconds, BuntPopDrawnHangSeconds);
         ball.Add(new BallSegment
         {
             Kind = BallSegmentKind.Flight, T0 = ContactAt, T1 = catchAt, From = Home, To = popPt,
@@ -1336,7 +1342,7 @@ public static partial class TimelineBuilder
         });
         moves.Add(new FielderMove
         {
-            Role = FieldPosition.Catcher, T0 = ContactAt, T1 = catchAt, To = popPt, Task = FielderTask.FieldBall,
+            Role = FieldPosition.Catcher, T0 = ContactAt + BuntPopCatcherReactionSeconds, T1 = catchAt, To = popPt, Task = FielderTask.FieldBall,
         });
         resolvedAt = catchAt;
         resultText = "小フライ";
