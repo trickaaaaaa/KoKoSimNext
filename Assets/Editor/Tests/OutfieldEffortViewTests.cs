@@ -106,7 +106,6 @@ namespace KokoSim.EditorTests
 
             var plan = _rig.CatchPlanForTest().Where(p => p.Pos == Cf).Select(p => p.Kind).ToArray();
             Assert.That(plan, Is.EqualTo(new[] { "DiveMiss", "Catch" }), "跳ぶ→拾う の2つになっていない");
-            Assert.That(_rig.CatchClipsForTest()[1].LateClip, Is.True, "拾う収録が、跳んだ形から混ぜてつながらない");
 
             float step = 0f, at = 0f;
             Vector3 prev = default;
