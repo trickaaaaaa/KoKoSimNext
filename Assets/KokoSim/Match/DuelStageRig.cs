@@ -1180,6 +1180,9 @@ namespace KokoSim.Unity.Match
         {
             public GameObject Go;
             public Animator Animator;
+            /// <summary>袖の付け根の骨（<see cref="TurnSleeves"/>）。初めて使うときに1回だけ探す。</summary>
+            public WpArm ArmR, ArmL;
+            public bool ArmsFound;
             public PlayableGraph Graph;
             public AnimationClipPlayable Playable;
             public AnimationClip Clip;
@@ -1342,12 +1345,14 @@ namespace KokoSim.Unity.Match
             if (node == null)
             {
                 a.Graph.Evaluate(dt);
+                TurnSleeves(a);
                 return;
             }
             var mirrored = node.localScale;
             node.localScale = Vector3.one;
             try { a.Graph.Evaluate(dt); }
             finally { node.localScale = mirrored; }
+            TurnSleeves(a);   // 収録は袖の付け根の骨を動かさない＝書き直すたびに合わせる（design-18 §3.5.1d）
         }
 
         public DuelStageRig()
@@ -4436,6 +4441,7 @@ namespace KokoSim.Unity.Match
                 RtnAfter(true);             // 返球のつなぎ・足・球（issue #3296）
                 HbAfter(true, deltaTime);   // 死球の場面の骨の補正（issue #3306）。AlignBat の後＝バットも上書きする
                 TurnBatterArmRoll();        // 手のひねりを前腕の補助の骨へ分ける。手の向きが決まった後
+                TurnSleeves(_batter); TurnSleeves(_pitcher); TurnSleeves(_catcher);   // 腕を直し終えた向きに、袖の付け根を合わせる
                 if (!_bcOn) SampleBatTrail();      // AlignBat の**後**＝組み上がったバットの端点を採る
             }
             else { RtnAfter(false); HbAfter(false, deltaTime); }
@@ -4796,6 +4802,10 @@ namespace KokoSim.Unity.Match
                 DuelPitcherArmSlot.Apply(_pitcher.Animator, _pitcher.Time, _root.transform.position,
                     _pitcher.Mirrored ? _pitcher.MirrorNode : null);
             FixPitchingForm();
+            RaisePitcherShoulders();   // 腕の上がりに合わせて肩も上げる。腕の向きが決まった後（design-18 §3.5.1d）
+            KeepElbowFromBehind();     // ひじが背中側に入りすぎない
+            LayThrowingArmBack();      // 投げる肩の回旋（しなり）
+            TurnSleeves(_pitcher);
         }
 
         /// <summary>投手の頭（打者の視線の狙点）。</summary>

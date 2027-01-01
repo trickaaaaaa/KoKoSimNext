@@ -72,7 +72,8 @@ namespace KokoSim.EditorTests
                 foreach (var (name, arm) in new[] { ("投げる腕", p.Throwing), ("グラブの腕", p.Glove) })
                 {
                     Assert.That(arm.TwistDeg, Is.LessThanOrEqualTo(25f), $"{name}: 二の腕のねじれ t={p.Time:F2}");
-                    Assert.That(arm.SleeveGirth, Is.GreaterThanOrEqualTo(0.85f), $"{name}: 袖の付け根の太さ t={p.Time:F2}");
+                    // 2027-01-01 に袖の付け根を3mm細くした（design-18 §3.5.1d）＝同じだけ細っても割合は大きく出る（前 0.76cm・今 0.88cm）
+                    Assert.That(arm.SleeveGirth, Is.GreaterThanOrEqualTo(0.83f), $"{name}: 袖の付け根の太さ t={p.Time:F2}");
                     Assert.That(arm.CuffTwistDeg, Is.LessThan(90f), $"{name}: 袖口がつぶれて手首の肌が突き出る t={p.Time:F2}");
                 }
             }

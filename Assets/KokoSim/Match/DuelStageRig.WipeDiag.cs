@@ -116,11 +116,11 @@ namespace KokoSim.Unity.Match
             _wpSuit.BakeMesh(_wpBake, true); var vs = _wpBake.vertices;
             if (_wpRing[side] == null)
             {
-                int iu = System.Array.IndexOf(_wpSuit.bones, ru); var bp = _wpSuit.sharedMesh.bindposes[iu]; float sc = ru.lossyScale.y; var o = _wpSuit.sharedMesh.vertices; var wt = _wpSuit.sharedMesh.boneWeights; var l = new List<int>();
+                int iu = System.Array.IndexOf(_wpSuit.bones, ru), ir = System.Array.IndexOf(_wpSuit.bones, arm.SleeveRoll); var bp = _wpSuit.sharedMesh.bindposes[iu]; float sc = ru.lossyScale.y; var o = _wpSuit.sharedMesh.vertices; var wt = _wpSuit.sharedMesh.boneWeights; var l = new List<int>();
                 for (int i = 0; i < o.Length; i++)
                 {
                     var q = bp.MultiplyPoint3x4(o[i]) * sc; float a = Vector3.Dot(q, arm.ArmAxis), r = (q - arm.ArmAxis * a).magnitude;
-                    if (a > 0.03f && a < 0.09f && r < 0.14f && wt[i].boneIndex0 == iu) { l.Add(i); _wpRing0[side] += r; }
+                    if (a > 0.03f && a < 0.09f && r < 0.14f && (wt[i].boneIndex0 == iu || wt[i].boneIndex0 == ir)) { l.Add(i); _wpRing0[side] += r; }
                 }
                 _wpRing[side] = l.ToArray(); _wpRing0[side] /= Mathf.Max(1, l.Count);
             }
