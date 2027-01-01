@@ -101,6 +101,8 @@ namespace KokoSim.EditorTools
                 Through("投げた手が、踏み出した足の太ももを通り抜ける", ThrowingHandToThigh, ThighRoom);
                 Through("投げた腕が、グラブの腕を通り抜ける", ArmToArm, ArmRoom);
             }
+            var twisted = form.Where(x => x.Time > releaseTime - 0.5f && x.Time < releaseTime).OrderByDescending(ChestBehindHips).FirstOrDefault();
+            if (twisted != null && ChestBehindHips(twisted) > ChestBehindLimit) found.Add(new Finding(twisted.Time, $"胸が腰に置いていかれる（ひねりの差 {ChestBehindHips(twisted):0}度）"));
             return found.OrderBy(f => f.Time).ToList();
 
             void Through(string text, Func<PitchingFormSample, float> gap, float room)
@@ -176,6 +178,16 @@ namespace KokoSim.EditorTools
 
         /// <summary>球を離した後に見る長さ[収録の秒]と、あけておく幅[m]（骨の芯から芯。太もも・前腕の太さの分）。</summary>
         internal const float FollowWindow = 0.45f, ThighRoom = 0.09f, ArmRoom = 0.08f;
+
+        /// <summary>胸と腰のひねりの差の上限[度]。これを超えて胸が後ろに残ると、しなった手が背中の向こうへ突き出て「肩が後ろに入りすぎ」に見える（オーナー指摘 2027-01-01）。</summary>
+        internal const float ChestBehindLimit = 60f;
+
+        /// <summary>胸が腰より何度後ろに残っているか（両肩の線と両方の股関節の線を、体の縦の軸から見た差）。</summary>
+        internal static float ChestBehindHips(PitchingFormSample x)
+        {
+            var up = (x.Neck - x.Hips).normalized; Vector3 hips = Vector3.ProjectOnPlane(x.PivotHip - x.StrideHip, up), chest = Vector3.ProjectOnPlane(x.ThrowShoulder - x.GloveShoulder, up);
+            return Vector3.Angle(hips, chest);
+        }
 
         /// <summary>投げる腕のひじから指の付け根の先までと、踏み出した足の太ももの近さ[m]。</summary>
         internal static float ThrowingHandToThigh(PitchingFormSample x) => SegmentToSegment(x.ThrowElbow, Beyond(x.ThrowElbow, x.ThrowHand, 0.09f), x.StrideHip, x.StrideKnee);

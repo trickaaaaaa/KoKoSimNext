@@ -113,6 +113,27 @@ namespace KokoSim.EditorTests
             Assert.IsEmpty(PitchingFormChecks.Run(s, basis, release, rig.UsualBallReleaseClipTime).Select(f => $"{f.Time:0.00} {f.Text}"), kind.ToString());
         }
 
+        /// <summary>どの投げ方でも、胸が腰に置いていかれない（オーナー指摘 2027-01-01「肩が後ろに入りすぎなのかな？」。「深く沈む速球派」が77度あった）。</summary>
+        [Test]
+        public void EveryForm_TurnsTheChestWithTheHips([ValueSource(nameof(All))] PitcherFormKind kind)
+        {
+            using var rig = NewRig(); var form = PitcherForms.Load(kind, false); float release = rig.UsualBallReleaseClipTime + form.ReleaseShift;
+            var most = rig.SamplePitchingForm(form).Where(x => x.Time > release - 0.5f && x.Time < release).Max(PitchingFormChecks.ChestBehindHips);
+            Assert.That(most, Is.InRange(25f, PitchingFormChecks.ChestBehindLimit), kind.ToString());
+        }
+
+        /// <summary>胸だけを後ろに残した形は、点検で見つかる。</summary>
+        [Test]
+        public void Checks_FindAChestLeftBehind()
+        {
+            using var rig = NewRig(); var form = new PitchingForm(); float release = rig.UsualBallReleaseClipTime;
+            foreach (var part in new[] { PitchingFormPart.Waist, PitchingFormPart.Chest })
+                foreach (var (t, turn) in new[] { (2.5f, 0f), (2.85f, 22f), (2.9f, 22f), (3.03f, 0f) }) form.SetKey(part, t, new PitchingFormPose { Turn = new Vector3(0f, turn, 0f) });
+            var basis = rig.SamplePitchingForm(new PitchingForm());
+            bool Left(PitchingForm f) => PitchingFormChecks.Run(rig.SamplePitchingForm(f), basis, release, release).Any(x => x.Text.Contains("胸が腰に置いていかれる"));
+            Assert.That(Left(form), Is.True); Assert.That(Left(new PitchingForm()), Is.False);
+        }
+
         /// <summary>直す前の収録は、手が太ももを通り抜け、両腕が重なる（＝上の検査が、本当にその場面を見ている）。</summary>
         [Test]
         public void TheRecording_ItselfFailsThoseChecks()
