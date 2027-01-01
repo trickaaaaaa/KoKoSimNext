@@ -298,7 +298,8 @@ namespace KokoSim.Unity.Records
             if (count > 0)
             {
                 (wins.Value, wins.Unit, wins.Year) = (count.ToString(), "勝", year);
-                (wins.Who, wins.When) = (SchoolsIn(year, matches), year + "年");
+                // 区切りに2校が混ざる年（3月に転任）でも、カードの欄は狭いので夏を戦った学校だけを出す（表の学校の帯と同じ）
+                (wins.Who, wins.When) = (SchoolNameFor(TournamentKind.Summer, year - FirstYear + 1), year + "年");
             }
 
             var career = RecordRoom.CareerCandidates(GameSession.Current.Stats.Career);
