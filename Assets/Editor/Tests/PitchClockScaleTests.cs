@@ -95,5 +95,22 @@ namespace KokoSim.EditorTests
             Assert.IsTrue(MatchLiveController.IsTacticsAccepting(false, true, false, true));
             Assert.IsTrue(MatchLiveController.IsTacticsAccepting(true, false, false, true));
         }
+
+        /// <summary>膝をつく振りのあと（issue #3636）: 打者が構えに戻ってから、投手が動き出す。等速・2倍速は足し、4倍速は今のまま。</summary>
+        [Test]
+        public void LungeWait_HoldsThePitcherUntilTheBatterIsBack([Values(0.5f, 1f, 2f)] float speed, [Values(false, true)] bool foul)
+        {
+            float callAt = 1.09f, interval = DuelStageRig.DefaultPitchInterval + (foul ? DuelStageRig.FoulReturnExtraSeconds : DuelStageRig.ReturnThrowExtraSeconds);
+            float next = interval + MatchLiveController.LungeWaitExtra(speed, interval, callAt);
+            Assert.GreaterOrEqual(next - DuelStageRig.WindupSeconds, callAt + DuelStageRig.LungeRecoverSeconds - 1e-3f, "投手の動き出しが、打者の立ち上がりより先");
+            Assert.GreaterOrEqual(next, interval, "縮めはしない");
+        }
+
+        [Test]
+        public void LungeWait_LeavesFastSpeedAndLongGapsAlone()
+        {
+            Assert.AreEqual(0f, MatchLiveController.LungeWaitExtra(4f, 2f, 1.09f), "4倍速は今のまま");
+            Assert.AreEqual(0f, MatchLiveController.LungeWaitExtra(1f, 20f, 1.09f), "もう十分長い間は足さない");
+        }
     }
 }

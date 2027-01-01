@@ -1,3 +1,4 @@
+using KokoSim.Engine.Match.Timeline.Playback;
 using UnityEngine;
 
 namespace KokoSim.Unity.Match
@@ -22,6 +23,18 @@ namespace KokoSim.Unity.Match
         // 収録は、立ったあと構えの向きを通り越して捕手側へ50度あまり回り込む。そのままだと、横を向いて立ち、最後に向き直して見える
         // （オーナー指摘 2027-01-01）。立ち上がる間に、前の足を軸に少しずつ投手側へ戻す[度]と、その区間[収録の秒]
         private const float RiseTurnDeg = 52f, RiseTurnFrom = 2.75f, RiseTurnTo = 4.00f;
+
+        /// <summary>
+        /// 膝が着いてから、立ち上がって構えに戻るまでの秒（試合の時計）。<c>MatchLiveController</c> が、この間は投手を動かさないために使う。
+        /// 長さは上の定数（止まる・収録の2区間を <see cref="RiseSpeed"/> で・つなぎ3か所）の合計＝別の数字は持たない（issue #3636）。
+        /// </summary>
+        internal static float LungeRecoverSeconds
+            => RiseHoldSeconds + (RiseStand - RiseFrom) / RiseSpeed + RiseEaseSkip + (RiseTo - RiseAgain) / RiseSpeed + RiseEaseOut;
+
+        /// <summary>この球で、打者が前へ出されて膝をつくか（球を離す前に渡す。<see cref="ChooseSwingFinish"/> と同じ判断）。</summary>
+        internal bool WillLunge(DuelPitchOutcome outcome, DuelPitchFlight? pitch, PlaybackBallSegment batted, bool bunt)
+            => !bunt && _batter != null && pitch is { } p
+               && LungesAt(outcome, p.VelocityKmh, PreviousPitchKmh, p.PlateX, p.PlateY, _batter.Mirrored, HitKmh(batted));
 
         private AnimationClip _riseClip;
         private float _riseTurned;   // いままでに戻した角度[度]
