@@ -31,7 +31,7 @@ namespace KokoSim.Unity.Match
         {
             if (kmh <= 0f || previousKmh <= 0f || previousKmh - kmh < LgSlowerKmh || plateY > LgHighM) return false;
             if (plateY >= LgLowM && (leftBatter ? -plateX : plateX) <= LgOutsideM) return false;
-            return outcome == DuelPitchOutcome.SwingMiss || outcome == DuelPitchOutcome.FoulContact || (outcome == DuelPitchOutcome.FoulContact && hitKmh <= LgWeakKmh) || (outcome == DuelPitchOutcome.InPlayContact && hitKmh > 0f && hitKmh <= LgWeakKmh);
+            return outcome == DuelPitchOutcome.SwingMiss || (outcome == DuelPitchOutcome.FoulContact && hitKmh <= LgWeakKmh) || (outcome == DuelPitchOutcome.InPlayContact && hitKmh > 0f && hitKmh <= LgWeakKmh);
         }
 
         /// <summary>打球の出だしの速さ[km/h]（打球が無ければ0）。</summary>
