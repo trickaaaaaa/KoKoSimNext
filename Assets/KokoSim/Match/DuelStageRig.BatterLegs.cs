@@ -65,12 +65,14 @@ namespace KokoSim.Unity.Match
                 // 体は軸足に付いて動く（収録どうしの軸足の位置のずれと、つなぎの跳びがここで消える）
                 float over = _plantAnkle.z - root.InverseTransformPoint(foot.position).z + PlantInsideM * Ssr(PlantInFrom, PlantInFull, t);
                 var stepIn = StepInNow(t);   // 外角の球は、前の足をホームベース側へ（issue #3479）
-                hips = new Vector3(stepIn.Hips, 0f, over * (1f - Ssr(PlantHipsFrom, PlantHipsTo, t)) - LegBackM * Ssr(LegFrom, LegHit, t));
+                float drift = LungeDrift;             // 前へ出された振りは、途中から腰を残せず投手側へ流れる
+                hips = new Vector3(stepIn.Hips, 0f, over * (1f - Ssr(PlantHipsFrom, PlantHipsTo, t)) - LegBackM * Ssr(LegFrom, LegHit, t) * (1f - drift) + LgHipsM * drift);
                 lead = new Vector3(stepIn.Foot, _plantSink, over * (1f - Ssr(PlantHipsFrom, PlantLeadTo, t)));
-                hips.y = BraceRise(an, root, hips, lead, t);
+                hips.y = Mathf.Lerp(BraceRise(an, root, hips, lead, t), -LgSinkM, drift);
                 lead = LiftFrontFoot(an, root, hips, lead, t, out knee, out kneeW);
                 turn = _plantRot * Quaternion.Inverse(_plantClipRot) * foot.rotation;
-                _legReturning = false; _plantLastRot = turn; drag = _plantDrag = PlantDragM * Ssr(PlantDragFrom, PlantDragTo, t);
+                _legReturning = false; _plantLastRot = turn; drag = _plantDrag = LungeSwing ? LgDragPreM * drift : PlantDragM * Ssr(PlantDragFrom, PlantDragTo, t);
+                if (drift > 0f) turn = Quaternion.AngleAxis(LgHeelDeg * drift, root.right) * turn;   // かかとが浮いて、後ろの脚が伸びる
             }
             else
             {
@@ -84,6 +86,7 @@ namespace KokoSim.Unity.Match
             _legShift = (root.TransformVector(hips), root.TransformVector(lead), rear, clipRot);
             var kept = swing ? StepInNow(_batter.Time) : (0f, 0f); _stepShift = (root.TransformVector(new Vector3(kept.Item2, 0f, 0f)), root.TransformVector(new Vector3(kept.Item1, 0f, 0f)));
             DuelBatterTopOpen.ShiftHips(an, _legShift.Hips, _legShift.Lead, rear);
+            if (swing && LungeToeOut(_batter.Time) is var toeOut && toeOut > 0f) { var front = an.GetBoneTransform(HumanBodyBones.LeftFoot); front.rotation = Quaternion.AngleAxis(toeOut * LungeSide, Vector3.up) * front.rotation; }
             if (knee is { } dir) PointFrontKnee(an, dir, kneeW);
             _legHips = Local(HumanBodyBones.Hips); _legLead = Local(HumanBodyBones.LeftFoot);
         }

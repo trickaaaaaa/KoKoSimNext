@@ -362,11 +362,14 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public static float BattedMinWatchSeconds = 0.4f;
 
+        /// <summary>前へ出された振りのときの同じ秒数。膝が着く（約0.55秒）所まで映す。</summary>
+        internal const float LungeMinWatchSeconds = 0.7f;
+
         /// <summary>上の秒数で残しても、守備ビューに切り替わってから最初に捕る・弾むまでに、これだけは残す。</summary>
         private const float FieldLeadBeforeFirstTouchSeconds = 0.5f;
 
         /// <summary>この打球で対決ビューに残す秒数。すぐ捕る・弾む打球（投手や内野手へのライナーなど）は、そのぶん早く切り替える。</summary>
-        internal static float BattedMinWatchFor(PlaybackPlay play)
+        internal static float BattedMinWatchFor(PlaybackPlay play, bool lunge = false)
         {
             if (play == null || play.Ball.Count == 0) return 0f;
             var contact = play.Ball[0]; var first = contact;
@@ -375,7 +378,7 @@ namespace KokoSim.Unity.Match
                 if (play.Ball.Count < 2) return 0f;
                 first = play.Ball[1];
             }
-            return Mathf.Clamp((float)(first.T1 - first.T0) - FieldLeadBeforeFirstTouchSeconds, 0f, BattedMinWatchSeconds);
+            return Mathf.Clamp((float)(first.T1 - first.T0) - FieldLeadBeforeFirstTouchSeconds, 0f, lunge ? LungeMinWatchSeconds : BattedMinWatchSeconds);
         }
 
         /// <summary>野手が捕る前に、守備ビューで見せておく秒数と、対決ビューに残す上限の下限。</summary>
@@ -3281,6 +3284,8 @@ namespace KokoSim.Unity.Match
                 if (outcome == DuelPitchOutcome.HitByPitch && HitByPitchInjury() is { Injury: { } hurt })
                     _duelRig.SetHitByPitchInjury(hurt.Site);
                 _returnThrowExtra = !isLast && ReturnsBallAfter(outcome, q) ? ReturnThrowExtraFor(outcome) : 0f;
+                // 遅い球で前へ出された振り。試合が終わる三振では出さない（膝から崩れる場面・優勝の場面が続く）
+                _duelRig.PreviousPitchKmh = index > 0 && !(isLast && pt.StrikesAfter >= 3 && StrikeoutEndsGame()) ? (float)(_paQueue[index - 1].Token.VelocityKmh ?? 0.0) : 0f;
                 _duelRig.OnPitchReleased(isLast ? -1f : DuelPitchInterval, outcome,
                     FlightOf(pt), BattedOf(pt, isLast), isBuntAttempt, isCalledStrikeout, batterSwung);
                 if (_returnThrowExtra > 0f && !_duelRig.BeginReturnThrow())
@@ -4187,7 +4192,7 @@ namespace KokoSim.Unity.Match
                         // （design-18 §4.5-④・issue #481）。三振・四球等（Play無し）は見せるものが
                         // 無いので即座に結果保持へ入る。
                         // 「打った瞬間」の本塁打は球が画面の外でも据え置く＝打者を映したまま見送る（issue #704）
-                        _battedHoldMin = BattedMinWatchFor(_current.Play);   // 振り終わりが見えるまで残す（issue #3473）
+                        _battedHoldMin = BattedMinWatchFor(_current.Play, _duelRig?.LungeSwing ?? false);   // 振り終わりが見えるまで残す（issue #3473）
                         _battedHoldMax = BattedMaxWatchFor(_current.Play);
                         if (_current.Play != null && DuelPacingActive
                             && (IsNoDoubtHomeRun || _battedHoldMin > 0f || !(_duelRig?.BattedOutOfFrame ?? true)))
@@ -4214,7 +4219,7 @@ namespace KokoSim.Unity.Match
                     {
                         var foul = _pendingFoulFlight;
                         _pendingFoulFlight = null;
-                        _battedHoldMin = BattedMinWatchFor(foul);
+                        _battedHoldMin = BattedMinWatchFor(foul, _duelRig.LungeSwing);
                         _battedHoldMax = BattedMaxWatchFor(foul);
                         if (_battedHoldMin > 0f || !_duelRig.BattedOutOfFrame)
                         {

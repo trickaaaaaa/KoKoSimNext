@@ -444,7 +444,7 @@ namespace KokoSim.Unity.Match
         /// <summary>スクショ用: 打者を必ず左打席に立たせる（左打者の絵を確かめる用）。</summary>
         public static bool BatterForceLeftForCapture;
 
-        /// <summary>スクショ用（issue #3473）: 当たった球の振り終わりを、打球の方向とコースによらず決める。0=球のとおり 1=内角の引っ張り 2=流し打ち。</summary>
+        /// <summary>スクショ用（issue #3473）: 当たった球の振り終わりを、打球の方向とコースによらず決める。0=球のとおり 1=内角の引っ張り 2=流し打ち 3=前へ出された振り（空振りも）。</summary>
         public static int SwingSideForCapture;
 
         /// <summary>スクショ用（issue #3288）: 野手を全員左投げにする（左投げの走りながら投げる絵を確かめる用）。次のプレーの前に当たる。</summary>

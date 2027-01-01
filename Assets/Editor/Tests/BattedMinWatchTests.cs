@@ -21,6 +21,13 @@ namespace KokoSim.EditorTests
         public void HoldsLongEnoughToSeeTheFinish_ButNeverEatsIntoTheCatch(double untilFirstTouch, float expected)
             => Assert.That(MatchLiveController.BattedMinWatchFor(Play(new PitchSegment(0), Batted(untilFirstTouch))), Is.EqualTo(expected).Within(0.01f));
 
+        /// <summary>前へ出された振りは、膝が着く所まで見えるよう0.7秒残す。すぐ捕る打球では、いつもと同じく早く切り替える。</summary>
+        [TestCase(2.0, 0.7f)]
+        [TestCase(0.7, 0.2f)]
+        [TestCase(0.4, 0f)]
+        public void ALungingSwing_IsWatchedALittleLonger(double untilFirstTouch, float expected)
+            => Assert.That(MatchLiveController.BattedMinWatchFor(Play(new PitchSegment(0), Batted(untilFirstTouch)), true), Is.EqualTo(expected).Within(0.01f));
+
         [Test]
         public void NoBattedBall_DoesNotHold()
         {
