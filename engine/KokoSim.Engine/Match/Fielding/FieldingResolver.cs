@@ -333,7 +333,7 @@ public sealed record FieldingPlay
     /// <summary>
     /// 表示専用（issue #759）: 内野手が処理したゴロ系の、着地後の弾み列（<see cref="BouncePath.Hops"/> の写し）。
     /// 3D の打球の高さを「決め打ちの3山」でなく実際の弾み方で描くための入力。判定・帯は一切読まない。
-    /// 内野を抜けた打球・フライには入らない（null）。
+    /// 内野を抜けた打球にも入る（issue #3613。<see cref="GroundRollFrom"/> と対）。トンネル・フライには入らない（null）。
     /// </summary>
     public IReadOnlyList<BounceHop>? GroundHops { get; init; }
     /// <summary>
@@ -341,6 +341,12 @@ public sealed record FieldingPlay
     /// <see cref="FieldedAtSeconds"/> はチョッパー待ちを足した処理時刻なので、両者の比で弾み列を再生尺へ伸ばす。
     /// </summary>
     public double? GroundPathCatchSeconds { get; init; }
+    /// <summary>
+    /// 表示専用（issue #3613）: 内野を抜けた打球を、弾みの計算から転がりの計算（<see cref="ExtraBaseResolver.RollPath"/>）へ引き継いだ
+    /// 位置と時刻。高く弾んだ打球（<see cref="BattedBallClass.Bouncer"/>）の絵は、ここまでを弾み列のとおりに、ここから回収点までを
+    /// 転がりとして描く。判定・帯は一切読まない。
+    /// </summary>
+    public (double X, double Z, double Seconds)? GroundRollFrom { get; init; }
 
     /// <summary>
     /// 表示専用: ゴロ系で、守備範囲の端まであと何m余っていたか（0＝あと少しで抜けていた）。内野を抜けた打球では負＝最も惜しかった内野手
@@ -679,7 +685,7 @@ public static class FieldingResolver
                         td.Position, path.DirectionAt(td.Seconds), path.HorizontalSpeedAt(td.Seconds),
                         td.Seconds, fenceDist, coeff, field);
                 var result = HitFromRoll(GroundBase, through, field, batter, fielders, coeff, runnerTime, rng)
-                    with { ThroughInfield = true };
+                    with { ThroughInfield = true, GroundHops = path.Hops, GroundRollFrom = (td.Position.X, td.Position.Z, td.Seconds) };
                 // 表示専用（Issue #336②）: 最も惜しく迫った内野手と最接近点。判定・帯には無関係。
                 if (FindClosestInfielderMiss(fielders, path, coeff) is { } miss)
                 {

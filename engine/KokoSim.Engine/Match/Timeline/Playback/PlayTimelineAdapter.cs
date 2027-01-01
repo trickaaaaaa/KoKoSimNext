@@ -237,11 +237,12 @@ public sealed record EndpointBallSegment : PlaybackBallSegment
     /// k は始まりの速さ÷平均の速さで、[1, 2] に収める（1＝等速、2＝終わりで止まる）。
     /// 転がりは始まりの速さから k を、飛行は終わりの速さから k = 2 − 終わり÷平均 を取る。転がりの経路は
     /// 判定の一定減速（RollPath.PositionAt）と同じ形なので、回収点まで減速しきらない限り判定の位置と一致する。
-    /// 弾み列のある区間・柵上の通過点のある区間・速さを持たない区間は従来の等速。端点と時刻は変えない。
+    /// 柵上の通過点のある区間・速さを持たない区間は従来の等速（内野を抜けて転がる球は、小さく弾みながら遅くなる＝
+    /// 弾み列と始まりの速さの両方を持つ。issue #3613）。端点と時刻は変えない。
     /// </summary>
     internal double HorizontalProgress(double u)
     {
-        if (_hops != null || _passU != null) return u;
+        if (_passU != null || (_hops != null && _startSpeed is null)) return u;
         var dur = T1 - T0;
         var dx = _tx - _fx; var dy = _ty - _fy;
         var dist = Math.Sqrt(dx * dx + dy * dy);

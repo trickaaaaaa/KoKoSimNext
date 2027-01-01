@@ -1579,6 +1579,15 @@ captures:
     attempts: 1
     video: {from: 6.2, to: 9.9, fps: 30}   # 打者が二塁に着くのは8.46秒
 
+  # 内野を抜けた打球は、弾むたびに低くなって転がる（issue #3613）。以前は外野でも最初の半分の高さで跳ねていた
+  - id: bounce-through-3613
+    name: "高く弾んで内野を越える打球（issue #3613）"
+    scenario: bounce-through-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: start, to: release+0.3, fps: 30}
+
   - id: steal-catcher-throw-third
     name: "三盗への捕手の送球。グラブの腕が三塁を指す"
     scenario: steal-third-safe-lab
