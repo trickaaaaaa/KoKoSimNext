@@ -7109,7 +7109,22 @@ namespace KokoSim.Unity.Match
                 a.Go.SetActive(false);
                 a.Enabled = false;
             }
-            if (_batter?.Go != null) { _batter.Go.SetActive(true); AlignBat(); }   // 地面に置いたバットを手へ戻す
+            if (_batter?.Go != null)
+            {
+                _batter.Go.SetActive(true);
+                // 隠していた間に骨が待機の姿勢から外れる。AlignBat だけだと、次に姿勢が進むまで（最大1コマ）
+                // 補正の無い姿勢が映る＝骨を収録の姿勢で書き直してから補正を当て直す（issue #3633・#3008 と同型）
+                if (!_standingPreview && _batter.Animator != null && _batter.IdleClip != null && _batter.Clip == _batter.IdleClip)
+                {
+                    SetActorClip(_batter, _batter.IdleClip, _batter.Time, _batter.IdleEndAt);
+                    _batter.Speed = 1f;
+                    FixBatterPose();
+                    AlignBat();
+                    PoseBatterStance(true);
+                    ApplyBatGrip(true);
+                }
+                AlignBat();   // 地面に置いたバットを手へ戻す
+            }
             // 走行クリップのまま伏せると、次の打席の頭で走っている投手が出る
             Restore(_pitcher, _pitcherSnap);
             Restore(_catcher, _catcherSnap);
