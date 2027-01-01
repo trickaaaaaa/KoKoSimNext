@@ -4670,3 +4670,19 @@ captures:
     view: panel
     attempts: 1
     video: {from: result-0.6, to: end, fps: 15}
+
+  # 守備ビューから対決ビューへ戻った最初のコマの打者の姿勢（issue #3633）。盗塁・暴投の戻りを、対決ビューのまま連番で撮る
+  - id: batter-return-steal-3633
+    name: "盗塁の守備ビューから戻った最初のコマの打者（issue #3633）"
+    scenario: steal-safe-lab
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 14
+  - id: batter-return-wildpitch-3633
+    name: "暴投の守備ビューから戻った最初のコマの打者（issue #3633）"
+    scenario: wild-pitch-first-lab
+    manager: away
+    view: rig
+    attempts: 1
+    duel_seconds: 14

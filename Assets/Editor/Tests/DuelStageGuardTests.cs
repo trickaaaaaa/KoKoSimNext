@@ -1786,6 +1786,48 @@ namespace KokoSim.EditorTests
                 $"構えへ戻した直後の握りが補正前の姿勢（{gapNow:F3} → 次のコマ {gapNext:F3}）");
         }
 
+        /// <summary>守備ビューから戻った最初のコマの打者の骨とバットが、次に姿勢が進んだコマと同じ（補正の抜けた姿勢が映らない・issue #3633）。右左・構え各種で見る。</summary>
+        [TestCase(false, BatterStanceKind.Standard, TestName = "EndFieldPlay_BatterMatchesNextFrame_Right_Standard")]
+        [TestCase(true, BatterStanceKind.Standard, TestName = "EndFieldPlay_BatterMatchesNextFrame_Left_Standard")]
+        [TestCase(false, BatterStanceKind.KneesOut, TestName = "EndFieldPlay_BatterMatchesNextFrame_Right_KneesOut")]
+        [TestCase(true, BatterStanceKind.KneesOut, TestName = "EndFieldPlay_BatterMatchesNextFrame_Left_KneesOut")]
+        [TestCase(false, BatterStanceKind.Open, TestName = "EndFieldPlay_BatterMatchesNextFrame_Right_Open")]
+        [TestCase(true, BatterStanceKind.Crouch, TestName = "EndFieldPlay_BatterMatchesNextFrame_Left_Crouch")]
+        [TestCase(false, BatterStanceKind.OnShoulder, TestName = "EndFieldPlay_BatterMatchesNextFrame_Right_OnShoulder")]
+        [TestCase(true, BatterStanceKind.HighHands, TestName = "EndFieldPlay_BatterMatchesNextFrame_Left_HighHands")]
+        public void EndFieldPlay_BatterMatchesNextPoseFrame(bool batterLeft, BatterStanceKind kind)
+        {
+            var rig = Rig;
+            rig.SetHandedness(batterLeft, false);
+            rig.SetStancePoseForTest(DuelStageRig.StancePoseOf(kind));
+            const float dt = 1f / 60f;
+            for (int i = 0; i < 30; i++) rig.Tick(dt);
+            var animator = rig.ActorAnimatorForCapture(0);
+            var bones = new[] { HumanBodyBones.Hips, HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg,
+                HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot,
+                HumanBodyBones.LeftHand, HumanBodyBones.RightHand };
+            var bat = rig.BatTransformForTest;
+            float half = rig.BatHalfLengthForTest;
+            Vector3[] Snap()
+            {
+                var r = new Vector3[bones.Length + 2];
+                for (int i = 0; i < bones.Length; i++) r[i] = animator.GetBoneTransform(bones[i]).position;
+                r[bones.Length] = bat.position;                                        // バットの中心（握りの位置）
+                r[bones.Length + 1] = bat.position + bat.up * half;                    // 先端側
+                return r;
+            }
+            rig.BeginFieldPlay(PitcherFieldsPlay(), 0f);
+            float step = 1f / DuelStageRig.PoseFps;
+            for (float t = 0f; t < 1f; t += step) { rig.SetFieldTime(t); rig.Tick(step); }
+            rig.EndFieldPlay();
+            var now = Snap();
+            rig.Tick(step);
+            var next = Snap();
+            float worst = 0f;
+            for (int i = 0; i < now.Length; i++) worst = Mathf.Max(worst, Vector3.Distance(now[i], next[i]));
+            Assert.That(worst, Is.LessThan(0.03f), $"守備ビューから戻った最初のコマの打者・バットが、次のコマと {worst * 100f:F1}cm ずれている（補正の抜けた姿勢）");
+        }
+
         /// <summary>守備伝令の場面の後始末（セットへ戻す）で、打者の足上げの予約も捨てる（2度上げ）。</summary>
         [Test]
         public void ResetPitcherToSet_DropsBatterPreLoadReservation()
