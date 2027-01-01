@@ -4686,3 +4686,42 @@ captures:
     view: rig
     attempts: 1
     duel_seconds: 14
+
+  # ── 選手の背番号（生地に描く方式・design-18 §3.6）。対決の構図の投手と打者・左投手で鏡文字にならないか・守備ビューの野手と走者 ──
+  - id: back-number-R
+    name: "背番号: 右投手・対決の構図（17 で左右の向きを確かめる）"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 3.0
+    video: {from: start, to: end, fps: 4}
+    overrides: {DuelStageRig.BackNumberOverrideForCapture: 17}
+  - id: back-number-L
+    name: "背番号: 左投手（左右反転した体）でも鏡文字にならない"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: rig
+    attempts: 1
+    duel_seconds: 3.0
+    video: {from: start, to: end, fps: 4}
+    overrides: {DuelStageRig.BackNumberOverrideForCapture: 17, MatchLiveController.PitcherLeftForceForCapture: true}
+  - id: back-number-stripe
+    name: "背番号: 縦縞の学校（布が縞を隠す・試合の番号のまま）"
+    scenario: pitcher-rattled-lab
+    manager: home
+    view: board
+    size: {w: 3200, h: 1800}
+    game_scale: true
+    attempts: 1
+    duel_seconds: 1.3
+    video: {from: start, to: end, fps: 15}
+    colors: {away: 4, home: 33}
+  - id: back-number-field
+    name: "背番号: 守備ビューの野手と走者（試合の番号のまま・外野のゴロと走者）"
+    scenario: of-grounder-runner-cf-lab
+    manager: home
+    view: rig
+    attempts: 1
+    shots: [start+0.3, catch-0.6, catch, release]
+    video: {from: start, to: end, fps: 6}

@@ -5498,6 +5498,7 @@ namespace KokoSim.Unity.Match
             _duelRig.LegLift = DuelBatterLegLift();             // 打者の足の上げ方（design-18 §4.5-㊲）
             _duelRig.Stance = BatterStances.For(DuelBatterName());   // 打者の構え（design-18 §4.5-㊼）
             _duelRig.BatterBuild = DuelBatterBuild();           // 打者の体つき（design-18 §3.5.1c）
+            _duelRig.BatterNumber = DuelBatterNumber();         // 打者の背番号（design-18 §3.6）
             _duelRig.SetBatterHabit(DuelBatterName(), gameSeed);   // 打席で構え直す癖（design-18 §4.5-㊸）
             _duelRig.SetPitcherHabit(DuelPitcherName(), gameSeed);   // 投げる前にときどき出る癖（design-18 §4.5-㊷）
             ApplyBatFinish();
@@ -5575,6 +5576,9 @@ namespace KokoSim.Unity.Match
                 : _atBat is { } at ? (float)_prog.BodyBuildOf(at.IsTop, at.BatterSourceId, at.BatterName)
                 : _current != null ? (float)_prog.BodyBuildOf(_current.IsTop, _current.BatterSourceId, _current.BatterName) : 0f;
 
+        /// <summary>いまの打者の背番号（0＝対戦が無い）。左右・投法と同じく采配窓の対戦→確定打席の順に引く。</summary>
+        private int DuelBatterNumber() => _atBat is { } at ? at.BatterNumber : _current?.BatterNumber ?? 0;
+
         /// <summary>いまの打者の足の上げ方。左右・投法と同じく采配窓の対戦→確定打席の順に引く。対戦が無ければ普通。</summary>
         private KokoSim.Engine.Players.BatterLegLift DuelBatterLegLift()
             => _atBat is { } at ? at.BatterLegLift : _current?.BatterLegLift ?? KokoSim.Engine.Players.BatterLegLift.Normal;
@@ -5589,6 +5593,7 @@ namespace KokoSim.Unity.Match
                    || _duelRig.LegLift != DuelBatterLegLift()
                    || _duelRig.Stance != BatterStances.For(DuelBatterName())
                    || !Mathf.Approximately(_duelRig.BatterBuild, DuelBatterBuild())
+                   || _duelRig.BatterNumber != DuelBatterNumber()
                    || (TryBatFinish(out var finish) && _duelRig.BatFinishForCapture != finish));
 
         /// <summary>

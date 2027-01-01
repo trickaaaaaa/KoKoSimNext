@@ -18,7 +18,7 @@ namespace KokoSim.Unity.Match
         /// <summary>いまの打者の体つき（0＝細身〜1＝がっしり）。</summary>
         public float BatterBuild { get => _batterBuild; set { _batterBuild = value; SetBuild(_batter, value); } }
 
-        /// <summary>守備側9人の体つきとグラブの色を渡す。交代で変わるので打席の頭ごとに呼ぶ。</summary>
+        /// <summary>守備側9人の体つき・グラブの色・背番号を渡す。交代で変わるので打席の頭ごとに呼ぶ。</summary>
         public void SetDefenseBuilds(DuelFieldIdentity defense) { _defenseBuilds = defense; ApplyDefenseBuilds(); }
 
         private void ApplyDefenseBuilds()
@@ -27,7 +27,7 @@ namespace KokoSim.Unity.Match
             foreach (var kv in _defenseBuilds.Defense)
             {
                 var actor = kv.Key == FieldPosition.Pitcher ? _pitcher : kv.Key == FieldPosition.Catcher ? _catcher : _fieldCast.TryGetValue(kv.Key, out var a) ? a : null;
-                SetBuild(actor, (float)kv.Value.Build); SetGloveLeather(actor, kv.Value.Glove);
+                SetBuild(actor, (float)kv.Value.Build); SetGloveLeather(actor, kv.Value.Glove); SetBackNumber(actor, kv.Value.Number);
             }
         }
 
@@ -43,6 +43,8 @@ namespace KokoSim.Unity.Match
                 var mesh = smr.sharedMesh; int i = mesh == null || mesh.blendShapeCount == 0 ? -1 : mesh.GetBlendShapeIndex(BuildShape);
                 if (i >= 0) smr.SetBlendShapeWeight(i, Mathf.Clamp01(build) * 100f);
             }
+            // 背番号の布は、体が太くても同じ大きさ（DuelStageRig.BackNumber）
+            if (actor.RegionMat != null && actor.RegionMat.HasProperty("_BackBuild")) actor.RegionMat.SetFloat("_BackBuild", Mathf.Clamp01(build));
         }
 
         /// <summary>撮影レシピの probes 用: 打者・投手・捕手の体つき（%）。差の入っていないメッシュなら -100。</summary>

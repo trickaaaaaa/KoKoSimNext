@@ -1239,6 +1239,7 @@ namespace KokoSim.Unity.Match
             public bool LoopCarry;
             public float HoldSeconds;                // 末尾到達時、待機へ戻る前にそのポーズで止める秒数（0=即戻る）
             public float HoldRemaining;               // ↑の残り時間（>0の間はポーズ据え置き＝Graph.Evaluateしない）
+            public bool HasBackCoords;               // 上衣が背番号の座標を持つか（DuelStageRig.BackNumber）
             public Material RegionMat;               // 領域塗り分けマテリアル（攻守交代の塗り替え用。一色フォールバック時はnull）
             public float BodyScale;                  // ワールドスケール（縞の刻みをオブジェクト空間へ換算するのに要る）
             public bool WearsHelmet;                 // 被り物がヘルメット（打者・走者・コーチ）＝TeamMats はヘルメット色で塗る（issue #1620）
@@ -5364,6 +5365,7 @@ namespace KokoSim.Unity.Match
             _materials.Clear();
             foreach (var m in _meshes) if (m != null) Object.DestroyImmediate(m);
             _meshes.Clear();
+            _backCoordSuit = null;
             if (_postMat != null)
             {
                 UnityEngine.Rendering.RenderPipelineManager.endCameraRendering -= OnEndCameraRendering;
@@ -5598,10 +5600,11 @@ namespace KokoSim.Unity.Match
             //   U2素体   … 素体1枚に着衣メッシュ（DuelUniformBaker のベイク資産）を被せ、目・眉は消す
             //              （顔なし方針。従来は肌と同色マテリアルで偶然隠れていただけ＝領域色化で露出する）
             // どちらも bindposes/boneWeights は原本のままなのでボーン配列・Animatorはそのまま効く
-            bool regionReady;
+            bool regionReady, backCoords = false;
             if (vendorBody)
             {
                 regionReady = ApplyVendorRegionMeshes(go);
+                backCoords = regionReady && UseBackCoordSuit(go);
             }
             else
             {
@@ -5662,6 +5665,7 @@ namespace KokoSim.Unity.Match
                 BasePos = go.transform.localPosition,
                 BaseRot = go.transform.localRotation,
                 GroundY = groundY,
+                HasBackCoords = backCoords,
                 RegionMat = regionReady ? mat : null,   // 攻守交代の塗り替え（SetTeamColors）用
                 BodyScale = scale,
                 TightBounds = tightBounds,
@@ -7278,8 +7282,13 @@ namespace KokoSim.Unity.Match
             // （FlatMaterial / RegionMaterial / GearPart）なので他アクターへは波及しない
             foreach (var r in a.Go.GetComponentsInChildren<Renderer>(true))
                 foreach (var m in r.sharedMaterials)
+                {
                     if (m != null && m.HasProperty("_CullMode"))
                         m.SetFloat("_CullMode", on ? 0f : 2f);
+                    // 背番号の読み向き（DuelStageRig.BackNumber）。反転した役者は左右を戻さないと鏡文字になる
+                    if (m != null && m.HasProperty("_Mirrored"))
+                        m.SetFloat("_Mirrored", on ? 1f : 0f);
+                }
         }
 
         /// <summary>

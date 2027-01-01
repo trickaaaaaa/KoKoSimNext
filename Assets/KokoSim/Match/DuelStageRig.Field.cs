@@ -5249,7 +5249,7 @@ namespace KokoSim.Unity.Match
                 if (a?.Go == null) continue;
                 a.Go.SetActive(on);
                 a.Enabled = on;
-                if (on) { ResetRunnerActor(a); SetBuild(a, (float)(play.Runners[i].Identity?.Build ?? 0.0)); }
+                if (on) { ResetRunnerActor(a); SetBuild(a, (float)(play.Runners[i].Identity?.Build ?? 0.0)); SetBackNumber(a, play.Runners[i].Identity?.Number ?? 0); }
             }
             for (int i = 0; i < n; i++) _runnerMotion.Add(new RunnerMotion { Ladder = -1, Yaw = 0f });
         }

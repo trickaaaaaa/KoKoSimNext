@@ -233,6 +233,7 @@ namespace KokoSim.Unity.Match
                     a.Go.SetActive(false);
                     a.Enabled = false;
                     SetBuild(a, ExtraBuild(i));
+                    SetBackNumber(a, 10 + i);   // 駆け寄るのはベンチの控え（10番から）
                     _woPool.Add(a);
                 }
             }
