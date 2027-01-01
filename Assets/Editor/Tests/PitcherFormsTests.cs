@@ -113,6 +113,30 @@ namespace KokoSim.EditorTests
             Assert.IsEmpty(PitchingFormChecks.Run(s, basis, release, rig.UsualBallReleaseClipTime).Select(f => $"{f.Time:0.00} {f.Text}"), kind.ToString());
         }
 
+        /// <summary>
+        /// 「上から投げ下ろす左腕」は、対決画面で見分けが付く（オーナー指摘 2027-01-01「作ったフォームの違いがわからなくなってきた」）。
+        /// 離すときの腕がほかのどれよりも立っていて、足を上げて止まる間の両手が首より高い。以前は名前に反して「いつもの投げ方」より腕が低かった。
+        /// </summary>
+        [Test]
+        public void OverTheTop_StandsOutFromTheOtherForms()
+        {
+            using var rig = NewRig(); var angle = new Dictionary<PitcherFormKind, float>(); var hands = new Dictionary<PitcherFormKind, float>();
+            foreach (var kind in All)
+            {
+                var form = PitcherForms.Load(kind, false); var s = rig.SamplePitchingForm(form); float release = rig.UsualBallReleaseClipTime + form.ReleaseShift;
+                PitchingFormSample At(float t) => s.OrderBy(x => Mathf.Abs(x.Time - t)).First();
+                var r = At(release); var arm = rig.PitcherFrame.ToForm(r.ThrowHand - r.ThrowShoulder); angle[kind] = Mathf.Atan2(arm.y, Mathf.Abs(arm.x)) * Mathf.Rad2Deg;
+                var hold = At(2.12f); hands[kind] = Mathf.Min(hold.ThrowHand.y, hold.GloveHand.y) - hold.Neck.y;
+            }
+            string all = string.Join(" / ", All.Select(k => $"{k} 腕{angle[k]:0}度 両手{hands[k] * 100f:+0;-0}cm"));
+            foreach (var kind in All.Where(k => k != PitcherFormKind.OverTheTop))
+            {
+                Assert.That(angle[PitcherFormKind.OverTheTop], Is.GreaterThan(angle[kind] + 8f), all);
+                Assert.That(hands[kind], Is.LessThan(0f), all);
+            }
+            Assert.That(hands[PitcherFormKind.OverTheTop], Is.GreaterThan(0.05f), all);
+        }
+
         /// <summary>どの投げ方でも、胸が腰に置いていかれない（オーナー指摘 2027-01-01「肩が後ろに入りすぎなのかな？」。「深く沈む速球派」が77度あった）。</summary>
         [Test]
         public void EveryForm_TurnsTheChestWithTheHips([ValueSource(nameof(All))] PitcherFormKind kind)
