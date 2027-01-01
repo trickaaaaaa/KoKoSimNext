@@ -3311,7 +3311,7 @@ namespace KokoSim.Unity.Match
                 // 自分で出したバントが決まらなかった: 続けるかを考える間を足す（issue #3547）。投手の予約も同じだけ遅らせる
                 _buntThinkExtra = _buntUndecided && !PlayFollows(q) ? BuntThinkExtra(_speed, DuelPitchInterval, _duelRig.CallMomentSeconds, DuelWindupSeconds) : 0f;
                 _duelRig.ShiftNextRelease(_buntThinkExtra);
-                _lungeWaitExtra = lungeWaits ? LungeWaitExtra(_speed, DuelPitchInterval, _duelRig.CallMomentSeconds, DuelWindupSeconds) : 0f;
+                _lungeWaitExtra = lungeWaits ? LungeWaitExtra(_speed, DuelPitchInterval, _duelRig.LungeBackSeconds, DuelWindupSeconds) : 0f;
                 _duelRig.ShiftNextRelease(_lungeWaitExtra);
                 // 優勝を決める三振: 球が捕手に届いた直後から、対決ビューのまま投手がガッツポーズ（2026-12-30 オーナー指摘）
                 if (isLast && pt.StrikesAfter >= 3 && (outcome == DuelPitchOutcome.SwingMiss || outcome == DuelPitchOutcome.CalledStrike)
@@ -3354,10 +3354,10 @@ namespace KokoSim.Unity.Match
 
         /// <summary>
         /// 膝をつく振り（前へ出された振り）のあとで、打者が構えに戻ってから投手が動くために、次の球までの間 <paramref name="interval"/> へ足す秒（issue #3636）。
-        /// 判定は球を離して <paramref name="callAt"/> 秒後、立ち上がりに <see cref="DuelStageRig.LungeRecoverSeconds"/>、投手の動き出しは次に離す <paramref name="windup"/> 秒前。4倍速は流す速さ＝足さない。
+        /// 打者が構えに戻るのは球を離して <paramref name="backAt"/> 秒後（<see cref="DuelStageRig.LungeBackSeconds"/>）、投手の動き出しは次に離す <paramref name="windup"/> 秒前。4倍速は流す速さ＝足さない。
         /// </summary>
-        internal static float LungeWaitExtra(float speed, float interval, float callAt, float windup = DuelStageRig.WindupSeconds)
-            => speed < 4f ? Mathf.Max(0f, callAt + DuelStageRig.LungeRecoverSeconds + windup - interval) : 0f;
+        internal static float LungeWaitExtra(float speed, float interval, float backAt, float windup = DuelStageRig.WindupSeconds)
+            => speed < 4f ? Mathf.Max(0f, backAt + windup - interval) : 0f;
 
         /// <summary>守備ビュー（スクイズの挟殺・暴投など）から戻ったあとに待つ秒（試合の時計）。2倍速は、対決ビューのままの球と同じ割合の実時間を残す。</summary>
         internal static float BuntThinkHoldSeconds(float speed) => BuntThinkSeconds * speed / PitchClockScale(speed, true);

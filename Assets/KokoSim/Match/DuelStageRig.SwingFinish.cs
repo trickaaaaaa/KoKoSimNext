@@ -98,12 +98,12 @@ namespace KokoSim.Unity.Match
         /// <summary>この球の振り終わりを決める（リリースで1回）。打球もコースも無い球＝空振りなどは通常の形。</summary>
         private void ChooseSwingFinish(PlaybackBallSegment batted, DuelPitchFlight? pitch, DuelPitchOutcome outcome, bool bunt)
         {
-            float exitKmh = BattedExitKmh; BattedExitKmh = 0f;   // 1球ぶんだけ使う（撮影など値を渡さない呼び出しへ前の球の値を持ち越さない）
+            bool lunge = WillLunge(outcome, pitch, batted, bunt); BattedExitKmh = 0f;   // 初速は1球ぶんだけ使う（撮影など値を渡さない呼び出しへ前の球の値を持ち越さない）
             _swingSide = SwingSide.Center; _finT = -1f; _finHeadSet = false; _lgSet = false; if (!BuntReturning) { _finPoseSet = false; _easeTo = null; }   // セーフティは、リリースをまたいで構えに入る
 #if UNITY_EDITOR
             if (DuelTuning.SwingSideForCapture == (int)SwingSide.Lunge && pitch != null && _batter != null && !bunt) { _swingSide = SwingSide.Lunge; NoteLungeCourse(pitch.Value.PlateX); return; }
 #endif
-            if (!bunt && _batter != null && pitch is { } p && LungesAt(outcome, p.VelocityKmh, PreviousPitchKmh, p.PlateX, p.PlateY, _batter.Mirrored, GateKmh(exitKmh, batted))) { _swingSide = SwingSide.Lunge; NoteLungeCourse(p.PlateX); return; }
+            if (lunge) { _swingSide = SwingSide.Lunge; NoteLungeCourse(pitch.Value.PlateX); return; }
             if (batted == null || pitch == null || _batter == null) return;
             var a = batted.At(0.0); var b = batted.At(System.Math.Min(0.5, batted.T1 - batted.T0));
             float dx = (float)(b.X - a.X), dy = (float)(b.Y - a.Y); if (dx * dx + dy * dy < 0.01f) return;

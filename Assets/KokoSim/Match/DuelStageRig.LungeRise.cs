@@ -31,10 +31,19 @@ namespace KokoSim.Unity.Match
         internal static float LungeRecoverSeconds
             => RiseHoldSeconds + (RiseStand - RiseFrom) / RiseSpeed + RiseEaseSkip + (RiseTo - RiseAgain) / RiseSpeed + RiseEaseOut;
 
-        /// <summary>この球で、打者が前へ出されて膝をつくか（球を離す前に渡す。<see cref="ChooseSwingFinish"/> と同じ判断）。</summary>
+        /// <summary>
+        /// この球で、打者が前へ出されて膝をつくか（球を離す前に、<see cref="PreviousPitchKmh"/> と <see cref="BattedExitKmh"/> を入れてから呼ぶ）。<see cref="ChooseSwingFinish"/> と同じ関数で決める＝待つ球と膝をつく球がずれない。
+        /// </summary>
         internal bool WillLunge(DuelPitchOutcome outcome, DuelPitchFlight? pitch, PlaybackBallSegment batted, bool bunt)
             => !bunt && _batter != null && pitch is { } p
-               && LungesAt(outcome, p.VelocityKmh, PreviousPitchKmh, p.PlateX, p.PlateY, _batter.Mirrored, HitKmh(batted));
+               && LungesAt(outcome, p.VelocityKmh, PreviousPitchKmh, p.PlateX, p.PlateY, _batter.Mirrored, GateKmh(BattedExitKmh, batted));
+
+        /// <summary>
+        /// 膝をつく球を離してから、打者が立ち上がって構えに戻るまでの秒（<see cref="OnPitchReleased"/> の後に読む）。
+        /// バットが通る時刻（<see cref="LungeLeft"/> と同じ式）＋振り切るまで（<c>LgSec</c>）＋<see cref="LungeRecoverSeconds"/>。
+        /// 判定の時刻でなく、実際の振りの時刻から数える（issue #3636 レビュー）。
+        /// </summary>
+        internal float LungeBackSeconds => (_batAimsBall ? _ballArrival : _ballFlight - LgEarlySec) + LgSec + LungeRecoverSeconds;
 
         private AnimationClip _riseClip;
         private float _riseTurned;   // いままでに戻した角度[度]
