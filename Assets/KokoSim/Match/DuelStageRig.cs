@@ -3643,12 +3643,12 @@ namespace KokoSim.Unity.Match
                 arrival = (float)KokoSim.Engine.Match.Timeline.Playback.PitchFlightPath.SecondsToDepth(ReleaseVector(), flight, planeZ);
                 if (arrival < flight) arrival = flight;   // 捕球面が本塁より前（較正の異常値）なら延長しない
             }
-            else if (meetsBat && (_ballIsBunt ? BuntContactAheadM : LungeSwing ? LgAheadM : ContactAheadM) > 0f)
+            else if (meetsBat && (_ballIsBunt ? BuntContactAheadM : LungeSwing ? LungeAhead : ContactAheadM) > 0f)
             {
                 // 打つ球は**判定面より前で捌く**（下の ContactAheadM の項）。球は投手側(+z)から来るので
                 // 前で当てる＝判定面より**手前の時刻**で止める。捕球面の延長と同じ式（深さ→時刻）を使う
                 float t = (float)KokoSim.Engine.Match.Timeline.Playback.PitchFlightPath.SecondsToDepth(
-                    ReleaseVector(), flight, _ballIsBunt ? BuntContactAheadM : LungeSwing ? LgAheadM : ContactAheadM);
+                    ReleaseVector(), flight, _ballIsBunt ? BuntContactAheadM : LungeSwing ? LungeAhead : ContactAheadM);
                 if (t > 0f && t < flight) arrival = t;
             }
             _ballArrival = arrival;

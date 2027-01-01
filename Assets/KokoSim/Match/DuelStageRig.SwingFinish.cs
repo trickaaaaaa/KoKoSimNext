@@ -100,9 +100,9 @@ namespace KokoSim.Unity.Match
         {
             _swingSide = SwingSide.Center; _finT = -1f; _finHeadSet = false; _lgSet = false; if (!BuntReturning) { _finPoseSet = false; _easeTo = null; }   // セーフティは、リリースをまたいで構えに入る
 #if UNITY_EDITOR
-            if (DuelTuning.SwingSideForCapture == (int)SwingSide.Lunge && pitch != null && _batter != null && !bunt) { _swingSide = SwingSide.Lunge; return; }
+            if (DuelTuning.SwingSideForCapture == (int)SwingSide.Lunge && pitch != null && _batter != null && !bunt) { _swingSide = SwingSide.Lunge; NoteLungeCourse(pitch.Value.PlateX); return; }
 #endif
-            if (!bunt && _batter != null && pitch is { } p && LungesAt(outcome, p.VelocityKmh, PreviousPitchKmh, p.PlateX, p.PlateY, _batter.Mirrored, HitKmh(batted))) { _swingSide = SwingSide.Lunge; return; }
+            if (!bunt && _batter != null && pitch is { } p && LungesAt(outcome, p.VelocityKmh, PreviousPitchKmh, p.PlateX, p.PlateY, _batter.Mirrored, HitKmh(batted))) { _swingSide = SwingSide.Lunge; NoteLungeCourse(p.PlateX); return; }
             if (batted == null || pitch == null || _batter == null) return;
             var a = batted.At(0.0); var b = batted.At(System.Math.Min(0.5, batted.T1 - batted.T0));
             float dx = (float)(b.X - a.X), dy = (float)(b.Y - a.Y); if (dx * dx + dy * dy < 0.01f) return;
@@ -254,6 +254,7 @@ namespace KokoSim.Unity.Match
         /// <summary>左打者の流しで、ひじを向ける先。後ろの腕は下・おへその前（脇を締める）、前の腕は下・外。ほかの振り方では null＝いまの向きのまま。</summary>
         private Vector3? ElbowPole(bool lead, Vector3 now)
         {
+            if (LungeOn) return LungeElbow(lead, now);
             if (!StayOn) return null; var root = _root.transform;
             var to = lead ? -root.up + root.right * FnLeadOut - root.forward * FnLeadBack : -root.up + root.right * FnTuckIn - root.forward * FnTuckBack;
             return Vector3.Slerp(now, to.normalized, Ssr(0f, 0.09f, _finT));
