@@ -936,6 +936,10 @@ Issue: [#175](https://github.com/trickaaaaaa/KoKoSimNext/issues/175) →
 > `TournamentRunner` を1本も通らない**（`GameEngine` を直接回すだけ）＝日程は帯が測っていないことが
 > 判明したので、大会を実際に回す Heavy テスト（`TournamentScheduleIntegrationTests`）を新設した。
 
+> **改訂（2027-01-01・issue [#3616](https://github.com/trickaaaaaa/KoKoSimNext/issues/3616)・オーナー決定）**: 夏の県大会だけ、序盤の回戦の後を空ける。
+> 1回戦の後は4〜7日、2回戦の後は3〜5日。決勝が7月31日に収まる分だけ入れるので、200校級の県は今までのまま。開幕日（7月10日）と、
+> 春・秋の県大会・地区大会・甲子園などの日程は変えない。日数の表は設計書05 §1.2。
+
 > **確定（2026-07-23・ユーザー確定）**:
 > 1. **開幕週を第15週（7月3週目）→ 第13週（7月1週目）へ早める**。現実の夏の地方予選（7月上旬開幕）に合わせ、開幕→引退(週17)の暦幅を広げる。大会モードは1週ターン内で抽象日を一気消化するため、開幕週はトーナメント内部日程(`MatchDay`)には無影響＝**この定数変更だけなら帯/決定論baselineに効かない**。`SeasonCalendar.SummerTournamentStartWeek = 13`。
 > 2. **`round_gap_days` を 3（中2日）→ 2（中1日）へ**。地方予選の連戦感を強める。`MatchDay = 1 + round×2` で8ラウンドなら決勝=15日目（≒2週強）。C#既定（`TournamentSchedule.RoundGapDays`）とYAML（`coefficients.yaml tournament.round_gap_days`）の**両方**を変更（Unityは `new TournamentSchedule()` 既定で動くため）。

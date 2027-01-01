@@ -165,7 +165,7 @@ public static class NationalTournamentEngine
         // 北海道・東京の分割区画は forkキーへ分割位置を足して別ストリーム化（無分割の県は従来キーのまま不変）。
         var prefRng = rng.Fork(TournamentForkKeys.SummerPrefectureStream(region.PrefectureId, region.Split));
         var view = PrefectureTournamentRun.Run(
-            field, $"{region.Name}大会", prefRng, rosters, ctx, coeff, schedule, yearIndex, stats,
+            field, $"{region.Name}大会", prefRng, rosters, ctx, coeff, schedule.For(Season.TournamentKind.Summer), yearIndex, stats,
             modernRules, calendarYear, brains, afterMatch, resolution, useRegionalStadiumTier,
             summerStadiums: true, thirdPlaceMatch: false);
         var matches = view.Matches;

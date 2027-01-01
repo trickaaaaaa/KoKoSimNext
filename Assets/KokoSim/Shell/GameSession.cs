@@ -1793,7 +1793,7 @@ namespace KokoSim.Unity.Shell
             {
                 LeagueQualified = league?.ManagerQualified,
                 IsRegionalPlayoff = RegionalEntry.IsPlayoff(Kind, Field),
-                LastDay = TournamentDate.LastDayOf(TournamentEntry.Schedule, runner),
+                LastDay = TournamentDate.LastDayOf(TournamentEntry.Schedule.For(Kind), runner),
                 StartOffsetDays = TournamentStartOffsetDays,
             };
             // 順位の名声（issue #3524）。大会を抜けるこの1か所で足す＝同じ大会で2回入らない。出場校決定戦は順位が無い。

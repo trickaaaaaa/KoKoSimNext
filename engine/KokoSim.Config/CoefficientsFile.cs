@@ -370,6 +370,9 @@ public static class CoefficientsLoader
         public int LateRoundsThreshold { get; set; } = D.LateRoundsThreshold;
         public int RestDaysAfterQuarterfinal { get; set; } = D.RestDaysAfterQuarterfinal;
         public int RestDaysAfterSemifinal { get; set; } = D.RestDaysAfterSemifinal;
+        public int SummerRestDaysAfterFirstRound { get; set; } = D.SummerRestDaysAfterFirstRound;
+        public int SummerRestDaysAfterSecondRound { get; set; } = D.SummerRestDaysAfterSecondRound;
+        public int SummerLastDay { get; set; } = D.SummerLastDay;
         public int LeagueRoundSpreadDays { get; set; } = D.LeagueRoundSpreadDays;
         public int MaxGamesPerDay { get; set; } = D.MaxGamesPerDay;
         public int SpringOpenMonth { get; set; } = D.SpringOpenMonth;
@@ -399,6 +402,9 @@ public static class CoefficientsLoader
             LateRoundsThreshold = LateRoundsThreshold,
             RestDaysAfterQuarterfinal = RestDaysAfterQuarterfinal,
             RestDaysAfterSemifinal = RestDaysAfterSemifinal,
+            SummerRestDaysAfterFirstRound = SummerRestDaysAfterFirstRound,
+            SummerRestDaysAfterSecondRound = SummerRestDaysAfterSecondRound,
+            SummerLastDay = SummerLastDay,
             LeagueRoundSpreadDays = LeagueRoundSpreadDays,
             MaxGamesPerDay = MaxGamesPerDay,
             SpringOpenMonth = SpringOpenMonth,

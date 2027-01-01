@@ -117,7 +117,7 @@ namespace KokoSim.Unity.Shell
 
             var result = pending[idx];
             QualifierStatsSim.ReplayChampionPath(
-                result, NationService.SchoolById, resolver, stats, TournamentEntry.Schedule,
+                result, NationService.SchoolById, resolver, stats, TournamentEntry.Schedule.For(KokoSim.Engine.Season.TournamentKind.Summer),
                 QualifierStatsSim.RoundsFor(result.Entrants), yearIndex, rng, afterMatch: PauseGate);
 
             Unfinished.Finish(result.ChampionId);

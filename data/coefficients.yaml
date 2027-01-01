@@ -2402,6 +2402,11 @@ tournament:
   late_rounds_threshold: 3          # 残りこのラウンド数以下を終盤とする（準々決勝・準決勝・決勝）
   rest_days_after_quarterfinal: 1   # 準々決勝の後の休養日
   rest_days_after_semifinal: 1      # 準決勝の後の休養日
+  # 夏の県大会だけ、序盤の回戦の後を空ける（オーナー決定 2027-01-01・issue #3616）。次戦まで、1回戦の後は4〜7日・2回戦の後は3〜5日。
+  # 決勝が summer_last_day（開幕=0日目。7月10日開幕なら21＝7月31日）に収まる分だけ入れる＝200校級の県は今までのまま。
+  summer_rest_days_after_first_round: 3
+  summer_rest_days_after_second_round: 2
+  summer_last_day: 21
   # 秋季地区予選のブロックリーグ戦（神奈川・issue #772）の節と節の間隔[日]。4校ブロックは3節＝初戦・3日目・5日目
   league_round_spread_days: 2
   # 1日に消化できる試合数の上限（全国一律・issue #723）。序盤・中盤は「試合数÷これ」日より詰めない

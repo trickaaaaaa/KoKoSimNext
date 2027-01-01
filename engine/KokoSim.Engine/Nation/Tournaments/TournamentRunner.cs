@@ -1,6 +1,7 @@
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Game;
+using KokoSim.Engine.Season;
 
 namespace KokoSim.Engine.Nation.Tournaments;
 
@@ -14,7 +15,8 @@ namespace KokoSim.Engine.Nation.Tournaments;
 /// <para>形は3段: <b>序盤は数日に分散</b>（1回戦の全カードを1日では消化できない＝自校の初戦日が
 /// ブラケット位置で変わる）→<b>中盤は2日</b>→<b>準々決勝以降は同日開催</b>、そして
 /// <b>準々決勝の後と準決勝の後に休養日</b>。既定（A案）の総日数はラウンド数だけでなく出場校数で変わる（1日16試合の上限・#723。
-/// 5ラウンド県は決勝9日目・6ラウンド県12日目・100校15日目・170校19日目・200校21日目。設計書05 §1.2）。</para>
+/// 5ラウンド県は決勝9日目・6ラウンド県12日目・100校15日目・170校19日目・200校21日目。設計書05 §1.2）。
+/// 夏の県大会だけは、序盤の回戦の後を空けた日程を <see cref="For"/> で引く（issue #3616）。</para>
 ///
 /// <para><b>帯・決定論に効く</b>: 試合日は <see cref="Roster.AceRestSelector"/> の温存抽選シードに入り、
 /// 球数台帳（<see cref="TournamentPitchLedger"/>）の休養日ウィンドウの意味も決める。
@@ -41,6 +43,19 @@ public sealed record TournamentSchedule
     public int RestDaysAfterQuarterfinal { get; init; } = 1;
     /// <summary>準決勝（残り2）の後に置く休養日。</summary>
     public int RestDaysAfterSemifinal { get; init; } = 1;
+
+    /// <summary>夏の県大会で、1回戦の後に置く休み（issue #3616）。次戦まで4〜7日になる。</summary>
+    public int SummerRestDaysAfterFirstRound { get; init; } = 3;
+    /// <summary>夏の県大会で、2回戦の後に置く休み（issue #3616）。次戦まで3〜5日になる。</summary>
+    public int SummerRestDaysAfterSecondRound { get; init; } = 2;
+    /// <summary>夏の県大会の決勝を、遅くともこの日（開幕=0日目）までに終える。7月10日開幕なら21＝7月31日。上の2つは、ここに収まる分だけ入れる。</summary>
+    public int SummerLastDay { get; init; } = 21;
+
+    /// <summary>序盤の回戦の後を空けるか（夏の県大会だけ。<see cref="For"/> が立てる）。</summary>
+    private bool SpacesEarlyRounds { get; init; }
+
+    /// <summary>その大会で使う日程。夏の県大会だけ序盤の回戦の後を空ける（オーナー決定 2027-01-01・issue #3616）。ほかの大会はこのまま。</summary>
+    public TournamentSchedule For(TournamentKind kind) => kind == TournamentKind.Summer ? this with { SpacesEarlyRounds = true } : this;
 
     /// <summary>
     /// 1日に消化できる試合数の上限（全国一律・issue #723）。序盤・中盤ラウンドは
@@ -110,6 +125,22 @@ public sealed record TournamentSchedule
         _ => 0,
     };
 
+    /// <summary>ラウンド index を消化した後に置く休み。準々決勝・準決勝の後の休養日と、夏の県大会の序盤の休み（<see cref="For"/>）。</summary>
+    public int RestDaysAfterRound(int totalRounds, int roundIndex, int fieldSize = 0)
+        => RestDaysAfter(totalRounds - roundIndex) + EarlyRestDays(totalRounds, roundIndex, fieldSize);
+
+    /// <summary>
+    /// 夏の県大会で、1回戦・2回戦の後に足す休み（issue #3616）。決勝が <see cref="SummerLastDay"/> に収まる分だけを、1回戦の後から順に入れる
+    /// ＝200校級の県は余裕が無いので0。余裕は、休みを足す前の日程で数える。
+    /// </summary>
+    private int EarlyRestDays(int totalRounds, int roundIndex, int fieldSize)
+    {
+        if (!SpacesEarlyRounds || roundIndex > 1 || totalRounds - roundIndex <= LateRoundsThreshold) return 0;
+        var room = Math.Max(0, SummerLastDay - (this with { SpacesEarlyRounds = false }).FinalDay(totalRounds, fieldSize));
+        var first = Math.Min(Math.Max(0, SummerRestDaysAfterFirstRound), room);
+        return roundIndex == 0 ? first : Math.Min(Math.Max(0, SummerRestDaysAfterSecondRound), room - first);
+    }
+
     /// <summary>
     /// ラウンド index の実際の試合数（不戦勝のカードを除く）。不戦勝は1回戦だけに置かれる
     /// （<see cref="TournamentDraw"/>）ので、1回戦＝出場校数 − 2回戦の枠、2回戦以降はカード数そのもの。
@@ -131,6 +162,8 @@ public sealed record TournamentSchedule
     {
         var rr = Math.Max(1, totalRounds - roundIndex);
         var basic = SpreadDaysFor(rr);
+        // 1回戦の後を空ける県では、2回戦を中盤と同じ日数に詰める（issue #3616）。3日に散らすと、次戦までが最長8日まで広がる
+        if (roundIndex == 1 && EarlyRestDays(totalRounds, 0, fieldSize) > 0) basic = Math.Min(basic, Math.Max(1, MiddleRoundSpreadDays));
         if (rr <= LateRoundsThreshold || MaxGamesPerDay <= 0) return basic;
         var games = GamesInRound(totalRounds, roundIndex, fieldSize);
         return Math.Max(basic, (games + MaxGamesPerDay - 1) / MaxGamesPerDay);
@@ -142,8 +175,7 @@ public sealed record TournamentSchedule
         var day = FirstRoundDay;
         for (var r = 0; r < roundIndex; r++)
         {
-            var rr = totalRounds - r;
-            day += SpreadDays(totalRounds, r, fieldSize) + RestDaysAfter(rr);
+            day += SpreadDays(totalRounds, r, fieldSize) + RestDaysAfterRound(totalRounds, r, fieldSize);
         }
         return day;
     }

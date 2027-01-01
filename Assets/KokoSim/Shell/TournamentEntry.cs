@@ -93,9 +93,9 @@ namespace KokoSim.Unity.Shell
                                        && DistrictPlanProvider.IsBlockLeagueOf(manager.PrefectureId)
                 ? new BlockLeagueRunner(DistrictEntry.DrawBlocks(field, manager.PrefectureId, seed, PlayerDrawSalt), manager,
                     DistrictPlanProvider.AdvancePerBlockOf(manager.PrefectureId), NationCoeff,
-                    new Xoshiro256Random(seed), Schedule, TournamentTitle(actualKind), new PlayerMatchResolver(), homeBg,
+                    new Xoshiro256Random(seed), Schedule.For(actualKind), TournamentTitle(actualKind), new PlayerMatchResolver(), homeBg,
                     onBackgroundMatch: FoldBackgroundMatch)
-                : new TournamentRunner(field, manager, NationCoeff, new Xoshiro256Random(seed), Schedule,
+                : new TournamentRunner(field, manager, NationCoeff, new Xoshiro256Random(seed), Schedule.For(actualKind),
                     TournamentTitle(actualKind), new PlayerMatchResolver(), homeBg,
                     onBackgroundMatch: FoldBackgroundMatch, thirdPlaceMatch: ThirdPlaceRule.AppliesTo(actualKind),
                     // 夏のシードは春季県大会の順位で決める（春を辞退した自校は順位が無く最後尾・issue #1816）。
@@ -298,7 +298,7 @@ namespace KokoSim.Unity.Shell
             var homeBg = BackgroundResolverFor(t.Kind, yearIndex, brains);
 
             // リーグ戦の状態が載っていればリーグ戦（issue #772）。v22 以前の地区予選の途中は勝ち抜き戦のまま続く
-            var runner = TournamentRunners.FromSaved(t.Runner, field, manager, NationCoeff, Schedule,
+            var runner = TournamentRunners.FromSaved(t.Runner, field, manager, NationCoeff, Schedule.For(t.Kind),
                 new PlayerMatchResolver(), homeBg,
                 onBackgroundMatch: FoldBackgroundMatch);
             GameSession.Current.RestoreTournament(t, runner, field);
