@@ -1533,6 +1533,29 @@ captures:
     attempts: 1
     video: {from: start, to: release+0.6, fps: 60}
 
+  # 捕手が送球した盗塁は、セーフでもアウトでも滑り込む（issue #3608）。受け手のタッチとカメラも、判定の前に差が出ない
+  - id: steal-slide-safe-3608
+    name: "二盗の成功：滑り込んでセーフ（issue #3608）"
+    scenario: steal-safe-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: release-0.3, to: end, fps: 30}
+  - id: steal-slide-third-3608
+    name: "三盗の成功：滑り込んでセーフ（issue #3608）"
+    scenario: steal-third-safe-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: release-0.3, to: end, fps: 30}
+  - id: steal-slide-out-3608
+    name: "二盗の失敗：滑り込んでアウト。滑り始めまでの絵が成功と同じ（issue #3608）"
+    scenario: steal-caught-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: release-0.3, to: end, fps: 30}
+
   - id: steal-catcher-throw-third
     name: "三盗への捕手の送球。グラブの腕が三塁を指す"
     scenario: steal-third-safe-lab

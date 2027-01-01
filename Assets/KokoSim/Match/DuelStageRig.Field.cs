@@ -3077,8 +3077,10 @@ namespace KokoSim.Unity.Match
                 var bag = new Vector2((float)last.To.X, (float)last.To.Y);
                 // 本塁のセーフで球が走者より先に着いた（issue #1870 案C）: 判定はタッチ完了（捕球＋タッチ秒）で見るので、
                 // 捕手はタッチにいくが走者の到着に間に合わない。それ以外のセーフはタッチの芝居を作らない。
+                // 盗塁のセーフも同じ（issue #3608）: 受け手は必ずタッチに行く。球が走者より後に着いても、捕ってそのまま触りに行く。
                 bool lateTag = !outAtEnd;
-                if (lateTag && bag.magnitude > HomeBagRadiusM) continue;
+                bool stealTag = lateTag && AlwaysSlides(r);
+                if (lateTag && !stealTag && bag.magnitude > HomeBagRadiusM) continue;
 
                 // その塁で球を受けた野手を捕球の予定表から引く（時刻が t1 に最も近いもの）。
                 int best = -1;
@@ -3087,11 +3089,11 @@ namespace KokoSim.Unity.Match
                 {
                     var c = _catchEvents[i];
                     if (!HoldsBall(c.Kind)) continue;          // 球を持っていない＝タッチしにいけない
-                    if (c.TCatch > t1 + 1e-3f) continue;       // タッチより後に捕る球は関係ない
-                    if (lateTag && c.TCatch >= t1) continue;   // セーフで球が走者より後なら、タッチにいく間が無い
+                    if (c.TCatch > t1 + (stealTag ? StealLateCatchSeconds : 1e-3f)) continue;   // タッチより後に捕る球は関係ない
+                    if (lateTag && !stealTag && c.TCatch >= t1) continue;   // セーフで球が走者より後なら、タッチにいく間が無い
                     var d = new Vector2(c.Point.x, c.Point.z) - bag;
                     if (!c.OffLine && d.magnitude > TagReceiverRadiusM) continue;   // 横へそれた本塁の送球は遠くで捕ってから戻る（issue #3550）
-                    float dtc = t1 - c.TCatch;
+                    float dtc = Mathf.Abs(t1 - c.TCatch);
                     if (dtc < bestDt) { bestDt = dtc; best = i; }
                 }
                 if (best < 0) continue;                        // 誰も受けていない塁でのアウトは芝居を作らない
@@ -3115,6 +3117,16 @@ namespace KokoSim.Unity.Match
                     rate = Mathf.Clamp(DefenderTagOut.Moment / window, 1f, HomeTagMaxRate);
                     tagStart = tTag - window;
                     head = Mathf.Max(0f, DefenderTagOut.Moment - window * rate);
+                    _tagRateMax = Mathf.Max(_tagRateMax, rate);
+                }
+                else if (stealTag)
+                {
+                    // 盗塁のセーフ: 捕る形を見せてから触りに行く。判定のタッチ秒（0.22秒）に合わせると、捕る前にしゃがみ始めて球が頭の上に浮く。
+                    // もう間に合わないタッチなので、遅れても判定と食い違わない（走者の到着より後になるのは Max で必ず守る）
+                    rate = StealLateTagRate;
+                    float runUp = DefenderTagOut.Moment / rate;
+                    tTag = Mathf.Max(recv.TCatch + HomeTagShowSeconds + runUp, t1 + HomeTagShowSeconds);
+                    tagStart = tTag - runUp;
                     _tagRateMax = Mathf.Max(_tagRateMax, rate);
                 }
                 else if (lateTag)
@@ -3153,6 +3165,8 @@ namespace KokoSim.Unity.Match
                 float gap = new Vector2(bag.x - (float)stand.X, bag.y - (float)stand.Y).magnitude;
 
                 bool homeOut = outAtEnd && recv.HomeTagSeconds > 0f && bag.magnitude <= HomeBagRadiusM;
+                // 盗塁は、滑り込んでくる足の側へグラブを出す（ベースの中心を向くと、反対側へ伸ばす絵になる）
+                var touchAt = AlwaysSlides(r) ? bag + StealSide(last) * StealContactM : bag;
                 _tagEvents.Add(new FieldTagEvent
                 {
                     Pos = recv.Pos,
@@ -3162,7 +3176,7 @@ namespace KokoSim.Unity.Match
                     Head = head,
                     Shifted = tTag - t1,
                     // 本塁のアウトは、ベースの手前（走者の来る側）で触る
-                    RunnerAt = homeOut ? new Vector3(-HomeOutContactM * 0.7071f, 0f, HomeOutContactM * 0.7071f) : new Vector3(bag.x, 0f, bag.y),
+                    RunnerAt = homeOut ? new Vector3(-HomeOutContactM * 0.7071f, 0f, HomeOutContactM * 0.7071f) : new Vector3(touchAt.x, 0f, touchAt.y),
                     HomeOut = homeOut, Runner = ri, RunnerT1 = t1,
                     TCatch = recv.TCatch,
                     GapM = gap,
@@ -3763,6 +3777,27 @@ namespace KokoSim.Unity.Match
                         Vector2 u = new(q0.x, q0.z), v = new Vector2(q1.x, q1.z) - u; float k = v.sqrMagnitude < 1e-6f ? 0f : Mathf.Clamp01(Vector2.Dot(g - u, v) / v.sqrMagnitude);
                         gloveM = Mathf.Min(gloveM, (u + v * k - g).magnitude);
                     }
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>EditMode テスト用（issue #3608）: 盗塁で滑り込む走者の、いまのクリップ・足先と腰がベースの中心から走者の来る側へ何m手前か（負＝越えた）・
+        /// 受け手の腰との水平距離・タッチの時刻（無ければ負）・その送球を捕った時刻。</summary>
+        internal bool StealSlideForTest(out string clip, out float toeShortM, out float hipShortM, out float apartM, out float tTag, out float tCatch)
+        {
+            clip = ""; toeShortM = float.MaxValue; hipShortM = apartM = 0f; tTag = tCatch = -1f;
+            for (int i = 0; _fieldPlay != null && i < _fieldPlay.Runners.Count && i < _runnerCast.Count; i++)
+            {
+                var r = _fieldPlay.Runners[i]; if (r.Segs.Count == 0 || !AlwaysSlides(r)) continue;
+                var a = _runnerCast[i]; if (a?.Animator == null) return false;
+                var s = r.Segs[LastNonWalkBackIndex(r)]; var side = StealSide(s); var bag = new Vector2((float)s.To.X, (float)s.To.Y);
+                Vector2 Flat(Animator an, HumanBodyBones b) { var q = _root.transform.InverseTransformPoint(an.GetBoneTransform(b).position); return new Vector2(q.x, q.z); }
+                clip = a.Clip != null ? a.Clip.name : "";
+                foreach (var b in new[] { HumanBodyBones.LeftToes, HumanBodyBones.RightToes }) toeShortM = Mathf.Min(toeShortM, Vector2.Dot(Flat(a.Animator, b) - bag, side));
+                var hip = Flat(a.Animator, HumanBodyBones.Hips); hipShortM = Vector2.Dot(hip - bag, side);
+                foreach (var e in _tagEvents) if (e.Runner == i) { tTag = e.TTag; tCatch = e.TCatch; }
+                foreach (var e in _catchEvents) if (HoldsBall(e.Kind) && FielderActor(e.Pos)?.Animator is { } f && e.Pos != FieldPosition.Catcher) apartM = (Flat(f, HumanBodyBones.Hips) - hip).magnitude;
                 return true;
             }
             return false;
@@ -5076,6 +5111,15 @@ namespace KokoSim.Unity.Match
         private static readonly float HomeTagSecondsF =
             (float)new KokoSim.Engine.Match.Game.BaserunningCoefficients().HomeTagSeconds;
 
+        /// <summary>盗塁のセーフで、走者が着いてから何秒後に届いた球までタッチに行くか（これより遅いと、もう間に合わないと分かっているので触りに行かない）と、
+        /// そのタッチの再生倍率（issue #3608）。</summary>
+        private const float StealLateCatchSeconds = 0.6f, StealLateTagRate = 2.6f;
+
+        /// <summary>盗塁で滑り込む走者を下げる量[m]と、下げ始める秒（着く何秒前か）、立ち上がりながらベースへ乗る区間（着いてからの秒）、
+        /// 受け手が触る点（ベースの中心から走者の来る側へ[m]）（issue #3608）。</summary>
+        private const float StealSlideBackM = 0.70f, StealBackBlendSeconds = 2.6f, StealRiseFromSeconds = 0.30f, StealRiseToSeconds = 1.10f,
+            StealContactM = 0.35f;
+
         /// <summary>レッグの終点を本塁と見なす半径[m]（本塁は原点）。</summary>
         private const float HomeBagRadiusM = 0.5f;
 
@@ -5295,6 +5339,24 @@ namespace KokoSim.Unity.Match
             return Vector2.zero;
         }
 
+        /// <summary>
+        /// 盗塁で滑り込む走者を、ベースの手前へ下げる量（stage-local・issue #3608）。engine の位置は体の中心なので、そのままだと着いた時に
+        /// 腰がベースの上まで来て、受け手と体が重なる。足先がベースに届く所で止め、セーフなら立ち上がりながらベースの上へ乗る。
+        /// アウトは下げたまま（ベースに届かない）。時刻と判定は変えない。
+        /// </summary>
+        private static Vector2 StealSlideBack(PlaybackRunner r, float t)
+        {
+            if (!AlwaysSlides(r)) return Vector2.zero;
+            var s = r.Segs[LastNonWalkBackIndex(r)];
+            float t1 = (float)s.T1, near = Ssr(t1 - StealBackBlendSeconds, t1 - 0.6f, t);
+            if (!s.OutAtEnd) near *= 1f - Ssr(t1 + StealRiseFromSeconds, t1 + StealRiseToSeconds, t);
+            return StealSide(s) * (StealSlideBackM * near);
+        }
+
+        /// <summary>盗塁の塁から見て、走者の来る側への向き（長さ1）。</summary>
+        private static Vector2 StealSide(PlaybackRun s)
+            => new Vector2((float)(s.From.X - s.To.X), (float)(s.From.Y - s.To.Y)).normalized;
+
         /// <summary>この走者が最後に止まる時刻と、その塁でどうなったか。</summary>
         private static bool RunnerFinal(
             PlaybackRunner r, out float t1, out bool outAtEnd, out bool closeCall, out bool force, out bool returning)
@@ -5343,10 +5405,15 @@ namespace KokoSim.Unity.Match
         /// 「一塁封殺はタッチの芝居を出さない」を維持する。一塁到達は
         /// <see cref="IsBatterArrivingAtFirst"/> で先に分岐し、常にオーバーラン（issue #443）を使う＝
         /// ここへは来ない（＝一塁フォースは呼び出し自体が別経路）。
+        /// 捕手が送球した盗塁（<paramref name="slide"/>）は、余裕のセーフでも滑り込む（issue #3608）。立って入るのがセーフだけだと、
+        /// 判定の前に結果が分かってしまう。
         /// </summary>
-        private static RunnerArriveAnchor SelectArrive(bool closeCall, bool outAtEnd, bool force, bool returning)
+        private static RunnerArriveAnchor SelectArrive(bool closeCall, bool outAtEnd, bool force, bool returning, bool slide)
             => returning ? ArriveDiveBack
-                : outAtEnd && !force ? ArriveSlideOut : closeCall ? ArriveSlideSafe : ArriveRunThrough;
+                : outAtEnd && !force ? ArriveSlideOut : closeCall || slide ? ArriveSlideSafe : ArriveRunThrough;
+
+        /// <summary>この走者が最後のレッグで必ず滑り込むか（捕手が送球した盗塁・issue #3608）。</summary>
+        private static bool AlwaysSlides(PlaybackRunner r) => r.Segs[LastNonWalkBackIndex(r)].Slide;
 
         /// <summary>走者1人を時刻 t へ進める（守備の <see cref="StepFielderMotion"/> と同じ作り）。</summary>
         private void StepRunnerMotion(int idx, float t, float dt)
@@ -5359,7 +5426,7 @@ namespace KokoSim.Unity.Match
 
             Vector2 cur;
             if (!RunnerXZ(r, t, out cur)) return;
-            cur += HomeOutBack(idx, t);
+            cur += HomeOutBack(idx, t) + StealSlideBack(r, t);
 
             // 到達の予定。**絶対時刻で判定する**（途中の時刻から再生しても同じ絵）
             float t1;
@@ -5405,7 +5472,7 @@ namespace KokoSim.Unity.Match
                 else
                 {
                     // 本塁のアウトは、足がまっすぐベースへ向く滑り込み（失敗の収録は、足が進む向きから約50度ずれて左へ流れる。issue #3550）
-                    var an = IsHomeOutRunner(idx) ? ArriveSlideSafe : SelectArrive(closeCall, outAtEnd, force, returning);
+                    var an = IsHomeOutRunner(idx) ? ArriveSlideSafe : SelectArrive(closeCall, outAtEnd, force, returning, AlwaysSlides(r));
                     float tStart = t1 - an.Touch;
                     if (t >= tStart)
                     {
@@ -5594,7 +5661,7 @@ namespace KokoSim.Unity.Match
                     float t1;
                     bool o, c, f, ret;
                     if (!RunnerFinal(r, out t1, out o, out c, out f, out ret)) { sb.AppendLine(r.Label + "\t(移動なし)"); continue; }
-                    var clipName = IsBatterArrivingAtFirst(r) ? OverrunClipName : SelectArrive(c, o, f, ret).Clip;
+                    var clipName = IsBatterArrivingAtFirst(r) ? OverrunClipName : SelectArrive(c, o, f, ret, AlwaysSlides(r)).Clip;
                     sb.AppendLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
                         "{0}\t{1:F2}\t{2}\t{3}\t{4}", r.Label, t1,
                         o ? (f ? "アウト(フォース)" : "アウト(タッチ)") : c ? "際どいセーフ" : "セーフ",

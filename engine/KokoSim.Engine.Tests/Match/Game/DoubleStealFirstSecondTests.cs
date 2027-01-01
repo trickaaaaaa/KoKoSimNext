@@ -269,7 +269,10 @@ public sealed class DoubleStealFirstSecondTests
 
         var ball = play.Ball.Cast<EndpointBallSegment>().ToList();
         var toThird = Assert.Single(ball, b => b.Kind == BallSegmentKind.Throw);
-        Assert.Equal((lead.To.X, lead.To.Y), (toThird.At(toThird.T1 - toThird.T0).X, toThird.At(toThird.T1 - toThird.T0).Y));
+        // 三塁手はベースの少し向こうで捕る（滑り込む走者と体が重ならないように・issue #3608）
+        Assert.Equal("third", toThird.ToBase);
+        var end = toThird.At(toThird.T1 - toThird.T0);
+        Assert.Equal(TimelineBuilder.StealReceiverPastBagM, Math.Sqrt(Math.Pow(end.X - lead.To.X, 2) + Math.Pow(end.Y - lead.To.Y, 2)), 6);
         Assert.Single(play.Judgements);
 
         var lastArrival = Math.Max(lead.T1, trail.T1);

@@ -200,6 +200,11 @@ public sealed record RunnerLeg
     /// </summary>
     public bool Returning { get; init; }
     /// <summary>
+    /// 表示専用（issue #3608）: 送球との勝負になり、このレッグの終端で必ず滑り込む（捕手が送球した盗塁）。セーフでもアウトでも
+    /// 立てる＝滑り込むかどうかで、判定の前に結果が分からないようにする。判定・帯には無関係。
+    /// </summary>
+    public bool Slide { get; init; }
+    /// <summary>
     /// 表示専用（issue #1765）: 外野への単打で一塁を回った打者走者が、返球が内野へ戻ったあと一塁へ歩いて戻るレッグ。
     /// 帰塁（<see cref="Returning"/>＝頭から戻る）とは別物＝到達演技（滑り込み）を出さず、守備ビューの
     /// 「まだ見るもの」の終わりにも数えない。判定・帯には無関係。

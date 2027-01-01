@@ -802,6 +802,7 @@ namespace KokoSim.Unity.Debugging
                     if (!_r.GameScale) ps.referenceResolution = new Vector2Int(_r.Width, _r.Height);
                     ps.targetTexture = rt;
                     yield return null;
+                    yield return null;   // 頭上の名札は前のコマの枠の大きさで置く。1コマだけだと、画面の大きさを変える前の位置に残って左下へずれて写る（issue #3608）
                     yield return new WaitForEndOfFrame();
                     // 盤面（左右の打順表・下の采配を除いた中央）。1600×900 で実測した枠を画面の大きさへ比例させる
                     var rect = _r.View == "board"

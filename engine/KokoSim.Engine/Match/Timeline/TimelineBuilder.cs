@@ -390,6 +390,16 @@ public static partial class TimelineBuilder
         };
     }
 
+    /// <summary>盗塁の受け手が、ベースの真ん中から走者の来る側と反対へ外れて立つ距離[m]（表示専用・issue #3608）。</summary>
+    public const double StealReceiverPastBagM = 0.5;
+
+    /// <summary>塁 <paramref name="bag"/> から、<paramref name="from"/> の反対側へ <paramref name="meters"/> 外した点。</summary>
+    private static TimelinePoint PastBag(TimelinePoint from, TimelinePoint bag, double meters)
+    {
+        var k = meters / Math.Max(1e-6, Distance(from, bag));
+        return new TimelinePoint(bag.X + (bag.X - from.X) * k, bag.Z + (bag.Z - from.Z) * k);
+    }
+
     /// <summary>盗塁プレーのタイムライン（mock-steal-2d-view.html と同構造）。乱数不使用（issue #485）。
     ///
     /// <para>描くのは二盗（既定）・三盗と、一・三塁の重盗（<paramref name="doubleStealScorer"/> の生還）だけ。
@@ -430,6 +440,8 @@ public static partial class TimelineBuilder
         var fromPt = BasePoint(field, fromName);
         var toPt = BasePoint(field, toName);
         var runnerArrive = runnerTime;
+        // 受け手はベースの真上でなく、走者の来る側と反対へ少し外して捕る（issue #3608）。真上だと、滑り込んだ走者と体が重なる。表示専用。
+        var catchPt = PastBag(fromPt, toPt, StealReceiverPastBagM);
 
         var pitchStart = 0.0;
         var pitchArrive = c.PitcherQuickSeconds + pitcherQuickOffsetSeconds; // クイック（投球が捕手へ。クイック○×で±・issue #907）
@@ -454,7 +466,7 @@ public static partial class TimelineBuilder
             ball.Add(new BallSegment
             {
                 // 受け手は下の Moves でベースカバーに入る野手と同一（Issue E1・単一ソース）
-                Kind = BallSegmentKind.Throw, T0 = throwStart, T1 = throwArrive, From = Home, To = toPt,
+                Kind = BallSegmentKind.Throw, T0 = throwStart, T1 = throwArrive, From = Home, To = catchPt,
                 FromRole = FieldPosition.Catcher, ToRole = receiver, ToBase = toName,
                 ThrowScatter = throwScatter,   // 判定に使った逸れ（issue #859）
             });
@@ -464,8 +476,8 @@ public static partial class TimelineBuilder
                 Role = receiver, T0 = 0.3,
                 // 標準位置から人の脚力で入れる秒を下限にする（近すぎる送球でも秒速15mで走らせない）。
                 T1 = Math.Max(Math.Max(0.9, throwArrive - 0.2),
-                    0.3 + Distance(StandardStarts()[receiver], toPt) / new FielderAttributes().SprintSpeedMps),
-                To = toPt, Task = FielderTask.CoverBase,
+                    0.3 + Distance(StandardStarts()[receiver], catchPt) / new FielderAttributes().SprintSpeedMps),
+                To = catchPt, Task = FielderTask.CoverBase,
             });
             captions.Add(new TimelineCaption(throwStart, $"キャッチャー、{baseLabel}へ送球——"));
         }
@@ -473,7 +485,8 @@ public static partial class TimelineBuilder
         var runners = new List<RunnerLeg>
         {
             // 盗塁死は常にタッチプレー（Force既定false, issue #489）。フォース概念自体が無い。
-            new() { Label = "走", T0 = 0.0, T1 = runnerArrive, From = fromPt, To = toPt, OutAtEnd = !safe, Runner = runner },
+            // 送球との勝負なので、セーフでもアウトでも滑り込む（issue #3608）。重盗で送球が来ないほうの走者（下）には付けない。
+            new() { Label = "走", T0 = 0.0, T1 = runnerArrive, From = fromPt, To = toPt, OutAtEnd = !safe, Slide = true, Runner = runner },
         };
         // 盗塁は毎回送球とタッチの勝負になるので、セーフでも判定を積む（際どさは判定の CloseCall にだけ載せる）。
         var judgements = new List<JudgementEvent>
@@ -516,7 +529,7 @@ public static partial class TimelineBuilder
             if (trailArrive > caughtAt)
                 ball.Add(new BallSegment
                 {
-                    Kind = BallSegmentKind.Carry, T0 = caughtAt, T1 = trailArrive, From = toPt, To = toPt,
+                    Kind = BallSegmentKind.Carry, T0 = caughtAt, T1 = trailArrive, From = catchPt, To = catchPt,
                     FromRole = receiver, ToRole = receiver,
                 });
             lastEvent = Math.Max(lastEvent, trailArrive);
