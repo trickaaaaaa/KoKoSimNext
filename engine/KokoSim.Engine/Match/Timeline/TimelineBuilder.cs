@@ -1141,6 +1141,9 @@ public static partial class TimelineBuilder
             var throwPath = HomePlayResolver.ResolveThrowPath(situation, new Core.Vector3D(0, 0, 0), c);
             var throwArrive = ContactAt + throwPath.ArriveAtSeconds;
             var throwRelease = ContactAt + throwPath.ReleaseAtSeconds; // 握り替えの後に投げる（issue #1089）
+            // 捕手が自分で運んで踏むときは、送球の秒でなく、走って着ける秒で描く（遠めの打球で、捕手が毎秒10mを超えて走る絵になっていた）
+            if (resolvedFielding.Fielder == FieldPosition.Catcher)
+                throwArrive = Math.Max(throwArrive, fieldAt + Distance(fieldPt, Home) * Playback.PlaybackEvaluator.PeakSpeedFactor(MoveProfile.Trapezoid) / CatcherCarryTopMps);
 
             // 封殺の枝は犠打の構えの遅れで描く（従来どおり・issue #2198 で式の複製だけ畳んだ）。
             var battingTime = BuntResolver.BatterToFirstSeconds(batter, safety: false, side, c, fc);
@@ -1175,7 +1178,7 @@ public static partial class TimelineBuilder
                 // 捕手が自分で処理したら本塁は自分で踏む（自分へは投げない）。捕った点から本塁へ運んで踏む。
                 ball.Add(new BallSegment
                 {
-                    Kind = BallSegmentKind.Carry, T0 = Math.Max(fieldAt, throwRelease), T1 = Math.Max(fieldAt, throwArrive),
+                    Kind = BallSegmentKind.Carry, T0 = fieldAt, T1 = Math.Max(fieldAt, throwArrive),   // 体が動き出すのと同じ時刻から運ぶ
                     From = fieldPt, To = Home,
                     FromRole = FieldPosition.Catcher, ToRole = FieldPosition.Catcher, ToBase = "home",
                 });
@@ -5259,6 +5262,9 @@ public static partial class TimelineBuilder
             return;
         }
     }
+
+    /// <summary>球を拾った捕手が、自分で本塁へ走って踏むときの一番速い所の速さ[m/s]（表示専用）。</summary>
+    private const double CatcherCarryTopMps = 8.0;
 
     /// <summary>運び手が手を伸ばして届く分（<see cref="BuildBattedBall"/> の既定 fielderReachM と同じ）。</summary>
     private const double CarryReachM = 4.20;

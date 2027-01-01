@@ -445,7 +445,7 @@ public sealed record BattingCoefficients
     public double QualityContactAboveSlope { get; init; } = 0.0008;
     /// <summary>平均より上のパワーがコンタクト品質を下げる強さ（強く振るほど芯を外しやすい・issue #3565）。
     /// 満初速（<see cref="ExitVeloPerPower"/>）は変えない＝当たれば飛ぶ。</summary>
-    public double QualityPowerAboveSlope { get; init; } = 0.0015;
+    public double QualityPowerAboveSlope { get; init; } = 0.0012;
     /// <summary>コンタクト品質の標準偏差。</summary>
     public double QualitySigma { get; init; } = 0.17;
     /// <summary>コンタクト品質の上限（クランプ値。バレル＝1超で満初速を少し越える）。下限は <c>ContactModel.QualityMin</c>（品質の定義域の端で固定）。</summary>
