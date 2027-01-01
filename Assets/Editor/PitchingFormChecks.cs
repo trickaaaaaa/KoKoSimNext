@@ -143,8 +143,22 @@ namespace KokoSim.EditorTools
             }
         }
 
-        /// <summary>両手（グラブの厚みの真ん中）から、上げた足の太ももまでの距離[m]。</summary>
-        internal static float HandsToThigh(PitchingFormSample x) => SegmentToSegment(x.GloveHand, x.ThrowHand, x.StrideHip, x.StrideKnee);
+        /// <summary>両手がこれより離れたら、もう組んでいない[m]。</summary>
+        private const float HandsApart = 0.25f;
+
+        /// <summary>グラブをはめていない手は、その厚みのぶん太ももに近づける[m]。</summary>
+        private const float BareHandSlack = 0.06f;
+
+        /// <summary>
+        /// 両手（グラブの厚みの真ん中）から、上げた足の太ももまでの距離[m]。組んでいる間は両手の間も含めて測り、
+        /// 割れた後は手ごとに測る（離れた両手の間には何も無い＝すり足で太ももの両側に手がある形を、めり込みと言わない）。
+        /// </summary>
+        internal static float HandsToThigh(PitchingFormSample x)
+        {
+            if (Vector3.Distance(x.GloveHand, x.ThrowHand) < HandsApart) return SegmentToSegment(x.GloveHand, x.ThrowHand, x.StrideHip, x.StrideKnee);
+            return Mathf.Min(SegmentToSegment(x.GloveHand, x.GloveHand, x.StrideHip, x.StrideKnee),
+                SegmentToSegment(x.ThrowHand, x.ThrowHand, x.StrideHip, x.StrideKnee) + BareHandSlack);
+        }
 
         private static int NearestIndex(IReadOnlyList<PitchingFormSample> s, float t)
         {
