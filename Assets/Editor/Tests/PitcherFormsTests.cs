@@ -137,6 +137,21 @@ namespace KokoSim.EditorTests
             Assert.That(hands[PitcherFormKind.OverTheTop], Is.GreaterThan(0.05f), all);
         }
 
+        /// <summary>
+        /// グラブの腕は、踏み出しながらひじが肩の高さ近くまで上がり、球を離すまで体の後ろへ抜けない（オーナー指摘 2027-01-01「グラブの腕が上手く使えてないように見える」）。
+        /// 以前の「沈み込む左腕」は、ひじが肩の12cm下までしか上がらず、足が着くとすぐ体の後ろへ抜けていた＝腰の横に隠れて、体の回転に付いていくだけに見えた。
+        /// </summary>
+        [TestCase(PitcherFormKind.LowSink, -0.05f)]
+        public void GloveArm_LeadsWithTheElbow_AndStaysInFront(PitcherFormKind kind, float atLeast)
+        {
+            using var rig = NewRig(); var form = PitcherForms.Load(kind, false); float release = rig.UsualBallReleaseClipTime + form.ReleaseShift;
+            var s = rig.SamplePitchingForm(form); Vector3 Elbow(PitchingFormSample x) => rig.PitcherFrame.ToForm(x.GloveElbow - x.GloveShoulder);
+            float top = s.Where(x => x.Time > release - 0.4f && x.Time < release).Max(x => Elbow(x).y), late = Elbow(s.OrderBy(x => Mathf.Abs(x.Time - release)).First()).z;
+            string say = $"{kind} いちばん高いひじ 肩から{top * 100f:+0;-0}cm・球を離す瞬間のひじ 肩より前へ{late * 100f:+0;-0}cm";
+            Assert.That(top, Is.GreaterThan(atLeast), say);
+            Assert.That(late, Is.GreaterThan(-0.03f), say);
+        }
+
         /// <summary>どの投げ方でも、胸が腰に置いていかれない（オーナー指摘 2027-01-01「肩が後ろに入りすぎなのかな？」。「深く沈む速球派」が77度あった）。</summary>
         [Test]
         public void EveryForm_TurnsTheChestWithTheHips([ValueSource(nameof(All))] PitcherFormKind kind)
