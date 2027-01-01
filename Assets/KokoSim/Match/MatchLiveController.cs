@@ -3298,6 +3298,7 @@ namespace KokoSim.Unity.Match
                 _returnThrowExtra = !isLast && ReturnsBallAfter(outcome, q) ? ReturnThrowExtraFor(outcome) : 0f;
                 // 遅い球で前へ出された振り。試合が終わる三振では出さない（膝から崩れる場面・優勝の場面が続く）
                 _duelRig.PreviousPitchKmh = index > 0 && !(isLast && pt.StrikesAfter >= 3 && StrikeoutEndsGame()) ? (float)(_paQueue[index - 1].Token.VelocityKmh ?? 0.0) : 0f;
+                _duelRig.BattedExitKmh = (float)(BattedPlayOf(pt, isLast)?.ExitSpeedKmh ?? 0.0);   // engine の本当の初速（表示専用・issue #3637）
                 _duelRig.OnPitchReleased(isLast ? -1f : DuelPitchInterval, outcome,
                     FlightOf(pt), BattedOf(pt, isLast), isBuntAttempt, isCalledStrikeout, batterSwung);
                 if (_returnThrowExtra > 0f && !_duelRig.BeginReturnThrow())
@@ -3422,15 +3423,18 @@ namespace KokoSim.Unity.Match
         /// セグメント**＝行き先が2つの絵で食い違わない（打球の物理は engine が単一ソース）。
         /// インプレー（打席を終わらせる最後の1球）とファウル打球の両方が対象。
         /// </summary>
-        private KokoSim.Engine.Match.Timeline.Playback.PlaybackBallSegment BattedOf(
-            KokoSim.Engine.Match.Timeline.Playback.PitchToken pt, bool isLast)
-        {
-            var play = pt.Kind switch
+        private KokoSim.Engine.Match.Timeline.Playback.PlaybackPlay BattedPlayOf(KokoSim.Engine.Match.Timeline.Playback.PitchToken pt, bool isLast)
+            => pt.Kind switch
             {
                 KokoSim.Engine.Match.AtBat.PitchKind.Foul => pt.FoulFlight,
                 KokoSim.Engine.Match.AtBat.PitchKind.InPlay => isLast ? _current.Play : null,
                 _ => null,
             };
+
+        private KokoSim.Engine.Match.Timeline.Playback.PlaybackBallSegment BattedOf(
+            KokoSim.Engine.Match.Timeline.Playback.PitchToken pt, bool isLast)
+        {
+            var play = BattedPlayOf(pt, isLast);
             if (play == null) return null;
             // 打球タイムラインの先頭は必ず投球セグメント（TimelineBuilder）。その次が打球
             foreach (var s in play.Ball)
