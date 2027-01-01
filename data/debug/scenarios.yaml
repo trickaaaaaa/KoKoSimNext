@@ -394,6 +394,59 @@ scenarios:
     force: StealCaught
     seed: 20260737 # issue #1988: steal-safe-lab と対で選び直し
 
+  # 捕手の送球が横へそれた二盗（issue #3617・オーナー決定 2027-01-01）。結果は強制せず、AIが初球で走って、その送球になる種を選んだ。
+  # 種は StealOffLineScenarioTests が見張る
+  - id: steal-offline-out-lab
+    name: 二盗の送球が三塁側へ約2mそれ、遊撃手が戻ってタッチアウト
+    away: { school: "AI:tier=C;tactics", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    batter: 2
+    seed: 20363909
+  - id: steal-offline-out-runner-lab
+    name: 二盗の送球が走者の来る一塁側へ約1.6mそれ、遊撃手がその場で触ってアウト
+    away: { school: "AI:tier=C;tactics", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    batter: 2
+    seed: 20360811
+  - id: steal-offline-safe-lab
+    name: 二盗の送球が三塁側へ約2.1mそれ、タッチがあと0.1秒間に合わずセーフ
+    away: { school: "AI:tier=C;tactics", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    batter: 2
+    seed: 20363026
+  - id: steal-offline-safe-runner-lab
+    name: 二盗の送球が一塁側へ約1.6mそれ、際どくセーフ
+    away: { school: "AI:tier=C;tactics", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    batter: 2
+    seed: 20360957
+  - id: steal-ontarget-out-lab
+    name: 二盗の送球がぴったり届いてタッチアウト
+    away: { school: "AI:tier=C;tactics", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    batter: 2
+    seed: 20360119
+
   # 2死で二盗失敗＝3アウト目が途中プレー（issue #1246）。エンジンは次の半回へ攻守が入れ替わるが、
   # 守備ビューの頭上ラベルは画面の半回（1回表の守備＝home）の選手で出る
   - id: steal-caught-2out-lab

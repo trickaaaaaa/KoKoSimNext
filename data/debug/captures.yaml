@@ -1602,6 +1602,42 @@ captures:
     view: panel
     shots: [start+0.3, catch+0.4, release+0.6]
 
+  - id: steal-offline-out-3617
+    name: "二盗の送球が三塁側へ約2mそれ、遊撃手が戻ってタッチアウト"
+    scenario: steal-offline-out-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: start, to: end, fps: 30}
+  - id: steal-offline-out-runner-3617
+    name: "二盗の送球が走者の来る一塁側へ約1.6mそれ、遊撃手がその場で触ってアウト"
+    scenario: steal-offline-out-runner-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: start, to: end, fps: 30}
+  - id: steal-offline-safe-3617
+    name: "二盗の送球が三塁側へ約2.1mそれ、タッチがあと0.1秒間に合わずセーフ"
+    scenario: steal-offline-safe-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: start, to: end, fps: 30}
+  - id: steal-offline-safe-runner-3617
+    name: "二盗の送球が一塁側へ約1.6mそれ、際どくセーフ"
+    scenario: steal-offline-safe-runner-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: start, to: end, fps: 30}
+  - id: steal-ontarget-out-3617
+    name: "二盗の送球がぴったり届いてタッチアウト"
+    scenario: steal-ontarget-out-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: start, to: end, fps: 30}
+
   - id: steal-catcher-throw-third
     name: "三盗への捕手の送球。グラブの腕が三塁を指す"
     scenario: steal-third-safe-lab

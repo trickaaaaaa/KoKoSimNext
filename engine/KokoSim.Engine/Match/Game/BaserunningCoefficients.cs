@@ -141,8 +141,11 @@ public sealed record BaserunningCoefficients
     /// +0.15秒＝1.80回/チーム・試合、成功率はどれも73%前後）。最初は走者のジャンプ（<see cref="StealJumpCreditSeconds"/>）で足したが、
     /// 一塁→二塁が 3.52秒と高校生の実測（3.6〜3.8秒）より速くなったので、帯に余裕のあるポップタイム側（2.06→2.19秒・実測 2.0〜2.3秒）へ移した。
     /// どちらも盗塁の判定にしか使わない＝差が同じなら成功率・回数は同じ。</para>
+    ///
+    /// <para>issue #3617（2027-01-01）: 0.32→0.14。送球の横のずれを広げ、受け手が捕ってタッチし終えるまでが平均で0.18秒延びた分を引いた
+    /// ＝守備の合計の秒は同じ。ポップタイムは2.01秒（実測の帯 2.0〜2.3 の中）。</para>
     /// </summary>
-    public double CatcherPopRiseSeconds { get; init; } = 0.32;
+    public double CatcherPopRiseSeconds { get; init; } = 0.14;
     /// <summary>
     /// トランスファー倍率の守備(Fielding)傾き（Issue #36）。走塁系の各握り替え（捕手ポップ/外野返球/中継/帰塁）
     /// に共通。倍率 = max(min, 1 − (Fielding−50)×この値)。守備50で×1.0＝恒等（帯不変）。
@@ -184,8 +187,11 @@ public sealed record BaserunningCoefficients
     /// （本塁→三塁の送球が二塁より約0.36秒速い）。「二盗より少し下」に届くのが6.0mで、監督決定で6.0mに改訂した
     /// （二塁走者は牽制で付かれにくく実物でも5〜6m出る。三塁走者のリード約6m＝<see cref="StealHomeDistanceM"/> とも揃う）。
     /// 走力50/70/90・肩50の捕手で 二盗 50/71/85% に対し 三盗 42/62/78%。</para>
+    ///
+    /// <para>issue #3617（2027-01-01）: 6.0→6.2。送球の横のずれを広げ、タッチまでが延びた分を捕手の立ち上がりから引いた。三塁は投げる距離が短く
+    /// ずれも小さいので、引いた分のほうが約0.03秒多い＝三盗だけ成功率が2ポイント下がった。その分をリードで戻した。</para>
     /// </summary>
-    public double StealThirdLeadM { get; init; } = 6.0;
+    public double StealThirdLeadM { get; init; } = 6.2;
     /// <summary>
     /// 三塁走者が本塁を突くときの残り走塁距離[m]（issue #637）。三塁→本塁 27.43m からリード（約6m）を引いた距離。
     /// 単独の本盗は採用しない（issue #788）ので、いまは<b>一・三塁の重盗で生還する三塁走者の絵</b>の到達時刻にだけ使う。
@@ -201,7 +207,10 @@ public sealed record BaserunningCoefficients
     // 送球精度(ThrowAccuracy)から決まる散布σ（FielderAttributes.ThrowScatterSigmaCm）を
     // ThrowScatterModel で2次元正規分布へサンプリングし、横・浮き・ショートバウンドをそれぞれ
     // 重みづけて受け手のタッチ/捕球までの秒へ加算する。受け手の捕球能力(Catching)で縮む。
-    /// <summary>横の逸れ1cmあたり追加される秒（寄る・足が離れる分）。</summary>
+    /// <summary>捕手の送球の、横のずれの標準偏差[度]（送球精度50）。二塁まで38.8mで約1.0m（issue #3617・オーナー決定 2027-01-01。本塁への送球と同じ）。
+    /// 捕ってからタッチへ戻すまでの秒は <see cref="StealTagModel"/> が本塁の係数で決める。</summary>
+    public double StealThrowMissAngleDeg { get; init; } = 1.5;
+    /// <summary>横の逸れ1cmあたり追加される秒（寄る・足が離れる分）。絵で捕り直す秒の目安にだけ使う（盗塁の判定は <see cref="StealThrowMissAngleDeg"/>）。</summary>
     public double StealThrowScatterLateralSecPerCm { get; init; } = 0.0015;
     /// <summary>浮いた（高い）逸れ1cmあたり追加される秒（ミットを下ろす分）。</summary>
     public double StealThrowScatterHighSecPerCm { get; init; } = 0.0010;

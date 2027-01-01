@@ -27,11 +27,14 @@ public enum StealTarget
 /// <summary>盗塁1回分の判定と、<b>その判定が使った秒</b>（＝そのまま絵になる, issue verdict-margin-into-physical-layer）。</summary>
 /// <param name="ThrowScatter">捕手の送球が実際に逸れた量（issue #859）。判定の遅れ・悪送球に使った値そのもの。
 /// 抽選しない経路（<see cref="StealResolver.Forced"/>）は null。</param>
+/// <param name="TagSeconds">球が受け手に届いてから、タッチし終えるまでの秒（捕った位置で変わる・issue #3617）。<see cref="DefenseSeconds"/> に含まれる。</param>
+/// <param name="Wild">悪送球（守備に正規のプレーが無い＝無条件セーフ）。</param>
 /// <param name="NudgedToMatchCall">引いたゆらぎが結果と食い違い、秒を結果へ寄せ直したか（観測専用・判定には使わない）。
 /// 寄せ直すのは確率のクランプ（1%/99%）が効く極端な場面と悪送球（無条件セーフ）だけ＝それ以外で立てば
 /// 「判定にだけ効いて絵に出ない項」が紛れ込んでいる合図（issue #949 で三盗の補正 −0.35 を外した根拠の実測）。</param>
 public readonly record struct StealVerdict(StealResult Result, double RunnerSeconds, double DefenseSeconds,
-    KokoSim.Engine.Match.Fielding.ThrowScatterModel.Scatter? ThrowScatter = null, bool NudgedToMatchCall = false)
+    KokoSim.Engine.Match.Fielding.ThrowScatterModel.Scatter? ThrowScatter = null, bool NudgedToMatchCall = false,
+    double? TagSeconds = null, bool Wild = false)
 {
     public bool Safe => Result == StealResult.Safe;
 }
@@ -134,12 +137,9 @@ public static class StealResolver
     /// 捕手優位＝短縮（G3）。ギャンブル走者は無防備でさらに短縮（読まれると最も刺されやすい）。
     /// 単独の本盗は採用しない（issue #788）。
     ///
-    /// <para>送球の逸れ（issue #841）は<b>期待値のうち、送球精度50・受け手Catching50（リーグ平均）からの
-    /// 差分だけ</b>を加える（<see cref="CenteredExpectedScatterDelaySeconds"/>）＝AIの読み（<see cref="SuccessProbability"/>）
-    /// と絵の基準線（<see cref="Forced"/>）が使う値。平均的な捕手・受け手では加算がちょうど0＝帯不変
-    /// （不変条件#5、TransferFactor等と同じ「50が恒等」の作法）。実際の1本ごとの判定
-    /// （<see cref="ResolveVerdict"/>）は、ここに<b>サンプリングした逸れの実際の期待値からの差分</b>を
-    /// 別途乗せる＝平均はこの関数の値のまま、本番だけ本物のばらつきを持つ。</para></summary>
+    /// <para>タッチの秒は、送球のずれ（issue #841・#3617）の<b>期待値</b>込み（<see cref="StealTagModel.ExpectedTagSeconds"/>）＝送球のうまい捕手・
+    /// 捕球のうまい受け手ほど短い。AIの読み（<see cref="SuccessProbability"/>）と絵の基準線（<see cref="Forced"/>）が使う値で、実際の1本ごとの判定
+    /// （<see cref="ResolveVerdict"/>）は、その1本のずれの秒と期待値の差を別に乗せる＝平均はこの関数の値のまま。</para></summary>
     /// <param name="pitcherQuickOffsetSeconds">投手ごとのクイックの差[s]（クイック○×・issue #907。
     /// <see cref="SkillModel.QuickDeliveryOffsetSeconds"/>）。既定0＝従来と同じ。</param>
     public static double DefenseTimeSeconds(
@@ -158,8 +158,8 @@ public static class StealResolver
             // 立ち上がり（守備力で縮まない固定部分）＋握り替え（守備力で伸縮）＋送球。
             var popTime = c.CatcherPopRiseSeconds + popTransfer + throwTime;
             var receiverCatching = receiver?.ToFielder(c.AbilityEffect).Catching ?? 50;
-            defense = c.PitcherQuickSeconds + pitcherQuickOffsetSeconds + popTime + c.TagSeconds
-                      + CenteredExpectedScatterDelaySeconds(catcherFielder.ThrowScatterSigmaCm, receiverCatching, c);
+            defense = c.PitcherQuickSeconds + pitcherQuickOffsetSeconds + popTime
+                      + StealTagModel.ExpectedTagSeconds(catcherFielder.ThrowScatterSigmaCm, throwDistance, receiverCatching, c);
         }
         if (pitchout)
         {
@@ -168,26 +168,6 @@ public static class StealResolver
         }
         return defense;
     }
-
-    /// <summary>リーグ平均（送球精度50→σ22cm, <see cref="FielderAttributes.LeagueAverage"/>）での
-    /// 逸れの期待遅れ[s]。これ自体は正値だが、<see cref="CenteredExpectedScatterDelaySeconds"/> が
-    /// 差分をとって打ち消す＝平均的な捕手・受け手ではタッチ秒が変わらない（帯不変）。</summary>
-    private static double LeagueAverageExpectedScatterDelaySeconds(BaserunningCoefficients c)
-        => RawExpectedScatterDelaySeconds(FielderAttributes.LeagueAverage.ThrowScatterSigmaCm, receiverCatching: 50, c);
-
-    /// <summary>受け手のCatchingで縮む、送球の逸れの期待遅れ[s]（サンプリングなしの解析解）。</summary>
-    private static double RawExpectedScatterDelaySeconds(double sigmaCm, int receiverCatching, BaserunningCoefficients c)
-        => ThrowScatterModel.ExpectedRecoverySeconds(
-            sigmaCm, receiverCatching,
-            c.StealThrowScatterLateralSecPerCm, c.StealThrowScatterHighSecPerCm, c.StealThrowScatterShortHopSecPerCm,
-            c.StealThrowScatterCatchingReliefSlope, c.StealThrowScatterCatchingReliefMinFactor);
-
-    /// <summary>リーグ平均（送球精度50・受け手Catching50）からの差分だけの期待遅れ[s]（issue #841）。
-    /// <see cref="DefenseTimeSeconds"/>・<see cref="SuccessProbability"/>・<see cref="Forced"/> が使う
-    /// ＝平均的な能力では加算が0＝帯不変（不変条件#5）。送球精度が高い／受け手の捕球が高いほど負（短縮）、
-    /// 低いほど正（延長）になる。</summary>
-    private static double CenteredExpectedScatterDelaySeconds(double sigmaCm, int receiverCatching, BaserunningCoefficients c)
-        => RawExpectedScatterDelaySeconds(sigmaCm, receiverCatching, c) - LeagueAverageExpectedScatterDelaySeconds(c);
 
     /// <summary>盗塁成功確率（走塁と同式のlogistic）。pitchout=読み切り, startType=始動種別（G3）。
     /// 三盗も二盗と同じく<b>物理の秒だけ</b>で決まる（issue #949 で判定だけに効く補正 −0.35 を撤去。
@@ -252,26 +232,25 @@ public static class StealResolver
         var sigmaCm = catcherFielder.ThrowScatterSigmaCm;
         var receiverCatching = receiver?.ToFielder(c.AbilityEffect).Catching ?? 50;
 
-        // 送球1本ぶんの実際の逸れ（issue #841）。「この捕手・この受け手自身の期待値」からの差分だけを
-        // 乗せる＝DefenseTimeSeconds（リーグ平均からの差分込みの期待値）はそのまま保ち、個々の本だけ
-        // 本物のばらつきが出る（ゼロ平均のノイズ。AIの読み=平均と実際の判定の平均が一致する）。
-        var scatter = ThrowScatterModel.Sample(sigmaCm, rng);
-        var sampledDelay = ThrowScatterModel.RecoverySeconds(
-            scatter, receiverCatching,
-            c.StealThrowScatterLateralSecPerCm, c.StealThrowScatterHighSecPerCm, c.StealThrowScatterShortHopSecPerCm,
-            c.StealThrowScatterCatchingReliefSlope, c.StealThrowScatterCatchingReliefMinFactor);
-        var ownExpectedDelay = RawExpectedScatterDelaySeconds(sigmaCm, receiverCatching, c);
+        // 送球1本ぶんの実際の逸れ（issue #841）。「この捕手・この受け手の期待値」からの差分だけを乗せる＝DefenseTimeSeconds
+        // （期待値込み）はそのまま保ち、個々の本だけ本物のばらつきが出る。横のずれは投げた距離に比例させる（issue #3617）。
+        // 悪送球かどうかは引いた逸れのまま決める＝ずれ幅を広げても悪送球の割合は変わらない。
+        var throwDistance = target == StealTarget.Third ? c.CatchThrowToThirdDistanceM : c.CatchThrowDistanceM;
+        var raw = ThrowScatterModel.Sample(sigmaCm, rng);
+        var wild = ThrowScatterModel.IsWild(raw, c.StealThrowWildThresholdCm);
+        var scatter = new ThrowScatterModel.Scatter(StealTagModel.LateralM(raw.LateralCm, throwDistance, c) * 100.0, raw.VerticalCm);
+        var tagSeconds = StealTagModel.TagSeconds(scatter.LateralCm / 100.0, scatter.VerticalCm, receiverCatching, c);
         var defenseSeconds = DefenseTimeSeconds(catcher, c, pitchout, startType, target, receiver, pitcherQuickOffsetSeconds)
-                              + (sampledDelay - ownExpectedDelay);
-        var wild = ThrowScatterModel.IsWild(scatter, c.StealThrowWildThresholdCm);
+                              + (tagSeconds - StealTagModel.ExpectedTagSeconds(sigmaCm, throwDistance, receiverCatching, c));
 
         var runnerSeconds = RunnerTimeSeconds(runner, c, startType, target, firstBaseHeld);
         var bias = c.StealSuccessBias;
-        var p = MathUtil.Clamp(MathUtil.Logistic((defenseSeconds - runnerSeconds + bias) / c.StealMarginScale), 0.01, 0.99);
+        var scale = StealTagModel.LuckScale(sigmaCm, throwDistance, receiverCatching, c);
+        var p = MathUtil.Clamp(MathUtil.Logistic((defenseSeconds - runnerSeconds + bias) / scale), 0.01, 0.99);
 
         var u = rng.NextDouble();   // ゆらぎ＋勝敗（逆関数法）
         var safe = wild || u < p;
-        return Times(runnerSeconds, defenseSeconds, LuckSeconds(u, c), safe) with { ThrowScatter = scatter };
+        return Times(runnerSeconds, defenseSeconds, LuckSeconds(u, scale), safe) with { ThrowScatter = scatter, TagSeconds = tagSeconds, Wild = wild };
     }
 
     /// <summary>
@@ -288,11 +267,11 @@ public static class StealResolver
             DefenseTimeSeconds(catcher, c, pitchout, startType, target, receiver, pitcherQuickOffsetSeconds),
             0.0, result == StealResult.Safe);
 
-    /// <summary>ゆらぎ[s]（+で走者有利）。logistic(0, StealMarginScale) の逆関数法。</summary>
-    private static double LuckSeconds(double u, BaserunningCoefficients c)
+    /// <summary>ゆらぎ[s]（+で走者有利）。logistic(0, scale) の逆関数法。</summary>
+    private static double LuckSeconds(double u, double scale)
     {
         var uu = MathUtil.Clamp(u, 1e-12, 1.0 - 1e-12);
-        return c.StealMarginScale * Math.Log((1.0 - uu) / uu);
+        return scale * Math.Log((1.0 - uu) / uu);
     }
 
     /// <summary>ゆらぎを2人へ振り分けて、勝敗と一致する走者/守備の秒を作る。</summary>

@@ -1829,6 +1829,7 @@ namespace KokoSim.Unity.Match
             public Vector3 RunnerAt;    // タッチの瞬間の走者の位置（体を向ける先）
             public float TCatch;        // 球を捕った時刻
             public bool HomeOut;        // 本塁のタッチアウト（走者の足がベースに届く手前で触る。HomeOutBack・issue #3550）
+            public bool Caught;         // この走者はアウト
             public int Runner;          // 触られる走者（play.Runners の添字）
             public float RunnerT1;      // その走者が本塁へ着く時刻＝アウトの時刻
             /// <summary>タッチの瞬間の「野手の立ち位置 → 走者」の水平距離[m]（実測用）。
@@ -2416,7 +2417,7 @@ namespace KokoSim.Unity.Match
                     ScatterRecoverySeconds = scattered ? (float)eb.ScatterRecoverySeconds : 0f,
                     // 本塁のタッチの送球（issue #3550）: 判定がその1本に使ったタッチの秒と、横へ動いて捕ったか
                     HomeTagSeconds = isThrow && eb?.TagSeconds != null ? (float)eb.TagSeconds.Value : 0f,
-                    OffLine = isThrow && eb?.TagSeconds != null && new Vector2((float)end.X, (float)end.Y).magnitude > OffLineCatchM,
+                    OffLine = isThrow && eb?.TagSeconds != null && (new Vector2((float)end.X, (float)end.Y) - TagBagOf(play, eb)).magnitude > OffLineCatchM,
                     Pos = who,
                     TCatch = tc,
                     // 送球の捕球は構えてから捕るまでを短く切る（issue #859）。頭上・掬う収録は捕る1秒前から
@@ -3178,11 +3179,19 @@ namespace KokoSim.Unity.Match
                     Shifted = tTag - t1,
                     // 本塁のアウトは、ベースの手前（走者の来る側）で触る
                     RunnerAt = homeOut ? new Vector3(-HomeOutContactM * 0.7071f, 0f, HomeOutContactM * 0.7071f) : new Vector3(touchAt.x, 0f, touchAt.y),
-                    HomeOut = homeOut, Runner = ri, RunnerT1 = t1,
+                    HomeOut = homeOut, Caught = outAtEnd, Runner = ri, RunnerT1 = t1,
                     TCatch = recv.TCatch,
                     GapM = gap,
                 });
             }
+        }
+
+        /// <summary>タッチの秒を持つ送球が狙う塁の位置（本塁は原点・盗塁は滑り込む走者の行き先）。</summary>
+        private static Vector2 TagBagOf(PlaybackPlay play, EndpointBallSegment thr)
+        {
+            if (thr.ToBase is "second" or "third" && play.Runners != null)
+                foreach (var r in play.Runners) foreach (var s in r.Segs) if (s.Slide) return new Vector2((float)s.To.X, (float)s.To.Y);
+            return Vector2.zero;
         }
 
         /// <summary>その野手が、捕ってから <paramref name="until"/> までに次の送球をするか。</summary>
@@ -5128,6 +5137,8 @@ namespace KokoSim.Unity.Match
         /// 受け手が触る点（ベースの中心から走者の来る側へ[m]）（issue #3608）。</summary>
         private const float StealSlideBackM = 0.70f, StealBackBlendSeconds = 2.6f, StealRiseFromSeconds = 0.30f, StealRiseToSeconds = 1.10f,
             StealContactM = 0.35f;
+        /// <summary>セーフの走者が立ち上がったとき、下げた量をどれだけ残すか（ベースの手前の縁に立つ＝触りに来た受け手と体が重ならない・issue #3617）。</summary>
+        private const float StealStandShare = 0.28f;
 
         /// <summary>レッグの終点を本塁と見なす半径[m]（本塁は原点）。</summary>
         private const float HomeBagRadiusM = 0.5f;
@@ -5358,7 +5369,7 @@ namespace KokoSim.Unity.Match
             if (!AlwaysSlides(r)) return Vector2.zero;
             var s = r.Segs[LastNonWalkBackIndex(r)];
             float t1 = (float)s.T1, near = Ssr(t1 - StealBackBlendSeconds, t1 - 0.6f, t);
-            if (!s.OutAtEnd) near *= 1f - Ssr(t1 + StealRiseFromSeconds, t1 + StealRiseToSeconds, t);
+            if (!s.OutAtEnd) near *= 1f - (1f - StealStandShare) * Ssr(t1 + StealRiseFromSeconds, t1 + StealRiseToSeconds, t);
             return StealSide(s) * (StealSlideBackM * near);
         }
 
@@ -5785,7 +5796,7 @@ namespace KokoSim.Unity.Match
         {
             AnimationClip c;
             // 本塁のカバーに来た投手は、棒立ちでなく内野手の低い構えで待つ（issue #3555）
-            if (pos == FieldPosition.Pitcher && _ht is { Tag: true }) pos = FieldPosition.Shortstop;
+            if (pos == FieldPosition.Pitcher && _ht is { Tag: true, Home: true }) pos = FieldPosition.Shortstop;
             return _fieldIdleClip.TryGetValue(pos, out c) ? c : null;
         }
 
@@ -6981,6 +6992,7 @@ namespace KokoSim.Unity.Match
             // 走らせるより、右利き前提の走者プールへバトンタッチするほうが安全（設計の既定路線）
             if (_batter?.Go != null) _batter.Go.SetActive(false);
             LayBatOnGround(play);
+            PlanStealCamera(play);
             SetRunnerCastForPlay(play);
             _runnerMaxPosErr = _runnerMaxSpeed = 0f;
             _runnerHeadMin = float.MaxValue;
@@ -7061,7 +7073,7 @@ namespace KokoSim.Unity.Match
             if (_woArmed) EndWalkoffScene();
             if (_fieldPlay == null) return;
             _fieldPlay = null;
-            _fieldPlan = null;
+            _fieldPlan = null; EndStealCamera();
             EndRunningThrowOverlay();
             if (_rt.Active && FielderActor(_rt.Who) is { } rtDone) rtDone.LoopCarry = false;
             if (_step.Active && FielderActor(_step.Who) is { } stepped) stepped.LoopCarry = false;
@@ -7290,6 +7302,7 @@ namespace KokoSim.Unity.Match
             SideCatchDiagSample(t, dt);   // 撮影用（issue #2243）: 横へ動きながら捕るゴロの滑り・吸い込み
             ApplyFieldCamera(t, dt);
             ApplyHomePlayCamera(t);
+            ApplyStealCamera(t);
             // 撮影専用（issue #859 の確認）: 守備ビューのカメラを固定する。null の間は何もしない
             if (FieldCameraOverrideForCapture is { } co) FramePreview(co.Pos, co.Look, co.FrameH);
             // びっくりマーク（issue #439 ②）はカメラを動かした後＝このフレームの視点へ正対させる

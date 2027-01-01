@@ -214,7 +214,7 @@ public sealed class PictureVsVerdictTests
                 var throwAt = ThrowArrival(tl, target == StealTarget.Third ? "third" : "second");
                 var runner = tl.Runners.Single(r => r.Label == "走");
                 Assert.NotNull(throwAt);
-                var tagAt = throwAt!.Value + C.TagSeconds;
+                var tagAt = throwAt!.Value + tl.Ball.Single(b => b.TagSeconds is not null).TagSeconds!.Value;
                 Assert.True(tagAt > runner.T1,
                     $"走力{speed}・肩{arm}: セーフなのにタッチが {runner.T1 - tagAt:F2}s 先着している");
             }

@@ -44,8 +44,9 @@ public static class MatchReplayVersion
     /// 10: 采配AIが、1アウト三塁で相手の内野が前進のとき、半分の割合でゴロゴーを出すようにした（issue #3521）。
     /// 11: 本塁への送球の横のずれを距離で伸ばし、タッチの秒を捕った位置で決めるようにした（issue #3550）。
     /// 12: 2アウト・フルカウントで、詰まっている走者が投球と同時に走るようにした（issue #3567）。
+    /// 13: 盗塁を刺す捕手の送球の横のずれを距離で伸ばし、タッチの秒を捕った位置で決めるようにした（issue #3617）。
     /// </summary>
-    public const int Schema = 12;
+    public const int Schema = 13;
 
     private static readonly Lazy<string> Probe = new(Compute, LazyThreadSafetyMode.ExecutionAndPublication);
 

@@ -111,6 +111,6 @@ public static class ThrowScatterModel
 
     /// <summary>受け手の捕球能力(Catching)による遅れの縮み率。Catching50で×1.0＝恒等（帯不変, 不変条件#5）。
     /// 高いほど縮む（＜1）、低いほど伸びる（＞1）。下限は<paramref name="minFactor"/>でクランプ（最速側）。</summary>
-    private static double CatchingReliefFactor(int receiverCatching, double slope, double minFactor)
+    internal static double CatchingReliefFactor(int receiverCatching, double slope, double minFactor)
         => Math.Max(minFactor, 1.0 - (receiverCatching - 50) * slope);
 }

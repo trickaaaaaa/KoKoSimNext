@@ -158,7 +158,7 @@ scenarios:
             var first = Assert.Single(sink.Pitches.Take(1));
             Assert.Equal(def.Inning, first.Inning);
             Assert.Equal(def.Top, first.IsTop);
-            Assert.Equal(def.Outs, first.Outs);
+            Assert.Equal(def.Outs + p.StealLog.Count(x => !x.Success), first.Outs);   // AIが初球で走って刺される場面がある（steal-offline-out-lab など）
             Assert.Equal(def.Balls, first.BallsBefore);
             Assert.Equal(def.Strikes, first.StrikesBefore);
             Assert.Equal(def.PitcherFatigue, first.PitchingFatigue);

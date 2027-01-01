@@ -165,7 +165,7 @@ public static class PlayTimelineAdapter
             var ballFirst = false;
             foreach (var s in t.Ball)
             {
-                if (s.Kind != BallSegmentKind.Throw) continue;
+                if (s.Kind != BallSegmentKind.Throw || s.ToBase is "second" or "third") continue;   // 塁への盗塁の送球は、本塁のタッチではない
                 // 判定のタッチの秒を持つ送球（issue #3550）は、捕った位置が本塁から離れていても本塁のタッチの送球
                 if (s.TagSeconds is null && Math.Sqrt(s.To.X * s.To.X + s.To.Z * s.To.Z) > HomeThrowReachM) continue;
                 if (s.T1 <= leg.T1 && s.T1 >= leg.T1 - (s.TagSeconds ?? tag)) { ballFirst = true; break; }

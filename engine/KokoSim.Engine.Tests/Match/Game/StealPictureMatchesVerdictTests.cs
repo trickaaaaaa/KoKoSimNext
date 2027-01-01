@@ -44,7 +44,7 @@ public sealed class StealPictureMatchesVerdictTests
             var thrown = play.Ball.OfType<EndpointBallSegment>().FirstOrDefault(b => b.Kind == BallSegmentKind.Throw);
             if (leg is null || thrown is null) continue;
             var runnerArrive = leg.Segs[^1].T1;
-            var defenseArrive = thrown.T1 + C.TagSeconds;
+            var defenseArrive = thrown.T1 + thrown.TagSeconds!.Value;   // 捕った位置で変わる（issue #3617）
 
             if (safe) safes++; else outs++;
             if (safe == runnerArrive < defenseArrive) continue;
@@ -72,7 +72,7 @@ public sealed class StealPictureMatchesVerdictTests
             var leg = play.Runners.FirstOrDefault(r => r.Label == "走");
             var thrown = play.Ball.OfType<EndpointBallSegment>().FirstOrDefault(b => b.Kind == BallSegmentKind.Throw);
             if (leg is null || thrown is null) continue;
-            margins.Add(thrown.T1 + C.TagSeconds - leg.Segs[^1].T1);   // 正＝走者が勝った量
+            margins.Add(thrown.T1 + thrown.TagSeconds!.Value - leg.Segs[^1].T1);   // 正＝走者が勝った量
         }
 
         Assert.True(margins.Count >= 50, $"盗塁成功が {margins.Count} 件しか採れていない");
@@ -106,10 +106,8 @@ public sealed class StealPictureMatchesVerdictTests
 
         // 逸れ0（完璧な送球）のときに「この捕手の平均的な逸れ」から浮く最大分（issue #841）。
         // 受け手未指定＝Catching50（中立）で DefenseTimeSeconds と同じ取り方。
-        var scatterBenefitCapSeconds = ThrowScatterModel.ExpectedRecoverySeconds(
-            catcher.ToFielder(C.AbilityEffect).ThrowScatterSigmaCm, receiverCatching: 50,
-            C.StealThrowScatterLateralSecPerCm, C.StealThrowScatterHighSecPerCm, C.StealThrowScatterShortHopSecPerCm,
-            C.StealThrowScatterCatchingReliefSlope, C.StealThrowScatterCatchingReliefMinFactor);
+        var scatterBenefitCapSeconds = StealTagModel.ExpectedTagSeconds(
+            catcher.ToFielder(C.AbilityEffect).ThrowScatterSigmaCm, C.CatchThrowDistanceM, receiverCatching: 50, C) - C.TagSeconds;
 
         double worstRunnerGain = 0, worstDefenseGain = 0;
         for (var i = 0; i < 5000; i++)
@@ -136,11 +134,12 @@ public sealed class StealPictureMatchesVerdictTests
     /// issue #1139 でタッチ 0.10→0.22（+0.12）にした分はジャンプ 0.19→0.07 から引いたので、旧係数側は
     /// タッチ 0.10 で比べる（守備+0.19+0.12・走者の差し引き0.07＝合計0.38 で旧バイアスと一致）。
     /// issue #2169 で捕手の立ち上がりを 0.19→0.32（+0.13）にしたので、旧係数側のバイアスも 0.38+0.13＝0.51 で比べる。
+    /// issue #3617 でその立ち上がりを 0.32→0.14（−0.18）にしたので、旧係数側のバイアスも 0.51−0.18＝0.33 で比べる。
     /// </summary>
     [Fact]
     public void MovingTheBias_DoesNotChangeAnySuccessProbability()
     {
-        var old = C with { StealSuccessBias = 0.51, StealJumpCreditSeconds = 0.0, CatcherPopRiseSeconds = 0.0, TagSeconds = 0.10 };
+        var old = C with { StealSuccessBias = 0.33, StealJumpCreditSeconds = 0.0, CatcherPopRiseSeconds = 0.0, TagSeconds = 0.10 };
         foreach (var legs in new[] { 20, 40, 55, 70, 90, 100 })
             foreach (var arm in new[] { 20, 50, 75, 95 })
                 foreach (var fielding in new[] { 20, 50, 90 })
@@ -165,7 +164,8 @@ public sealed class StealPictureMatchesVerdictTests
     public void PopTimeAndRunnerTime_AreRealisticNow()
     {
         var catcher = new Player { Position = FieldPosition.Catcher, ArmStrength = 50, Fielding = 50 };
-        var pop = StealResolver.DefenseTimeSeconds(catcher, C) - C.PitcherQuickSeconds - C.TagSeconds;
+        var tag = StealTagModel.ExpectedTagSeconds(catcher.ToFielder(C.AbilityEffect).ThrowScatterSigmaCm, C.CatchThrowDistanceM, 50, C);
+        var pop = StealResolver.DefenseTimeSeconds(catcher, C) - C.PitcherQuickSeconds - tag;
         var runner = StealResolver.RunnerTimeSeconds(new Player { Speed = 50, Steal = 50 }, C);
         _out.WriteLine($"ポップタイム {pop:F2}s ／ 一塁→二塁 {runner:F2}s");
 

@@ -1386,6 +1386,7 @@ public static class CoefficientsLoader
         public double StealHomeDistanceM { get; set; } = D.StealHomeDistanceM;
         public double DoubleStealThirdBreakProb { get; set; } = D.DoubleStealThirdBreakProb;
         // 送球の逸れ（捕手の盗塁送球, issue #841）
+        public double StealThrowMissAngleDeg { get; set; } = D.StealThrowMissAngleDeg;
         public double StealThrowScatterLateralSecPerCm { get; set; } = D.StealThrowScatterLateralSecPerCm;
         public double StealThrowScatterHighSecPerCm { get; set; } = D.StealThrowScatterHighSecPerCm;
         public double StealThrowScatterShortHopSecPerCm { get; set; } = D.StealThrowScatterShortHopSecPerCm;
@@ -1630,6 +1631,7 @@ public static class CoefficientsLoader
             StealThirdLeadM = StealThirdLeadM,
             StealHomeDistanceM = StealHomeDistanceM,
             DoubleStealThirdBreakProb = DoubleStealThirdBreakProb,
+            StealThrowMissAngleDeg = StealThrowMissAngleDeg,
             StealThrowScatterLateralSecPerCm = StealThrowScatterLateralSecPerCm,
             StealThrowScatterHighSecPerCm = StealThrowScatterHighSecPerCm,
             StealThrowScatterShortHopSecPerCm = StealThrowScatterShortHopSecPerCm,
