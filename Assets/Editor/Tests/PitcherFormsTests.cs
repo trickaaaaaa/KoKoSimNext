@@ -1,0 +1,171 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using KokoSim.EditorTools;
+using KokoSim.Unity.Match;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace KokoSim.EditorTests
+{
+    /// <summary>投手への投球フォームの割り当て（design-18 §4.6・オーナー決定 2027-01-01）。</summary>
+    public class PitcherFormsTests
+    {
+        private static readonly PitcherFormKind[] All = (PitcherFormKind[])Enum.GetValues(typeof(PitcherFormKind));
+        private static readonly PitcherFormKind[] Shaped = All.Where(k => k != PitcherFormKind.Usual && k != PitcherFormKind.Sidearm).ToArray();
+
+        private static string Name(int i) => "投手" + (char)('あ' + i % 40) + (char)('ア' + i / 40 % 40) + (char)('一' + i / 1600);
+
+        private static DuelStageRig NewRig(bool left = false)
+        {
+            var rig = new DuelStageRig();
+            if (!rig.Available) { rig.Dispose(); Assert.Ignore("DuelStageRig が組めない（素体・収録が無い端末）"); }
+            rig.EnsureSize(64, 48);
+            rig.SetHandedness(false, left);
+            rig.Tick(0.001f);
+            return rig;
+        }
+
+        // ===== 誰がどれか =====
+
+        /// <summary>投げ方は名前から決まり、変わらない。いつもの投げ方は5人に1人ほど、ほかの6つは同じくらい。横手の投手は必ず横手。</summary>
+        [Test]
+        public void Form_BelongsToThePitcher_InTheChosenShares()
+        {
+            const int n = 8000;
+            var kinds = Enumerable.Range(0, n).Select(i => PitcherForms.For(Name(i), false)).ToList();
+            float Share(PitcherFormKind k) => kinds.Count(x => x == k) / (float)n;
+            for (int i = 0; i < n; i += 97) Assert.That(PitcherForms.For(Name(i), false), Is.EqualTo(kinds[i]));
+            Assert.That(Share(PitcherFormKind.Usual), Is.InRange(0.18f, 0.22f));
+            Assert.That(Shaped.Length, Is.EqualTo(6));
+            foreach (var k in Shaped) Assert.That(Share(k), Is.InRange(0.118f, 0.149f), k.ToString());
+            Assert.That(Share(PitcherFormKind.Sidearm), Is.Zero, "横手でない投手に、横手の形を渡さない");
+            for (int i = 0; i < 200; i++) Assert.That(PitcherForms.For(Name(i), true), Is.EqualTo(PitcherFormKind.Sidearm));
+            Assert.That(PitcherForms.For(null, false), Is.EqualTo(PitcherFormKind.Usual));
+            Assert.That(PitcherForms.For("", false), Is.EqualTo(PitcherFormKind.Usual));
+        }
+
+        /// <summary>投げ方と、投げる前の癖・打席での構えは、同じ名前から決めるが、組み合わせは偏らない。</summary>
+        [Test]
+        public void Form_DoesNotFixTheHabitOrTheStance()
+        {
+            var names = Enumerable.Range(0, 8000).Select(Name).ToList();
+            var sway = new PitcherSwayPlan();
+            var rows = names.Select(x => { sway.SetPitcher(x, 1); return (Form: PitcherForms.For(x, false), sway.Rate, Stance: BatterStances.For(x)); }).ToList();
+            foreach (var k in Shaped)
+            {
+                var of = rows.Where(r => r.Form == k).ToList();
+                Assert.That(of.Average(r => r.Rate), Is.EqualTo(rows.Average(r => r.Rate)).Within(0.015f), k + " の投手だけ、癖の出やすさが偏っている");
+                Assert.That(of.Count(r => r.Stance == BatterStanceKind.Standard) / (float)of.Count, Is.InRange(0.15f, 0.25f), k.ToString());
+            }
+        }
+
+        /// <summary>どの投げ方にもファイルがあり、中の名前も合っている（名前が違うと、黙って収録のまま投げる）。</summary>
+        [Test]
+        public void EveryForm_HasItsFile()
+        {
+            PitcherForms.Forget();
+            foreach (var k in All)
+            {
+                var form = PitcherForms.Load(k, false);
+                Assert.IsNotNull(form, PitcherForms.NameOf(k));
+                Assert.IsNotNull(PitchingFormFiles.Load(PitcherForms.NameOf(k)), PitcherForms.NameOf(k) + " のファイル名");
+                Assert.That(form.Sidearm, Is.EqualTo(k == PitcherFormKind.Sidearm));
+            }
+        }
+
+        // ===== 走者がいるとき =====
+
+        /// <summary>走者がいるときは、どの投げ方も約1.3秒以内で投げる。縮めるのは足を上げて止まる所だけで、踏み出してからの速さと体の形は同じ。</summary>
+        [Test]
+        public void WithRunnersOn_OnlyThePauseGetsShorter()
+        {
+            foreach (var k in All)
+            {
+                PitchingForm calm = PitcherForms.Load(k, false), quick = PitcherForms.Load(k, true);
+                Assert.That(quick.WindupSeconds, Is.LessThanOrEqualTo(PitcherForms.QuickSeconds + 0.01f), k.ToString());
+                if (calm.WindupSeconds <= PitcherForms.QuickSeconds + 0.005f) { Assert.AreSame(calm, quick, k + " は縮める所が無い"); continue; }
+                Assert.That(quick.WindupSeconds, Is.GreaterThan(PitcherForms.QuickSeconds - 0.15f), k + " を縮めすぎ");
+                Assert.That(quick.FollowSeconds, Is.EqualTo(calm.FollowSeconds).Within(1e-4f), k.ToString());
+                for (float t = 2.72f; t < 3.1f; t += 0.05f) Assert.That(quick.SpeedAt(t), Is.EqualTo(calm.SpeedAt(t)).Within(0.06f), $"{k} {t:0.00}");
+                foreach (PitchingFormPart part in Enum.GetValues(typeof(PitchingFormPart)))
+                    if (part != PitchingFormPart.Tempo) for (float t = 1.8f; t < 4.5f; t += 0.3f) Assert.That(quick.Evaluate(part, t), Is.EqualTo(calm.Evaluate(part, t)), $"{k} {part} {t:0.0}");
+            }
+            Assert.That(PitcherForms.Load(PitcherFormKind.TwoStage, false).WindupSeconds, Is.GreaterThan(1.9f), "走者がいなければ、溜めはそのまま");
+        }
+
+        // ===== 形 =====
+
+        /// <summary>どの投げ方でも、球を離した後の手が太ももを通り抜けず、両腕が重ならない。土台より悪くなった所も無い。</summary>
+        [Test]
+        public void EveryForm_FollowsThrough_WithoutPassingThroughTheBody([ValueSource(nameof(All))] PitcherFormKind kind)
+        {
+            using var rig = NewRig();
+            var form = PitcherForms.Load(kind, false);
+            var s = rig.SamplePitchingForm(form);
+            float release = rig.UsualBallReleaseClipTime + form.ReleaseShift;
+            foreach (var x in s.Where(x => x.Time > release && x.Time < release + PitchingFormChecks.FollowWindow))
+            {
+                Assert.That(PitchingFormChecks.ThrowingHandToThigh(x), Is.GreaterThan(PitchingFormChecks.ThighRoom), $"{kind} 太もも {x.Time:0.00}");
+                Assert.That(PitchingFormChecks.ArmToArm(x), Is.GreaterThan(PitchingFormChecks.ArmRoom), $"{kind} 両腕 {x.Time:0.00}");
+            }
+            var basis = rig.SamplePitchingForm(new PitchingForm { Sidearm = form.Sidearm });
+            Assert.IsEmpty(PitchingFormChecks.Run(s, basis, release, rig.UsualBallReleaseClipTime).Select(f => $"{f.Time:0.00} {f.Text}"), kind.ToString());
+        }
+
+        /// <summary>直す前の収録は、手が太ももを通り抜け、両腕が重なる（＝上の検査が、本当にその場面を見ている）。</summary>
+        [Test]
+        public void TheRecording_ItselfFailsThoseChecks()
+        {
+            using var rig = NewRig();
+            var s = rig.SamplePitchingForm(new PitchingForm()).Where(x => x.Time > rig.UsualBallReleaseClipTime && x.Time < rig.UsualBallReleaseClipTime + PitchingFormChecks.FollowWindow).ToList();
+            Assert.That(s.Min(PitchingFormChecks.ThrowingHandToThigh), Is.LessThan(0.06f));
+            Assert.That(s.Min(PitchingFormChecks.ArmToArm), Is.LessThan(PitchingFormChecks.ArmRoom));
+        }
+
+        // ===== 試合の画面 =====
+
+        /// <summary>投げ方が変わると、投手はセットに戻って次の球を最初から投げる。同じ投げ方を渡し直しても何も起きない。</summary>
+        [Test]
+        public void Changing_TheForm_StartsFromTheSet_AndTheSameFormDoesNothing()
+        {
+            using var rig = NewRig();
+            rig.SetPitcherForm(PitcherFormKind.Usual, false);
+            rig.OnPitchWindup(0.45f);
+            for (int i = 0; i < 20; i++) rig.Tick(1f / 60f);
+            rig.SetPitcherForm(PitcherFormKind.Usual, false);
+            Assert.IsFalse(rig.PitcherAwaitsWindup, "同じ投げ方で、投げている途中を切らない");
+            rig.SetPitcherForm(PitcherFormKind.Usual, true);
+            Assert.IsFalse(rig.PitcherAwaitsWindup, "走者がいても形が同じなら切らない");
+            Assert.IsTrue(rig.PitcherFormDiffers(PitcherFormKind.TwoStage, true));
+            rig.SetPitcherForm(PitcherFormKind.TwoStage, true);
+            Assert.IsTrue(rig.PitcherAwaitsWindup);
+            Assert.That(rig.PitcherWindupSeconds, Is.EqualTo(PitcherForms.Load(PitcherFormKind.TwoStage, true).WindupSeconds).Within(1e-4f));
+            rig.SetPitcherForm(PitcherFormKind.TwoStage, false);
+            Assert.That(rig.PitcherWindupSeconds, Is.GreaterThan(1.9f));
+        }
+
+        /// <summary>左投手は、同じ投げ方の鏡写し。</summary>
+        [Test]
+        public void Lefties_MirrorTheSameForm([ValueSource(nameof(All))] PitcherFormKind kind)
+        {
+            List<Vector3> Hands(bool left)
+            {
+                using var rig = NewRig(left);
+                rig.SetPitcherForm(kind, false);
+                rig.PosePitcherAt(1.76f);
+                var frame = rig.PitcherFrame;
+                var list = new List<Vector3>();
+                foreach (var t in new[] { 2.1f, 2.5f, 2.97f, 3.2f, 3.6f })
+                {
+                    rig.PosePitcherAt(t);
+                    var s = rig.PitcherAnimator;
+                    list.Add(frame.ToForm(s.GetBoneTransform(HumanBodyBones.RightHand).position - s.GetBoneTransform(HumanBodyBones.Neck).position));
+                }
+                return list;
+            }
+            List<Vector3> r = Hands(false), l = Hands(true);
+            for (int i = 0; i < r.Count; i++) Assert.That(Vector3.Distance(r[i], l[i]), Is.LessThan(0.04f), $"{kind} {i}");
+        }
+    }
+}

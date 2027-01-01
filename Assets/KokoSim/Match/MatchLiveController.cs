@@ -5492,6 +5492,7 @@ namespace KokoSim.Unity.Match
             if (!TryDuelHandedness(out var batterLeft, out var pitcherLeft)) return;
             _duelRig.SetHandedness(batterLeft, pitcherLeft);
             _duelRig.SetPitcherSidearm(DuelPitcherSidearm());   // 投法（issue #1974）
+            _duelRig.SetPitcherForm(DuelPitcherForm(), DuelRunnersOn());   // 投球フォーム（design-18 §4.6）
             _duelRig.LegLift = DuelBatterLegLift();             // 打者の足の上げ方（design-18 §4.5-㊲）
             _duelRig.Stance = BatterStances.For(DuelBatterName());   // 打者の構え（design-18 §4.5-㊼）
             _duelRig.BatterBuild = DuelBatterBuild();           // 打者の体つき（design-18 §3.5.1c）
@@ -5554,6 +5555,12 @@ namespace KokoSim.Unity.Match
             return style == ThrowingStyle.Sidearm;
         }
 
+        /// <summary>いまの投手の投げ方。名前と投法から決まる（<see cref="PitcherForms"/>）。</summary>
+        private PitcherFormKind DuelPitcherForm() => PitcherForms.For(DuelPitcherName(), DuelPitcherSidearm() || DuelPitcherArmSlot.Enabled);
+
+        /// <summary>この球を投げるときに、塁に走者がいるか（いれば、止まる時間を縮めて投げる）。</summary>
+        private bool DuelRunnersOn() => _atBat is { } at && (at.BaseFirst || at.BaseSecond || at.BaseThird);
+
         /// <summary>いまの投手の名前。左右・投法と同じく采配窓の対戦→確定打席の順に引く。</summary>
         private string DuelPitcherName() => _atBat is { } at ? at.PitcherName : _current?.PitcherName;
 
@@ -5576,6 +5583,7 @@ namespace KokoSim.Unity.Match
                && TryDuelHandedness(out var batterLeft, out var pitcherLeft)
                && (_duelRig.HandednessDiffers(batterLeft, pitcherLeft)
                    || _duelRig.PitcherSidearm != DuelPitcherSidearm()
+                   || _duelRig.PitcherFormDiffers(DuelPitcherForm(), DuelRunnersOn())
                    || _duelRig.LegLift != DuelBatterLegLift()
                    || _duelRig.Stance != BatterStances.For(DuelBatterName())
                    || !Mathf.Approximately(_duelRig.BatterBuild, DuelBatterBuild())

@@ -238,6 +238,7 @@ namespace KokoSim.Unity.Match
             ApplyCalibration(_cal);
             if (defense != null || offense != null) SetTeamColors(defense, offense);
             SetRootMotion(_batter, true);   // 優勝の場面（負けた打者のうなだれ）が切ったまま＝踏み込みと腰の回転が抜け、頭が肩に隠れる
+            ClearPitcherForm();
             SetHandedness(batterLeft, pitcherLeft);
             ResetForNewPlateAppearance();
             _acc = PhotoPhase;   // 姿勢の刻み（1/PoseFps）の端数が試合から残っていると、撮る瞬間の形が1コマずれる
