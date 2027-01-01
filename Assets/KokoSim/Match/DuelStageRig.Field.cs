@@ -4487,7 +4487,7 @@ namespace KokoSim.Unity.Match
                 // FixCatcherPose は _catchIndex<0 なら何もしない）
                 if (_duelThrowActor == _catcher) { _catchIndex = -1; _duelThrowFiredCatcher = true; }
                 var clip = LoadClip(e.Anchor.Clip);
-                SetActorClip(_duelThrowActor, clip, (t - e.TStart) * e.Rate, e.Anchor.Release + ThrowFollowSeconds);
+                StartCatcherQuick(e, clip, t);
                 _duelThrowActor.Speed = e.Rate;
                 _duelThrowActor.HoldSeconds = ThrowHoldSeconds;
                 var lp = StagePos(_duelThrowActor);
@@ -4503,6 +4503,8 @@ namespace KokoSim.Unity.Match
             // PlaceFielder は向きの反映と GroundFix（しゃがみ→立ちの縦の追従）を借りる
             float mirror = MirrorSign(_duelThrowActor); var step = CatcherThrowStepAt(e, t, mirror);
             PlaceFielder(_duelThrowActor, _duelThrowX + step.x, _duelThrowZ + step.y, CatcherThrowYawAt(e, t, mirror));
+            PoseCatcherQuick(t);
+            if (_ball != null && _ballInMitt && _ball.activeSelf) _ball.transform.position = _root.transform.TransformPoint(CatcherQuickBall(ThrowHandNow(e)));
         }
 
         /// <summary>
@@ -4651,6 +4653,7 @@ namespace KokoSim.Unity.Match
                     // 頭の上で捕った球は、手を下ろしながら投げる構えへ移る（切り替えると両手が頭上から胸へ1コマで跳ぶ）
                     if (HoldsUnderFly(e.From, t))
                         CrossfadeActorToClip(a, clip, head, e.Anchor.Release + ThrowFollowSeconds, UnderFlyThrowFade(t, e.TRelease), 1f);
+                    else if (CatcherThrowsQuick(e)) { if (!CqRunning) StartCatcherQuick(e, clip, t); }   // 対決ビューから続けて流しているときは、そのまま
                     else SetActorClip(a, clip, head, e.Anchor.Release + (IsStepThrowEvent(e.From, e.TRelease) ? StepFollowSeconds : ThrowFollowSeconds));
                     a.Speed = e.Rate;                    // 走りの倍率を持ち越さない（捕手だけ握り替え圧縮の倍率）
                     a.HoldSeconds = ThrowHoldSeconds;    // 投げ終わりの形を見せてから待機へ戻る
@@ -4765,6 +4768,7 @@ namespace KokoSim.Unity.Match
                     if (IsRunningThrowEvent(e.From, e.TRelease)) h = _rt.BareHand ? ThrowHandNow(e) : RunningThrowBallInHands(e, t, h);
                     if (IsStepThrowEvent(e.From, e.TRelease)) h = StepThrowBallInHands(t, ThrowHandNow(e));
                     h = SlideBallInHands(e, t, h);
+                    if (CatcherThrowsQuick(e)) h = CatcherQuickBall(ThrowHandNow(e));
                     e.HandAtRelease = h;
                     _throwEvents[i] = e;
                     _ballHeldNow = true;
@@ -7260,6 +7264,7 @@ namespace KokoSim.Unity.Match
             PoseSlideStop(t);    // 逆シングルのスライディング捕球
             PoseStepOnBag(t);    // 走り抜けながらすくい、塁を踏む
             PoseStepThrow(t);    // 二塁を踏みながら投げる遊撃手（軸足をベースに固定する）
+            PoseCatcherQuick(t); // 捕手の素早い送球（腕・足・腰）
             PoseFlyCall(t);      // 落下点に入って、両手を広げて声をかける
             PoseFlyMixup(t);     // お見合い: 手前で止まって顔を見合わせる
             PoseInfieldFlyCall(t);   // 塁審がインフィールドフライを宣告する

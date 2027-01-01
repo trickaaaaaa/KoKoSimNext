@@ -109,7 +109,8 @@ namespace KokoSim.Unity.Match
             var hips = root.InverseTransformPoint(hipsBone.position) - stand; var hipsRot = Quaternion.Inverse(root.rotation) * hipsBone.rotation;
 
             bool looped = a.Clip == b.Clip && a.Clip != null && a.Clip.isLooping && a.Time < b.Time;
-            bool cut = b.Seen && a.FadeRemaining <= 0f && !looped && (a.Clip != b.Clip || Mathf.Abs(a.Time - b.Time) > 0.25f);
+            bool fading = a.FadeRemaining > 0f && !(a == _catcher && CqRunning);   // 捕手の素早い送球は収録どうしをつなぐが、拾うときの前かがみは骨の後直しなのでここで受ける
+            bool cut = b.Seen && !fading && !looped && (a.Clip != b.Clip || Mathf.Abs(a.Time - b.Time) > 0.25f);
             // つなぎの途中でまた切り替わったら、飛びが小さくても必ず取り直す。控えてある差は前の収録を基準にした量で、
             // 新しい収録へそのまま足すと行き過ぎる（歩き→横歩き→歩き と1コマだけ挟まる一塁手で、頭が32cm飛んだ）
             bool again = cut && b.Running;

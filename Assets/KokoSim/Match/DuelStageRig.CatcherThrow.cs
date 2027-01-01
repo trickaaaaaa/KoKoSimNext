@@ -36,24 +36,35 @@ namespace KokoSim.Unity.Match
 
         private void BeginCatcherThrow(in FieldThrowEvent e, float yawNow) { if (_ctFire == e.TFire) return; _ctFire = e.TFire; _ctYawIn = yawNow; }
 
-        private static float CtClip(in FieldThrowEvent e, float t) => (t - e.TStart) * e.Rate;
+        /// <summary>時刻 t に描く収録の秒。素早い送球は、いま描かれている姿勢の時刻に合わせる（姿勢は描画より粗い刻みで進むので、描画の時刻で体を回すと足が滑って震える）。</summary>
+        private float CtClip(in FieldThrowEvent e, float t) => !CqRunning ? (t - e.TStart) * e.Rate : t <= e.TFire ? CqWarp((t - e.TStart) * e.Rate / e.Anchor.Release) : _catcher.Time;
+        /// <summary>姿勢の時刻（<see cref="CtClip"/> と同じ刻み）。</summary>
+        private float CtNow(in FieldThrowEvent e, float t) => !CqRunning ? t : Mathf.Min(t, e.TStart + CqUnwarp(_catcher.Time) * e.Anchor.Release / Mathf.Max(1e-3f, e.Rate));
 
         private static float CtShare(in FieldThrowEvent e) { float s = Mathf.Min(1f, CtFullTwistRate / Mathf.Max(1e-3f, e.Rate)); return s * s; }
-        private static float CtTwist(in FieldThrowEvent e, float t) => HtRootAt(CatcherThrowRoot, CtClip(e, t)).z * CtShare(e);
+        private float CtTwist(in FieldThrowEvent e, float t) => HtRootAt(CatcherThrowRoot, CtClip(e, t)).z * CtShare(e);
 
         /// <summary>時刻 t の体の向き。始めた向きから的の向きへ回しながら、収録のひねりを足す。</summary>
         private float CatcherThrowYawAt(in FieldThrowEvent e, float t, float mirror)
         {
             float turn = Mathf.Min(CtTurnSeconds, (e.TRelease - e.TFire) * CtTurnShare), from = _ctYawIn - CtTwist(e, e.TFire) * mirror;
-            return Mathf.LerpAngle(from, e.Yaw, Ssr(e.TFire, e.TFire + turn, t)) + CtTwist(e, t) * mirror;
+            return Mathf.LerpAngle(from, e.Yaw, Ssr(e.TFire, e.TFire + turn, CtNow(e, t))) + CtTwist(e, t) * mirror;
         }
 
         /// <summary>時刻 t までの踏み出し（ステージの座標・投げ始めからの差）。</summary>
-        private static Vector2 CatcherThrowStepAt(in FieldThrowEvent e, float t, float mirror)
+        private Vector2 CatcherThrowStepAt(in FieldThrowEvent e, float t, float mirror)
         {
+            if (CqRunning)
+            {
+                // 立ち上がりを捨てた分も含めて、捕った所から踏み出した所までを続けて運ぶ。後ろへ下がる分は浅くする
+                var q = HtRootAt(CatcherThrowRoot, CtClip(e, t)); float w = Ssr(0f, CqFade, CqUnwarp(_catcher.Time)); return HtTurn(new Vector2(q.x * mirror, q.y < 0f ? q.y * 0.35f : q.y), e.Yaw) * (w * CtShare(e));
+            }
             Vector3 r0 = HtRootAt(CatcherThrowRoot, CtClip(e, e.TFire)), r = HtRootAt(CatcherThrowRoot, CtClip(e, t));
             return HtTurn(new Vector2((r.x - r0.x) * mirror, r.y - r0.y), e.Yaw) * CtShare(e);
         }
+
+        /// <summary>捕手がその場で投げる送球か（本塁で触ったあとの送球と、走りながらの送球は別の作り）。</summary>
+        private bool CatcherThrowsQuick(in FieldThrowEvent e) => e.From == KokoSim.Engine.Match.Field.FieldPosition.Catcher && e.Anchor.Clip == CatcherThrowAnchor.Clip && !IsRunningThrowEvent(e.From, e.TRelease) && !(_ht is { } h && !float.IsNaN(h.ThrowYaw) && h.Who == e.From);
 
         /// <summary>守備ビューで、いま流している捕手の送球を探す。本塁で触ったあとの送球（<see cref="HomeTagThrowYaw"/>）と走りながらの送球は受け持たない。</summary>
         private bool CatcherThrowNow(float t, out FieldThrowEvent e)
@@ -74,6 +85,12 @@ namespace KokoSim.Unity.Match
         {
             if (a == null || a != _catcher || !CatcherThrowNow(_fieldT, out var e)) return;
             float end = e.TRelease + ThrowFollowSeconds + ThrowHoldSeconds, w = 1f - Ssr(end, end + CtReturnSeconds, _fieldT); if (w <= 0f) return;
+            if (_cq.Used)
+            {
+                // 捕った所から測って置く。対決ビューから替わった直後は、渡された位置に踏み出した分がもう入っている（足すと二重になって体が跳ぶ）
+                if (CqRunning) _cq.At = _cq.From + CatcherThrowStepAt(e, _fieldT, MirrorSign(a));
+                x = Mathf.Lerp(x, _cq.At.x, w); z = Mathf.Lerp(z, _cq.At.y, w); return;
+            }
             var d = CatcherThrowStepAt(e, _fieldT, MirrorSign(a)) * w; x += d.x; z += d.y;
         }
     }
