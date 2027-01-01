@@ -734,10 +734,11 @@ public static partial class TimelineBuilder
         /// <summary>段5 判定イベント: 本塁打・アウト・失策・セーフ・フェアの判定オーバーレイ。</summary>
         private void AddJudgements()
         {
-            // 判定オーバーレイ「フェア」のライン際条件（issue #1179）。着地点からファウルラインまでの
+            // 判定オーバーレイ「フェア」のライン際条件（issue #1179）。フェアと決まる所からファウルラインまでの
             // 垂直距離[m]（正＝フェア側、負＝ファウル側）。本塁付近（r≈0）は符号が定まらないので
             // NaN を返し、しきい値比較がすべて false になる（フェアもファウルも出ない無害な既定）。
-            var lineDistanceM = DistanceToFoulLineM(play.LandingX, play.LandingZ);
+            var (fairSpot, fairAt) = FairCallSpot();
+            var lineDistanceM = DistanceToFoulLineM(fairSpot.X, fairSpot.Z);
 
             // 判定イベント（Issue #260）: 走者レッグの終端に縛られない、確定時刻付きの独立イベント。
             // フライ・ライナー・ファウルフライの捕球アウトは捕球の瞬間（fieldedAt）に確定する。
@@ -814,12 +815,37 @@ public static partial class TimelineBuilder
             }
             else if (lineDistanceM >= 0.0 && lineDistanceM <= fairLineThresholdM)
             {
-                // ライン際のフェア（issue #1179）: 着地点がファウルラインからしきい値以内のフェア打球
+                // ライン際のフェア（issue #1179）: フェアと決まる所がファウルラインからしきい値以内のフェア打球
                 // （本塁打は上の分岐で既に確定済み・対象外）。上の「際どい飛球」と同じ判定オーバーレイを
                 // 共有する＝「フェア」は2つの条件のOR（このelse-ifでフライ/ゴロを問わず拾う）。
                 // 完全に抜けた普通の安打（ラインから十分離れている）・ファウル（ライン外＝距離が負）は対象外。
-                judgements.Add(new JudgementEvent { Label = "打", T = landAt, Kind = JudgementKind.Fair });
+                judgements.Add(new JudgementEvent { Label = "打", T = fairAt, Kind = JudgementKind.Fair });
             }
+        }
+
+        /// <summary>
+        /// フェアと決まる所と、球がそこへ来る時刻（issue #3620・表示専用）。塁より先に落ちた打球は落ちた所。塁より手前で弾んだ
+        /// 打球は、野球の規則のとおり一塁・三塁の横を通る所、その前に捕ったら捕った所。弾んだ所で見ると、ラインは本塁から左右に
+        /// 分かれるので、本塁のすぐ前ではどの方向の打球もライン際になる。時刻は絵の球と同じ進み方から出す。
+        /// </summary>
+        private (TimelinePoint Spot, double At) FairCallSpot()
+        {
+            var (spot, at) = (landing, landAt);
+            if (AlongFoulLineM(landing) >= field.BaseDistanceM) return (spot, at);
+            foreach (var b in ball)
+            {
+                if (b.Kind == BallSegmentKind.Pitch) continue;
+                if (b.Kind is not (BallSegmentKind.Flight or BallSegmentKind.Roll or BallSegmentKind.Bounce)) break;   // 捕った後の送球
+                double from = AlongFoulLineM(b.From), to = AlongFoulLineM(b.To);
+                if (from < field.BaseDistanceM && to >= field.BaseDistanceM)
+                {
+                    var p = (field.BaseDistanceM - from) / (to - from);
+                    return (new TimelinePoint(b.From.X + (b.To.X - b.From.X) * p, b.From.Z + (b.To.Z - b.From.Z) * p),
+                        Playback.EndpointBallSegment.From(b).TimeAtProgress(p));
+                }
+                (spot, at) = (b.To, b.T1);
+            }
+            return (spot, at);
         }
 
         /// <summary>段6 結果確定時刻: アウト/送球到達/野手処理/着地のうちプレーを決めた時刻。</summary>

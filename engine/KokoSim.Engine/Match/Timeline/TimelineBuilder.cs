@@ -260,9 +260,10 @@ public static partial class TimelineBuilder
     /// <see cref="BaserunningCoefficients.CloseCallMarginSeconds"/> の初期値と同値）。
     /// closeFlyMarginSeconds=判定オーバーレイ「フェア」（Issue #328②）の際どさしきい値[s]（既定は
     /// <see cref="FieldingCoefficients.CatchCloseCallMarginSeconds"/> の初期値と同値）。
-    /// fairLineThresholdM=判定オーバーレイ「フェア」（issue #1179）の、着地点からファウルライン
+    /// fairLineThresholdM=判定オーバーレイ「フェア」（issue #1179）の、フェアと決まる所（塁より先に落ちたら着地点、
+    /// 手前で弾んだら一塁・三塁の横か、その前に捕った所。issue #3620）からファウルライン
     /// （±45°、<see cref="FieldGeometry.InFoulTerritory"/> と同じ前提）までの垂直距離しきい値[m]。
-    /// 際どい飛球（上のclose fly）と並ぶ2つめの「フェア」条件＝ライン際に落ちたフェア打球（本塁打を除く）
+    /// 際どい飛球（上のclose fly）と並ぶ2つめの「フェア」条件＝ライン際のフェア打球（本塁打を除く）
     /// にも同じ判定オーバーレイを出す。表示用の目安値（録画で確かめて決める）＝**表示専用**:
     /// 乱数を引かず、結果（Result・塁打数）には一切触れない。
     /// fielderReachM=野手の守備範囲[m]の既定値（既定は <see cref="FieldingCoefficients.InfielderFieldingRadiusM"/>
@@ -4347,6 +4348,9 @@ public static partial class TimelineBuilder
         var off = Math.PI / 4.0 - Math.Abs(bearing);
         return r * Math.Sin(off);
     }
+
+    /// <summary>本塁から、近いほうのファウルラインに沿って測った距離[m]（issue #3620）。塁間に等しければ一塁・三塁の真横。</summary>
+    private static double AlongFoulLineM(TimelinePoint p) => (Math.Abs(p.X) + p.Z) / Math.Sqrt(2.0);
 
     /// <summary>一塁駆け抜け（オーバーラン）で塁の先まで走り抜ける距離[m]（issue #443。表示専用）。</summary>
     private const double FirstBaseOverrunDistanceM = 3.5;
