@@ -5974,6 +5974,7 @@ namespace KokoSim.Unity.Match
             }
             if (a == _batter) adv = BuntRecoverStep(step, SwingFollowStep(a, step, adv));   // 振り終わりへ向けて緩める
             else if (a == _pitcher) adv = PitcherTempoStep(adv);   // 投球フォームのテンポ
+            else if (a == _catcher) adv = CatcherQuickStep(adv);   // 捕手の素早い送球
             a.Time += adv;
             float end = a.EndAt > 0f && a.EndAt < a.Clip.length ? a.EndAt : a.Clip.length;
             if (a.Time >= end)
