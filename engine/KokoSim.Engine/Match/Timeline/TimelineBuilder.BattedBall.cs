@@ -118,6 +118,8 @@ public static partial class TimelineBuilder
         /// <summary>走りながら一塁へ投げる野手（issue #3288）。ふつうの一塁送球を積んだときだけ写す。</summary>
         private FieldPosition? runningThrowBy = null;
         private bool bareHandPickup = false;
+        /// <summary>フェンスの前で跳んで届かなかった外野手（issue #3651・表示専用）。</summary>
+        private FieldPosition? wallLeapBy = null;
         /// <summary>拾い直してアウト（issue #817）で、弾いた球へ拾いに寄る野手と行き先・拾う時刻（表示専用）。</summary>
         private FieldPosition? fumbleRetrieveRole = null;
         private TimelinePoint? fumbleRetrieveTo = null;
@@ -1109,7 +1111,8 @@ public static partial class TimelineBuilder
                             ballFielderTarget, moveFrom, speed, t0, ReachMFor(fielder, fieldingCoeff, fielderReachM), a.Position,
                             // ファンブルは「弾ませて走りながら掬う」絵（拾う時刻を着地より後へずらす）にしない＝弾いた時刻で会う
                             outfieldFumble ? reachAt : ExtraBaseResolver.ReadySeconds(fieldedAt, play.FielderFielding, fieldingCoeff ?? new FieldingCoefficients()),
-                            IsNearWall(landing, field, play.BearingDeg, fieldingCoeff ?? new FieldingCoefficients()))
+                            IsNearWall(landing, field, play.BearingDeg, fieldingCoeff ?? new FieldingCoefficients()),
+                            WallClearance(landing, field, play.BearingDeg))
                             is { } chase)
                     {
                         // 落とした飛球（issue #1075）: 落下点へ追う→着地後に拾う点へ向かい直す、の2段。
@@ -1118,7 +1121,16 @@ public static partial class TimelineBuilder
                         (t0, t1, to) = (chase.Chase.T0, chase.Chase.T1, chase.Chase.To);
                         chaseProfile = chase.Chase.Profile;
                         afterLegs = chase.After;
-                        if (chase.Hop is { } hop) ball.Add(hop);
+                        ball.AddRange(chase.Hops);
+                        if (chase.Leap) wallLeapBy = a.Position;
+                    }
+                    else if (isBallFielder && PlanRunningFlyCatch(
+                                 play, fieldedAt, ballFielderTarget, moveFrom, speed, t0, ReachMFor(fielder, fieldingCoeff, fielderReachM),
+                                 a.Position, WallClearance(landing, field, play.BearingDeg)) is { } onTheRun)
+                    {
+                        (t0, t1, to) = (onTheRun.Run.T0, onTheRun.Run.T1, onTheRun.Run.To);
+                        chaseProfile = onTheRun.Run.Profile;
+                        afterLegs = new[] { onTheRun.Carry };
                     }
                     else if (isBallFielder)
                     {
@@ -1662,6 +1674,7 @@ public static partial class TimelineBuilder
                 FielderStarts = StartsOf(fielders),
                 // 表示専用の観測（既に決まった値の写し＝新規計算・乱数消費ゼロ）
                 CatchMarginSeconds = play.CatchMarginSeconds,
+                WallLeapBy = wallLeapBy,
                 // 拾い直してアウトに戻った打席（issue #817）も実際には弾いている＝真のまま広げる。
                 // 外野手のファンブル（issue #2393）も弾いた＝3D がお手玉の収録を流す。
                 FumbledCatch = play.ErrorKind == FieldingErrorKind.Catch || play.RecoveredCatchScatterM is not null || outfieldFumble,

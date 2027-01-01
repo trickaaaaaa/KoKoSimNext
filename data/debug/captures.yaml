@@ -439,6 +439,49 @@ captures:
     video: {from: flight_end-1.2, to: flight_end+1.0, fps: 30}
     probes: [MissDiag, MissGloveGap]
     overrides: {MatchLiveController.FieldersLeftForceForCapture: true}
+  # ── 外野手が取りに行く絵（issue #3651・オーナー指摘「取りに行ってないような」）: フェンスの前で跳んで届かず跳ね返りを拾う／
+  # ぎりぎりで間に合うフライを、止まらずに下がりながら捕る（球の来る側・左投げは裏返し）／頭を越える打球を打った直後から追う ──
+  - id: of-3651-leap
+    name: "フェンスの前で跳んで届かず、跳ね返りを拾う・中堅（issue #3651）"
+    scenario: wall-leap-center-lab
+    view: rig
+    video: {from: flight_end-2.4, to: flight_end+1.8, fps: 30}
+    probes: [MissDiag, MissGloveGap]
+  - id: of-3651-leap-right
+    name: "フェンスの前で跳んで届かず、跳ね返りを拾う・右翼（issue #3651）"
+    scenario: fly-near-miss-fence-lab
+    view: rig
+    video: {from: flight_end-2.4, to: flight_end+1.8, fps: 30}
+    probes: [MissDiag, MissGloveGap]
+  - id: of-3651-back-right
+    name: "下がりながら捕る・球は右手側（issue #3651）"
+    scenario: fly-back-run-catch-right-lab
+    view: rig
+    video: {from: flight_end-2.4, to: flight_end+1.8, fps: 30}
+    probes: [MissDiag, MissGloveGap]
+  - id: of-3651-back-left
+    name: "下がりながら捕る・球は左手側（issue #3651）"
+    scenario: fly-back-run-catch-left-lab
+    view: rig
+    video: {from: flight_end-2.4, to: flight_end+1.8, fps: 30}
+    probes: [MissDiag, MissGloveGap]
+  - id: of-3651-back-right-lefty
+    name: "下がりながら捕る・球は右手側・全員左投げ（issue #3651）"
+    scenario: fly-back-run-catch-right-lab
+    view: rig
+    video: {from: flight_end-2.4, to: flight_end+1.8, fps: 30}
+    probes: [MissDiag, MissGloveGap]
+    overrides: {MatchLiveController.FieldersLeftForceForCapture: true}
+  - id: of-3651-second
+    name: "打者が二塁まで行き、送球と競って滑り込む（issue #3651。直す前は一塁で止まる）"
+    scenario: second-base-hustle-lab
+    view: rig
+    video: {from: flight_end-0.5, to: flight_end+5.5, fps: 30}
+  - id: of-3651-start
+    name: "打った直後から走り出す（issue #3651。直す前は約1秒立ち止まってから走り出す）"
+    scenario: of-run-at-contact-lab
+    view: rig
+    video: {from: flight_end-3.5, to: flight_end+1.2, fps: 30}
   - id: of-fumble-2966-left
     name: "外野手のお手玉・全員左投げ（右投げは of-fumble-2393-short・issue #2966）"
     scenario: of-grounder-norunner-lab

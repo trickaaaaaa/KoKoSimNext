@@ -10,6 +10,7 @@ using KokoSim.Engine.Match.Fielding;
 using KokoSim.Engine.Match.Game;
 using KokoSim.Engine.Match.Pitching;
 using KokoSim.Engine.Match.Timeline;
+using KokoSim.Engine.Match.Timeline.Playback;
 using KokoSim.Engine.Players;
 using Xunit;
 using Xunit.Abstractions;
@@ -155,7 +156,14 @@ public sealed class InfieldBodyReachTests
                     .Where(b => b.Kind is BallSegmentKind.Roll or BallSegmentKind.Bounce or BallSegmentKind.Flight)
                     .OrderBy(b => b.T1).LastOrDefault();
                 if (ballEnd is null) continue;
-                var d = Math.Sqrt(Math.Pow(leg.To.X - ballEnd.To.X, 2) + Math.Pow(leg.To.Z - ballEnd.To.Z, 2));
+                // 走りながら捕るフライ（issue #3651）は、捕ったあとも勢いで少し運ぶ＝レッグの終端でなく、捕った瞬間の体の位置で測る。
+                var body = (X: leg.To.X, Z: leg.To.Z);
+                if (fly && leg.Profile == MoveProfile.RunOut)
+                {
+                    var at = PlaybackEvaluator.FielderAt(PlayTimelineAdapter.ToPlaybackPlay(e.Timeline), role, ballEnd.T1).Pos;
+                    body = (at.X, at.Y);
+                }
+                var d = Math.Sqrt(Math.Pow(body.X - ballEnd.To.X, 2) + Math.Pow(body.Z - ballEnd.To.Z, 2));
                 total[i]++;
                 if (d > 2.0) far[i]++;
                 if (d > worst[i]) worst[i] = d;

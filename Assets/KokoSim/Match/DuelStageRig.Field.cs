@@ -1446,6 +1446,22 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private const float MissHoldSeconds = 0.15f;
 
+        /// <summary>フェンスの前で跳んで届かなかった芝居（issue #3651）を、球が抜けた何秒後に切り上げるか・据え置く秒。
+        /// 跳ね返りをすぐ拾って投げるので、ふつうの届かない芝居（着地してから据え置く）より早く次へ移る。</summary>
+        private const float WallLeapCutSeconds = 0.06f, WallLeapHoldSeconds = 0.02f, WallLeapOverlapSeconds = 0.15f;
+        /// <summary>跳んだ形→拾う形を混ぜる秒。</summary>
+        private const float WallLeapFadeSeconds = 0.24f;
+
+        /// <summary>フェンスの前で跳んで拾った野手が、そのまま投げる場面か（issue #3651）。フェンス際では切ってある姿勢のつなぎ
+        /// （<c>PoseBlendFenceM</c>）を、ここだけ効かせる＝しゃがんだ姿勢から、投げる向きの構えへ1コマで跳ばない。
+        /// 本塁のほうへ起き上がるので、混ざった姿勢の手はフェンスへ向かわない。</summary>
+        private bool ThrowsAfterWallLeap(FieldPosition who, float t)
+        {
+            foreach (var e in _catchEvents)
+                if (e.AfterWallLeap && e.Pos == who && t >= e.TCatch - 0.2f && t < e.TCatch + 1.0f) return true;
+            return false;
+        }
+
         /// <summary>届かなかった芝居を収録の途中で打ち切るか（その収録に打ち切り時刻があるか）。</summary>
         private static bool CutsOnMiss(FieldCatchKind kind, FieldCatchAnchor anchor)
             => kind == FieldCatchKind.DiveMiss && anchor.MissEndSeconds > anchor.Moment;
@@ -1651,6 +1667,27 @@ namespace KokoSim.Unity.Match
             return false;
         }
 
+        /// <summary>
+        /// 下がりながら捕る外野フライの収録（issue #3651・オーナー要望 2027-01-02「半身で下がりながら片手で捕球」）。
+        /// 球の方を見ながら走って、片手を伸ばして捕る収録を、球が来る側で選ぶ。R90 が左を見る収録（<see cref="FieldDiveAnchors"/> の注記・#2966）。
+        /// </summary>
+        private int RunningFlyCatchAnchor(PlaybackPlay play, FieldPosition who, float tc, PlaybackBallSegment seg, double tLocal)
+            => FieldCatchAnchorIndex(BallOnLeftWhenRunning(play, who, tc - 0.3f, seg, tLocal)
+                ? "AA_Baseball_Defender_Movement_Run_R90_To_Catching_Type01"
+                : "AA_Baseball_Defender_Movement_Run_L90_To_Catching_Type01");
+
+        /// <summary>走る向きから見て、球が左手側（左投げは裏返る）から来るか。</summary>
+        private bool BallOnLeftWhenRunning(PlaybackPlay play, FieldPosition who, float t, PlaybackBallSegment seg, double tEnd)
+        {
+            var pa = PlaybackEvaluator.FielderAt(play, who, t - LocoSampleDt).Pos;
+            var pb = PlaybackEvaluator.FielderAt(play, who, t + LocoSampleDt).Pos;
+            var end = seg.At(tEnd);
+            var back = seg.At(System.Math.Max(0.0, tEnd - 0.1));
+            float ang = Vector2.SignedAngle(
+                new Vector2((float)(pb.X - pa.X), (float)(pb.Y - pa.Y)), new Vector2((float)(back.X - end.X), (float)(back.Y - end.Y)));
+            return ang * ClipSideSign(who) > 0f;
+        }
+
         /// <summary>走りながら掬う外野ゴロの捕球の収録の候補（issue #1079・見比べで選ぶ）。</summary>
         public enum OutfieldRunThroughPick
         {
@@ -1763,6 +1800,10 @@ namespace KokoSim.Unity.Match
             /// <summary>素手でつかむ予定か（issue #3291）。収録もグラブの寄せも使わず、走りの段のまま（<see cref="PoseBareHand"/>）。</summary>
             public bool BareHand;
             /// <summary>外野手のファンブルで弾く瞬間か（issue #2393）。球はグラブから跳ねて落ち、こぼれた球を追うなら走りの段へ返す。</summary>
+            /// <summary>フェンスの前で跳んで届かなかった芝居（issue #3651）。</summary>
+            public bool WallLeap;
+            /// <summary>跳んだ直後に、跳ね返りを拾う捕球（跳んだ形から混ぜてつなぐ）。</summary>
+            public bool AfterWallLeap;
             public bool OutfieldFumble;
             /// <summary>外野手のファンブルで、こぼれた球を追って動き出す時刻。収録の尻尾をここで切る（0＝その場で掴み直す＝切らない）。</summary>
             public float ChaseAt;
@@ -2054,7 +2095,8 @@ namespace KokoSim.Unity.Match
                     aerialResolved = true;
                     if (catchMargin < 0f)
                     {
-                        if (catchMargin <= -MissMarginSeconds) continue;   // 抜けた当たり＝誰も触らない
+                        // 抜けた当たり＝誰も触らない。フェンスの前で跳んで届かない打球（issue #3651）は、遅れの大きさによらず跳ぶ
+                        if (catchMargin <= -MissMarginSeconds && play.WallLeapBy == null) continue;
                         kind = FieldCatchKind.DiveMiss;
                     }
                 }
@@ -2062,6 +2104,9 @@ namespace KokoSim.Unity.Match
                 // フェンスに当たるまでの転がりの終点は捕球ではない（この後の跳ね返りを捕る・issue #2395）
                 if (!isThrow && play.FenceHitAt is { } wallAt && Mathf.Abs((float)(wallAt - seg.T1)) < 1e-3f && !missBy.HasValue
                     && HasSegmentFrom(play, wallAt)) continue;
+                // フェンスの前で跳んで届かなかった球が、奥へ抜けて向きを変える点も捕球ではない（この後の跳ね返りを拾う・issue #3651）。
+                // 数えると、拾う収録が同じコマで2回始まり、2回目が跳んだ形からのつなぎを打ち消す
+                if (play.WallLeapBy != null && eb != null && eb.Kind == BallSegmentKind.Bounce && !missBy.HasValue && HasSegmentFrom(play, seg.T1)) continue;
                 // お見合い: すぐ横に2人いるが、どちらも捕らずに落ちる（design-18 §4.5-㊺）
                 if (!isThrow && play.MixupLandAt is { } mixAt && Mathf.Abs((float)(mixAt - seg.T1)) < 0.05f) continue;
 
@@ -2080,6 +2125,7 @@ namespace KokoSim.Unity.Match
                     bestD = float.MaxValue;
                     foreach (var pos in AllFieldPositions)
                     {
+                        if (kind == FieldCatchKind.DiveMiss && play.WallLeapBy is { } leaper && pos != leaper) continue;
                         var p = PlaybackEvaluator.FielderAt(play, pos, tc).Pos;
                         float d = new Vector2((float)(p.X - end.X), (float)(p.Y - end.Y)).magnitude;
                         if (d < bestD) { bestD = d; who = pos; }
@@ -2117,7 +2163,7 @@ namespace KokoSim.Unity.Match
                     && play.FenceHitAt is { } fenceHitAt && tc >= (float)fenceHitAt - 1e-3f;
                 if (caromCatch) app = CaromApproach(SpeedOf(play, who, tc - 0.4f));
                 int anchor;
-                bool runThroughCatch = false;
+                bool runThroughCatch = false, runningFly = false;
                 if (kind == FieldCatchKind.Fumble) anchor = SelectFumbleSide(play, who, tc, seg);
                 else if (kind == FieldCatchKind.Tunnel) anchor = TunnelAnchor;
                 else if (kind == FieldCatchKind.Miss)
@@ -2125,7 +2171,8 @@ namespace KokoSim.Unity.Match
                 else if (kind == FieldCatchKind.Drop)
                 {
                     // 高さ×近づき方で普通の捕球と同じ収録を選ぶ（落とすのは球の側で描く）
-                    anchor = SelectFieldCatch(h, app);
+                    if (aerial && IsOutfield(who) && RunsThroughCatch(play, who, tc)) { runningFly = true; anchor = RunningFlyCatchAnchor(play, who, tc, seg, tLocal); }
+                    else anchor = SelectFieldCatch(h, app);
                     if (anchor < 0) anchor = SelectFieldCatch(h, CatchApproach.Still);
                     if (anchor < 0) { kind = FieldCatchKind.Fumble; anchor = SelectFumbleSide(play, who, tc, seg); }
                 }
@@ -2133,9 +2180,10 @@ namespace KokoSim.Unity.Match
                 {
                     // 着地した球が野手の側へ弾み、それを走りながら掬う打球（engine が弾みの区間を足した＝issue #1084）は
                     // 届かない芝居を出さない＝弾んだ球の捕球（走りながら掬う収録）に任せる
-                    if (FollowedByShortHop(play, seg)) { _missDiag = $"届かない候補: {who} →弾んだ球を掬う"; continue; }
+                    if (play.WallLeapBy == null && FollowedByShortHop(play, seg)) { _missDiag = $"届かない候補: {who} →弾んだ球を掬う"; continue; }
                     // 追う向きで収録を選ぶ（issue #1084）。横っ飛び・スライディングは使わない（#674）
-                    app = MissApproachAt(play, who, tc - 0.4f, seg, tLocal);
+                    // フェンスの前（issue #3651）は、どちらから来ても跳ぶ
+                    app = play.WallLeapBy != null ? CatchApproach.Back : MissApproachAt(play, who, tc - 0.4f, seg, tLocal);
                     anchor = SelectFieldMiss(app);
                     _missDiag = $"届かない候補: {who} 距離={bestD:F2}m 近づき方={app}→{FieldDiveAnchors[anchor].Clip}";
                 }
@@ -2143,7 +2191,13 @@ namespace KokoSim.Unity.Match
                 {
                     // ぎりぎり届く飛球は「間に合わせ方」で選ぶ（高さの主軸より優先）
                     anchor = aerial ? SelectFieldDive(catchMargin, app) : -1;
-                    if (anchor >= 0) kind = FieldCatchKind.Dive;
+                    // 下がりながら捕る外野フライ（issue #3651）: engine が捕る瞬間まで減速しない形にした打球だけ
+                    if (aerial && !isThrow && IsOutfield(who) && RunsThroughCatch(play, who, tc))
+                    {
+                        runningFly = true;
+                        anchor = RunningFlyCatchAnchor(play, who, tc, seg, tLocal);
+                    }
+                    else if (anchor >= 0) kind = FieldCatchKind.Dive;
                     else
                     {
                         anchor = SelectFieldCatch(h, app);
@@ -2200,12 +2254,12 @@ namespace KokoSim.Unity.Match
                 bool aerialCatch = !isThrow && !missBy.HasValue && eb != null && eb.Kind == BallSegmentKind.Flight
                     && (kind == FieldCatchKind.Catch || kind == FieldCatchKind.Dive || kind == FieldCatchKind.Drop);
                 // 落下点で待って、上から降ってくる球を頭の上で捕る。落とす球も同じ構え（構えで落球が先に分からない）
-                bool underFly = aerialCatch && kind != FieldCatchKind.Dive && PicksUnderFly(app, seg, tLocal);
+                bool underFly = aerialCatch && !runningFly && kind != FieldCatchKind.Dive && PicksUnderFly(app, seg, tLocal);
                 if (underFly) { anchor = FieldCatchAnchorIndex(UnderFlyClip); an = AnchorOf(kind, anchor); }
                 if (aerialCatch)
                 {
                     double tg = underFly ? UnderFlyCrossLocalT(seg, an.GloveY, tLocal) : AerialGloveCrossLocalT(seg, an.GloveY, tLocal);
-                    if (!underFly && (kind == FieldCatchKind.Catch || kind == FieldCatchKind.Drop))
+                    if (!underFly && !runningFly && (kind == FieldCatchKind.Catch || kind == FieldCatchKind.Drop))
                     {
                         // 捕る高さ＝その時刻の engine の球の高さ。グラブが下りきれない低さなら、低く捕る収録へ選び直す
                         // （低いライナーを胸の高さの収録で捕ると、球を1m以上持ち上げることになる・issue #1858）
@@ -2401,6 +2455,7 @@ namespace KokoSim.Unity.Match
                 _catchEvents.Add(new FieldCatchEvent
                 {
                     OutfieldFumble = ofFumble,
+                    WallLeap = kind == FieldCatchKind.DiveMiss && play.WallLeapBy == who,
                     BareHand = bareHand,
                     SkipClip = bareHand || stepOn,
                     ChaseAt = ofFumble ? FumbleChaseStart(play, who, tc) : 0f,
@@ -2474,6 +2529,14 @@ namespace KokoSim.Unity.Match
                     if (j == i) continue;
                     var next = _catchEvents[j];
                     if (next.Pos != body.Pos || next.TCatch <= body.TCatch) continue;
+                    // フェンスの前で跳んだ野手（issue #3651）は、着地したらすぐ拾いにいく＝拾う収録の頭を捨てて、跳んだ形の終わりから始める
+                    if (body.WallLeap && next.TCatch > tail && next.TStart < tail)
+                    {
+                        next.ClipHead += (tail - next.TStart) * (next.ClipRate > 0f ? next.ClipRate : 1f);
+                        next.TStart = tail;
+                        next.LateClip = next.AfterWallLeap = true;
+                        _catchEvents[j] = next;
+                    }
                     if (body.OutfieldFumble)
                     {
                         // 拾い直しが跳ねて落ちるより早ければ、跳ねを拾い直しまでに収める
@@ -2497,6 +2560,7 @@ namespace KokoSim.Unity.Match
         /// <summary>予定1件の、走りの段を止めておく尺[s]。外野手のファンブル（issue #2393）はこぼれた球を追い始めたら切る。</summary>
         private static float CatchTailSeconds(FieldCatchEvent e)
         {
+            if (e.WallLeap) return WallLeapCutSeconds + WallLeapHoldSeconds;
             float tail = CatchTailSeconds(e.Kind, AnchorOf(e.Kind, e.Anchor));
             return e.ChaseAt > 0f ? Mathf.Min(tail, Mathf.Max(0f, e.ChaseAt - e.TCatch)) : tail;
         }
@@ -2902,7 +2966,7 @@ namespace KokoSim.Unity.Match
                         ? anchor.Moment + anchor.PostCatchFollowSeconds : 0f;
                     // 届かなかったときは「押さえ込む」「向き直って構える」を流さない（issue #1075 追記3）
                     bool cutOnMiss = CutsOnMiss(e.Kind, anchor);
-                    if (cutOnMiss) endAt = anchor.MissEndSeconds;
+                    if (cutOnMiss) endAt = e.WallLeap ? anchor.Moment + WallLeapCutSeconds : anchor.MissEndSeconds;
                     // トンネル（issue #2285）: グラブが一番低い形で止める（捕った後の「胸へ収めて起き上がる」を流さない）
                     bool tunnel = e.Kind == FieldCatchKind.Tunnel;
                     if (tunnel) endAt = anchor.Moment + TunnelClipPastMomentSeconds;
@@ -2927,9 +2991,9 @@ namespace KokoSim.Unity.Match
                     // フェードの間も退場する走りは止めずに、それまでの倍率で足を回す（止めると体だけ 7m/s で流れて足が滑る）
                     float runRate = a.Speed;
                     AnimationClip runFrom = null;
-                    if (e.LateClip && !MovingCatchFootSyncOff)
+                    if (e.LateClip && !e.AfterWallLeap && !MovingCatchFootSyncOff)
                         runFrom = RunClipForLateCatch(e.Pos, a, t, ref runRate);
-                    if (e.LateClip) CrossfadeActorToClip(a, clip, seek, endAt, e.UnderFly.On ? UnderFlyFadeSeconds : MovingCatchFadeNow, 0f, runFrom);
+                    if (e.LateClip) CrossfadeActorToClip(a, clip, seek, endAt, e.UnderFly.On ? UnderFlyFadeSeconds : e.AfterWallLeap ? WallLeapFadeSeconds : MovingCatchFadeNow, 0f, runFrom);
                     else SetActorClip(a, clip, seek, endAt);
                     a.Speed = clipRate;                 // 走りの倍率を持ち越さない（動いたまま捕るゴロは捕る瞬間まで足を体へ寄せる倍率）
                     // 走りながら掬う外野手（issue #2243 D の続き）は捕った後も engine が勢いのまま運ぶ＝走りへ返すまで同じ倍率で足を回す
@@ -2939,9 +3003,9 @@ namespace KokoSim.Unity.Match
                         a.SpeedSwitchAt = anchor.Moment;   // 捕った後の芝居は収録の速さ
                         a.SpeedAfterSwitch = 1f;
                     }
-                    if (e.LateClip && !MovingCatchFootSyncOff) SetFadeFromSpeed(a, runRate);
+                    if (e.LateClip && !e.AfterWallLeap && !MovingCatchFootSyncOff) SetFadeFromSpeed(a, runRate);
                     bool holdFollow = IsHoldFollow(e);
-                    a.HoldSeconds = cutOnMiss ? MissHoldSeconds
+                    a.HoldSeconds = cutOnMiss ? (e.WallLeap ? WallLeapHoldSeconds + WallLeapOverlapSeconds : MissHoldSeconds)
                         : tunnel ? TunnelHoldAfterSeconds
                         : e.RunThrough ? RunThroughEndHoldSeconds
                         // 長く持つ内野手は収録を流し切り、最後のコマ（球を胸に収めた形＝送球の収録の頭と同じ）で待つ
@@ -2964,6 +3028,8 @@ namespace KokoSim.Unity.Match
                                 : CatchTailSeconds(e));
                         // 頭の上で捕った野手は、胸へ下ろして楽に立つまで流す（送球が来ればそこで替わる）
                         if (e.UnderFly.On) st.CatchUntil = UnderFlyCatchUntil(e, clip);
+                        // 跳んだ形は、拾う収録へ替わるまで保つ（先に切れると、走る形へ1コマ戻ってから拾う形へ跳ぶ）
+                        if (e.WallLeap) st.CatchUntil += WallLeapOverlapSeconds;
                         // 送球を受けた一塁手は、プレーの終わりまで投球前の構えへ戻さない（この後は投げも動きもしない場面だけ）
                         if (e.Stretch) { st.CatchUntil = float.MaxValue; a.HoldSeconds = float.MaxValue; }
                         // 走りながら投げる野手（issue #3288）: 捕った直後に走りへ返す（収録の速さは捕った後も保つ＝足が体の速さに付いていく）

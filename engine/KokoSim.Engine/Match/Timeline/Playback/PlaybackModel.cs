@@ -218,6 +218,9 @@ public sealed record PlaybackPlay
     /// 3Dの守備が飛び込み系の収録を選ぶ唯一の入力。null＝フライ/ライナーでない（またはモック）。
     /// </summary>
     public double? CatchMargin { get; init; }
+
+    /// <summary>フェンスの前で跳んで届かず、跳ね返りを拾う外野手（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.WallLeapBy"/> の写し・issue #3651）。</summary>
+    public FieldPosition? WallLeapBy { get; init; }
     /// <summary>球を弾いたか（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.FumbledCatch"/> の写し）。</summary>
     public bool Fumbled { get; init; }
     /// <summary>外野手が弾く時刻（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.OutfieldFumbleAt"/> の写し）。</summary>

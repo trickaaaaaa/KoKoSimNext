@@ -329,6 +329,9 @@ public sealed record PlayTimeline
     /// </summary>
     public double? CatchMarginSeconds { get; init; }
 
+    /// <summary>フェンスの前で跳んで届かず、跳ね返りを拾う外野手（issue #3651・表示専用）。null＝その場面でない。</summary>
+    public FieldPosition? WallLeapBy { get; init; }
+
     /// <summary>
     /// 打球処理で球を弾いたか（<c>FieldingPlay.ErrorKind</c> が Catch か、外野手の Fumble の写し。表示専用）。
     /// 3Dの守備が「お手玉」の収録を流す条件そのもの。悪送球（Throw）は false。

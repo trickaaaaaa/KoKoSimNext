@@ -38,7 +38,7 @@ public static class PlayTimelineAdapter
     public static PlaybackPlay ToPlaybackPlay(PlayTimeline t)
     {
         if (t is null) throw new ArgumentNullException(nameof(t));
-        t = ContestedSlides.Apply(WithHomeTagSafeCalls(t));
+        t = RunningCatchThrows.Apply(ContestedSlides.Apply(WithHomeTagSafeCalls(t)));
 
         var ball = t.Ball.Select(EndpointBallSegment.From).Cast<PlaybackBallSegment>().ToArray();
 
@@ -90,6 +90,7 @@ public static class PlayTimelineAdapter
             Runners = runners,
             // 守備の芝居の入力（表示専用）。座標と同じく既に決まった値の素通し
             CatchMargin = t.CatchMarginSeconds,
+            WallLeapBy = t.WallLeapBy,
             Fumbled = t.FumbledCatch,
             OutfieldFumbleAt = t.OutfieldFumbleAt,
             HomeThrowCutAt = t.HomeThrowCutAt,

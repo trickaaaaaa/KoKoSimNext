@@ -1,3 +1,4 @@
+using System.Linq;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Match.Batting;
 using KokoSim.Engine.Match.Field;
@@ -102,6 +103,32 @@ public sealed class ExtraBaseResolverTests
             prev = d;
         }
         Assert.Equal(roll.StopPosition.Length, roll.PositionAt(30.0).Length, 6);
+    }
+
+    /// <summary>
+    /// 二塁を狙う判断は、送球より0.1秒遅れまで（issue #3651・オーナー指摘「二塁までいけるんちゃうかという打球でも一塁ストップがある」）。
+    /// 以前は三塁と共通の0.4秒の余裕が要り、送球より早く着ける打球でも一塁で止まっていた。三塁を狙う判断は変えない。
+    /// </summary>
+    [Fact]
+    public void BatterGoesForSecond_WheneverHeCanBeatTheTag_ButThirdIsUnchanged()
+    {
+        Assert.Equal(-0.10, Coeff.SecondBaseMarginSeconds);
+        Assert.Equal(0.40, Coeff.ExtraBaseMarginSeconds);
+        var path = ExtraBaseResolver.ComputeRoll(new Vector3D(20, 0, 72), new Vector3D(4, -8, 26), 2.0, 118.0, Coeff);
+        var retriever = Field.StandardAlignment().First(f => f.Position == FieldPosition.CenterField);
+
+        // 一塁までの秒を延ばしていって、その塁を諦める境目の秒
+        double Slowest(FieldingCoefficients c, BattedBallResult atLeast)
+        {
+            var last = double.NaN;
+            for (var t = 1.0; t < 9.0; t += 0.005)
+                if (Bases(ExtraBaseResolver.ResolveBases(path, retriever, 5.0, Field, BatterAttributes.LeagueAverage, t, c)) >= Bases(atLeast)) last = t;
+            return last;
+        }
+
+        var old = Coeff with { SecondBaseMarginSeconds = 0.40 };
+        Assert.Equal(0.50, Slowest(Coeff, BattedBallResult.Double) - Slowest(old, BattedBallResult.Double), 2);
+        Assert.Equal(Slowest(old, BattedBallResult.Triple), Slowest(Coeff, BattedBallResult.Triple), 6);
     }
 
     private static int Bases(BattedBallResult r) => r switch

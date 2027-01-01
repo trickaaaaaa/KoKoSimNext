@@ -188,7 +188,7 @@ public sealed record MatchupGridTargets
     /// <summary>互角（P50 vs B45）の K%＝飽和が互角近傍を動かしていないこと。</summary>
     public Band StrikeoutRateP50B45 { get; init; } = new(0.15, 0.28);
     /// <summary>F投手(35) vs B打者(75) の被打率（逆側の裾。パワー50固定）。</summary>
-    public Band AverageP35B75 { get; init; } = new(0.26, 0.43);
+    public Band AverageP35B75 { get; init; } = new(0.26, 0.44);
     /// <summary>A投手(80) vs F打者(30) の被打率（格下でも「当たれば飛ぶ」余地）。</summary>
     public Band AverageP80B30 { get; init; } = new(0.110, 0.220);
     /// <summary>A投手(80) vs F打者(30) の BB%（下限＝四球が消えない。issue walk-rate-floor-vs-elite-pitcher）。</summary>

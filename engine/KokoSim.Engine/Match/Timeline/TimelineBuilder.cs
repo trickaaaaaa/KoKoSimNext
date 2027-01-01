@@ -1141,6 +1141,9 @@ public static partial class TimelineBuilder
             var throwPath = HomePlayResolver.ResolveThrowPath(situation, new Core.Vector3D(0, 0, 0), c);
             var throwArrive = ContactAt + throwPath.ArriveAtSeconds;
             var throwRelease = ContactAt + throwPath.ReleaseAtSeconds; // 握り替えの後に投げる（issue #1089）
+            // 捕手が自分で運んで踏むときは、送球の秒でなく、走って着ける秒で描く（遠めの打球で、捕手が毎秒10mを超えて走る絵になっていた）
+            if (resolvedFielding.Fielder == FieldPosition.Catcher)
+                throwArrive = Math.Max(throwArrive, fieldAt + Distance(fieldPt, Home) * Playback.PlaybackEvaluator.PeakSpeedFactor(MoveProfile.Trapezoid) / CatcherCarryTopMps);
 
             // 封殺の枝は犠打の構えの遅れで描く（従来どおり・issue #2198 で式の複製だけ畳んだ）。
             var battingTime = BuntResolver.BatterToFirstSeconds(batter, safety: false, side, c, fc);
@@ -1175,7 +1178,7 @@ public static partial class TimelineBuilder
                 // 捕手が自分で処理したら本塁は自分で踏む（自分へは投げない）。捕った点から本塁へ運んで踏む。
                 ball.Add(new BallSegment
                 {
-                    Kind = BallSegmentKind.Carry, T0 = Math.Max(fieldAt, throwRelease), T1 = Math.Max(fieldAt, throwArrive),
+                    Kind = BallSegmentKind.Carry, T0 = fieldAt, T1 = Math.Max(fieldAt, throwArrive),   // 体が動き出すのと同じ時刻から運ぶ
                     From = fieldPt, To = Home,
                     FromRole = FieldPosition.Catcher, ToRole = FieldPosition.Catcher, ToBase = "home",
                 });
@@ -4614,11 +4617,12 @@ public static partial class TimelineBuilder
     /// </list>
     /// 遅れが無い（捕れた・余裕が正）ときは null＝呼び出し側が従来の1本レッグで描く。
     /// </summary>
-    private static (FielderMove Chase, IReadOnlyList<FielderMove> After, BallSegment? Hop)? PlanMissedFlyChase(
+    private static (FielderMove Chase, IReadOnlyList<FielderMove> After, IReadOnlyList<BallSegment> Hops, bool Leap)? PlanMissedFlyChase(
         FieldingPlay play, double landAt, double fieldedAt, TimelinePoint landing, TimelinePoint chaseTarget,
         TimelinePoint pickupTarget, TimelinePoint from, double speed, double startT, double reachM, FieldPosition role,
-        double readyAt, bool nearWall)
+        double readyAt, bool nearWall, double wallClearanceM)
     {
+        var none = Array.Empty<BallSegment>();
         // 壁を探す減速（WallSeek）は台形よりピークが高い。脚力の上限（台形のピーク）を超えないよう、平均の速さを
         // その比だけ落として計画する（LegSpeedTests）
         var planSpeed = nearWall
@@ -4628,21 +4632,109 @@ public static partial class TimelineBuilder
         if (PlanMissedFlyChaseCore(play, landAt, fieldedAt, chaseTarget, pickupTarget, from, planSpeed, startT, reachM, role)
             is not { } plan) return null;
         // フェンス際（issue #1084）: 判定は壁を探して減速するぶん捕球の時間を減らしている（WallCatchPenalty）。
-        // 絵も全力で壁際へ突っ込まず、長めに減速して壁際で止まる。走りながら掬う・弾ませる絵は壁際では出さない
-        if (nearWall)
+        // 絵も全力で壁際へ突っ込まず、長めに減速して壁際で止まる。
+        // ただし着地の瞬間に拾う打球（issue #3651）は、減速して着くと「落下点で待って捕った」絵のまま安打になる
+        // ＝壁のすぐ前なら跳んで届かず跳ね返りを拾う。壁から離れていれば、壁際でない打球と同じく弾んだ球を走りながら掬う
+        // （フェンスに当たった跳ね返りを既に描いている打球は、その絵に任せる）
+        var pickedAtLanding = play.Carom is null && plan.Chase.Task == FielderTask.FieldBall && Math.Abs(fieldedAt - landAt) <= MissedFlyMinLateSeconds
+            && Distance(landing, pickupTarget) < 1.0;
+        if (nearWall && pickedAtLanding && wallClearanceM < WallReboundZoneM
+            && MissedFlyWallRebound(play, landAt, landing, pickupTarget, from, speed, startT, role, readyAt, wallClearanceM) is { } rebound)
+            return (rebound.Chase, Array.Empty<FielderMove>(), rebound.Ball, true);
+        if (nearWall && !(pickedAtLanding && wallClearanceM >= WallReboundZoneM))
             return (plan.Chase with { Profile = MoveProfile.WallSeek },
-                plan.Pickup is { } wallPickup ? new[] { wallPickup } : Array.Empty<FielderMove>(), null);
+                plan.Pickup is { } wallPickup ? new[] { wallPickup } : Array.Empty<FielderMove>(), none, false);
         // 全力のまま追う（issue #1084）: 減速して落下点で止まる台形だと、届かない球を「緩めて見送った」絵になる
         if (plan.Pickup is { } pickup)
             return FlowMissedFlyChase(plan.Chase, pickup, from, speed, fieldedAt, reachM) is { } flowed
-                ? (flowed.Chase, flowed.After, null)
-                : (plan.Chase, new[] { pickup }, null);
+                ? (flowed.Chase, flowed.After, none, false)
+                : (plan.Chase, new[] { pickup }, none, false);
         // 着地の瞬間に拾う（1本レッグ）: 落下点で待って捕った絵になる＝球をグラブの先で弾ませて拾い直す
         if (plan.Chase.Task == FielderTask.FieldBall && Math.Abs(fieldedAt - landAt) <= MissedFlyMinLateSeconds
-            && Distance(plan.Chase.To, pickupTarget) < 0.5 && Distance(landing, pickupTarget) < 0.5
+            && Distance(plan.Chase.To, pickupTarget) < (nearWall ? 1.0 : 0.5) && Distance(landing, pickupTarget) < (nearWall ? 1.0 : 0.5)
             && MissedFlyShortHop(play, landAt, landing, pickupTarget, from, speed, startT, role, readyAt) is { } hop)
-            return hop;
-        return (plan.Chase, Array.Empty<FielderMove>(), null);
+            return (hop.Chase, hop.After, new[] { hop.Hop }, false);
+        return (plan.Chase, Array.Empty<FielderMove>(), none, false);
+    }
+
+    /// <summary>落下点からフェンスまでがこの距離[m]より近い打球を、「跳んで届かず跳ね返りを拾う」絵にする（issue #3651）。</summary>
+    private const double WallReboundZoneM = 4.0;
+    /// <summary>跳ね返りを拾う時刻の、着地からの遅れ[s]の下限・上限（判定の遅れ＋<see cref="WallReboundExtraSeconds"/> をこの幅へ収める）。</summary>
+    private const double WallReboundMinSeconds = 0.32, WallReboundMaxSeconds = 0.36, WallReboundExtraSeconds = 0.25;
+    /// <summary>拾ってから球が手を離れるまでに残す秒（投げる動きは離す約0.5秒前から始まる。足りないと、しゃがんだ姿勢から1コマで投げる構えへ跳ぶ）。</summary>
+    private const double WallReboundThrowLeadSeconds = 0.62;
+    /// <summary>グラブの先を抜けた球が、落下点から奥へ進む距離の上限[m]（これより近い壁には当たって戻る）。</summary>
+    private const double WallReboundMaxOutM = 2.0;
+
+    /// <summary>
+    /// フェンスのすぐ前に落ちて、判定では着地の瞬間に拾った飛球（issue #3651・表示専用・乱数不使用）。
+    /// 野手は打った直後から追い、着地には一歩間に合わない（跳んでもグラブの先＝3D が跳ぶ芝居を出す）。球は奥へ抜けて
+    /// フェンスから戻り、着いた野手が拾う。拾う場所と、投げ始めの時刻は判定のまま。間に合う時刻が作れないなら null。
+    /// </summary>
+    private static (FielderMove Chase, IReadOnlyList<BallSegment> Ball)? MissedFlyWallRebound(
+        FieldingPlay play, double landAt, TimelinePoint landing, TimelinePoint target, TimelinePoint from,
+        double speed, double startT, FieldPosition role, double readyAt, double wallClearanceM)
+    {
+        var total = Distance(from, target);
+        var range = Math.Sqrt(landing.X * landing.X + landing.Z * landing.Z);
+        if (play.CatchMarginSeconds is not { } margin || total < RunThroughMinLegM || range < 1e-6) return null;
+        var latest = readyAt - WallReboundThrowLeadSeconds;
+        var tp = Math.Max(landAt + Math.Clamp(WallReboundExtraSeconds - margin, WallReboundMinSeconds, WallReboundMaxSeconds), startT + total / speed);
+        // 握り替えの速い野手は投げ始めが早い＝拾うのも早める。早められる下限は着地の0.25秒後（これより早いと、待って捕った絵に戻る）
+        tp = Math.Max(Math.Min(tp, latest), landAt + 0.25);
+        if (readyAt - tp < 0.30 || total / (tp - startT) > speed * 1.0001) return null;
+        var outM = Math.Clamp(wallClearanceM, 0.3, WallReboundMaxOutM);
+        var far = new TimelinePoint(landing.X + landing.X / range * outM, landing.Z + landing.Z / range * outM);
+        var turnAt = landAt + (tp - landAt) * 0.45;
+        return (
+            new FielderMove { Role = role, T0 = StartOnTime(total, startT, tp), T1 = tp, To = target, Task = FielderTask.FieldBall },
+            new[]
+            {
+                new BallSegment { Kind = BallSegmentKind.Bounce, T0 = landAt, T1 = turnAt, From = landing, To = far, ApexHeightM = MissedFlyHopApexM },
+                new BallSegment { Kind = BallSegmentKind.Roll, T0 = turnAt, T1 = tp, From = far, To = target },
+            });
+    }
+
+    /// <summary>
+    /// 打った直後から動き出す出足（issue #3651）。以前は全力の速さに合わせて出足を遅らせていたので、約1秒立ち止まってから
+    /// 走り出していた（1試合に約1.8本）。小走りより遅くなるほど余裕があるときだけ、小走りの速さで出足を遅らせる。
+    /// </summary>
+    private static double StartOnTime(double distM, double startT, double arriveAt)
+        => distM / Math.Max(1e-6, arriveAt - startT) >= EasyJogMps ? startT : Math.Max(startT, arriveAt - distM / EasyJogMps);
+
+    /// <summary>走りながら捕る絵にする、捕球余裕の上限[s]（issue #3651。これより余裕があれば先に着いて待つ）。</summary>
+    internal const double RunningCatchMarginSeconds = 0.45;
+    /// <summary>走りながら捕る絵にする最短の走り[m]・捕った後に運ぶ距離の上限[m]・運ぶ秒の上限・フェンスまで残す距離[m]。</summary>
+    private const double RunningCatchMinRunM = 5.0, RunningCatchMaxCarryM = 2.5, RunningCatchMaxCarrySeconds = 0.7, RunningCatchWallRoomM = 1.0;
+
+    /// <summary>
+    /// ぎりぎりで間に合う外野フライを、止まらずに下がりながら捕る（issue #3651・オーナー要望 2027-01-02・表示専用）。
+    /// 以前は捕れるフライの全部が、捕る0.2秒以上前に着いて止まって待つ絵だった。捕る時刻と場所は判定のまま。
+    /// 捕った後は勢いのまま数歩運んで止まる。後ろ（本塁から離れる向き）へ走るときだけ。落球も同じ走り方＝落とす前に分からない。
+    /// </summary>
+    private static (FielderMove Run, FielderMove Carry)? PlanRunningFlyCatch(
+        FieldingPlay play, double catchAt, TimelinePoint target, TimelinePoint from, double speed, double startT,
+        double reachM, FieldPosition role, double wallClearanceM)
+    {
+        if (!play.IsFly || !IsOutfield(role) || play.MixupBy is not null) return null;
+        if (play.Result != BattedBallResult.Out && !(play.Result == BattedBallResult.Error && play.ErrorKind == FieldingErrorKind.Catch)) return null;
+        if (play.CatchMarginSeconds is not { } margin || margin < 0.0 || margin >= RunningCatchMarginSeconds) return null;
+        var dist = Distance(from, target);
+        var fromR = Math.Sqrt(from.X * from.X + from.Z * from.Z);
+        if (dist < RunningCatchMinRunM || fromR < 1e-6 || catchAt - startT <= 0.5) return null;
+        double ux = (target.X - from.X) / dist, uz = (target.Z - from.Z) / dist;
+        if (ux * from.X / fromR + uz * from.Z / fromR <= 0.0) return null;   // 前へ走って捕るのは従来どおり
+        var to = StopWithinReach(from, target, speed * (catchAt - startT), reachM);
+        var vEnd = Distance(from, to) / (catchAt - startT) * Playback.PlaybackEvaluator.PeakSpeedFactor(MoveProfile.RunIn);
+        var carry = Math.Min(Math.Min(RunningCatchMaxCarryM, wallClearanceM - RunningCatchWallRoomM), vEnd * RunningCatchMaxCarrySeconds / 2);
+        if (vEnd < RunThroughMinSpeedMps || carry < 0.5) return null;
+        return (
+            new FielderMove { Role = role, T0 = startT, T1 = catchAt, To = to, Task = FielderTask.FieldBall, Profile = MoveProfile.RunIn },
+            new FielderMove
+            {
+                Role = role, T0 = catchAt, T1 = catchAt + 2 * carry / vEnd, To = new TimelinePoint(to.X + ux * carry, to.Z + uz * carry),
+                Task = FielderTask.FieldBall, Profile = MoveProfile.RunOut,
+            });
     }
 
     /// <summary>お見合い: 落下点の手前で止まる距離[m]・落ちる何秒前に止まるか・落ちてから動き出すまで[s]。</summary>
@@ -4750,7 +4842,7 @@ public static partial class TimelineBuilder
     /// 掬う時刻は着地＋判定の遅れ（<see cref="MissedFlyHopMinSeconds"/>〜<see cref="MissedFlyHopMaxSeconds"/>へ収める）。
     /// 乱数は引かない。間に合わない（送球の握り替えに食い込む）なら null＝従来の1本レッグ。
     /// </summary>
-    private static (FielderMove Chase, IReadOnlyList<FielderMove> After, BallSegment? Hop)? MissedFlyShortHop(
+    private static (FielderMove Chase, IReadOnlyList<FielderMove> After, BallSegment Hop)? MissedFlyShortHop(
         FieldingPlay play, double landAt, TimelinePoint landing, TimelinePoint target, TimelinePoint from,
         double speed, double startT, FieldPosition role, double readyAt)
     {
@@ -4763,12 +4855,12 @@ public static partial class TimelineBuilder
         var carryEndAt = Math.Min(landAt + MissedFlyHopCarryEndSeconds, readyAt - 0.15);
 
         // 掬う時刻 tp と運ぶ距離 c を同時に決める: 終点の速さ vEnd で運ぶ等減速の距離 c = vEnd·(carryEnd−tp)/2、
-        // vEnd = (total−c)/(tp−t0)·factor。全力（平均＝脚力）で間に合うならその出足、間に合わなければ遅れて掬う
+        // vEnd = (total−c)/(tp−t0)·factor。打った直後から走り（StartOnTime）、全力でも間に合わなければ遅れて掬う
         var tp = landAt + Math.Clamp(-margin, MissedFlyHopMinSeconds, MissedFlyHopMaxSeconds);
         double c = 0, t0 = startT;
         for (var iter = 0; iter < 3; iter++)
         {
-            t0 = Math.Max(startT, tp - (total - c) / speed);
+            t0 = StartOnTime(total - c, startT, tp);
             var run = tp - t0;
             if (run <= 0.05) return null;
             if ((total - c) / run > speed + 1e-9) tp = startT + (total - c) / speed;   // 全力でも間に合わない
@@ -4852,11 +4944,11 @@ public static partial class TimelineBuilder
     /// （<see cref="ClampToFence"/> と同じ）。
     /// </summary>
     private static bool IsNearWall(TimelinePoint landing, FieldGeometry field, double bearingDeg, FieldingCoefficients coeff)
-    {
-        var range = Math.Sqrt(landing.X * landing.X + landing.Z * landing.Z);
-        var bearingRad = Math.Clamp(bearingDeg, -45.0, 45.0) * Math.PI / 180.0;
-        return coeff.WallCatchPenalty(field.FenceDistance(bearingRad) - range) > 0.0;
-    }
+        => coeff.WallCatchPenalty(WallClearance(landing, field, bearingDeg)) > 0.0;
+
+    /// <summary>落下点からフェンスまでの距離[m]（本塁→落下点の径方向。<see cref="IsNearWall"/> と同じ測り方）。</summary>
+    private static double WallClearance(TimelinePoint landing, FieldGeometry field, double bearingDeg)
+        => field.FenceDistance(Math.Clamp(bearingDeg, -45.0, 45.0) * Math.PI / 180.0) - Math.Sqrt(landing.X * landing.X + landing.Z * landing.Z);
 
     /// <summary>実捕球者の移動レッグの最短表示長[s]（瞬間移動に見せないための下限）。</summary>
     private const double MinFieldLegSeconds = 0.12;
@@ -5170,6 +5262,9 @@ public static partial class TimelineBuilder
             return;
         }
     }
+
+    /// <summary>球を拾った捕手が、自分で本塁へ走って踏むときの一番速い所の速さ[m/s]（表示専用）。</summary>
+    private const double CatcherCarryTopMps = 8.0;
 
     /// <summary>運び手が手を伸ばして届く分（<see cref="BuildBattedBall"/> の既定 fielderReachM と同じ）。</summary>
     private const double CarryReachM = 4.20;

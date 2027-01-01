@@ -3087,8 +3087,8 @@ public sealed class TimelineTests
             var r = CapturedGame(s);
             foreach (var e in r.Log)
             {
-                var tl = e.Timeline;
-                if (tl is null) continue;
+                if (e.Timeline is null) continue;
+                var tl = RunningCatchThrows.Apply(e.Timeline);   // 下がりながら捕った後の運びは、絵の仕上げで投げ始めまでに止める（issue #3651）
                 var firstThrow = tl.Ball.Where(b => b.Kind == BallSegmentKind.Throw).OrderBy(b => b.T0).FirstOrDefault();
                 if (firstThrow is null) continue;
 
