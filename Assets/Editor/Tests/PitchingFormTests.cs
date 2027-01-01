@@ -52,6 +52,21 @@ namespace KokoSim.EditorTests
                 }
         }
 
+        /// <summary>ひじの向きは近いほうへ回ってつながる＝170度から−170度へは20度だけ動き、途中で腕が1回転しない。</summary>
+        [Test]
+        public void Swivel_TakesTheShortWayRound()
+        {
+            var f = Form(PitchingFormPart.GloveArm, 2.4f, Shift(swivel: 100f));
+            f.SetKey(PitchingFormPart.GloveArm, 2.5f, Shift(swivel: 170f));
+            f.SetKey(PitchingFormPart.GloveArm, 2.6f, Shift(swivel: -170f));
+            f.SetKey(PitchingFormPart.GloveArm, 2.7f, Shift(swivel: -120f));
+            float Angle(float t) => f.Evaluate(PitchingFormPart.GloveArm, t).Swivel;
+            Assert.AreEqual(0f, Mathf.DeltaAngle(-170f, Angle(PitchingForm.Snap(2.6f))), 1e-3f, "キーの値を通る");
+            Assert.AreEqual(0f, Mathf.DeltaAngle(180f, Angle((PitchingForm.Snap(2.5f) + PitchingForm.Snap(2.6f)) * 0.5f)), 6f, "間は180度のあたり");
+            for (float t = 2.4f; t < 2.7f; t += 1f / 240f)
+                Assert.That(Mathf.DeltaAngle(Angle(t), Angle(t + 1f / 240f)), Is.InRange(-0.01f, 6f), t + "秒で逆へ回った");
+        }
+
         /// <summary>両端は必ず土台の形＝セットや次の球とのつなぎ目で体が跳ばない。途中でも速さが急に変わらない。</summary>
         [Test]
         public void Curve_StartsAndEndsAtTheBase_Smoothly()
