@@ -215,6 +215,33 @@ namespace KokoSim.EditorTests
             Assert.That(most, Is.InRange(25f, PitchingFormChecks.ChestBehindLimit), kind.ToString());
         }
 
+        /// <summary>
+        /// どの投げ方でも、投げ始めから投げ終わりまで、腰が反ってお尻が突き出ない（オーナー指摘 2027-01-02「お尻がプリッと突き出てて変だ」）。
+        /// 「片足で止まって腕を隠す左腕」は、体を起こしても骨盤だけが前へ倒れたままで、78度まで反っていた。
+        /// </summary>
+        [Test]
+        public void EveryForm_KeepsTheHipsUnderTheBack([ValueSource(nameof(All))] PitcherFormKind kind)
+        {
+            using var rig = NewRig(); float set = PitchingFormChecks.Arch(rig.SamplePitchingForm(new PitchingForm())[0]);
+            var worst = rig.SamplePitchingForm(PitcherForms.Load(kind, false)).OrderByDescending(PitchingFormChecks.Arch).First();
+            Assert.That(PitchingFormChecks.Arch(worst) - set, Is.LessThan(PitchingFormChecks.ArchLimit), $"{kind} {worst.Time:0.00}秒");
+        }
+
+        /// <summary>骨盤だけを前へ倒した形は、点検で見つかる。</summary>
+        [Test]
+        public void Checks_FindHipsStickingOut()
+        {
+            using var rig = NewRig(); var form = new PitchingForm(); float release = rig.UsualBallReleaseClipTime;
+            foreach (var (t, turn) in new[] { (3.3f, 0f), (3.5f, 65f), (3.8f, 65f), (4.1f, 0f) })
+            {
+                form.SetKey(PitchingFormPart.Hips, t, new PitchingFormPose { Turn = new Vector3(turn, 0f, 0f) });
+                form.SetKey(PitchingFormPart.Waist, t, new PitchingFormPose { Turn = new Vector3(-turn, 0f, 0f) });
+            }
+            var basis = rig.SamplePitchingForm(new PitchingForm());
+            bool Out(PitchingForm f) => PitchingFormChecks.Run(rig.SamplePitchingForm(f), basis, release, release).Any(x => x.Text.Contains("お尻が突き出る"));
+            Assert.That(Out(form), Is.True); Assert.That(Out(new PitchingForm()), Is.False);
+        }
+
         /// <summary>胸だけを後ろに残した形は、点検で見つかる。</summary>
         [Test]
         public void Checks_FindAChestLeftBehind()

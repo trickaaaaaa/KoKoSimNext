@@ -56,6 +56,18 @@ namespace KokoSim.EditorTools
             return (s[up].Time, s[down].Time);
         }
 
+        /// <summary>腰の反りの上限[度]（構えたときとの差）。今ある投げ方は、しなる所がいちばん大きくて17〜24度。</summary>
+        public const float ArchLimit = 32f;
+
+        /// <summary>腰の反り[度]: 骨盤に対して、背骨が後ろへ倒れている角度（腰の線に直角な面で測る）。構えたときとの差で使う。</summary>
+        public static float Arch(PitchingFormSample x)
+        {
+            var side = (x.PivotHip - x.StrideHip).normalized;
+            var pelvis = Vector3.ProjectOnPlane(x.Hips - (x.PivotHip + x.StrideHip) * 0.5f, side);
+            var back = Vector3.ProjectOnPlane(x.Neck - x.Hips, side);
+            return Vector3.SignedAngle(back, pelvis, side);
+        }
+
         /// <summary>軸足が地面を離れる時刻[収録の秒]。</summary>
         public static float PivotLiftTime(IReadOnlyList<PitchingFormSample> s)
         {
@@ -122,6 +134,9 @@ namespace KokoSim.EditorTools
             }
             var twisted = form.Where(x => x.Time > releaseTime - 0.5f && x.Time < releaseTime).OrderByDescending(ChestBehindHips).FirstOrDefault();
             if (twisted != null && ChestBehindHips(twisted) > ChestBehindLimit) found.Add(new Finding(twisted.Time, $"胸が腰に置いていかれる（ひねりの差 {ChestBehindHips(twisted):0}度）"));
+            // 胸だけを起こして骨盤を前へ倒したままにすると、腰が反ってお尻が突き出る（オーナー指摘 2027-01-02）
+            var arched = form.OrderByDescending(x => Arch(x)).First();
+            if (Arch(arched) - Arch(basis[0]) > ArchLimit) found.Add(new Finding(arched.Time, $"腰が反って、お尻が突き出る（構えより {Arch(arched) - Arch(basis[0]):0}度）"));
             return found.OrderBy(f => f.Time).ToList();
 
             void Through(string text, Func<PitchingFormSample, float> gap, float room)
