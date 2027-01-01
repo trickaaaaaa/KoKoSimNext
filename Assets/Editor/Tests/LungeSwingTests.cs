@@ -14,8 +14,9 @@ namespace KokoSim.EditorTests
     public class LungeSwingTests
     {
         private const float Pose = 1f / DuelStageRig.PoseFps, Flight = 0.50f;
-        private DuelStageRig _rig; private Frame _stance; private float _backAt;   // _backAt＝リグが答える、球を離してから構えに戻るまで[s]
-           // 振る前の構え
+        private DuelStageRig _rig;
+        private Frame _stance;     // 振る前の構え
+        private float _backAt;     // リグが答える、球を離してから構えに戻るまで[s]
 
         [TearDown]
         public void CleanUp() { _rig?.Dispose(); _rig = null; DuelTuning.SwingSideForCapture = 0; }

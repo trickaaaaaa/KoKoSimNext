@@ -1345,3 +1345,46 @@ scenarios:
     outs: 1
     bases: [1, 2, 3]
     seed: 35890374
+
+  # ── 前へ出されて膝をつくスイングの条件に当てはまる球（issue #3636・#3637）。どれも1番打者の2球目（速い球のあとの遅い球） ──
+  # 強制発動は使わず、シードで固定（LungePitchScenarioTests が見張る）
+  - id: lunge-miss-lab
+    name: 膝をつくスイングで空振りし、打席が続く（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 363600974
+  - id: lunge-foul-lab
+    name: 膝をつくスイングで弱いファウルを打ち、打席が続く（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 363600261
+  - id: lunge-chased-foul-lab
+    name: 膝をつくスイングのファウルフライを野手が追い、届かずに打席が続く（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 363607876
+  - id: lunge-strong-hit-lab
+    name: 条件に当てはまるが打球が強い＝ふつうのスイングで見せる（1回表無死・本塁打）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 363606266
+  - id: lunge-weak-hit-lab
+    name: 膝をつくスイングの弱い当たり（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 363600706
