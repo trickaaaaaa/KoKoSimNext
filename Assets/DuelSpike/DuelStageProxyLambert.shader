@@ -23,6 +23,11 @@
 //
 // _StripeFreq は「刻み座標1単位あたりの縞の本数」＝呼び元がアクターのスケールを掛けて渡す
 // （データ側は本/m で持つ。DuelStageRig.ApplyRegionColors 参照）。
+//
+// 背番号（design-18 §3.6）: 縦縞と同じ考え方で**生地の上に描く**。高校野球の背番号は、白い布の四角に黒の数字を、ユニフォームの上から
+// 縫い付けたもの＝布・布の厚みの影・数字を重ねる。座標は TEXCOORD2（mesh.uv3）＝背中の面に沿って測った長さ（DuelBackUnwrap。
+// xy=細身の体, zw=がっしりした体）。体の外に板を浮かべる旧方式（#434）は、ポーズで板が体に埋まって撤去された（#453）。
+// 数字は小さく写る（1画素が1〜2cm）ので、1画素を16点に分けて面積で塗る。uv3 を持たないメッシュは _BackNumber を立てない。
 Shader "KokoSim/DuelStageProxyLambert"
 {
     Properties
@@ -42,6 +47,14 @@ Shader "KokoSim/DuelStageProxyLambert"
         // 頂点色の塗り分け（グラブ・ミットのポケット/縁）。1のとき、メッシュの頂点色 a を重みに
         // 頂点色 rgb（リニア値をそのまま持つ）で _BaseColor を置き換える。a=0 の頂点は従来色のまま
         _UseVertexColor ("Use Vertex Color (rgb=color, a=weight)", Float) = 0
+        // 背番号（0＝無し）。数字の絵は 0〜99 を 10×10 に並べた輪郭までの距離をアルファに持つ（tools/duel-back-numbers.py）
+        _BackNumber ("Back Number (0=none)", Float) = 0
+        _BackDigits ("Back number atlas (signed distance, 10x10)", 2D) = "black" {}
+        // 布: x=幅（＝数字の絵の1マスの一辺）, y=縦 [m], z=数字の絵の距離の幅（マスに対する割合）, w=メッシュ1単位のワールドの長さ
+        _BackCloth ("Back cloth (width, height, distance range, unit)", Vector) = (0.24, 0.222, 0.1, 1)
+        _BackBuild ("Back build (0=slim, 1=big)", Float) = 0
+        // 左右反転した役者は1。立てないと左投手の背番号が鏡文字になる
+        _Mirrored ("Mirrored (1=flip back number)", Float) = 0
     }
     SubShader
     {
@@ -64,12 +77,18 @@ Shader "KokoSim/DuelStageProxyLambert"
             float _StripeFreq;
             float _StripeDuty;
             float _UseVertexColor;
+            float _BackNumber;
+            sampler2D _BackDigits;
+            float4 _BackCloth;
+            float _BackBuild;
+            float _Mirrored;
 
             struct appdata
             {
                 float4 vertex : POSITION;
                 float3 normal : NORMAL;
                 float2 uv1 : TEXCOORD1;   // 領域ID（mesh.uv2）。非溶接メッシュなので三角形内で定数
+                float4 back : TEXCOORD2;  // 背番号の座標（mesh.uv3）＝背骨から右へ・布の上端から上へ測った長さ [m]
                 fixed4 color : COLOR;
             };
 
@@ -79,6 +98,7 @@ Shader "KokoSim/DuelStageProxyLambert"
                 float3 normal : TEXCOORD0;
                 float region : TEXCOORD1;
                 float restX : TEXCOORD2;   // 縦縞の刻み座標（バインドポーズの左右座標。UV1.y に焼いてある）／髪の領域では髪の濃さ
+                float3 back : TEXCOORD3;   // xy=布の座標（右・下が正）, z=カメラからの距離
                 fixed4 color : COLOR;
             };
 
@@ -89,6 +109,8 @@ Shader "KokoSim/DuelStageProxyLambert"
                 o.normal = UnityObjectToWorldNormal(v.normal);
                 o.region = v.uv1.x;
                 o.restX = v.uv1.y;
+                float2 cloth = lerp(v.back.xy, v.back.zw, _BackBuild);
+                o.back = float3(_Mirrored > 0.5 ? -cloth.x : cloth.x, -cloth.y, o.pos.w);
                 o.color = v.color;
                 return o;
             }
@@ -106,12 +128,56 @@ Shader "KokoSim/DuelStageProxyLambert"
                 return saturate((Fb - Fa) / max(w, 1e-6));
             }
 
+            // 布の四角の外までの距離 [m]（負＝内側）。角は 4mm の丸み
+            float clothDistance(float2 p)
+            {
+                const float corner = 0.004;
+                float2 d = abs(p - float2(0, _BackCloth.y * 0.5)) - _BackCloth.xy * 0.5 + corner;
+                return length(max(d, 0)) + min(max(d.x, d.y), 0) - corner;
+            }
+
+            // 背番号を重ねた色。p=布の座標, px/py=1画素の広がり（どちらも [m]）
+            float3 withBackNumber(float3 cloth, float2 p, float2 px, float2 py)
+            {
+                // 色はリニア値。布はユニフォームの地色の白より一段白い
+                const float3 white = float3(0.985, 0.985, 0.975);
+                const float3 ink = float3(0.008, 0.008, 0.010);
+                float n = floor(_BackNumber + 0.5);
+                float2 cell = float2(fmod(n, 10.0), floor(n / 10.0));
+                float soft = max(max(length(px), length(py)) * 0.125, 1e-5);   // 点1つぶんの半分。点どうしの間を埋める
+                float3 sum = 0;
+                float bare = 0;
+                for (int a = 0; a < 4; a++)
+                    for (int b = 0; b < 4; b++)
+                    {
+                        float2 q = p + px * (a * 0.25 - 0.375) + py * (b * 0.25 - 0.375);
+                        float edge = clothDistance(q);
+                        float on = saturate(0.5 - edge / (2.0 * soft));
+                        float2 uv = saturate(float2(q.x, q.y - _BackCloth.y * 0.5) / _BackCloth.x + 0.5);
+                        float d = (tex2Dlod(_BackDigits, float4((cell.x + uv.x) * 0.1, 1.0 - (cell.y + uv.y) * 0.1, 0, 0)).a - 0.5)
+                                  * _BackCloth.z * _BackCloth.x;
+                        // 折り返して縫った縁は、布が重なる分だけわずかに沈む
+                        float hem = 1.0 - 0.16 * saturate((edge + 0.007) / 0.002);
+                        sum += on * lerp(white * hem, ink, saturate(0.5 + d / (2.0 * soft)));
+                        // 布の厚みの影。光は上から来るので、布の下と脇に落ちる
+                        float shade = 0.42 * saturate(1.0 - clothDistance(q - float2(0, 0.004)) / 0.011);
+                        bare += (1.0 - on) * (1.0 - shade);
+                    }
+                return (sum + cloth * bare) / 16.0;
+            }
+
             // vface: 裏面なら false。ミラー中（Cull Off）は裏返った巻き順の面が表に出るので、
             // 法線も反転して陰影を正しい側から取る（反転しないと裏向き法線で常に暗く沈む）
             fixed4 frag(v2f i, bool vface : SV_IsFrontFace) : SV_Target
             {
                 if (!vface) i.normal = -i.normal;
                 float3 baseCol = _BaseColor.rgb;
+                // 1画素の広がりは分岐の外で取る（分岐の中では、隣の画素の値が決まらない）。縞のために割った細い三角形では
+                // 広がりが跳ねて数字の脇に点が出るので、距離から決まる1画素の大きさの6倍で止める
+                float2 px = ddx(i.back.xy), py = ddy(i.back.xy);
+                float most = 6.0 * i.back.z * 2.0 / (abs(unity_CameraProjection._m11) * _ScreenParams.y * max(_BackCloth.w, 1e-4));
+                px *= min(1.0, most / max(length(px), 1e-7));
+                py *= min(1.0, most / max(length(py), 1e-7));
                 if (_UseRegions > 0.5)
                 {
                     int region = (int)(i.region * 8.0);
@@ -126,6 +192,10 @@ Shader "KokoSim/DuelStageProxyLambert"
                         float cov = pulseCoverage(x, _StripeDuty, fwidth(x));
                         baseCol = lerp(baseCol, _StripeColor.rgb, cov);
                     }
+                    // 背番号は上衣（領域0）の背中。縞の上に縫い付けるので、縞を隠す
+                    if (_BackNumber > 0.5 && region == 0
+                        && abs(i.back.x) < _BackCloth.x * 0.5 + 0.05 && i.back.y > -0.05 && i.back.y < _BackCloth.y + 0.05)
+                        baseCol = withBackNumber(baseCol, i.back.xy, px, py);
                 }
                 if (_UseVertexColor > 0.5)
                     baseCol = lerp(baseCol, i.color.rgb, i.color.a);
