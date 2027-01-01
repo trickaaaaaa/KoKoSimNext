@@ -58,6 +58,41 @@ public sealed class FirstBaseCoverArrivalTests
                 + string.Join(" ", legs.Select(m => $"{m.Task}→({m.To.X:F1},{m.To.Z:F1}) T1={m.T1:F2}")) + "）");
         }
     }
+
+    /// <summary>
+    /// それた送球を投手が拾い直してアウトにする形でも、投手が一塁に着いてから球が届く（issue #3602）。
+    /// この枝だけ待っておらず、無人の一塁へ投げた球が約0.9秒転がったままになっていた。塁へ正着しない送球（ToBase=null）なので上の検査には映らない。
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Plays))]
+    public void ErrantThrowRecoveredByTheCoverer_ArrivesAfterTheCovererDoes(double x, double z, double fieldedAt)
+    {
+        var field = new FieldGeometry();
+        const double batterToFirst = 4.6;
+        var play = FieldingPlayFixtures.InfieldGrounder(
+                FieldPosition.FirstBase, fieldedX: x, fieldedZ: z,
+                fieldedAtSeconds: fieldedAt, throwArriveSeconds: fieldedAt + 0.8, batterToFirstSeconds: batterToFirst)
+            with { RecoveredThrowScatterM = 1.0, RecoveredThrowOutSeconds = fieldedAt + 1.1 };
+        var tl = TimelineBuilder.BuildBattedBall(
+            play, field.StandardAlignment(), field, null, runnersOn: false, TimelineBuilder.DescribeResult(play));
+
+        var basePt = new TimelinePoint(field.FirstBase.X, field.FirstBase.Z);
+        var thrown = Assert.Single(tl.Ball, s => s.Kind == BallSegmentKind.Throw);
+        Assert.Null(thrown.ToBase);   // それた送球の形になっている（正着の絵なら、この検査は何も見ていない）
+        var carry = Assert.Single(tl.Ball, s => s.Kind == BallSegmentKind.Carry);
+        var coverer = carry.FromRole!.Value;
+        Assert.Equal(FieldPosition.Pitcher, coverer);
+
+        // 球が塁の脇を通る時刻（等速とみなす）までに、投手が一塁に着いている
+        var passAt = thrown.T0 + (thrown.T1 - thrown.T0) * Distance(thrown.From, basePt) / Distance(thrown.From, thrown.To);
+        var cover = tl.Moves.Where(m => m.Role == coverer && Distance(m.To, basePt) < 1.0).OrderBy(m => m.T1).First();
+        Assert.True(cover.T1 <= passAt + 1e-6, $"投手が一塁に着くのは {cover.T1:F2}s、球が通るのは {passAt:F2}s（捕球 x={x} z={z} 捕球時刻={fieldedAt}）");
+
+        // 拾って塁へ戻った瞬間がアウトで、打者走者より先（判定は変えない）
+        Assert.Equal(carry.T1, tl.ResolvedAt, 6);
+        Assert.True(tl.ResolvedAt < TimelineBuilder.ContactAt + batterToFirst, $"アウトが走者の到達より遅い（{tl.ResolvedAt:F2}s）");
+        Assert.Equal(JudgementKind.Out, Assert.Single(tl.Judgements).Kind);
+    }
 }
 
 /// <summary>実試合で、一塁封殺の送球が着く前に受け手が一塁へ着いているかを数える（issue #672）。</summary>
@@ -111,12 +146,17 @@ public sealed class FirstBaseCoverArrivalInGamesTests
             {
                 var tl = e.Timeline;
                 if (tl is null) continue;
-                foreach (var t in tl.Ball.Where(s => s.Kind == BallSegmentKind.Throw && s.ToBase == "first" && s.ToRole is not null))
+                // それて拾い直す送球（塁へ正着しない＝ToBase/ToRole が無い）は、球を一塁へ運んで踏む野手が受け手（issue #3602）
+                var carrier = e.ThrowRecovered
+                    ? tl.Ball.FirstOrDefault(s => s.Kind == BallSegmentKind.Carry && s.ToBase == "first")?.FromRole : null;
+                foreach (var t in tl.Ball.Where(s => s.Kind == BallSegmentKind.Throw))
                 {
-                    var receiver = t.ToRole!.Value;
+                    var receiver = t.ToBase == "first" ? t.ToRole : t.ToBase is null && t.FromRole == e.FieldedBy ? carrier : null;
+                    if (receiver is null) continue;
                     // 受け手が一塁へ着く時刻＝一塁へ向かう最後のレッグの T1（無ければ立っているだけ＝着いていない）
-                    var leg = tl.Moves.Where(m => m.Role == receiver && Distance(m.To, basePt) < 1.0)
-                        .OrderBy(m => m.T1).LastOrDefault();
+                    // 拾い直す形では、拾って戻る脚でなく最初に塁へ入る脚を見る
+                    var legs = tl.Moves.Where(m => m.Role == receiver && Distance(m.To, basePt) < 1.0).OrderBy(m => m.T1).ToList();
+                    var leg = t.ToBase is null ? legs.FirstOrDefault() : legs.LastOrDefault();
                     var arriveAt = leg?.T1 ?? double.PositiveInfinity;
                     lock (sync)
                     {
