@@ -200,7 +200,7 @@ public sealed record RunnerLeg
     /// </summary>
     public bool Returning { get; init; }
     /// <summary>
-    /// 表示専用（issue #3608）: 送球との勝負になり、このレッグの終端で必ず滑り込む（捕手が送球した盗塁）。セーフでもアウトでも
+    /// 表示専用（issue #3608）: 送球との勝負になり、このレッグの終端で必ず滑り込む（捕手が送球した盗塁と、二塁・三塁で送球と競った走者＝<see cref="ContestedSlides"/>）。セーフでもアウトでも
     /// 立てる＝滑り込むかどうかで、判定の前に結果が分からないようにする。判定・帯には無関係。
     /// </summary>
     public bool Slide { get; init; }

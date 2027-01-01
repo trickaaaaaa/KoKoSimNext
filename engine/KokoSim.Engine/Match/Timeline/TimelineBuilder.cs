@@ -390,11 +390,11 @@ public static partial class TimelineBuilder
         };
     }
 
-    /// <summary>盗塁の受け手が、ベースの真ん中から走者の来る側と反対へ外れて立つ距離[m]（表示専用・issue #3608）。</summary>
+    /// <summary>盗塁や、送球と競った走者（<see cref="ContestedSlides"/>）の受け手が、ベースの真ん中から走者の来る側と反対へ外れて立つ距離[m]（表示専用・issue #3608）。</summary>
     public const double StealReceiverPastBagM = 0.5;
 
     /// <summary>塁 <paramref name="bag"/> から、<paramref name="from"/> の反対側へ <paramref name="meters"/> 外した点。</summary>
-    private static TimelinePoint PastBag(TimelinePoint from, TimelinePoint bag, double meters)
+    internal static TimelinePoint PastBag(TimelinePoint from, TimelinePoint bag, double meters)
     {
         var k = meters / Math.Max(1e-6, Distance(from, bag));
         return new TimelinePoint(bag.X + (bag.X - from.X) * k, bag.Z + (bag.Z - from.Z) * k);

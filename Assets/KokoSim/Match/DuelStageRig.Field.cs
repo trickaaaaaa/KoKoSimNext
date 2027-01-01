@@ -3124,8 +3124,9 @@ namespace KokoSim.Unity.Match
                     // 盗塁のセーフ: 捕る形を見せてから触りに行く。判定のタッチ秒（0.22秒）に合わせると、捕る前にしゃがみ始めて球が頭の上に浮く。
                     // もう間に合わないタッチなので、遅れても判定と食い違わない（走者の到着より後になるのは Max で必ず守る）
                     rate = StealLateTagRate;
-                    float runUp = DefenderTagOut.Moment / rate;
-                    tTag = Mathf.Max(recv.TCatch + HomeTagShowSeconds + runUp, t1 + HomeTagShowSeconds);
+                    float runUp = DefenderTagOut.Moment / rate, show = recv.ScatterShown ? DuelTuning.ScatterTagShowSeconds : HomeTagShowSeconds;
+                    tTag = Mathf.Max(recv.TCatch + show + runUp, t1 + HomeTagShowSeconds);
+                    if (ThrowsSoonAfter(play, recv.Pos, recv.TCatch, tTag + TagHoldSeconds)) continue;   // すぐ次へ投げるなら、触りに行かない
                     tagStart = tTag - runUp;
                     _tagRateMax = Mathf.Max(_tagRateMax, rate);
                 }
@@ -3182,6 +3183,14 @@ namespace KokoSim.Unity.Match
                     GapM = gap,
                 });
             }
+        }
+
+        /// <summary>その野手が、捕ってから <paramref name="until"/> までに次の送球をするか。</summary>
+        private static bool ThrowsSoonAfter(PlaybackPlay play, FieldPosition pos, float tCatch, float until)
+        {
+            foreach (var b in play.Ball)
+                if (b is EndpointBallSegment { Kind: BallSegmentKind.Throw } && b.FromRole == pos && b.T0 >= tCatch - 1e-3f && b.T0 < until) return true;
+            return false;
         }
 
         /// <summary>
@@ -3796,8 +3805,8 @@ namespace KokoSim.Unity.Match
                 clip = a.Clip != null ? a.Clip.name : "";
                 foreach (var b in new[] { HumanBodyBones.LeftToes, HumanBodyBones.RightToes }) toeShortM = Mathf.Min(toeShortM, Vector2.Dot(Flat(a.Animator, b) - bag, side));
                 var hip = Flat(a.Animator, HumanBodyBones.Hips); hipShortM = Vector2.Dot(hip - bag, side);
-                foreach (var e in _tagEvents) if (e.Runner == i) { tTag = e.TTag; tCatch = e.TCatch; }
-                foreach (var e in _catchEvents) if (HoldsBall(e.Kind) && FielderActor(e.Pos)?.Animator is { } f && e.Pos != FieldPosition.Catcher) apartM = (Flat(f, HumanBodyBones.Hips) - hip).magnitude;
+                foreach (var e in _tagEvents)
+                    if (e.Runner == i) { tTag = e.TTag; tCatch = e.TCatch; if (FielderActor(e.Pos)?.Animator is { } f) apartM = (Flat(f, HumanBodyBones.Hips) - hip).magnitude; }
                 return true;
             }
             return false;

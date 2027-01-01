@@ -1556,6 +1556,29 @@ captures:
     attempts: 1
     video: {from: release-0.3, to: end, fps: 30}
 
+  # 打球で三塁へ進む走者と送球が競るプレーも、盗塁と同じくセーフでもアウトでも滑り込む（issue #3612）
+  - id: third-slide-safe-3612
+    name: "ライト前ヒットで三塁へ：滑り込んでセーフ（issue #3612）"
+    scenario: third-slide-safe-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: 5.2, to: 9.0, fps: 30}   # 走者が三塁に着くのは7.46秒
+  - id: third-slide-out-3612
+    name: "ライト前ヒットで三塁へ：滑り込んでアウト（issue #3612）"
+    scenario: third-slide-out-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: 5.2, to: 9.0, fps: 30}   # 走者が三塁に着くのは7.46秒
+  - id: second-slide-safe-3612
+    name: "ライトへの二塁打：打者が二塁へ滑り込んでセーフ（issue #3612）"
+    scenario: second-slide-safe-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: 6.2, to: 9.9, fps: 30}   # 打者が二塁に着くのは8.46秒
+
   - id: steal-catcher-throw-third
     name: "三盗への捕手の送球。グラブの腕が三塁を指す"
     scenario: steal-third-safe-lab
