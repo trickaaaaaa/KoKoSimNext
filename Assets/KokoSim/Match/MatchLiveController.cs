@@ -3632,7 +3632,7 @@ namespace KokoSim.Unity.Match
                 var handoff = _duelRig.DuelThrowHandoffAt;
                 if (float.IsFinite(handoff)) _stealHandoffAt = System.Math.Min(_stealReleaseAt, handoff);
                 // 二塁塁審のあたりから見せるカメラ（issue #3617）では、捕手が投げ始める所から守備の場面に入る
-                if (DuelStageRig.StealCameraMode != 0 && DuelStageRig.IsSoloStealOfSecond(steal)) { _stealHandoffAt = fireAt; HidePitchCall(); }
+                if (!DuelStageRig.StealCameraOff && DuelStageRig.IsSoloStealOfSecond(steal)) { _stealHandoffAt = fireAt; HidePitchCall(); }
             }
             else
             {

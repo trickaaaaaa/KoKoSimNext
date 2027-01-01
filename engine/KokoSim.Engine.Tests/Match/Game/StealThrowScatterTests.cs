@@ -20,23 +20,22 @@ public sealed class StealThrowScatterTests
 
     private static Player Receiver(int catching) => new() { Catching = catching - AbilityScale.Delta };
 
-    /// <summary>リーグ平均（送球精度50・受け手Catching50）では、送球の逸れを足しても DefenseTimeSeconds が
-    /// 従来どおりの値のまま＝帯不変（不変条件#5、50が恒等の作法）。</summary>
+    /// <summary>守備の秒の内訳は、クイック＋立ち上がり＋握り替え＋送球＋タッチ（送球のずれの平均込み）だけ。受け手を渡さないときは平均の受け手とみなす。</summary>
     [Fact]
-    public void DefenseTimeSeconds_LeagueAverage_UnchangedFromPreScatterFormula()
+    public void DefenseTimeSeconds_IsTheSumOfItsParts()
     {
         var catcher = Catcher(throwAccuracy: 50);
         var withReceiver = StealResolver.DefenseTimeSeconds(catcher, C, receiver: Receiver(50));
         var withoutReceiver = StealResolver.DefenseTimeSeconds(catcher, C); // receiver未指定＝Catching50相当
 
-        // 旧式（送球の逸れ導入前）の素の合計: クイック＋立ち上がり＋握り替え＋送球＋タッチ。
         var catcherFielder = catcher.ToFielder(C.AbilityEffect);
         var throwTime = C.CatchThrowDistanceM / catcherFielder.ThrowSpeedMps;
         var popTransfer = C.PopTransferSeconds * catcherFielder.TransferFactor(C.TransferFieldingSlope, C.TransferFactorMin);
-        var legacy = C.PitcherQuickSeconds + C.CatcherPopRiseSeconds + popTransfer + throwTime + C.TagSeconds;
+        var sum = C.PitcherQuickSeconds + C.CatcherPopRiseSeconds + popTransfer + throwTime
+            + StealTagModel.ExpectedTagSeconds(catcherFielder.ThrowScatterSigmaCm, C.CatchThrowDistanceM, 50, C);
 
-        Assert.Equal(legacy, withReceiver, 9);
-        Assert.Equal(legacy, withoutReceiver, 9);
+        Assert.Equal(sum, withReceiver, 9);
+        Assert.Equal(sum, withoutReceiver, 9);
     }
 
     /// <summary>送球精度が高いほど逸れが小さく、タッチまでの期待秒が短くなる＝守備に有利
@@ -100,7 +99,7 @@ public sealed class StealThrowScatterTests
         for (var i = 0; i < 20000; i++)
         {
             var v = StealResolver.ResolveVerdict(slowRunner, catcher, C, rng);
-            if (v.ThrowScatter is not { } sc || !ThrowScatterModel.IsWild(sc, C.StealThrowWildThresholdCm)) continue;
+            if (!v.Wild) continue;
             wildPlays++;
             if (v.Safe) wildSafes++;
         }

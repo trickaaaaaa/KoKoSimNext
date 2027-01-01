@@ -1602,51 +1602,40 @@ captures:
     view: panel
     shots: [start+0.3, catch+0.4, release+0.6]
 
-  - id: steal-cam-safe-0-3617
-    name: "二盗の今のカメラ（成功）"
-    scenario: steal-safe-lab
+  - id: steal-offline-out-3617
+    name: "二盗の送球が三塁側へ約2mそれ、遊撃手が戻ってタッチアウト"
+    scenario: steal-offline-out-lab
     manager: home
     view: panel
     attempts: 1
     video: {from: start, to: end, fps: 30}
-  - id: steal-cam-out-0-3617
-    name: "二盗の今のカメラ（失敗）"
-    scenario: steal-caught-lab
+  - id: steal-offline-out-runner-3617
+    name: "二盗の送球が走者の来る一塁側へ約1.6mそれ、遊撃手がその場で触ってアウト"
+    scenario: steal-offline-out-runner-lab
     manager: home
     view: panel
     attempts: 1
     video: {from: start, to: end, fps: 30}
-  - id: steal-cam-safe-1-3617
-    name: "二盗のカメラの試作（塁審の目・成功）"
-    scenario: steal-safe-lab
+  - id: steal-offline-safe-3617
+    name: "二盗の送球が三塁側へ約2.1mそれ、タッチがあと0.1秒間に合わずセーフ"
+    scenario: steal-offline-safe-lab
     manager: home
     view: panel
     attempts: 1
-    overrides: {DuelStageRig.StealCameraMode: 1}
     video: {from: start, to: end, fps: 30}
-  - id: steal-cam-safe-2-3617
-    name: "二盗のカメラの試作（塁審の肩ごし・成功）"
-    scenario: steal-safe-lab
+  - id: steal-offline-safe-runner-3617
+    name: "二盗の送球が一塁側へ約1.6mそれ、際どくセーフ"
+    scenario: steal-offline-safe-runner-lab
     manager: home
     view: panel
     attempts: 1
-    overrides: {DuelStageRig.StealCameraMode: 2}
     video: {from: start, to: end, fps: 30}
-  - id: steal-cam-out-1-3617
-    name: "二盗のカメラの試作（塁審の目・失敗）"
-    scenario: steal-caught-lab
+  - id: steal-ontarget-out-3617
+    name: "二盗の送球がぴったり届いてタッチアウト"
+    scenario: steal-ontarget-out-lab
     manager: home
     view: panel
     attempts: 1
-    overrides: {DuelStageRig.StealCameraMode: 1}
-    video: {from: start, to: end, fps: 30}
-  - id: steal-cam-out-2-3617
-    name: "二盗のカメラの試作（塁審の肩ごし・失敗）"
-    scenario: steal-caught-lab
-    manager: home
-    view: panel
-    attempts: 1
-    overrides: {DuelStageRig.StealCameraMode: 2}
     video: {from: start, to: end, fps: 30}
 
   - id: steal-catcher-throw-third

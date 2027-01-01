@@ -11,19 +11,22 @@ namespace KokoSim.Unity.Match
     /// </summary>
     public sealed partial class DuelStageRig
     {
-        /// <summary>試作の切り替え: 0＝使わない・1＝塁審の目（塁審は写さない）・2＝塁審の肩ごし（判定の身ぶりも入る）。</summary>
-        public static int StealCameraMode = 0;
+        /// <summary>撮影・検査用: 二盗のカメラを使わない。</summary>
+        public static bool StealCameraOff;
 
-        /// <summary>カメラの置き場所[m]・捕手を縦に収める高さ[m]・二塁を縦に収める高さ[m]。</summary>
-        private static readonly Vector3 ScEyePos = new(4.5f, 1.75f, 43.5f), ScShoulderPos = new(7.6f, 2.9f, 51.5f);
-        private const float ScCatcherFrameM = 3.3f, ScEyeBaseFrameM = 3.3f, ScShoulderBaseFrameM = 4.6f;
+        /// <summary>カメラの置き場所[m]・捕手を縦に収める高さ[m]・二塁を縦に収める高さ[m]。二塁のほぼ真横で、走者の来る側＝それた球を捕った
+        /// 受け手の背中で、走者の足とタッチが隠れない（塁審そのものは写さない・オーナー決定 2027-01-01）。</summary>
+        private static readonly Vector3 ScPos = new(7.2f, 1.75f, 39.2f);
+        private const float ScCatcherFrameM = 3.3f, ScBaseFrameM = 3.3f;
+        /// <summary>送球がそれたとき、捕る所へ振る割合と、画面を広げる割合（それた幅に対する）。</summary>
+        private const float ScMissPanShare = 0.5f, ScMissWidenShare = 0.3f;
         /// <summary>飛んでいる球を、画面の中心からどれだけ上に置くか（縦の半分に対する割合）。中心に置くと、空と観客席ばかり写る。</summary>
         private const float ScBallUpShare = 0.5f;
-        /// <summary>右打者を、捕手の前からよけて立たせる量[m]。画面が切り替わる瞬間から外に立っている（映っている間に横へ滑らせない）。</summary>
+        /// <summary>打者を、捕手の前からよけて立たせる量[m]。画面が切り替わる瞬間から外に立っている（映っている間に横へ滑らせない）。</summary>
         private const float ScBatterClearM = 0.55f;
-        private static readonly Vector3 ScCatcherLook = new(0f, 1.0f, -0.6f), ScBaseLook = new(0.8f, 0.75f, 38.5f);
+        private static readonly Vector3 ScCatcherLook = new(0f, 1.0f, -0.6f), ScBaseLook = new(0.35f, 0.75f, 38.3f);
 
-        private (float Release, float Arrive)? _sc;
+        private (float Release, float Arrive, float Tagged, Vector3 Miss)? _sc;   // 投げる・届く・触り終える時刻と、二塁から見た捕る所
 
         /// <summary>このカメラで見せる盗塁か。二塁への単独の盗塁で、捕手が二塁へ投げたときだけ（三盗・重盗・打球のプレーは今のカメラ）。</summary>
         public static bool IsSoloStealOfSecond(PlaybackPlay play) => StealThrowOf(play) != null;
@@ -53,19 +56,21 @@ namespace KokoSim.Unity.Match
 
         private void PlanStealCamera(PlaybackPlay play)
         {
-            _sc = null; if (StealCameraMode == 0 || StealThrowOf(play) is not { } b) return;
-            _sc = ((float)b.T0, (float)b.T1); _scBatterX = float.NaN;
+            _sc = null; if (StealCameraOff || StealThrowOf(play) is not { } b) return;
+            var end = b.At(b.T1 - b.T0); float tag = b is EndpointBallSegment { TagSeconds: { } sec } ? (float)sec : 0f;
+            _sc = ((float)b.T0, (float)b.T1, (float)b.T1 + tag, new Vector3((float)end.X, 0f, (float)end.Y - (float)FieldGeometry.StandardBaseDistanceM * 1.41421f)); _scBatterX = float.NaN;
             if (_batter?.Go != null) _batter.Go.SetActive(true);   // 捕手のアップに、打席の打者も写る
         }
 
         private void ApplyStealCamera(float t)
         {
             if (_sc is not { } s) return;
-            bool eye = StealCameraMode == 1; var cam = eye ? ScEyePos : ScShoulderPos;
-            var ump = _baseUmps[1]; if (ump?.Go != null && ump.Go.activeSelf == eye) ump.Go.SetActive(!eye);
+            var cam = ScPos; var ump = _baseUmps[1]; if (ump?.Go != null && ump.Go.activeSelf) ump.Go.SetActive(false);
+            // それた球は捕る所まで振って画面を広げ、受け手が戻るのに合わせて二塁へ戻す（成否には関係しない）
+            float away = Ssr(s.Arrive - 0.55f, s.Arrive - 0.05f, t) * (1f - Ssr(s.Arrive + 0.05f, s.Tagged, t)); var aim = ScBaseLook + s.Miss * (ScMissPanShare * away); float frame = ScBaseFrameM + s.Miss.magnitude * ScMissWidenShare * away;
 
             // 画角: 捕手の望遠から、二塁の広さへ。倍率の変わり方が一定に見えるよう、対数でつなぐ
-            float from = Mathf.Atan(ScCatcherFrameM * 0.5f / Vector3.Distance(cam, ScCatcherLook)), to = Mathf.Atan((eye ? ScEyeBaseFrameM : ScShoulderBaseFrameM) * 0.5f / Vector3.Distance(cam, ScBaseLook));
+            float from = Mathf.Atan(ScCatcherFrameM * 0.5f / Vector3.Distance(cam, ScCatcherLook)), to = Mathf.Atan(frame * 0.5f / Vector3.Distance(cam, aim));
             float half = Mathf.Exp(Mathf.Lerp(Mathf.Log(from), Mathf.Log(to), Ssr(s.Release - 0.05f, s.Arrive - 0.15f, t)));
 
             // 見る所: 捕手 → 飛んでくる球 → 二塁
@@ -76,19 +81,19 @@ namespace KokoSim.Unity.Match
                 b.y = cam.y + flat * Mathf.Tan(Mathf.Atan2(b.y - cam.y, flat) - half * ScBallUpShare);
                 look = Vector3.Lerp(look, b, Ssr(s.Release - 0.05f, s.Release + 0.35f, t));
             }
-            look = Vector3.Lerp(look, ScBaseLook, Ssr(s.Arrive - 0.55f, s.Arrive - 0.05f, t));
+            look = Vector3.Lerp(look, aim, Ssr(s.Arrive - 0.55f, s.Arrive - 0.05f, t));
             FramePreview(cam, look, 2f * Vector3.Distance(cam, look) * Mathf.Tan(half));
             ClearBatterForStealThrow();
         }
 
         private float _scBatterX = float.NaN;
 
-        /// <summary>右打者は捕手の投げる側に立つので、一歩外に立たせる（左打者はもとから重ならない）。バットも一緒に運ぶ。</summary>
+        /// <summary>打者が投げる捕手に重なるので、一歩外に立たせる。バットも一緒に運ぶ。</summary>
         private void ClearBatterForStealThrow()
         {
-            if (_batter?.Go == null || _batterLeft) return;
+            if (_batter?.Go == null) return;
             var tr = _batter.Go.transform; var p = tr.localPosition; if (float.IsNaN(_scBatterX)) _scBatterX = p.x;
-            var was = tr.position; p.x = _scBatterX - ScBatterClearM; tr.localPosition = p;
+            var was = tr.position; p.x = _scBatterX + Mathf.Sign(_scBatterX) * ScBatterClearM; tr.localPosition = p;
             if (_bat == null) return;
             var moved = tr.position - was; _gripBatP += moved;   // 止まっているコマは、覚えた位置へ戻される
             if (!_bat.activeSelf && _gripHave) { _bat.SetActive(true); _bat.transform.SetPositionAndRotation(_gripBatP, _gripBatR); }   // 守備の場面へ入るとき、いったん消されている

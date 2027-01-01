@@ -54,7 +54,6 @@ public sealed class HitAndRunMissStealPlayTests
     [Fact]
     public void MissedHitAndRun_CarriesTheRunnerPlay_ForOutAndSafe_AtAnyOuts()
     {
-        var tag = new BaserunningCoefficients().TagSeconds;
         int thirdOut = 0, outBeforeTwo = 0, safe = 0;
         for (ulong seed = 1; seed <= 12; seed++)
         {
@@ -64,7 +63,8 @@ public sealed class HitAndRunMissStealPlayTests
                 Assert.NotNull(lp.StealPlay);
                 var play = lp.StealPlay!;
                 var runnerLeg = play.Runners.Single(r => r.Label == "走").Segs.Last();
-                var throwArrive = play.Ball.Last(b => b.ToBase is not null && b.FromRole == FieldPosition.Catcher && b.ToRole != b.FromRole).T1;   // 投球→捕手の送球（後ろの走者が走り着くまでの保持が続くことがある）
+                var thrown = play.Ball.OfType<KokoSim.Engine.Match.Timeline.Playback.EndpointBallSegment>().Last(b => b.ToBase is not null && b.FromRole == FieldPosition.Catcher && b.ToRole != b.FromRole);   // 投球→捕手の送球（後ろの走者が走り着くまでの保持が続くことがある）
+                double throwArrive = thrown.T1, tag = thrown.TagSeconds!.Value;
                 var caught = play.Result == "盗塁死";
                 Assert.Equal(caught, runnerLeg.OutAtEnd);
 

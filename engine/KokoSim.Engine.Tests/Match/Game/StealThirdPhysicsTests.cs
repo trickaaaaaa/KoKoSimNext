@@ -90,9 +90,8 @@ public sealed class StealThirdPhysicsTests
                     for (var i = 0; i < 500; i++)
                     {
                         var v = StealResolver.ResolveVerdict(runner, catcher, C, rng, target: target);
-                        var wild = v.ThrowScatter is { } sc && ThrowScatterModel.IsWild(sc, C.StealThrowWildThresholdCm);
                         Assert.Equal(v.Safe, v.RunnerSeconds < v.DefenseSeconds);
-                        if (wild || p <= 0.011 || p >= 0.989) continue;   // 寄せ直しが正当な回
+                        if (v.Wild || p <= 0.011 || p >= 0.989) continue;   // 寄せ直しが正当な回
                         plays++;
                         if (v.NudgedToMatchCall) nudged++;
                     }

@@ -84,7 +84,7 @@ namespace KokoSim.Unity.Match
         /// <summary>本塁のカバーへ走る投手を、捕手のいない側へよける。まっすぐ来ると本塁の上で捕手と重なり、最後は球審の真後ろに立つ。</summary>
         private void HomeBackupPlace(Actor a, ref float x, float z)
         {
-            if (_ht is not { Tag: true } s || a != FielderActor(FieldPosition.Pitcher)) return;
+            if (_ht is not { Tag: true, Home: true } s || a != FielderActor(FieldPosition.Pitcher)) return;
             float side = s.C.x > 0.9f ? -1f : 1f; x += side * HpBackupM * (1f - Ssr(HpBackupToZ, HpBackupFromZ, z));
         }
     }
