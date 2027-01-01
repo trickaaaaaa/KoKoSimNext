@@ -338,6 +338,12 @@ public sealed record TacticsCoefficients
     /// 横方向の寄りの合計上限[m]（二塁手の併殺の寄りとは独立）。</summary>
     public double ShortstopMaxLateralShiftTowardSecondM { get; init; } = 4.5;
 
+    /// <summary>
+    /// 一塁走者がスタートした球で、二塁カバーの野手（<see cref="SecondBaseCover"/>）が、打つ瞬間の何秒前に二塁へ動き出すか（issue #3628）。
+    /// 走者のスタートを見て、球が投手の手を離れたころに出る。0＝動かない。長いほど、逆を突いたゴロが抜けやすい。
+    /// </summary>
+    public double SecondBaseCoverLeadSeconds { get; init; } = 0.6;
+
     // ===== 打者の左右の初期守備位置（設計書09 §2.1b・2026-12-29 オーナー決定）。標準の位置＝右打者。左打者のときの寄せ[m]
     // （X＝一塁側が正・Z＝センター方向が正）。判定式は BatterSideAlignment に集約する。 =====
     /// <summary>左打者: 二塁手 (11.6, 39.2) → (14.8, 35.9)。</summary>

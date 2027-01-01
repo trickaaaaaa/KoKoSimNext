@@ -34,13 +34,13 @@ public sealed class StealOffLineScenarioTests
         var thrown = Assert.Single(play!.Ball.OfType<EndpointBallSegment>(), b => b.TagSeconds is not null);
         var end = thrown.At(thrown.T1 - thrown.T0);
         Assert.InRange(end.X, minX, maxX);
-        Assert.Equal("second", thrown.ToBase); Assert.Equal(FieldPosition.Shortstop, thrown.ToRole);
+        Assert.Equal("second", thrown.ToBase); Assert.True(thrown.ToRole is FieldPosition.SecondBase or FieldPosition.Shortstop);   // 打者の左右で決まる（issue #3628）
         var run = play.Runners.Single(r => r.Label == "走").Segs[^1];
         Assert.Equal(caught, run.OutAtEnd); Assert.True(run.Slide);
         var tagAt = thrown.T1 + thrown.TagSeconds!.Value;
         Assert.Equal(caught, tagAt < run.T1);
 
-        double Gap(double t, double x, double y) { var at = PlaybackEvaluator.FielderAt(play, FieldPosition.Shortstop, t).Pos; return Math.Sqrt(Math.Pow(at.X - x, 2) + Math.Pow(at.Y - y, 2)); }
+        double Gap(double t, double x, double y) { var at = PlaybackEvaluator.FielderAt(play, thrown.ToRole!.Value, t).Pos; return Math.Sqrt(Math.Pow(at.X - x, 2) + Math.Pow(at.Y - y, 2)); }
         Assert.InRange(Gap(thrown.T1, end.X, end.Y), 0.0, 0.8);           // 捕る瞬間、球の所に居る
         Assert.InRange(Gap(tagAt, run.To.X, run.To.Y), 0.0, 0.8);         // タッチし終える時、塁に居る
         Assert.Equal(Math.Abs(end.X) > 1.0, play.Ball[^1] is EndpointBallSegment { Kind: BallSegmentKind.Carry, ToBase: "second" });   // 横で捕ったときだけ、塁へ運ぶ

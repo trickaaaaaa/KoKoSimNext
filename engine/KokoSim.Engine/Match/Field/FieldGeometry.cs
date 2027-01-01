@@ -42,7 +42,14 @@ public static class FieldPositions
 }
 
 /// <summary>1人の野手（守備位置＋能力）。</summary>
-public sealed record Fielder(FieldPosition Position, Vector3D Location, FielderAttributes Attributes);
+public sealed record Fielder(FieldPosition Position, Vector3D Location, FielderAttributes Attributes)
+{
+    /// <summary>
+    /// 打った瞬間に動いている向きと速さ[m/s]（issue #3628）。走者がスタートした球で二塁カバーへ動いている二遊間だけが持つ。
+    /// 0＝止まって構えている（それ以外の全員）。逆の向きのゴロへは、この勢いを止めて切り返すぶん遅れる。
+    /// </summary>
+    public Vector3D Drift { get; init; }
+}
 
 /// <summary>
 /// 球場・守備配置の幾何（設計書13-stadiums ①物理層）。

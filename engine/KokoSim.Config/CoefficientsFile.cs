@@ -3268,6 +3268,7 @@ public static class CoefficientsLoader
         public double DoublePlayShortstopLateralShiftM { get; set; } = D.DoublePlayShortstopLateralShiftM;
         public double DoublePlayShortstopForwardShiftM { get; set; } = D.DoublePlayShortstopForwardShiftM;
         public double ShortstopMaxLateralShiftTowardSecondM { get; set; } = D.ShortstopMaxLateralShiftTowardSecondM;
+        public double SecondBaseCoverLeadSeconds { get; set; } = D.SecondBaseCoverLeadSeconds;
         public double LeftBatterSecondBaseShiftXM { get; set; } = D.LeftBatterSecondBaseShiftXM;
         public double LeftBatterSecondBaseShiftZM { get; set; } = D.LeftBatterSecondBaseShiftZM;
         public double LeftBatterShortstopShiftXM { get; set; } = D.LeftBatterShortstopShiftXM;
@@ -3435,6 +3436,7 @@ public static class CoefficientsLoader
             DoublePlayShortstopLateralShiftM = DoublePlayShortstopLateralShiftM,
             DoublePlayShortstopForwardShiftM = DoublePlayShortstopForwardShiftM,
             ShortstopMaxLateralShiftTowardSecondM = ShortstopMaxLateralShiftTowardSecondM,
+            SecondBaseCoverLeadSeconds = SecondBaseCoverLeadSeconds,
             LeftBatterSecondBaseShiftXM = LeftBatterSecondBaseShiftXM,
             LeftBatterSecondBaseShiftZM = LeftBatterSecondBaseShiftZM,
             LeftBatterShortstopShiftXM = LeftBatterShortstopShiftXM,

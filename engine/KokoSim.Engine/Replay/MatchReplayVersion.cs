@@ -45,8 +45,9 @@ public static class MatchReplayVersion
     /// 11: 本塁への送球の横のずれを距離で伸ばし、タッチの秒を捕った位置で決めるようにした（issue #3550）。
     /// 12: 2アウト・フルカウントで、詰まっている走者が投球と同時に走るようにした（issue #3567）。
     /// 13: 盗塁を刺す捕手の送球の横のずれを距離で伸ばし、タッチの秒を捕った位置で決めるようにした（issue #3617）。
+    /// 14: 一塁走者がスタートした球で二遊間の1人が二塁カバーへ動き、二盗の受け手も打者の左右で決まるようにした（issue #3628）。
     /// </summary>
-    public const int Schema = 13;
+    public const int Schema = 14;
 
     private static readonly Lazy<string> Probe = new(Compute, LazyThreadSafetyMode.ExecutionAndPublication);
 

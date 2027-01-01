@@ -1229,6 +1229,17 @@ scenarios:
     bases: [1]
     seed: 35210436
 
+  # 二塁カバーへ動いた二遊間の逆を突くゴロ（issue #3628）。右打者なので動くのは二塁手。動かなければセカンドゴロになる同じ打球（SecondBaseCoverTests が固定）
+  - id: endrun-hole-lab
+    name: エンドランで二塁手の逆を突き、ゴロがライト前へ抜ける（1回表無死一塁）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    seed: 36281249
+
   # インフィールドフライ（issue #3531）。1死一二塁の高い内野フライ。捕る場面と、お見合いで落とす場面（InfieldFlyTests が見張る）
   - id: infield-fly-lab
     name: 4回表1死一二塁のインフィールドフライ（捕る）
