@@ -6000,6 +6000,22 @@ screens:
       - wait: 5
       - shot: 02-older
 
+  - id: records-team-year-3631
+    name: "記録の画面: 年は秋〜夏のチームの年（秋の大会が翌年の列・見出しに範囲・転任した年は2校・最初の年は秋なし）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - call: EventService.Clear()
+      - read: "=RecordsSeeds.Career(9)"
+      - show: RecordsScreen
+      - wait: 5
+      - shot: 01-latest-year
+      - click: rc-year-2031
+      - wait: 5
+      - shot: 02-transfer-year
+      - click: rc-year-2026
+      - wait: 5
+      - shot: 03-first-year
+
   # ── 大会・全国の画面（2026-12-30 に作り直し）。大会の無い時期・観るだけの甲子園・地区予選のリーグ戦・冬 ──
   - id: tournament-year
     name: "大会・全国: 大会の一年（始めた直後・甲子園の週・地区予選・冬）と学校の詳細"
