@@ -26,7 +26,7 @@ namespace KokoSim.EditorTests
         };
         private const int Hips = 0, Head = 1, FrontHand = 2, RearHand = 3, FrontFoot = 4, FrontKnee = 6, RearKnee = 7, RearToe = 10;
 
-        private sealed class Frame { public float T, Clip, Contact, Gap, FrontOnBat, RearOnBat, FrontWrist, Turned, ChestTurned, FrontTwist; public bool OnSwing; public Vector3[] P; public Vector3 Sweet, Axis, Target; }
+        private sealed class Frame { public float T, Clip, Contact, Gap, FrontOnBat, RearOnBat, FrontWrist, Turned, ChestTurned, FrontTwist, ToeOut; public bool OnSwing; public Vector3[] P; public Vector3 Sweet, Axis, Target; }
 
         /// <summary>1球ぶんを録る。side＝コース[m]（外角が正）。座標は、左打者も右打者にそろえる（x を裏返す）。</summary>
         private List<Frame> Record(DuelPitchOutcome outcome, bool left, bool lunge, float side, float height, float after, float next = -1f)
@@ -63,7 +63,7 @@ namespace KokoSim.EditorTests
             return new Frame
             {
                 T = t, Clip = s.Clip, Contact = s.Contact, OnSwing = s.Swinging, P = System.Array.ConvertAll(Bones, P), Sweet = Side(sweet.Sweet), Axis = Side(sweet.Axis), Target = Side(s.Target), Gap = gap.Metres(),
-                FrontOnBat = OnBat(HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal), RearOnBat = OnBat(HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal), FrontWrist = Wrist(), Turned = Yaw(HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg), ChestTurned = Yaw(HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm), FrontTwist = Twist(),
+                FrontOnBat = OnBat(HumanBodyBones.LeftHand, HumanBodyBones.LeftMiddleProximal), RearOnBat = OnBat(HumanBodyBones.RightHand, HumanBodyBones.RightMiddleProximal), FrontWrist = Wrist(), Turned = Yaw(HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg), ChestTurned = Yaw(HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm), FrontTwist = Twist(), ToeOut = Mathf.Atan2(P(HumanBodyBones.LeftFoot).x - P(HumanBodyBones.LeftToes).x, P(HumanBodyBones.LeftToes).z - P(HumanBodyBones.LeftFoot).z) * Mathf.Rad2Deg,
             };
         }
 
@@ -138,6 +138,7 @@ namespace KokoSim.EditorTests
             Assert.That(inside.Turned, Is.InRange(-45f, -20f), "内角で、腰が開いていない"); Assert.That(inside.ChestTurned, Is.LessThan(-60f), "内角で、胸が開いていない"); Assert.That(Mathf.Abs(middle.Turned), Is.LessThan(12f), "真ん中は、腰が投手の正面");
             Assert.That(outside.Turned, Is.InRange(25f, 45f), "外角で、腰がライト側を向いていない"); Assert.That(outside.ChestTurned, Is.GreaterThan(20f), "外角で、胸がライト側を向いていない");
             float Spread(Frame f) => f.P[RearToe].x - f.P[FrontFoot].x; Assert.That(Spread(inside), Is.GreaterThan(Spread(middle) + 0.12f), "内角で、脚が開いていない");
+            Assert.That(inside.P[FrontFoot].x, Is.LessThan(middle.P[FrontFoot].x - 0.15f), "内角で、前の足が外へ開いていない"); Assert.That(inside.ToeOut - middle.ToeOut, Is.GreaterThan(45f), "内角で、前のつま先が開いていない");
             Assert.That(inside.P[Head].y, Is.GreaterThan(middle.P[Head].y + 0.03f), "内角で、頭が下がりすぎ"); Assert.That(outside.P[Head].x, Is.GreaterThan(middle.P[Head].x + 0.10f), "外角で、ホームベース側へ出ていない");
             Assert.That(inside.Axis.z, Is.LessThan(middle.Axis.z - 0.15f), "内角で、バットが背中側まで回っていない"); Assert.That(outside.Axis.z, Is.GreaterThan(middle.Axis.z + 0.15f), "外角で、バットが回りすぎ");
             foreach (var l in all)

@@ -86,6 +86,7 @@ namespace KokoSim.Unity.Match
             _legShift = (root.TransformVector(hips), root.TransformVector(lead), rear, clipRot);
             var kept = swing ? StepInNow(_batter.Time) : (0f, 0f); _stepShift = (root.TransformVector(new Vector3(kept.Item2, 0f, 0f)), root.TransformVector(new Vector3(kept.Item1, 0f, 0f)));
             DuelBatterTopOpen.ShiftHips(an, _legShift.Hips, _legShift.Lead, rear);
+            if (swing && LungeToeOut(_batter.Time) is var toeOut && toeOut > 0f) { var front = an.GetBoneTransform(HumanBodyBones.LeftFoot); front.rotation = Quaternion.AngleAxis(toeOut * LungeSide, Vector3.up) * front.rotation; }
             if (knee is { } dir) PointFrontKnee(an, dir, kneeW);
             _legHips = Local(HumanBodyBones.Hips); _legLead = Local(HumanBodyBones.LeftFoot);
         }

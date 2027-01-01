@@ -66,7 +66,7 @@ namespace KokoSim.Unity.Match
         /// <summary>いまの前足と腰の、ホームベース側へのずれ[m]（ステージの x）。</summary>
         private (float Foot, float Hips) StepInNow(float t)
         {
-            if (_stepInM <= 0f) return (0f, 0f);
+            if (Mathf.Abs(_stepInM) < 1e-4f) return (0f, 0f);   // 負＝前へ出された振りの内角（外へ開いて踏み出す）
             float side = _batter.Mirrored ? -1f : 1f;
             return (side * _stepInM * Ssr(_stepInAt, Mathf.Max(StepInLand, _stepInAt + StepInMinSec), t), side * _stepInM * StepInHipShare * Ssr(_stepInAt + 0.05f, StepInHipsTo, t));
         }

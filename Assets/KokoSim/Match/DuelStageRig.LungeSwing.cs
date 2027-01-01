@@ -67,8 +67,8 @@ namespace KokoSim.Unity.Match
         // ひじをたたんで払い、背中側まで回る。真ん中は上の数字のまま（オーナー指示 2027-01-01「3つに分けて」）。間はなめらかにつなぐ
         private const float LgInFromM = 0.03f, LgInFullM = 0.18f, LgOutFromM = 0.03f, LgOutFullM = 0.20f;   // 中心からの距離[m]
         // 体の向き（オーナー指示 2027-01-01）。内角は引っ張りなので、腰と胸をレフト側（左打者はライト側）へ開き、後ろの足をホームベース側へ流して
-        // 脚を開く。外角は逆に、腰と胸をライト側（左打者はレフト側）へ向けたまま止める。角度は投手の正面から[度]・長さは[m]
-        private const float LgOpenDeg = 34f, LgOpenToe = 34f, LgOpenRearM = 0.20f, LgShutHips = 36f, LgShutChest = 46f, LgShutRearM = 0.06f;
+        // 脚を開く。前の足も背中側へ開いて踏み出し、つま先を開く。外角は逆に、腰と胸をライト側（左打者はレフト側）へ向けたまま止める。角度は投手の正面から[度]・長さは[m]
+        private const float LgOpenDeg = 36f, LgOpenStepM = 0.20f, LgOpenToeLand = 30f, LgOpenToe = 34f, LgOpenRearM = 0.20f, LgShutHips = 36f, LgShutChest = 46f, LgShutRearM = 0.06f;
         private const float LgChestIn = 12f, LgChestOut = -14f;   // 当たるまでの、胸の開き（正）・閉じ（負）[度]
         private float _lgIn, _lgOut;   // 内角・外角の度合い（0..1）
         private float Course(float inside, float middle, float outside) => middle + (inside - middle) * _lgIn + (outside - middle) * _lgOut;
@@ -77,7 +77,11 @@ namespace KokoSim.Unity.Match
         private void NoteLungeCourse(float plateX)
         {
             float away = _batter.Mirrored ? -plateX : plateX; _lgIn = Ssr(LgInFromM, LgInFullM, -away); _lgOut = Ssr(LgOutFromM, LgOutFullM, away);
+            if (_lgIn > 0f) _stepInM = -LgOpenStepM * _lgIn;   // 踏み込みの逆。足を寄せる時間と、腰の付いていき方は踏み込みと同じ
         }
+
+        /// <summary>内角で、踏み出す前の足のつま先を開く角度[度]（<paramref name="t"/>＝収録の秒）。</summary>
+        private float LungeToeOut(float t) => !LungeSwing || _lgIn <= 0f ? 0f : LgOpenToeLand * _lgIn * Ssr(_stepInAt, Mathf.Max(StepInLand, _stepInAt + StepInMinSec), t);
 
         /// <summary>この球が、前へ出された振りか。</summary>
         internal bool LungeSwing => _swingSide == SwingSide.Lunge;
@@ -187,7 +191,8 @@ namespace KokoSim.Unity.Match
             LungeLean(lean, 16f * settle);
 
             var outward = root.right * (_batter.Mirrored ? 1f : -1f);
-            DuelIk.TwoBoneIk(fThigh, fShin, front, toFront, 0f, (fwd + up * 0.6f - outward * 0.10f).normalized); front.rotation = Quaternion.AngleAxis(LgOpenToe * _lgIn * Ssr(0.05f, 0.40f, t) * LungeSide, up) * (root.rotation * _lgFrontR);
+            var knee = Quaternion.AngleAxis(22f * _lgIn * face * LungeSide, up) * fwd;   // 前の膝は、つま先の向きへ
+            DuelIk.TwoBoneIk(fThigh, fShin, front, toFront, 0f, (knee + up * 0.6f - outward * (0.10f * (1f - _lgIn))).normalized); front.rotation = Quaternion.AngleAxis(LgOpenToe * _lgIn * Ssr(0.05f, 0.40f, t) * LungeSide, up) * (root.rotation * _lgFrontR);
             DuelIk.TwoBoneIk(rThigh, rShin, rear, ankle, 0f, (fwd - up * 0.15f).normalized); rear.rotation = rearRot;
         }
 
