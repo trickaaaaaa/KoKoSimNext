@@ -23,6 +23,8 @@ namespace KokoSim.Unity.Lineup
         // 守備位置チップは9枠すべて編集可（「投」も含めて入れ替えられる, issue #233）。
         // IsDhSlot は見た目（指＝守備に就かない）を分けるためだけに残す。
         public bool IsDhSlot;
+        /// <summary>先発投手が DH も兼ねる行（大谷ルール・#2330）。守備位置は「投」と「指」の両方を出す。</summary>
+        public bool IsTwoWay;
         public string Name = "";
         public int GradeYear;
         public string HandLabel = "";
@@ -119,10 +121,22 @@ namespace KokoSim.Unity.Lineup
         public List<PitchChartDatum> Pitches = new List<PitchChartDatum>();
     }
 
+    /// <summary>指名打者の使い方（スタメンの右上の切り替え）。</summary>
+    public enum LineupDhMode
+    {
+        /// <summary>DHなし＝投手も打順に入って打つ。</summary>
+        Off,
+        /// <summary>DHあり＝投手は打順の外。</summary>
+        On,
+        /// <summary>投手兼DH＝先発投手が DH として打順にも入る（大谷ルール・#2330）。</summary>
+        TwoWay,
+    }
+
     public sealed class LineupSettingView
     {
         public List<LineupRowView> Rows = new List<LineupRowView>();
         public List<BenchRowView> Bench = new List<BenchRowView>();
+        public LineupDhMode DhMode;
         public bool UsesDh;
         // 先発投手カード（issue #656 → オーダー画面リデザイン 2026-11-09 で DH の有無を問わず常に出す）。
         // DH制＝打順外の先発、DHなし＝打順内で「投」に就いている選手（カードと打順行は同じ人を指す）。
@@ -422,9 +436,8 @@ namespace KokoSim.Unity.Lineup
                     ClearPick();
                     return;
                 }
-                // 投手兼DH のまま先発投手を別の行と入れ替えると、同じ選手が2行に入る＝受け付けない
-                // （先に「指」の行を控えと入れ替えてから）。
-                if (IsTwoWay) { ClearPick(); return; }
+                // 投手兼DH のときは投手も打順にいる＝DHなしと同じで、守備位置を入れ替えてその選手を投手兼DHにする（打順は動かない）。
+                if (IsTwoWay) { SwapSlotPositions(DhSlot, slot); return; }
                 (_idx[slot], _spIdx) = (_spIdx, _idx[slot]);
                 ClearPick();
                 return;
@@ -453,7 +466,7 @@ namespace KokoSim.Unity.Lineup
                 return;
             }
             // 選択が控え/先発だった → この打順スロットへ投入（守備位置はスロットのものを継承）。
-            _idx[slot] = _picked;
+            PutInOrder(slot, _picked);
             ClearPick();
         }
 
@@ -469,14 +482,15 @@ namespace KokoSim.Unity.Lineup
             if (_pickKind == PickKind.StartingPitcher)
             {
                 // 先発投手を差し替え。DHなしは打順内の「投」の枠へ控えを入れる（元の投手は控えへ）。
-                if (_usesDh) _spIdx = idx;
+                if (IsTwoWay) PutInOrder(DhSlot, idx);   // 投手兼DH は打順の枠ごと替わる
+                else if (_usesDh) _spIdx = idx;
                 else if (PitcherSlot >= 0) _idx[PitcherSlot] = idx;
                 ClearPick();
                 return;
             }
 
             var from = SlotOf(_picked);
-            if (from >= 0) { _idx[from] = idx; ClearPick(); return; } // 打順選手⇄控え（交代）
+            if (from >= 0) { PutInOrder(from, idx); ClearPick(); return; } // 打順選手⇄控え（交代）
             _picked = idx; _pickKind = PickKind.OrderPlayer;          // 控え⇄控えは再選択
         }
 
@@ -511,8 +525,13 @@ namespace KokoSim.Unity.Lineup
             if (_pickKind == PickKind.OrderPlayer && _picked >= 0 && _picked != _spIdx)
             {
                 var from = SlotOf(_picked);
-                // 投手兼DH（#2330）のまま打順の選手と先発を入れ替えると、元の先発が2行に入る＝受け付けない。
-                if (from >= 0 && IsTwoWay) { ClearPick(); return; }
+                // 投手兼DH（#2330）は投手も打順にいる＝DHなしと同じ結果にする（打順の選手は守備位置の入れ替え・控えは枠ごと交代）。
+                if (IsTwoWay)
+                {
+                    if (from >= 0) SwapSlotPositions(DhSlot, from); else PutInOrder(DhSlot, _picked);
+                    ClearPick();
+                    return;
+                }
                 // 打順の選手を選んだ状態でピル＝その選手が先発投手、元の先発が空いた打順枠へ。
                 if (from >= 0 && _spIdx >= 0) { (_idx[from], _spIdx) = (_spIdx, _idx[from]); ClearPick(); return; }
                 // 控えを選んだ状態でピル＝先発を差し替え（元の先発は控えへ戻る）。
@@ -549,11 +568,58 @@ namespace KokoSim.Unity.Lineup
         public void SwapSlotPositions(int a, int b)
         {
             if (a == b || a < 0 || b < 0 || a > 8 || b > 8) return;
+            var twoWay = IsTwoWay;
             var next = DefenseAssignment.Swap(_pos, a, b);
-            // 投手兼DH（#2330）の行は「指」のまま＝投手が守備にも就く入替は受け付けない。
-            if (IsTwoWay && next[DhSlot] != FieldPosition.DesignatedHitter) { ClearPick(); return; }
             for (var i = 0; i < 9; i++) _pos[i] = next[i];
+            // 投手兼DH（#2330）のときは「指」の行＝先発投手。「指」が動いたら、移った先の選手が投げて打つ（元の投手はその守備に就く）。
+            if (twoWay) _spIdx = _idx[DhSlot];
             // 投手枠・DH枠は配列から引き直す＝PitcherSlot / DhSlot が自動で追従する（別に持たない）。
+            ClearPick();
+        }
+
+        /// <summary>打順の枠へ選手を入れる。投手兼DH の枠なら先発投手も同じ人に替える（兼任のまま人だけが替わる）。</summary>
+        private void PutInOrder(int slot, int idx)
+        {
+            if (IsTwoWay && slot == DhSlot) _spIdx = idx;
+            _idx[slot] = idx;
+        }
+
+        /// <summary>いまの指名打者の使い方。</summary>
+        public LineupDhMode DhMode => IsTwoWay ? LineupDhMode.TwoWay : _usesDh ? LineupDhMode.On : LineupDhMode.Off;
+
+        /// <summary>
+        /// 指名打者の使い方を選ぶ（スタメンの右上の切り替え）。投手兼DH（大谷ルール）は、先発投手を「指」の枠へ入れる。
+        /// DHなしからは投手の打順のまま兼任になる＝打順は動かない。
+        /// </summary>
+        public void SetDhMode(LineupDhMode mode)
+        {
+            if (mode == DhMode) return;
+            switch (mode)
+            {
+                case LineupDhMode.Off:
+                    ToggleDh();
+                    return;
+                case LineupDhMode.On when !_usesDh:
+                    ToggleDh();
+                    return;
+                case LineupDhMode.On:
+                    // 兼任をやめる：打順に居ない中で最も打てる者が DH に入り、投手は打順の外へ。
+                    var dh = BestBenchHitter();
+                    if (dh < 0) return;
+                    _idx[DhSlot] = dh;
+                    break;
+                case LineupDhMode.TwoWay when _usesDh:
+                    if (_spIdx < 0 || DhSlot < 0) return;
+                    _idx[DhSlot] = _spIdx;      // それまでの DH は控えへ
+                    break;
+                case LineupDhMode.TwoWay:
+                    var slot = PitcherSlot;
+                    if (slot < 0) return;
+                    _spIdx = _idx[slot];
+                    _pos[slot] = FieldPosition.DesignatedHitter;
+                    _usesDh = true;
+                    break;
+            }
             ClearPick();
         }
 
@@ -725,7 +791,7 @@ namespace KokoSim.Unity.Lineup
 
         public LineupSettingView BuildView()
         {
-            var v = new LineupSettingView { Tab = _tab, UsesDh = _usesDh, CanConfirm = CanConfirm };
+            var v = new LineupSettingView { Tab = _tab, DhMode = DhMode, UsesDh = _usesDh, CanConfirm = CanConfirm };
             if (_shortage)
                 v.WarnText = "ベンチ入りが9人未満です。メンバー設定で背番号を割り当ててください。";
             else if (!CoversAllPositions)
@@ -756,6 +822,7 @@ namespace KokoSim.Unity.Lineup
                     UniformNumber = p.UniformNumber,
                     PosKanji = PosKanji[_pos[i]],
                     IsDhSlot = _usesDh && i == DhSlot,
+                    IsTwoWay = IsTwoWay && i == DhSlot,
                     Name = p.Name,
                     GradeYear = p.Grade,
                     HandLabel = HandednessLabels.Combined(p.Throws, p.Bats),

@@ -33,6 +33,7 @@
                     <ui:VisualElement class="lu-flex" />
                     <ui:VisualElement name="lu-dh" class="sbk-seg">
                         <ui:Label name="lu-dh-on" text="DHあり" class="sbk-seg__opt f-body-bd" />
+                        <ui:Label name="lu-dh-two" text="投手兼DH" class="sbk-seg__opt f-body-bd" />
                         <ui:Label name="lu-dh-off" text="DHなし" class="sbk-seg__opt f-body-bd" />
                     </ui:VisualElement>
                 </ui:VisualElement>

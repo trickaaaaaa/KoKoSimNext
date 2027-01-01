@@ -32,9 +32,9 @@ namespace KokoSim.Unity.Lineup
             Click("lu-ok", OnOk);
             Click("lu-cancel", OnCancel);
             WireHoverReset();
-            // DH切替（2択）。選ばれていない側を押したときだけ切り替える。
-            _root.Q<Label>("lu-dh-on")?.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); SetDh(true); });
-            _root.Q<Label>("lu-dh-off")?.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); SetDh(false); });
+            // DHの使い方（3択）。選ばれていない側を押したときだけ切り替える。
+            foreach (var (name, mode) in DhModes)
+                _root.Q<Label>(name)?.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); _state.SetDhMode(mode); Render(); });
 
             Render();
         }
@@ -48,12 +48,10 @@ namespace KokoSim.Unity.Lineup
             });
         }
 
-        private void SetDh(bool on)
+        private static readonly (string Name, LineupDhMode Mode)[] DhModes =
         {
-            if (_state.BuildView().UsesDh == on) return;
-            _state.ToggleDh();
-            Render();
-        }
+            ("lu-dh-on", LineupDhMode.On), ("lu-dh-two", LineupDhMode.TwoWay), ("lu-dh-off", LineupDhMode.Off),
+        };
 
         private void Render()
         {
@@ -78,8 +76,7 @@ namespace KokoSim.Unity.Lineup
                 ok.text = _armedBreakKey != null ? "約束を破って決定" : "この打順で決定";
             }
 
-            _root.Q<Label>("lu-dh-on")?.EnableInClassList("sbk-seg__opt--on", v.UsesDh);
-            _root.Q<Label>("lu-dh-off")?.EnableInClassList("sbk-seg__opt--on", !v.UsesDh);
+            foreach (var (name, mode) in DhModes) _root.Q<Label>(name)?.EnableInClassList("sbk-seg__opt--on", v.DhMode == mode);
 
             BuildRows(v);
             BuildStartingPitcher(v);
@@ -173,11 +170,20 @@ namespace KokoSim.Unity.Lineup
 
         // 守備位置チップ：1回目のクリックで選択、2回目に別の枠のチップで守備位置を入替（9枠すべて対象＝「投」も動かせる,
         // issue #233）。行クリック（打順入替）へ伝播させない。
+        // 投手兼DH の行は「投」と「指」を並べて出す（どちらを押しても同じ）。
         private VisualElement PosChip(LineupRowView r)
         {
-            var chip = new PositionChip(r.PosKanji) { Clickable = true, Picked = r.IsPosPicked };
-            chip.AddToClassList("lu-c-pos");
             var slot = r.Order - 1;
+            VisualElement chip;
+            if (r.IsTwoWay)
+            {
+                chip = new VisualElement();
+                chip.AddToClassList("lu-pos-two");
+                foreach (var kanji in new[] { "投", r.PosKanji })
+                    chip.Add(new PositionChip(kanji) { Clickable = true, Picked = r.IsPosPicked });
+            }
+            else chip = new PositionChip(r.PosKanji) { Clickable = true, Picked = r.IsPosPicked };
+            chip.AddToClassList("lu-c-pos");
             chip.RegisterCallback<ClickEvent>(evt => { evt.StopPropagation(); _state.ClickPosition(slot); Render(); });
             return chip;
         }

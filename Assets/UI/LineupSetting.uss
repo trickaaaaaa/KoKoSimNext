@@ -58,6 +58,10 @@
 .lu-root .lu-c-ord { width: 36px; flex-shrink: 0; -unity-text-align: middle-center; }
 .lu-root .lu-c-num { width: 32px; flex-shrink: 0; margin-left: 10px; align-items: center; -unity-text-align: middle-center; }
 .lu-root .lu-c-pos { width: 44px; flex-shrink: 0; margin-left: 10px; -unity-text-align: middle-center; }
+/* 投手兼DH の行: 「投」と「指」を、守備位置1つ分の幅に並べる */
+/* 右の4px＝1つの印が持つ余白と同じ（名前の左端をそろえる） */
+.lu-root .lu-pos-two { flex-direction: row; justify-content: space-between; margin-right: 4px; }
+.lu-root .lu-pos-two .sbk-pos { width: 21px; margin: 0; padding: 0; }
 .lu-root .lu-c-name { flex-grow: 1; flex-basis: 0; min-width: 0; margin-left: 10px; }
 .lu-root .lu-c-info { width: 116px; flex-shrink: 0; margin-left: 10px; }
 .lu-root .lu-c-avg { width: 52px; flex-shrink: 0; margin-left: 10px; -unity-text-align: middle-right; }

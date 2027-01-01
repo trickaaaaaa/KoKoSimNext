@@ -45,37 +45,125 @@ namespace KokoSim.EditorTests
             Assert.IsTrue(new TeamState(team).IsTwoWay);
         }
 
+        /// <summary>DHなしから切り替えの「投手兼DH」を1回押すだけで兼任になる。投手の打順は動かない。</summary>
         [Test]
-        public void TwoWay_SwapWithAnotherRow_IsRefused_SoNoOneIsListedTwice()
+        public void SwitchFromNoDh_MakesTwoWay_AndKeepsTheBattingOrder()
         {
-            var state = TwoWayState(out var dhSlot);
-            var other = dhSlot == 0 ? 1 : 0;
+            var state = new LineupSettingState();
+            Assert.AreEqual(LineupDhMode.Off, state.DhMode);
+            var before = state.BuildView().Rows.Select(r => r.PlayerIndex).ToArray();
+            var pitcherRow = state.BuildView().Rows.FindIndex(r => r.PosKanji == "投");
 
-            state.ClickStartingPitcher();
-            state.ClickRow(other);                         // 先発投手を別の行と入れ替えようとする
-            state.ClickRow(other);                         // 行を選び、
-            state.ClickStartingPitcher();                  // 先発カードと入れ替えようとする
-            state.ClickPosition(dhSlot);
-            state.ClickPosition(other);                    // 「指」を守備位置と入れ替えようとする
+            state.SetDhMode(LineupDhMode.TwoWay);
 
-            var spec = state.ToLineupSpec();
-            Assert.AreEqual(9, spec.BattingOrder.Select(s => s.Player).Distinct().Count());
-            Assert.AreEqual(dhSlot, spec.DhSlot);
-            Assert.AreSame(spec.StartingPitcher, spec.BattingOrder[dhSlot].Player);
+            var view = state.BuildView();
+            CollectionAssert.AreEqual(before, view.Rows.Select(r => r.PlayerIndex).ToArray(), "打順は動かない");
+            Assert.IsTrue(view.Rows[pitcherRow].IsTwoWay, "投手の行が兼任の行になる");
+            AssertTwoWay(state);
         }
 
+        /// <summary>DHありから押すと、それまでの DH は控えへ戻り、先発投手がその打順に入る。</summary>
         [Test]
-        public void TwoWay_BenchToDhRow_EndsTwoWay()
+        public void SwitchFromDh_SendsTheOldDhToTheBench()
         {
-            var state = TwoWayState(out var dhSlot);
-            var view = state.BuildView();
-            var bench = view.Bench.First().Index;
-            state.ClickBench(bench);
-            state.ClickRow(dhSlot);
+            var state = new LineupSettingState();
+            state.SetDhMode(LineupDhMode.On);
+            var dh = state.BuildView().Rows.First(r => r.IsDhSlot);
 
+            state.SetDhMode(LineupDhMode.TwoWay);
+
+            AssertTwoWay(state);
+            var view = state.BuildView();
+            Assert.AreEqual(dh.Order, view.Rows.First(r => r.IsTwoWay).Order);
+            Assert.IsTrue(view.Bench.Any(b => b.Index == dh.PlayerIndex));
+        }
+
+        /// <summary>兼任をやめる: DHありなら別の選手が DH に入って投手は打順の外へ、DHなしなら投手がその打順のまま打つ。</summary>
+        [Test]
+        public void SwitchBack_ToDh_Or_ToNoDh()
+        {
+            var state = new LineupSettingState();
+            state.SetDhMode(LineupDhMode.TwoWay);
+            var row = state.BuildView().Rows.First(r => r.IsTwoWay);
+
+            state.SetDhMode(LineupDhMode.On);
+            Assert.AreEqual(LineupDhMode.On, state.DhMode);
             var spec = state.ToLineupSpec();
-            Assert.AreNotSame(spec.StartingPitcher, spec.BattingOrder[dhSlot].Player);
-            Assert.IsFalse(new TeamState(RosterTeamBuilder.BuildFromLineup(spec)).IsTwoWay);
+            Assert.IsFalse(spec.BattingOrder.Any(s => ReferenceEquals(s.Player, spec.StartingPitcher)), "投手は打順の外");
+            Assert.IsTrue(state.CanConfirm);
+
+            state.SetDhMode(LineupDhMode.TwoWay);
+            state.SetDhMode(LineupDhMode.Off);
+            Assert.AreEqual(LineupDhMode.Off, state.DhMode);
+            var back = state.BuildView().Rows[row.Order - 1];
+            Assert.AreEqual(row.PlayerIndex, back.PlayerIndex);
+            Assert.AreEqual("投", back.PosKanji);
+            Assert.IsTrue(state.CanConfirm);
+        }
+
+        /// <summary>兼任の行も、ほかの行と同じ「行→行」で打順を動かせる（1番・投手兼DH にできる）。</summary>
+        [Test]
+        public void TwoWayRow_MovesToLeadoff()
+        {
+            var state = new LineupSettingState();
+            state.SetDhMode(LineupDhMode.TwoWay);
+            var row = state.BuildView().Rows.First(r => r.IsTwoWay);
+            var target = row.Order == 1 ? 5 : 1;
+
+            state.ClickRow(row.Order - 1);
+            state.ClickRow(target - 1);
+
+            Assert.AreEqual(target, state.BuildView().Rows.First(r => r.IsTwoWay).Order);
+            Assert.AreEqual(row.PlayerIndex, state.BuildView().Rows[target - 1].PlayerIndex);
+            AssertTwoWay(state);
+        }
+
+        /// <summary>
+        /// 兼任のまま人を替える6つの押し方。どれも「兼任の行にいる人＝先発投手」のまま人だけが替わる
+        /// ＝同じ選手が2行に入らず、切り替えも勝手に動かず、押して何も起きない操作も無い。
+        /// </summary>
+        [TestCase("card-row")]
+        [TestCase("row-card")]
+        [TestCase("pos-pos")]
+        [TestCase("card-bench")]
+        [TestCase("bench-card")]
+        [TestCase("bench-row")]
+        [TestCase("row-bench")]
+        public void TwoWay_ChangingTheMan_KeepsTwoWay(string how)
+        {
+            var state = new LineupSettingState();
+            state.SetDhMode(LineupDhMode.TwoWay);
+            var view = state.BuildView();
+            var two = view.Rows.First(r => r.IsTwoWay);
+            var slot = two.Order - 1;
+            var other = slot == 3 ? 4 : 3;
+            var otherPlayer = view.Rows[other].PlayerIndex;
+            var bench = view.Bench.First().Index;
+
+            switch (how)
+            {
+                case "card-row": state.ClickStartingPitcher(); state.ClickRow(other); break;
+                case "row-card": state.ClickRow(other); state.ClickStartingPitcher(); break;
+                case "pos-pos": state.ClickPosition(slot); state.ClickPosition(other); break;
+                case "card-bench": state.ClickStartingPitcher(); state.ClickBench(bench); break;
+                case "bench-card": state.ClickBench(bench); state.ClickStartingPitcher(); break;
+                case "bench-row": state.ClickBench(bench); state.ClickRow(slot); break;
+                case "row-bench": state.ClickRow(slot); state.ClickBench(bench); break;
+            }
+
+            AssertTwoWay(state);
+            var expected = how.Contains("bench") ? bench : otherPlayer;
+            Assert.AreEqual(expected, state.BuildView().Rows.First(r => r.IsTwoWay).PlayerIndex, "選んだ選手が投手兼DHになる");
+        }
+
+        private static void AssertTwoWay(LineupSettingState state)
+        {
+            Assert.AreEqual(LineupDhMode.TwoWay, state.DhMode);
+            Assert.IsTrue(state.CanConfirm);
+            var spec = state.ToLineupSpec();
+            Assert.AreEqual(9, spec.BattingOrder.Select(s => s.Player).Distinct().Count(), "同じ選手が2行に入らない");
+            Assert.AreSame(spec.StartingPitcher, spec.BattingOrder[spec.DhSlot].Player);
+            Assert.IsTrue(new TeamState(RosterTeamBuilder.BuildFromLineup(spec)).IsTwoWay, "試合でも投手兼DH");
         }
 
         [Test]
