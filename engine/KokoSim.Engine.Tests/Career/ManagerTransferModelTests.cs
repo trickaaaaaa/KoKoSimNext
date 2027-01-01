@@ -33,6 +33,38 @@ public sealed class ManagerTransferModelTests
         Assert.Equal(C.FreeAgentOfferCount, result.Candidates.Count);
     }
 
+    /// <summary>甲子園に出ていない教員は、名声が線に届かないうちはフリーにならない（issue #3629）。線の手前なら教員のまま。</summary>
+    [Fact]
+    public void Evaluate_Teacher_StaysTeacher_JustBelowTheFameLine()
+    {
+        var m = new Manager { Status = ManagerStatus.Teacher, KoshienAppearances = 0, Fame = C.FreeFameThreshold - 0.1, YearsAtSchool = 1 };
+        Assert.Equal(TransferEventKind.None, ManagerTransferModel.Evaluate(m, 0, BuildNation(), new Xoshiro256Random(1), C).Kind);
+        Assert.Equal(ManagerStatus.Teacher, m.Status);
+    }
+
+    /// <summary>甲子園に1回出ていれば、名声が0でもフリーになる（名声の線を上げても変わらない・issue #3629）。</summary>
+    [Fact]
+    public void Evaluate_Teacher_WithOneKoshien_BecomesFree_EvenWithoutFame()
+    {
+        var m = new Manager { Status = ManagerStatus.Teacher, KoshienAppearances = 1, Fame = 0 };
+        Assert.Equal(TransferEventKind.BecameFreeAgent, ManagerTransferModel.Evaluate(m, 0, BuildNation(), new Xoshiro256Random(1), C).Kind);
+    }
+
+    /// <summary>もうフリーの監督は、名声が線より低くてもフリーのまま＝教員の転任（拒否できない異動）には戻らない（issue #3629）。</summary>
+    [Fact]
+    public void Evaluate_FreeManager_BelowTheFameLine_IsNeverSentBackToTeaching()
+    {
+        var nation = BuildNation();
+        for (ulong seed = 1; seed <= 40; seed++)
+        {
+            var m = new Manager { Status = ManagerStatus.Free, KoshienAppearances = 0, Fame = 0, Trust = 0, YearsAtSchool = 20 };
+            var r = ManagerTransferModel.Evaluate(m, 0, nation, new Xoshiro256Random(seed), C);
+            Assert.True(r.CanStay);
+            Assert.NotEqual(TransferEventKind.ForcedTransfer, r.Kind);
+            Assert.Equal(ManagerStatus.Free, m.Status);
+        }
+    }
+
     [Fact]
     public void Evaluate_Teacher_BecomesFreeAgent_WhenFameThresholdReached()
     {
