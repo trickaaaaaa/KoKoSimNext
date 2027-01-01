@@ -140,8 +140,10 @@ namespace KokoSim.EditorTests
         /// <summary>
         /// グラブの腕は、踏み出しながらひじが肩の高さ近くまで上がり、球を離すまで体の後ろへ抜けない（オーナー指摘 2027-01-01「グラブの腕が上手く使えてないように見える」）。
         /// 以前の「沈み込む左腕」は、ひじが肩の12cm下までしか上がらず、足が着くとすぐ体の後ろへ抜けていた＝腰の横に隠れて、体の回転に付いていくだけに見えた。
+        /// 「ひじから上がる本格派」も、ひじが肩より高く上がらず、着くとすぐ後ろへ抜けていた。
         /// </summary>
         [TestCase(PitcherFormKind.LowSink, -0.05f)]
+        [TestCase(PitcherFormKind.ElbowFirst, 0.05f)]
         public void GloveArm_LeadsWithTheElbow_AndStaysInFront(PitcherFormKind kind, float atLeast)
         {
             using var rig = NewRig(); var form = PitcherForms.Load(kind, false); float release = rig.UsualBallReleaseClipTime + form.ReleaseShift;
