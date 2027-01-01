@@ -5,9 +5,9 @@ using NUnit.Framework;
 namespace KokoSim.EditorTests
 {
     /// <summary>
-    /// 体験版では年度末の転任の判定・打診を開かない（issue #2364）。中堅・強豪の開始名声はフリー化資格
-    /// （<c>FreeFameThreshold</c>・最低在任年数の対象外）を超えているので、判定を回すと1年目の3月に実績ゼロのまま
-    /// 全国の転任候補が開く。製品版は従来どおり判定する。
+    /// 体験版では年度末の転任の判定・打診を開かない（issue #2364）。中堅・強豪は名声が高いところから始まるので、判定を回すと1年目の3月に
+    /// 実績ゼロのまま全国の転任候補が開きうる。製品版は従来どおり判定する。開始の名声が線（<c>FreeFameThreshold</c>）を超えるかは係数で
+    /// 変わるので、ここでは線を必ず超える名声を入れて、止めているのが体験版の門であることを見る。
     /// </summary>
     public class DemoTransferGateTests
     {
@@ -25,6 +25,7 @@ namespace KokoSim.EditorTests
             DemoGate.ForceInEditor = true;
             SaveGameIO.StartNewSchool("舞鶴", NationService.DefaultPrefectureId, null, 42UL, level);
             Assert.AreEqual(1, GameClock.YearIndex);
+            ManagerService.Manager.Fame = 95;
 
             ManagerService.ApplyYearlyGrowth(1);
 
@@ -36,6 +37,7 @@ namespace KokoSim.EditorTests
         {
             DemoGate.ForceInEditor = false;
             SaveGameIO.StartNewSchool("舞鶴", NationService.DefaultPrefectureId, null, 42UL, StartStrength.Strong);
+            ManagerService.Manager.Fame = 95;
 
             ManagerService.ApplyYearlyGrowth(1);
 
