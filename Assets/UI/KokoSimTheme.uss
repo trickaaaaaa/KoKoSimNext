@@ -805,13 +805,17 @@ Button.tp-cta:hover { background-color: var(--color-cta-hi); }
 .sb2-left { border-right-color: var(--divider); }
 
 .sb2-right { border-left-color: var(--divider); }
-.sb2-div { background-color: var(--divider); }
-.sb2-badge { background-color: var(--sf-inset); color: var(--ink); border-width: 2px; border-color: var(--ink); }
-.sb2-name,
-.sb2-meter__v { color: var(--tx-1); }
-.sb2-pref,
-.sb2-meter__k { color: var(--tx-2); }
-/* 名声はランクのチップ画像で出す（TopBarMeters.SetRank が文字を透明化する）ので、文字色の意味色は持たない。掲示板ストリップ内の電光黄は不変。 */
+/* 監督契約（上の帯の真ん中・フリー監督だけ。issue #3638）。夏の目標と、3年ぶんの「達成・未達成」。白球は光っている＝達成・暗い＝未達成。まだの年は「―」 */
+.sb2-contract { flex-direction: row; align-items: center; justify-content: center; flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.sb2-contract--off { display: none; }
+.sb2-contract .sb2-date { height: 54px; justify-content: space-between; }
+.sb2-contract__years { flex-direction: row; margin-left: 4px; }
+.sb2-contract__year { height: 54px; justify-content: space-between; margin-left: 10px; }
+.sb2-contract__row { flex-direction: row; align-items: center; height: 32px; }
+.sb2-contract__mark { width: 22px; height: 22px; margin-right: 4px; background-image: url("project:///Assets/UI/Images/practice/ball-off.png"); -unity-background-scale-mode: scale-to-fit; }
+.sb2-contract__mark--hit { background-image: url("project:///Assets/UI/Images/practice/ball-on.png"); }
+.sb2-contract__word { font-size: 17px; color: var(--tb-sub); margin: 0; padding: 0; }
+.sb2-contract__word--hit { color: var(--tb-text); }
 
 /* --- ナビ帯：白地に沈め、下端をインク太罫で締める。選択タブは空の青。 --- */
 .nav {

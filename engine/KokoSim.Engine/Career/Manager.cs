@@ -43,6 +43,9 @@ public sealed class Manager
     /// <summary>教員のまま、監督就任の誘いを一度でも断ったか（issue #3630）。断る前の初めての誘いは必ず来て、断った後は時々来る。</summary>
     public bool FreeInviteDeclined { get; set; }
 
+    /// <summary>いまの3年契約（フリー監督だけ・issue #3638）。教員は null。契約制より前のセーブのフリー監督も null で、次の3月に今の学校で結ぶ。</summary>
+    public ManagerContract? Contract { get; set; }
+
     /// <summary>甲子園出場回数（フリー化資格判定）。</summary>
     public int KoshienAppearances { get; set; }
 

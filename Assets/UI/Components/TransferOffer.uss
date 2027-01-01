@@ -32,6 +32,9 @@
 .xo-fact { height: 40px; flex-shrink: 0; margin: 0 20px; flex-direction: row; align-items: center; justify-content: space-between; border-top-width: 1px; border-top-color: var(--sbk-rule-soft); }
 .xo-fact__k { font-size: 17px; color: var(--tx-1); }
 .xo-fact__v { font-size: 20px; color: var(--tx-1); }
+/* 契約の中身（夏の目標・毎年の部費）は、ほかの行より大きく（issue #3638） */
+.xo-fact--strong { height: 50px; }
+.xo-fact--strong .xo-fact__v { font-size: 26px; }
 .xo Button.xo-go { height: 84px; flex-shrink: 0; margin: 16px 0 0 0; padding: 0; font-size: 26px; color: var(--color-on-fill); background-color: var(--color-cta); border-width: 0; border-radius: var(--sbk-r-panel); }
 .xo Button.xo-go:hover { background-color: var(--color-cta-hi); }
 .xo .xo-column--now Button.xo-go { color: var(--color-on-fill); background-color: var(--sbk-ink); }

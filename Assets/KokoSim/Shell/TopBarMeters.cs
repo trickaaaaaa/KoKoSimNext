@@ -41,9 +41,48 @@ namespace KokoSim.Unity.Shell
             Set(root, "team-rank-value", Tiers.DisplayPoints(overall).ToString());
             Set(root, "team-state", ChemistryDisplay.CurrentTeamStateWord());
 
+            FillContract(root, m.Contract);
+
             // 校章のマスはスクールカラー（表示用の色）の地に白い頭文字。
             var badge = root.Q<Label>("badge");
             if (badge != null) badge.style.backgroundColor = SchoolAccent.ForManager();
+        }
+
+        /// <summary>監督契約（帯の真ん中・フリー監督だけ。issue #3638）: 夏の目標と、3年ぶんの「達成・未達成」。まだ夏が終わっていない年は「―」。</summary>
+        private static void FillContract(VisualElement root, KokoSim.Engine.Career.ManagerContract c)
+        {
+            var box = root.Q<VisualElement>("tb-contract");
+            if (box == null) return;
+            box.EnableInClassList("sb2-contract--off", c == null);
+            if (c == null) return;
+            Set(root, "tb-contract-target", ManagerContractText.Target(c.Target));
+            var years = root.Q<VisualElement>("tb-contract-years");
+            years.Clear();
+            for (var i = 0; i < KokoSim.Engine.Career.ManagerContract.Years; i++)
+            {
+                var col = new VisualElement();
+                col.AddToClassList("sb2-contract__year");
+                var head = new Label((i + 1) + "年目");
+                head.AddToClassList("sb2-date__k");
+                col.Add(head);
+                var row = new VisualElement();
+                row.AddToClassList("sb2-contract__row");
+                var done = i < c.YearsDone;
+                if (done)
+                {
+                    var mark = new VisualElement();
+                    mark.AddToClassList("sb2-contract__mark");
+                    mark.EnableInClassList("sb2-contract__mark--hit", c.Hit(i));
+                    row.Add(mark);
+                }
+                var word = new Label(!done ? "―" : c.Hit(i) ? "達成" : "未達成");
+                word.AddToClassList("sb2-contract__word");
+                word.AddToClassList("f-body-bd");
+                word.EnableInClassList("sb2-contract__word--hit", done && c.Hit(i));
+                row.Add(word);
+                col.Add(row);
+                years.Add(col);
+            }
         }
 
         /// <summary>校章代わりの1文字（校名の先頭字）。空なら「校」。</summary>

@@ -32,7 +32,7 @@ public sealed record CareerCoefficients
 
     // --- フリー化資格（設計書04 §1.3） ---
     public int FreeKoshienThreshold { get; init; } = 1;   // 甲子園1回でフリー資格
-    public double FreeFameThreshold { get; init; } = 50;  // または名声（#981: 52→40、#3629: 40→50）
+    public double FreeFameThreshold { get; init; } = 60;  // または名声（#981: 52→40、#3629: 40→50、#3638: 50→60）
 
     // --- 強制転任（教員監督, 設計書04 §1.3） ---
     /// <summary>
@@ -210,8 +210,34 @@ public sealed record CareerCoefficients
     /// <summary>フリー監督が選べる好条件校の強さ。</summary>
     public double FreeChoiceSchoolStrength { get; init; } = 48.0;
 
+    // --- フリー監督の3年契約（issue #3638） ---
+    /// <summary>夏の目標が ベスト16・ベスト8・ベスト4・優勝 に上がる、契約を結ぶ3月の総合（3年生が引退した後のチームの値。これ未満は「1勝」）。小さい県（夏60校以下）。</summary>
+    public IReadOnlyList<double> ContractTargetStrengthSmall { get; init; } = new[] { 46.0, 57.0, 66.0, 76.0 };
+    /// <summary>同・中くらいの県（61〜119校）。</summary>
+    public IReadOnlyList<double> ContractTargetStrengthMedium { get; init; } = new[] { 48.0, 62.0, 69.0, 78.0 };
+    /// <summary>同・大きい県（120校以上）。</summary>
+    public IReadOnlyList<double> ContractTargetStrengthLarge { get; init; } = new[] { 62.0, 70.0, 76.0, 84.0 };
+    /// <summary>毎年の部費の上乗せ[万円]の下限と上限、そこに当たる学校の総合。</summary>
+    public double ContractFundsMin { get; init; } = 400.0;
+    public double ContractFundsMax { get; init; } = 900.0;
+    public double ContractFundsStrengthMin { get; init; } = 40.0;
+    public double ContractFundsStrengthMax { get; init; } = 80.0;
+    /// <summary>契約を続けるのに要る、3年のうち夏の目標を達成した年の数（2027-01-01 オーナー決定）。足りなくても、3年目に甲子園に出れば続く。</summary>
+    public int ContractHitsNeeded { get; init; } = 2;
+    /// <summary>同じ学校で契約を続けるたびに、夏の目標が必ず上がる段の数（0＝今の強さで決め直すだけ。下がりはしない）。</summary>
+    public int ContractRenewTargetStep { get; init; } = 0;
+    /// <summary>同じ学校で契約を続けるたびに上がる、毎年の部費の上乗せ[万円]（上限は <see cref="ContractFundsMax"/>）。</summary>
+    public double ContractRenewFundsStep { get; init; } = 50.0;
+    /// <summary>契約が切れたときに下がる名声。</summary>
+    public double ContractEndedFameLoss { get; init; } = 8.0;
+    /// <summary>契約が切れた後に声がかかる学校の強さ: 今の学校よりどれだけ弱い所を中心にするかと、その散らばり。差がこの半分に足りない学校は並ばない。</summary>
+    public double ContractEndedStrengthGap { get; init; } = 10.0;
+    public double ContractEndedStrengthSpread { get; init; } = 4.0;
+    /// <summary>契約が切れたとき、くじで引いて総合を調べる学校の数（この中から並べる学校を選ぶ）。</summary>
+    public int ContractEndedPool { get; init; } = 80;
+
     // --- フリー監督のオファー（設計書04 §1.3「残留自由・他校オファーの選択制」） ---
-    /// <summary>フリー監督が1年に他校オファーを受け取る確率（残留はいつでも選べる＝拒否できる）。</summary>
+    /// <summary>就任の誘いを一度断った教員に、また誘いが来る1年あたりの確率（issue #3630）。フリー監督への誘いは3年契約の切れ目にだけ必ず来る（issue #3638）。</summary>
     public double FreeAgentOfferChance { get; init; } = 0.35;
     /// <summary>1回のオファーで提示する移籍先候補の数の下限（残留の選択肢は別枠で常に付く）。名声が低いときの数。</summary>
     public int FreeAgentOfferCount { get; init; } = 2;

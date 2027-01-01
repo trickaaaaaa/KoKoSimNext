@@ -100,6 +100,8 @@ namespace KokoSim.Unity.Home
             radar.SetData(axes, s.TierLetter);
             if (!now) radar.SetCompare(TeamRadarAxes.WithoutNumbers(_view.Current.Profile).Select(a => a.Value01).ToList());
 
+            if (s.SummerTarget != null) card.Add(Fact("夏の目標", s.SummerTarget, strong: true));
+            if (s.SummerTarget != null) card.Add(Fact("毎年の部費", s.AnnualFunds.ToString("N0") + "万円", strong: true));
             card.Add(Fact("甲子園", s.Koshien));
             card.Add(Fact("最後の甲子園", s.LastKoshien));
             card.Add(Fact("部員", s.Players + "人"));
@@ -123,9 +125,10 @@ namespace KokoSim.Unity.Home
             return l;
         }
 
-        private static VisualElement Fact(string key, string value)
+        private static VisualElement Fact(string key, string value, bool strong = false)
         {
             var row = Box("xo-fact");
+            row.EnableInClassList("xo-fact--strong", strong);   // 契約の中身（夏の目標・毎年の部費）は大きく
             row.Add(Text(key, "xo-fact__k", "f-body-bd"));
             row.Add(Text(value, "xo-fact__v", "f-num-bd"));
             return row;

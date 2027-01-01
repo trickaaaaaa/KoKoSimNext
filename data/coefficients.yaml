@@ -2628,7 +2628,7 @@ career:
   # strength_sd を動かしたらここも見直すこと（世界とプレイヤーの相対位置を決める係数）。
   coaching_to_strength: 0.88
   free_koshien_threshold: 1         # 甲子園1回でフリー資格
-  free_fame_threshold: 50.0         # または名声50（2026-11-15 に40→2027-01-01 オーナー決定で50。#3629: 実ゲームに近い名声の入り方で測り直した。県で何年も上位に残った監督への見返り）
+  free_fame_threshold: 60.0         # または名声60（2026-11-15 に40→#3629 で50→2027-01-01 オーナー決定で60・#3638: 測定の道具の間違いを直した数字で選び直し。県で何年も上位に残った監督への見返り）
   min_tenure_years: 5               # 赴任してから強制転任の対象になるまでの最低在任年数（3→5・#3238。赴任後に採った1年生が卒業まで必ず見届けられる代が1つ→3つ）
   retain_trust_threshold: 60.0      # 残留確率ロジスティックの中点（この信頼度で残留確率＝上限の半分）
   retain_trust_spread: 10.0         # ロジスティックの傾き（信頼度の効き幅）
@@ -2701,8 +2701,24 @@ career:
   new_school_strength_mean: 34.0    # 教員監督の赴任先は弱小
   new_school_strength_sd: 6.0
   free_choice_school_strength: 48.0 # フリー化後の本拠地
-  # フリー監督のオファー（設計書04 §1.3「残留自由・他校オファーの選択制」）。残留はいつでも選べる。
-  free_agent_offer_chance: 0.35     # 1年にオファーが届く確率
+  # フリー監督の3年契約（設計書04 §1.3・issue #3638）。3年のうち contract_hits_needed 回、夏の目標を達成すれば続く。
+  # 夏の目標が ベスト16・ベスト8・ベスト4・優勝 に上がる、契約を結ぶ3月の総合（これ未満は「1勝」）。県の夏の出場校数で3段。
+  contract_target_strength_small: [46.0, 57.0, 66.0, 76.0]    # 60校以下
+  contract_target_strength_medium: [48.0, 62.0, 69.0, 78.0]   # 61〜119校
+  contract_target_strength_large: [62.0, 70.0, 76.0, 84.0]    # 120校以上
+  contract_funds_min: 400.0         # 毎年の部費の上乗せ[万円]の下限と上限。下の総合のあいだで比例
+  contract_funds_max: 900.0
+  contract_funds_strength_min: 40.0
+  contract_funds_strength_max: 80.0
+  contract_hits_needed: 2           # 続けるのに要る、達成した年の数
+  contract_renew_target_step: 0     # 続けるたびに必ず上がる目標の段（0＝今の強さで決め直す。下がりはしない）
+  contract_renew_funds_step: 50.0   # 続けるたびに上がる毎年の部費[万円]
+  contract_ended_fame_loss: 8.0     # 契約が切れたときに下がる名声
+  contract_ended_strength_gap: 10.0 # 切れた後に声がかかる学校は、今の学校よりこれだけ弱い所が中心
+  contract_ended_strength_spread: 4.0
+  contract_ended_pool: 80           # くじで引いて総合を調べる学校の数（この中から並べる）
+  # フリー監督のオファー（設計書04 §1.3）。3年契約の切れ目に必ず届く（今の学校で次の3年も選べる）。
+  free_agent_offer_chance: 0.35     # 就任の誘いを断った教員に、また誘いが来る1年あたりの確率
   free_agent_offer_count: 2         # 1回のオファーで並べる移籍先候補数の下限（残留は別枠）。名声が低いときの数
   free_agent_offer_max_count: 10    # 候補数の上限（名声が高いほど増える）
   free_agent_offer_fame_base: 50.0  # 候補数が下限から増え始める名声

@@ -3380,6 +3380,9 @@ screens:
       - wait: 5
       - shot: 01-koshien-talk-4
       - click: ev-novel
+      - wait: 5
+      - shot: 01-koshien-talk-5
+      - click: ev-novel
       - wait: 10
       - shot: 01-koshien-offer
       - call: ManagerTransferService.Clear()
@@ -3398,6 +3401,9 @@ screens:
       - click: ev-novel
       - wait: 5
       - shot: 02-fame-talk-4
+      - click: ev-novel
+      - wait: 5
+      - shot: 02-fame-talk-5
       - click: ev-novel
       - wait: 10
       - shot: 02-fame-offer
@@ -3436,6 +3442,102 @@ screens:
       - shot: 04-year-offer
       - call: ManagerTransferService.Clear()
       - call: EventService.Clear()
+
+  # フリー監督の3年契約（issue #3638）: 誘いの画面に夏の目標と毎年の部費・上の帯の真ん中の監督契約（1年目／3年目で1回届いた／大会中）
+  - id: manager-contract-3638
+    name: "監督契約: 誘いの画面の目標と部費・上の帯の真ん中（issue #3638）"
+    steps:
+      - new_game: {seed: 1, prefecture: 25}
+      - advance_to_week: {week: 1, year: 2}
+      - call: EventService.Clear()
+      - set: {ManagerService.Manager.Fame: 52}
+      - transfer_offer: invite
+      - call: ManagerTransferService.RaiseTalk()
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 01-invite
+      - call: ManagerTransferService.Clear()
+      - call: ManagerContractText.SetForCapture(0, 0, 2, 620)
+      - show: PlayerList
+      - wait: 5
+      - shot: 02-first-year
+      - call: ManagerContractText.SetForCapture(2, 1, 1, 620)
+      - show: HomeDashboard
+      - wait: 8
+      - shot: 03-home-third-year
+      # 大会中は左に大会の名前が入る＝いちばん横に長い
+      - advance_to_kind: Summer
+      - call: EventService.Clear()
+      - show: TournamentPreview
+      - wait: 4000ms
+      - shot: 04-tournament
+
+  # フリー監督の3年契約の会話と、切れ目の画面（issue #3638）。途中の年の会話 → 続けられる年の画面 → 切れた年の会話と画面 → 実際に1年進めた年度のまとめ・経営
+  - id: contract-talk-3638
+    name: "監督契約: 途中の年の会話・続けられる年・切れた年・年度のまとめと経営の部費（issue #3638）"
+    steps:
+      - new_game: {seed: 1, prefecture: 25}
+      - advance_to_week: {week: 1, year: 2}
+      - call: EventService.Clear()
+      - boost_roster: 48
+      - set: {ManagerService.Manager.Fame: 58}
+      - set: {ManagerService.Manager.Status: Free}
+      - call: ManagerContractText.SetForCapture(1, 0, 1, 620)
+      - call: ManagerTransferService.RaiseContractTalk("contract_talk_first_miss")
+      - show: HomeDashboard
+      - wait: 8
+      - click: ev-novel
+      - wait: 8
+      - shot: 01-first-miss
+      - call: EventService.Clear()
+      - call: ManagerContractText.SetForCapture(2, 1, 1, 620)
+      - call: ManagerTransferService.RaiseContractTalk("contract_talk_last_chance")
+      - show: HomeDashboard
+      - wait: 8
+      - click: ev-novel
+      - wait: 8
+      - shot: 02-last-chance
+      - call: EventService.Clear()
+      - call: ManagerContractText.SetForCapture(2, 0, 1, 620)
+      - call: ManagerTransferService.RaiseContractTalk("contract_talk_koshien_only")
+      - show: HomeDashboard
+      - wait: 8
+      - click: ev-novel
+      - wait: 8
+      - shot: 03-koshien-only
+      - call: EventService.Clear()
+      - call: ManagerContractText.SetForCapture(3, 3, 1, 620)
+      - transfer_offer: ""
+      - call: ManagerTransferService.RaiseTalk()
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 04-kept
+      - call: ManagerTransferService.Clear()
+      - call: ManagerContractText.SetForCapture(3, 1, 1, 620)
+      - transfer_offer: ended
+      - show: HomeDashboard
+      - wait: 8
+      - shot: 05-ended-talk
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 10
+      - shot: 05-ended
+      - call: ManagerTransferService.Clear()
+      - call: ManagerContractText.SetForCapture(0, 0, 0, 620)
+      - advance_to_week: {week: 45, year: 2}
+      - call: EventService.Clear()
+      - read: =ManagerService.Manager.Contract.YearsDone
+      - call: HomeState.Current.AdvanceWeek()
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 20
+      - shot: 06-year-summary
+      - call: YearSummaryService.Clear()
+      - show: ManagementScreen
+      - wait: 10
+      - shot: 07-management
 
   # 主将を決める画面（2026-12-30 オーナー決定「A 名簿と1人」）。始めた日（公式戦の欄なし）→ 引退の後 → 選び直す → 判子 → 背番号決定へ
   - id: captain-pick

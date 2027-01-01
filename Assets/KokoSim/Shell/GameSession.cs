@@ -1799,6 +1799,7 @@ namespace KokoSim.Unity.Shell
             // 順位の名声（issue #3524）。大会を抜けるこの1か所で足す＝同じ大会で2回入らない。出場校決定戦は順位が無い。
             if (!PendingTournamentWrapUp.IsRegionalPlayoff)
                 PendingTournamentWrapUp.PlacingFameLine = ManagerService.ApplyPlacingFame(Kind, runner.BuildBracketView().Matches);
+            if (Kind == TournamentKind.Summer) ManagerService.CountContractSummer(runner.BuildBracketView().Matches);
             if (league != null && league.ManagerBlockIndex >= 0)
             {
                 // 表示専用の読み取り（乱数は引かない）。通過メッセージの「第N ブロック M位」に使う。

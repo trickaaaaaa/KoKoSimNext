@@ -29,6 +29,7 @@ internal static class CareerSaves
         .Add("careerYears", m.CareerYears)
         .Add("yearsAtSchool", m.YearsAtSchool)
         .Add("freeInviteDeclined", m.FreeInviteDeclined)
+        .Add("contract", ContractToJson(m.Contract))
         .Add("koshienApp", m.KoshienAppearances)
         .Add("teamManagerPortrait", m.TeamManagerPortrait)
         .Add("teamManagerGrade", m.TeamManagerGrade)
@@ -52,6 +53,8 @@ internal static class CareerSaves
         // 猶予から数え直す（安全側＝いきなり転任対象になることはない）。
         YearsAtSchool = o.Has("yearsAtSchool") ? o.Int("yearsAtSchool") : 0,
         FreeInviteDeclined = o.Has("freeInviteDeclined") && o.Bool("freeInviteDeclined"),
+        // 3年契約（issue #3638）。キーが無い前の版のフリー監督は null＝次の3月に今の学校で最初の契約を結ぶ。
+        Contract = o.Has("contract") ? ContractFromJson(o["contract"]) : null,
         KoshienAppearances = o.Int("koshienApp"),
         // マネージャー（NPC）の入れ替わりは v39（issue #1430）。旧セーブは SaveCodec.Migrate が
         // 乱数で「2年か3年のマネージャーを1人付ける」補完をしてから読むので、ここは素直に読む。
@@ -61,6 +64,29 @@ internal static class CareerSaves
         // 名伯楽の残り年数は v52（issue #1679）。キーが無い旧セーブは0年（付いていない）で読む。
         MentorYearsLeft = o.Has("mentorYearsLeft") ? o.Int("mentorYearsLeft") : 0,
     };
+
+    private static JsonValue ContractToJson(ManagerContract? c) => c is null ? JsonNull.Instance : new JsonObject()
+        .Add("yearsDone", c.YearsDone)
+        .Add("hits", c.HitMask)
+        .Add("target", EnumJson.Write(c.Target))
+        .Add("funds", c.AnnualFunds)
+        .Add("summerCounted", c.SummerCounted)
+        .Add("lastYearKoshien", c.LastYearKoshien);
+
+    private static ManagerContract? ContractFromJson(JsonValue v)
+    {
+        if (v is JsonNull) return null;
+        var o = v.AsObject();
+        return new ManagerContract
+        {
+            YearsDone = o.Int("yearsDone"),
+            HitMask = o.Int("hits"),
+            Target = EnumJson.Read<ContractTarget>(o.Str("target")),
+            AnnualFunds = o.Double("funds"),
+            SummerCounted = o.Bool("summerCounted"),
+            LastYearKoshien = o.Bool("lastYearKoshien"),
+        };
+    }
 
     // ===== FacilitySet =====
 

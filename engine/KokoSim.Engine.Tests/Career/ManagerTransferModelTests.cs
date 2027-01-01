@@ -17,6 +17,13 @@ public sealed class ManagerTransferModelTests
     private static readonly NationCoefficients NationCoeff = new();
     private static readonly CareerCoefficients C = new();
 
+    /// <summary>3年を終えたフリー監督（達成した年の数を渡す・issue #3638）。</summary>
+    private static Manager FreeAtContractEnd(int hits, double fame = 10) => new()
+    {
+        Status = ManagerStatus.Free, Fame = fame,
+        Contract = new ManagerContract { YearsDone = ManagerContract.Years, HitMask = (1 << hits) - 1, AnnualFunds = 500 },
+    };
+
     private static NationState BuildNation(ulong seed = 2026)
         => NationGenerator.Generate(Vocab, NationCoeff, new Xoshiro256Random(seed));
 
@@ -197,34 +204,98 @@ public sealed class ManagerTransferModelTests
         Assert.Equal(TransferEventKind.TeacherInvited, becameFreeResult.Kind);
         Assert.All(becameFreeResult.Candidates, cand => Assert.NotEqual(13, cand.PrefectureId));
 
-        var alreadyFree = new Manager { Status = ManagerStatus.Free };
+        var alreadyFree = FreeAtContractEnd(C.ContractHitsNeeded);
         var offerResult = ManagerTransferModel.Evaluate(
             alreadyFree, 13, nation, new FixedDoubleRandomSource(0.0), C);
         Assert.Equal(TransferEventKind.FreeAgentOffer, offerResult.Kind);
         Assert.All(offerResult.Candidates, cand => Assert.NotEqual(13, cand.PrefectureId));
     }
 
-    [Fact]
-    public void Evaluate_FreeAgent_OfferChanceRoll_GatesWhetherOffersAppear()
+    /// <summary>フリー監督が動けるのは3年契約の切れ目だけ。途中の年は、どんな乱数でも誘いが来ない（issue #3638）。</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Evaluate_FreeAgent_InTheMiddleOfTheContract_NothingHappens(int yearsDone)
     {
-        var m = new Manager { Status = ManagerStatus.Free };
         var nation = BuildNation();
+        foreach (var hitMask in new[] { 0, (1 << yearsDone) - 1 })
+            for (ulong seed = 0; seed < 30; seed++)
+            {
+                var m = new Manager { Status = ManagerStatus.Free, Fame = 90, Contract = new ManagerContract { YearsDone = yearsDone, HitMask = hitMask } };
+                Assert.Equal(TransferResult.Stayed, ManagerTransferModel.Evaluate(m, 13, nation, new Xoshiro256Random(seed), C, 60));
+            }
+    }
 
-        var offered = ManagerTransferModel.Evaluate(
-            m, 13, nation, new FixedDoubleRandomSource(C.FreeAgentOfferChance - 0.01), C);
-        Assert.Equal(TransferEventKind.FreeAgentOffer, offered.Kind);
-        Assert.True(offered.CanStay);
-        Assert.Equal(C.FreeAgentOfferCount, offered.Candidates.Count);
+    /// <summary>3年のうち2回達成していれば続けられて、ほかの学校の誘いも必ず来る。1回以下なら契約が切れて、残れない（2027-01-01 オーナー決定）。</summary>
+    [Theory]
+    [InlineData(0b000, TransferEventKind.ContractEnded)]
+    [InlineData(0b001, TransferEventKind.ContractEnded)]
+    [InlineData(0b100, TransferEventKind.ContractEnded)]
+    [InlineData(0b011, TransferEventKind.FreeAgentOffer)]
+    [InlineData(0b101, TransferEventKind.FreeAgentOffer)]
+    [InlineData(0b110, TransferEventKind.FreeAgentOffer)]
+    [InlineData(0b111, TransferEventKind.FreeAgentOffer)]
+    public void Evaluate_FreeAgent_AtTheContractEnd_TwoOfThreeDecides(int hitMask, TransferEventKind expected)
+    {
+        var nation = BuildNation();
+        for (ulong seed = 0; seed < 20; seed++)
+        {
+            var m = new Manager { Status = ManagerStatus.Free, Fame = 40, Contract = new ManagerContract { YearsDone = 3, HitMask = hitMask } };
+            var r = ManagerTransferModel.Evaluate(m, 13, nation, new Xoshiro256Random(seed), C, 60);
+            Assert.Equal(expected, r.Kind);
+            Assert.Equal(expected == TransferEventKind.FreeAgentOffer, r.CanStay);
+            Assert.NotEmpty(r.Candidates);
+        }
+    }
 
-        var notOffered = ManagerTransferModel.Evaluate(
-            m, 13, nation, new FixedDoubleRandomSource(C.FreeAgentOfferChance + 0.01), C);
-        Assert.Equal(TransferResult.Stayed, notOffered);
+    /// <summary>契約が切れた後に並ぶのは、今の学校より弱い、ほかの県の学校だけ。いちばん弱い学校にいても、行き先は必ずある。</summary>
+    [Theory]
+    [InlineData(80.0)]
+    [InlineData(55.0)]
+    [InlineData(35.0)]
+    public void Evaluate_ContractEnded_ListsOnlyWeakerSchools(double strength)
+    {
+        var nation = BuildNation();
+        var byId = nation.Schools.ToDictionary(x => x.Id);
+        // 画面に出す総合は、全国の強さとずれる（3月は3年生が引退している）。並べる・並べないは、画面に出る値で決まる
+        double Shown(School x) => x.Strength - 9 + x.Id % 13;
+        for (ulong seed = 0; seed < 40; seed++)
+        {
+            var r = ManagerTransferModel.Evaluate(FreeAtContractEnd(0, fame: 75), 13, nation, new Xoshiro256Random(seed), C, strength, Shown);
+            Assert.InRange(r.Candidates.Count, 1, ManagerTransferModel.OfferCandidateCount(75 - C.ContractEndedFameLoss, C));
+            Assert.Equal(r.Candidates.Count, r.Candidates.Select(x => x.SchoolId).Distinct().Count());
+            Assert.All(r.Candidates, x => { Assert.True(Shown(byId[x.SchoolId]) < strength - C.ContractEndedStrengthGap / 2.0); Assert.NotEqual(13, x.PrefectureId); });
+        }
+        var bottom = ManagerTransferModel.Evaluate(FreeAtContractEnd(0), 13, nation, new Xoshiro256Random(1), C, nation.Schools.Min(Shown) - 1, Shown);
+        Assert.NotEmpty(bottom.Candidates);
+    }
+
+    /// <summary>契約が切れてもフリーのまま。名声が下がり、信頼度と在任年数は新しい学校で数え直し、契約は新しい学校のものになる。</summary>
+    [Fact]
+    public void ApplyDecision_ContractEnded_StartsOverAsAFreeManager()
+    {
+        var m = FreeAtContractEnd(1, fame: 60);
+        m.YearsAtSchool = 3;
+        var next = new ManagerContract { Target = ContractTarget.OneWin, AnnualFunds = 420 };
+
+        ManagerTransferModel.ApplyDecision(m, TransferEventKind.ContractEnded, transferred: true, C, next);
+
+        Assert.Equal(ManagerStatus.Free, m.Status);
+        Assert.Equal(60 - C.ContractEndedFameLoss, m.Fame, 9);
+        Assert.Equal(C.TrustReset, m.Trust);
+        Assert.Equal(0, m.YearsAtSchool);
+        Assert.Equal(next, m.Contract);
+
+        var unknown = FreeAtContractEnd(0, fame: 2);
+        ManagerTransferModel.ApplyDecision(unknown, TransferEventKind.ContractEnded, transferred: true, C, next);
+        Assert.Equal(0, unknown.Fame);   // 0より下がらない
     }
 
     [Fact]
     public void Evaluate_Candidates_AreDistinctRealSchools()
     {
-        var m = new Manager { Status = ManagerStatus.Free };
+        var m = FreeAtContractEnd(C.ContractHitsNeeded);
         var nation = BuildNation();
 
         var result = ManagerTransferModel.Evaluate(
@@ -241,12 +312,11 @@ public sealed class ManagerTransferModelTests
     {
         TransferResult Run()
         {
-            var m = new Manager { Status = ManagerStatus.Free };
+            var m = FreeAtContractEnd(C.ContractHitsNeeded);
             var nation = BuildNation();
             return ManagerTransferModel.Evaluate(m, 13, nation, new Xoshiro256Random(2), C);
         }
 
-        // seed 2 はフリー監督にオファーが届く種（届かない種だと静的な Stayed どうしを比べるだけで空回りする）。
         // 候補は参照の一覧なので record の等値は使わず、種類と候補校の並びで比べる。
         var a = Run();
         var b = Run();
@@ -301,9 +371,11 @@ public sealed class ManagerTransferModelTests
         var nation = BuildNation();
         Assert.Equal(TransferEventKind.TeacherInvited, ManagerTransferModel.Evaluate(m, 13, nation, new Xoshiro256Random(1), C).Kind);
 
-        ManagerTransferModel.ApplyDecision(m, TransferEventKind.TeacherInvited, transferred: true, C);
+        var contract = new ManagerContract { Target = ContractTarget.Best16, AnnualFunds = 500 };
+        ManagerTransferModel.ApplyDecision(m, TransferEventKind.TeacherInvited, transferred: true, C, contract);
 
         Assert.Equal(ManagerStatus.Free, m.Status);
+        Assert.Equal(contract, m.Contract);
         Assert.Equal(C.TrustReset, m.Trust);
         Assert.Equal(0, m.YearsAtSchool);
         for (ulong seed = 0; seed < 50; seed++)
@@ -327,9 +399,10 @@ public sealed class ManagerTransferModelTests
         for (ulong seed = 0; seed < 20; seed++)
             Assert.Equal(TransferEventKind.TeacherInvited, ManagerTransferModel.Evaluate(m, 13, nation, new Xoshiro256Random(seed), C).Kind);
 
-        ManagerTransferModel.ApplyDecision(m, TransferEventKind.TeacherInvited, transferred: false, C);
+        ManagerTransferModel.ApplyDecision(m, TransferEventKind.TeacherInvited, transferred: false, C, new ManagerContract());
 
         Assert.Equal(ManagerStatus.Teacher, m.Status);
+        Assert.Null(m.Contract);   // 教員は契約を持たない
         Assert.True(m.FreeInviteDeclined);
         Assert.Equal(60, m.Trust);
         Assert.Equal(C.MinTenureYears, m.YearsAtSchool);
@@ -353,12 +426,17 @@ public sealed class ManagerTransferModelTests
     }
 
     [Fact]
-    public void ApplyDecision_FreeAgentOffer_Staying_ChangesNothing()
+    public void ApplyDecision_FreeAgentOffer_Staying_OnlyRenewsTheContract()
     {
-        var m = new Manager { Status = ManagerStatus.Free, Trust = 70, YearsAtSchool = 5 };
+        var m = FreeAtContractEnd(2, fame: 55);
+        m.Trust = 70;
+        m.YearsAtSchool = 5;
+        var next = new ManagerContract { Target = ContractTarget.Best8, AnnualFunds = 600 };
 
-        ManagerTransferModel.ApplyDecision(m, TransferEventKind.FreeAgentOffer, transferred: false, C);
+        ManagerTransferModel.ApplyDecision(m, TransferEventKind.FreeAgentOffer, transferred: false, C, next);
 
+        Assert.Equal(next, m.Contract);
+        Assert.Equal(55, m.Fame);
         Assert.Equal(ManagerStatus.Free, m.Status);
         Assert.Equal(70, m.Trust);
         Assert.Equal(5, m.YearsAtSchool);
@@ -416,11 +494,8 @@ public sealed class ManagerTransferModelTests
         var nation = BuildNation();
         Manager Make(double fame) => kind == TransferEventKind.TeacherInvited
             ? new Manager { Status = ManagerStatus.Teacher, KoshienAppearances = 1, Fame = fame }
-            : new Manager { Status = ManagerStatus.Free, Fame = fame };
-        // FreeAgentOffer は最初の NextDouble がオファー確率を下回る種でないと届かない＝その種を探す。
-        ulong seed = 1;
-        while (kind == TransferEventKind.FreeAgentOffer && new Xoshiro256Random(seed).NextDouble() >= C.FreeAgentOfferChance)
-            seed++;
+            : FreeAtContractEnd(C.ContractHitsNeeded, fame);
+        const ulong seed = 1;
         var low = ManagerTransferModel.Evaluate(Make(10), 13, nation, new Xoshiro256Random(seed), C);
         var high = ManagerTransferModel.Evaluate(Make(95), 13, nation, new Xoshiro256Random(seed), C);
 

@@ -16,11 +16,13 @@ public sealed record YearSettlement
     public double KoshienBonus { get; init; }
     public double TitleBonus { get; init; }
     public double Prize { get; init; }
+    /// <summary>フリー監督の3年契約の上乗せ（issue #3638）。教員は0。</summary>
+    public double ManagerContract { get; init; }
 
     // 出るお金
     public double Camps { get; init; }
     public double Contracts { get; init; }
 
-    public double Income => SchoolBudget + Investment + Boosters + KoshienBonus + TitleBonus + Prize;
+    public double Income => SchoolBudget + Investment + Boosters + KoshienBonus + TitleBonus + Prize + ManagerContract;
     public double Expense => Camps + Contracts;
 }
