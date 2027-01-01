@@ -3242,7 +3242,7 @@ namespace KokoSim.Unity.Match
             _pendingFoulFlight = pt.Kind == KokoSim.Engine.Match.AtBat.PitchKind.Foul ? pt.FoulFlight : null;
 
             _pitchBallVisible = _pendingFoulFlight == null && !(isLast && play != null);
-            _returnThrowExtra = _buntThinkExtra = 0f;
+            _returnThrowExtra = _buntThinkExtra = _lungeWaitExtra = 0f;
             _foulClockShift = 0f;
             _buntUndecided = !isLast && IsBuntSign(pt) && _atBat != null && _atBat.IsTop == _managerIsAway;
             if (_pitchBallVisible)
@@ -3295,9 +3295,12 @@ namespace KokoSim.Unity.Match
                 _duelRig.TimingPitcherKey = DuelTimingPitcherKey();   // 次球の足上げの見込みを投手ごとに（issue #2246）
                 if (outcome == DuelPitchOutcome.HitByPitch && HitByPitchInjury() is { Injury: { } hurt })
                     _duelRig.SetHitByPitchInjury(hurt.Site);
-                _returnThrowExtra = !isLast && ReturnsBallAfter(outcome, q) ? ReturnThrowExtraFor(outcome) : 0f;
                 // 遅い球で前へ出された振り。試合が終わる三振では出さない（膝から崩れる場面・優勝の場面が続く）
                 _duelRig.PreviousPitchKmh = index > 0 && !(isLast && pt.StrikesAfter >= 3 && StrikeoutEndsGame()) ? (float)(_paQueue[index - 1].Token.VelocityKmh ?? 0.0) : 0f;
+                _duelRig.BattedExitKmh = (float)(BattedPlayOf(pt, isLast)?.ExitSpeedKmh ?? 0.0);   // engine の本当の初速（表示専用・issue #3637）
+                // 膝をついて打席が続く球は、立ち上がるまで次の球を投げない（issue #3636）。間を空けるので、返球も見せる
+                var lungeWaits = !isLast && !PlayFollows(q) && _duelRig.WillLunge(outcome, FlightOf(pt), BattedOf(pt, isLast), isBuntAttempt);
+                _returnThrowExtra = !isLast && ReturnsBallAfter(outcome, q, lungeWaits) ? ReturnThrowExtraFor(outcome) : 0f;
                 _duelRig.OnPitchReleased(isLast ? -1f : DuelPitchInterval, outcome,
                     FlightOf(pt), BattedOf(pt, isLast), isBuntAttempt, isCalledStrikeout, batterSwung);
                 if (_returnThrowExtra > 0f && !_duelRig.BeginReturnThrow())
@@ -3308,6 +3311,8 @@ namespace KokoSim.Unity.Match
                 // 自分で出したバントが決まらなかった: 続けるかを考える間を足す（issue #3547）。投手の予約も同じだけ遅らせる
                 _buntThinkExtra = _buntUndecided && !PlayFollows(q) ? BuntThinkExtra(_speed, DuelPitchInterval, _duelRig.CallMomentSeconds, DuelWindupSeconds) : 0f;
                 _duelRig.ShiftNextRelease(_buntThinkExtra);
+                _lungeWaitExtra = lungeWaits ? LungeWaitExtra(_speed, DuelPitchInterval, _duelRig.LungeBackSeconds, DuelWindupSeconds) : 0f;
+                _duelRig.ShiftNextRelease(_lungeWaitExtra);
                 // 優勝を決める三振: 球が捕手に届いた直後から、対決ビューのまま投手がガッツポーズ（2026-12-30 オーナー指摘）
                 if (isLast && pt.StrikesAfter >= 3 && (outcome == DuelPitchOutcome.SwingMiss || outcome == DuelPitchOutcome.CalledStrike)
                     && StrikeoutWinsTitle())
@@ -3328,12 +3333,13 @@ namespace KokoSim.Unity.Match
         private float _returnThrowExtra;   // この球のあと、捕手が投手へ投げるために足した間[s]。0＝投げない（issue #3296・#3525）
 
         /// <summary>この球を離してから次の球を離すまで[s]。返球を見せる球だけ長い。リグの予約と試合の時計は、必ずこの同じ値を使う。</summary>
-        private float DuelPitchInterval => duelPitchIntervalSeconds + _returnThrowExtra + _buntThinkExtra + (_duelRig?.PitcherExtraSeconds ?? 0f);
+        private float DuelPitchInterval => duelPitchIntervalSeconds + _returnThrowExtra + _buntThinkExtra + _lungeWaitExtra + (_duelRig?.PitcherExtraSeconds ?? 0f);
 
         /// <summary>いまの投手が、投げ始めてから球を離すまで[s]。投球フォームのテンポで変わる。</summary>
         private float DuelWindupSeconds => _duelRig?.PitcherWindupSeconds ?? DuelStageRig.WindupSeconds;
 
         private bool _buntUndecided;       // この球は、プレイヤーが出したバントの指示で、打席が続く（空振り・見逃し・ボール・ファウル）
+        private float _lungeWaitExtra;     // 膝をついた打者が構えに戻るまで、投手を待たせるために足した間[s]（issue #3636）
         private float _buntThinkExtra;     // そのあと、次もバントさせるかを考えるために足した間[s]（issue #3547）
 
         /// <summary>
@@ -3345,6 +3351,13 @@ namespace KokoSim.Unity.Match
         /// <summary>次の球までの間 <paramref name="interval"/> に足す秒。判定は球を離して <paramref name="callAt"/> 秒後、締切は次に離す <see cref="DuelStageRig.WindupSeconds"/> 秒前。4倍速は流す速さ＝足さない。</summary>
         internal static float BuntThinkExtra(float speed, float interval, float callAt, float windup = DuelStageRig.WindupSeconds)
             => speed < 4f ? Mathf.Max(0f, callAt + BuntThinkSeconds + windup - interval) : 0f;
+
+        /// <summary>
+        /// 膝をつく振り（前へ出された振り）のあとで、打者が構えに戻ってから投手が動くために、次の球までの間 <paramref name="interval"/> へ足す秒（issue #3636）。
+        /// 打者が構えに戻るのは球を離して <paramref name="backAt"/> 秒後（<see cref="DuelStageRig.LungeBackSeconds"/>）、投手の動き出しは次に離す <paramref name="windup"/> 秒前。4倍速は流す速さ＝足さない。
+        /// </summary>
+        internal static float LungeWaitExtra(float speed, float interval, float backAt, float windup = DuelStageRig.WindupSeconds)
+            => speed < 4f ? Mathf.Max(0f, backAt + windup - interval) : 0f;
 
         /// <summary>守備ビュー（スクイズの挟殺・暴投など）から戻ったあとに待つ秒（試合の時計）。2倍速は、対決ビューのままの球と同じ割合の実時間を残す。</summary>
         internal static float BuntThinkHoldSeconds(float speed) => BuntThinkSeconds * speed / PitchClockScale(speed, true);
@@ -3359,8 +3372,8 @@ namespace KokoSim.Unity.Match
         /// 対決ビューのまま見せるファウル（新しい球を投げる・issue #3525）。守備ビューで見せるファウル・打球・死球・後逸と、この球で盗塁や
         /// 挟殺が起きるとき、2倍速以上のときは、いままでの間のまま。バントが決まらず間を空ける球（issue #3547）だけは、2倍速でも見せて間を埋める。
         /// </summary>
-        private bool ReturnsBallAfter(DuelPitchOutcome outcome, QueuedPitch q)
-            => ReturnsBall(outcome, _speed, PlayFollows(q), _buntUndecided) && _duelRig.CanReturnThrow;
+        private bool ReturnsBallAfter(DuelPitchOutcome outcome, QueuedPitch q, bool lungeWaits = false)
+            => ReturnsBall(outcome, _speed, PlayFollows(q), _buntUndecided || lungeWaits) && _duelRig.CanReturnThrow;
 
         /// <summary>返球を見せる球の条件（<see cref="ReturnsBallAfter"/> の判断だけ・検査用に分けてある）。</summary>
         internal static bool ReturnsBall(DuelPitchOutcome outcome, float speed, bool playFollows, bool longGap = false)
@@ -3422,15 +3435,18 @@ namespace KokoSim.Unity.Match
         /// セグメント**＝行き先が2つの絵で食い違わない（打球の物理は engine が単一ソース）。
         /// インプレー（打席を終わらせる最後の1球）とファウル打球の両方が対象。
         /// </summary>
-        private KokoSim.Engine.Match.Timeline.Playback.PlaybackBallSegment BattedOf(
-            KokoSim.Engine.Match.Timeline.Playback.PitchToken pt, bool isLast)
-        {
-            var play = pt.Kind switch
+        private KokoSim.Engine.Match.Timeline.Playback.PlaybackPlay BattedPlayOf(KokoSim.Engine.Match.Timeline.Playback.PitchToken pt, bool isLast)
+            => pt.Kind switch
             {
                 KokoSim.Engine.Match.AtBat.PitchKind.Foul => pt.FoulFlight,
                 KokoSim.Engine.Match.AtBat.PitchKind.InPlay => isLast ? _current.Play : null,
                 _ => null,
             };
+
+        private KokoSim.Engine.Match.Timeline.Playback.PlaybackBallSegment BattedOf(
+            KokoSim.Engine.Match.Timeline.Playback.PitchToken pt, bool isLast)
+        {
+            var play = BattedPlayOf(pt, isLast);
             if (play == null) return null;
             // 打球タイムラインの先頭は必ず投球セグメント（TimelineBuilder）。その次が打球
             foreach (var s in play.Ball)

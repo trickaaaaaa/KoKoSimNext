@@ -4768,3 +4768,69 @@ captures:
     attempts: 1
     shots: [start+0.3, catch-0.6, catch, release]
     video: {from: start, to: end, fps: 6}
+
+  # ── 膝をついた打者が構えに戻ってから投手が動く（issue #3636）・強い打球では膝をつかない（issue #3637） ──
+  - id: lunge-next-miss-2x
+    name: "2倍速・空振りで膝をついたあとの次の球（右打者）"
+    scenario: lunge-miss-lab
+    manager: home
+    view: rig
+    speed: 2
+    attempts: 1
+    duel_seconds: 11
+    video: {from: start, to: end, fps: 24}
+  - id: lunge-next-miss-1x
+    name: "等速・空振りで膝をついたあとの次の球（右打者）"
+    scenario: lunge-miss-lab
+    manager: home
+    view: rig
+    speed: 1
+    attempts: 1
+    duel_seconds: 15
+    video: {from: start, to: end, fps: 24}
+  - id: lunge-next-miss-2x-L
+    name: "2倍速・空振りで膝をついたあとの次の球（左打者）"
+    scenario: lunge-miss-lab
+    manager: home
+    view: rig
+    speed: 2
+    attempts: 1
+    duel_seconds: 11
+    video: {from: start, to: end, fps: 24}
+    overrides: {DuelTuning.BatterForceLeftForCapture: true}
+  - id: lunge-next-foul-2x
+    name: "2倍速・ファウルで膝をついたあとの次の球"
+    scenario: lunge-foul-lab
+    manager: home
+    view: rig
+    speed: 2
+    attempts: 1
+    duel_seconds: 11
+    video: {from: start, to: end, fps: 24}
+  - id: lunge-next-chased-2x
+    name: "2倍速・野手が追うファウルで膝をついたあと、守備の画面から戻ったところ"
+    scenario: lunge-chased-foul-lab
+    manager: home
+    view: rig
+    speed: 2
+    attempts: 1
+    duel_seconds: 15
+    video: {from: start, to: end, fps: 24}
+  - id: lunge-gate-strong
+    name: "強い打球ではふつうのスイング"
+    scenario: lunge-strong-hit-lab
+    manager: home
+    view: rig
+    speed: 1
+    attempts: 1
+    duel_seconds: 11
+    video: {from: start, to: end, fps: 24}
+  - id: lunge-gate-weak
+    name: "弱い当たりでは膝をつくスイング"
+    scenario: lunge-weak-hit-lab
+    manager: home
+    view: rig
+    speed: 1
+    attempts: 1
+    duel_seconds: 11
+    video: {from: start, to: end, fps: 24}

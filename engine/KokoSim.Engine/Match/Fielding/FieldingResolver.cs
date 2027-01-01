@@ -149,6 +149,9 @@ public sealed record FieldingPlay
     /// </summary>
     public double? CatchMarginSeconds { get; init; }
 
+    /// <summary>打球の本当の初速[km/h]（<see cref="BattedBall.ExitVelocityKmh"/> の写し・表示専用・issue #3637）。判定には使わない。</summary>
+    public double? ExitSpeedKmh { get; init; }
+
     /// <summary>
     /// 平均的な野手での余裕[s]（守備の内訳の指標・issue #2071・設計書24 §3.3）。守備位置はそのままで全員の能力を50にした
     /// 野手が同じ打球を処理したときの余裕（正＝余裕あり・負＝間に合わない）。ゴロ＝一塁送球が走者より先に着く余裕、
@@ -430,7 +433,7 @@ public static class FieldingResolver
         IRandomSource rng)
     {
         var avg = new AverageInputs();
-        var play = ResolveCore(ball, field, aero, batter, fielders, coeff, rng, avg);
+        var play = ResolveCore(ball, field, aero, batter, fielders, coeff, rng, avg) with { ExitSpeedKmh = ball.ExitVelocityKmh };
         if (avg.Ground is not { } ground) return play;
         if (play is { IsFly: true, FoulFly: false, Class: BattedBallClass.Fly } && !ground.CrossedFence)
             play = play with { InfieldCatchMarginSeconds = InfieldCatchMargin(fielders, ground, coeff) };

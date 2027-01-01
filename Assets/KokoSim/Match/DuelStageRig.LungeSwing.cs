@@ -20,16 +20,22 @@ namespace KokoSim.Unity.Match
         /// <summary>同じ打席の、1つ前の球の球速[km/h]（打席の頭・出さない球は0）。球を放す前に渡す。</summary>
         public float PreviousPitchKmh { get; set; }
 
+        /// <summary>この球の打球の、engine が計算した本当の初速[km/h]（球を放す前に渡す。0＝不明・打球なし）。画面用の区間から測った速さは実際より遅く出る（issue #3637）。</summary>
+        public float BattedExitKmh { get; set; }
+
         /// <summary>
         /// 前へ出される球か。前の球よりずっと遅い球を、低めか外で振ったとき（遅い球で泳ぐのは engine の緩急と同じ向き・issue #2047）。
-        /// 空振り・ファウル・弱い当たりのどれでも出る＝体が前へ出たのを見ても、当たったかどうかは分からない。
+        /// 空振り・ファウル・弱い当たりのどれでも出る（ファウルも弱い当たりだけ・<paramref name="hitKmh"/> は engine の本当の初速・0＝不明）＝体が前へ出たのを見ても、当たったかどうかは分からない。
         /// </summary>
         internal static bool LungesAt(DuelPitchOutcome outcome, float kmh, float previousKmh, float plateX, float plateY, bool leftBatter, float hitKmh)
         {
             if (kmh <= 0f || previousKmh <= 0f || previousKmh - kmh < LgSlowerKmh || plateY > LgHighM) return false;
             if (plateY >= LgLowM && (leftBatter ? -plateX : plateX) <= LgOutsideM) return false;
-            return outcome == DuelPitchOutcome.SwingMiss || outcome == DuelPitchOutcome.FoulContact || (outcome == DuelPitchOutcome.InPlayContact && hitKmh > 0f && hitKmh <= LgWeakKmh);
+            return outcome == DuelPitchOutcome.SwingMiss || (outcome == DuelPitchOutcome.FoulContact && hitKmh <= LgWeakKmh) || (outcome == DuelPitchOutcome.InPlayContact && hitKmh > 0f && hitKmh <= LgWeakKmh);
         }
+
+        /// <summary>判定に使う打球の初速[km/h]。engine の本当の初速があればそれ、無ければ（撮影・テスト）区間から測った速さ。</summary>
+        internal static float GateKmh(float exitKmh, PlaybackBallSegment batted) => exitKmh > 0f ? exitKmh : HitKmh(batted);
 
         /// <summary>打球の出だしの速さ[km/h]（打球が無ければ0）。</summary>
         internal static float HitKmh(PlaybackBallSegment batted)

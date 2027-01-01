@@ -7187,6 +7187,7 @@ namespace KokoSim.Unity.Match
                 if (!_standingPreview && _batter.Animator != null && _batter.IdleClip != null && _batter.Clip == _batter.IdleClip)
                 {
                     SetActorClip(_batter, _batter.IdleClip, _batter.Time, _batter.IdleEndAt);
+                    RebaseActorXZ(_batter);   // 頭出しは構えの収録の横ずれ（数ミリ）まで足す。ふだんは毎コマ戻している（#291・issue #3653）
                     _batter.Speed = 1f;
                     FixBatterPose();
                     AlignBat();
