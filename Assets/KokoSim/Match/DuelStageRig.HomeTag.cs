@@ -286,9 +286,11 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>検査用: 描かれている捕手の腰の向き[度]と位置（ステージの座標）・球審がいま流している収録の名前。</summary>
-        internal float HomeTagHipsYawForTest(out Vector3 at)
+        internal float HomeTagHipsYawForTest(out Vector3 at) => HipsYawForTest(FieldPosition.Catcher, out at);
+        internal float TagHipsYawForTest(out Vector3 at) => HipsYawForTest(_ht?.Who ?? FieldPosition.Catcher, out at);   // 盗塁では塁で受ける野手
+        private float HipsYawForTest(FieldPosition who, out Vector3 at)
         {
-            var a = FielderActor(FieldPosition.Catcher); var hips = a.Animator.GetBoneTransform(HumanBodyBones.Hips); at = _root.transform.InverseTransformPoint(hips.position);
+            var a = FielderActor(who); var hips = a.Animator.GetBoneTransform(HumanBodyBones.Hips); at = _root.transform.InverseTransformPoint(hips.position);
             return DrawnBodyYaw(a, out float yaw, out _) ? yaw : float.NaN;
         }
         internal Vector2 HomeTagShoulderLineForTest()
@@ -306,6 +308,6 @@ namespace KokoSim.Unity.Match
 
         /// <summary>検査用: 捕手を受け持つ場面の時刻（捕る・触る）と、捕る瞬間に送球の来る向き[度]。無ければ false。</summary>
         internal bool HomeTagForTest(out float tCatch, out float tTouch, out float throwYaw, out bool isOut)
-        { tCatch = _ht?.TCatch ?? 0f; tTouch = _ht?.TTouch ?? 0f; throwYaw = _ht?.CatchYaw ?? 0f; isOut = _ht?.Out ?? false; return _ht is { Tag: true }; }
+        { tCatch = _ht?.TCatch ?? 0f; tTouch = _ht?.TTouch ?? 0f; throwYaw = _ht == null ? 0f : _ht.CatchYaw + _ht.Turn; isOut = _ht?.Out ?? false; return _ht is { Tag: true }; }
     }
 }

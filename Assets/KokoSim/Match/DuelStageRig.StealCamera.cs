@@ -6,7 +6,7 @@ using UnityEngine;
 namespace KokoSim.Unity.Match
 {
     /// <summary>
-    /// 二盗の見せ方（issue #3617・オーナー提案 2027-01-01）。二塁塁審のあたりから、捕手が投げる所 → こちらへ来る球 → 二塁のタッチと判定までを、
+    /// 二盗の見せ方（issue #3617・オーナー提案 2027-01-01「二塁塁審の視点から」）。二塁の横に置いたカメラから、捕手が投げる所 → こちらへ来る球 → 二塁のタッチと判定までを、
     /// 切らずに1つのカメラで追う。絵だけで、判定・時刻・球の道は変えない。成功と失敗で、判定の前のカメラは同じ。
     /// </summary>
     public sealed partial class DuelStageRig
@@ -24,6 +24,8 @@ namespace KokoSim.Unity.Match
         private const float ScBallUpShare = 0.5f;
         /// <summary>打者を、捕手の前からよけて立たせる量[m]。画面が切り替わる瞬間から外に立っている（映っている間に横へ滑らせない）。</summary>
         private const float ScBatterClearM = 0.55f;
+        /// <summary>球から二塁へ目を移す区間（届く何秒前から・何秒後まで）。早く振ると、球が画面の左へ外れる。</summary>
+        private const float ScToBaseFrom = 0.42f, ScToBaseTo = 0.04f;
         private static readonly Vector3 ScCatcherLook = new(0f, 1.0f, -0.6f), ScBaseLook = new(0.35f, 0.75f, 38.3f);
 
         private (float Release, float Arrive, float Tagged, Vector3 Miss)? _sc;   // 投げる・届く・触り終える時刻と、二塁から見た捕る所
@@ -81,7 +83,7 @@ namespace KokoSim.Unity.Match
                 b.y = cam.y + flat * Mathf.Tan(Mathf.Atan2(b.y - cam.y, flat) - half * ScBallUpShare);
                 look = Vector3.Lerp(look, b, Ssr(s.Release - 0.05f, s.Release + 0.35f, t));
             }
-            look = Vector3.Lerp(look, aim, Ssr(s.Arrive - 0.55f, s.Arrive - 0.05f, t));
+            look = Vector3.Lerp(look, aim, Ssr(s.Arrive - ScToBaseFrom, s.Arrive + ScToBaseTo, t));
             FramePreview(cam, look, 2f * Vector3.Distance(cam, look) * Mathf.Tan(half));
             ClearBatterForStealThrow();
         }
@@ -99,6 +101,16 @@ namespace KokoSim.Unity.Match
             if (!_bat.activeSelf && _gripHave) { _bat.SetActive(true); _bat.transform.SetPositionAndRotation(_gripBatP, _gripBatR); }   // 守備の場面へ入るとき、いったん消されている
             else _bat.transform.position += moved;
         }
+
+        /// <summary>検査用: このカメラを使っているか・カメラの位置と向きと画角・ステージの点が画面のどこに写るか（0〜1）・野手と走者の頭と足先・打者の横の位置・二塁塁審が出ているか。</summary>
+        internal bool StealCameraOnForTest => _sc != null;
+        internal Vector4 StealCameraPoseForTest { get { var e = _camera.transform.rotation.eulerAngles; return new Vector4(e.x, e.y, _camera.fieldOfView, _camera.transform.position.x); } }
+        internal Vector3 ViewportForTest(Vector3 stage) => _camera.WorldToViewportPoint(_root.transform.TransformPoint(stage));
+        internal (Vector3 Head, Vector3 Toe) FielderViewForTest(FieldPosition pos) => BodyView(FielderActor(pos));
+        internal (Vector3 Head, Vector3 Toe) RunnerViewForTest(int i) => BodyView(_runnerCast[i]);
+        private (Vector3, Vector3) BodyView(Actor a) => (_camera.WorldToViewportPoint(a.Animator.GetBoneTransform(HumanBodyBones.Head).position), _camera.WorldToViewportPoint(a.Animator.GetBoneTransform(HumanBodyBones.LeftToes).position));
+        internal float BatterXForTest => _batter.Go.transform.localPosition.x;
+        internal bool SecondUmpireShownForTest => _baseUmps[1]?.Go != null && _baseUmps[1].Go.activeInHierarchy;
 
         private void EndStealCamera()
         {
