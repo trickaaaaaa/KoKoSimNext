@@ -262,11 +262,11 @@ namespace KokoSim.Unity.Match
         /// <summary>手のねじれのうち、前腕の骨と、その先のひねり用の骨が受け持つ割合。</summary>
         private const float WpForearmShare = 0.3f, WpRollShare = 0.4f;
 
-        private WpArm WpArmOf(bool left) => left ? _wpArmL ??= WpFindArm(true) : _wpArmR ??= WpFindArm(false);
+        private WpArm WpArmOf(bool left) => left ? _wpArmL ??= WpFindArm(_pitcher, true) : _wpArmR ??= WpFindArm(_pitcher, false);
 
-        private WpArm WpFindArm(bool left)
+        private static WpArm WpFindArm(Actor who, bool left)
         {
-            Transform B(HumanBodyBones r, HumanBodyBones l) => _pitcher.Animator.GetBoneTransform(left ? l : r);
+            Transform B(HumanBodyBones r, HumanBodyBones l) => who.Animator.GetBoneTransform(left ? l : r);
             var a = new WpArm
             {
                 Left = left,
@@ -277,7 +277,7 @@ namespace KokoSim.Unity.Match
             };
             foreach (Transform c in a.Fore) if (c != a.Hand && c.name.EndsWith("Roll")) { a.Roll = c; a.RollHome = c.localRotation; }
             bool arm = false, hand = false;
-            foreach (var sk in _pitcher.Go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            foreach (var sk in who.Go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 int At(Transform t) => System.Array.IndexOf(sk.bones, t); var bp = sk.sharedMesh.bindposes; Quaternion R(int b) => bp[b].inverse.rotation;
                 int ic = At(a.Clavicle), iu = At(a.Upper), il = At(a.Fore), ih = At(a.Hand);

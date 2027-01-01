@@ -53,7 +53,9 @@ namespace KokoSim.Unity.Match
         /// <see cref="AlignBat"/> の直後に呼ぶ。<paramref name="fresh"/> は「骨をいま書き直したばかり」（頭出し・フェード開始など）。
         /// ポーズが進まないコマでは、直した手から <see cref="AlignBat"/> が採り直してバットがずれるので前のコマの位置へ戻す。
         /// </summary>
-        private void ApplyBatGrip(bool fresh = false)
+        private void ApplyBatGrip(bool fresh = false) { GripBat(fresh); if (fresh) TurnBatterArmRoll(true); }
+
+        private void GripBat(bool fresh)
         {
             BatGripWeightForTest = 0f;
             if (RunningToFirst || BatGripOff || _bat == null || _batter?.Animator == null || !_batter.Go.activeSelf || !_bat.activeSelf || _batOneHand
