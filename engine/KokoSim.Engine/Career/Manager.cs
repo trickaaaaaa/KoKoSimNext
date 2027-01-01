@@ -40,6 +40,9 @@ public sealed class Manager
     /// <summary>現在の学校での在任年数。転任のたび0にリセットされる（<see cref="CareerYears"/>と違い通算しない）。</summary>
     public int YearsAtSchool { get; set; }
 
+    /// <summary>教員のまま、監督就任の誘いを一度でも断ったか（issue #3630）。断る前の初めての誘いは必ず来て、断った後は時々来る。</summary>
+    public bool FreeInviteDeclined { get; set; }
+
     /// <summary>甲子園出場回数（フリー化資格判定）。</summary>
     public int KoshienAppearances { get; set; }
 

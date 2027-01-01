@@ -304,6 +304,9 @@ events:
             "senbatsu_berth_donation", "senbatsu_draw", "senbatsu_not_selected", "senbatsu_not_entered",
             // 春季大会の参加確認（issue #1813）。
             "spring_entry",
+            // 転任の判定の後の校長との会話（issue #3630）。IDは TransferTalk の定数で引く。
+            KokoSim.Engine.Career.TransferTalk.InvitedByKoshien, KokoSim.Engine.Career.TransferTalk.InvitedByFame,
+            KokoSim.Engine.Career.TransferTalk.Forced, KokoSim.Engine.Career.TransferTalk.Offer,
             // 21世紀枠で選ばれた年の専用の場面（issue #1866）。IDは SenbatsuAnnounceScene の定数で引く。
             SenbatsuAnnounceScene.CenturySelectedEventId,
             "booster_club_fund", "gear_broken", "local_company_support",

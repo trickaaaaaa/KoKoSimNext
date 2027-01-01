@@ -409,6 +409,8 @@ namespace KokoSim.Unity.Home
             else if (KokoSim.Unity.Shell.NewTeamService.Pending) ShowNewTeam();
             // 監督の節目の会話を読み終えたら、年度のまとめへ続ける（issue #3571）。
             else if (KokoSim.Unity.Shell.YearSummaryService.Pending) OpenYearSummary();
+            // 転任の経緯を話す校長との会話を読み終えたら、学校を選ぶ画面へ続ける（issue #3630）。
+            else if (KokoSim.Unity.Shell.ManagerTransferService.Pending) ShowTransferOffer();
             // 優勝して次の大会へ連鎖した試合: 試合後の会話を読み終えてから開幕バナーを出す（issue #1845）。
             else if (ResultFollowUp.AfterNovelClosed(_state.BannerPending)) ShowBanner();
             // 試合の日の説明（issue #1496）を読み終えたら、試合の開始確認へ続ける。
@@ -531,6 +533,9 @@ namespace KokoSim.Unity.Home
 
         private void ShowTransferOffer()
         {
+            // 先に校長との会話で経緯を伝える（issue #3630）。読み終えたら OnNovelClosed がここへ戻り、選ぶ画面が開く。
+            KokoSim.Unity.Shell.ManagerTransferService.RaiseTalk();
+            if (KokoSim.Unity.Shell.ManagerTransferService.TalkWaiting && TryShowEvent()) return;
             if (_transferOffer == null || _transferOffer.Open(KokoSim.Unity.Shell.ManagerTransferService.BuildView())) return;
             // 候補が組めなかった（想定外）＝導線を閉じて通常進行へ戻す。
             KokoSim.Unity.Shell.ManagerTransferService.Clear();

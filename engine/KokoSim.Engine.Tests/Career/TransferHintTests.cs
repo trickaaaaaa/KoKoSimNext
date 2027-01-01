@@ -102,6 +102,17 @@ public sealed class TransferHintTests
         Assert.Equal(TransferHintTier.Low, TransferHint.TierFor(Teacher(34), c));
     }
 
+    /// <summary>就任の誘いを断って教員のままでいる監督には、また転任の抽選があるので、前触れの会話も出る（issue #3630）。</summary>
+    [Fact]
+    public void TierFor_ComesBack_AfterDecliningAnInvitation()
+    {
+        var m = Teacher(63);
+        m.KoshienAppearances = C.FreeKoshienThreshold;
+        Assert.Null(TransferHint.TierFor(m, C));
+        m.FreeInviteDeclined = true;
+        Assert.Equal(TransferHintTier.Mid, TransferHint.TierFor(m, C));
+    }
+
     [Fact]
     public void TierFor_DoesNotTouchTheManager()
     {

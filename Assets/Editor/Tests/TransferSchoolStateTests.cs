@@ -28,7 +28,7 @@ namespace KokoSim.EditorTests
             ManagerTransferService.Restore(new SaveState
             {
                 ManagerTransferPending = true,
-                ManagerTransferKind = (int)TransferEventKind.BecameFreeAgent,
+                ManagerTransferKind = (int)TransferEventKind.TeacherInvited,
                 ManagerTransferCandidates = new List<TransferCandidate>
                 {
                     new TransferCandidate(target.Id, target.Name, target.PrefectureId, target.DistrictId, target.Strength, target.Fame),
@@ -105,7 +105,7 @@ namespace KokoSim.EditorTests
             ManagerTransferService.Restore(new SaveState
             {
                 ManagerTransferPending = true,
-                ManagerTransferKind = (int)TransferEventKind.BecameFreeAgent,
+                ManagerTransferKind = (int)TransferEventKind.TeacherInvited,
                 ManagerTransferCandidates = new List<TransferCandidate>(),
             });
             Assert.IsTrue(ManagerTransferService.Confirm(null));

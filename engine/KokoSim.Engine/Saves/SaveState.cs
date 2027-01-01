@@ -180,6 +180,8 @@ public sealed class SaveState
     // --- 監督オファー待ち（設計書04 §1.3・転任システム。v18 で追加） ---
     /// <summary>年度末の転任判定の結果、プレイヤーの選択待ちか。</summary>
     public bool ManagerTransferPending { get; set; }
+    /// <summary>選ぶ画面の前の校長との会話を出したか（issue #3630）。前の版のセーブには無い＝まだ（読んだら1回だけ会話を出す）。</summary>
+    public bool ManagerTransferTalked { get; set; }
     /// <summary><see cref="TransferEventKind"/> の int 値。Pending=false のときは無効。</summary>
     public int ManagerTransferKind { get; set; }
     /// <summary>提示中の移籍先候補（残留可否は <see cref="ManagerTransferKind"/> から導く）。</summary>

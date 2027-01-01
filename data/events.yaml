@@ -2472,6 +2472,151 @@ events:
           - who: team_manager
             say: "お願いする相手は、主将じゃなくて部費です。"
 
+  # ── 3月の転任の判定の後、学校を選ぶ画面の前に出す校長との会話（issue #3630・設計書04 §1.3） ──
+  # 積むのは ManagerTransferService.RaiseTalk（年度のまとめの後・1回だけ）。教員への就任の誘いは、甲子園に出たか評判が広まったかで分ける。
+  # 教員への就任の誘いは4つを必ず伝える: ほかの県の学校から監督就任の誘いが来ている／受けると教員を離れてその学校の監督になる／
+  # 受けると辞令での転任が無くなる／教員のままでいてもよい。「フリー監督になりました」と告げない（オーナー指示 2027-01-01）。
+  # 一度断った後もまた来るので、「初めて」とは言わない。
+  # 強制の転任は3つ: 転任が決まった／断れない／部員とはここで別れる（2月の principal_talk の続きとして読める文にする）。
+  # 監督には喋らせない。「名声」の語・数字・確率は出さない。
+  - id: transfer_talk_invite_koshien
+    kind: System
+    scene: office
+    text: "ほかの県の学校から、監督就任の誘いが来た。"
+    variants:
+      - lines:
+          - who: narration
+            say: "校長室に呼ばれた。今日のお茶には、ようかんが付いている。"
+          - who: principal
+            say: "{koshien}に出てから、先生の評判がすごいんです。ほかの県の学校から、監督就任の誘いが来ていますよ。"
+          - who: principal
+            say: "受ければ、教員を離れて、その学校の監督になります。もう、辞令で転任になることはありません。"
+          - who: principal
+            say: "もちろん、教員のままでいてくださってもかまいません。今の部員たちと、来年も一緒にやれます。"
+          - who: narration
+            say: "封筒の束のいちばん上に、なぜか今の学校の封筒が載っていた。"
+      - lines:
+          - who: principal
+            say: "先生、ほかの県の学校から、監督就任の誘いが来ていますよ。{koshien}での戦いぶりが評判なんです。"
+          - who: team_manager
+            say: "それって、監督がよその学校に行っちゃうってことですか。"
+          - who: principal
+            say: "受ければ、そうなります。教員を離れて、あちらの監督になるので、辞令の転任はなくなります。"
+          - who: principal
+            say: "教員のままで、うちに残ってもいいんです。私としては、そちらをおすすめしますが。"
+          - who: narration
+            say: "校長は手紙の束を渡しかけて、一度引っこめた。"
+      - lines:
+          - who: principal
+            say: "さっきお電話がありました。{koshien}に出た先生に、ぜひ監督に来てほしいという就任の誘いです。ほかの県の学校ですよ。"
+          - who: principal
+            say: "受ければ、教員を離れてその学校の監督です。辞令の転任はなくなります。"
+          - who: principal
+            say: "教員のままでいてくださってもいいんですよ。"
+          - who: team_manager
+            say: "校長先生、電話のメモが「残ってほしい」になってます。"
+  - id: transfer_talk_invite_fame
+    kind: System
+    scene: office
+    text: "ほかの県の学校から、監督就任の誘いが来た。"
+    variants:
+      - lines:
+          - who: narration
+            say: "校長室に呼ばれた。机いっぱいに、新聞の切り抜きが並んでいる。"
+          - who: principal
+            say: "先生の名前は、よその県にも知られるようになりました。ほかの県の学校から、監督就任の誘いが来ていますよ。"
+          - who: principal
+            say: "受ければ、教員を離れて、その学校の監督になります。もう、辞令で転任になることはありません。"
+          - who: principal
+            say: "もちろん、教員のままでいてくださってもかまいません。今の部員たちと、来年も一緒にやれます。"
+          - who: narration
+            say: "切り抜きの半分は、校長が写っている写真だった。"
+      - lines:
+          - who: principal
+            say: "先生、このごろ、よその校長に会うたびに先生のことを聞かれるんですよ。"
+          - who: principal
+            say: "とうとう、ほかの県の学校から監督就任の誘いが来てしまいました。"
+          - who: team_manager
+            say: "受けたら、もう転任の辞令は来ないんですよね。"
+          - who: principal
+            say: "ええ、教員を離れますから。でも、教員のままでいるのも自由です。残る人には、いいお茶を出します。"
+      - lines:
+          - who: principal
+            say: "さっきお電話がありました。先生に、ぜひ監督に来てほしいという就任の誘いです。ほかの県の学校ですよ。"
+          - who: principal
+            say: "受ければ、教員を離れてその学校の監督です。辞令の転任はなくなります。"
+          - who: principal
+            say: "教員のままでいてくださってもいいんですよ。"
+          - who: team_manager
+            say: "校長先生、電話のメモが「残ってほしい」になってます。"
+  - id: transfer_talk_forced
+    kind: System
+    scene: office
+    text: "校長に呼ばれた。転任が決まった。"
+    variants:
+      - lines:
+          - who: narration
+            say: "校長室に呼ばれた。机の上の人事の書類は、もう封が切ってある。"
+          - who: principal
+            say: "辞令が出ました。先生には、この春から県内の別の学校へ移っていただきます。"
+          - who: principal
+            say: "残してほしいと頼んだんですが、決まったことは変えられないそうです。"
+          - who: principal
+            say: "部員たちとは、ここでお別れになります。最後に顔を見せてやってください。"
+          - who: narration
+            say: "グラウンドへ行くと、部員たちがいつもより丁寧に整備をしていた。"
+      - lines:
+          - who: principal
+            say: "先生、すみません。転任が決まってしまいました。"
+          - who: team_manager
+            say: "断れないんですか。"
+          - who: principal
+            say: "断れません。県の人事ですから、私が頼んでもだめでした。部員たちは、この学校に残ります。"
+          - who: narration
+            say: "校長はそう言って、部室の鍵を受け取った。まだ練習が残っている。"
+      - lines:
+          - who: narration
+            say: "廊下で、校長が封筒を持ったまま行ったり来たりしている。"
+          - who: principal
+            say: "渡しづらくて、朝からこうしていました。転任の辞令です。行き先はもう決まっていて、お断りはできません。"
+          - who: principal
+            say: "部員たちとも、ここでお別れになります。"
+          - who: team_manager
+            say: "監督の荷物、段ボールに詰めておきました。ほとんど野球の本でした。"
+  - id: transfer_talk_offer
+    kind: System
+    scene: office
+    text: "ほかの学校から、監督の誘いが来た。"
+    variants:
+      - lines:
+          - who: narration
+            say: "校長が、分厚い封筒を持ってやってきた。"
+          - who: principal
+            say: "よその学校から、監督をお願いしたいという手紙です。"
+          - who: principal
+            say: "うちに残ってくださって、まったくかまいません。返事だけは出してくださいね。"
+      - lines:
+          - who: principal
+            say: "先生、ほかの県の学校から誘いが来ています。"
+          - who: team_manager
+            say: "校長先生、手紙を裏返しに置かないでください。"
+          - who: principal
+            say: "残るのも自由ですからね。自由ですけど。"
+      - lines:
+          - who: narration
+            say: "机の上に、見慣れない学校の案内が積んである。"
+          - who: principal
+            say: "監督に来てほしいという学校からです。見るだけ見てください。"
+          - who: principal
+            say: "もちろん、このままうちで続けてくださってもいいんですよ。"
+      - lines:
+          - who: principal
+            say: "さっきの電話、よその学校の校長でした。先生に来てほしいそうです。"
+          - who: principal
+            say: "うちに残ってもいいんですよと、先方にも言っておきました。"
+          - who: team_manager
+            say: "それ、先方に言うことじゃないと思います。"
+
   # ドラフトの場面（issue #1731）。指名の確定（10月4週目＝SeasonCalendar.DraftWeek）で**1場面だけ**積む。
   # 会議の様子 → 指名の結果、を1つにまとめ、結果は最終行に全員ぶん並べる（HomeState でなく DraftService が積む）。
   # 型は4つ: draft_scene_none（3年に候補が1人もいない・短く流す）／_nominated（全員指名）／_missed（全員漏れ）／_mixed（混在）。

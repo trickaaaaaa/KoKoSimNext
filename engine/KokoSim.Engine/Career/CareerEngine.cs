@@ -119,7 +119,7 @@ public static class CareerEngine
 
             var transferred = false;
 
-            // フリー化資格（設計書04 §1.3）。
+            // 監督就任の誘い（設計書04 §1.3）。この統計シムの監督は、初めての誘いを必ず受けてフリーになる（実ゲームは断って教員のままでもよい・issue #3630）。
             if (manager.Status == ManagerStatus.Teacher &&
                 (manager.KoshienAppearances >= c.FreeKoshienThreshold || manager.Fame >= c.FreeFameThreshold))
             {

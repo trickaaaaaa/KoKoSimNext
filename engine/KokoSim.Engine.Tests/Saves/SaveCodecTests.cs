@@ -34,10 +34,14 @@ public sealed class SaveCodecTests
         // issue #777: フリー監督の身分がロードで教員へ戻ると、翌年またフリー化資格が出る。
         var state = SaveTestFixtures.BuildRichState();
         state.Manager.Status = KokoSim.Engine.Career.ManagerStatus.Free;
+        state.Manager.FreeInviteDeclined = true;       // 断ったことを忘れると、次の年に「必ず来る初めての誘い」がまた出る（issue #3630）
+        state.ManagerTransferTalked = true;            // 校長との会話を読み直しで二重に出さない
 
         Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var s, out var err), err);
 
         Assert.Equal(KokoSim.Engine.Career.ManagerStatus.Free, s.Manager.Status);
+        Assert.True(s.Manager.FreeInviteDeclined);
+        Assert.True(s.ManagerTransferTalked);
     }
 
     [Fact]

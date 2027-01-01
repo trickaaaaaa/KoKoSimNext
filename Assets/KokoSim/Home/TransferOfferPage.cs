@@ -107,7 +107,7 @@ namespace KokoSim.Unity.Home
 
             // 強制転任では残れない＝ボタンの場所だけ空ける（隣のカードと高さをそろえる）
             if (now && !_view.CanStay) { column.Add(Box("xo-gap")); return column; }
-            var go = new Button(() => _onDecide?.Invoke(s.SchoolId)) { text = now ? "残る" : "この学校へ行く" };
+            var go = new Button(() => _onDecide?.Invoke(s.SchoolId)) { text = now ? _view.StayLabel : "この学校へ行く" };
             go.name = now ? "xo-stay" : "xo-go-" + s.SchoolId;
             go.AddToClassList("xo-go");
             go.AddToClassList("f-body-bd");
