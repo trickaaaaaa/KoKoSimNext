@@ -78,7 +78,7 @@ public static class SummerPrefectureProfile
     {
         var prefs = (prefectures ?? MeasuredPrefectures).ToHashSet();
         var coeff = new NationCoefficients();
-        var schedule = new TournamentSchedule();
+        var schedule = new TournamentSchedule().For(TournamentKind.Summer);
         var rules = new ModernRules();
         var nation = NationGenerator.Generate(HomeRunMeasurement.Vocab(), coeff, new Xoshiro256Random(NationSeed));
         var ctx = rules.ApplyTo(GameSimulation.BuildContext(coefficientsPath) with

@@ -5843,6 +5843,37 @@ screens:
       - wait: 5
       - shot: 06-school
 
+  # 夏の県大会で勝った後の「次の試合」。1回戦の後は4〜7日、2回戦の後は3〜5日先になる（issue #3616）
+  - id: summer-gap-3616
+    name: "夏の県大会: 序盤の2試合に勝った後の次の試合の日（大会・全国とホーム。issue #3616）"
+    steps:
+      - new_game: {seed: 1, prefecture: 25}   # 京都（81校）。既定の神奈川は200校級で、日程を変えない
+      - boost_roster: 95
+      - advance_to_kind: Summer
+      - call: EventService.Clear()
+      - advance_to_match_day: ""
+      - read: =GameSession.Current.TournamentDay
+      - call: GameSession.Current.PlayMatch()
+      - read: =GameSession.Current.Runner.NextMatchDay
+      - read: =GameSession.Current.NextMatchDateLabel
+      - call: GameSession.Current.ConsumeBanner()
+      - call: EventService.Clear()
+      - show: HomeDashboard
+      - wait: 8
+      - shot: 01-home
+      - show: TournamentPreview
+      - wait: 4000ms
+      - shot: 02-hub
+      - advance_to_match_day: ""
+      - read: =GameSession.Current.TournamentDay
+      - call: GameSession.Current.PlayMatch()
+      - read: =GameSession.Current.Runner.NextMatchDay
+      - call: GameSession.Current.ConsumeBanner()
+      - call: EventService.Clear()
+      - show: TournamentPreview
+      - wait: 4000ms
+      - shot: 03-hub-after-second
+
   # スカウトで来た子（印・出身・訪問の足あと・寸評）と、交わした約束。本物の週送りで4月まで進める。
   # 約束は 4番／無し／1年から試合に出す（いちばん長い名前）／寮（寮が無いので入部した日に破れる）
   - id: freshman-showcase-scouted

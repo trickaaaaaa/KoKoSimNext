@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using KokoSim.Engine.Nation.Tournaments;
@@ -276,6 +277,94 @@ public sealed class TournamentScheduleTests
                 if (days[i] - days[i - 1] == 1) backToBack++;
         }
         Assert.True(backToBack > 0, "連日が一度も起きない＝分散が効いていない");
+    }
+
+    // ── 夏の県大会だけ、序盤の回戦の後を空ける（issue #3616） ──────
+
+    private static readonly TournamentSchedule Summer = S.For(TournamentKind.Summer);
+
+    private static int RoundsFor(int field) => (int)Math.Ceiling(Math.Log2(field));
+
+    /// <summary>1回戦に出た校の、次戦までの日数（全カード。不戦勝の枠も含む）。</summary>
+    private static List<int> Gaps(TournamentSchedule s, int field, int round)
+    {
+        var total = RoundsFor(field);
+        return Enumerable.Range(0, CardsIn(total, round))
+            .Select(i => s.MatchDay(total, round + 1, i / 2, CardsIn(total, round + 1), field)
+                       - s.MatchDay(total, round, i, CardsIn(total, round), field)).ToList();
+    }
+
+    /// <summary>1回戦の後は4〜7日、2回戦の後は3〜5日（オーナー決定 2027-01-01）。</summary>
+    [Theory]
+    [InlineData(25)]
+    [InlineData(30)]
+    [InlineData(50)]
+    [InlineData(64)]
+    [InlineData(65)]
+    [InlineData(100)]
+    [InlineData(112)]
+    public void Summer_EarlyRounds_AreSpacedOut(int field)
+    {
+        Assert.All(Gaps(Summer, field, 0), g => Assert.InRange(g, 4, 7));
+        Assert.All(Gaps(Summer, field, 1), g => Assert.InRange(g, 3, 5));
+    }
+
+    /// <summary>余裕の足りない県は、決勝が7月31日に収まる分だけ1回戦の後を空ける。</summary>
+    [Theory]
+    [InlineData(144, 2)]
+    [InlineData(174, 2)]
+    [InlineData(184, 1)]
+    public void Summer_BigPrefectures_GetOnlyTheDaysThatFit(int field, int added)
+    {
+        Assert.Equal(Gaps(S, field, 0).Select(g => g + added), Gaps(Summer, field, 0));
+        Assert.Equal(Gaps(S, field, 1), Gaps(Summer, field, 1));
+        Assert.Equal(Summer.SummerLastDay, Summer.FinalDay(8, field));
+    }
+
+    /// <summary>200校級は今のまま。夏の県大会以外は、どの大会も変えない。</summary>
+    [Fact]
+    public void Summer_LeavesTheBiggestPrefectures_AndOtherTournamentsAlone()
+    {
+        for (var round = 0; round < 8; round++)
+            for (var card = 0; card < CardsIn(8, round); card++)
+                Assert.Equal(S.MatchDay(8, round, card, CardsIn(8, round), 200), Summer.MatchDay(8, round, card, CardsIn(8, round), 200));
+        foreach (TournamentKind kind in Enum.GetValues(typeof(TournamentKind)))
+            if (kind != TournamentKind.Summer) Assert.Equal(S, S.For(kind));
+    }
+
+    /// <summary>
+    /// どの出場校数でも、夏の決勝は7月中。試合日は今までより前に戻らない（大会の途中のセーブを読んでも、次戦が前の試合より
+    /// 前の日にならない）。準々決勝からの形（同日開催＋休養日）も変わらない。
+    /// </summary>
+    [Fact]
+    public void Summer_EndsInJuly_AndNeverMovesAGameEarlier()
+    {
+        for (var field = 17; field <= 200; field++)
+        {
+            var total = RoundsFor(field);
+            Assert.Equal(7, TournamentDate.DateOf(Summer, TournamentKind.Summer, Summer.FinalDay(total, field)).Month);
+            for (var round = 0; round < total; round++)
+                for (var card = 0; card < CardsIn(total, round); card++)
+                    Assert.True(Summer.MatchDay(total, round, card, CardsIn(total, round), field) >= S.MatchDay(total, round, card, CardsIn(total, round), field),
+                        $"{field}校 {round + 1}回戦 カード{card} が前へ動いた");
+            Assert.Equal(S.FinalDay(total, field) - S.RoundStartDay(total, total - 3, field),
+                Summer.FinalDay(total, field) - Summer.RoundStartDay(total, total - 3, field));
+        }
+    }
+
+    /// <summary>1日の試合数の上限は、2回戦を2日に詰める県でも守る。</summary>
+    [Fact]
+    public void Summer_KeepsTheDailyCap()
+    {
+        foreach (var field in new[] { 64, 100, 128 })
+        {
+            var total = RoundsFor(field);
+            for (var round = 1; round < total - 3; round++)
+            {
+                var perDay = Enumerable.Range(0, CardsIn(total, round)).GroupBy(i => Summer.MatchDay(total, round, i, CardsIn(total, round), field));
+                Assert.All(perDay, d => Assert.True(d.Count() <= Summer.MaxGamesPerDay, $"{field}校 {round + 1}回戦"));
+            }
+        }
     }
 
     // ── 実月日（issue #583「日付表示は実月日」） ───────────────
