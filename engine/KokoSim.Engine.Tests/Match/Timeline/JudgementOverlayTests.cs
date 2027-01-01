@@ -322,6 +322,63 @@ public sealed class JudgementOverlayTests
         Assert.Equal(JudgementKind.Fair, j.Kind);
     }
 
+    // --- 塁より手前で弾んだ打球は、弾んだ所でなく、一塁・三塁の横を通る所（その前に捕ったら捕った所）で見る（issue #3620） ---
+
+    /// <summary>センターから bearingDeg 度の方向で、本塁のすぐ前に弾み、そのまま外野まで抜ける安打。</summary>
+    private static FieldingPlay BouncesInFrontOfThePlate(double bearingDeg, BattedBallClass ballClass = BattedBallClass.Grounder)
+    {
+        var (sin, cos) = Math.SinCos(bearingDeg * Math.PI / 180.0);
+        return FieldingPlayFixtures.OutfieldHit(
+            bearingDeg < 0 ? FieldPosition.LeftField : FieldPosition.RightField,
+            landingX: 1.2 * sin, landingZ: 1.2 * cos, fieldedAtSeconds: 3.0, fieldedX: 60.0 * sin, fieldedZ: 60.0 * cos,
+            hangTimeSeconds: 0.04, apexHeightM: 1.0, ballClass: ballClass, throughInfield: true, bounceApexHeightM: 1.0, bounceCount: 3);
+    }
+
+    private static PlayTimeline Build(FieldingPlay play) => TimelineBuilder.BuildBattedBall(
+        play, Field.StandardAlignment(), Field, null, runnersOn: false,
+        TimelineBuilder.DescribeResult(play), closeCallMarginSeconds: 0.15, closeFlyMarginSeconds: 0.15);
+
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(-15.0)]
+    [InlineData(30.0)]
+    [InlineData(-41.0)]   // 塁の横でラインまで約1.9m＝しきい値の外
+    public void BuildBattedBall_BouncesInFrontOfThePlate_AwayFromTheLine_NoFair(double bearingDeg)
+    {
+        Assert.Empty(Build(BouncesInFrontOfThePlate(bearingDeg)).Judgements);
+        Assert.Empty(Build(BouncesInFrontOfThePlate(bearingDeg, BattedBallClass.Bouncer)).Judgements);
+    }
+
+    [Theory]
+    [InlineData(43.0)]
+    [InlineData(-44.0)]
+    public void BuildBattedBall_BouncesInFrontOfThePlate_DownTheLine_FiresAsFair_WhenItPassesTheBag(double bearingDeg)
+    {
+        var tl = Build(BouncesInFrontOfThePlate(bearingDeg));
+        var j = Assert.Single(tl.Judgements);
+        Assert.Equal(JudgementKind.Fair, j.Kind);
+        // その時刻に、絵の球が一塁（三塁）の横にいる
+        var ball = PlaybackEvaluator.BallAt(PlayTimelineAdapter.ToPlaybackPlay(tl), j.T);
+        Assert.NotNull(ball);
+        Assert.Equal(Field.BaseDistanceM, (Math.Abs(ball!.Value.X) + ball.Value.Y) / Math.Sqrt(2.0), 2);
+    }
+
+    [Theory]
+    [InlineData(1.0, true)]    // 捕った所でラインまで1.0m
+    [InlineData(3.0, false)]   // 3.0m＝際どくない
+    public void BuildBattedBall_FieldedBeforeTheBag_IsJudgedWhereItWasFielded(double lineM, bool fair)
+    {
+        // 三塁の手前20mで捕って、一塁は余裕でセーフ（際どい判定なし）
+        var (x, z) = NearLinePoint(lineM, rangeM: 20.0);
+        var play = FieldingPlayFixtures.InfieldGrounder(
+            FieldPosition.ThirdBase, fieldedX: -x, fieldedZ: z, fieldedAtSeconds: 2.2, throwArriveSeconds: 5.2,
+            batterToFirstSeconds: 4.2, result: BattedBallResult.Single, landingX: -x * 0.05, landingZ: z * 0.05, hangTimeSeconds: 0.05);
+        var j = Build(play).Judgements;
+        if (!fair) { Assert.Empty(j); return; }
+        Assert.Equal(JudgementKind.Fair, Assert.Single(j).Kind);
+        Assert.Equal(TimelineBuilder.ContactAt + 2.2, j[0].T, 6);
+    }
+
     [Fact]
     public void BuildBattedBall_RoutineCatch_StaysOut_NeverFair()
     {

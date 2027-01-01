@@ -256,6 +256,18 @@ public sealed record EndpointBallSegment : PlaybackBallSegment
         return k * u + (1.0 - k) * u * u;
     }
 
+    /// <summary>水平の進みが <paramref name="progress"/>（0〜1）になる時刻（<see cref="HorizontalProgress"/> の逆。進みは減らないので二分で探す）。</summary>
+    internal double TimeAtProgress(double progress)
+    {
+        double lo = 0.0, hi = 1.0;
+        for (var i = 0; i < 40; i++)
+        {
+            var mid = (lo + hi) / 2.0;
+            if (HorizontalProgress(mid) < progress) lo = mid; else hi = mid;
+        }
+        return T0 + (T1 - T0) * hi;
+    }
+
     public static EndpointBallSegment From(BallSegment s)
         => new(s.Kind, s.T0, s.T1, s.From, s.To, s.ApexHeightM, s.LaunchHeightM)
         {
