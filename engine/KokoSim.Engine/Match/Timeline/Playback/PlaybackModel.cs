@@ -156,6 +156,10 @@ public sealed record PlaybackRun(double T0, double T1, PlaybackVec From, Playbac
     /// </summary>
     public bool Returning { get; init; }
     /// <summary>
+    /// 表示専用（issue #3608）: 送球との勝負で必ず滑り込むレッグ（盗塁）。<see cref="RunnerLeg.Slide"/> をそのまま運ぶ。
+    /// </summary>
+    public bool Slide { get; init; }
+    /// <summary>
     /// 表示専用（issue #1765）: 一塁を回った打者走者が一塁へ歩いて戻るレッグ。<see cref="RunnerLeg.WalkBack"/> をそのまま運ぶ。
     /// </summary>
     public bool WalkBack { get; init; }

@@ -787,7 +787,7 @@ public static class CameraPlanBuilder
         PlaybackRun? found = null;
         foreach (var runner in play.Runners)
             foreach (var seg in runner.Segs)
-                if ((seg.OutAtEnd || seg.CloseCall) && t >= seg.T0 && t <= seg.T1)
+                if ((seg.OutAtEnd || seg.CloseCall || seg.Slide) && t >= seg.T0 && t <= seg.T1)
                     found = seg;
         return found;
     }

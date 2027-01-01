@@ -72,6 +72,68 @@ public sealed class StealSafeJudgementTests
     }
 }
 
+/// <summary>捕手が送球した盗塁は、セーフでもアウトでも滑り込む（issue #3608）。滑るかどうか・カメラで、判定の前に結果が分からない。</summary>
+public sealed class StealSlideTests
+{
+    private static readonly BaserunningCoefficients C = new();
+    private static readonly FieldGeometry Field = new();
+    private static readonly Player Runner = new() { Speed = 80, Steal = 75 };
+    private static readonly Player Catcher = new() { Position = FieldPosition.Catcher, ArmStrength = 60 };
+
+    [Theory]
+    [InlineData(StealTarget.Second, StealResult.Safe)]
+    [InlineData(StealTarget.Second, StealResult.CaughtStealing)]
+    [InlineData(StealTarget.Third, StealResult.Safe)]
+    [InlineData(StealTarget.Third, StealResult.CaughtStealing)]
+    public void Stealer_AlwaysSlides(StealTarget target, StealResult result)
+    {
+        var tl = TimelineBuilder.BuildSteal(Runner, Catcher, result, C, Field, target);
+        Assert.True(tl.Runners.Single().Slide);
+        Assert.True(PlayTimelineAdapter.ToPlaybackPlay(tl).Runners.Single().Segs.Single().Slide);
+    }
+
+    [Fact]
+    public void OtherRunnerOfADoubleSteal_DoesNotSlide()
+    {
+        var home = TimelineBuilder.BuildSteal(Runner, Catcher, StealResult.Safe, C, Field, doubleStealScorer: Runner);
+        var second = TimelineBuilder.BuildSteal(Runner, Catcher, StealResult.Safe, C, Field, StealTarget.Third, trailingRunner: Runner);
+        foreach (var tl in new[] { home, second })
+        {
+            Assert.True(tl.Runners.Single(r => r.Label == "走").Slide);
+            Assert.False(tl.Runners.Single(r => r.Label == "重盗").Slide);
+        }
+    }
+
+    /// <summary>同じ秒の盗塁なら、走者が着くまでのカメラは成功でも失敗でも同じ。</summary>
+    [Fact]
+    public void CameraBeforeTheArrival_IsTheSameForSafeAndOut()
+    {
+        var safe = PlayTimelineAdapter.ToPlaybackPlay(TimelineBuilder.BuildSteal(Runner, Catcher, StealResult.Safe, C, Field,
+            runnerSeconds: 3.6, defenseSeconds: 3.7));
+        var run = safe.Runners.Single();
+        var caught = safe with { Runners = new[] { run with { Segs = run.Segs.Select(s => s with { OutAtEnd = true }).ToArray() } } };
+        var planSafe = CameraPlanBuilder.Build(safe);
+        var planCaught = CameraPlanBuilder.Build(caught);
+        for (var t = 0.0; t < 3.6; t += 0.1)
+            Assert.Equal(CameraEvaluator.ViewportAt(planCaught, t), CameraEvaluator.ViewportAt(planSafe, t));
+    }
+
+    /// <summary>受け手と球の終点は、ベースの真ん中から、走者の来る側と反対へ外れる（滑り込んだ走者と重ならない）。</summary>
+    [Theory]
+    [InlineData(StealTarget.Second, FieldPosition.Shortstop)]
+    [InlineData(StealTarget.Third, FieldPosition.ThirdBase)]
+    public void Receiver_StandsPastTheBag(StealTarget target, FieldPosition receiver)
+    {
+        var tl = TimelineBuilder.BuildSteal(Runner, Catcher, StealResult.Safe, C, Field, target);
+        var leg = tl.Runners.Single();
+        var at = tl.Moves.Single(m => m.Role == receiver).To;
+        double Dist(TimelinePoint a, TimelinePoint b) => System.Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));
+        Assert.Equal(TimelineBuilder.StealReceiverPastBagM, Dist(at, leg.To), 6);
+        Assert.Equal(Dist(leg.From, leg.To) + TimelineBuilder.StealReceiverPastBagM, Dist(leg.From, at), 6);
+        Assert.Equal(at, tl.Ball[^1].To);
+    }
+}
+
 /// <summary>撮影用の強制: 走者二塁のみで StealSuccess/StealCaught を予約すると三盗が起きる（issue #1790）。</summary>
 public sealed class ForcedThirdStealTests
 {
