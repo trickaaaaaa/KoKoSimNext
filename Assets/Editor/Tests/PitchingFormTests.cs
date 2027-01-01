@@ -347,6 +347,19 @@ namespace KokoSim.EditorTests
             StringAssert.Contains("球を離す瞬間の手が", Bad(new PitchingForm { ReleaseShift = PitchingForm.MinReleaseShift }), "腕が振られる前に離している");
         }
 
+        /// <summary>両手が割れた後は手ごとに測る。離れた両手の間に太ももがあっても鳴らず、どちらかの手が入れば鳴る。</summary>
+        [Test]
+        public void HandsToThigh_MeasuresEachHand_OnceTheyAreApart()
+        {
+            float Gap(Vector3 glove, Vector3 hand) => PitchingFormChecks.HandsToThigh(new PitchingFormSample
+                { StrideHip = new Vector3(0.05f, 0.95f, 0f), StrideKnee = new Vector3(0.35f, 0.80f, 0f), GloveHand = glove, ThrowHand = hand });
+            Vector3 ahead = new Vector3(0.2f, 1.0f, 0.4f), behind = new Vector3(0.1f, 0.9f, -0.35f), onThigh = new Vector3(0.2f, 0.90f, 0f);
+            Assert.Greater(Gap(ahead, behind), 0.30f, "太ももの両側に手がある");
+            Assert.Less(Gap(onThigh, behind), 0.10f, "グラブが太ももに入った");
+            Assert.Less(Gap(ahead, onThigh), 0.10f, "投げる手が太ももに入った");
+            Assert.Less(Gap(new Vector3(0.2f, 0.88f, 0.10f), new Vector3(0.2f, 0.88f, -0.10f)), 0.05f, "組んだ両手の間に太ももがある");
+        }
+
         // ===== 窓 =====
 
         /// <summary>点を引っぱると、その点が引っぱった方へ動く（全部の点・右投げと左投げ）。</summary>
