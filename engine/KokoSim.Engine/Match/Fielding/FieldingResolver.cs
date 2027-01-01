@@ -1261,6 +1261,7 @@ public static class FieldingResolver
     internal static double FielderReachSeconds(
         Fielder f, Vector3D to, double radius, double ballSpeedMps, FieldingCoefficients coeff, double readSeconds = 0.0)
     {
+        if (IsDrifting(f)) return DriftingReachSeconds(f, to, radius, ballSpeedMps, coeff, readSeconds);
         var dx = to.X - f.Location.X;
         var dz = to.Z - f.Location.Z;
         var dist = Math.Sqrt(dx * dx + dz * dz);
@@ -1278,6 +1279,7 @@ public static class FieldingResolver
     internal static double BodyShortfallM(
         Fielder f, Vector3D to, double ballSpeedMps, double atSeconds, FieldingCoefficients coeff, double readSeconds = 0.0)
     {
+        if (IsDrifting(f)) return DriftingShortfallM(f, to, ballSpeedMps, atSeconds, coeff, readSeconds);
         var dx = to.X - f.Location.X;
         var dz = to.Z - f.Location.Z;
         var dist = Math.Sqrt(dx * dx + dz * dz);
@@ -1289,6 +1291,80 @@ public static class FieldingResolver
         var rampTime = accel <= 0.0 ? 0.0 : vmax / accel;
         var covered = run <= rampTime ? 0.5 * accel * run * run : 0.5 * vmax * rampTime + vmax * (run - rampTime);
         return Math.Max(0.0, dist - covered);
+    }
+
+    /// <summary>打った瞬間に動いている野手か（二塁カバーへ動き出した二遊間・issue #3628）。</summary>
+    private static bool IsDrifting(Fielder f) => f.Drift.X != 0.0 || f.Drift.Z != 0.0;
+
+    /// <summary>
+    /// 動いている野手が打球へ向き直る時の、位置と、打球の向きの速さ（issue #3628）。反応するまでは今の勢いのまま流れる
+    /// （二塁には着いたら止まる）。返す速さは打球の向きの成分で、逆へ流れていれば負＝先にその勢いを止めなければならない。
+    /// </summary>
+    private static (Vector3D From, double SpeedToward, double Vmax) DriftedStart(
+        Fielder f, Vector3D to, double startDelay, FieldingCoefficients coeff)
+    {
+        var (from, drift) = SecondBaseCoverDrift.After(f, startDelay);
+        var dx = to.X - from.X;
+        var dz = to.Z - from.Z;
+        var dist = Math.Sqrt(dx * dx + dz * dz);
+        var lateralFrac = dist > 1e-9 ? Math.Abs(dx) / (Math.Abs(dx) + Math.Abs(dz) + 1e-9) : 0.0;
+        var vmax = f.Attributes.SprintSpeedMps * (1.0 - lateralFrac * (1.0 - coeff.InfielderLateralSpeedFactor));
+        var toward = dist > 1e-9 ? (drift.X * dx + drift.Z * dz) / dist : 0.0;
+        return (from, Math.Min(toward, vmax), vmax);
+    }
+
+    private static double DriftingReachSeconds(
+        Fielder f, Vector3D to, double radius, double ballSpeedMps, FieldingCoefficients coeff, double readSeconds)
+    {
+        var delay = FielderStartDelaySeconds(f, ballSpeedMps, coeff, readSeconds);
+        var (from, v0, vmax) = DriftedStart(f, to, delay, coeff);
+        var dist = Math.Sqrt((to.X - from.X) * (to.X - from.X) + (to.Z - from.Z) * (to.Z - from.Z));
+        // 流れているだけで範囲に入る球（二塁寄り）も、反応してからでないとグラブは出ない
+        return delay + RunUpFromSeconds(Math.Max(0.0, dist - radius), v0, vmax, coeff.InfielderAccelMps2);
+    }
+
+    private static double DriftingShortfallM(
+        Fielder f, Vector3D to, double ballSpeedMps, double atSeconds, FieldingCoefficients coeff, double readSeconds)
+    {
+        var delay = FielderStartDelaySeconds(f, ballSpeedMps, coeff, readSeconds);
+        var run = atSeconds - delay;
+        if (run < 0.0) return double.PositiveInfinity;
+        var (from, v0, vmax) = DriftedStart(f, to, delay, coeff);
+        var dist = Math.Sqrt((to.X - from.X) * (to.X - from.X) + (to.Z - from.Z) * (to.Z - from.Z));
+        var a = coeff.InfielderAccelMps2;
+        if (a <= 0.0) return Math.Max(0.0, dist - vmax * run);
+        var ramp = Math.Max(0.0, (vmax - v0) / a);   // 逆へ流れていれば、止まるまでの分も含む
+        var covered = run <= ramp ? v0 * run + 0.5 * a * run * run : v0 * ramp + 0.5 * a * ramp * ramp + vmax * (run - ramp);
+        return Math.Max(0.0, dist - covered);
+    }
+
+    /// <summary>
+    /// 動いている内野手が、空中の球（と転がる球の回収）の所へ着くまでの時間[s]（反応込み・issue #3628）。走る時間は内野手の今までの式
+    /// （距離÷脚力）のまま、反応するまで流れたぶんと、逆へ流れている勢いを止めるぶんだけを足す。
+    /// </summary>
+    private static double DriftingAirSeconds(Fielder f, Vector3D target, FieldingCoefficients coeff)
+    {
+        var delay = f.Attributes.ReactionDelaySeconds;
+        var (from, v0, _) = DriftedStart(f, target, delay, coeff);
+        var dist = Math.Sqrt((target.X - from.X) * (target.X - from.X) + (target.Z - from.Z) * (target.Z - from.Z));
+        var a = coeff.InfielderAccelMps2;
+        var stop = v0 < 0.0 && a > 0.0 ? -v0 / a : 0.0;
+        return delay + stop + (dist + 0.5 * a * stop * stop) / f.Attributes.SprintSpeedMps;
+    }
+
+    /// <summary>
+    /// 打球の向きへ <paramref name="v0"/>[m/s]（負＝逆へ流れている）で動いている野手が、距離 <paramref name="travel"/> を走る時間[s]
+    /// （issue #3628）。同じ加速度で止まり、同じ加速度で立ち上がる。v0=0 なら <see cref="RunUpSeconds"/> と同じ。
+    /// </summary>
+    internal static double RunUpFromSeconds(double travel, double v0, double vmax, double accelMps2)
+    {
+        if (accelMps2 <= 0.0 || vmax <= 0.0) return RunUpSeconds(travel, vmax, accelMps2);
+        if (v0 < 0.0) return -v0 / accelMps2 + RunUpSeconds(travel + v0 * v0 / (2.0 * accelMps2), vmax, accelMps2);
+        if (travel <= 0.0) return 0.0;
+        var rampDist = (vmax * vmax - v0 * v0) / (2.0 * accelMps2);
+        return travel <= rampDist
+            ? (Math.Sqrt(v0 * v0 + 2.0 * accelMps2 * travel) - v0) / accelMps2
+            : (vmax - v0) / accelMps2 + (travel - rampDist) / vmax;
     }
 
     /// <summary>
@@ -2175,6 +2251,7 @@ public static class FieldingResolver
     /// </summary>
     internal static double ReachTime(Fielder f, Vector3D target, FieldingCoefficients coeff, bool airCatch = true)
     {
+        if (IsDrifting(f)) return DriftingAirSeconds(f, target, coeff);
         var d = target - f.Location;
         // 転がる球の回収は、外野手だけ立ち上がり（加速）を掛ける（issue #1930。無効値なら距離÷脚力と一致）。
         var run = airCatch ? RunSeconds(f, d.Length, d.X, d.Z, coeff)
@@ -2281,7 +2358,8 @@ public static class FieldingResolver
                 var dx = s.Position.X - f.Location.X;
                 var dz = s.Position.Z - f.Location.Z;
                 var dist = Math.Sqrt(dx * dx + dz * dz);
-                var reach = RunSeconds(f, dist, dx, dz, coeff) + f.Attributes.ReactionDelaySeconds;
+                var reach = IsDrifting(f) ? DriftingAirSeconds(f, s.Position, coeff)
+                    : RunSeconds(f, dist, dx, dz, coeff) + f.Attributes.ReactionDelaySeconds;
                 if (f.Position == FieldPosition.Pitcher) reach += coeff.PitcherFieldingReactionPenaltySeconds;
                 var budget = CatchTimeBudget(s.TimeSeconds, f, coeff) - wallPenaltySeconds;
                 if (reach <= budget && reach < bestReach)

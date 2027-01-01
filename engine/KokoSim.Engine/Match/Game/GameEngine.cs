@@ -982,7 +982,8 @@ public static partial class GameEngine
                         OpponentInfield = defense.PreviewDefense(defTactics).Infield,
                         // 盗塁の見込みを実際の判定（下の二盗・三盗の解決）と同じ条件で読む（issue #2169・#2175）。読むだけ＝乱数非消費。
                         OpponentFirstBaseHeld = !defense.PreviewDefense(defTactics).BuntShift,
-                        OpponentSecondBaseCover = defense.PlayerAtPosition(Field.FieldPosition.Shortstop),
+                        OpponentSecondBaseCover = defense.PlayerAtPosition(SecondBaseCover.CovererFor(
+                            batter.Bats.EffectiveBats(defense.CurrentPitcher.Throws) == Handedness.Left)),   // 二盗の受け手（issue #3628）
                         OpponentThirdBaseCover = defense.PlayerAtPosition(Field.FieldPosition.ThirdBase),
                         OpponentReadMultiplier = defense.ReadMultiplier,
                     };
@@ -1146,14 +1147,17 @@ public static partial class GameEngine
             var baseAlignment = defense.DefensiveAlignment(ctx.Field, ctx.Fielding.AbilityEffect);
             // 初期守備位置（設計書09 §2.1）: 打者の左右 → 守備指示 → 走者状況（一塁手のベース付き・併殺態勢・二塁けん制 issue #2122）の
             // 順に重ねる純関数＝効果は物理からそのまま出る。打者・投手・塁・アウトは呼んだ時点のもの（代打・継投・盗塁に追従する）。
-            IReadOnlyList<Field.Fielder> AlignFielders(DefensiveTactics tactics)
+            // runnerGoing＝一塁走者がサイン（エンドラン・盗塁）でスタートし、二塁が空いている球。二遊間の1人が二塁カバーへ動いた所で打たれる
+            // （issue #3628）。盗塁は投球より先に解決して塁が動いているので、走る前の塁（一塁に走者・二塁は空き）で組む。
+            IReadOnlyList<Field.Fielder> AlignFielders(DefensiveTactics tactics, bool runnerGoing = false)
             {
                 var left = batter.Bats.EffectiveBats(defense.CurrentPitcher.Throws) == Handedness.Left;
-                var onFirst = bases.First is not null;
-                return RunnerAlignment.Adjust(
+                var onFirst = bases.First is not null || runnerGoing;
+                var aligned = RunnerAlignment.Adjust(
                     AlignmentTactics.Adjust(
                         BatterSideAlignment.Adjust(baseAlignment, left, onFirst, outs, tactics, ctx.Tactics), tactics, ctx.Tactics),
-                    onFirst, bases.Second is not null, outs, tactics, ctx.Tactics);
+                    onFirst, bases.Second is not null && !runnerGoing, outs, tactics, ctx.Tactics);
+                return runnerGoing ? SecondBaseCover.AtContact(aligned, left, ctx.Tactics, ctx.Fielding) : aligned;
             }
             var fielders = AlignFielders(defTactics);
             // 守備陣の実体の控え（issue #2510）。窓で守備固め・守備位置の入替があると _lineup の実体が替わる＝
@@ -1551,6 +1555,7 @@ public static partial class GameEngine
                 // この球でスタートを切った走者の元の塁（bit1=一塁 / bit2=二塁 / bit3=三塁。issue #696・観測専用）。
                 // 盗塁は打球・ファウルで巻き戻しても「走った」事実は残る＝巻き戻しでは消さない。
                 var runnersStartedMask = 0;
+                var stealToSecondThisPitch = false;   // この球で一塁走者だけが二盗を試みた（二塁は空いていた・issue #3628）
                 // 2アウト・フルカウントは、詰まっている走者が指示なしで走る（issue #3567）。投げる前の塁で決める＝同じ球に盗塁の指示が重なって
                 // も走者は1人ずつ（この状況の盗塁は、三振・四球・ファウル・打球のどれでも取り消される）。乱数を引かない。
                 fullCount = FullCountStart.Runners(outs, session.Balls, session.Strikes,
@@ -1624,8 +1629,9 @@ public static partial class GameEngine
                     // 強制発動（F4）は抽選をスキップして成否を固定する。ここだけ乱数の消費順が変わるが、
                     // 強制した試合は HasForcedOutcomes で digest・統計から丸ごと外れるので影響が漏れない。
                     // 非強制時 paBaserunning は ctx.Baserunning と同一参照＝従来の乱数順・結果に不変。
-                    // 送球の逸れ（issue #841）の受け手＝二塁カバーの遊撃手（BuildSteal の二盗送球と同じ約束）。
-                    var secondBaseReceiver = defense.PlayerAtPosition(Field.FieldPosition.Shortstop);
+                    // 送球の逸れ（issue #841）の受け手＝二塁カバーの野手（右打者なら二塁手・左打者なら遊撃手。issue #3628）。BuildSteal の絵も同じ。
+                    var secondCoverer = SecondBaseCover.CovererFor(batter.Bats.EffectiveBats(defense.CurrentPitcher.Throws) == Handedness.Left);
+                    var secondBaseReceiver = defense.PlayerAtPosition(secondCoverer);
                     // クイック○×（issue #907）: 投手ごとのクイックの秒の差。スキルなしは0＝従来と同じ。
                     var quickOffset = SkillModel.QuickDeliveryOffsetSeconds(currentPitcher.Skills, ctx.Skills);
                     // 一塁手のベース付き（issue #2122）: 二塁は stealFeasible==Second で既に空と分かっている。
@@ -1650,6 +1656,7 @@ public static partial class GameEngine
                     stealRecRunner = secondStealer; stealRecSuccess = safe;   // issue #626: 巻き戻し対象
                     traceStealRunner = secondStealer; traceStealStart = stealStart;
                     runnersStartedMask |= 1 << 1;
+                    stealToSecondThisPitch = true;
                     stealStartApplied = stealStart;
                     // 全力疾走・スライディング（設計書03 §3.5）: 盗塁企図ごとに走者が受傷しうる。
                     if (bases.First is { } slider)
@@ -1704,7 +1711,7 @@ public static partial class GameEngine
                                 secondStealer, defense.Catcher, steal.Result,
                                 paBaserunning, ctx.Field, StealTarget.Second, pitchout, stealStart, doubleScorer,
                                 steal.RunnerSeconds, steal.DefenseSeconds, steal.ThrowScatter, quickOffset,
-                                before: pitchRunnersBefore, tagSeconds: steal.TagSeconds));
+                                before: pitchRunnersBefore, tagSeconds: steal.TagSeconds, secondCoverer: secondCoverer));
 
                     // 3アウト目の盗塁死でもこの球は投げる（issue #779）。成否はこの球の結果で決まる（下）。
                     if (outs >= 3) runnerOutEndsHalf = true;
@@ -1837,7 +1844,9 @@ public static partial class GameEngine
                 // 変化（盗塁成功・盗塁死等）をこの球の野手配列へ反映する。基準配置から毎球組み直す＝
                 // 判定が使う配置と絵が常に一致する（上書きが無く塁状況・アウト数も打席頭と同じ球では、
                 // AlignmentTactics/RunnerAlignment とも入力をそのまま返すので実質 no-op）。
-                IReadOnlyList<Field.Fielder>? fieldersOverride = AlignFielders(dt);
+                // 一塁走者だけが二塁へ走った球（一・二塁のエンドラン・重盗は扱わない。2アウト・フルカウントの自動スタートでは動かさない）。
+                var runnerGoing = stealToSecondThisPitch || (endrunThisPitch && bases.First is not null && bases.Second is null);
+                IReadOnlyList<Field.Fielder>? fieldersOverride = AlignFielders(dt, runnerGoing);
                 ballFielders = fieldersOverride;
 
                 // スクイズの三塁走者を毎球取り直す（issue #492 C）。手動スクイズ（brain の squeezeSign 経由でない）は
@@ -2055,8 +2064,8 @@ public static partial class GameEngine
                     // 一・二塁の一塁走者は送球されないので、勝負の成否にかかわらず二塁へ進む。満塁はここへ来ない（IsAvailable）。
                     var hrTarget = HitAndRunRules.CaughtThrowTarget(bases.Second is not null);
                     var caughtRunner = hrTarget == StealTarget.Third ? bases.Second! : bases.First;
-                    var hrReceiver = defense.PlayerAtPosition(hrTarget == StealTarget.Third
-                        ? Field.FieldPosition.ThirdBase : Field.FieldPosition.Shortstop);
+                    var hrCoverer = SecondBaseCover.CovererFor(batter.Bats.EffectiveBats(defense.CurrentPitcher.Throws) == Handedness.Left);
+                    var hrReceiver = defense.PlayerAtPosition(hrTarget == StealTarget.Third ? Field.FieldPosition.ThirdBase : hrCoverer);
                     var hrQuickOffset = SkillModel.QuickDeliveryOffsetSeconds(currentPitcher.Skills, ctx.Skills);
                     var stealSafeProb = StealResolver.SuccessProbability(
                             caughtRunner, defense.Catcher, paBaserunning,
@@ -2104,7 +2113,7 @@ public static partial class GameEngine
                                 throwScatter: null, hrQuickOffset,
                                 // 一・二塁のエンドランは一塁走者も二塁へ進む（三塁へ投げた＝送球されない）。その進塁レッグも描く。
                                 trailingRunner: hrTarget == StealTarget.Third ? pitchRunnersBefore.First : null,
-                                before: pitchRunnersBefore));
+                                before: pitchRunnersBefore, secondCoverer: hrCoverer));
                     }
 
                     if (outs >= 3) runnerOutEndsHalf = true;   // 観測を出してから半回を終える（issue #779）

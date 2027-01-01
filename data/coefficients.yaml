@@ -1614,6 +1614,9 @@ tactics:
   double_play_shortstop_forward_shift_m: -0.4  # 併殺態勢: 遊撃手が前へ寄る量[m]（負＝わずかに下がる）
   second_base_pickoff_lateral_shift_m: 1.0  # 二塁走者へのけん制位置（走者二塁）: 遊撃手だけの二塁方向への寄り[m]。issue #2249: 2.0→1.0＝遊撃手は投球と同時に守る位置へ戻るので、打球が飛ぶ時点の寄りは小さい
   shortstop_max_lateral_shift_toward_second_m: 4.5  # 併殺態勢とけん制の寄りが重なるときの、遊撃手の横方向の寄りの合計上限[m]
+  # 一塁走者がスタートした球（エンドラン・盗塁）で、二塁カバーの野手（右打者なら二塁手・左打者なら遊撃手）が、打つ瞬間の何秒前に
+  # 二塁へ動き出すか（issue #3628）。逆を突いたゴロは止まって切り返すぶん抜けやすく、二塁寄りのゴロは捕られやすい。0＝動かない
+  second_base_cover_lead_seconds: 0.6
   left_batter_second_base_shift_x_m: 3.2   # 左打者: 二塁手 (11.6, 39.2)→(14.8, 35.9)。X＝一塁側が正・Z＝センター方向が正
   left_batter_second_base_shift_z_m: -3.3
   left_batter_shortstop_shift_x_m: 2.2     # 左打者: 遊撃手 (-11.7, 38.7)→(-9.5, 39.8)

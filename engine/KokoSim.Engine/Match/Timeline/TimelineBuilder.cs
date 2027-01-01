@@ -288,11 +288,11 @@ public static partial class TimelineBuilder
         bool drawRecoveredThrow = true)
     {
         // 段ごとの中身と段間で受け渡す値は TimelineBuilder.BattedBall.cs の BattedBallBuild（issue #1642）。
-        return new BattedBallBuild(
+        return CarryCoverDrift(new BattedBallBuild(
             play, fielders, field, formations ?? FormationTable.Default, runnersOn, resultText,
             closeCallMarginSeconds, closeFlyMarginSeconds, fielderReachM, batter, fieldingCoeff, fairLineThresholdM,
             drawRecoveredThrow)
-            .Build();
+            .Build(), fielders, play.FielderRole);   // 二塁カバーへ動いていた勢い（issue #3628）
     }
 
     /// <summary>
@@ -455,7 +455,8 @@ public static partial class TimelineBuilder
         StealTarget target = StealTarget.Second, bool pitchout = false, Tactics.StartType startType = Tactics.StartType.Normal,
         Player? doubleStealScorer = null, double? runnerSeconds = null, double? defenseSeconds = null,
         Fielding.ThrowScatterModel.Scatter? throwScatter = null, double pitcherQuickOffsetSeconds = 0.0,
-        Player? trailingRunner = null, RunnersOnBase? before = null, double? tagSeconds = null)
+        Player? trailingRunner = null, RunnersOnBase? before = null, double? tagSeconds = null,
+        FieldPosition secondCoverer = FieldPosition.Shortstop)
     {
         if (target == StealTarget.Home)
             throw new ArgumentException("単独の本盗は採用しない（issue #788）。重盗の三塁走者は doubleStealScorer で描く。", nameof(target));
@@ -472,7 +473,7 @@ public static partial class TimelineBuilder
         var (fromName, toName, receiver, baseLabel) = target switch
         {
             StealTarget.Third => ("second", "third", FieldPosition.ThirdBase, "三塁"),
-            _ => ("first", "second", FieldPosition.Shortstop, "二塁"),
+            _ => ("first", "second", secondCoverer, "二塁"),   // 右打者なら二塁手・左打者なら遊撃手（issue #3628）
         };
         var fromPt = BasePoint(field, fromName);
         var toPt = BasePoint(field, toName);

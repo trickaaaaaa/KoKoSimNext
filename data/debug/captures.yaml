@@ -4600,6 +4600,14 @@ captures:
     attempts: 1
     window_calls: [FreezeLiveForCapture(false), wait_until(PitchInFlightForCapture), shot]
 
+  - id: endrun-hole-3628
+    name: "エンドランで二塁手の逆を突くゴロ（issue #3628）"
+    scenario: endrun-hole-lab
+    manager: away
+    view: panel
+    attempts: 1
+    cards: [sign-hitrun]
+    video: {from: start, to: end, fps: 30}
   - id: endrun-single
     name: "エンドランの中前打で、一塁走者が三塁へ"
     scenario: endrun-single-lab

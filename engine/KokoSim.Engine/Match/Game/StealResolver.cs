@@ -172,7 +172,7 @@ public static class StealResolver
     /// <summary>盗塁成功確率（走塁と同式のlogistic）。pitchout=読み切り, startType=始動種別（G3）。
     /// 三盗も二盗と同じく<b>物理の秒だけ</b>で決まる（issue #949 で判定だけに効く補正 −0.35 を撤去。
     /// 「三盗は二盗より下」は二塁走者のリードと送球距離の差で出る）。
-    /// <paramref name="receiver"/>（二塁カバー＝遊撃手／三塁カバー＝三塁手）の送球精度・捕球の効きを
+    /// <paramref name="receiver"/>（二塁カバー＝右打者なら二塁手・左打者なら遊撃手／三塁カバー＝三塁手）の送球精度・捕球の効きを
     /// 判定と揃える（issue #841「判定と読みを一致させる」）。</summary>
     /// <param name="firstBaseHeld">一塁手がベースに付いているか（issue #2122）。<see cref="RunnerTimeSeconds"/> 参照。</param>
     public static double SuccessProbability(
