@@ -28,7 +28,7 @@ namespace KokoSim.EditorTests
 
         // ===== 誰がどれか =====
 
-        /// <summary>投げ方は名前から決まり、変わらない。いつもの投げ方は5人に1人ほど、ほかの6つは同じくらい。横手の投手は必ず横手。</summary>
+        /// <summary>投げ方は名前から決まり、変わらない。いつもの投げ方は5人に1人ほど、ほかの7つは同じくらい。横手の投手は必ず横手。</summary>
         [Test]
         public void Form_BelongsToThePitcher_InTheChosenShares()
         {
@@ -37,12 +37,26 @@ namespace KokoSim.EditorTests
             float Share(PitcherFormKind k) => kinds.Count(x => x == k) / (float)n;
             for (int i = 0; i < n; i += 97) Assert.That(PitcherForms.For(Name(i), false), Is.EqualTo(kinds[i]));
             Assert.That(Share(PitcherFormKind.Usual), Is.InRange(0.18f, 0.22f));
-            Assert.That(Shaped.Length, Is.EqualTo(6));
-            foreach (var k in Shaped) Assert.That(Share(k), Is.InRange(0.118f, 0.149f), k.ToString());
+            Assert.That(Shaped.Length, Is.EqualTo(7));
+            foreach (var k in Shaped) Assert.That(Share(k), Is.InRange(0.100f, 0.129f), k.ToString());
             Assert.That(Share(PitcherFormKind.Sidearm), Is.Zero, "横手でない投手に、横手の形を渡さない");
             for (int i = 0; i < 200; i++) Assert.That(PitcherForms.For(Name(i), true), Is.EqualTo(PitcherFormKind.Sidearm));
             Assert.That(PitcherForms.For(null, false), Is.EqualTo(PitcherFormKind.Usual));
             Assert.That(PitcherForms.For("", false), Is.EqualTo(PitcherFormKind.Usual));
+        }
+
+        /// <summary>投げ方を足しても、ほとんどの投手の投げ方は変わらない（新しい投げ方になる7人に1人だけ）。前の6種類だけの割り当てを控えて比べる。</summary>
+        [Test]
+        public void AddingAForm_LeavesTheOtherPitchersAlone()
+        {
+            // 2027-01-01 の割り当て（6種類）での投げ方
+            const string before = "152056651351643651102351643265204160406366303616011600606302"; int moved = 0;
+            for (int i = 0; i < before.Length; i++)
+            {
+                PitcherFormKind was = (PitcherFormKind)(before[i] - '0'), now = PitcherForms.For(Name(i * 53), false); if (now == was) continue;
+                moved++; Assert.That(now, Is.EqualTo(PitcherFormKind.StillBalance), Name(i * 53)); Assert.That(was, Is.Not.EqualTo(PitcherFormKind.Usual), "いつもの投げ方の投手は変わらない");
+            }
+            Assert.That(moved, Is.InRange(1, before.Length / 4));
         }
 
         /// <summary>投げ方と、投げる前の癖・打席での構えは、同じ名前から決めるが、組み合わせは偏らない。</summary>
