@@ -15,13 +15,13 @@ namespace KokoSim.Unity.Match
         public static int StealCameraMode = 0;
 
         /// <summary>カメラの置き場所[m]・捕手を縦に収める高さ[m]・二塁を縦に収める高さ[m]。</summary>
-        private static readonly Vector3 ScEyePos = new(4.5f, 1.75f, 43.5f), ScShoulderPos = new(5.5f, 3.1f, 47.8f);
-        private const float ScCatcherFrameM = 3.3f, ScEyeBaseFrameM = 3.3f, ScShoulderBaseFrameM = 4.4f;
+        private static readonly Vector3 ScEyePos = new(4.5f, 1.75f, 43.5f), ScShoulderPos = new(7.6f, 2.9f, 51.5f);
+        private const float ScCatcherFrameM = 3.3f, ScEyeBaseFrameM = 3.3f, ScShoulderBaseFrameM = 4.6f;
         /// <summary>飛んでいる球を、画面の中心からどれだけ上に置くか（縦の半分に対する割合）。中心に置くと、空と観客席ばかり写る。</summary>
         private const float ScBallUpShare = 0.5f;
-        /// <summary>捕手が投げる間、右打者が捕手の前からよける量[m]と、かける秒。</summary>
-        private const float ScBatterClearM = 0.55f, ScClearSeconds = 0.45f;
-        private static readonly Vector3 ScCatcherLook = new(0f, 1.0f, -0.6f), ScBaseLook = new(0.45f, 0.75f, 38.5f);
+        /// <summary>右打者を、捕手の前からよけて立たせる量[m]。画面が切り替わる瞬間から外に立っている（映っている間に横へ滑らせない）。</summary>
+        private const float ScBatterClearM = 0.55f;
+        private static readonly Vector3 ScCatcherLook = new(0f, 1.0f, -0.6f), ScBaseLook = new(0.8f, 0.75f, 38.5f);
 
         private (float Release, float Arrive)? _sc;
 
@@ -78,18 +78,21 @@ namespace KokoSim.Unity.Match
             }
             look = Vector3.Lerp(look, ScBaseLook, Ssr(s.Arrive - 0.55f, s.Arrive - 0.05f, t));
             FramePreview(cam, look, 2f * Vector3.Distance(cam, look) * Mathf.Tan(half));
-            ClearBatterForStealThrow(t, s.Release);
+            ClearBatterForStealThrow();
         }
 
         private float _scBatterX = float.NaN;
 
-        /// <summary>右打者は捕手の投げる側に立つので、投げる間に一歩よける（左打者はもとから重ならない）。</summary>
-        private void ClearBatterForStealThrow(float t, float release)
+        /// <summary>右打者は捕手の投げる側に立つので、一歩外に立たせる（左打者はもとから重ならない）。バットも一緒に運ぶ。</summary>
+        private void ClearBatterForStealThrow()
         {
-            if (_batter?.Go == null) return;
-            var p = _batter.Go.transform.localPosition; if (float.IsNaN(_scBatterX)) _scBatterX = p.x;
-            if (_batterLeft) return;
-            p.x = _scBatterX - ScBatterClearM * Ssr(release - 0.85f, release - 0.85f + ScClearSeconds, t); _batter.Go.transform.localPosition = p;
+            if (_batter?.Go == null || _batterLeft) return;
+            var tr = _batter.Go.transform; var p = tr.localPosition; if (float.IsNaN(_scBatterX)) _scBatterX = p.x;
+            var was = tr.position; p.x = _scBatterX - ScBatterClearM; tr.localPosition = p;
+            if (_bat == null) return;
+            var moved = tr.position - was; _gripBatP += moved;   // 止まっているコマは、覚えた位置へ戻される
+            if (!_bat.activeSelf && _gripHave) { _bat.SetActive(true); _bat.transform.SetPositionAndRotation(_gripBatP, _gripBatR); }   // 守備の場面へ入るとき、いったん消されている
+            else _bat.transform.position += moved;
         }
 
         private void EndStealCamera()

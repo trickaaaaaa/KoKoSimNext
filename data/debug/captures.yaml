@@ -1602,6 +1602,20 @@ captures:
     view: panel
     shots: [start+0.3, catch+0.4, release+0.6]
 
+  - id: steal-cam-safe-0-3617
+    name: "二盗の今のカメラ（成功）"
+    scenario: steal-safe-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: start, to: end, fps: 30}
+  - id: steal-cam-out-0-3617
+    name: "二盗の今のカメラ（失敗）"
+    scenario: steal-caught-lab
+    manager: home
+    view: panel
+    attempts: 1
+    video: {from: start, to: end, fps: 30}
   - id: steal-cam-safe-1-3617
     name: "二盗のカメラの試作（塁審の目・成功）"
     scenario: steal-safe-lab
