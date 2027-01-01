@@ -1786,6 +1786,30 @@ namespace KokoSim.EditorTests
                 $"構えへ戻した直後の握りが補正前の姿勢（{gapNow:F3} → 次のコマ {gapNext:F3}）");
         }
 
+        /// <summary>守備ビューから戻った最初のコマの打者の骨が、次に姿勢が進んだコマと同じ（補正の抜けた姿勢が映らない・issue #3633）。</summary>
+        [Test]
+        public void EndFieldPlay_BatterBonesMatchNextPoseFrame()
+        {
+            var rig = Rig;
+            const float dt = 1f / 60f;
+            for (int i = 0; i < 30; i++) rig.Tick(dt);
+            var animator = rig.ActorAnimatorForCapture(0);
+            var bones = new[] { HumanBodyBones.Hips, HumanBodyBones.LeftUpperLeg, HumanBodyBones.RightUpperLeg,
+                HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot,
+                HumanBodyBones.LeftHand, HumanBodyBones.RightHand };
+            Vector3[] Snap() { var r = new Vector3[bones.Length]; for (int i = 0; i < bones.Length; i++) r[i] = animator.GetBoneTransform(bones[i]).position; return r; }
+            rig.BeginFieldPlay(PitcherFieldsPlay(), 0f);
+            float step = 1f / DuelStageRig.PoseFps;
+            for (float t = 0f; t < 1f; t += step) { rig.SetFieldTime(t); rig.Tick(step); }
+            rig.EndFieldPlay();
+            var now = Snap();
+            rig.Tick(step);
+            var next = Snap();
+            float worst = 0f;
+            for (int i = 0; i < bones.Length; i++) worst = Mathf.Max(worst, Vector3.Distance(now[i], next[i]));
+            Assert.That(worst, Is.LessThan(0.03f), $"守備ビューから戻った最初のコマの打者が、次のコマと {worst * 100f:F1}cm ずれている（補正の抜けた姿勢）");
+        }
+
         /// <summary>守備伝令の場面の後始末（セットへ戻す）で、打者の足上げの予約も捨てる（2度上げ）。</summary>
         [Test]
         public void ResetPitcherToSet_DropsBatterPreLoadReservation()
