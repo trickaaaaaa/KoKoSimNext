@@ -106,6 +106,10 @@ namespace KokoSim.Unity.Records
 
         // その年の試合
         public int Year;
+        /// <summary>見出し（「2029年のチーム」）。</summary>
+        public string YearTitle = "";
+        /// <summary>区切りの範囲（「2028年秋〜2029年夏」）。最初の年は秋が無いので空＝存在しない前年の秋を書かない。</summary>
+        public string YearSpan = "";
         public string YearSchool = "";
         public string YearResult = "";
         public IReadOnlyList<RecordsMatch> Matches = Array.Empty<RecordsMatch>();
@@ -124,7 +128,8 @@ namespace KokoSim.Unity.Records
     /// <para>上の帯・カードの前半4枚・歩みの表・その年の試合は<b>監督の歴代</b>（転任をまたぐ・#1261 #1500）、
     /// 個人記録とカードの後半4枚は<b>いまの学校</b>の選手（#1112）。</para>
     ///
-    /// <para>年は暦年（センバツは翌年3月の開催なので、年度でなく開催した年の列に入る）。</para>
+    /// <para>年は「秋〜夏」のチームの年（issue #3631）。秋の大会→センバツ→春→夏→甲子園を1つの区切りとし、
+    /// 最後の夏の年で呼ぶ（<see cref="SeasonClock.TeamYear"/>）。カードに出す日付だけは実際に試合をした暦年のまま。</para>
     /// </summary>
     public sealed class RecordsState
     {
@@ -144,11 +149,11 @@ namespace KokoSim.Unity.Records
         /// <summary>歩みの表の行。行の中は、先へ進むほど後ろ（予選→県→地区→神宮）。</summary>
         private static readonly TournamentKind[][] RowKinds =
         {
+            new[] { TournamentKind.AutumnDistrict, TournamentKind.Autumn, TournamentKind.Regional, TournamentKind.Jingu },
             new[] { TournamentKind.SenbatsuKoshien },
             new[] { TournamentKind.SpringDistrict, TournamentKind.Spring, TournamentKind.SpringRegional },
             new[] { TournamentKind.Summer },
             new[] { TournamentKind.SummerKoshien },
-            new[] { TournamentKind.AutumnDistrict, TournamentKind.Autumn, TournamentKind.Regional, TournamentKind.Jingu },
         };
 
         private int _year;    // 0＝既定（試合のあるいちばん新しい年）
@@ -174,12 +179,16 @@ namespace KokoSim.Unity.Records
         public void Reset() => (_year, _first) = (0, 0);
 
         private static int FirstYear => SeasonClock.SeasonBaseYear;
-        private static int ThisYear => SeasonClock.CalendarYear(GameClock.YearIndex, GameClock.Week);
+        private static int ThisYear => SeasonClock.CurrentTeamYear(GameClock.YearIndex, GameClock.Week);
         private static int ClampLeft(int year) => Math.Max(FirstYear, Math.Min(year, ThisYear - Columns + 1));
         private int Left() => ClampLeft(_first == 0 ? int.MaxValue / 2 : _first);
 
-        private static int YearOf(MatchRecord r) => SeasonClock.TournamentCalendarYear(r.Kind, r.Year);
-        private static int YearOf(TournamentHistoryEntry e) => SeasonClock.TournamentCalendarYear(e.Kind, e.Year);
+        /// <summary>列の年（チームの年）。</summary>
+        private static int YearOf(MatchRecord r) => SeasonClock.TeamYear(r.Kind, r.Year);
+        private static int YearOf(TournamentHistoryEntry e) => SeasonClock.TeamYear(e.Kind, e.Year);
+        /// <summary>実際に試合をした暦年（カードの日付）。</summary>
+        private static int PlayedYear(MatchRecord r) => SeasonClock.TournamentCalendarYear(r.Kind, r.Year);
+        private static int PlayedYear(TournamentHistoryEntry e) => SeasonClock.TournamentCalendarYear(e.Kind, e.Year);
 
         public RecordsView BuildView()
         {
@@ -264,7 +273,7 @@ namespace KokoSim.Unity.Records
                 if (cup > 0) best.Icon = "cup-" + cup;
                 best.Value = TournamentDepth.LabelFor(e);
                 (best.Who, best.Year) = (SchoolNameFor(e.Kind, e.Year), YearOf(e));
-                best.When = best.Year + "年 " + TournamentKindNames.Of(e.Kind);
+                best.When = PlayedYear(e) + "年 " + TournamentKindNames.Of(e.Kind);
             }
 
             var runs = new RecordsCard { Id = "runs", Icon = "gear_batting", Title = "いちばん打った試合" };
@@ -272,7 +281,7 @@ namespace KokoSim.Unity.Records
             {
                 runs.Value = most.OwnRuns + "-" + most.OpponentRuns;
                 (runs.Who, runs.Year) = (NationService.DisplayName(most.OpponentId, most.OpponentName), YearOf(most));
-                runs.When = runs.Year + "年 " + TournamentKindNames.Of(most.Kind);
+                runs.When = PlayedYear(most) + "年 " + TournamentKindNames.Of(most.Kind);
             }
 
             var streak = new RecordsCard { Id = "streak", Icon = "ball-on", Title = "いちばん長い連勝" };
@@ -281,7 +290,7 @@ namespace KokoSim.Unity.Records
             {
                 (streak.Value, streak.Unit) = (length.ToString(), "連勝");
                 (streak.Who, streak.Year) = (SchoolNameFor(last.Kind, last.Year), YearOf(last));
-                streak.When = streak.Year + "年";
+                streak.When = PlayedYear(last) + "年";
             }
 
             var wins = new RecordsCard { Id = "wins", Icon = "cup-1", Title = "いちばん勝った年" };
@@ -289,7 +298,8 @@ namespace KokoSim.Unity.Records
             if (count > 0)
             {
                 (wins.Value, wins.Unit, wins.Year) = (count.ToString(), "勝", year);
-                (wins.Who, wins.When) = (SchoolsIn(year, matches), year + "年");
+                // 区切りに2校が混ざる年（3月に転任）でも、カードの欄は狭いので夏を戦った学校だけを出す（表の学校の帯と同じ）
+                (wins.Who, wins.When) = (SchoolNameFor(TournamentKind.Summer, year - FirstYear + 1), year + "年");
             }
 
             var career = RecordRoom.CareerCandidates(GameSession.Current.Stats.Career);
@@ -439,7 +449,10 @@ namespace KokoSim.Unity.Records
 
         private static void BuildYear(RecordsView v, IReadOnlyList<MatchRecord> matches)
         {
-            var games = matches.Where(r => YearOf(r) == v.Year).ToList();
+            var games = matches.Where(r => YearOf(r) == v.Year)
+                .OrderBy(PlayedYear).ThenBy(r => r.Month).ThenBy(r => r.Day).ToList();   // 秋の試合が先頭（安定ソート＝同日は記録順）
+            v.YearTitle = v.Year + "年のチーム";
+            v.YearSpan = v.Year <= FirstYear ? "" : (v.Year - 1) + "年秋〜" + v.Year + "年夏";
             v.YearSchool = games.Count > 0 ? SchoolsIn(v.Year, matches) : SchoolNameFor(TournamentKind.Summer, v.Year - FirstYear + 1);
             if (games.Count > 0)
             {
