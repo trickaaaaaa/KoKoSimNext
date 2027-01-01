@@ -6981,6 +6981,7 @@ namespace KokoSim.Unity.Match
             // 走らせるより、右利き前提の走者プールへバトンタッチするほうが安全（設計の既定路線）
             if (_batter?.Go != null) _batter.Go.SetActive(false);
             LayBatOnGround(play);
+            PlanStealCamera(play);
             SetRunnerCastForPlay(play);
             _runnerMaxPosErr = _runnerMaxSpeed = 0f;
             _runnerHeadMin = float.MaxValue;
@@ -7061,7 +7062,7 @@ namespace KokoSim.Unity.Match
             if (_woArmed) EndWalkoffScene();
             if (_fieldPlay == null) return;
             _fieldPlay = null;
-            _fieldPlan = null;
+            _fieldPlan = null; EndStealCamera();
             EndRunningThrowOverlay();
             if (_rt.Active && FielderActor(_rt.Who) is { } rtDone) rtDone.LoopCarry = false;
             if (_step.Active && FielderActor(_step.Who) is { } stepped) stepped.LoopCarry = false;
@@ -7290,6 +7291,7 @@ namespace KokoSim.Unity.Match
             SideCatchDiagSample(t, dt);   // 撮影用（issue #2243）: 横へ動きながら捕るゴロの滑り・吸い込み
             ApplyFieldCamera(t, dt);
             ApplyHomePlayCamera(t);
+            ApplyStealCamera(t);
             // 撮影専用（issue #859 の確認）: 守備ビューのカメラを固定する。null の間は何もしない
             if (FieldCameraOverrideForCapture is { } co) FramePreview(co.Pos, co.Look, co.FrameH);
             // びっくりマーク（issue #439 ②）はカメラを動かした後＝このフレームの視点へ正対させる
