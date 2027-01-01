@@ -30,6 +30,7 @@ public sealed class SaveFieldGuardTests
         [typeof(HiddenTraits)] = HiddenTraitCatalog.All.Aggregate(HiddenTraits.Empty, (h, d) => h.With(d.Id, d.Neutral + 0.5)),
         [typeof(SkillSet)] = new SkillSet(new[] { Skill.Grinder }, new[] { Skill.Monster }),
         [typeof(PersonalityReading)] = new PersonalityReading(0b0111, 0b0010),
+        [typeof(ManagerContract)] = new ManagerContract { YearsDone = 2, HitMask = 0b10, Target = ContractTarget.Best8, AnnualFunds = 640, SummerCounted = true, LastYearKoshien = true },
         [typeof(SchoolStyleOffset)] = new SchoolStyleOffset(Contact: 1.5, PitchRank: -2.0),
         [typeof(TrainingPlan)] = new TrainingPlan
         {

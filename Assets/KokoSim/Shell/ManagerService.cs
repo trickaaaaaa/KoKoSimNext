@@ -152,7 +152,7 @@ namespace KokoSim.Unity.Shell
             var current = System.Math.Clamp(Contracts.LevelOf(contractId), 0, def.MaxLevel);
             var total = ContractEffects.AnnualCost - def.Tiers[current].AnnualCost + def.Tiers[lv].AnnualCost;
             return CareerEngine.ContractsAffordable(Manager.Funds, Manager.Trust, Manager.Fame, total, CareerCoeff,
-                GameSession.Current.CampSkips, GameSession.Current.CampCosts);
+                GameSession.Current.CampSkips, GameSession.Current.CampCosts, ManagerContractFunds);
         }
 
         /// <summary>
@@ -292,6 +292,16 @@ namespace KokoSim.Unity.Shell
             Manager.Fame = MathUtil.Clamp(Manager.Fame + award.Fame, 0.0, 100.0);
             var gained = System.Math.Round(Manager.Fame - before);
             return gained >= 1.0 ? award.Placing + "、名声 ＋" + gained.ToString("0") + "！" : null;   // 上限の100で止まったら出さない
+        }
+
+        /// <summary>フリー監督の3年契約の、毎年の部費の上乗せ[万円]（issue #3638）。教員は0。</summary>
+        public static double ManagerContractFunds => Manager.Contract?.AnnualFunds ?? 0.0;
+
+        /// <summary>夏の県大会が終わったとき、3年契約の目標を達成したかを記録する（issue #3638）。契約が無ければ何もしない。</summary>
+        public static void CountContractSummer(IReadOnlyCollection<BracketMatch> matches)
+        {
+            if (Manager.Contract is { } contract)
+                Manager.Contract = ManagerContracts.CountSummer(contract, matches, NationService.ManagerSchoolId);
         }
 
         /// <summary>今年度の教え子のプロ入りの名声（年度末の総括で入る・表示・デバッグ用。消費しない）。</summary>
@@ -464,10 +474,20 @@ namespace KokoSim.Unity.Shell
             // 超えているので、1年目の3月に実績ゼロのまま全国の転任候補が開いてしまう。製品版の決まりは触らない。
             if (!DemoGate.Enabled)
             {
+                // フリー監督の3年契約（issue #3638）: 年を閉じてから、続けるか終わりかを判定する。契約の無いフリー監督
+                // （契約制より前のセーブ）は、判定のあと今の学校で最初の3年を結ぶ＝次の4月から数え始める。
+                Manager.Contract = Manager.Contract?.CloseYear(reachedKoshien);
                 var transferRng = new Xoshiro256Random(GameSeed.Master ^ (YearStreams.ManagerTransferRoll ^ (ulong)endedYearIndex));
                 var transferResult = ManagerTransferModel.Evaluate(
-                    Manager, NationService.PrefectureId, NationService.Nation, transferRng, CareerCoeff);
+                    Manager, NationService.PrefectureId, NationService.Nation, transferRng, CareerCoeff,
+                    TeamOverall.Of(RosterService.Active), ManagerTransferService.ShownOverall);
                 ManagerTransferService.Open(transferResult);
+                if (Manager.Status == ManagerStatus.Free && Manager.Contract == null)
+                {
+                    Manager.Contract = ManagerTransferService.OwnContract();
+                    ManagerTransferService.RaiseContractTalk(TransferTalk.Start);
+                }
+                else if (Manager.Contract is { } running) ManagerTransferService.RaiseContractTalk(TransferTalk.ContractYearEventIdOf(running, CareerCoeff));
             }
 
             _lastGrownYear = endedYearIndex;

@@ -42,6 +42,8 @@ public static class EventTextFormat
             "region",
             // 地区予選の季節（issue #2362）。「春季」「秋季」。district_league_qualified / district_qualified だけが渡す。
             "season",
+            // 3年契約の夏の目標（issue #3638）。「ベスト16」など。contract_talk_* だけが渡す。
+            "contract_target",
         };
         foreach (var (k, _) in DisplayNames.Keys) keys.Add(k);
         return keys;

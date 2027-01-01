@@ -36,12 +36,33 @@ public sealed class SaveCodecTests
         state.Manager.Status = KokoSim.Engine.Career.ManagerStatus.Free;
         state.Manager.FreeInviteDeclined = true;       // 断ったことを忘れると、次の年に「必ず来る初めての誘い」がまた出る（issue #3630）
         state.ManagerTransferTalked = true;            // 校長との会話を読み直しで二重に出さない
+        state.Manager.Contract = new KokoSim.Engine.Career.ManagerContract   // 3年契約の途中（issue #3638）
+        {
+            YearsDone = 2, HitMask = 0b10, Target = KokoSim.Engine.Career.ContractTarget.Best8, AnnualFunds = 640, SummerCounted = true, LastYearKoshien = true,
+        };
 
         Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var s, out var err), err);
 
         Assert.Equal(KokoSim.Engine.Career.ManagerStatus.Free, s.Manager.Status);
         Assert.True(s.Manager.FreeInviteDeclined);
         Assert.True(s.ManagerTransferTalked);
+        Assert.Equal(state.Manager.Contract, s.Manager.Contract);
+    }
+
+    /// <summary>3年契約が無かった前の版のセーブは、契約なしで読める（次の3月に今の学校で結ぶ・issue #3638）。</summary>
+    [Fact]
+    public void OldSave_WithoutTheContractKey_LoadsWithNoContract()
+    {
+        var state = SaveTestFixtures.BuildRichState();
+        state.Manager.Status = KokoSim.Engine.Career.ManagerStatus.Free;
+        state.Manager.Contract = null;
+        var json = SaveCodec.Serialize(state);
+        var cut = System.Text.RegularExpressions.Regex.Replace(json, "\"contract\"\\s*:\\s*null\\s*,", "");
+        Assert.NotEqual(json, cut);
+
+        Assert.True(SaveCodec.TryDeserialize(cut, out var s, out var err), err);
+        Assert.Equal(KokoSim.Engine.Career.ManagerStatus.Free, s.Manager.Status);
+        Assert.Null(s.Manager.Contract);
     }
 
     [Fact]

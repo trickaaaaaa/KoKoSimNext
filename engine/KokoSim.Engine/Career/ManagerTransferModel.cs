@@ -15,8 +15,10 @@ public enum TransferEventKind
     ForcedTransfer,
     /// <summary>教員: ほかの県の学校から監督就任の誘いが来た。受ければフリー監督になり、断れば教員のまま（issue #3630）。</summary>
     TeacherInvited,
-    /// <summary>フリー: 他校からオファーが届いた（残留も選べる）。</summary>
+    /// <summary>フリー: 3年契約を続けられる切れ目で、他校からもオファーが届いた（今の学校で次の3年も選べる・issue #3638）。</summary>
     FreeAgentOffer,
+    /// <summary>フリー: 3年契約が切れた。今の学校には残れず、今より弱い学校の誘いから選ぶ（issue #3638）。</summary>
+    ContractEnded,
 }
 
 /// <summary>転任先の候補1件（実在の校データから作る。設計書04 §1.3）。</summary>
@@ -45,8 +47,14 @@ public sealed record TransferResult(
 /// </summary>
 public static class ManagerTransferModel
 {
+    /// <param name="currentStrength">今の学校の、画面に出す総合（契約が切れたとき、これより弱い学校だけを並べる）。</param>
+    /// <param name="shownStrength">
+    /// 相手校の、画面に出す総合。全国の学校の強さ（<see cref="School.Strength"/>）は夏のチームの値で、3年生が引退した3月の総合とは
+    /// 平均で9ほど違うので、選ぶ画面に出る値で比べる。null なら <see cref="School.Strength"/>。
+    /// </param>
     public static TransferResult Evaluate(
-        Manager manager, int currentPrefectureId, NationState nation, IRandomSource rng, CareerCoefficients c)
+        Manager manager, int currentPrefectureId, NationState nation, IRandomSource rng, CareerCoefficients c,
+        double currentStrength = double.PositiveInfinity, Func<School, double>? shownStrength = null)
     {
         if (manager.Status == ManagerStatus.Teacher)
         {
@@ -77,16 +85,20 @@ public static class ManagerTransferModel
             return new TransferResult(TransferEventKind.ForcedTransfer, forced, CanStay: false);
         }
 
-        // フリー監督: 教員身分を離れた全国区の存在＝県境の制約を受けない（残留自由・他校オファーの選択制）。
-        // オファーが届かない年は何も起きない。
-        if (rng.NextDouble() < c.FreeAgentOfferChance)
+        // フリー監督: 教員身分を離れた全国区の存在＝県境の制約を受けない。動くのは3年契約の切れ目だけで、
+        // 途中の年は何も起きない（途中で移れると、目標に届かなそうな年に逃げられてしまう・issue #3638）。
+        if (manager.Contract is not { Finished: true } contract) return TransferResult.Stayed;
+        if (ManagerContracts.Kept(contract, c))
         {
             var candidates = PickCandidates(
                 nation, currentPrefectureId, samePrefectureOnly: false,
                 c.FreeChoiceSchoolStrength, c.FreeAgentOfferSpread, OfferCandidateCount(manager.Fame, c), rng);
             return new TransferResult(TransferEventKind.FreeAgentOffer, candidates, CanStay: true);
         }
-        return TransferResult.Stayed;
+        // 契約が切れた: 名声が下がった後の評判で、今より弱い学校からだけ声がかかる。
+        var weaker = PickWeaker(nation, currentPrefectureId, currentStrength, shownStrength ?? (x => x.Strength),
+            OfferCandidateCount(FameAfterContractEnded(manager.Fame, c), c), rng, c);
+        return new TransferResult(TransferEventKind.ContractEnded, weaker, CanStay: false);
     }
 
     /// <summary>教員に、ほかの県の学校から監督就任の誘いが来る実績か（甲子園に出た、または名声が線に届いた）。</summary>
@@ -116,15 +128,22 @@ public static class ManagerTransferModel
     /// 断ったら教員のまま＝辞令の転任は今までどおり起きうる（2027-01-01 オーナー決定・issue #3630。それまでは残ってもフリーになった）。
     /// 強制転任は教員のまま。転任したときは <see cref="ApplyTransfer"/> も当てる。
     /// </summary>
-    public static void ApplyDecision(Manager m, TransferEventKind kind, bool transferred, CareerCoefficients c)
+    /// <param name="contract">選んだ学校（残るなら今の学校）と結ぶ3年契約。フリー監督のときだけ使う（issue #3638）。</param>
+    public static void ApplyDecision(Manager m, TransferEventKind kind, bool transferred, CareerCoefficients c,
+        ManagerContract? contract = null)
     {
+        if (kind == TransferEventKind.ContractEnded) m.Fame = FameAfterContractEnded(m.Fame, c);
         if (kind == TransferEventKind.TeacherInvited)
         {
             if (transferred) m.Status = ManagerStatus.Free;
             else m.FreeInviteDeclined = true;
         }
         if (transferred) ApplyTransfer(m, c);
+        m.Contract = m.Status == ManagerStatus.Free ? contract : null;
     }
+
+    /// <summary>契約が切れた後の名声。</summary>
+    public static double FameAfterContractEnded(double fame, CareerCoefficients c) => Math.Max(0.0, fame - c.ContractEndedFameLoss);
 
     /// <summary>
     /// 転任に伴う監督メタの更新（設計書04 §1.3「監督能力と名声は持ち越し」）。信頼度は転任でリセットし、
@@ -170,6 +189,43 @@ public static class ManagerTransferModel
             if (best == null) break;
             used.Add(best.Id);
             picked.Add(new TransferCandidate(best.Id, best.Name, best.PrefectureId, best.DistrictId, best.Strength, best.Fame));
+        }
+        return picked;
+    }
+
+    /// <summary>
+    /// 契約が切れた後に声がかかる、今より弱い県外の学校を選ぶ。くじで <see cref="CareerCoefficients.ContractEndedPool"/> 校を引いて画面に出す総合を調べ、
+    /// 今の学校より <see cref="CareerCoefficients.ContractEndedStrengthGap"/> 弱い所を中心に並べる（差がその半分に足りない学校は並べない）。
+    /// 引いた中に弱い学校が無いとき（今の学校が全国でいちばん弱いくらいのとき）は、いちばん弱い学校を並べる＝行き先は必ずある。
+    /// </summary>
+    private static IReadOnlyList<TransferCandidate> PickWeaker(NationState nation, int prefectureId, double current,
+        Func<School, double> shown, int count, IRandomSource rng, CareerCoefficients c)
+    {
+        var pool = new List<School>();
+        foreach (var s in nation.Schools) if (s.PrefectureId != prefectureId) pool.Add(s);
+        var drawn = new List<(School School, double Shown)>();
+        for (var n = Math.Max(count, c.ContractEndedPool); n > 0 && pool.Count > 0; n--)
+        {
+            var i = rng.NextInt(0, pool.Count);
+            drawn.Add((pool[i], shown(pool[i])));
+            pool[i] = pool[^1];
+            pool.RemoveAt(pool.Count - 1);
+        }
+        drawn.Sort((a, b) => a.Shown != b.Shown ? a.Shown.CompareTo(b.Shown) : a.School.Id.CompareTo(b.School.Id));
+        var limit = current - c.ContractEndedStrengthGap / 2.0;
+        var weaker = drawn.FindAll(x => x.Shown < limit);
+        if (weaker.Count == 0) weaker = drawn.GetRange(0, Math.Min(count, drawn.Count));
+
+        var picked = new List<TransferCandidate>(count);
+        while (picked.Count < count && weaker.Count > 0)
+        {
+            var target = rng.NextGaussian(current - c.ContractEndedStrengthGap, c.ContractEndedStrengthSpread);
+            var best = 0;
+            for (var i = 1; i < weaker.Count; i++)
+                if (Math.Abs(weaker[i].Shown - target) < Math.Abs(weaker[best].Shown - target)) best = i;
+            var s = weaker[best].School;
+            weaker.RemoveAt(best);
+            picked.Add(new TransferCandidate(s.Id, s.Name, s.PrefectureId, s.DistrictId, s.Strength, s.Fame));
         }
         return picked;
     }

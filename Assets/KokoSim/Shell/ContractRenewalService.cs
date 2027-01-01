@@ -124,9 +124,9 @@ namespace KokoSim.Unity.Shell
             v.NextYearTotal = v.Cards.Sum(c => c.NextYearCost);
 
             var m = ManagerService.Manager;
-            v.NextYearNet = CareerEngine.AnnualFundsNet(m.Trust, m.Fame, v.NextYearTotal, Career);
+            v.NextYearNet = CareerEngine.AnnualFundsNet(m.Trust, m.Fame, v.NextYearTotal, Career, managerContractFunds: ManagerService.ManagerContractFunds);
             v.YearEndFunds = CareerEngine.ProjectedFunds(m.Funds, m.Trust, m.Fame, _draft.AnnualCost(set), Career,
-                GameSession.Current.CampSkips, GameSession.Current.CampCosts);
+                GameSession.Current.CampSkips, GameSession.Current.CampCosts, ManagerService.ManagerContractFunds);
             return v;
         }
 

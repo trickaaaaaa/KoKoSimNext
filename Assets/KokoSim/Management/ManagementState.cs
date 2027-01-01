@@ -110,14 +110,15 @@ namespace KokoSim.Unity.Management
             var contracts = ManagerService.ContractEffects;
             var budget = CareerEngine.AnnualBudgetIncome(m.Trust, Career);
             var donation = CareerEngine.AnnualDonationIncome(m.Fame, false, false, Career);
-            var income = budget + donation;
+            var managerContract = ManagerService.ManagerContractFunds;   // フリー監督の3年契約の上乗せ（issue #3638）
+            var income = budget + donation + managerContract;
             // 固定支出＝合宿（年2回）＋年契約の年額合計。スカウト費は年契約「スカウト網」に含まれる
             // （engine 側 CareerEngine.ApplyResults も同じ数え方＝二重には引かない）。
             // 見送った合宿の費用は引かない（issue #1482）。まだ決めていない合宿は行う見込み。
             // 合宿費は収入に比例し、会話で見せた額はその年度の額として決まっている（issue #2294）。
             var skips = GameSession.Current.CampSkips;
             var campCosts = GameSession.Current.CampCosts;
-            var expense = CareerEngine.AnnualFixedExpense(contracts.AnnualCost, Career, income, skips, campCosts);
+            var expense = CareerEngine.AnnualFixedExpense(contracts.AnnualCost, Career, budget + donation, skips, campCosts);
 
             var (coefAdd, minutesAdd) = catalog.Aggregate(set);
             var (coefMaxAdd, minutesMaxAdd) = catalog.Aggregate(MaxedSet(catalog));
@@ -137,7 +138,8 @@ namespace KokoSim.Unity.Management
             var school = Math.Round(Career.AnnualBudgetBase + Career.BudgetPerTrust * m.Trust);
             var investment = Math.Round(Career.SchoolInvestment);
             v.IncomeNote = "学校予算 " + school.ToString("0") + "万\n設備投資 " + investment.ToString("0")
-                           + "万\n後援会 " + (v.Income - school - investment).ToString("0") + "万";
+                           + "万\n後援会 " + (v.Income - school - investment - managerContract).ToString("0") + "万"
+                           + (managerContract > 0 ? "\n監督契約 " + managerContract.ToString("0") + "万" : "");
             v.ExpenseNote = "合宿 " + (v.Expense - contracts.AnnualCost).ToString("0")
                             + "万\n年契約 " + contracts.AnnualCost.ToString("0") + "万";
 

@@ -303,9 +303,10 @@ public static class CareerEngine
     /// 部費の年間差引[万円]（予算＋寄付−固定支出）。経営タブの「年間差引」。甲子園・全国優勝の一時金と
     /// 大会報奨（<see cref="TournamentPrizeIncome"/>）は結果しだいなので見込みに入れない。信頼度・名声は総括前の値＝見込み。
     /// </summary>
+    /// <param name="managerContractFunds">フリー監督の3年契約の上乗せ（<see cref="ManagerContract.AnnualFunds"/>・教員は0）。合宿の費用の元には入れない＝上乗せは丸ごと使える。</param>
     public static double AnnualFundsNet(double trust, double fame, double contractCost, CareerCoefficients c,
-        Season.CampSkips skips = default, Season.CampCosts fixedCosts = default)
-        => RegularIncome(trust, fame, c)
+        Season.CampSkips skips = default, Season.CampCosts fixedCosts = default, double managerContractFunds = 0)
+        => RegularIncome(trust, fame, c) + managerContractFunds
            - AnnualFixedExpense(contractCost, c, RegularIncome(trust, fame, c), skips, fixedCosts);
 
     /// <summary>
@@ -314,13 +315,13 @@ public static class CareerEngine
     /// </summary>
     /// <param name="totalContractCost">その契約を結んだあとの、年契約の年額の合計。</param>
     public static bool ContractsAffordable(double funds, double trust, double fame, double totalContractCost,
-        CareerCoefficients c, Season.CampSkips skips = default, Season.CampCosts fixedCosts = default)
-        => funds + AnnualFundsNet(trust, fame, totalContractCost, c, skips, fixedCosts) >= 0;
+        CareerCoefficients c, Season.CampSkips skips = default, Season.CampCosts fixedCosts = default, double managerContractFunds = 0)
+        => funds + AnnualFundsNet(trust, fame, totalContractCost, c, skips, fixedCosts, managerContractFunds) >= 0;
 
     /// <summary>総括のあとの部費の見込み[万円]（総括と同じく0で止める）。信頼度・名声は総括前の値＝見込み。</summary>
     public static double ProjectedFunds(double funds, double trust, double fame, double contractCost, CareerCoefficients c,
-        Season.CampSkips skips = default, Season.CampCosts fixedCosts = default)
-        => Math.Max(0, funds + AnnualFundsNet(trust, fame, contractCost, c, skips, fixedCosts));
+        Season.CampSkips skips = default, Season.CampCosts fixedCosts = default, double managerContractFunds = 0)
+        => Math.Max(0, funds + AnnualFundsNet(trust, fame, contractCost, c, skips, fixedCosts, managerContractFunds));
 
     /// <param name="contracts">
     /// 年契約の実効値（設計書04 §1.4a）。null なら従来どおり <see cref="CareerCoefficients.ScoutCost"/> を
@@ -370,6 +371,8 @@ public static class CareerEngine
         m.Funds += AnnualBudgetIncome(m.Trust, c);
         m.Funds += AnnualDonationIncome(m.Fame, reachedKoshien, nationalChampion, c);
         m.Funds += TournamentPrizeIncome(wins, nationalStageWins, c);   // 大会報奨（issue #1469）
+        var contractFunds = m.Contract?.AnnualFunds ?? 0.0;             // フリー監督の3年契約の上乗せ（issue #3638）。教員は0
+        m.Funds += contractFunds;
         // 合宿は会話で決まった額（実ゲーム）、決まっていなければ総括の時点の収入から（キャリアシム・issue #2294）。
         var regular = RegularIncome(m.Trust, m.Fame, c);
         // 年契約の年額が（合宿費を引いた）部費に収まらなければ、払えない契約を切ってから引く（issue #2482）。
@@ -391,6 +394,7 @@ public static class CareerEngine
             KoshienBonus = reachedKoshien ? c.KoshienYearBonus : 0.0,
             TitleBonus = nationalChampion ? c.NationalTitleBonus : 0.0,
             Prize = TournamentPrizeIncome(wins, nationalStageWins, c),
+            ManagerContract = contractFunds,
             Camps = AnnualFixedExpense(0.0, c, regular, campSkips, campCosts),
             Contracts = contracts?.AnnualCost ?? c.ScoutCost,
         });

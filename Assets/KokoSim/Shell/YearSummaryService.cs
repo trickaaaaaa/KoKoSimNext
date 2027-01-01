@@ -75,6 +75,7 @@ namespace KokoSim.Unity.Shell
             Add("学校予算", s.SchoolBudget);
             Add("設備投資", s.Investment);
             Add("後援会", s.Boosters);
+            Add("監督契約", s.ManagerContract);
             Add(KokoSim.Engine.Season.DisplayNames.Current.Koshien + "出場", s.KoshienBonus);
             Add("全国優勝", s.TitleBonus);
             Add("大会の報奨", s.Prize);

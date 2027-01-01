@@ -2477,6 +2477,7 @@ events:
   # 教員への就任の誘いは4つを必ず伝える: ほかの県の学校から監督就任の誘いが来ている／受けると教員を離れてその学校の監督になる／
   # 受けると辞令での転任が無くなる／教員のままでいてもよい。「フリー監督になりました」と告げない（オーナー指示 2027-01-01）。
   # 一度断った後もまた来るので、「初めて」とは言わない。
+  # 三年契約で、夏の目標に届かないと続かないこと・部費がたくさん出ることも言う（issue #3638）。
   # 強制の転任は3つ: 転任が決まった／断れない／部員とはここで別れる（2月の principal_talk の続きとして読める文にする）。
   # 監督には喋らせない。「名声」の語・数字・確率は出さない。
   - id: transfer_talk_invite_koshien
@@ -2492,6 +2493,8 @@ events:
           - who: principal
             say: "受ければ、教員を離れて、その学校の監督になります。もう、辞令で転任になることはありません。"
           - who: principal
+            say: "ただ、三年契約です。夏の目標に三年で二回届かないと、契約はそこで終わりです。そのぶん、部費はたっぷり出ます。"
+          - who: principal
             say: "もちろん、教員のままでいてくださってもかまいません。今の部員たちと、来年も一緒にやれます。"
           - who: narration
             say: "封筒の束のいちばん上に、なぜか今の学校の封筒が載っていた。"
@@ -2503,6 +2506,8 @@ events:
           - who: principal
             say: "受ければ、そうなります。教員を離れて、あちらの監督になるので、辞令の転任はなくなります。"
           - who: principal
+            say: "そのかわり、あちらは三年契約です。夏の目標に二回届かないと続けられません。部費は、うらやましいくらい出ますけど。"
+          - who: principal
             say: "教員のままで、うちに残ってもいいんです。私としては、そちらをおすすめしますが。"
           - who: narration
             say: "校長は手紙の束を渡しかけて、一度引っこめた。"
@@ -2511,6 +2516,8 @@ events:
             say: "さっきお電話がありました。{koshien}に出た先生に、ぜひ監督に来てほしいという就任の誘いです。ほかの県の学校ですよ。"
           - who: principal
             say: "受ければ、教員を離れてその学校の監督です。辞令の転任はなくなります。"
+          - who: principal
+            say: "三年契約だそうです。部費はたくさん出ますが、三年で二回、夏の目標に届かないと続けられません。"
           - who: principal
             say: "教員のままでいてくださってもいいんですよ。"
           - who: team_manager
@@ -2528,6 +2535,8 @@ events:
           - who: principal
             say: "受ければ、教員を離れて、その学校の監督になります。もう、辞令で転任になることはありません。"
           - who: principal
+            say: "ただ、三年契約です。夏の目標に三年で二回届かないと、契約はそこで終わりです。そのぶん、部費はたっぷり出ます。"
+          - who: principal
             say: "もちろん、教員のままでいてくださってもかまいません。今の部員たちと、来年も一緒にやれます。"
           - who: narration
             say: "切り抜きの半分は、校長が写っている写真だった。"
@@ -2539,12 +2548,16 @@ events:
           - who: team_manager
             say: "受けたら、もう転任の辞令は来ないんですよね。"
           - who: principal
-            say: "ええ、教員を離れますから。でも、教員のままでいるのも自由です。残る人には、いいお茶を出します。"
+            say: "ええ、教員を離れますから。そのかわり三年契約で、夏の目標に二回届かないと続けられません。部費はたっぷり出ますが。"
+          - who: principal
+            say: "もちろん、教員のままでいるのも自由です。残る人には、いいお茶を出します。"
       - lines:
           - who: principal
             say: "さっきお電話がありました。先生に、ぜひ監督に来てほしいという就任の誘いです。ほかの県の学校ですよ。"
           - who: principal
             say: "受ければ、教員を離れてその学校の監督です。辞令の転任はなくなります。"
+          - who: principal
+            say: "三年契約だそうです。部費はたくさん出ますが、三年で二回、夏の目標に届かないと続けられません。"
           - who: principal
             say: "教員のままでいてくださってもいいんですよ。"
           - who: team_manager
@@ -2586,36 +2599,199 @@ events:
   - id: transfer_talk_offer
     kind: System
     scene: office
-    text: "ほかの学校から、監督の誘いが来た。"
+    text: "契約を続けられることになった。ほかの学校からも、監督の誘いが来た。"
     variants:
       - lines:
-          - who: narration
-            say: "校長が、分厚い封筒を持ってやってきた。"
           - who: principal
-            say: "よその学校から、監督をお願いしたいという手紙です。"
+            say: "約束の目標に、ちゃんと届きました。次の三年も、ぜひうちで監督をお願いします。"
           - who: principal
-            say: "うちに残ってくださって、まったくかまいません。返事だけは出してくださいね。"
-      - lines:
-          - who: principal
-            say: "先生、ほかの県の学校から誘いが来ています。"
+            say: "ただ、ほかの県の学校からも誘いの手紙が来ています。残るかどうかは、先生が決めてください。"
           - who: team_manager
             say: "校長先生、手紙を裏返しに置かないでください。"
-          - who: principal
-            say: "残るのも自由ですからね。自由ですけど。"
       - lines:
           - who: narration
-            say: "机の上に、見慣れない学校の案内が積んである。"
+            say: "机の上に、新しい契約書と、見慣れない学校の案内が並んでいる。"
           - who: principal
-            say: "監督に来てほしいという学校からです。見るだけ見てください。"
+            say: "契約は、次の三年も続けられます。監督に来てほしいという学校の案内も、いちおう置いておきます。"
           - who: principal
-            say: "もちろん、このままうちで続けてくださってもいいんですよ。"
+            say: "見るだけ見て、そのままうちで続けてください。"
       - lines:
           - who: principal
             say: "さっきの電話、よその学校の校長でした。先生に来てほしいそうです。"
           - who: principal
-            say: "うちに残ってもいいんですよと、先方にも言っておきました。"
+            say: "先生にはうちに残って、次の三年も契約していただくつもりだと、はっきり言っておきました。"
           - who: team_manager
-            say: "それ、先方に言うことじゃないと思います。"
+            say: "それ、監督にはまだ言ってないですよね。"
+  - id: transfer_talk_offer_koshien
+    kind: System
+    scene: office
+    text: "{koshien}に出て、契約を続けられることになった。ほかの学校からも、監督の誘いが来た。"
+    variants:
+      - lines:
+          - who: principal
+            say: "{koshien}ですよ、先生。契約は続きます。次の三年も、うちで監督をお願いします。"
+          - who: principal
+            say: "ほかの県の学校からも誘いが来ていますが、まずはうちの契約書を見てください。"
+          - who: narration
+            say: "次の監督の候補の名簿は、もうごみ箱に入っていた。"
+      - lines:
+          - who: narration
+            say: "理事の人たちが、{koshien}のタオルを首に巻いて帰っていった。"
+          - who: principal
+            say: "あの{koshien}で、契約を続けられることになりました。よその学校からの監督の誘いも来ています。"
+          - who: team_manager
+            say: "理事の人たち、この前まで怒ってませんでしたっけ。"
+  - id: transfer_talk_contract_ended
+    kind: System
+    scene: office
+    text: "三年契約が終わり、今の学校を離れることになった。"
+    variants:
+      - lines:
+          - who: principal
+            say: "残念ですが、契約は今年度で終わりです。三年で二回という約束に、届きませんでした。"
+          - who: principal
+            say: "先生に来てほしいという学校が、ほかの県にあります。そこで、また始めてください。"
+          - who: narration
+            say: "帰りぎわ、校長は部室の合鍵を返してもらうのを忘れていた。"
+      - lines:
+          - who: principal
+            say: "先生、すみません。理事会で、契約を続けないことが決まりました。"
+          - who: team_manager
+            say: "監督、この学校にはもういられないんですか。"
+          - who: principal
+            say: "ええ。でも、監督を探している学校から、もう連絡が来ています。"
+          - who: narration
+            say: "部員たちが、寄せ書きのボールを持ってきた。字が大きすぎて、三人分しか入っていない。"
+      - lines:
+          - who: narration
+            say: "校長室に呼ばれた。今日のお茶には、ようかんが付いていない。"
+          - who: principal
+            say: "約束の目標に届かなかったので、契約はここまでになりました。"
+          - who: principal
+            say: "次の学校の案内が、何通か届いています。部員たちには、先生から話してあげてください。"
+
+  # ── 3年契約の途中の年の、3月の校長との会話（issue #3638・設計書04 §1.3）──
+  # 積むのは ManagerTransferService.RaiseContractTalk（年度末の総括・選ぶ画面は開かない）。出し分けは TransferTalk.ContractYearEventIdOf。
+  # どの文でも、今年届いたかと、次に何が要るか（あと一回／どちらも／{koshien}に出るしかない）が分かるようにする。
+  # 監督には喋らせない。「名声」の語・確率は出さない。{contract_target}＝夏の目標（「ベスト16」など）。
+  - id: contract_talk_first_hit
+    kind: System
+    scene: office
+    text: "夏の目標を達成した。契約を続けるには、残り二年であと一回。"
+    variants:
+      - lines:
+          - who: narration
+            say: "校長室の契約書に、花丸が一つ付いている。"
+          - who: principal
+            say: "夏の目標の{contract_target}、達成です。残り二年で、あと一回届けば契約は続きます。"
+          - who: team_manager
+            say: "校長先生、契約書に花丸はまずいと思います。"
+      - lines:
+          - who: principal
+            say: "夏の目標、まずは達成ですね。理事の皆さんも喜んでいました。"
+          - who: principal
+            say: "約束は三年のうち二回です。残り二年で、もう一回お願いします。"
+          - who: narration
+            say: "校長は、来年の分の花丸をもう練習していた。"
+  - id: contract_talk_first_miss
+    kind: System
+    scene: office
+    text: "夏の目標に届かなかった。契約を続けるには、残り二年とも達成しないといけない。"
+    variants:
+      - lines:
+          - who: principal
+            say: "夏は、目標の{contract_target}に届きませんでしたね。でも、まだ一年目です。"
+          - who: principal
+            say: "残りの二年、どちらも届けば契約は続きます。どちらも、ですよ。"
+          - who: narration
+            say: "校長は「どちらも」を、ドアを閉めるまでに三回言った。"
+      - lines:
+          - who: narration
+            say: "校長室のカレンダーが、もう来年の夏までめくってある。"
+          - who: principal
+            say: "今年は目標の{contract_target}に届きませんでした。来年と再来年は、両方とも届かせてください。"
+          - who: team_manager
+            say: "校長先生、めくるのが早すぎて、明日の会議が消えてます。"
+  - id: contract_talk_secured
+    kind: System
+    scene: office
+    text: "二年続けて夏の目標を達成した。次の三年も契約を続けられる。"
+    variants:
+      - lines:
+          - who: principal
+            say: "二年続けて目標達成です。これで、次の三年も契約を続けられます。"
+          - who: team_manager
+            say: "今の契約、まだ一年残ってますよ。"
+          - who: principal
+            say: "早めに言っておかないと、よその学校に取られそうで。"
+      - lines:
+          - who: narration
+            say: "校長室の契約書の花丸が、二つになっていた。"
+          - who: principal
+            say: "約束の二回、もう達成です。契約は続きますから、来年はのびのびやってください。"
+          - who: narration
+            say: "そう言いながら、校長は三つ目の花丸の場所を空けていた。"
+  - id: contract_talk_last_chance
+    kind: System
+    scene: office
+    text: "契約を続けるには、来年の夏に目標を達成しないといけない。"
+    variants:
+      - lines:
+          - who: principal
+            say: "約束の二回まで、あと一回です。来年の夏が、今の契約の最後の年になります。"
+          - who: principal
+            say: "目標の{contract_target}に届けば続けられます。届かなければ、そこまでです。"
+          - who: team_manager
+            say: "監督より、校長先生の顔色が悪いです。"
+      - lines:
+          - who: narration
+            say: "校長が、おなかをさすりながらやってきた。"
+          - who: principal
+            say: "来年の夏、目標の{contract_target}に届けば、次の三年も続けられます。"
+          - who: principal
+            say: "届かなければ、契約はそこで終わりです。私のおなかも、来年の夏までもつかどうか。"
+  - id: contract_talk_koshien_only
+    kind: System
+    scene: office
+    text: "二年続けて夏の目標に届かなかった。契約を続けるには、来年の夏に{koshien}へ出るしかない。"
+    variants:
+      - lines:
+          - who: principal
+            say: "二年続けて、目標に届きませんでした。このままだと、契約は来年で終わりです。"
+          - who: principal
+            say: "ただし、来年の夏に{koshien}へ出れば続けられます。理事会に、そう約束してもらいました。"
+          - who: team_manager
+            say: "校長先生、もうちょっと近い所にまけてもらえなかったんですか。"
+      - lines:
+          - who: narration
+            say: "校長が、分厚い議事録を抱えてきた。"
+          - who: principal
+            say: "理事会は、次の監督を探すと言っています。止める方法は一つだけ、来年の夏に{koshien}へ出ることです。"
+          - who: narration
+            say: "議事録のすみに、校長の字で「まだわからない」と書いてあった。"
+  - id: contract_talk_start
+    kind: System
+    scene: office
+    text: "今の学校と、三年契約を結ぶことになった。"
+    variants:
+      - lines:
+          - who: principal
+            say: "先生、来年度からは、三年ごとの契約をお願いすることになりました。"
+          - who: principal
+            say: "夏の目標は{contract_target}です。三年のうち二回届けば、その次の三年も続けられます。"
+          - who: team_manager
+            say: "届かなかったら、どうなるんですか。"
+          - who: principal
+            say: "そのときは、ここでお別れです。そのかわり、部費はぐっと増やしてもらいました。"
+      - lines:
+          - who: narration
+            say: "校長室の机に、今まで見たことのない契約書が置いてある。"
+          - who: principal
+            say: "来年度から、監督の契約が三年ごとになります。部費もたくさん出るようになりますよ。"
+          - who: principal
+            say: "夏の目標は{contract_target}。三年のうち二回届けば、次の三年も続けられます。届かなければ、そこで終わりです。"
+          - who: team_manager
+            say: "監督、校長先生がさっきから判子を構えてます。"
 
   # ドラフトの場面（issue #1731）。指名の確定（10月4週目＝SeasonCalendar.DraftWeek）で**1場面だけ**積む。
   # 会議の様子 → 指名の結果、を1つにまとめ、結果は最終行に全員ぶん並べる（HomeState でなく DraftService が積む）。

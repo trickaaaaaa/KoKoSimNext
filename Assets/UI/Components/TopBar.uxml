@@ -23,6 +23,15 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
+        <!-- 監督契約（フリー監督だけ。教員のときは出さない・issue #3638）。夏の目標と、3年ぶんの達成・未達成 -->
+        <ui:VisualElement name="tb-contract" class="sb2-contract sb2-contract--off">
+            <ui:VisualElement class="sb2-date">
+                <ui:Label class="sb2-date__k" text="契約・夏の目標" />
+                <ui:Label name="tb-contract-target" class="sb2-date__v" text="ベスト8" />
+            </ui:VisualElement>
+            <ui:VisualElement name="tb-contract-years" class="sb2-contract__years" />
+        </ui:VisualElement>
+
         <ui:VisualElement class="sb2-right">
             <ui:VisualElement class="sb2-meter sb2-meter--start">
                 <ui:Label class="sb2-meter__k" text="部費残高" />

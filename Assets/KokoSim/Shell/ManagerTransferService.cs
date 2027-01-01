@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using KokoSim.Engine.Career;
 using KokoSim.Engine.Core;
 using KokoSim.Engine.Nation;
+using KokoSim.Engine.Season;
 
 namespace KokoSim.Unity.Shell
 {
@@ -21,6 +22,10 @@ namespace KokoSim.Unity.Shell
         public string LastKoshien = "";
         /// <summary>部員の数。</summary>
         public int Players;
+        /// <summary>その学校の監督になると結ぶ3年契約の夏の目標（issue #3638）。教員のままの今の学校は「なし」。null＝契約の話ではない（強制の転任）。</summary>
+        public string SummerTarget;
+        /// <summary>毎年決まって入る部費[万円]。契約の上乗せ込み。</summary>
+        public int AnnualFunds;
 
         public int Overall => Tiers.DisplayPoints(Profile.Overall);
         public string TierLetter => Tiers.FromDisplayed(Profile.Overall).ToString();
@@ -76,13 +81,22 @@ namespace KokoSim.Unity.Shell
         {
             if (!Pending || _talked) return false;
             _talked = true;
-            var id = TransferTalk.EventIdOf(_kind, ManagerService.Manager.KoshienAppearances, ManagerService.Coefficients);
+            var id = TransferTalk.EventIdOf(_kind, ManagerService.Manager.KoshienAppearances, ManagerService.Coefficients,
+                ManagerService.Manager.Contract);
             if (id == null) return false;
             var from = EventService.Mark();
             EventService.PushUncapped(id, null, null, GameClock.YearIndex);
             var raised = EventService.Mark() > from;   // 文が読めないとき（events.yaml に無い）は、会話なしで画面へ進む
             EventService.MoveToFront(from);
             return raised;
+        }
+
+        /// <summary>3年契約の途中の年の、校長との会話を積む（issue #3638）。null なら何もしない（3年を終えた年は <see cref="RaiseTalk"/> の会話が出る）。</summary>
+        internal static void RaiseContractTalk(string id)
+        {
+            if (id == null) return;
+            EventService.PushUncapped(id, null, null, GameClock.YearIndex,
+                new Dictionary<string, string> { ["contract_target"] = ManagerContractText.Target(ManagerService.Manager.Contract.Target) });
         }
 
         /// <summary>校長との会話がまだ読み終わっていないか（途中で別の画面へ移って戻ったときも、続きから読ませる）。</summary>
@@ -125,7 +139,7 @@ namespace KokoSim.Unity.Shell
 
         public static TransferOfferView BuildView()
         {
-            var view = new TransferOfferView { CanStay = _kind != TransferEventKind.ForcedTransfer };
+            var view = new TransferOfferView { CanStay = CanStay };
             switch (_kind)
             {
                 case TransferEventKind.ForcedTransfer:
@@ -137,6 +151,10 @@ namespace KokoSim.Unity.Shell
                     view.Lead = "ほかの県の学校から、監督就任の誘いが届いています。教員のまま、今の学校に残ることもできます。";
                     view.StayLabel = "教員のままでいる";
                     break;
+                case TransferEventKind.ContractEnded:
+                    view.Headline = "契約満了";
+                    view.Lead = "3年契約が終わりました。次に監督をする学校を選びます。";
+                    break;
                 default:
                     view.Headline = "監督オファー";
                     view.Lead = "他校から監督就任の打診が届いています。今の学校に残ることもできます。";
@@ -147,6 +165,11 @@ namespace KokoSim.Unity.Shell
             view.Current = Row(NationService.ManagerSchoolId, NationService.ManagerSchoolDisplayName, NationService.PrefectureId,
                 TeamStrengthProfile.Compute(own, TeamStrengthCoeff.Default), own.Count);
             view.Current.SchoolId = null;
+            view.Current.AnnualFunds = BaseFunds(ManagerService.Manager.Trust);
+            if (_kind == TransferEventKind.TeacherInvited) view.Current.SummerTarget = "なし";
+            else if (_kind != TransferEventKind.ForcedTransfer)
+                // 続けられるなら次の3年の契約、切れたなら終わった契約の中身
+                Show(view.Current, _kind == TransferEventKind.ContractEnded ? ManagerService.Manager.Contract : OwnContract());
 
             foreach (var c in _candidates)
             {
@@ -154,14 +177,55 @@ namespace KokoSim.Unity.Shell
                 if (school == null) continue;
                 // 転任すると引き継ぐ部員そのものから出す＝ここで見た総合が、転任した後の上の帯のチーム総合と同じになる
                 // （対戦相手としての総合 OpponentRank は、試合に出る布陣から出すので数点ずれる）。
-                var arriving = TransferRosterConversion.ToManagerRoster(
-                    NationService.Rosters.PeekRoster(school, GameClock.YearIndex), 1, GameSeed.Master).Players;
+                var arriving = Arriving(school);
                 // 候補はオファーの時点の校名を持っている＝その後の改名（issue #946）を ID から引き直す。
-                view.Offers.Add(Row(c.SchoolId, NationService.DisplayName(c.SchoolId, c.SchoolName), c.PrefectureId,
-                    TeamStrengthProfile.Compute(arriving, TeamStrengthCoeff.Default), arriving.Count));
+                var row = Row(c.SchoolId, NationService.DisplayName(c.SchoolId, c.SchoolName), c.PrefectureId,
+                    TeamStrengthProfile.Compute(arriving, TeamStrengthCoeff.Default), arriving.Count);
+                row.AnnualFunds = BaseFunds(ManagerService.Coefficients.TrustReset);
+                if (_kind != TransferEventKind.ForcedTransfer) Show(row, OfferOf(c, row.Profile.Overall));
+                view.Offers.Add(row);
             }
             return view;
         }
+
+        /// <summary>今の学校に残れるか（強制の転任と、契約が切れたときは残れない）。</summary>
+        private static bool CanStay => _kind != TransferEventKind.ForcedTransfer && _kind != TransferEventKind.ContractEnded;
+
+        /// <summary>転任すると引き継ぐ部員。</summary>
+        private static IReadOnlyList<KokoSim.Engine.Season.DevelopingPlayer> Arriving(School school)
+            => TransferRosterConversion.ToManagerRoster(
+                NationService.Rosters.PeekRoster(school, GameClock.YearIndex), 1, GameSeed.Master).Players;
+
+        /// <summary>選ぶ画面に出る総合（引き継ぐ部員から）。</summary>
+        internal static double ShownOverall(School school) => TeamOverall.Of(Arriving(school));
+
+        private static PrefectureSize SizeOf(int prefectureId, int? districtId)
+            => StartStrengths.SizeFor(NationService.Nation, prefectureId, districtId, new StartStrengthCoefficients());
+
+        /// <summary>その学校の監督になると結ぶ3年契約。選ぶ画面に出す中身と、決めたときに結ぶ中身は、どちらもここから（issue #3638）。</summary>
+        private static ManagerContract OfferOf(TransferCandidate c, double overall)
+            => ManagerContracts.Offer(overall, SizeOf(c.PrefectureId, c.DistrictId), ManagerService.Coefficients);
+
+        /// <summary>今の学校と結ぶ次の3年契約。前の契約が無ければ（契約制より前のセーブのフリー監督）最初の契約。</summary>
+        internal static ManagerContract OwnContract()
+        {
+            var overall = TeamOverall.Of(RosterService.Active);
+            var size = SizeOf(NationService.PrefectureId, NationService.DistrictId);
+            return ManagerService.Manager.Contract is { } previous
+                ? ManagerContracts.Renew(previous, overall, size, ManagerService.Coefficients)
+                : ManagerContracts.Offer(overall, size, ManagerService.Coefficients);
+        }
+
+        private static void Show(TransferOfferRow row, ManagerContract contract)
+        {
+            if (contract == null) return;
+            row.SummerTarget = ManagerContractText.Target(contract.Target);
+            row.AnnualFunds += (int)contract.AnnualFunds;
+        }
+
+        /// <summary>毎年決まって入る部費[万円]（学校予算＋設備投資＋後援会の寄付）。転任すると信頼度が戻るぶんも見込む。</summary>
+        private static int BaseFunds(double trust)
+            => (int)System.Math.Round(CareerEngine.RegularIncome(trust, ManagerService.Manager.Fame, ManagerService.Coefficients));
 
         private static TransferOfferRow Row(int schoolId, string name, int prefectureId, TeamStrength profile, int players)
         {
@@ -207,8 +271,9 @@ namespace KokoSim.Unity.Shell
 
             if (schoolId == null)
             {
-                if (_kind == TransferEventKind.ForcedTransfer) return false;
-                ManagerTransferModel.ApplyDecision(ManagerService.Manager, _kind, transferred: false, ManagerService.Coefficients);
+                if (!CanStay) return false;
+                ManagerTransferModel.ApplyDecision(ManagerService.Manager, _kind, transferred: false, ManagerService.Coefficients,
+                    ManagerService.Manager.Status == ManagerStatus.Free ? OwnContract() : null);
                 Clear();
                 return true;
             }
@@ -250,7 +315,11 @@ namespace KokoSim.Unity.Shell
             // 配色も学校に付いて回る: 去る直前の自校の配色を控え、転任後に旧校へ残す。
             var departingColors = TeamColorProvider.ManagerColors;
 
-            ManagerTransferModel.ApplyDecision(ManagerService.Manager, _kind, transferred: true, ManagerService.Coefficients);
+            // 契約は、選ぶ画面に出したものと同じ中身（部員を引き継ぐ前の、転任先の今の強さから）
+            var arrivingSchool = NationService.SchoolById(target.SchoolId);
+            var contract = _kind == TransferEventKind.ForcedTransfer ? null
+                : OfferOf(target, arrivingSchool != null ? ShownOverall(arrivingSchool) : target.Strength);
+            ManagerTransferModel.ApplyDecision(ManagerService.Manager, _kind, transferred: true, ManagerService.Coefficients, contract);
             ManagerService.ResetFacilitiesForTransfer();
             ManagerService.ResetScoutingForTransfer();
             // マネージャー（NPC）も入れ替わる: 既存の学校への赴任なので2年か3年（issue #1430）。

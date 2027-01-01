@@ -46,6 +46,7 @@ public sealed class TransferTalkTests
             Assert.Contains("教員を離れ", t);
             Assert.Matches("辞令.*(ことはありません|なくなります|来ない)", flat);
             Assert.Contains("教員のまま", t);
+            Assert.Contains("三年契約", t); Assert.Matches("夏の目標に.*届かないと", t); Assert.Contains("部費", t);   // 結果を求められること（issue #3638）
             Assert.DoesNotContain("フリー", t); Assert.DoesNotContain("昇格", t); Assert.DoesNotContain("初めて", t);
             Assert.Equal(id == TransferTalk.InvitedByKoshien, t.Contains("{koshien}"));   // 理由は、甲子園か評判かで言い分ける
         }
@@ -63,21 +64,53 @@ public sealed class TransferTalkTests
         }
     }
 
-    /// <summary>毎年の誘いは何度も起きるので3通り以上。どれも、誘いが来たことと残ってよいことを伝える。</summary>
-    [Fact]
-    public void Offers_HaveAtLeastThreeShortTalks()
+    /// <summary>契約を続けられる年: 契約が続くことと、ほかの学校からも誘いがあることを伝える（issue #3638）。</summary>
+    [Theory]
+    [InlineData(TransferTalk.Offer, 3)]
+    [InlineData(TransferTalk.OfferByKoshien, 2)]
+    public void KeptContract_TellsItContinues_AndThatOthersAsked(string id, int atLeast)
     {
-        var talks = Talks(TransferTalk.Offer);
+        var talks = Talks(id);
+        Assert.True(talks.Count >= atLeast);
+        foreach (var (_, t) in talks)
+        {
+            Assert.Matches("(次の三年|契約は続きます|契約を続けられる)", t);
+            Assert.Matches("(ほかの県の学校|よその学校|来てほしいという学校)", t);
+            Assert.Equal(id == TransferTalk.OfferByKoshien, t.Contains("{koshien}"));
+        }
+    }
+
+    /// <summary>契約が切れた年: 契約が終わること・目標に届かなかったこと・次の学校があることを伝える。</summary>
+    [Fact]
+    public void EndedContract_TellsItIsOver_AndThatAnotherSchoolIsWaiting()
+    {
+        var talks = Talks(TransferTalk.ContractEnded);
         Assert.True(talks.Count >= 3);
-        Assert.Equal(talks.Count, talks.Select(t => t.Text).Distinct().Count());
-        foreach (var (_, t) in talks) { Assert.Matches("(残|続けて)", t); Assert.Matches("(監督|先生に来てほしい|誘い)", t); Assert.InRange(t.Split('\n').Length, 2, 3); }
+        foreach (var (_, t) in talks)
+        {
+            Assert.Matches("(契約は今年度で終わり|契約を続けない|契約はここまで)", t);
+            Assert.Matches("(来てほしいという学校|探している学校|次の学校)", t);
+        }
+    }
+
+    /// <summary>契約の途中の年: どの文でも、次に何をすれば続くのかが分かる。</summary>
+    [Theory]
+    [InlineData(TransferTalk.FirstHit, "(あと一回|もう一回)")]
+    [InlineData(TransferTalk.FirstMiss, "(どちらも届けば|両方とも届かせて)")]
+    [InlineData(TransferTalk.Secured, "契約(を続けられます|は続きます)")]
+    [InlineData(TransferTalk.LastChance, "来年の夏.*届かなければ")]
+    [InlineData(TransferTalk.KoshienOnly, "来年の夏に\\{koshien\\}へ出(れば|ること)")]
+    [InlineData(TransferTalk.Start, "三年のうち二回届けば")]
+    public void ContractYears_SayWhatIsNeededNext(string id, string needed)
+    {
+        foreach (var (_, t) in Talks(id)) Assert.Matches(needed, t.Replace("\n", " "));
     }
 
     /// <summary>監督には喋らせない。内部の言葉（名声・信頼度・確率）と数字は出さない。</summary>
     [Fact]
     public void Talks_NeverPutWordsInTheManagersMouth_NorShowInnerValues()
     {
-        foreach (var id in TransferTalk.AllEventIds)
+        foreach (var id in TransferTalk.AllEventIds.Concat(TransferTalk.ContractYearEventIds))
         {
             var e = Table.Single(x => x.Id == id);
             Assert.DoesNotContain(e.Variants.SelectMany(v => v.Lines), l => l.Who == "manager");
