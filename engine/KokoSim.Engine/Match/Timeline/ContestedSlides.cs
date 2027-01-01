@@ -12,7 +12,7 @@ namespace KokoSim.Engine.Match.Timeline;
 /// 判定の前に結果が分かっていた。盗塁（#3608）と同じく、競ったプレーはセーフでもアウトでも滑り込む。</para>
 ///
 /// <para>封殺の場面は対象にしない（野手はベースを踏むだけで、タッチの芝居を出さない決まり・#417）。判定・得点・乱数には触れない
-/// ＝タイムラインの写しの上で、印と受け手の立つ所だけを変える。</para>
+/// ＝タイムラインの写しの上で、印と受け手の立つ所を変え、セーフの判定を見せるだけ。</para>
 /// </summary>
 public static class ContestedSlides
 {
@@ -28,6 +28,7 @@ public static class ContestedSlides
         List<RunnerLeg>? legs = null;
         List<BallSegment>? ball = null;
         List<FielderMove>? moves = null;
+        List<JudgementEvent>? calls = null;
         foreach (var label in t.Runners.Select(r => r.Label).Distinct().ToList())
         {
             var i = LastLegIndex(t, label);
@@ -39,8 +40,12 @@ public static class ContestedSlides
             if (k < 0) continue;
             (legs ??= new List<RunnerLeg>(t.Runners))[i] = leg with { Slide = true };
             StandPastTheBag(t, leg, k, ref ball, ref moves);
+            // セーフも、盗塁と同じく文字と塁審の動作で見せる（オーナー決定 2027-01-01。アウトだけだと、滑り込んだあと何も起きない）
+            if (!leg.OutAtEnd && !t.Judgements.Any(j => j.Label == label && Math.Abs(j.T - leg.T1) < 1e-6))
+                (calls ??= new List<JudgementEvent>(t.Judgements)).Add(new JudgementEvent { Label = label, T = leg.T1, Kind = JudgementKind.Safe, BaseCall = true });
         }
-        return legs is null ? t : t with { Runners = legs, Ball = ball ?? t.Ball, Moves = moves ?? t.Moves };
+        return legs is null ? t : t with { Runners = legs, Ball = ball ?? t.Ball, Moves = moves ?? t.Moves,
+            Judgements = calls?.OrderBy(j => j.T).ToList() ?? t.Judgements };
     }
 
     /// <summary>受け手と球の終点を、ベースの真ん中から走者の来る側と反対へ外す（真ん中だと、滑り込んだ走者と体が重なる）。</summary>

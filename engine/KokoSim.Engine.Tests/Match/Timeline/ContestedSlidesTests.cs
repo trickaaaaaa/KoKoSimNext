@@ -56,6 +56,18 @@ public sealed class ContestedSlidesTests
         Assert.False(after.Runners[1].Slide);   // 二塁は回っただけ
     }
 
+    /// <summary>セーフは、着いた瞬間に「セーフ」と塁審の動作を出す。アウトと、もう判定があるセーフには足さない。</summary>
+    [Fact]
+    public void SafeSlide_GetsTheCall()
+    {
+        var call = Assert.Single(ContestedSlides.Apply(ToThird(0.2)).Judgements);
+        Assert.Equal((JudgementKind.Safe, "走1", 7.5, true), (call.Kind, call.Label, call.T, call.BaseCall));
+        Assert.Empty(ContestedSlides.Apply(ToThird(-0.3, outAtThird: true)).Judgements);
+        Assert.Empty(ContestedSlides.Apply(ToThird(2.0)).Judgements);
+        var close = ToThird(0.1) with { Judgements = new[] { new JudgementEvent { Label = "走1", T = 7.5, Kind = JudgementKind.Safe, CloseCall = true } } };
+        Assert.Single(ContestedSlides.Apply(close).Judgements);
+    }
+
     [Fact]
     public void NoThrow_NoSlide() => Assert.DoesNotContain(ContestedSlides.Apply(ToThird(0, withThrow: false)).Runners, r => r.Slide);
 
