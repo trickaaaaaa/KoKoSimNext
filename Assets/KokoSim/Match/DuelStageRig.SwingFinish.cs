@@ -102,7 +102,7 @@ namespace KokoSim.Unity.Match
 #if UNITY_EDITOR
             if (DuelTuning.SwingSideForCapture == (int)SwingSide.Lunge && pitch != null && _batter != null && !bunt) { _swingSide = SwingSide.Lunge; NoteLungeCourse(pitch.Value.PlateX); return; }
 #endif
-            if (!bunt && _batter != null && pitch is { } p && LungesAt(outcome, p.VelocityKmh, PreviousPitchKmh, p.PlateX, p.PlateY, _batter.Mirrored, HitKmh(batted))) { _swingSide = SwingSide.Lunge; NoteLungeCourse(p.PlateX); return; }
+            if (WillLunge(outcome, pitch, batted, bunt)) { _swingSide = SwingSide.Lunge; NoteLungeCourse(pitch.Value.PlateX); return; }
             if (batted == null || pitch == null || _batter == null) return;
             var a = batted.At(0.0); var b = batted.At(System.Math.Min(0.5, batted.T1 - batted.T0));
             float dx = (float)(b.X - a.X), dy = (float)(b.Y - a.Y); if (dx * dx + dy * dy < 0.01f) return;

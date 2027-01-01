@@ -14,7 +14,8 @@ namespace KokoSim.EditorTests
     public class LungeSwingTests
     {
         private const float Pose = 1f / DuelStageRig.PoseFps, Flight = 0.50f;
-        private DuelStageRig _rig; private Frame _stance;   // 振る前の構え
+        private DuelStageRig _rig; private Frame _stance; private float _backAt;   // _backAt＝リグが答える、球を離してから構えに戻るまで[s]
+           // 振る前の構え
 
         [TearDown]
         public void CleanUp() { _rig?.Dispose(); _rig = null; DuelTuning.SwingSideForCapture = 0; }
@@ -37,6 +38,7 @@ namespace KokoSim.EditorTests
             var (bat, helmet) = _rig.BatAndHelmetForTest; var gap = new SwingTopTests.BatHelmetGap(bat, helmet); float m = left ? -1f : 1f; _stance = Read(0f, m, gap);
             _rig.OnPitchWindup(Flight); for (float t = 0f; t < DuelStageRig.WindupSeconds - 1e-4f; t += Pose) _rig.Tick(Pose);
             float x = side * m; _rig.OnPitchReleased(next, outcome, new DuelPitchFlight(x, height, x, height, Flight, 0.2f, 0.3f, 112f), outcome == DuelPitchOutcome.FoulContact ? new ArcSegment(0, 0, 0, 1.0, -16f * m, 34f, 18f) : null);
+            _backAt = _rig.LungeBackSeconds;
             var l = new List<Frame>(); for (float t = 0f; t < Flight + after; t += Pose) { _rig.Tick(Pose); l.Add(Read(t + Pose - Flight, m, gap)); }
             CleanUp(); return l;
         }
@@ -192,6 +194,36 @@ namespace KokoSim.EditorTests
             for (int i = back; i < l.Count; i++) Assert.That(l[i].Turned, Is.LessThan(_stance.Turned + 12f), $"立ち上がる向きが、構えを通り越している（戻り始めて {(i - back) * Pose:F2} 秒）");
             Assert.That(hanging, Is.GreaterThan(10), "バットの先を下げたまま立っていない"); Assert.That(tallest, Is.GreaterThan(_stance.P[Hips].y + 0.03f), "構える前に、体を起こして立っていない");
             foreach (int b in new[] { Hips, Head, FrontFoot, RearToe }) Assert.That(Vector3.Distance(l[^1].P[b], _stance.P[b]), Is.LessThan(0.08f), $"{Bones[b]} が構えに戻っていない");
+        }
+
+        /// <summary>
+        /// 膝をついたあと、リグが答える「構えに戻る時刻」（<c>LungeBackSeconds</c>・投手を待たせる長さの元）は、実際に打者が構えに戻る時刻と合っている
+        /// （issue #3636）。早すぎると投手が立ち上がり途中で動き出し、遅すぎると無駄に待たせる。左右・3つのコース・空振りとファウル。
+        /// </summary>
+        [Test]
+        public void TheBackTimeMatchesTheBatterActuallyBeingBack([Values(false, true)] bool left, [Values(DuelPitchOutcome.SwingMiss, DuelPitchOutcome.FoulContact)] DuelPitchOutcome outcome, [Values(-0.18f, 0f, 0.22f)] float side)
+        {
+            var l = Record(outcome, left, true, side, 0.55f, 6.5f); int hit = HitAt(l); int settled = -1;
+            bool Near(Frame f) { foreach (int b in new[] { Hips, Head, FrontFoot, RearToe }) if (Vector3.Distance(f.P[b], _stance.P[b]) > 0.08f) return false; return true; }
+            for (int i = l.Count - 1; i > hit && Near(l[i]); i--) settled = i;   // 最後まで構えに居続ける、最初のコマ
+            Assert.That(settled, Is.GreaterThan(hit), "前提: 構えに戻るところまで録れている");
+            float actual = l[settled].T + Flight;   // 球を離してから
+            Assert.That(_backAt, Is.GreaterThanOrEqualTo(actual - 0.15f), $"投手が、打者が戻る前に動き出す（答え {_backAt:F2} 秒・実際 {actual:F2} 秒）");
+            Assert.That(_backAt, Is.LessThanOrEqualTo(actual + 0.6f), $"無駄に待たせている（答え {_backAt:F2} 秒・実際 {actual:F2} 秒）");
+        }
+
+        /// <summary>膝をつくかの判断は、投手を待たせる側（WillLunge）と振りを決める側（ChooseSwingFinish）で同じ。ふつうの振りは待たせない。</summary>
+        [Test]
+        public void TheWaitAndTheKneeAgree([Values(false, true)] bool left, [Values(DuelPitchOutcome.SwingMiss, DuelPitchOutcome.FoulContact, DuelPitchOutcome.Take)] DuelPitchOutcome outcome, [Values(140f, 125f)] float kmh)
+        {
+            _rig = new DuelStageRig(); if (!_rig.Available) { _rig.Dispose(); _rig = null; Assert.Ignore("DuelStageRig が組めない（素体/クリップ未導入の端末）"); }
+            _rig.EnsureSize(320, 180); _rig.SetHandedness(left, false); for (int i = 0; i < 24; i++) _rig.Tick(Pose);
+            _rig.PreviousPitchKmh = 140f; var pitch = new DuelPitchFlight(0.2f * (left ? -1f : 1f), 0.55f, 0.2f, 0.55f, Flight, 0.2f, 0.3f, kmh);
+            bool waits = _rig.WillLunge(outcome, pitch, outcome == DuelPitchOutcome.FoulContact ? new ArcSegment(0, 0, 0, 1.0, -16f, 34f, 18f) : null, false);
+            _rig.OnPitchWindup(Flight); for (float t = 0f; t < DuelStageRig.WindupSeconds - 1e-4f; t += Pose) _rig.Tick(Pose);
+            _rig.OnPitchReleased(-1f, outcome, pitch, outcome == DuelPitchOutcome.FoulContact ? new ArcSegment(0, 0, 0, 1.0, -16f, 34f, 18f) : null);
+            Assert.That(_rig.LungeSwing, Is.EqualTo(waits), "待つ球と膝をつく球がずれた");
+            Assert.That(waits, Is.EqualTo(outcome != DuelPitchOutcome.Take && kmh <= 128f), "前の球より12km/h以上遅い空振り・ファウルだけ");
         }
 
         /// <summary>早送りなどで次の球が早く来て、立ち上がる途中で足上げに入っても、体は跳ばない。</summary>

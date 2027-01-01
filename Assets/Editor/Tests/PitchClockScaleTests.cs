@@ -100,17 +100,17 @@ namespace KokoSim.EditorTests
         [Test]
         public void LungeWait_HoldsThePitcherUntilTheBatterIsBack([Values(0.5f, 1f, 2f)] float speed, [Values(false, true)] bool foul)
         {
-            float callAt = 1.09f, interval = DuelStageRig.DefaultPitchInterval + (foul ? DuelStageRig.FoulReturnExtraSeconds : DuelStageRig.ReturnThrowExtraSeconds);
-            float next = interval + MatchLiveController.LungeWaitExtra(speed, interval, callAt);
-            Assert.GreaterOrEqual(next - DuelStageRig.WindupSeconds, callAt + DuelStageRig.LungeRecoverSeconds - 1e-3f, "投手の動き出しが、打者の立ち上がりより先");
+            float backAt = 5.0f, interval = DuelStageRig.DefaultPitchInterval + (foul ? DuelStageRig.FoulReturnExtraSeconds : DuelStageRig.ReturnThrowExtraSeconds);
+            float next = interval + MatchLiveController.LungeWaitExtra(speed, interval, backAt);
+            Assert.GreaterOrEqual(next - DuelStageRig.WindupSeconds, backAt - 1e-3f, "投手の動き出しが、打者の立ち上がりより先");
             Assert.GreaterOrEqual(next, interval, "縮めはしない");
         }
 
         [Test]
         public void LungeWait_LeavesFastSpeedAndLongGapsAlone()
         {
-            Assert.AreEqual(0f, MatchLiveController.LungeWaitExtra(4f, 2f, 1.09f), "4倍速は今のまま");
-            Assert.AreEqual(0f, MatchLiveController.LungeWaitExtra(1f, 20f, 1.09f), "もう十分長い間は足さない");
+            Assert.AreEqual(0f, MatchLiveController.LungeWaitExtra(4f, 2f, 5f), "4倍速は今のまま");
+            Assert.AreEqual(0f, MatchLiveController.LungeWaitExtra(1f, 20f, 5f), "もう十分長い間は足さない");
         }
     }
 }
