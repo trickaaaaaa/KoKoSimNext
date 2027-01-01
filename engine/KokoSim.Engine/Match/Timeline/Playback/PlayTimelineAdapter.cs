@@ -38,7 +38,7 @@ public static class PlayTimelineAdapter
     public static PlaybackPlay ToPlaybackPlay(PlayTimeline t)
     {
         if (t is null) throw new ArgumentNullException(nameof(t));
-        t = WithHomeTagSafeCalls(t);
+        t = ContestedSlides.Apply(WithHomeTagSafeCalls(t));
 
         var ball = t.Ball.Select(EndpointBallSegment.From).Cast<PlaybackBallSegment>().ToArray();
 

@@ -655,6 +655,34 @@ scenarios:
   # 走者なしは同じシードの比較用（従来どおり捕球点で止まって捕る）。強制発動は使わず自然な解決をシードで固定。
   # チームは呼び出し側シード 1 で組む前提（OutfieldRunThroughScenarioTests と同じ。撮影時は
   # MatchLiveController.GameSeedOverrideForCapture = 1）。係数変更で崩れたらテストが赤くなる→ seed を選び直す。
+  # 三塁のタッチプレー（issue #3612）。一塁走者がライト前ヒットで三塁へ。送球と競り、成功でも失敗でも滑り込む
+  - id: third-slide-safe-lab
+    name: 守備検証・一塁走者が三塁へ滑り込んでセーフ（1回表無死一塁）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    seed: 20361558
+  - id: third-slide-out-lab
+    name: 守備検証・一塁走者が三塁でタッチアウト（1回表無死一塁）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    seed: 20363170
+  - id: second-slide-safe-lab
+    name: 守備検証・二塁打の打者が二塁へ滑り込んでセーフ（1回表無死走者なし）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    bases: []
+    seed: 20371487
   - id: of-grounder-runner-lf-lab
     name: 守備検証・走者一塁でレフトが転がる球を走りながら掬う（1回表無死一塁）
     away: { school: "AI:tier=C", score: 0 }

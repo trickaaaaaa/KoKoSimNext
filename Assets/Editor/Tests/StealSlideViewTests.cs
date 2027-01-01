@@ -8,15 +8,19 @@ using UnityEngine;
 
 namespace KokoSim.EditorTests
 {
-    /// <summary>盗塁の滑り込みの見え方（issue #3608）。成功でも失敗でも滑り込み、受け手は捕ってからタッチに行く。</summary>
+    /// <summary>盗塁（issue #3608）と、打球で二塁・三塁へ進んで送球と競ったプレー（issue #3612）の滑り込みの見え方。
+    /// セーフでもアウトでも滑り込み、受け手は捕ってからタッチに行く。</summary>
     public class StealSlideViewTests
     {
         [TestCase("steal-safe-lab", true, TestName = "二盗の成功")]
         [TestCase("steal-third-safe-lab", true, TestName = "三盗の成功")]
         [TestCase("steal-caught-lab", false, TestName = "二盗の失敗")]
+        [TestCase("third-slide-safe-lab", true, TestName = "ヒットで三塁へ・セーフ")]
+        [TestCase("third-slide-out-lab", false, TestName = "ヒットで三塁へ・アウト")]
+        [TestCase("second-slide-safe-lab", true, TestName = "二塁打で二塁へ・セーフ")]
         public void RunnerSlides_AndTheReceiverTags(string id, bool safe)
         {
-            var play = StealPlay(id); var leg = play.Runners[0].Segs[play.Runners[0].Segs.Count - 1];
+            var play = SlidePlay(id); var leg = play.Runners[0].Segs[play.Runners[0].Segs.Count - 1];
             foreach (var r in play.Runners) foreach (var s in r.Segs) if (s.Slide) leg = s;
             Assert.That(leg.Slide, Is.True, "前提: 滑り込むレッグがある"); Assert.That(leg.OutAtEnd, Is.EqualTo(!safe), "前提: 成否");
             using var rig = new DuelStageRig();
@@ -51,12 +55,13 @@ namespace KokoSim.EditorTests
             else Assert.That(tTag, Is.EqualTo(arrive).Within(0.3f), id + ": アウトの瞬間とタッチがずれている");
         }
 
-        private static PlaybackPlay StealPlay(string id)
+        private static PlaybackPlay SlidePlay(string id)
         {
             Assert.That(DebugScenarios.Catalog.TryGet(id, out var def), Is.True, id + " が無い");
             var built = ScenarioBuilder.Build(def, new GameContext { CaptureTimelines = true, CapturePitches = true }, 1UL);
             var prog = new MatchProgression(built.Away, built.Home, built.Ctx, built.Seed, built.Start);
             if (ForcedOutcomes.TryParse(def.Force, out var force)) prog.ForceNext(force);
+            if (!id.StartsWith("steal")) { prog.Advance(); return PlayTimelineAdapter.ToPlaybackPlay(prog.PlayLog[0].Timeline); }
             for (int i = 0; i < 12; i++)
             {
                 var r = prog.AdvancePitch();
