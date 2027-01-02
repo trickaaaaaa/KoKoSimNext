@@ -71,8 +71,8 @@ namespace KokoSim.Unity.Debugging
                     all.Add(p);
                 }
             }
-            all[all.Count - 1].Name = "勅使河原　龍之介";
-            all[all.Count - 2].Name = "小笠原　虎太朗";
+            all[all.Count - 1].Name = "小笠原　龍之介";
+            all[all.Count - 2].Name = "小笠原　虎太郎";
             RosterService.AdoptTransferRoster(all, next);
             UniformNumberAssigner.AutoAssign(RosterService.Active);
             return RosterService.Active.Count;
