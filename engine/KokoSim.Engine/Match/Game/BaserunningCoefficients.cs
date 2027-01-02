@@ -936,7 +936,7 @@ public sealed record BaserunningCoefficients
     /// ＝大きく足りない打球ほど早く、ぎりぎりの打球は落ちる直前まで分からない。走塁能力が高いほど小さい割合で見分ける。
     /// 0＝落ちるのを見るまで分からない（従来）。
     /// </summary>
-    public double FlyReadSureShare { get; init; } = 0.35;
+    public double FlyReadSureShare { get; init; } = 0.18;
     /// <summary>捕られると分かってから、ハーフウェーの走者が元の塁へ戻り始める速さ[m/s]（打球を見ながらの小走り・issue #3677）。
     /// 分かる早さは <see cref="FlyReadSureShare"/> と同じ＝余裕で捕られる打球ほど早く戻る。0＝捕るまで動かない（従来）。</summary>
     public double FlyHalfwayRetreatSpeedMps { get; init; } = 4.0;

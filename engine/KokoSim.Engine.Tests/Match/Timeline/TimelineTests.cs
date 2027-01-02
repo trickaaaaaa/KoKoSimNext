@@ -1660,7 +1660,8 @@ public sealed class TimelineTests
         for (ulong s = 0; s < 1500 && found == 0; s++)
         {
             var r = CapturedGame(s);
-            foreach (var tl in r.Log.Select(e => e.Timeline).Where(t => t is not null)!)
+            // フライを捕って二塁へ歩いて戻る場面も「球を持って二塁へ」になるので、ゴロだけを見る。
+            foreach (var tl in r.Log.Where(e => !e.BattedIsFly).Select(e => e.Timeline).Where(t => t is not null)!)
             {
                 var carry = tl!.Ball.FirstOrDefault(b => b.Kind == BallSegmentKind.Carry && b.ToBase == "second");
                 if (carry is null) continue;

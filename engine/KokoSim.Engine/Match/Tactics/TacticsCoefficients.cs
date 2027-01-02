@@ -152,8 +152,9 @@ public sealed record TacticsCoefficients
     /// 下がるので、送る数が変わらないよう、見込みの式（幅 0.25秒）の上で同じ 0.2秒だけ緩めた値。
     /// </summary>
     public double SendHomeOnHitMinSuccess { get; init; } = 0.84;
-    /// <summary>安打の本塁送りの1アウトの閾値（中立采配）。issue #2333（0アウトより少し積極的に）。</summary>
-    public double SendHomeOnHitOneOutMinSuccess { get; init; } = 0.67;
+    /// <summary>安打の本塁送りの1アウトの閾値（中立采配）。issue #2333（0アウトより少し積極的に）。
+    /// issue #3677: 0.67→0.62（落ちるか分からない打球で走者が待つようになり、1アウトの生還が6割の目標を下回るため）。</summary>
+    public double SendHomeOnHitOneOutMinSuccess { get; init; } = 0.62;
     /// <summary>安打の本塁送りの2アウトの閾値（中立采配）。issue #2333（従来の 2アウトの閾値 0.50−0.30 と同じ 0.20）。2026-12-31 に 0.10。</summary>
     public double SendHomeOnHitTwoOutMinSuccess { get; init; } = 0.10;
     /// <summary>aggression(0=超慎重, 0.5=中立, 1=超積極)で閾値を動かす幅。機動力校・攻めの監督で下がる。</summary>

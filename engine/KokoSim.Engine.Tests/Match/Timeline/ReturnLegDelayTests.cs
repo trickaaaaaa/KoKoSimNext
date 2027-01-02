@@ -65,6 +65,21 @@ public sealed class ReturnLegDelayTests
         Assert.Same(src, TimelineBuilder.DelayReturnLegsPastThrows(src));
     }
 
+    /// <summary>打球の後ろへ回り込んでいた受け手は、途中でやめて、送球が着く前に塁へ入る（issue #3677 の検査で見つかった）。</summary>
+    [Fact]
+    public void ReceiverStillChasing_TurnsBack_AndBeatsTheThrow()
+    {
+        var src = Make(throwArrive: 6.4, returnT0: 9.0) with
+        {
+            Moves = new List<FielderMove> { new() { Role = FieldPosition.Shortstop, T0 = 1.5, T1 = 6.0, To = new TimelinePoint(-10.0, 55.0), Task = FielderTask.Chase } },
+        };
+        var tl = TimelineBuilder.BringReceiversBackInTime(src); var p = PositionAt(tl, FieldPosition.Shortstop, 6.4);
+        Assert.True(System.Math.Abs(p.X - SecondBag.X) + System.Math.Abs(p.Z - SecondBag.Z) < 0.5, $"塁に居ない ({p.X:F1},{p.Z:F1})");
+        Assert.Equal(2, tl.Moves.Count); Assert.Equal(1.5, tl.Moves[0].T0, 6);
+        Assert.Same(src.Moves, TimelineBuilder.BringReceiversBackInTime(src with { Judgements = new List<JudgementEvent>() }).Moves);
+        var onTime = Make(throwArrive: 6.4, returnT0: 9.0); Assert.Same(onTime, TimelineBuilder.BringReceiversBackInTime(onTime));
+    }
+
     [Fact]
     public void PlayWithoutError_IsUntouched()
     {

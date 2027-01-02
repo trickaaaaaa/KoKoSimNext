@@ -66,8 +66,8 @@ public sealed class FlyReadModelTests
         var r = Runner(); double At(double margin) => FlyReadModel.ResumeAtSeconds(new FlyReadSituation(new Vector3D(0, 0, 70), 4.0, margin), r, C);
         Assert.Equal(4.0 + C.FlyReadResumeSeconds, At(0.0), 6);
         Assert.Equal(4.0 + C.FlyReadResumeSeconds, At(1.0), 6);   // 落球（余裕で捕れるはずの球）は、落ちるまで分からない
-        Assert.InRange(At(-0.1), 3.9, 4.2);
-        Assert.InRange(At(-0.7), 2.0, 2.6);
+        Assert.InRange(At(-0.1), 3.6, 3.9);
+        Assert.InRange(At(-0.4), 1.8, 2.4);
         Assert.True(At(-9.0) >= 0.0);
     }
 

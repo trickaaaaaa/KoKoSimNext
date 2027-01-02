@@ -1114,7 +1114,7 @@ baserunning:
   fly_read_scale_min_factor: 0.40            # 読みの幅の倍率の下限
   fly_read_certain_probability: 0.02         # これ未満／1−これ超は乱数を引かずに決める
   fly_read_resume_seconds: 0.30              # 待った走者が落ちたのを見て走り出すまでの反応[s]
-  fly_read_sure_share: 0.35                  # 待った走者が「落ちる／捕られる」と分かる早さ: 余裕の秒が球の残り時間のこの割合を超えた時点（#3677。0＝落ちるまで分からない）
+  fly_read_sure_share: 0.18                  # 待った走者が「落ちる／捕られる」と分かる早さ: 余裕の秒が球の残り時間のこの割合を超えた時点（#3677。0＝落ちるまで分からない）
   fly_halfway_retreat_speed_mps: 4.0         # 捕られると分かってからハーフウェーの走者が戻り始める速さ[m/s]（#3677。0＝捕るまで動かない）
   fly_halfway_lead_m: 11.0                   # ハーフウェーの位置の上限（元の塁からの距離[m]）。実際は打球ごとに「捕られても戻れる距離」
   fly_halfway_safety_seconds: 0.70           # ハーフウェーの位置を決める戻りの余裕[s]（戻し送球の秒−反転−これ）×脚力
@@ -1533,7 +1533,7 @@ tactics:
   # 単打の二塁走者の生還率をアウト数別の帯（0アウト5割・1アウト6割・2アウト8割）へ。閾値は 0.92／0.82／0.20（アウト数ごとの値そのもの。issue #2368 で引き算の形から直した）
   # 2026-12-31: 外野からの返球の校正項を0.2秒引いた分だけ緩めて 0.84／0.67／0.10（送る数は同じ）。
   send_home_on_hit_min_success: 0.84
-  send_home_on_hit_one_out_min_success: 0.67
+  send_home_on_hit_one_out_min_success: 0.62   # #3677: 0.67→0.62（待つ走者が増えて1アウトの生還が6割の目標を下回るため）
   send_home_on_hit_two_out_min_success: 0.10
   send_home_aggression_span: 0.50    # aggression(0..1)で閾値を±動かす幅
   # 三塁への送り判定（単打の一塁→三塁, Issue #89）: 三塁は失うものが小さく閾値は本塁より低め
