@@ -1831,9 +1831,17 @@ public static partial class GameEngine
                 // 優先順は 1球指示（強制スイング/見送り）＞サイン（バント・スクイズ・エンドラン）＞待球策。
                 // 上の指示が何か決めていれば battingOverride が非nullなので触らない。
                 // 見送りは既存の forcedTake と同じ経路＝乱数を引かない。
-                if (offense.BattingApproach == BattingApproach.WorkCount
-                    && battingOverride is null && session.Strikes < 2)
-                    battingOverride = PitchBattingOverride.ForceTake;
+                if (session.Strikes < 2)
+                {
+                    var workCount = offense.BattingApproach == BattingApproach.WorkCount && battingOverride is null;
+                    var takeOrdered = battingOverride == PitchBattingOverride.ForceTake;
+                    if (workCount) battingOverride = PitchBattingOverride.ForceTake;
+                    // 相手バッテリーは振ってこないと気づき、ストライクを置きにくる（issue #3687）。1球ずつの「待て」は、続けたときだけ気づかれる。
+                    if (workCount || takeOrdered && offense.TakeOrdersNoticed(ctx.Tactics.TakeNoticeCount))
+                        pitchOverride = BattingApproachModel.PitcherAgainstWorkCount(
+                            pitchOverride ?? abCtx.Directive ?? PitchDirective.Identity, ctx.Tactics);
+                    offense.NoteTakeOrder(workCount || takeOrdered, ctx.Tactics.TakeNoticeWindow);
+                }
 
                 // 盗塁の指示（issue #3523・オーナー指示 2026-12-30）: 走者が走った球は、2ストライクになるまで見送る。振ると約3球に1球は
                 // ファウルか打球になり、盗塁が取り消される（PitchPlayRules.StealVoided）。同じ球に打ち方の指示があればそちらが優先。

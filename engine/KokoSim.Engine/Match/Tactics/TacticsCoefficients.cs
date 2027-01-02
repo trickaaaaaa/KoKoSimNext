@@ -299,6 +299,19 @@ public sealed record TacticsCoefficients
     public double SlugPowerBoost { get; init; } = 0.12;
     public double SlugLaunchBoost { get; init; } = 0.20;
     public double SlugContactPenalty { get; init; } = 0.12;
+    /// <summary>
+    /// 待球策を出している打線への投げ方（issue #3687・2027-01-02 オーナー決定「中」）: 相手バッテリーは振ってこないと気づき、2ストライクに
+    /// 追い込むまで、狙いを真ん中寄りにし（広さの倍率）・力を抜いて置きにいき（散らばりの倍率）・ストレートを少し増やす。
+    /// </summary>
+    public double WorkCountPitcherAimFactor { get; init; } = 0.90;
+    public double WorkCountPitcherScatterFactor { get; init; } = 0.90;
+    public double WorkCountPitcherStraightShareDelta { get; init; } = 0.05;
+    /// <summary>
+    /// 1球ずつの「待て」を続けると気づかれる（issue #3687・2027-01-02 オーナー決定）: 2ストライク前の直近 <see cref="TakeNoticeWindow"/> 球のうち、
+    /// 見送りの指示（待て・待球策）が <see cref="TakeNoticeCount"/> 球以上なら、「待て」の球にも待球策と同じ投げ方をしてくる。
+    /// </summary>
+    public int TakeNoticeWindow { get; init; } = 10;
+    public int TakeNoticeCount { get; init; } = 6;
     /// <summary>積極的に: 積極性（隠し能力）の実効Lvのずれに足す量＝初球から甘い球を振る（2ストライク前だけ）。</summary>
     public double AggressiveSwingLv { get; init; } = 40.0;
     /// <summary>積極的に: ボール球を振る率の倍率＝手も出やすくなる（2ストライク前だけ）。</summary>

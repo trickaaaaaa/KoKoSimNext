@@ -35,6 +35,20 @@ public static class BattingApproachModel
         };
 
     /// <summary>
+    /// 待球策で見送る球への、相手バッテリーの投げ方（issue #3687）。いつもの配球 <paramref name="usual"/> に、ストライクを置きにいく分を重ねる。
+    /// 際どい所を突くと決めている打席（<see cref="PitchDirective.Edge"/>）は変えない。1球ずつの「待て」は、続けて気づかれたときだけここを通る（<see cref="TacticsCoefficients.TakeNoticeCount"/>）。
+    /// </summary>
+    public static PitchDirective PitcherAgainstWorkCount(PitchDirective usual, TacticsCoefficients c)
+        => usual.Edge is not null
+            ? usual
+            : usual with
+            {
+                AimSigmaFactor = usual.AimSigmaFactor * c.WorkCountPitcherAimFactor,
+                StraightShareDelta = usual.StraightShareDelta + c.WorkCountPitcherStraightShareDelta,
+                ScatterFactor = (usual.ScatterFactor ?? 1.0) * c.WorkCountPitcherScatterFactor,
+            };
+
+    /// <summary>
     /// 「積極的に」の、この球のスイング判断への効き（2ストライク前だけ。ほかの姿勢・追い込まれた後は恒等）。
     /// 甘い球は隠し能力「積極性」と同じ口で早く振り、ボール球にも手が出やすくなる。
     /// </summary>
