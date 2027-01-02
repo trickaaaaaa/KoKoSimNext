@@ -189,7 +189,9 @@ public sealed class AnalyticsObservationTests
         Assert.Contains(none, e => e.IsSacBunt);
         Assert.All(none, e => Assert.True(
             e.LandingX is null && e.LandingZ is null && e.RangeM is null && e.HangTimeSeconds is null
-            && !e.FoulFly && e.FieldedBySourceId is null));
+            && !e.FoulFly
+            // バントの封殺の送球がそれて生きた打席（issue #2327）は、送球した野手の失策として野手が付く
+            && (e.FieldedBySourceId is null || (e.IsSacBunt && e.Result == PlateAppearanceResult.ReachedOnError))));
         // ファウルフライはファウルグラウンドに落ちる。
         Assert.All(Games.SelectMany(r => r.Log).Where(e => e.FoulFly),
             e => Assert.True(Math.Abs(e.LandingX!.Value) > e.LandingZ!.Value));

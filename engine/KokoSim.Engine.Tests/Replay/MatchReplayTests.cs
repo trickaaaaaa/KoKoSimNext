@@ -188,6 +188,7 @@ public sealed class MatchReplayTests
         for (var i = 0; i < 12; i++) Assert.NotEqual(AdvancePitchResult.Finished, prog.AdvancePitch());
         var sub = prog.SubstitutionOptions(teamIsAway: true).Reserves.FirstOrDefault();
         if (sub is not null) prog.PinchHit(teamIsAway: true, sub);
+        prog.SetPitchSit(offenseIsAway: true, PitchSit.Breaking);   // 狙い球（issue #3683）も保存と再生に残る
         for (var i = 0; i < 30 && prog.AdvancePitch() != AdvancePitchResult.Finished; i++) { }
         var original = prog.SkipDelegateToAi(managerIsAway: true, managerTacticalSense: 62);
 
@@ -204,6 +205,7 @@ public sealed class MatchReplayTests
         var restored = Roundtrip(record);
         Assert.Equal(expected, GameResultDigest.Sha256Of(MatchReplayer.Replay(restored)!));
         Assert.True(restored.IsOwn);
+        Assert.Contains(restored.Decisions, d => d is { Kind: GameDecisionKind.PitchSit, Sit: PitchSit.Breaking });
         Assert.Equal(57.5, restored.Away.Team.Morale);
         Assert.Equal(own.Captain!.Name, restored.Away.Team.Captain!.Name);
         Assert.Same(restored.Away.Team.BattingOrder[3], restored.Away.Team.Captain);

@@ -299,9 +299,10 @@ public sealed record TacticsCoefficients
     public double SlugPowerBoost { get; init; } = 0.12;
     public double SlugLaunchBoost { get; init; } = 0.20;
     public double SlugContactPenalty { get; init; } = 0.12;
-    /// <summary>当てに行け: 三振を避けて前へ飛ばす（ミート↑・パワー↓）。</summary>
-    public double PutInPlayContactBoost { get; init; } = 0.14;
-    public double PutInPlayPowerPenalty { get; init; } = 0.18;
+    /// <summary>積極的に: 積極性（隠し能力）の実効Lvのずれに足す量＝初球から甘い球を振る（2ストライク前だけ）。</summary>
+    public double AggressiveSwingLv { get; init; } = 40.0;
+    /// <summary>積極的に: ボール球を振る率の倍率＝手も出やすくなる（2ストライク前だけ）。</summary>
+    public double AggressiveChaseFactor { get; init; } = 1.6;
 
     /// <summary>スクイズのウエスト（バッテリー察知, 設計書09 §1）: 基礎＋捕手リード・投手センス勾配＋状況の露骨さ。</summary>
     public double SqueezeReadBase { get; init; } = 0.08;

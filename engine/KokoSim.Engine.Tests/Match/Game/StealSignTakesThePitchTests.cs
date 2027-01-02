@@ -103,7 +103,7 @@ public sealed class StealSignTakesThePitchTests
     [Theory]
     [InlineData(BattingApproach.GroundBall)]
     [InlineData(BattingApproach.Slug)]
-    [InlineData(BattingApproach.PutInPlay)]
+    [InlineData(BattingApproach.Aggressive)]
     public void ABattingStanceAlone_StillTakes(BattingApproach approach)
         => Assert.DoesNotContain(Play((p, away) => { p.SetBattingApproach(away, approach); Steal(p, away); }),
             x => Ran(x.Pitch) && x.Before.Strikes < 2 && Swung(x.Pitch));

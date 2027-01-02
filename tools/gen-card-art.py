@@ -24,11 +24,11 @@ OUT = ROOT / "tools" / "sign-icons" / "out-trial"   # 確認シート（Git 管�
 CARDS = ROOT / "Assets" / "UI" / "Images" / "cards"   # ゲームが読む絵
 FONT = ROOT / "Assets" / "UI" / "Fonts" / "NotoSansJP-Bold.ttf"
 
-# カードの寸法（TacticsCardDeck.cs・components.uss の .tcard）。帯＝攻撃80・守備94、左枠7・右下枠3・上枠2
+# カードの寸法（TacticsCardDeck.cs・components.uss の .tcard）。帯＝攻撃73（13枚を1列に収める・issue #3683）・守備94、左枠7・右下枠3・上枠2
 S = 4
 CARD_H, CAP, BL, BR, BT = 144, 55, 7, 3, 2
 ART_H = CARD_H - CAP - BT - BR   # 84（下枠と名前の段の上の罫を除いた絵の面）
-STEP = {"off": 80, "def": 94}
+STEP = {"off": 73, "def": 94}
 OVERLAP = 30
 INK, INSET, CARD, WHITE = (19, 21, 18), (239, 235, 221), (255, 255, 255), (255, 255, 255)
 GRASS, DIRT, SKY, TX3 = (139, 205, 39), (218, 122, 53), (62, 142, 208), (138, 136, 123)
@@ -191,6 +191,16 @@ def flames(img, cx, cy, r):
         img.alpha_composite(lay)
 
 
+def aim(d, x, y, r):
+    """照準（墨縁の黄色い輪と、四方の短い線）。"""
+    for col, ww in ((INK, 3.6 * S), (YELLOW, 2.0 * S)):
+        q = r + ww / 2
+        d.ellipse((x - q, y - q, x + q, y + q), outline=col + (255,), width=int(ww))
+        e = ww * .25
+        for ux, uy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            d.line((x + ux * (r * .72 - e), y + uy * (r * .72 - e), x + ux * (r * 1.30 + e), y + uy * (r * 1.30 + e)), fill=col + (255,), width=int(ww))
+
+
 def zone(d, x0, y0, x1, y1):
     d.rectangle((x0, y0, x1, y1), outline=INK + (255,), width=14)
     d.rectangle((x0 + 4, y0 + 4, x1 - 4, y1 - 4), outline=WHITE + (255,), width=6)
@@ -231,7 +241,7 @@ def pose_card(fig, mark, side, flip=False, height=0.70, wmax=0.70):
     if mark == "impact":
         star(d, *P(.76, .28), w * .22); ball(d, *P(.76, .28), r * .85)
     elif mark == "palm":
-        palm(img, w * .99, h * .02, h * .56)
+        palm(img, w * 1.02, h * .03, h * .46)
     elif mark == "count":
         for i in range(3):
             ball(d, *P(.83, .17 + i * .31), r)
@@ -242,10 +252,6 @@ def pose_card(fig, mark, side, flip=False, height=0.70, wmax=0.70):
         stroke(d, pts, lw); ball(d, *P(.87, .82), r)
     elif mark == "fly":
         stroke(d, [P(.66 + .18 * t / 20, .56 - .38 * math.sin(t / 20 * math.pi / 2)) for t in range(21)], lw); ball(d, *P(.84, .16), r)
-    elif mark == "liner":
-        # 当てるだけ: 構えのバットの先に火花、球は右へ低く短く
-        star(d, *P(.15, .30), w * .15)
-        stroke(d, [P(.30, .33), P(.76, .44)], lw); ball(d, *P(.82, .455), r)
     elif mark == "meter":
         cx, cy, q = w * .70, h * .45, h * .205
         flames(img, cx, cy, q)
@@ -259,6 +265,16 @@ def pose_card(fig, mark, side, flip=False, height=0.70, wmax=0.70):
         ball(d, *P(.86, .34), r * 1.1)
     elif mark == "curve":
         stroke(d, [P(.53 + .33 * math.sin(t / 20 * math.pi / 2), .22 + .40 * (t / 20) ** 2) for t in range(21)], lw); ball(d, *P(.86, .64), r * 1.1)
+    elif mark in ("aim-straight", "aim-curve"):
+        # 狙い球: 投手から来る球（右→左）に照準を付ける。直球は速さの線・変化球は曲がる線
+        bx, by = P(.66, .30) if mark == "aim-straight" else P(.70, .44)
+        if mark == "aim-straight":
+            for dy in (-.07, 0, .07):
+                stroke(d, [(bx + r * 1.2, by + dy * h), P(1.06 - abs(dy), .30 + dy)], lw * .7)
+        else:
+            stroke(d, [P(1.02 - .32 * (t / 20), .08 + .36 * (t / 20) ** 2.4) for t in range(21)], lw)
+        ball(d, bx, by, r)
+        aim(d, bx, by, r * 1.5)
     elif mark in ("in", "edge", "out"):
         x0, y0, x1, y1 = *P(.62, .08), *P(.95, .62)
         if mark == "out":
@@ -312,8 +328,8 @@ def field_card(field, hm, key, side):
     elif key == "steal-third":
         arrow(d, M(-1, 37.8), M(-15, 23.8), aw, YELLOW)
     elif key == "hitrun":
-        arrow(d, M(16, 22.8), M(2, 36.8), aw, YELLOW)
-        p = M(-13, 43)
+        arrow(d, M(14.5, 24.3), M(2, 36.8), aw, YELLOW)
+        p = M(-12, 43)
         stroke(d, [M(0, 1), p], 2.6 * S); ball(d, *p, 8 * S)
     elif key == "squeeze":
         arrow(d, M(-14.5, 14.5), M(-2.5, 2.5), aw, YELLOW)
@@ -322,7 +338,7 @@ def field_card(field, hm, key, side):
     elif key == "contact":
         # ゴロゴー: 三塁走者がホームへ。ゴロは2回弾んで内野へ（スクイズの短い1本線と見分ける）
         arrow(d, M(-14.5, 14.5), M(-2.5, 2.5), aw, YELLOW)
-        a, b, c = M(1.6, 1.4), M(8.5, 6.5), M(13.5, 14.5)
+        a, b, c = M(1.6, 1.4), M(7.0, 6.5), M(10.0, 14.5)
         def hop(p, q, h, n=14):
             return [(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n - h * 4 * (i / n) * (1 - i / n)) for i in range(n + 1)]
         stroke(d, hop(a, b, 15 * S) + hop(b, c, 9 * S)[1:], 2.6 * S); ball(d, *c, 8 * S)
@@ -387,11 +403,12 @@ def main():
     def F(key, side):
         return field_card(field, hm, key, side)
     groups = [
-        ("攻撃・サイン（7枚）", "off", [("swing", "積極/的に", P("swing", "impact", "off")), ("take", "待て", P("take", "palm", "off")),
+        ("攻撃・サイン（6枚）", "off", [("take", "待て", P("take", "palm", "off")),
             ("bunt", "バント", P("bunt", None, "off", height=.84, wmax=.98)), ("safety", "セーフティ/バント", P("bunt", "tofirst", "off", height=.68, wmax=.94)),
             ("squeeze", "スク/イズ", F("squeeze", "off")), ("hitrun", "エンド/ラン", F("hitrun", "off")), ("steal", "盗塁", F("steal", "off"))]),
-        ("攻撃・姿勢（5枚）＋盗塁の三盗の場面", "off", [("contact", "ゴロゴー", F("contact", "off")), ("work", "待球策", P("stance", "count", "off")), ("ground", "転がせ", P("swing", "ground", "off", height=.60, wmax=.56)),
-            ("slug", "長打/狙い", P("swing", "fly", "off", height=.64, wmax=.60)), ("put", "当てに/行け", P("stance", "liner", "off", height=.62, wmax=.6)), ("steal-third", "三盗", F("steal-third", "off"))]),
+        ("攻撃・姿勢（5枚）＋盗塁の三盗の場面", "off", [("contact", "ゴロゴー", F("contact", "off")), ("swing", "積極/的に", P("swing", "impact", "off")), ("work", "待球策", P("stance", "count", "off")), ("ground", "転がせ", P("swing", "ground", "off", height=.60, wmax=.56)),
+            ("slug", "長打/狙い", P("swing", "fly", "off", height=.64, wmax=.60)), ("steal-third", "三盗", F("steal-third", "off"))]),
+        ("攻撃・狙い球（2枚）", "off", [("sitfast", "直球/狙え", P("stance", "aim-straight", "off", height=.62, wmax=.40)), ("sitbreak", "変化球/狙え", P("stance", "aim-curve", "off", height=.62, wmax=.40))]),
         ("守備・サイン（1枚）と陣形（4枚）", "def", [("pitchout", "ウエ/スト", P("pitchout", "out", "def", height=.80, wmax=.62)),
             ("infield-in", "内野/前進", F("infield-in", "def")), ("outfield-in", "外野/前進", F("outfield-in", "def")), ("outfield-deep", "外野/後退", F("outfield-deep", "def")),
             ("buntshift", "バント/シフト", F("buntshift", "def"))]),

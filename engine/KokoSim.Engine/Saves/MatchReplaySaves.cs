@@ -358,6 +358,7 @@ internal static class MatchReplaySaves
         if (d.Infield is { } inf) o.Add("infield", EnumJson.Write(inf));
         if (d.Outfield is { } outf) o.Add("outfield", EnumJson.Write(outf));
         if (d.On) o.Add("on", true);
+        if (d.Sit != PitchSit.None) o.Add("sit", EnumJson.Write(d.Sit));
         if (d.AsOffense is { } ao) o.Add("asOff", ao);
         if (d.BuntShift is { } bs) o.Add("bunt", bs);
         if (d.AtPitchWindow) o.Add("win", true);
@@ -379,6 +380,7 @@ internal static class MatchReplaySaves
         Infield: o.Has("infield") ? EnumJson.Read<DefenseDepth>(o.Str("infield")) : null,
         Outfield: o.Has("outfield") ? EnumJson.Read<DefenseDepth>(o.Str("outfield")) : null,
         On: o.Has("on") && o.Bool("on"),
+        Sit: o.Has("sit") ? EnumJson.Read<PitchSit>(o.Str("sit")) : PitchSit.None,
         AsOffense: o.Has("asOff") ? o.Bool("asOff") : null,
         BuntShift: o.Has("bunt") ? o.Bool("bunt") : null,
         AtPitchWindow: o.Has("win") && o.Bool("win"));

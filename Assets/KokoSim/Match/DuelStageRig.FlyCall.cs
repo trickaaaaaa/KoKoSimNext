@@ -69,11 +69,18 @@ namespace KokoSim.Unity.Match
             foreach (var pos in AllFieldPositions)
             {
                 if (pos == who) continue;
-                bool busy = false; foreach (var b in play.Ball) if (b is EndpointBallSegment seg && (seg.ToRole == pos || seg.FromRole == pos)) { busy = true; break; }
+                bool busy = false; foreach (var b in play.Ball) if (b is EndpointBallSegment seg && (seg.ToRole == pos || seg.FromRole == pos || TakesUnnamedBall(play, seg, pos, tc))) { busy = true; break; }
                 float late = start + (FcAt(play, pos, start) - land).magnitude / FcRunMps + FcRunPadSeconds - tc; if (busy || late > best) continue;
                 best = late; second = pos;
             }
             return second != who;
+        }
+
+        /// <summary>捕った後に動く球で受け手の名前が無いものは、いちばん近い野手が受ける（<see cref="NearestFielder"/>）＝その野手も持ち場を離れさせない。</summary>
+        private static bool TakesUnnamedBall(PlaybackPlay play, EndpointBallSegment seg, FieldPosition pos, float tc)
+        {
+            if (seg.ToRole != null || seg.T0 < tc - 0.05f) return false;
+            var end = seg.At(seg.T1 - seg.T0); return NearestFielder(play, (float)seg.T1, end.X, end.Y) == pos;
         }
 
         /// <summary>落下点で待つ野手と、譲った野手は、立って見ている（守備の構えへしゃがまない）。</summary>

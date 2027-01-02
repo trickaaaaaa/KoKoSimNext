@@ -76,6 +76,18 @@ public sealed record PitchPlan
     /// <see cref="Batting.SpeedChange"/> が空振り・打球の強さ・方向に効かせる。打席の進行（AtBatSession）が入れる。既定0＝恒等。
     /// </summary>
     public double SpeedChangeKmh { get; init; }
+
+    /// <summary>打者の狙い球（issue #3683）。<see cref="Batting.SitOnPitch"/> が入れる。None＝指示なし。</summary>
+    public Tactics.PitchSit Sit { get; init; }
+
+    /// <summary>狙い球による空振りの logit への上乗せ（狙いどおり＝負・違う球＝正・指示なし＝0）。</summary>
+    public double SitWhiffLogit { get; init; }
+
+    /// <summary>狙い球によるコンタクトの質への上乗せ（狙いどおり＝正・違う球＝負・指示なし＝0）。</summary>
+    public double SitQualityShift { get; init; }
+
+    /// <summary>狙い球による見極めのずれ（<see cref="Batting.SitOnPitch.SwingFactor"/>。指示なし＝0）。</summary>
+    public double SitEye { get; init; }
 }
 
 /// <summary>
@@ -124,7 +136,8 @@ public static class PitchSelection
         PitcherGear gear = PitcherGear.Normal,
         Tactics.PitchDirective? directive = null,
         double catcherLead = 50,
-        int pitcherSense = 50)
+        int pitcherSense = 50,
+        (int Balls, int Strikes)? count = null)
     {
         // 配球方針（設計書09 §2.2）。無指示なら恒等＝従来と完全一致。
         var d = directive ?? Tactics.PitchDirective.Identity;
@@ -171,7 +184,9 @@ public static class PitchSelection
         // ① 球種選択（Phase 簡略: ストレート基礎シェア±方針の重み、残りを変化球で等分。
         //    捕手リードが50超のぶんだけ投手の強い軸へ寄せる＝設計書01 §2①）。
         //    投手センス（issue #1472）も選び分けの配球力に足す（球威の上乗せには足さない）。
-        var slot = ChoosePitch(pitcher, pitching, rng, d.StraightShareDelta,
+        //    カウントの癖（issue #3683）: 打者有利ならストレートが増え、追い込めば変化球が増える。count を渡さない呼び出しは癖なし。
+        var slot = ChoosePitch(pitcher, pitching, rng,
+            d.StraightShareDelta + (count is { } at ? CountStraightShift(pitcher, at.Balls, at.Strikes, pitching) : 0.0),
             catcherLead + (pitcherSense - 50) * pitching.PitcherSenseLeadWeight);
         // 伸びで狙いの高さを変える（issue #2179）: ストレートに決まった球だけ、伸びる投手×良い捕手は高めへ・伸びない投手は低めへ。
         // 「くさい所」の指示があるときは触らない。乱数は使わない（リード50・平均の球威は0＝今と1ビットも同じ）。
@@ -241,6 +256,23 @@ public static class PitchSelection
         var m = Math.Abs(g) + shiftM;
         if (m <= 0.0) return 0.0;
         return g > 0.0 ? m : -m;
+    }
+
+    /// <summary>
+    /// カウントによるストレートの割合のずれ（issue #3683・設計書02 §2.1b）。表は <see cref="PitchingCoefficients.CountStraightShift"/>。
+    /// 投手の型（ストレートの質−変化球の質の平均）で、増える側の幅と全体を少し寄せる＝変化球の得意な投手は、ボールが先行しても
+    /// 変化球を混ぜてくる。乱数は使わない。初球（0-0）と、変化球を持たない投手は0。
+    /// </summary>
+    public static double CountStraightShift(PitcherAttributes pitcher, int balls, int strikes, PitchingCoefficients c)
+    {
+        if (balls == 0 && strikes == 0) return 0.0;   // 初球は癖なし（基礎の割合のまま）
+        var rep = pitcher.EffectiveRepertoire;
+        if (rep.Count - CountFastballs(rep) <= 0) return 0.0;
+        var lean = c.CountLeanFullRankGap <= 0.0
+            ? 0.0
+            : MathUtil.Clamp((FastballRank(rep) - AverageBreakingRank(rep)) / c.CountLeanFullRankGap, -1.0, 1.0);
+        var shift = c.CountStraightShift[Math.Clamp(strikes, 0, 2) * 4 + Math.Clamp(balls, 0, 3)];
+        return (shift > 0.0 ? shift * (1.0 + c.CountLeanScale * lean) : shift) + c.CountLeanShift * lean;
     }
 
     private static PitchSlot ChoosePitch(

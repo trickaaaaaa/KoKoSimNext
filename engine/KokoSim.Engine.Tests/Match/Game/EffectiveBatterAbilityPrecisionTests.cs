@@ -31,9 +31,9 @@ public sealed class EffectiveBatterAbilityPrecisionTests
         var b1 = PressureModel.ApplyBatter(b0, 1.008);
         Assert.Equal(50.4, b1.Contact, precision: 9);
 
-        // 2段目: 打撃姿勢（つなぎの打撃 PutInPlay）。Power側の補正は0にして Contact だけを見る。
-        var tactics = new TacticsCoefficients { PutInPlayContactBoost = 0.003, PutInPlayPowerPenalty = 0.0 };
-        var b2 = BattingApproachModel.Apply(b1, BattingApproach.PutInPlay, tactics);
+        // 2段目: 打撃姿勢（転がせ GroundBall）。Power・弾道側の補正は0にして Contact だけを見る。
+        var tactics = new TacticsCoefficients { GroundBallContactBoost = 0.003, GroundBallPowerPenalty = 0.0, GroundBallLaunchPenalty = 0.0 };
+        var b2 = BattingApproachModel.Apply(b1, BattingApproach.GroundBall, tactics);
         var expectedAfterApproach = 50.4 * 1.003;
         Assert.Equal(expectedAfterApproach, b2.Contact, precision: 9);
 
@@ -51,14 +51,14 @@ public sealed class EffectiveBatterAbilityPrecisionTests
     public void ApplyingOrder_OfTwoSmallMultipliers_DoesNotChangeFinalContact()
     {
         var b0 = BatterAttributes.LeagueAverage;
-        var tactics = new TacticsCoefficients { PutInPlayContactBoost = 0.01, PutInPlayPowerPenalty = 0.0 };
+        var tactics = new TacticsCoefficients { GroundBallContactBoost = 0.01, GroundBallPowerPenalty = 0.0, GroundBallLaunchPenalty = 0.0 };
 
         // 順序A: プレッシャー相当 → 打撃姿勢
         var a1 = PressureModel.ApplyBatter(b0, 1.02);
-        var a2 = BattingApproachModel.Apply(a1, BattingApproach.PutInPlay, tactics);
+        var a2 = BattingApproachModel.Apply(a1, BattingApproach.GroundBall, tactics);
 
         // 順序B: 打撃姿勢 → プレッシャー相当
-        var b1 = BattingApproachModel.Apply(b0, BattingApproach.PutInPlay, tactics);
+        var b1 = BattingApproachModel.Apply(b0, BattingApproach.GroundBall, tactics);
         var b2 = PressureModel.ApplyBatter(b1, 1.02);
 
         Assert.Equal(a2.Contact, b2.Contact, precision: 9);

@@ -70,6 +70,14 @@ pitching:
   speed_spread_max_ratio: 0.92
   # 配球（Phase 簡略。設計書09で采配・慣れ §2.3b に接続）
   straight_share: 0.55
+  # カウントの癖（issue #3683・2027-01-02 オーナー決定）: ストレートの割合のずれ。並びは（ボール-ストライク）
+  #   0-0, 1-0, 2-0, 3-0, 0-1, 1-1, 2-1, 3-1, 0-2, 1-2, 2-2, 3-2
+  # 初球は癖なし（型の寄せも掛けない）。打者有利で増え、ストライクが先行すると減る＝「直球狙え」「変化球狙え」で読む材料。采配AIの2ストライクの「変化球中心」はこの上に乗る。
+  count_straight_shift: [0.00, 0.06, 0.25, 0.35, -0.06, -0.02, 0.12, 0.27, -0.05, -0.08, -0.05, 0.08]
+  # 投手の型 g＝(ストレートの質−変化球の質の平均)÷full_rank_gap（±1で止める）。増える側の幅に (1+scale×g) を掛け、全体を shift×g 寄せる。
+  count_lean_full_rank_gap: 30.0
+  count_lean_scale: 0.6
+  count_lean_shift: 0.06
   # スローカーブ（issue #3256）: 変化球の等分に入れず、たまに混ぜる球にする。全投球に占める割合の目安で、変化球のうち これ÷(1−直球の割合) を
   # スローカーブにする（乱数は変化球の1回のまま）。0で等分。_only は変化球がスローカーブだけの投手（残りは直球）。
   # 実測（最速132・能力50・1000試合）: 0.15 で失点は等分と同じ。スローカーブだけの投手は 35% 前後がいちばん失点が少ない（15%だと直球ばかりで約5.2点）。
@@ -525,6 +533,21 @@ batting:
   # リーグの三振率・得点が今と揃う値を simulate-games（4000試合・seed42／7）で合わせた（得点 5.22→5.20・三振率 14.26%→14.26%）。
   speed_change_whiff_ref_kmh: 6.0
   speed_change_quality_ref_kmh: 4.3
+  # 狙い球（監督の「直球狙え」「変化球狙え」・issue #3683・2027-01-02 オーナー決定「中」・設計書09 §1.1b）。
+  # hit＝狙った球が来た／miss＝違う球が来た。whiff＝空振りの logit・quality＝コンタクトの質・eye＝見極め（＋はボール球を見送り、ストライクを振る）。
+  # 違う球では、緩急の「前の球の速さ」を狙った球の速さに替えた効き（泳ぐ・差し込まれる）も乗る。
+  sit_fastball_hit_whiff: 0.10
+  sit_fastball_hit_quality: 0.02
+  sit_fastball_hit_eye: 0.20
+  sit_fastball_miss_whiff: 1.60
+  sit_fastball_miss_quality: 0.18
+  sit_fastball_miss_eye: 1.10
+  sit_breaking_hit_whiff: 0.72
+  sit_breaking_hit_quality: 0.145
+  sit_breaking_hit_eye: 0.36
+  sit_breaking_miss_whiff: 0.90
+  sit_breaking_miss_quality: 0.08
+  sit_breaking_miss_eye: 0.60
   timing_break_ref_m: 0.409           # ズレ寄与0の誘発変化合成量（issue #2250: 判定量の平均が −6.1cm＝trace 150試合のズレの差 −0.0366÷0.60 減った分を戻した 0.47→0.409）
   timing_per_break_m: 0.60           # 変化量[m]あたりの平均ズレ（正＝変化が大きいほど差し込まれる）
   timing_per_contact: 0.004          # ミート(−50)あたりのズレ縮小
@@ -1617,8 +1640,10 @@ tactics:
   slug_power_boost: 0.12           # 長打狙い
   slug_launch_boost: 0.20
   slug_contact_penalty: 0.12
-  put_in_play_contact_boost: 0.14  # 当てに行け
-  put_in_play_power_penalty: 0.18
+  # 積極的に（2ストライクになるまで。issue #3683・2027-01-02 オーナー決定）: 隠し能力「積極性」の実効Lvのずれに swing_lv を足し（初球から甘い球を振る）、
+  # ボール球を振る率に chase_factor を掛ける（手も出やすくなる）。能力（ミート・パワー・弾道）は動かさない。
+  aggressive_swing_lv: 40.0
+  aggressive_chase_factor: 1.6
   squeeze_read_base: 0.08          # ウエスト（バッテリー察知）
   squeeze_read_per_lead: 0.002   # 捕手リード（効き後）1あたり。issue #2615 で守備から変更
   squeeze_read_pitcher_sense_slope: 0.0005   # 投手センス（効き後）1あたり

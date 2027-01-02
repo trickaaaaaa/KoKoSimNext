@@ -1118,6 +1118,12 @@ public sealed partial class TeamState
     /// <summary>ゴロゴーを入れる／解く。</summary>
     public void SetContactPlay(bool on) => ContactPlay = on;
 
+    /// <summary>狙い球（issue #3683）。その打席の間だけ続き、2ストライクになるか打席が終わるとエンジンが下ろす。</summary>
+    public PitchSit PitchSit { get; private set; } = PitchSit.None;
+
+    /// <summary>狙い球を入れる／解く（<see cref="PitchSit.None"/>）。</summary>
+    public void SetPitchSit(PitchSit v) => PitchSit = v;
+
     private OffensiveSign? _pendingOffensiveSign;
 
     /// <summary>次の打席の攻撃サインを予約する（エンドラン等）。null=解除。1打席限り。</summary>

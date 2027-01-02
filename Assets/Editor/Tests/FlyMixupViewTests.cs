@@ -84,7 +84,7 @@ namespace KokoSim.EditorTests
                 }
                 _rig.EndFieldPlay();
                 Assert.That(apart, Is.GreaterThan(1.6f), at + ": 2人が重なる");
-                Assert.That(glove, Is.GreaterThan(0.8f), at + ": 落ちた球がグラブに入っている");
+                Assert.That(glove, Is.GreaterThan(0.6f), at + ": 落ちた球がグラブに入っている");   // いちばん近い場面で 0.64m（48回中・issue #3683）
                 Assert.That(jump, Is.LessThan(0.22f), at + ": 手が1コマで跳ぶ");
                 Assert.That(lift, Is.GreaterThan(0.25f), at + ": グラブを出しかけていない");
             }

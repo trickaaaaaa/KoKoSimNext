@@ -1891,11 +1891,18 @@ public static partial class GameEngine
                 if (endrunThisPitch && bases.First is not null) runnersStartedMask |= 1 << 1;
                 if (battingOverride == PitchBattingOverride.Squeeze && bases.Third is not null) runnersStartedMask |= 1 << 3;
 
+                // 狙い球（issue #3683）: 追い込まれたら普通の打ち方に戻す。
+                if (session.Strikes >= 2) offense.SetPitchSit(PitchSit.None);
+
                 var countBeforePitch = session.PitchCount;
                 var pitchRes = session.ThrowNextPitch(rng, battingOverride, pitchOverride, gearOverride,
                     batterOverride: batterAttrsPitch,
                     fieldersOverride: fieldersOverride, thirdRunnerOverride: sqThirdOverride,
-                    squeezeWasteOverride: sqWasteOverride, basesNow: bases, pitchout: pitchoutThisPitch, outsNow: outs);
+                    squeezeWasteOverride: sqWasteOverride, basesNow: bases, pitchout: pitchoutThisPitch, outsNow: outs,
+                    sit: offense.PitchSit,
+                    swingLean: BattingApproachModel.SwingLeanFor(offense.BattingApproach, session.Strikes, ctx.Tactics));
+                // 2ストライクになった瞬間に下ろす＝次の球の窓では、札がもう消えている。
+                if (session.Strikes >= 2) offense.SetPitchSit(PitchSit.None);
                 CountGear(dt.Gear, session.PitchCount - countBeforePitch);
 
                 beforeLastPitch = (steal0Outs, steal0First is not null, steal0Second is not null, steal0Third is not null,
@@ -2351,6 +2358,7 @@ public static partial class GameEngine
             // ゴロゴー（issue #3521）: この打席の打球に効かせ、次の打席へは持ち越さない。
             var contactPlay = offense.ContactPlay && ContactPlayRules.IsAvailable(bases.Third is not null, outs);
             offense.SetContactPlay(false);
+            offense.SetPitchSit(PitchSit.None);   // 狙い球（issue #3683）も次の打席へ持ち越さない
             SyncRunning();
             // FieldingError は野手が捕りにいく打球でだけ効く＝失策が起きなかった打席（三振・四球・外野へ抜けた安打・本塁打等）
             // なら次の打席へ予約を持ち越す（デバッグ経路専用）。
@@ -3603,6 +3611,7 @@ public static partial class GameEngine
         // 盗塁死などで打席の途中に終わった回の指示を、次の攻撃へ持ち越さない（issue #3521）。三塁に走者がいる所から始まる場面
         // （シナリオの途中開始）だけは、1球目の前に押した指示を残す。
         if (!ContactPlayRules.IsAvailable(bases.Third is not null, outs)) offense.SetContactPlay(false);
+        offense.SetPitchSit(PitchSit.None);   // 狙い球（issue #3683）も同じ
 
         // 局面スナップショットを半回の頭で更新する（issue #2467）。更新が打席の決着と半回の終わりだけだと、最初の窓
         // （タイブレークの先頭打者の1球目の前）で塁・アウト・表裏が前の半回の「3アウト」のまま残り、交代パネルが

@@ -1911,7 +1911,7 @@
     -unity-text-align: middle-center;
 }
 /* 絵（SignDef.Art）。絵の面いっぱいに敷くカラーの絵（issue #1893）。縦横比は手札の絵の面に合わせて書き出してある
-   （攻撃 100×84・守備 114×84）。元絵と書き出しは tools/gen-card-art.py。 */
+   （攻撃 93×84・守備 114×84）。元絵と書き出しは tools/gen-card-art.py。 */
 .tcard__pic {
     position: absolute;
     left: 0; top: 0; right: 0; bottom: 0;
@@ -1926,10 +1926,11 @@
 .tcard__pic--steal { background-image: url("project:///Assets/UI/Images/cards/card-steal.png"); }
 .tcard__pic--steal-third { background-image: url("project:///Assets/UI/Images/cards/card-steal-third.png"); }
 .tcard__pic--contact { background-image: url("project:///Assets/UI/Images/cards/card-contact.png"); }
+.tcard__pic--sitfast { background-image: url("project:///Assets/UI/Images/cards/card-sitfast.png"); }
+.tcard__pic--sitbreak { background-image: url("project:///Assets/UI/Images/cards/card-sitbreak.png"); }
 .tcard__pic--work { background-image: url("project:///Assets/UI/Images/cards/card-work.png"); }
 .tcard__pic--ground { background-image: url("project:///Assets/UI/Images/cards/card-ground.png"); }
 .tcard__pic--slug { background-image: url("project:///Assets/UI/Images/cards/card-slug.png"); }
-.tcard__pic--put { background-image: url("project:///Assets/UI/Images/cards/card-put.png"); }
 .tcard__pic--pitchout { background-image: url("project:///Assets/UI/Images/cards/card-pitchout.png"); }
 .tcard__pic--infield-in { background-image: url("project:///Assets/UI/Images/cards/card-infield-in.png"); }
 .tcard__pic--outfield-in { background-image: url("project:///Assets/UI/Images/cards/card-outfield-in.png"); }

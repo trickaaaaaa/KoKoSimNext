@@ -35,8 +35,22 @@ public enum BattingApproach
     GroundBall,
     /// <summary>長打狙い: 上げて飛ばす（パワー↑・弾道↑・ミート↓）。</summary>
     Slug,
-    /// <summary>当てに行け: 三振を避けて前へ飛ばす（ミート↑・パワー↓）。</summary>
-    PutInPlay,
+    /// <summary>積極的に: 2ストライクになるまで、初球からどんどん振っていく（待球策の反対。issue #3683）。</summary>
+    Aggressive,
+}
+
+/// <summary>
+/// 狙い球（issue #3683・プレイヤーの「直球狙え」「変化球狙え」）。打撃姿勢と重ねて出せる。その打席の間だけ続き、2ストライクになると消える。
+/// 効き目は <see cref="Batting.SitOnPitch"/>。采配AIは使わない（2027-01-02 オーナー決定）。
+/// </summary>
+public enum PitchSit
+{
+    /// <summary>指示なし（今までどおり）。</summary>
+    None,
+    /// <summary>直球狙え: ストレートだけを待つ。</summary>
+    Fastball,
+    /// <summary>変化球狙え: ストレート以外を待つ。</summary>
+    Breaking,
 }
 
 /// <summary>
