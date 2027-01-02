@@ -312,6 +312,16 @@ public sealed record TacticsCoefficients
     /// </summary>
     public int TakeNoticeWindow { get; init; } = 10;
     public int TakeNoticeCount { get; init; } = 6;
+    /// <summary>
+    /// ボール先行での「待て」も気づかれる（issue #3694・2027-01-02 オーナー決定「案B」）: 1つ先行（1-0・2-1）と2つ以上の先行（2-0・3-0・3-1）の
+    /// それぞれで、直近 <see cref="AheadTakeNoticeWindow"/> 球のうち見送りの指示が <see cref="AheadTakeNoticeCount"/> 球以上なら、そのカウントでは
+    /// 狙いを真ん中寄りにし・散らばりを小さくし・ストレートを増やしてくる（指示の有無によらず）。
+    /// </summary>
+    public int AheadTakeNoticeWindow { get; init; } = 5;
+    public int AheadTakeNoticeCount { get; init; } = 3;
+    public double AheadTakePitcherAimFactor { get; init; } = 0.70;
+    public double AheadTakePitcherScatterFactor { get; init; } = 0.85;
+    public double AheadTakePitcherStraightShareDelta { get; init; } = 0.15;
     /// <summary>積極的に: 積極性（隠し能力）の実効Lvのずれに足す量＝初球から甘い球を振る（2ストライク前だけ）。</summary>
     public double AggressiveSwingLv { get; init; } = 40.0;
     /// <summary>積極的に: ボール球を振る率の倍率＝手も出やすくなる（2ストライク前だけ）。</summary>

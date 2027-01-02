@@ -1648,6 +1648,13 @@ tactics:
   # 1球ずつの「待て」も、続けると気づかれる: 2ストライク前の直近 window 球のうち count 球以上が見送りの指示（待て・待球策）なら、同じ投げ方をしてくる。
   take_notice_window: 10
   take_notice_count: 6
+  # ボール先行での「待て」も気づかれる（issue #3694・2027-01-02 オーナー決定「案B」）: 1つ先行（1-0・2-1）と2つ以上の先行（2-0・3-0・3-1）の組ごとに、
+  # 直近 window 球のうち count 球以上が見送りの指示なら、そのカウントでは真ん中寄りの直球を投げてくる（この球に指示が無くても）。
+  ahead_take_notice_window: 5
+  ahead_take_notice_count: 3
+  ahead_take_pitcher_aim_factor: 0.70
+  ahead_take_pitcher_scatter_factor: 0.85
+  ahead_take_pitcher_straight_share_delta: 0.15
   # 積極的に（2ストライクになるまで。issue #3683・2027-01-02 オーナー決定）: 隠し能力「積極性」の実効Lvのずれに swing_lv を足し（初球から甘い球を振る）、
   # ボール球を振る率に chase_factor を掛ける（手も出やすくなる）。能力（ミート・パワー・弾道）は動かさない。
   aggressive_swing_lv: 40.0

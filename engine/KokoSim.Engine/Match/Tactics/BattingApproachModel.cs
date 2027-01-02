@@ -39,13 +39,23 @@ public static class BattingApproachModel
     /// 際どい所を突くと決めている打席（<see cref="PitchDirective.Edge"/>）は変えない。1球ずつの「待て」は、続けて気づかれたときだけここを通る（<see cref="TacticsCoefficients.TakeNoticeCount"/>）。
     /// </summary>
     public static PitchDirective PitcherAgainstWorkCount(PitchDirective usual, TacticsCoefficients c)
+        => Challenge(usual, c.WorkCountPitcherAimFactor, c.WorkCountPitcherScatterFactor, c.WorkCountPitcherStraightShareDelta);
+
+    /// <summary>
+    /// ボール先行で待ってくると気づかれたカウントへの投げ方（issue #3694）。待球策への投げ方より、はっきり真ん中へ直球を投げてくる。
+    /// </summary>
+    public static PitchDirective PitcherAgainstAheadTakes(PitchDirective usual, TacticsCoefficients c)
+        => Challenge(usual, c.AheadTakePitcherAimFactor, c.AheadTakePitcherScatterFactor, c.AheadTakePitcherStraightShareDelta);
+
+    /// <summary>いつもの配球に、ストライクを取りにいく分を重ねる。際どい所を突くと決めている打席は変えない。</summary>
+    private static PitchDirective Challenge(PitchDirective usual, double aim, double scatter, double straight)
         => usual.Edge is not null
             ? usual
             : usual with
             {
-                AimSigmaFactor = usual.AimSigmaFactor * c.WorkCountPitcherAimFactor,
-                StraightShareDelta = usual.StraightShareDelta + c.WorkCountPitcherStraightShareDelta,
-                ScatterFactor = (usual.ScatterFactor ?? 1.0) * c.WorkCountPitcherScatterFactor,
+                AimSigmaFactor = usual.AimSigmaFactor * aim,
+                StraightShareDelta = usual.StraightShareDelta + straight,
+                ScatterFactor = (usual.ScatterFactor ?? 1.0) * scatter,
             };
 
     /// <summary>
