@@ -632,6 +632,7 @@ namespace KokoSim.Unity.Match
                         }
                         turnRate = CaromTurnRate(_caromTurnDeg, t - _caromTurnT0, turnRate);
                     }
+                    if (RelayClosing(pos, t)) turnRate = Mathf.Min(turnRate, RelayToWindupDegPerSec);   // 半身から投げる構えへは、あわてて回さない（issue #3642）
                     st.Yaw = Mathf.MoveTowardsAngle(st.Yaw, closedYaw, turnRate * Mathf.Max(0f, dt));
                     if (Mathf.Abs(Mathf.DeltaAngle(st.Yaw, closedYaw)) < 1e-3f) st.ThrowYawRate = 0f;
                 }
@@ -1193,7 +1194,7 @@ namespace KokoSim.Unity.Match
         /// <see cref="Moving"/> は近づき方の判定（<see cref="ApproachAt"/>）からは出ない＝動いたまま捕るゴロの
         /// 収録の選び直し（<see cref="SelectMovingCatch"/>）だけが使う（issue #2243）。
         /// </summary>
-        private enum CatchApproach { Still, Forward, Back, Left, Right, Moving, UnderFly }
+        private enum CatchApproach { Still, Forward, Back, Left, Right, Moving, UnderFly, Relay }
 
         /// <summary>
         /// 野手の捕球クリップ1本ぶんのアンカー（実測 2026-08-01・0.02s刻み・
@@ -1303,6 +1304,8 @@ namespace KokoSim.Unity.Match
             new("AA_Baseball_Defender_Movement_Run_R90_To_Catching_Type02", 0.72f, 0.288f, -0.246f, 0.318f, CatchApproach.Moving),
             // 落下点で待ち、上から降ってくるフライを頭の上で両手で捕る（DuelStageRig.UnderFly.cs）。近づき方の判定からは選ばれない
             new(UnderFlyClip, UnderFlyMoment, 1.600f, -0.140f, 0.062f, CatchApproach.UnderFly),
+            // 中継の半身（DuelStageRig.RelayCatch.cs）。投げる収録の出だし＝両手を胸の前で合わせた形。近づき方の判定からは選ばれない
+            new(RelayClip, RelayMoment, 1.200f, 0.030f, 0.380f, CatchApproach.Relay, postCatchFollowSeconds: 0f),
         };
 
         /// <summary>
@@ -1828,6 +1831,9 @@ namespace KokoSim.Unity.Match
             /// グラブを球へ向ける体の回しも一度に跳ばずに捕る1コマ前までに回し切る。
             /// </summary>
             public bool LateClip;
+            /// <summary>中継の内野手が半身で受ける予定か（issue #3642）と、受けるときの体の向き[度]。</summary>
+            public bool Relay;
+            public float RelayYawDeg;
             /// <summary>
             /// 捕球の収録を捕る瞬間まで何倍で流すか（1＝収録のまま。0 は 1 とみなす）。動いたまま捕るゴロ（<see cref="LateClip"/>）で、
             /// 足の運びを体の速さへ寄せるために上げる（issue #2243）。捕る瞬間（Moment）を過ぎたら 1 へ戻す＝捕った後の芝居は収録のまま。
@@ -2250,6 +2256,8 @@ namespace KokoSim.Unity.Match
                 //             グラブを胸の中へ畳むことになる
                 // どちらも「グラブの居る距離で捕る」で解ける。嘘の大きさは両側とも
                 // |野手との距離 − グラブの距離| に収まる（打点を投手側へ出す既存の作法と同型）。
+                bool relay = false; float relayYaw = 0f;
+                if (isThrow && kind == FieldCatchKind.Catch && !missBy.HasValue && IsRelayCatch(play, seg, who, tc, out relayYaw)) { relay = true; anchor = RelayAnchor; }
                 var an = AnchorOf(kind, anchor);
                 // 空中の球の捕球時刻は「区間の終点（高さ0）」でなく「放物線がグラブの高さを通る時刻」（issue #1336）。
                 // 終点で高さ0の球をグラブの高さで捕ると、捕球の0.3秒前から球を放物線の外へ寄せることになり、
@@ -2461,6 +2469,7 @@ namespace KokoSim.Unity.Match
                 }
                 // 走り抜けて塁を踏む: 止まって捕る収録を使わない（走る脚のまま、グラブは PoseStepOnBag が球へ運ぶ）
                 bool stepOn = !isThrow && kind == FieldCatchKind.Catch && IsStepOnCatch(who, tc);
+                if (relay) pt.y = RelayCatchHeight(eb);   // 来た高さで受ける（腕だけで届く範囲）
                 if (stepOn) { pt = new Vector3((float)end.X, _step.BallH, (float)end.Y); bodyShift = Vector2.zero; pulled = 0f; lineOff = 0f; }
                 bool ofFumble = kind == FieldCatchKind.Fumble && play.Fumbled && !isThrow && !missBy.HasValue && IsOutfield(who);
                 if (ofFumble) _outfieldFumbleAt = tc;
@@ -2489,10 +2498,11 @@ namespace KokoSim.Unity.Match
                     TCatch = tc,
                     // 送球の捕球は構えてから捕るまでを短く切る（issue #859）。頭上・掬う収録は捕る1秒前から
                     // グラブが動き出し、逸れた送球を「投げる前から知っていた」ように見えた（試作の粗）。
-                    TStart = tc - (isThrow ? Mathf.Min(an.Moment, ThrowCatchLeadSeconds) : (an.Moment - lateHead - tunnelHead) / lateRate),
-                    ClipHead = isThrow ? Mathf.Max(0f, an.Moment - ThrowCatchLeadSeconds) : lateHead + tunnelHead,
+                    TStart = tc - (relay ? RelayReadySeconds(play, who, tc) : isThrow ? Mathf.Min(an.Moment, ThrowCatchLeadSeconds) : (an.Moment - lateHead - tunnelHead) / lateRate),
+                    ClipHead = relay ? 0f : isThrow ? Mathf.Max(0f, an.Moment - ThrowCatchLeadSeconds) : lateHead + tunnelHead,
                     LateClip = late,
-                    ClipRate = lateRate,
+                    ClipRate = relay ? RelayMoment / RelayReadySeconds(play, who, tc) : lateRate,
+                    Relay = relay, RelayYawDeg = relayYaw,
                     Kind = kind,
                     Anchor = anchor,
                     Point = pt,
@@ -3040,6 +3050,8 @@ namespace KokoSim.Unity.Match
                                 : CatchTailSeconds(e));
                         // 頭の上で捕った野手は、胸へ下ろして楽に立つまで流す（送球が来ればそこで替わる）
                         if (e.UnderFly.On) st.CatchUntil = UnderFlyCatchUntil(e, clip);
+                        // 半身で受けた中継は、投げるまで胸の前で持つ（構えへ戻さない）
+                        if (e.Relay) { st.CatchUntil = e.HoldUntil; a.HoldSeconds = Mathf.Max(CatchHoldSeconds, e.HoldUntil - e.TCatch + 0.1f); }
                         // 跳んだ形は、拾う収録へ替わるまで保つ（先に切れると、走る形へ1コマ戻ってから拾う形へ跳ぶ）
                         if (e.WallLeap) st.CatchUntil += WallLeapOverlapSeconds;
                         // 送球を受けた一塁手は、プレーの終わりまで投球前の構えへ戻さない（この後は投げも動きもしない場面だけ）
@@ -3074,12 +3086,13 @@ namespace KokoSim.Unity.Match
                         // 捕ってから回すと 51〜173° を1コマで反転することになる（実測。絵は瞬間移動）。
                         // 実物の内野手と同じく**捕る前から体を的へ開いておく**。開ける量はグラブが
                         // ずれる量で頭打ちにする＝グラブは球の位置に居なければならない（上の掟）
-                        yawGoal += PreOpenTowardThrow(e.Pos, e.TCatch, yawGoal, gh.magnitude);
-                        if (e.LateClip)
+                        if (e.Relay) yawGoal = e.RelayYawDeg;   // 体は半身・グラブは腕だけで球へ運ぶ（逸れた分へ体を向けない・issue #3642）
+                        else yawGoal += PreOpenTowardThrow(e.Pos, e.TCatch, yawGoal, gh.magnitude);
+                        if (e.LateClip || e.Relay)
                         {
                             // 走ってきた向きから、捕る1コマ前までに回し切る（一度に跳ばない・issue #2243）。
                             // 捕球の区間の回頭（送球の残りの回頭と同じ経路）に任せる
-                            float turnBy = Mathf.Max(1f / PoseFps, e.TCatch - 1f / PoseFps - t);
+                            float turnBy = e.Relay ? RelayTurnBy(e.TCatch - t) : Mathf.Max(1f / PoseFps, e.TCatch - 1f / PoseFps - t);
                             if (!st.Started)
                             {
                                 // 守備ビューの最初のコマで発火したときは Yaw が初期値0°（センター向き）のまま＝
@@ -4749,6 +4762,7 @@ namespace KokoSim.Unity.Match
                         st.ThrowYawTo = e.Yaw;
                         if (IsStepThrowEvent(e.From, e.TRelease)) { _stepThrow.YawAtFire = st.Yaw; a.LoopCarry = false; }   // ここから投げる向きへ回す
                         if (e.From == FieldPosition.Catcher) BeginCatcherThrow(e, st.Yaw);
+                        if (AfterRelayCatch(e.From, t)) _relayToThrow = e.From;   // 同じ収録どうしの切り替えなので、つなぎを自分で頼む（issue #3642）
                         float rest = Mathf.Abs(Mathf.DeltaAngle(st.Yaw, e.Yaw));
                         float span = Mathf.Max(1f / PoseFps, e.TRelease - 1f / PoseFps - t);
                         st.ThrowYawRate = rest / span;
@@ -7335,6 +7349,7 @@ namespace KokoSim.Unity.Match
             {
                 _fieldPoseGen = _poseGen;
                 FixFielderCatchPose(t);
+                PoseRelayCatch(t);       // 中継の内野手: 顔で球を追い、捕ったら投げる先を見る（issue #3642）
                 PoseHomeTag(t);          // 三塁側で捕った捕手: 目の前の走者の足へグラブを下ろす（issue #3555）
                 PoseRunningThrow(t);     // 低い姿勢のまま、胸を閉じて一塁へ開く（issue #3288）
                 MeasureThrowFacing(t);   // 描かれている体の向きの実測（issue #505 ②）

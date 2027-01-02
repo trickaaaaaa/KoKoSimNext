@@ -4886,3 +4886,54 @@ captures:
     attempts: 1
     video: {from: release+1.1, to: release+3.9, fps: 30}
     probes: [FieldCatchPlan, FielderRunDiag]
+
+  # ── 中継の内野手が半身で受けて、すぐ投げる（issue #3642）。overrides の RelayHalfTurnOff: true で、直す前の受け方 ──
+  - id: relay-3642-center
+    name: "中継を半身で受ける・センター→セカンド→本塁（issue #3642）"
+    scenario: relay-half-center-lab
+    view: rig
+    attempts: 1
+    video: {from: 4.75, to: 7.10, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: relay-3642-left
+    name: "中継を半身で受ける・レフト→ショート→本塁（issue #3642）"
+    scenario: relay-half-left-lab
+    view: rig
+    attempts: 1
+    video: {from: 5.12, to: 7.47, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: relay-3642-right
+    name: "中継を半身で受ける・ライト→セカンド→本塁（issue #3642）"
+    scenario: relay-half-right-lab
+    view: rig
+    attempts: 1
+    video: {from: 4.69, to: 7.04, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: relay-3642-far
+    name: "中継を半身で受ける・ライト→セカンド→本塁・遠い送球（issue #3642）"
+    scenario: relay-half-far-lab
+    view: rig
+    attempts: 1
+    video: {from: 6.41, to: 8.76, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: relay-3642-high
+    name: "中継を半身で受ける・頭の高さの返球（issue #3642）"
+    scenario: relay-half-high-lab
+    view: rig
+    attempts: 1
+    video: {from: 4.88, to: 7.23, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: relay-3642-third
+    name: "中継を半身で受ける・センター→セカンド→三塁（受けてから長く持つ）（issue #3642）"
+    scenario: of-carom-center-lab
+    view: rig
+    attempts: 1
+    video: {from: 8.0, to: 11.5, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: relay-3642-second
+    name: "中継を半身で受ける・レフト→ショート→二塁（issue #3642）"
+    scenario: of-wall-left-lab
+    view: rig
+    attempts: 1
+    video: {from: 6.3, to: 9.2, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]

@@ -115,12 +115,14 @@ namespace KokoSim.Unity.Match
 
             bool looped = a.Clip == b.Clip && a.Clip != null && a.Clip.isLooping && a.Time < b.Time;
             bool fading = a.FadeRemaining > 0f && !(a == _catcher && CqRunning);   // 捕手の素早い送球は収録どうしをつなぐが、拾うときの前かがみは骨の後直しなのでここで受ける
-            bool cut = b.Seen && !fading && !looped && (a.Clip != b.Clip || Mathf.Abs(a.Time - b.Time) > 0.25f);
+            bool relay = b.Seen && pos != null && pos == _relayToThrow;   // 半身で受けた形から、腕を胸へ引き寄せて投げる形へ
+            if (relay) _relayToThrow = null;
+            bool cut = relay || b.Seen && !fading && !looped && (a.Clip != b.Clip || Mathf.Abs(a.Time - b.Time) > 0.25f);
             // つなぎの途中でまた切り替わったら、飛びが小さくても必ず取り直す。控えてある差は前の収録を基準にした量で、
             // 新しい収録へそのまま足すと行き過ぎる（歩き→横歩き→歩き と1コマだけ挟まる一塁手で、頭が32cm飛んだ）
             bool again = cut && b.Running, leapThrow = false;
             if (again) b.Running = false;
-            if (cut && (again || PoseJumped(b, hips, hipsRot))
+            if (cut && (again || relay || PoseJumped(b, hips, hipsRot))
                 && (BodyClearanceAt(stand.x, stand.z) > PoseBlendFenceM || (leapThrow = pos is { } leaper && ThrowsAfterWallLeap(leaper, t))))
             {
                 float gap = headBone == null ? 0f : Vector3.Distance(root.InverseTransformPoint(headBone.position) - stand, b.ShownHead);
@@ -131,7 +133,7 @@ namespace KokoSim.Unity.Match
                 // 二塁を踏みながら投げる野手は、踏む瞬間に足がベースに乗っていること
                 if (_stepThrow.On && pos == _stepThrow.Who && _stepThrow.TStep > t) untilCatch = Mathf.Min(untilCatch, _stepThrow.TStep - t);
                 bool rises = leapThrow || (pos is { } picker && float.IsPositiveInfinity(untilCatch) && ThrowsAfterPickup(picker, t));
-                b.Seconds = rises ? CrouchToThrowBlendSec : PoseBlendSeconds(gap, untilCatch);
+                b.Seconds = rises ? CrouchToThrowBlendSec : relay ? RelayToThrowBlendSec : PoseBlendSeconds(gap, untilCatch);
                 b.Start = t; b.Running = true;
                 for (int i = 1; i < BlendBones; i++) if (b.Bones[i] != null) b.Offset[i] = Quaternion.Inverse(b.Raw[i]) * b.Shown[i];
                 b.HipsOffset = b.ShownHips - hips; b.HipsRotOffset = b.ShownHipsRot * Quaternion.Inverse(hipsRot);
