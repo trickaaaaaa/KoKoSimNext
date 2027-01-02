@@ -4834,3 +4834,55 @@ captures:
     attempts: 1
     duel_seconds: 11
     video: {from: start, to: end, fps: 24}
+
+  # ── 弾く→拾う→握り替える→投げる、の順に見えるか（issue #3641） ──
+  - id: fumble-throw-3641-short
+    name: "弾いた球を拾って投げる・ショート（issue #3641）"
+    scenario: fumble-out-short-lab
+    manager: home
+    view: rig
+    size: {w: 3200, h: 1800}
+    game_scale: true
+    attempts: 1
+    video: {from: release-2.4, to: release+0.7, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: fumble-throw-3641-third
+    name: "弾いた球を拾って投げる・サード（issue #3641）"
+    scenario: fumble-out-third-lab
+    manager: home
+    view: rig
+    size: {w: 3200, h: 1800}
+    game_scale: true
+    attempts: 1
+    video: {from: release-2.4, to: release+0.7, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: fumble-throw-3641-second
+    name: "弾いた球を拾って投げる・セカンド（issue #3641）"
+    scenario: fumble-out-second-lab
+    manager: home
+    view: rig
+    size: {w: 3200, h: 1800}
+    game_scale: true
+    attempts: 1
+    video: {from: release-2.4, to: release+0.7, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: fumble-throw-3641-pitcher
+    name: "弾いた球を拾って投げる・投手（issue #3641）"
+    scenario: fumble-out-pitcher-lab
+    manager: home
+    view: rig
+    size: {w: 3200, h: 1800}
+    game_scale: true
+    attempts: 1
+    video: {from: release-2.4, to: release+0.7, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: fumble-throw-3641-receive
+    name: "弾いた球を拾って投げる・一塁手の捕り損ね（issue #3641）"
+    scenario: fumble-first-receive-lab
+    manager: home
+    view: rig
+    size: {w: 3200, h: 1800}
+    game_scale: true
+    attempts: 1
+    video: {from: release+1.1, to: release+3.9, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]

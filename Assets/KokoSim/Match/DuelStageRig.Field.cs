@@ -1462,6 +1462,18 @@ namespace KokoSim.Unity.Match
             return false;
         }
 
+        /// <summary>弾いた球を自分で拾って、そのまま投げる場面か（issue #3641）。足元の球へかがんだ姿勢から投げる構えへ起き上がるので、つなぎを長めにする。</summary>
+        private bool ThrowsAfterPickup(FieldPosition who, float t)
+        {
+            foreach (var e in _catchEvents)
+            {
+                if (e.Pos != who || e.Kind != FieldCatchKind.Catch || t < e.TCatch - 0.05f || t > e.TCatch + 1.0f) continue;
+                foreach (var f in _catchEvents)
+                    if (f.Pos == who && f.Kind is FieldCatchKind.Fumble or FieldCatchKind.Drop && f.TCatch < e.TCatch && f.TCatch > e.TCatch - 2f) return true;
+            }
+            return false;
+        }
+
         /// <summary>届かなかった芝居を収録の途中で打ち切るか（その収録に打ち切り時刻があるか）。</summary>
         private static bool CutsOnMiss(FieldCatchKind kind, FieldCatchAnchor anchor)
             => kind == FieldCatchKind.DiveMiss && anchor.MissEndSeconds > anchor.Moment;

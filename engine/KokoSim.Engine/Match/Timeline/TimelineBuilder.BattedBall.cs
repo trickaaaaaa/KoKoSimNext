@@ -547,17 +547,23 @@ public static partial class TimelineBuilder
                     {
                         // 捕球ミスを拾い直してアウト（issue #817・表示専用）: 捕球点で弾いた球を処理野手自身が
                         // 拾い直し、そこから一塁へ送球してアウトになる。「弾いたのに一塁アウト」が絵でも成立する。
-                        // 弾く方向はお手玉の失策（上の FieldingErrorKind.Catch 分岐）と同じ（打球の進行方向へ
-                        // Overshoot）。アウトの時刻は判定が決めた recoveredCatchOutSeconds（絵は逆算で合わせる。
+                        // アウトの時刻は判定が決めた recoveredCatchOutSeconds（絵は逆算で合わせる。
                         // issue #815 の悪送球回収と同じ作法）。
-                        var fumbleRest = Overshoot(Home, fieldPoint, fumbleScatterM);
-                        var flightToFirst = LegSeconds(Distance(fumbleRest, firstBase), FirstThrowSpeedOf(play));
+                        var flightToFirst = LegSeconds(Distance(Overshoot(Home, fieldPoint, fumbleScatterM), firstBase), FirstThrowSpeedOf(play));
                         var outAt = Math.Max(ContactAt + fumbleOutSeconds, fieldedAt + flightToFirst);
                         // 受け手が一塁へ着くまで送球を持って待つ（issue #672 と同じ扱い。上限は走者到達の少し前）。
                         // 抜けていると「一塁手→投手」のトスが投手より先に無人の一塁へ着く（実測 最大0.24s）。
                         if (coverReadyAt is { } fumbleReady)
                             outAt = Math.Max(outAt, Math.Min(fumbleReady + ReceiverSetSeconds, runnerAnchor - ReceiverSetSeconds));
-                        var pickupAt = Math.Max(fieldedAt, outAt - flightToFirst);
+                        var throwAt = Math.Max(fieldedAt, outAt - flightToFirst);
+                        // 球は足元へ小さくこぼす（オーナー決定 2027-01-02・issue #3641）。拾うまでの秒は、判定が払った拾い直しのロス
+                        // （反応＋拾い上げ＋こぼれ幅÷脚力）から、縮めた幅ぶんを引いたもの。残りが握り替えて投げる間になる。
+                        // 以前は拾い終わりを投げ始めに重ねていて、拾った瞬間に球が飛び出した
+                        var dropM = Math.Min(fumbleScatterM, FumbleAtFeetM);
+                        var fumbleRest = Overshoot(Home, fieldPoint, -dropM);   // 打球の来た側＝体の前へ落とす（後ろへ回り込ませない）
+                        var sprint = Math.Max(4.0, play.FielderRole is { } fumbler ? Find(fielders, fumbler)?.Attributes.SprintSpeedMps ?? 0.0 : 0.0);
+                        var fumbleRecoverSeconds = fumbleOutSeconds - (play.ThrowArriveSeconds ?? fumbleOutSeconds) - (fumbleScatterM - dropM) / sprint;
+                        var pickupAt = Math.Min(throwAt, fieldedAt + Math.Max(0.0, fumbleRecoverSeconds));
                         ball.Add(new BallSegment
                         {
                             Kind = BallSegmentKind.Roll,
@@ -568,7 +574,7 @@ public static partial class TimelineBuilder
                         ball.Add(new BallSegment
                         {
                             Kind = BallSegmentKind.Throw,
-                            T0 = pickupAt, T1 = outAt,
+                            T0 = throwAt, T1 = outAt,
                             From = fumbleRest, To = firstBase,
                             FromRole = play.FielderRole, ToRole = firstBaseCoverer, ToBase = "first",
                         });
