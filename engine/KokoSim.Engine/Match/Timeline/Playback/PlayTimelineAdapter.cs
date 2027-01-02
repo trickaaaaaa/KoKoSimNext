@@ -108,6 +108,7 @@ public static class PlayTimelineAdapter
             MixupWith = t.MixupWith,
             MixupLandAt = t.MixupLandAt,
             FenceHitAt = t.FenceHitAt,
+            SpillWallAt = t.SpillWallAt,
             FenceHitPoint = t.FenceHitPoint is { } fenceHit ? new PlaybackVec(fenceHit.X, fenceHit.Z) : null,
             HomeRun = t.HomeRunStyle,
             FoulView = t.FoulView,

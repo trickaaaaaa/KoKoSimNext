@@ -256,6 +256,8 @@ public sealed record PlaybackPlay
     public double? MixupLandAt { get; init; }
     /// <summary>打球がフェンスに当たった時刻と点（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.FenceHitAt"/> の写し・issue #2395）。</summary>
     public double? FenceHitAt { get; init; }
+    /// <summary>捕り損ねた球がフェンスに当たった時刻（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.SpillWallAt"/> の写し・issue #3664）。</summary>
+    public double? SpillWallAt { get; init; }
     public PlaybackVec? FenceHitPoint { get; init; }
     /// <summary>本塁打の当たりの種類（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.HomeRunStyle"/> の写し。
     /// 3D の守備ビューがカメラの見せ方を選ぶ唯一の入力・issue #704）。本塁打以外は null。</summary>

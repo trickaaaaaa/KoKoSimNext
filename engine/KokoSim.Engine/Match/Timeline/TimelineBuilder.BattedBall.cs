@@ -95,6 +95,8 @@ public static partial class TimelineBuilder
         // 一塁送球（内野ゴロ）段が決め、後段（判定・追いかけレッグ注入）が読む値。
         // エラーでこぼれた/逸れた球の行き先（Rest）と死ぬ時刻・追いかける野手は、後段の追いかけレッグ注入（issue #439 ①）が読む。
         private TimelinePoint? errorBallRest = null;
+        /// <summary>捕り損ねた球がフェンスに当たった時刻（issue #3664）。表示側が、当たった瞬間を「拾った」と取り違えないための印。</summary>
+        private double? spillWallAt = null;
         private double errorBallDeadAt = 0.0;
         private FieldPosition? errorChaser = null;
         // 横へ逸れた悪送球で一塁手が塁を離れる一歩（issue #812）。追いかけレッグの直前に積む。
@@ -456,14 +458,7 @@ public static partial class TimelineBuilder
                         var deflectM = play.CatchErrorScatterM ?? ErrorDeflectM;
                         var deflectSeconds = CatchErrorReadyAt(play) is { } catchReady
                             ? Math.Max(0.1, catchReady - fieldedAt) : ErrorDeflectSeconds;
-                        var rest = Overshoot(Home, fieldPoint, deflectM);
-                        ball.Add(new BallSegment
-                        {
-                            Kind = BallSegmentKind.Roll,
-                            T0 = fieldedAt, T1 = fieldedAt + deflectSeconds,
-                            From = fieldPoint, To = rest,
-                            FromRole = play.FielderRole,
-                        });
+                        var rest = AddSpill(deflectM, fieldedAt, fieldedAt + deflectSeconds);
                         // こぼした本人が拾い直しに行く（①）
                         errorBallRest = rest;
                         errorBallDeadAt = fieldedAt + deflectSeconds;
@@ -1517,18 +1512,45 @@ public static partial class TimelineBuilder
             // ゴロの捕球エラー（お手玉）とまったく同じ形＝弾む距離・時間・追いかける野手の決め方を共有する。
             if (play.IsFly && play.Result == BattedBallResult.Error && errorBallRest is null)
             {
-                var dropRest = Overshoot(Home, fieldPoint, ErrorDeflectM);
-                ball.Add(new BallSegment
-                {
-                    Kind = BallSegmentKind.Roll,
-                    T0 = fieldedAt, T1 = fieldedAt + ErrorDeflectSeconds,
-                    From = fieldPoint, To = dropRest,
-                    FromRole = play.FielderRole,
-                });
+                var dropRest = AddSpill(ErrorDeflectM, fieldedAt, fieldedAt + ErrorDeflectSeconds);
                 errorBallRest = dropRest;
                 errorBallDeadAt = fieldedAt + ErrorDeflectSeconds;
                 errorChaser = play.FielderRole;
             }
+        }
+
+        /// <summary>
+        /// 捕り損ねた球を、進行方向へ転がす。フェンスに届くときは、当たって少し戻って止まる（issue #3664。以前はフェンスを突き抜け、
+        /// 追いかけた外野手も壁の中へ走っていた）。転がる幅と止まる時刻は判定のまま。
+        /// </summary>
+        /// <returns>球が止まる所（野手が拾いに行く所）。</returns>
+        private TimelinePoint AddSpill(double spillM, double t0, double t1)
+        {
+            var rest = Overshoot(Home, fieldPoint, spillM);
+            var range = Distance(Home, fieldPoint);
+            var bearing = Math.Atan2(fieldPoint.X, fieldPoint.Z);
+            // ファウルラインの外はフェンスまでの距離が出せない＝今までどおり
+            var room = range < 1e-6 || Math.Abs(bearing) > Math.PI / 4 ? double.PositiveInfinity : field.FenceDistance(bearing) - range;
+            if (spillM < room - SpillWallContactM)
+            {
+                // フェンスまで届かない。すぐ手前で止まる球は、拾う野手の体が収まる所（FenceBodyMarginM）で止める
+                if (spillM > room - FenceBodyMarginM) rest = Overshoot(Home, fieldPoint, room - FenceBodyMarginM);
+                ball.Add(new BallSegment { Kind = BallSegmentKind.Roll, T0 = t0, T1 = t1, From = fieldPoint, To = rest, FromRole = play.FielderRole });
+                return rest;
+            }
+            var outM = Math.Max(0.0, room - SpillWallContactM);
+            var wall = Overshoot(Home, fieldPoint, outM);
+            var backM = Math.Max((spillM - outM) * SpillWallSpeedRatio, FenceBodyMarginM - (room - outM));
+            rest = Overshoot(Home, fieldPoint, outM - backM);
+            var turnAt = t0 + (t1 - t0) * outM / (outM + backM / SpillWallSpeedRatio);   // 当たった後は遅い＝そのぶん長くかかる
+            if (outM > 0.05)
+            {
+                ball.Add(new BallSegment { Kind = BallSegmentKind.Roll, T0 = t0, T1 = turnAt, From = fieldPoint, To = wall, FromRole = play.FielderRole });
+                spillWallAt = turnAt;
+            }
+            else (turnAt, wall) = (t0, fieldPoint);
+            ball.Add(new BallSegment { Kind = BallSegmentKind.Roll, T0 = turnAt, T1 = t1, From = wall, To = rest, FromRole = play.FielderRole });
+            return rest;
         }
 
         /// <summary>段9 失策球の追いかけ: 悪送球で塁を離れる一歩と、こぼれた/逸れた球を拾いに行くレッグ。</summary>
@@ -1702,6 +1724,7 @@ public static partial class TimelineBuilder
                 MixupWith = play.MixupWith,
                 MixupLandAt = play.MixupBy is null ? null : landAt,
                 FenceHitAt = play.Carom is { } fenceHit ? ContactAt + fenceHit.HitAtSeconds : null,
+                SpillWallAt = spillWallAt,
                 FenceHitPoint = play.Carom is { } fenceAt ? new TimelinePoint(fenceAt.HitPoint.X, fenceAt.HitPoint.Z) : null,
                 HomeRunStyle = play.HomeRunStyle,
                 Ball = ball,

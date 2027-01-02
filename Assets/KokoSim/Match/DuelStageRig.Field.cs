@@ -2122,6 +2122,8 @@ namespace KokoSim.Unity.Match
                 // フェンスに当たるまでの転がりの終点は捕球ではない（この後の跳ね返りを捕る・issue #2395）
                 if (!isThrow && play.FenceHitAt is { } wallAt && Mathf.Abs((float)(wallAt - seg.T1)) < 1e-3f && !missBy.HasValue
                     && HasSegmentFrom(play, wallAt)) continue;
+                // 捕り損ねて転がった球がフェンスに当たる点も捕球ではない（戻ってきた球を拾う・issue #3664）
+                if (!isThrow && play.SpillWallAt is { } spillAt && Mathf.Abs((float)(spillAt - seg.T1)) < 1e-3f && !missBy.HasValue) continue;
                 // フェンスの前で跳んで届かなかった球が、奥へ抜けて向きを変える点も捕球ではない（この後の跳ね返りを拾う・issue #3651）。
                 // 数えると、拾う収録が同じコマで2回始まり、2回目が跳んだ形からのつなぎを打ち消す
                 if (play.WallLeapBy != null && eb != null && eb.Kind == BallSegmentKind.Bounce && !missBy.HasValue && HasSegmentFrom(play, seg.T1)) continue;

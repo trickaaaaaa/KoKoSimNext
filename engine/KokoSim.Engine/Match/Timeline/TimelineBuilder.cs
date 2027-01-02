@@ -5367,6 +5367,8 @@ public static partial class TimelineBuilder
     /// 余白。手（リーチ）で拾う距離なので判定の回収点・時刻とは食い違わない。
     /// </summary>
     internal const double FenceBodyMarginM = 0.6;
+    /// <summary>捕り損ねた球がフェンスに当たる位置（面から球の中心まで[m]）と、当たった後の速さの割合（issue #3664）。</summary>
+    private const double SpillWallContactM = 0.1, SpillWallSpeedRatio = 0.4;
 
     /// <summary>跳ね返りの球へ手が届く距離[m]（体はこの手前で止まる）と、捕ってから投げ出すまでに残す最短の秒（issue #2395・表示専用）。</summary>
     internal const double CaromGloveReachM = 0.5, CaromCatchToReleaseSeconds = 0.55;
