@@ -4831,6 +4831,9 @@ public static class CoefficientsLoader
         public double FreeAgentOfferFameBase { get; set; } = D.FreeAgentOfferFameBase;
         public double FreeAgentOfferFameStep { get; set; } = D.FreeAgentOfferFameStep;
         public double FreeAgentOfferSpread { get; set; } = D.FreeAgentOfferSpread;
+        public double FreeAgentOfferStrengthOffset { get; set; } = D.FreeAgentOfferStrengthOffset;
+        public double FreeAgentOfferStrengthPerFame { get; set; } = D.FreeAgentOfferStrengthPerFame;
+        public int FreeAgentOfferPool { get; set; } = D.FreeAgentOfferPool;
 
         public CareerCoefficients ToModel() => new()
         {
@@ -4916,6 +4919,9 @@ public static class CoefficientsLoader
             FreeAgentOfferFameBase = FreeAgentOfferFameBase,
             FreeAgentOfferFameStep = FreeAgentOfferFameStep,
             FreeAgentOfferSpread = FreeAgentOfferSpread,
+            FreeAgentOfferStrengthOffset = FreeAgentOfferStrengthOffset,
+            FreeAgentOfferStrengthPerFame = FreeAgentOfferStrengthPerFame,
+            FreeAgentOfferPool = FreeAgentOfferPool,
         };
     }
 }

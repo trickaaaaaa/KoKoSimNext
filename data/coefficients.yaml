@@ -2726,7 +2726,11 @@ career:
   free_agent_offer_max_count: 10    # 候補数の上限（名声が高いほど増える）
   free_agent_offer_fame_base: 50.0  # 候補数が下限から増え始める名声
   free_agent_offer_fame_step: 4.0   # 候補が1校増えるのに要る名声の幅
-  free_agent_offer_spread: 10.0     # 候補校の強さの散らばり（free_choice_school_strength を中心）
+  # 誘いをくれる学校の強さ（選ぶ画面に出る総合・#3645）: 今の学校＋offset を中心に、名声が free_fame_threshold を1超えるごとに per_fame ずつ上、spread で散らす
+  free_agent_offer_strength_offset: -10.0
+  free_agent_offer_strength_per_fame: 0.3
+  free_agent_offer_spread: 8.0
+  free_agent_offer_pool: 80         # くじで引いて総合を調べる学校の数（この中から並べる）
 
 # --- 施設（Issue #128・設計書03 §4 / 04 §4）: funds→施設購入の支出先。多軸（照明/室内/寮/トレ） ---
 # 各系統は tiers[0]=施設なし（費用0・効果0）から並べる。全系統Lv0で従来一致（不変条件#2）。

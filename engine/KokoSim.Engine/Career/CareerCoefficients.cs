@@ -247,6 +247,13 @@ public sealed record CareerCoefficients
     public double FreeAgentOfferFameBase { get; init; } = 50.0;
     /// <summary>候補が1校増えるのに要る名声の幅。</summary>
     public double FreeAgentOfferFameStep { get; init; } = 4.0;
-    /// <summary>オファー候補校の強さの散らばり（<see cref="FreeChoiceSchoolStrength"/> を中心とした正規分布）。</summary>
-    public double FreeAgentOfferSpread { get; init; } = 10.0;
+    /// <summary>
+    /// 誘いをくれる学校の強さ（選ぶ画面に出る総合・issue #3645・オーナー決定 2027-01-02）。今の学校の総合にこれを足した所を中心に、
+    /// 名声が <see cref="FreeFameThreshold"/> を1超えるごとに <see cref="FreeAgentOfferStrengthPerFame"/> ずつ上げ、<see cref="FreeAgentOfferSpread"/> で散らす。
+    /// </summary>
+    public double FreeAgentOfferStrengthOffset { get; init; } = -10.0;
+    public double FreeAgentOfferStrengthPerFame { get; init; } = 0.3;
+    public double FreeAgentOfferSpread { get; init; } = 8.0;
+    /// <summary>誘いをくれる学校を選ぶとき、くじで引いて総合を調べる学校の数。</summary>
+    public int FreeAgentOfferPool { get; init; } = 80;
 }

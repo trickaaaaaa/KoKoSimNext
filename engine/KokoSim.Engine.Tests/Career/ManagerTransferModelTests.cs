@@ -271,6 +271,49 @@ public sealed class ManagerTransferModelTests
         Assert.NotEmpty(bottom.Candidates);
     }
 
+    /// <summary>
+    /// 誘いをくれる学校は、今の学校の強さに付いていき、名声が高いほど強い（issue #3645・オーナー決定 2027-01-02）。
+    /// 強さは選ぶ画面に出る総合で比べる。教員への就任の誘いも、3年契約の切れ目の誘いも同じ。
+    /// </summary>
+    [Theory]
+    [InlineData(TransferEventKind.TeacherInvited, 50.0)]
+    [InlineData(TransferEventKind.TeacherInvited, 64.0)]
+    [InlineData(TransferEventKind.FreeAgentOffer, 50.0)]
+    [InlineData(TransferEventKind.FreeAgentOffer, 64.0)]
+    public void Evaluate_Offers_FollowTheCurrentSchool_AndGetStrongerWithFame(TransferEventKind kind, double current)
+    {
+        var low = Offers(kind, current, fame: 60); var high = Offers(kind, current, fame: 80);
+        Assert.InRange(low.Mean - (current + C.FreeAgentOfferStrengthOffset), -3.0, 3.0);
+        Assert.InRange(high.Mean - (current + C.FreeAgentOfferStrengthOffset + 20 * C.FreeAgentOfferStrengthPerFame), -3.0, 3.0);
+        Assert.True(high.WithStronger > low.WithStronger + 0.15, $"名声60で{low.WithStronger:P0}・80で{high.WithStronger:P0}");
+    }
+
+    /// <summary>誘いの中に今より強い学校が1校でもあるのは、2回に1回くらい（オーナー決定 2027-01-02）。育った学校を率いる、線を少し超えた監督で見る。</summary>
+    [Fact]
+    public void Evaluate_Offers_IncludeAStrongerSchool_AboutHalfTheTime()
+        => Assert.InRange(Offers(TransferEventKind.FreeAgentOffer, current: 64, fame: 67).WithStronger, 0.35, 0.65);
+
+    /// <summary>同じ種を300通り回して、誘いをくれた学校の総合の平均と、今より強い学校が1校でもあった割合を返す。</summary>
+    private static (double Mean, double WithStronger) Offers(TransferEventKind kind, double current, double fame)
+    {
+        var nation = BuildNation(); var byId = nation.Schools.ToDictionary(x => x.Id);
+        double Shown(School x) => x.Strength - 9 + (x.Id % 13 - 6);   // 3月の総合は、夏の強さより平均9ほど低い
+        var manager = kind == TransferEventKind.TeacherInvited
+            ? new Manager { Status = ManagerStatus.Teacher, KoshienAppearances = 1, Fame = fame }
+            : FreeAtContractEnd(C.ContractHitsNeeded, fame);
+        var all = new List<double>(); int stronger = 0; const int seeds = 300;
+        for (ulong seed = 0; seed < seeds; seed++)
+        {
+            var r = ManagerTransferModel.Evaluate(manager, 13, nation, new Xoshiro256Random(seed), C, current, Shown);
+            Assert.Equal(kind, r.Kind); Assert.Equal(ManagerTransferModel.OfferCandidateCount(fame, C), r.Candidates.Count);
+            Assert.All(r.Candidates, x => Assert.NotEqual(13, x.PrefectureId));
+            Assert.Equal(r.Candidates.Count, r.Candidates.Select(x => x.SchoolId).Distinct().Count());
+            var shown = r.Candidates.Select(x => Shown(byId[x.SchoolId])).ToArray();
+            all.AddRange(shown); if (shown.Max() > current) stronger++;
+        }
+        return (all.Average(), stronger / (double)seeds);
+    }
+
     /// <summary>契約が切れてもフリーのまま。名声が下がり、信頼度と在任年数は新しい学校で数え直し、契約は新しい学校のものになる。</summary>
     [Fact]
     public void ApplyDecision_ContractEnded_StartsOverAsAFreeManager()
