@@ -23,6 +23,8 @@ namespace KokoSim.Unity.Match
         DeepStride,
         /// <summary>片足で止まって腕を隠す左腕。足を上げたまま両手を割り、グラブの腕を打者へ伸ばして片足で止まる。腕は小さくたたんだまま上げる。</summary>
         StillBalance,
+        /// <summary>後ろ足が高く跳ね上がる右腕。ひざを胸まで上げ、足先を二塁側へ伸ばしてためる。背中が水平になるまで投げ出し、腕を本塁へ伸ばしたまま構える。</summary>
+        HighKick,
         /// <summary>横手投げ。横手の投手だけが、必ずこれになる。</summary>
         Sidearm,
     }
@@ -33,7 +35,7 @@ namespace KokoSim.Unity.Match
     /// </summary>
     public static class PitcherForms
     {
-        /// <summary>いつもの投げ方の割合。残りを、ほかの7種類で等しく分ける。</summary>
+        /// <summary>いつもの投げ方の割合。残りを、ほかの8種類で等しく分ける。</summary>
         public const float UsualShare = 0.20f;
 
         /// <summary>塁に走者がいるときの、投げ始めてから球を離すまでの長さ[秒]（いつもの投げ方と同じ）。これより長いフォームは、止まる所を縮める。</summary>
@@ -53,6 +55,7 @@ namespace KokoSim.Unity.Match
             PitcherFormKind.OverTheTop => "上から投げ下ろす左腕",
             PitcherFormKind.DeepStride => "深く沈む速球派",
             PitcherFormKind.StillBalance => "片足で止まって腕を隠す左腕",
+            PitcherFormKind.HighKick => "後ろ足が高く跳ね上がる右腕",
             PitcherFormKind.Sidearm => "横手投げ",
             _ => "いつもの投げ方",
         };

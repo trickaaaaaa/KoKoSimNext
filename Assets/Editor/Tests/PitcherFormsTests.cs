@@ -37,15 +37,15 @@ namespace KokoSim.EditorTests
             float Share(PitcherFormKind k) => kinds.Count(x => x == k) / (float)n;
             for (int i = 0; i < n; i += 97) Assert.That(PitcherForms.For(Name(i), false), Is.EqualTo(kinds[i]));
             Assert.That(Share(PitcherFormKind.Usual), Is.InRange(0.18f, 0.22f));
-            Assert.That(Shaped.Length, Is.EqualTo(7));
-            foreach (var k in Shaped) Assert.That(Share(k), Is.InRange(0.100f, 0.129f), k.ToString());
+            Assert.That(Shaped.Length, Is.EqualTo(8));
+            foreach (var k in Shaped) Assert.That(Share(k), Is.InRange(0.087f, 0.114f), k.ToString());
             Assert.That(Share(PitcherFormKind.Sidearm), Is.Zero, "横手でない投手に、横手の形を渡さない");
             for (int i = 0; i < 200; i++) Assert.That(PitcherForms.For(Name(i), true), Is.EqualTo(PitcherFormKind.Sidearm));
             Assert.That(PitcherForms.For(null, false), Is.EqualTo(PitcherFormKind.Usual));
             Assert.That(PitcherForms.For("", false), Is.EqualTo(PitcherFormKind.Usual));
         }
 
-        /// <summary>投げ方を足しても、ほとんどの投手の投げ方は変わらない（新しい投げ方になる7人に1人だけ）。前の6種類だけの割り当てを控えて比べる。</summary>
+        /// <summary>投げ方を足しても、ほとんどの投手の投げ方は変わらない（変わるのは、後から足した投げ方になる投手だけ）。前の6種類だけの割り当てを控えて比べる。</summary>
         [Test]
         public void AddingAForm_LeavesTheOtherPitchersAlone()
         {
@@ -54,9 +54,9 @@ namespace KokoSim.EditorTests
             for (int i = 0; i < before.Length; i++)
             {
                 PitcherFormKind was = (PitcherFormKind)(before[i] - '0'), now = PitcherForms.For(Name(i * 53), false); if (now == was) continue;
-                moved++; Assert.That(now, Is.EqualTo(PitcherFormKind.StillBalance), Name(i * 53)); Assert.That(was, Is.Not.EqualTo(PitcherFormKind.Usual), "いつもの投げ方の投手は変わらない");
+                moved++; Assert.That(now, Is.GreaterThan(PitcherFormKind.DeepStride).And.LessThan(PitcherFormKind.Sidearm), Name(i * 53)); Assert.That(was, Is.Not.EqualTo(PitcherFormKind.Usual), "いつもの投げ方の投手は変わらない");
             }
-            Assert.That(moved, Is.InRange(1, before.Length / 4));
+            Assert.That(moved, Is.InRange(1, before.Length / 3));
         }
 
         /// <summary>投げ方と、投げる前の癖・打席での構えは、同じ名前から決めるが、組み合わせは偏らない。</summary>
@@ -223,6 +223,33 @@ namespace KokoSim.EditorTests
                 Assert.That(Mathf.Abs(Mathf.DeltaAngle(a, b)), Is.LessThan(20f), $"{t:0.00}秒 左足 {a:0}度・右足 {b:0}度");
             }
             Assert.That(seen, Is.GreaterThan(10));
+        }
+
+        /// <summary>
+        /// 「後ろ足が高く跳ね上がる右腕」は、投げた後に背中が水平近くまで倒れ、後ろ足が腰より高く上がる。後ろ足が腰より高く上がるのは、ほかに「上から投げ下ろす左腕」だけ。
+        /// </summary>
+        [Test]
+        public void HighKick_ThrowsTheBodyFlat_AndKicksTheBackFootAboveTheHips()
+        {
+            using var rig = NewRig(); var form = PitcherForms.Load(PitcherFormKind.HighKick, false); float release = rig.UsualBallReleaseClipTime + form.ReleaseShift;
+            var after = rig.SamplePitchingForm(form).Where(x => x.Time > release && x.Time < release + 0.5f).ToList();
+            float lean = after.Max(x => { var v = x.Neck - x.Hips; return Mathf.Atan2(new Vector2(v.x, v.z).magnitude, v.y) * Mathf.Rad2Deg; });
+            float kick = after.Max(x => x.PivotFoot.y - x.Hips.y);
+            string say = $"体の倒れ {lean:0}度（90=水平）・後ろ足は腰より {kick * 100f:+0;-0}cm";
+            Assert.That(lean, Is.GreaterThan(70f), say);
+            Assert.That(kick, Is.GreaterThan(0.05f), say);
+        }
+
+        /// <summary>「後ろ足が高く跳ね上がる右腕」は、足を上げたとき、ひざが腰より高く、足先は軸足より二塁側へ伸びる（そこでためる）。</summary>
+        [Test]
+        public void HighKick_LiftsTheKneeHigh_AndReachesBackWithTheFoot()
+        {
+            using var rig = NewRig(); var form = PitcherForms.Load(PitcherFormKind.HighKick, false);
+            var lift = rig.SamplePitchingForm(form).Where(x => x.Time > 2.0f && x.Time < 2.75f).ToList();
+            float knee = lift.Max(x => x.StrideKnee.y - x.Hips.y), back = lift.Max(x => rig.PitcherFrame.ToForm(x.PivotFoot - x.StrideFoot).z);
+            string say = $"ひざは腰より {knee * 100f:+0;-0}cm・足先は軸足より二塁側へ {back * 100f:0}cm";
+            Assert.That(knee, Is.GreaterThan(0.15f), say);
+            Assert.That(back, Is.GreaterThan(0.15f), say);
         }
 
         /// <summary>どの投げ方でも、胸が腰に置いていかれない（オーナー指摘 2027-01-01「肩が後ろに入りすぎなのかな？」。「深く沈む速球派」が77度あった）。</summary>
