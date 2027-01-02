@@ -116,7 +116,9 @@ public sealed class InfieldGrounderTimingTests
     public void RoutineGrounders_AcrossTheInfield_AreOuts()
     {
         // 方位を振っても定位置のゴロは通常アウト（1コースだけの偶然でないことを固定）。
-        foreach (var bearing in new[] { -30.0, -18.0, -6.0, 8.0, 20.0 })
+        // 二遊間寄りは −6°・8° から −10°・10° にした（2027-01-02）: −6° は遊撃手（−17°・40m先）から約7.7m横で、弱いゴロの一歩目の遅れを
+        // 0.4秒に戻すと二遊間を抜ける＝「定位置のゴロ」ではない。
+        foreach (var bearing in new[] { -30.0, -18.0, -10.0, 10.0, 20.0 })
         {
             var play = Grounder(32.0, bearing, Batter());
             _out.WriteLine(string.Format(CultureInfo.InvariantCulture,
@@ -244,6 +246,7 @@ public sealed class InfieldGrounderTimingTests
         //    着くまで持って待つ（issue #672・受け手の都合）ので絵の側からは除く（判定の保持には含める）。
         var engineHolds = new List<double>();
         var drawnHolds = new List<double>();
+        var pitcherHolds = new List<double>();
         var rng = new Xoshiro256Random(1685);
         for (var i = 0; i < 4000; i++)
         {
@@ -262,12 +265,13 @@ public sealed class InfieldGrounderTimingTests
                 p, Field.StandardAlignment(), Field, null, runnersOn: false, TimelineBuilder.DescribeResult(p));
             var seg = System.Linq.Enumerable.FirstOrDefault(t.Ball, b => b.Kind == BallSegmentKind.Throw);
             if (seg is null) continue;
-            drawnHolds.Add(seg.T0 - (TimelineBuilder.ContactAt + p.FieldedAtSeconds.Value));
+            (p.FielderRole == FieldPosition.Pitcher ? pitcherHolds : drawnHolds).Add(seg.T0 - (TimelineBuilder.ContactAt + p.FieldedAtSeconds.Value));
         }
         engineHolds.Sort();
         drawnHolds.Sort();
+        pitcherHolds.Sort();
         static double Q(List<double> xs, double q) => xs[(int)(q * (xs.Count - 1))];
-        foreach (var (label, xs) in new[] { ("判定", engineHolds), ("絵（一塁手処理を除く）", drawnHolds) })
+        foreach (var (label, xs) in new[] { ("判定", engineHolds), ("絵（二塁手・三塁手・遊撃手）", drawnHolds), ("絵（投手）", pitcherHolds) })
         {
             _out.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "捕ってから投げるまで（{0}・守備50・{1}本）: p50 {2:F2}s / p90 {3:F2}s / p95 {4:F2}s / p99 {5:F2}s / 最大 {6:F2}s",
@@ -277,6 +281,10 @@ public sealed class InfieldGrounderTimingTests
         Assert.True(drawnHolds.Count > 1500, $"テスト前提: 一塁送球のある内野ゴロが {drawnHolds.Count} 本しかない");
         Assert.True(Q(engineHolds, 0.95) <= 1.20, $"判定の保持の上位5% {Q(engineHolds, 0.95):F2}s が 1.2秒を超えている（issue #1685 の回帰）");
         Assert.True(Q(drawnHolds, 0.95) <= 1.20, $"絵の保持の上位5% {Q(drawnHolds, 0.95):F2}s が 1.2秒を超えている（issue #1685 の回帰）");
+        // 投手は体勢を立て直してから投げるぶん、前からずっと長い（中央1.21s・上位5% 1.39s）。まとめて数えると、投手が捕る本数が
+        // 増えただけで上位5%が動くので分けた（2027-01-02: 投手に弱いゴロの一歩目の遅れを掛けないようにして 124→307本）。
+        Assert.True(pitcherHolds.Count > 100, $"テスト前提: 投手のゴロが {pitcherHolds.Count} 本しかない");
+        Assert.True(Q(pitcherHolds, 0.95) <= 1.45, $"投手の絵の保持の上位5% {Q(pitcherHolds, 0.95):F2}s が 1.45秒を超えている");
     }
 
     // ===== 母集団: 内野安打が出過ぎない・出なさすぎない =====

@@ -1,7 +1,10 @@
 using System.Linq;
 using KokoSim.Engine.Core;
+using KokoSim.Engine.Match.Batting;
 using KokoSim.Engine.Match.Field;
 using KokoSim.Engine.Match.Fielding;
+using KokoSim.Engine.Match.Pitching;
+using KokoSim.Engine.Players;
 using Xunit;
 
 namespace KokoSim.Engine.Tests.Match.Fielding;
@@ -50,29 +53,40 @@ public sealed class SoftGrounderReadTests
     }
 
     /// <summary>
-    /// 三遊間・二遊間へ転がる弱めのゴロ（ここで作るゴロは本塁の5m先で落ちて最初の弾みで約24m/sになる＝遅れ約0.1秒）の方向を1°ずつ振ると、
-    /// 遅れありのときだけ外野へ抜ける方向がある。遅れなし（旧式）では、球が遅いぶん内野手がどこへでも追いつく。
-    /// 遅れの上限を0.2秒に弱めた（2026-12-23 オーナー決定）ので、平均の内野手（50）では抜ける方向が無く、守備の弱い内野手（走力・守備30）で見る。
+    /// 弱めのゴロ（初速110km/h・打球角4°）の方向を1°ずつ振ると、平均の内野手の間で、外野へ抜ける方向が遅れのぶんだけ増える。
+    /// 実測 2027-01-02（89方向のうち）: 遅れなし5・上限0.2秒 9・上限0.4秒（オーナー決定でここへ戻した）14。0.2秒へ弱めると赤くなる。
     /// </summary>
     [Fact]
-    public void SoftGrounderInTheHole_GetsThroughOnlyWithTheReadDelay()
+    public void SoftGrounderInTheHole_GetsThroughMoreOftenWithTheReadDelay()
     {
-        // 見るのは読みの遅れの効きだけ＝内野手の加速は遅れを決めたときの値（6.0）に固定する（issue #3434 で既定が 7.5 になり、
-        // 加速だけでどこへでも追いつくようになった）。
-        var withRead = new FieldingCoefficients { InfielderAccelMps2 = 6.0 };
-        var noRead = withRead with { SoftGrounderReadMaxSeconds = 0.0 };
-        var fielders = new FieldGeometry().StandardAlignment()
-            .Select(f => f with { Attributes = f.Attributes with { Speed = 30, Fielding = 30 } }).ToList();
+        var field = new FieldGeometry();
+        var fielders = field.StandardAlignment();
+        int ThroughCount(FieldingCoefficients c) => Enumerable.Range(-44, 89).Count(b => FieldingResolver.ResolveDetailed(
+            new BattedBall { ExitVelocityMps = 110.0 / 3.6, LaunchAngleDeg = 4.0, BearingDeg = b },
+            field, new Aerodynamics(), BatterAttributes.LeagueAverage, fielders, c, new Xoshiro256Random(7)).ThroughInfield);
 
-        int ThroughCount(FieldingCoefficients c) => Enumerable.Range(-44, 89)
-            .Count(b => Grounder(c, 26.0, b) is var p
-                        && p.TimeCrossingRange(c.InfieldDepthM, c.InfieldInterceptStepSeconds) is not null
-                        && !FieldingResolver.InfielderCanCutOff(fielders, p, c));
+        var now = new FieldingCoefficients();
+        var off = ThroughCount(now with { SoftGrounderReadMaxSeconds = 0.0 });
+        var on = ThroughCount(now);
+        Assert.True(on >= off + 6, $"遅れで抜ける方向が増えていない（遅れなし {off}・いま {on}）");
+    }
 
-        var before = ThroughCount(noRead);
-        var after = ThroughCount(withRead);
-        Assert.Equal(0, before);
-        Assert.True(after > 0, $"遅れありで抜ける方向が無い（{after}）");
+    /// <summary>
+    /// 投手には遅れを掛けない（2027-01-02）。掛けると、正面の弱いゴロが動かずに捕れるのに「間に合わない」扱いでセンターへ抜けていた。
+    /// </summary>
+    [Fact]
+    public void ComebackerIsFieldedByThePitcher_AndHeHasNoReadDelay()
+    {
+        var c = new FieldingCoefficients();
+        var fielders = new FieldGeometry().StandardAlignment();
+        var pitcher = fielders.Single(f => f.Position == FieldPosition.Pitcher);
+        var shortstop = fielders.Single(f => f.Position == FieldPosition.Shortstop);
+        Assert.Equal(0.0, FieldingResolver.ReadSecondsFor(pitcher, 0.4));
+        Assert.Equal(0.4, FieldingResolver.ReadSecondsFor(shortstop, 0.4));
+
+        var comebacker = Grounder(c, 26.0, 0.0);
+        Assert.True(FieldingResolver.SoftGrounderReadSeconds(comebacker, c) > 0.1, "遅れの出る速さのゴロになっていない");
+        Assert.True(FieldingResolver.InfielderCanCutOff(new[] { pitcher }, comebacker, c), "正面の弱いゴロを投手が捕れない");
     }
 
     /// <summary>強いゴロ（遅れ0の速さ）は、遅れの有無で抜けるかが1つも変わらない。</summary>

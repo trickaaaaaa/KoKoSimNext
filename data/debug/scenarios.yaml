@@ -660,6 +660,42 @@ scenarios:
     outs: 0
     seed: 2026041440 # issue #3651
 
+  - id: soft-grounder-hole-lab
+    name: 守備検証・弱いゴロが三遊間を抜ける（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 420082186 # issue #2453（弱いゴロの一歩目の遅れ 0.4秒）
+
+  - id: soft-grounder-middle-lab
+    name: 守備検証・弱いゴロが二遊間を抜ける（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 420098719 # issue #2453（弱いゴロの一歩目の遅れ 0.4秒）
+
+  - id: soft-grounder-deep-lab
+    name: 守備検証・三遊間の弱いゴロに遊撃手が追いつくが一塁はセーフ（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 420035522 # issue #2453（弱いゴロの一歩目の遅れ 0.4秒）
+
+  - id: soft-grounder-routine-lab
+    name: 守備検証・遊撃手の正面への弱いゴロでアウト（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 420022802 # issue #2453（弱いゴロの一歩目の遅れ 0.4秒）
+
   - id: third-line-through-lab
     name: 守備検証・三塁線を抜けるゴロ（1回表無死）
     away: { school: "AI:tier=C", score: 0 }
@@ -721,7 +757,7 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    seed: 2027344132
+    seed: 2027062353
 
   - id: dive-second-knee-lab
     name: 守備検証・二塁手が横っ飛びで捕り、ひざ立ちのまま投げる（1回表無死）
@@ -730,7 +766,7 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    seed: 2027314310
+    seed: 2027063076
 
   - id: second-base-hustle-lab
     name: 走塁検証・打者が二塁まで行き、送球と競って滑り込む（1回表無死）
@@ -1485,7 +1521,7 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    seed: 364110692
+    seed: 420036641
   - id: fumble-out-pitcher-lab
     name: 守備検証・投手が弾いて拾い直し、一塁アウト（1回表無死）
     away: { school: "AI:tier=C", score: 0 }
@@ -1493,7 +1529,7 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    seed: 364130811
+    seed: 420018857
   - id: fumble-first-receive-lab
     name: 守備検証・一塁手が送球を捕り損ね、拾って投手へ返す（1回表無死）
     away: { school: "AI:tier=C", score: 0 }

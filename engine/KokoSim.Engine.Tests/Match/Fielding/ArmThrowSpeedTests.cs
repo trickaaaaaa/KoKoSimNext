@@ -59,7 +59,9 @@ public sealed class ArmThrowSpeedTests
         // 三遊間寄りの深い遊撃ゴロ。チーム全員の肩だけを変え、送球が間に合わなかった率（内野安打＋お手玉失策）を比べる。
         var field = new FieldGeometry();
         var aero = new Aerodynamics();
-        var coeff = new FieldingCoefficients { ErrorBaseProb = 0, ThrowErrorBaseProb = 0 };
+        // 弱いゴロの一歩目の遅れ（issue #2453）は外す＝肩だけの効きを見る。0.4秒だと肩20のセーフ率が99%で頭打ちになり、
+        // 旧方式の差も74%まで開いて「1.5倍」が計算上ありえなくなる。
+        var coeff = new FieldingCoefficients { ErrorBaseProb = 0, ThrowErrorBaseProb = 0, SoftGrounderReadMaxSeconds = 0.0 };
         var batter = BatterAttributes.LeagueAverage;
 
         double SafeRate(int arm, double ev, double bearing, AbilityEffectCoefficients? effect = null)
