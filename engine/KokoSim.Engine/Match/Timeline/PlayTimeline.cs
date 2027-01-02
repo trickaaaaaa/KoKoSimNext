@@ -403,6 +403,13 @@ public sealed record PlayTimeline
     /// 3D の守備が「フェンス側を向いて跳ね返りを待つ」外野手を見分ける材料。
     /// </summary>
     public double? FenceHitAt { get; init; }
+
+    /// <summary>
+    /// 外野手が捕り損ねた球が、転がってフェンスに当たった時刻（表示専用・issue #3664）。当たらなければ null。
+    /// 表示側が、当たった瞬間を「拾った」と取り違えないための印。<see cref="FenceHitAt"/>（フェンス直撃の打球）と分けるのは、
+    /// あちらが「球に背を向けてフェンスの前で跳ね返りを待つ」動きも呼ぶため。
+    /// </summary>
+    public double? SpillWallAt { get; init; }
     public TimelinePoint? FenceHitPoint { get; init; }
 
     /// <summary>本塁打の当たりの種類（<see cref="Fielding.FieldingPlay.HomeRunStyle"/> の写し。表示専用・issue #704）。</summary>
