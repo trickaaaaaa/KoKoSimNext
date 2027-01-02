@@ -127,7 +127,7 @@ namespace KokoSim.EditorTests
         }
 
         /// <summary>しなりとひじの場所まで、フォームの側で作ってある投げ方（収録の腕を使わないので、「補正しないと足りない」という前提が当てはまらない）。</summary>
-        private static bool ShapesItsOwnArm(PitcherFormKind kind) => kind == PitcherFormKind.StillBalance;
+        private static bool ShapesItsOwnArm(PitcherFormKind kind) => kind is PitcherFormKind.StillBalance or PitcherFormKind.HighKick;
 
         // ===== しなり（投げる肩の回旋） =====
 

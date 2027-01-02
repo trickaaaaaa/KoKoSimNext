@@ -37,15 +37,15 @@ namespace KokoSim.EditorTests
             float Share(PitcherFormKind k) => kinds.Count(x => x == k) / (float)n;
             for (int i = 0; i < n; i += 97) Assert.That(PitcherForms.For(Name(i), false), Is.EqualTo(kinds[i]));
             Assert.That(Share(PitcherFormKind.Usual), Is.InRange(0.18f, 0.22f));
-            Assert.That(Shaped.Length, Is.EqualTo(7));
-            foreach (var k in Shaped) Assert.That(Share(k), Is.InRange(0.100f, 0.129f), k.ToString());
+            Assert.That(Shaped.Length, Is.EqualTo(8));
+            foreach (var k in Shaped) Assert.That(Share(k), Is.InRange(0.087f, 0.114f), k.ToString());
             Assert.That(Share(PitcherFormKind.Sidearm), Is.Zero, "横手でない投手に、横手の形を渡さない");
             for (int i = 0; i < 200; i++) Assert.That(PitcherForms.For(Name(i), true), Is.EqualTo(PitcherFormKind.Sidearm));
             Assert.That(PitcherForms.For(null, false), Is.EqualTo(PitcherFormKind.Usual));
             Assert.That(PitcherForms.For("", false), Is.EqualTo(PitcherFormKind.Usual));
         }
 
-        /// <summary>投げ方を足しても、ほとんどの投手の投げ方は変わらない（新しい投げ方になる7人に1人だけ）。前の6種類だけの割り当てを控えて比べる。</summary>
+        /// <summary>投げ方を足しても、ほとんどの投手の投げ方は変わらない（変わるのは、後から足した投げ方になる投手だけ）。前の6種類だけの割り当てを控えて比べる。</summary>
         [Test]
         public void AddingAForm_LeavesTheOtherPitchersAlone()
         {
@@ -54,9 +54,9 @@ namespace KokoSim.EditorTests
             for (int i = 0; i < before.Length; i++)
             {
                 PitcherFormKind was = (PitcherFormKind)(before[i] - '0'), now = PitcherForms.For(Name(i * 53), false); if (now == was) continue;
-                moved++; Assert.That(now, Is.EqualTo(PitcherFormKind.StillBalance), Name(i * 53)); Assert.That(was, Is.Not.EqualTo(PitcherFormKind.Usual), "いつもの投げ方の投手は変わらない");
+                moved++; Assert.That(now, Is.GreaterThan(PitcherFormKind.DeepStride).And.LessThan(PitcherFormKind.Sidearm), Name(i * 53)); Assert.That(was, Is.Not.EqualTo(PitcherFormKind.Usual), "いつもの投げ方の投手は変わらない");
             }
-            Assert.That(moved, Is.InRange(1, before.Length / 4));
+            Assert.That(moved, Is.InRange(1, before.Length / 3));
         }
 
         /// <summary>投げ方と、投げる前の癖・打席での構えは、同じ名前から決めるが、組み合わせは偏らない。</summary>
@@ -221,6 +221,129 @@ namespace KokoSim.EditorTests
                 float Toe(HumanBodyBones foot, HumanBodyBones toe) { var v = rig.PitcherFrame.ToForm(rig.PitcherAnimator.GetBoneTransform(toe).position - rig.PitcherAnimator.GetBoneTransform(foot).position); return Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg; }
                 float a = Toe(HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes), b = Toe(HumanBodyBones.RightFoot, HumanBodyBones.RightToes);
                 Assert.That(Mathf.Abs(Mathf.DeltaAngle(a, b)), Is.LessThan(20f), $"{t:0.00}秒 左足 {a:0}度・右足 {b:0}度");
+            }
+            Assert.That(seen, Is.GreaterThan(10));
+        }
+
+        /// <summary>
+        /// 「後ろ足が高く跳ね上がる右腕」は、投げた後に背中が水平近くまで倒れ、後ろ足が腰より高く上がる。後ろ足が腰より高く上がるのは、ほかに「上から投げ下ろす左腕」だけ。
+        /// </summary>
+        [Test]
+        public void HighKick_ThrowsTheBodyFlat_AndKicksTheBackFootAboveTheHips()
+        {
+            using var rig = NewRig(); var form = PitcherForms.Load(PitcherFormKind.HighKick, false); float release = rig.UsualBallReleaseClipTime + form.ReleaseShift;
+            var after = rig.SamplePitchingForm(form).Where(x => x.Time > release && x.Time < release + 0.5f).ToList();
+            float lean = after.Max(x => { var v = x.Neck - x.Hips; return Mathf.Atan2(new Vector2(v.x, v.z).magnitude, v.y) * Mathf.Rad2Deg; });
+            float kick = after.Max(x => x.PivotFoot.y - x.Hips.y);
+            string say = $"体の倒れ {lean:0}度（90=水平）・後ろ足は腰より {kick * 100f:+0;-0}cm";
+            Assert.That(lean, Is.GreaterThan(70f), say);
+            Assert.That(kick, Is.GreaterThan(0.05f), say);
+        }
+
+        /// <summary>「後ろ足が高く跳ね上がる右腕」は、足を上げたとき、ひざが腰より高く、足先は軸足より二塁側へ伸びる（そこでためる）。</summary>
+        [Test]
+        public void HighKick_LiftsTheKneeHigh_AndReachesBackWithTheFoot()
+        {
+            using var rig = NewRig(); var form = PitcherForms.Load(PitcherFormKind.HighKick, false);
+            var lift = rig.SamplePitchingForm(form).Where(x => x.Time > 2.0f && x.Time < 2.75f).ToList();
+            float knee = lift.Max(x => x.StrideKnee.y - x.Hips.y), back = lift.Max(x => rig.PitcherFrame.ToForm(x.PivotFoot - x.StrideFoot).z);
+            string say = $"ひざは腰より {knee * 100f:+0;-0}cm・足先は軸足より二塁側へ {back * 100f:0}cm";
+            Assert.That(knee, Is.GreaterThan(0.15f), say);
+            Assert.That(back, Is.GreaterThan(0.15f), say);
+        }
+
+        /// <summary>
+        /// どの投げ方でも、投げ始めに両手を合わせている間、投げる手はグラブの中にある（オーナー指摘 2027-01-02「グラブに右手が入ってない」）。
+        /// 土台の収録は、構えた瞬間は手がグラブの外に添えてあり、少し後で中へ入る。構えた瞬間の両手の位置関係で作った2つの投げ方が、外に添えたままになっていた（指の付け根どうしが8〜9cm）。
+        /// </summary>
+        [Test]
+        public void EveryForm_HoldsTheBallInsideTheGlove([ValueSource(nameof(All))] PitcherFormKind kind)
+        {
+            using var rig = NewRig(); rig.SetPitchingForm(PitcherForms.Load(kind, false) ?? new PitchingForm());
+            foreach (float t in new[] { 1.90f, 1.93f, 1.96f })
+            {
+                rig.PosePitcherAt(0f); rig.PosePitcherAt(t); var an = rig.PitcherAnimator;
+                float gap = Vector3.Distance(an.GetBoneTransform(HumanBodyBones.RightMiddleProximal).position, an.GetBoneTransform(HumanBodyBones.LeftMiddleProximal).position);
+                Assert.That(gap, Is.LessThan(0.072f), $"{kind} {t:0.00}秒 指の付け根どうし {gap * 100f:0.0}cm");
+            }
+        }
+
+        /// <summary>「後ろ足が高く跳ね上がる右腕」は、足を高く上げている間、軸足をほぼまっすぐ伸ばして立つ（オーナー指摘 2027-01-02「軸足が折れてる」）。27度曲がり、ひざが本塁側へ横に折れていた。</summary>
+        [Test]
+        public void HighKick_StandsOnAStraightLeg()
+        {
+            using var rig = NewRig(); var s = rig.SamplePitchingForm(PitcherForms.Load(PitcherFormKind.HighKick, false));
+            foreach (var x in s.Where(x => x.Time > 2.05f && x.Time < 2.20f))   // この後は腰が前へ出て、軸足で押し始める
+                Assert.That(Vector3.Angle(x.PivotKnee - x.PivotHip, x.PivotFoot - x.PivotKnee), Is.LessThan(17f), $"{x.Time:0.00}秒");
+        }
+
+        /// <summary>
+        /// 「後ろ足が高く跳ね上がる右腕」は、腰から先に本塁へ出る（オーナー指摘 2027-01-02「もっとヒップファーストがいいな」）。
+        /// 球を離す約0.55秒前、まだ足を下ろす前に、腰は軸足より35cm以上前へ出ていて、首は腰より20cm以上後ろに残っている。ほかの投げ方は、腰が前へ出るのも首が残るのもこれより小さい。
+        /// </summary>
+        [Test]
+        public void HighKick_LeadsWithTheHips()
+        {
+            using var rig = NewRig(); var out_ = new Dictionary<PitcherFormKind, (float Hips, float Neck)>();
+            foreach (var kind in All)
+            {
+                var form = PitcherForms.Load(kind, false) ?? new PitchingForm(); var s = rig.SamplePitchingForm(form); float release = s.OrderBy(x => Mathf.Abs(x.Time - rig.UsualBallReleaseClipTime - form.ReleaseShift)).First().Real;
+                var x = s.OrderBy(v => Mathf.Abs(v.Real - (release - 0.55f))).First(); var hips = (x.PivotHip + x.StrideHip) * 0.5f;
+                out_[kind] = (rig.PitcherFrame.ToForm(hips - x.PivotFoot).z, rig.PitcherFrame.ToForm(x.Neck - hips).z);
+            }
+            string all = string.Join(" / ", out_.Select(k => $"{k.Key} 腰{k.Value.Hips * 100f:0} 首{k.Value.Neck * 100f:0}"));
+            Assert.That(out_[PitcherFormKind.HighKick].Hips, Is.GreaterThan(0.35f), all);
+            Assert.That(out_[PitcherFormKind.HighKick].Neck, Is.LessThan(-0.20f), all);
+            foreach (var kind in All.Where(k => k != PitcherFormKind.HighKick)) Assert.That(out_[kind].Hips, Is.LessThan(out_[PitcherFormKind.HighKick].Hips - 0.05f), all);
+        }
+
+        /// <summary>
+        /// 「後ろ足が高く跳ね上がる右腕」は、踏み出した足が内側へ着き（インステップ）、着いてから投げ終わるまで、ひざがグラブ側へ開かない
+        /// （オーナー指摘 2027-01-02「左足はもっとインステップ気味で、膝が一塁方向に開かないようにして」）。
+        /// </summary>
+        [Test]
+        public void HighKick_StepsInside_AndKeepsTheFrontKneeClosed()
+        {
+            using var rig = NewRig(); var form = PitcherForms.Load(PitcherFormKind.HighKick, false); float release = rig.UsualBallReleaseClipTime + form.ReleaseShift; var s = rig.SamplePitchingForm(form);
+            Vector3 F(Vector3 v) => rig.PitcherFrame.ToForm(v);
+            float inside = F(s.OrderBy(x => Mathf.Abs(x.Time - release)).First().StrideFoot - s[0].PivotFoot).x;
+            Assert.That(inside, Is.GreaterThan(0.10f), $"軸足から利き腕側へ {inside * 100f:0}cm");
+            foreach (var x in s.Where(x => x.Time > release - 0.05f && x.Time < release + 0.6f))
+            {
+                var leg = (x.StrideFoot - x.StrideHip).normalized; var knee = F(Vector3.ProjectOnPlane(x.StrideKnee - x.StrideHip, leg)); float turn = Mathf.Atan2(knee.x, knee.z) * Mathf.Rad2Deg;
+                Assert.That(turn, Is.GreaterThan(-12f), $"{x.Time:0.00}秒 ひざの向き {turn:0}度（負＝グラブ側へ開く）");
+            }
+        }
+
+        /// <summary>「後ろ足が高く跳ね上がる右腕」は縦振り（オーナー確認 2027-01-02「腕は縦振りになってる？」）。正面から見て、手がいちばん高い所から肩の下まで、ほぼまっすぐ落ちる。これより縦なのは「上から投げ下ろす左腕」だけ。</summary>
+        [Test]
+        public void HighKick_SwingsTheArmDownVertically()
+        {
+            using var rig = NewRig(); var fall = new Dictionary<PitcherFormKind, float>();
+            foreach (var kind in All.Where(k => k != PitcherFormKind.Sidearm))
+            {
+                var form = PitcherForms.Load(kind, false) ?? new PitchingForm(); float release = rig.UsualBallReleaseClipTime + form.ReleaseShift;
+                var s = rig.SamplePitchingForm(form).Where(x => x.Time > release - 0.12f && x.Time < release + 0.2f).ToList(); int top = Enumerable.Range(0, s.Count).OrderByDescending(i => s[i].ThrowHand.y).First();
+                var low = s.Skip(top).FirstOrDefault(x => x.ThrowHand.y < x.ThrowShoulder.y - 0.25f) ?? s.Last(); var d = rig.PitcherFrame.ToForm(low.ThrowHand - s[top].ThrowHand); fall[kind] = Mathf.Atan2(-d.y, Mathf.Abs(d.x)) * Mathf.Rad2Deg;
+            }
+            string all = string.Join(" / ", fall.Select(k => $"{k.Key} {k.Value:0}度"));
+            Assert.That(fall[PitcherFormKind.HighKick], Is.GreaterThan(68f), all);
+            Assert.That(fall.Where(k => k.Key != PitcherFormKind.HighKick && k.Key != PitcherFormKind.OverTheTop).Max(k => k.Value), Is.LessThan(fall[PitcherFormKind.HighKick]), all);
+        }
+
+        /// <summary>
+        /// 「後ろ足が高く跳ね上がる右腕」の投げ終わりで、後ろ足のひざが横へねじれて曲がらない（オーナー指摘 2027-01-02「フィニッシュの右足の曲がり方が変」）。
+        /// ひざの曲がる軸と、腰の線とのずれで見る。跳ね上げる所と着いた後に、40度を超えてねじれていた。
+        /// </summary>
+        [Test]
+        public void HighKick_FoldsTheBackLegStraight()
+        {
+            using var rig = NewRig(); var form = PitcherForms.Load(PitcherFormKind.HighKick, false); float release = rig.UsualBallReleaseClipTime + form.ReleaseShift; int seen = 0;
+            foreach (var x in rig.SamplePitchingForm(form).Where(x => x.Time > release + 0.17f && x.Time < release + 0.8f))
+            {
+                Vector3 thigh = (x.PivotKnee - x.PivotHip).normalized, shin = (x.PivotFoot - x.PivotKnee).normalized; if (Vector3.Angle(thigh, shin) < 30f) continue;
+                float twist = Vector3.Angle(Vector3.Cross(thigh, shin), Vector3.ProjectOnPlane(x.PivotHip - x.StrideHip, thigh)); seen++;
+                Assert.That(Mathf.Min(twist, 180f - twist), Is.LessThan(30f), $"{x.Time:0.00}秒");
             }
             Assert.That(seen, Is.GreaterThan(10));
         }
