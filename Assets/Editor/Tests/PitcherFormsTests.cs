@@ -297,6 +297,40 @@ namespace KokoSim.EditorTests
             foreach (var kind in All.Where(k => k != PitcherFormKind.HighKick)) Assert.That(out_[kind].Hips, Is.LessThan(out_[PitcherFormKind.HighKick].Hips - 0.05f), all);
         }
 
+        /// <summary>
+        /// 「後ろ足が高く跳ね上がる右腕」は、踏み出した足が内側へ着き（インステップ）、着いてから投げ終わるまで、ひざがグラブ側へ開かない
+        /// （オーナー指摘 2027-01-02「左足はもっとインステップ気味で、膝が一塁方向に開かないようにして」）。
+        /// </summary>
+        [Test]
+        public void HighKick_StepsInside_AndKeepsTheFrontKneeClosed()
+        {
+            using var rig = NewRig(); var form = PitcherForms.Load(PitcherFormKind.HighKick, false); float release = rig.UsualBallReleaseClipTime + form.ReleaseShift; var s = rig.SamplePitchingForm(form);
+            Vector3 F(Vector3 v) => rig.PitcherFrame.ToForm(v);
+            float inside = F(s.OrderBy(x => Mathf.Abs(x.Time - release)).First().StrideFoot - s[0].PivotFoot).x;
+            Assert.That(inside, Is.GreaterThan(0.10f), $"軸足から利き腕側へ {inside * 100f:0}cm");
+            foreach (var x in s.Where(x => x.Time > release - 0.05f && x.Time < release + 0.6f))
+            {
+                var leg = (x.StrideFoot - x.StrideHip).normalized; var knee = F(Vector3.ProjectOnPlane(x.StrideKnee - x.StrideHip, leg)); float turn = Mathf.Atan2(knee.x, knee.z) * Mathf.Rad2Deg;
+                Assert.That(turn, Is.GreaterThan(-12f), $"{x.Time:0.00}秒 ひざの向き {turn:0}度（負＝グラブ側へ開く）");
+            }
+        }
+
+        /// <summary>「後ろ足が高く跳ね上がる右腕」は縦振り（オーナー確認 2027-01-02「腕は縦振りになってる？」）。正面から見て、手がいちばん高い所から肩の下まで、ほぼまっすぐ落ちる。これより縦なのは「上から投げ下ろす左腕」だけ。</summary>
+        [Test]
+        public void HighKick_SwingsTheArmDownVertically()
+        {
+            using var rig = NewRig(); var fall = new Dictionary<PitcherFormKind, float>();
+            foreach (var kind in All.Where(k => k != PitcherFormKind.Sidearm))
+            {
+                var form = PitcherForms.Load(kind, false) ?? new PitchingForm(); float release = rig.UsualBallReleaseClipTime + form.ReleaseShift;
+                var s = rig.SamplePitchingForm(form).Where(x => x.Time > release - 0.12f && x.Time < release + 0.2f).ToList(); int top = Enumerable.Range(0, s.Count).OrderByDescending(i => s[i].ThrowHand.y).First();
+                var low = s.Skip(top).FirstOrDefault(x => x.ThrowHand.y < x.ThrowShoulder.y - 0.25f) ?? s.Last(); var d = rig.PitcherFrame.ToForm(low.ThrowHand - s[top].ThrowHand); fall[kind] = Mathf.Atan2(-d.y, Mathf.Abs(d.x)) * Mathf.Rad2Deg;
+            }
+            string all = string.Join(" / ", fall.Select(k => $"{k.Key} {k.Value:0}度"));
+            Assert.That(fall[PitcherFormKind.HighKick], Is.GreaterThan(68f), all);
+            Assert.That(fall.Where(k => k.Key != PitcherFormKind.HighKick && k.Key != PitcherFormKind.OverTheTop).Max(k => k.Value), Is.LessThan(fall[PitcherFormKind.HighKick]), all);
+        }
+
         /// <summary>どの投げ方でも、胸が腰に置いていかれない（オーナー指摘 2027-01-01「肩が後ろに入りすぎなのかな？」。「深く沈む速球派」が77度あった）。</summary>
         [Test]
         public void EveryForm_TurnsTheChestWithTheHips([ValueSource(nameof(All))] PitcherFormKind kind)
