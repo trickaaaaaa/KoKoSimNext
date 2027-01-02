@@ -2051,8 +2051,9 @@ public sealed class TimelineTests
                 if (!homeOutLeg) continue;
 
                 // 憤死には本塁で終わる送球と「タッチアウト」実況が伴う（Slice D）。
-                Assert.Contains(tl.Ball, b => b.Kind == BallSegmentKind.Throw
-                    && System.Math.Abs(b.To.X) < 0.5 && System.Math.Abs(b.To.Z) < 0.5);
+                // 横へそれた送球は、捕手が動いて捕ってから戻ってタッチする＝送球の終点は本塁から数m離れうる（issue #3550）
+                Assert.Contains(tl.Ball, b => b.Kind == BallSegmentKind.Throw && b.ToBase == "home"
+                    && System.Math.Abs(b.To.X) < 5.0 && System.Math.Abs(b.To.Z) < 3.0);
                 Assert.Contains(tl.Captions, c => c.Text.Contains("タッチアウト"));
                 foreach (var b in tl.Ball) Assert.True(b.T1 <= tl.Duration + 1e-6);
                 found++;

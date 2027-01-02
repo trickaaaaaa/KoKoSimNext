@@ -2227,7 +2227,12 @@ public static partial class TimelineBuilder
         var holdPt = LeadPoint(field, m.FromBase, leadAtCatch);
         var catchAt = ContactAt + (flyCaughtAtSeconds ?? 0.0);
         var leaveAt = Math.Min(catchAt, ContactAt + ctx.StartDelaySeconds);
-        var reachAt = Math.Min(catchAt, leaveAt + Math.Abs(leadAtCatch - lead) / v);
+        // 捕られると分かって捕球の前に戻り始めた走者（issue #3677）: 一番離れた所まで出て、見て、捕球の時点の位置まで小走りで戻る
+        var peak = Math.Max(leadAtCatch, m.DoubledOffMaxLeadM);
+        var retreats = peak > leadAtCatch + 0.3 && baserunning.FlyHalfwayRetreatSpeedMps > 0.0;
+        var peakPt = retreats ? LeadPoint(field, m.FromBase, peak) : holdPt;
+        var reachAt = Math.Min(catchAt, leaveAt + Math.Abs((retreats ? peak : leadAtCatch) - lead) / v);
+        var retreatAt = retreats ? Math.Max(Math.Max(leaveAt + 0.05, reachAt), catchAt - (peak - leadAtCatch) / baserunning.FlyHalfwayRetreatSpeedMps) : 0.0;
         var reverseAt = catchAt + baserunning.DoubledOffReverseSeconds;
         var runnerArrive = reverseAt + leadAtCatch / Math.Max(1e-6, speed);
         // 憤死なのに走者の時計が送球より先に戻るぶんは、反転の出遅れとして引き受ける（issue #801 と同じ作法）。
@@ -2239,9 +2244,16 @@ public static partial class TimelineBuilder
 
         if (leaveAt > 0)
             legs.Add(new RunnerLeg { Label = label, T0 = 0, T1 = leaveAt, From = basePt, To = leadPt, Runner = m.Runner });
-        legs.Add(new RunnerLeg { Label = label, T0 = leaveAt, T1 = Math.Max(leaveAt + 0.05, reachAt), From = leadPt, To = holdPt, Runner = m.Runner });
-        if (reverseAt > reachAt + 0.05)
-            legs.Add(new RunnerLeg { Label = label, T0 = Math.Max(leaveAt + 0.05, reachAt), T1 = reverseAt, From = holdPt, To = holdPt, Runner = m.Runner });
+        legs.Add(new RunnerLeg { Label = label, T0 = leaveAt, T1 = Math.Max(leaveAt + 0.05, reachAt), From = leadPt, To = peakPt, Runner = m.Runner });
+        var standFrom = Math.Max(leaveAt + 0.05, reachAt);
+        if (retreats)
+        {
+            if (retreatAt > standFrom + 0.05) legs.Add(new RunnerLeg { Label = label, T0 = standFrom, T1 = retreatAt, From = peakPt, To = peakPt, Runner = m.Runner });
+            standFrom = Math.Max(retreatAt + 0.05, catchAt);
+            legs.Add(new RunnerLeg { Label = label, T0 = retreatAt, T1 = standFrom, From = peakPt, To = holdPt, Returning = true, Runner = m.Runner });
+        }
+        if (reverseAt > standFrom + 0.05)
+            legs.Add(new RunnerLeg { Label = label, T0 = standFrom, T1 = reverseAt, From = holdPt, To = holdPt, Runner = m.Runner });
         legs.Add(new RunnerLeg
         {
             Label = label, T0 = reverseAt, T1 = Math.Max(reverseAt + 0.05, runnerArrive), From = holdPt, To = basePt,

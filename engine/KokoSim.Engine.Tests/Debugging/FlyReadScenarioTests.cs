@@ -3,6 +3,7 @@ using KokoSim.Config;
 using KokoSim.Engine.Debugging;
 using KokoSim.Engine.Match.AtBat;
 using KokoSim.Engine.Match.Game;
+using KokoSim.Engine.Match.Timeline;
 using KokoSim.Engine.Match.Timeline.Playback;
 using Xunit;
 
@@ -47,5 +48,43 @@ public sealed class FlyReadScenarioTests
         Assert.Contains(e.Timeline.Runners, l => l.Label == "走1" && l.OutAtEnd);
         Assert.True(e.BaseFirstAfter, "打者は野選で一塁に残る");
         Assert.False(e.BaseSecondAfter);
+    }
+
+    /// <summary>塁上の走者（札「走1」）が打った後に元の塁を離れて止まっていた秒。走らずに塁に居た分は数えない。</summary>
+    private static double StandsOffBase(PlayTimeline t)
+    {
+        var legs = t.Runners.Where(r => r.Label == "走1").OrderBy(r => r.T0).ToList(); var b = legs[0].From;
+        return legs.Where(r => r.From == r.To && r.T0 > 1.0 && System.Math.Abs(r.From.X - b.X) + System.Math.Abs(r.From.Z - b.Z) is > 2.5 and < 18).Sum(r => r.T1 - r.T0);
+    }
+
+    /// <summary>走者は落ちるかどうかを知らない（issue #3677）: ポテンヒットでは見て待つので、二塁から還れず三塁で止まる。</summary>
+    [Fact]
+    public void Blooper_RunnerOnSecondWatches_AndStopsAtThird()
+    {
+        var e = Start("runner-read-blooper-lab").PlayLog[^1];
+        Assert.Equal(PlateAppearanceResult.Single, e.Result);
+        Assert.True(StandsOffBase(e.Timeline!) > 0.5, "リードした所で見ていない");
+        Assert.True(e.BaseThirdAfter && e.RunsScored == 0);
+    }
+
+    /// <summary>外野手の頭を大きく越す当たりは、打った瞬間に落ちると分かる: 止まらずに還る。</summary>
+    [Fact]
+    public void OverTheHead_RunnerOnSecondGoesAtOnce_AndScores()
+    {
+        var e = Start("runner-read-overhead-lab").PlayLog[^1];
+        Assert.Equal(PlateAppearanceResult.Double, e.Result);
+        Assert.Equal(0.0, StandsOffBase(e.Timeline!));
+        Assert.Equal(1, e.RunsScored);
+    }
+
+    /// <summary>捕られると分かったら、捕る前から戻り始める（戻る区間が、小走りと捕球後の2つに分かれる）。</summary>
+    [Fact]
+    public void CaughtFly_RunnerStartsBackBeforeTheCatch()
+    {
+        var e = Start("runner-read-caught-lab").PlayLog[^1];
+        Assert.Equal((PlateAppearanceResult.InPlayOut, 1), (e.Result, e.OutsThisPa));
+        var caughtAt = e.Timeline!.Ball.First(b => b.Kind == BallSegmentKind.Flight).T1;
+        Assert.Contains(e.Timeline.Runners, r => r.Label == "走1" && r.Returning && r.T0 < caughtAt - 0.1);
+        Assert.True(e.BaseFirstAfter);
     }
 }

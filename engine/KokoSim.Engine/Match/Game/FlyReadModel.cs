@@ -36,17 +36,18 @@ public readonly record struct FlyRunnerRead(FlyRunnerStart Start, double HoldLea
 /// </summary>
 public static class FlyReadModel
 {
-    /// <summary>走者の読みの幅[s]。走塁能力が高いほど狭い（際どい打球でだけ読み違える）。</summary>
-    public static double ScaleSeconds(Player runner, BaserunningCoefficients c)
-    {
-        var running = c.AbilityEffect.Running(runner.Baserunning);
-        var factor = Math.Max(c.FlyReadScaleMinFactor, 1.0 - c.FlyReadAbilitySlope * (running - 50) / 50.0);
-        return c.FlyReadScaleSeconds * factor;
-    }
+    /// <summary>走塁能力による読みの鋭さ（1＝平均。小さいほど鋭い）。</summary>
+    private static double AbilityFactor(Player runner, BaserunningCoefficients c)
+        => Math.Max(c.FlyReadScaleMinFactor, 1.0 - c.FlyReadAbilitySlope * (c.AbilityEffect.Running(runner.Baserunning) - 50) / 50.0);
 
     /// <summary>打った瞬間に走る確率。捕球の余裕が小さい（落ちそう）ほど高い。乱数は引かない。</summary>
     public static double GoProbability(double catchMarginSeconds, Player runner, BaserunningCoefficients c)
-        => MathUtil.Logistic(-(catchMarginSeconds - c.FlyReadGoBiasSeconds) / ScaleSeconds(runner, c));
+    {
+        // 境目も能力で動く: うまい走者は、外野手が少し足りないだけで「落ちる」と見抜いて走る（issue #3677）
+        var factor = AbilityFactor(runner, c);
+        var border = c.FlyReadGoBiasSeconds < 0.0 ? c.FlyReadGoBiasSeconds * factor : c.FlyReadGoBiasSeconds;
+        return MathUtil.Logistic(-(catchMarginSeconds - border) / (c.FlyReadScaleSeconds * factor));
+    }
 
     /// <summary>
     /// 打った瞬間に走るか。2アウトは常に走る（乱数を引かない）。明らかに落ちる／捕れる打球
@@ -63,9 +64,16 @@ public static class FlyReadModel
         return MathUtil.Chance(p, rng);
     }
 
-    /// <summary>待った走者が走り出す時刻[s]（接触基準）＝落ちた時刻＋反応。</summary>
-    public static double ResumeAtSeconds(in FlyReadSituation s, BaserunningCoefficients c)
-        => s.LandAtSeconds + c.FlyReadResumeSeconds;
+    /// <summary>
+    /// 待った走者が走り出す時刻[s]（接触基準）＝「落ちる」と分かった時刻＋反応（issue #3677）。分かるのは、外野手の足りない秒が
+    /// 球の残り時間の <see cref="BaserunningCoefficients.FlyReadSureShare"/> を超えた時点。遅くとも落ちたのを見た時点。
+    /// </summary>
+    public static double ResumeAtSeconds(in FlyReadSituation s, Player runner, BaserunningCoefficients c)
+    {
+        var short_ = Math.Max(0.0, -s.CatchMarginSeconds);
+        var early = c.FlyReadSureShare > 0.0 ? short_ / (c.FlyReadSureShare * AbilityFactor(runner, c)) : 0.0;
+        return Math.Max(0.0, s.LandAtSeconds - early) + c.FlyReadResumeSeconds;
+    }
 
     /// <summary>
     /// 待った走者の追加スタート遅延[s]（<see cref="HomePlayResolver.RunnerTimeSeconds(Player,int,int,Field.FieldGeometry,BaserunningCoefficients,double)"/>
@@ -82,12 +90,20 @@ public static class FlyReadModel
         return Math.Max(0.0, resumeAtSeconds - reachHold);
     }
 
-    /// <summary>ハーフウェーの走者が、捕球の時点で元の塁から離れている距離[m]（待つ位置に着く前に捕られたらその途中）。</summary>
-    public static double LeadAtCatchM(Player runner, double holdLeadM, double catchAtSeconds, BaserunningCoefficients c)
+    /// <summary>ハーフウェーの走者が、捕球の時点で元の塁から離れている距離[m]（待つ位置に着く前に捕られたらその途中。
+    /// 捕られると分かって戻り始めていれば、戻ったぶん近い）と、一番離れた距離[m]（絵の材料）。</summary>
+    public static (double AtCatchM, double PeakM) LeadAtCatchM(Player runner, double holdLeadM, double catchAtSeconds, double catchMarginSeconds, BaserunningCoefficients c)
     {
         var ctx = HomePlayResolver.RunnerContextOf(runner, c);
         var v = runner.ToFielder(c.AbilityEffect).SprintSpeedMps * ctx.TopSpeedFactor;
         var run = Math.Max(0.0, catchAtSeconds - ctx.StartDelaySeconds) * v;
-        return Math.Min(holdLeadM, ctx.LeadDistanceM + run);
+        var lead = Math.Min(holdLeadM, ctx.LeadDistanceM + run);
+        if (c.FlyHalfwayRetreatSpeedMps <= 0.0 || c.FlyReadSureShare <= 0.0) return (lead, lead);
+        // 捕られると分かった時点から戻り始める（issue #3677）。余裕で捕られる打球なら、捕る前に塁へ着いている
+        var back = Math.Min(Math.Max(0.0, catchMarginSeconds) / (c.FlyReadSureShare * AbilityFactor(runner, c)) - c.FlyReadResumeSeconds, catchAtSeconds);
+        if (back <= 0.0) return (lead, lead);
+        // 戻り始めるまでに着けた所が、一番離れた所
+        var peak = Math.Min(lead, ctx.LeadDistanceM + Math.Max(0.0, catchAtSeconds - back - ctx.StartDelaySeconds) * v);
+        return (Math.Max(0.0, peak - back * c.FlyHalfwayRetreatSpeedMps), peak);
     }
 }

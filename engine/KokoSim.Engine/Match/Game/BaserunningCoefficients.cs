@@ -918,29 +918,40 @@ public sealed record BaserunningCoefficients
     // ハーフウェー（一塁・二塁走者）か塁に付く（三塁走者・深いフライ）。読みの外れは走塁能力で小さく補正する。
     /// <summary>「打った瞬間に走る」確率の logistic 幅[s]（捕球の余裕に対して）。小さいほど読みが鋭い。</summary>
     public double FlyReadScaleSeconds { get; init; } = 0.20;
-    /// <summary>走るか待つかの境目となる捕球の余裕[s]。正＝確実に捕られそうな打球でだけ待つ（あと少しで捕れずに落ちる
-    /// 打球で待つと、目の前に落ちた球を外野手がすぐ拾って二塁で封殺する＝外野ゴロが多発する。Heavy 実測で 0.25）。</summary>
-    public double FlyReadGoBiasSeconds { get; init; } = 0.25;
-    /// <summary>走塁能力（ability_effect の Running）による読みの鋭さの補正。幅＝Scale×(1−slope×(Running−50)/50)。</summary>
-    public double FlyReadAbilitySlope { get; init; } = 0.50;
+    /// <summary>走るか待つかの境目となる捕球の余裕[s]。負＝外野手が大きく足りない打球（頭を越す・間を抜ける）でだけ打った瞬間に走り、
+    /// ぎりぎりで落ちる打球では待つ（issue #3677・オーナー決定 2027-01-02。以前の 0.25 は、落ちると知っているのと同じ動きになっていた＝
+    /// ぎりぎりで落ちた打球の9割で打った瞬間に走った）。</summary>
+    public double FlyReadGoBiasSeconds { get; init; } = -0.6;
+    /// <summary>走塁能力（ability_effect の Running）による読みの鋭さの補正。幅・境目・分かる早さに掛ける倍率＝1−slope×(Running−50)/50
+    /// （issue #3677・オーナー決定: 走塁20と80で、二塁から単打で還る割合が 51%と64%）。</summary>
+    public double FlyReadAbilitySlope { get; init; } = 0.60;
     /// <summary>読みの幅の倍率の下限（能力が高くても読みは完璧にならない）。</summary>
     public double FlyReadScaleMinFactor { get; init; } = 0.40;
     /// <summary>走る確率がこの値未満／(1−この値)超なら乱数を引かずに決める（明らかに捕れる／落ちる打球）。</summary>
     public double FlyReadCertainProbability { get; init; } = 0.02;
     /// <summary>待った走者が、打球が落ちたのを見てから走り出すまでの反応[s]。</summary>
     public double FlyReadResumeSeconds { get; init; } = 0.30;
+    /// <summary>
+    /// 待った走者が「落ちる」と分かる早さ（issue #3677）。外野手の足りない秒が、球の残り時間のこの割合を超えた時点で分かる
+    /// ＝大きく足りない打球ほど早く、ぎりぎりの打球は落ちる直前まで分からない。走塁能力が高いほど小さい割合で見分ける。
+    /// 0＝落ちるのを見るまで分からない（従来）。
+    /// </summary>
+    public double FlyReadSureShare { get; init; } = 0.35;
+    /// <summary>捕られると分かってから、ハーフウェーの走者が元の塁へ戻り始める速さ[m/s]（打球を見ながらの小走り・issue #3677）。
+    /// 分かる早さは <see cref="FlyReadSureShare"/> と同じ＝余裕で捕られる打球ほど早く戻る。0＝捕るまで動かない（従来）。</summary>
+    public double FlyHalfwayRetreatSpeedMps { get; init; } = 4.0;
     /// <summary>ハーフウェーの位置の上限（元の塁から次塁へ向かった距離[m]）。実際の位置は打球ごとに「捕られても戻れる距離」
     /// （戻し送球の秒−反転−<see cref="FlyHalfwaySafetySeconds"/>）×脚力で決まり、これを超えない。</summary>
-    public double FlyHalfwayLeadM { get; init; } = 9.0;
+    public double FlyHalfwayLeadM { get; init; } = 11.0;
     /// <summary>ハーフウェーの位置を決めるときの戻りの余裕[s]（捕られても確実に戻れるだけ手前で待つ）。</summary>
-    public double FlyHalfwaySafetySeconds { get; init; } = 0.90;
+    public double FlyHalfwaySafetySeconds { get; init; } = 0.70;
     /// <summary>これより浅い打球（落下点が本塁からこの距離[m]未満＝内野のポップ・ライナー）では、走者は塁に付いて動かない
     /// （「ライナーは止まれ」）＝読みの乱数を引かない。浅い外野のポテンはこれより外＝読む。</summary>
     public double FlyHalfwayMinRangeM { get; init; } = 40.0;
     /// <summary>外野ゴロ（ハーフウェーで待った一塁走者を、落ちた打球を拾った外野手が二塁で封殺）の logistic 幅[s]。</summary>
     public double OutfieldForceSecondMarginScale { get; init; } = 0.30;
-    /// <summary>外野ゴロの到達確率バイアス[s]（校正項）。</summary>
-    public double OutfieldForceSecondSuccessBias { get; init; } = 0.0;
+    /// <summary>外野ゴロの到達確率バイアス[s]（校正項）。一歩届かなかった外野手が、落ちた球を拾い直して投げる手間のぶん走者が有利（issue #3677）。</summary>
+    public double OutfieldForceSecondSuccessBias { get; init; } = 0.5;
     /// <summary>外野手が二塁へ投げるのは、走者が間に合う見込みがこの値未満のときだけ（刺せると見たとき）。</summary>
     public double OutfieldForceSecondMaxRunnerSuccess { get; init; } = 0.40;
 

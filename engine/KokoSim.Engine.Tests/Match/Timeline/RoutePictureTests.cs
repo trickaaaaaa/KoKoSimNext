@@ -53,6 +53,8 @@ public sealed class RoutePictureTests
                 if (e.Timeline is not { } tl || e.FieldedBy is not { } role) continue;
                 if (role is not (FieldPosition.LeftField or FieldPosition.CenterField or FieldPosition.RightField)) continue;
                 if (e.BattedClass is not (BattedBallClass.Fly or BattedBallClass.Liner) || !e.Result.IsHit()) continue;
+                if (e.MixupBy is not null) continue;   // お見合い＝着いて待っているのに誰も捕らない（それが正しい絵）
+                if (tl.CatchMarginSeconds >= 0) continue;   // 間に合っていたのに安打＝フェンスのグラブの届かない高さに当たった（待っているのが正しい絵）
                 if (e.LandingX is not { } lx || e.LandingZ is not { } lz) continue;
                 var flight = tl.Ball.FirstOrDefault(b => b.Kind == BallSegmentKind.Flight);
                 if (flight is null) continue;

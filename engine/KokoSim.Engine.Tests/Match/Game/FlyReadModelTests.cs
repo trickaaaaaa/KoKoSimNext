@@ -42,8 +42,44 @@ public sealed class FlyReadModelTests
         var poor = Runner(baserunning: 20);
         var good = Runner(baserunning: 80);
         // 落ちる打球では走る確率が高く、捕れる打球では低い＝読み違いが少ない（効きは ability_effect 経由）
-        Assert.True(FlyReadModel.GoProbability(-0.4, good, C) > FlyReadModel.GoProbability(-0.4, poor, C));
-        Assert.True(FlyReadModel.GoProbability(0.4, good, C) < FlyReadModel.GoProbability(0.4, poor, C));
+        Assert.True(FlyReadModel.GoProbability(-0.7, good, C) > FlyReadModel.GoProbability(-0.7, poor, C));
+        Assert.True(FlyReadModel.GoProbability(0.2, good, C) < FlyReadModel.GoProbability(0.2, poor, C));
+        // 待ったときも、うまい走者のほうが早く「落ちる」と見抜いて走り出す
+        var ball = new FlyReadSituation(new Vector3D(0, 0, 70), 4.0, -0.4);
+        Assert.True(FlyReadModel.ResumeAtSeconds(ball, good, C) < FlyReadModel.ResumeAtSeconds(ball, poor, C) - 0.1);
+    }
+
+    // ---- 走者は落ちるかどうかを知らない（issue #3677） ----
+
+    /// <summary>ぎりぎりで落ちる打球では、ほとんどの走者が待つ。大きく頭を越す打球では、打った瞬間に走る。</summary>
+    [Theory]
+    [InlineData(-0.05, 0.0, 0.15)]
+    [InlineData(-0.25, 0.0, 0.25)]
+    [InlineData(-1.2, 0.90, 1.0)]
+    public void RunnerDoesNotKnowTheBallWillDrop(double margin, double min, double max)
+        => Assert.InRange(FlyReadModel.GoProbability(margin, Runner(), C), min, max);
+
+    /// <summary>「落ちる」と分かる時刻: 大きく足りない打球ほど早い。ぎりぎりの打球は落ちる直前まで分からない。落ちたのを見た時点より遅くはならない。</summary>
+    [Fact]
+    public void SureMoment_ComesEarlier_WhenTheFielderIsFartherShort()
+    {
+        var r = Runner(); double At(double margin) => FlyReadModel.ResumeAtSeconds(new FlyReadSituation(new Vector3D(0, 0, 70), 4.0, margin), r, C);
+        Assert.Equal(4.0 + C.FlyReadResumeSeconds, At(0.0), 6);
+        Assert.Equal(4.0 + C.FlyReadResumeSeconds, At(1.0), 6);   // 落球（余裕で捕れるはずの球）は、落ちるまで分からない
+        Assert.InRange(At(-0.1), 3.9, 4.2);
+        Assert.InRange(At(-0.7), 2.0, 2.6);
+        Assert.True(At(-9.0) >= 0.0);
+    }
+
+    /// <summary>捕られると分かったハーフウェーの走者は、捕る前から戻り始める。余裕で捕られる打球ほど、捕球の時点で塁に近い。</summary>
+    [Fact]
+    public void HalfwayRunner_StartsBack_BeforeAClearCatch()
+    {
+        var r = Runner(); (double AtCatchM, double PeakM) Lead(double margin) => FlyReadModel.LeadAtCatchM(r, 11.0, 4.5, margin, C);
+        Assert.Equal(Lead(0.0).PeakM, Lead(0.0).AtCatchM, 6);
+        Assert.True(Lead(0.4).AtCatchM < Lead(0.4).PeakM - 1.0);
+        Assert.True(Lead(0.8).AtCatchM < Lead(0.4).AtCatchM);
+        Assert.True(Lead(3.0).AtCatchM >= 0.0);
     }
 
     [Fact]
@@ -91,6 +127,14 @@ public sealed class FlyReadModelTests
         var situation = new HomePlaySituation(new Vector3D(27, 0, 57), 3.6, new Player { ArmStrength = 60 }.ToFielder().ThrowSpeedMps);
         return new HomePlayContext(Field, situation, new TacticsCoefficients(), 0.5, DefenseDepth.Normal, IsFly: true,
             FlyRead: new FlyReadSituation(landing, 3.2, catchMargin));
+    }
+
+    /// <summary>外野手のすぐ前に落ち、強肩がすぐ拾った打球＝落ちるまで分からず、待った一塁走者が二塁で封殺されうる（外野ゴロ）。</summary>
+    private static HomePlayContext DropsInFrontOfAStrongArm()
+    {
+        var landing = new Vector3D(26, 0, 55);
+        return new HomePlayContext(Field, new HomePlaySituation(landing, 3.2, new Player { ArmStrength = 90 }.ToFielder().ThrowSpeedMps),
+            new TacticsCoefficients(), 0.5, DefenseDepth.Normal, IsFly: true, FlyRead: new FlyReadSituation(landing, 3.2, -0.02));
     }
 
     [Fact]
@@ -191,7 +235,7 @@ public sealed class FlyReadModelTests
         var batter = Runner();
         var bases = new BaseState { First = Runner() };
         var (runs, extraOuts, _, batterSafeOnFc, _, moves) = BaserunningModel.ApplyDetailed(
-            bases, PlateAppearanceResult.Single, batter, 0, C, new SequenceRandom(0.99, 0.999), collectMoves: true, BlooperToRight());
+            bases, PlateAppearanceResult.Single, batter, 0, C, new SequenceRandom(0.99, 0.999), collectMoves: true, DropsInFrontOfAStrongArm());
         Assert.Equal(0, runs);
         Assert.Equal(1, extraOuts);
         Assert.True(batterSafeOnFc, "外野ゴロは打者の安打にしない（野選）");
@@ -208,10 +252,10 @@ public sealed class FlyReadModelTests
         Player batter = Runner();
         var basesSingle = new BaseState { First = Runner() };
         var single = BaserunningModel.ApplyDetailed(
-            basesSingle, PlateAppearanceResult.Single, batter, 0, C, new SequenceRandom(0.99, 0.999), collectMoves: true, BlooperToRight());
+            basesSingle, PlateAppearanceResult.Single, batter, 0, C, new SequenceRandom(0.99, 0.999), collectMoves: true, DropsInFrontOfAStrongArm());
         var basesErr = new BaseState { First = Runner() };
         var (runs, extraOuts, _, batterSafeOnFc, _, moves) = BaserunningModel.ApplyDetailed(
-            basesErr, PlateAppearanceResult.ReachedOnError, batter, 0, C, new SequenceRandom(0.99, 0.999), collectMoves: true, BlooperToRight());
+            basesErr, PlateAppearanceResult.ReachedOnError, batter, 0, C, new SequenceRandom(0.99, 0.999), collectMoves: true, DropsInFrontOfAStrongArm());
         Assert.Equal(0, runs);
         Assert.Equal(1, extraOuts);
         Assert.True(batterSafeOnFc);

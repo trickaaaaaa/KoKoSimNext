@@ -343,9 +343,12 @@ public static class BaserunningModel
     }
 
     /// <summary>走者ごとのフライの読み（issue #1130）。null の塁＝読まない（走者なし・エンドランや盗塁で既に走っていた）。</summary>
-    private sealed record FlyReads(FlyRunnerRead? R1, FlyRunnerRead? R2, FlyRunnerRead? R3, FlyReadSituation Situation, double ResumeAtSeconds)
+    private sealed record FlyReads(FlyRunnerRead? R1, FlyRunnerRead? R2, FlyRunnerRead? R3, FlyReadSituation Situation, double ResumeAt1, double ResumeAt2, double ResumeAt3)
     {
         public FlyRunnerRead? At(int baseNo) => baseNo switch { 1 => R1, 2 => R2, 3 => R3, _ => null };
+
+        /// <summary>その塁の走者が走り出す時刻[s]（待ったとき）。</summary>
+        private double ResumeAt(int baseNo) => baseNo switch { 1 => ResumeAt1, 2 => ResumeAt2, _ => ResumeAt3 };
 
         /// <summary>その塁の走者が待った（ハーフウェー・塁に付いた）か。</summary>
         public bool Waited(int baseNo) => At(baseNo) is { Start: not FlyRunnerStart.Go };
@@ -353,13 +356,13 @@ public static class BaserunningModel
         /// <summary>安打で待った走者の追加スタート遅延[s]（走らなかった・読んでいない走者は 0）。</summary>
         public double DelayFor(int baseNo, Player runner, BaserunningCoefficients c)
             => At(baseNo) is { Start: not FlyRunnerStart.Go } rd
-                ? FlyReadModel.HoldExtraDelaySeconds(runner, rd.HoldLeadM, ResumeAtSeconds, c)
+                ? FlyReadModel.HoldExtraDelaySeconds(runner, rd.HoldLeadM, ResumeAt(baseNo), c)
                 : 0.0;
 
         /// <summary>安打で待った走者の move に、絵の材料（待った位置・走り出した時刻）を載せる。</summary>
         public RunnerMove Mark(RunnerMove m)
             => At(m.FromBase) is { Start: not FlyRunnerStart.Go } rd
-                ? m with { FlyHoldLeadM = rd.HoldLeadM, FlyResumeAtSeconds = ResumeAtSeconds }
+                ? m with { FlyHoldLeadM = rd.HoldLeadM, FlyResumeAtSeconds = ResumeAt(m.FromBase) }
                 : m;
     }
 
@@ -412,16 +415,17 @@ public static class BaserunningModel
                 (basePoint - fr.LandingPoint).Length, h.Situation.OutfielderThrowSpeedMps, coeff, h.Situation.OutfielderFielding);
             var safeLead = (throwBack - coeff.DoubledOffReverseSeconds - coeff.FlyHalfwaySafetySeconds)
                            * runner.ToFielder(coeff.AbilityEffect).SprintSpeedMps;
-            // 二次リードより先へ出られない（戻し送球が短い）なら、ハーフウェーは取らず塁に付く。
-            if (safeLead <= HomePlayResolver.RunnerContextOf(runner, coeff).LeadDistanceM)
-                return new FlyRunnerRead(FlyRunnerStart.Hold, 0.0);
-            return new FlyRunnerRead(FlyRunnerStart.Halfway, Math.Min(safeLead, coeff.FlyHalfwayLeadM));
+            // 二次リードより先へ出られない（戻し送球が短い浅い打球）なら、リードした所で見る。塁には戻らない
+            // （リードの所なら捕られても戻れる。戻って塁に付くと、ポテンヒットで出足が遅れる・issue #3677）。
+            return new FlyRunnerRead(FlyRunnerStart.Halfway,
+                Math.Max(HomePlayResolver.RunnerContextOf(runner, coeff).LeadDistanceM, Math.Min(safeLead, coeff.FlyHalfwayLeadM)));
         }
 
         var read1 = Read(r1, 1, r1Start is StartType.Contact or StartType.Gamble || r1StealBreak, r2 is null);
         var read2 = Read(r2, 2, r2StealBreak || r2Contact, r3 is null);
         var read3 = Read(r3, 3, r3StealBreak, true);
-        return new FlyReads(read1, read2, read3, fr, FlyReadModel.ResumeAtSeconds(fr, coeff));
+        double ResumeOf(Player? runner) => runner is null ? 0.0 : FlyReadModel.ResumeAtSeconds(fr, runner, coeff);
+        return new FlyReads(read1, read2, read3, fr, ResumeOf(r1), ResumeOf(r2), ResumeOf(r3));
     }
 
     /// <summary>三塁走者が読む内野の深さ。1点で負けが決まる場面は、守備隊形によらず本塁で勝負する＝前進と同じ（issue #2435）。</summary>
@@ -1954,13 +1958,13 @@ public static class BaserunningModel
         var catchToBaseM = (basePoint - fly.Situation.BallFieldedPoint).Length;
         var arm = fly.Situation.OutfielderThrowSpeedMps;
         var fielding = fly.Situation.OutfielderFielding;
-        var leadM = FlyReadModel.LeadAtCatchM(runner, holdLeadM, catchAt, coeff);
+        var (leadM, peakM) = FlyReadModel.LeadAtCatchM(runner, holdLeadM, catchAt, fly.FlyRead?.CatchMarginSeconds ?? 0.0, coeff);
         var prob = DoubledOffResolver.SuccessProbabilityFromLead(runner, leadM, catchToBaseM, arm, coeff, fielding);
         // 送球が既に他の走者へ行った・3アウト目が済んだ・確実に戻れる＝勝負にしない（乱数を引かない）。
         if (!canContest || prob >= 1.0 - coeff.FlyReadCertainProbability)
         {
             mv?.Add(new RunnerMove(runner, baseNo, baseNo, Out: false)
-                { FlyHoldLeadM = holdLeadM, DoubledOffLeadM = leadM, DoubledOffMaxLeadM = leadM });
+                { FlyHoldLeadM = holdLeadM, DoubledOffLeadM = leadM, DoubledOffMaxLeadM = peakM });
             return false;
         }
         returnThrowUsed = true;
@@ -1972,7 +1976,7 @@ public static class BaserunningModel
         var move = new RunnerMove(runner, baseNo, baseNo, Out: doubledOff)
         {
             CloseCall = closeCall, FlyHoldLeadM = holdLeadM, DoubledOffThrowArriveSeconds = throwArrive,
-            DoubledOffLeadM = leadM, DoubledOffMaxLeadM = leadM, ThrowScatter = scatter,
+            DoubledOffLeadM = leadM, DoubledOffMaxLeadM = peakM, ThrowScatter = scatter,
         };
         if (HomePlayResolver.IsWildThrow(fly.Situation.ThrowerThrowAccuracy, coeff.DoubledOffThrowErrorBaseProb,
                 coeff.WildThrowAccuracySlope, scatter))

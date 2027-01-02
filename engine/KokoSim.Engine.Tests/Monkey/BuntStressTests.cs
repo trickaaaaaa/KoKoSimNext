@@ -141,7 +141,7 @@ public sealed class BuntStressTests
         // 打席の途中のプレーに使う見方（盗塁・暴投・挟殺・振り逃げ）
         Generic("G2", p => p with { Starts = PlaybackEvaluator.DefaultPositions.ToDictionary(k => k.Key, k => new PlaybackVec(k.Value.X + 80, k.Value.Y)) });
         Generic("G3", p => p with { Runners = p.Runners.Select(r => r with { Segs = r.Segs.Select(s => s with { To = new PlaybackVec(s.To.X + 90, s.To.Y) }).ToList() }).ToList() });
-        Generic("G5", p => p with { Dur = 0.3 });
+        Generic("G5", p => p with { Dur = 0.3 }, p => p.Judgements.Count > 0);   // 判定のあるプレーだけで見る
 
         static PlayLogEntry Move(PlayLogEntry e, Func<KokoSim.Engine.Match.Timeline.PlayTimeline, KokoSim.Engine.Match.Timeline.PlayTimeline> f) => e with { Timeline = f(e.Timeline!) };
         static IEnumerable<string> Fired(PlayLogEntry e) => BuntChecks.Rules(e, false).Concat(BuntChecks.Moves(e)).Select(v => v.Split(' ')[0]);
@@ -150,9 +150,9 @@ public sealed class BuntStressTests
             var hit = plays.Where(when ?? (_ => true)).Take(20).ToList();
             Assert.True(hit.Count > 0, name + " を試す打席が無い"); Assert.All(hit, e => Assert.True(Fired(broken(e)).Contains(name), $"{name} が鳴らない {BuntChecks.Where(e)}"));
         }
-        void Generic(string name, Func<PlaybackPlay, PlaybackPlay> broken)
+        void Generic(string name, Func<PlaybackPlay, PlaybackPlay> broken, Func<PlaybackPlay, bool>? when = null)
         {
-            var clean = plays.Select(e => KokoSim.Engine.Match.Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(e.Timeline!)).Where(p => p.Runners.Count > 0 && !BuntChecks.Generic(p).Any()).Take(12).ToList();
+            var clean = plays.Select(e => KokoSim.Engine.Match.Timeline.Playback.PlayTimelineAdapter.ToPlaybackPlay(e.Timeline!)).Where(p => p.Runners.Count > 0 && (when?.Invoke(p) ?? true) && !BuntChecks.Generic(p).Any()).Take(12).ToList();
             Assert.True(clean.Count > 0, name + " を試すプレーが無い"); Assert.True(clean.Count(p => BuntChecks.Generic(broken(p)).Any(v => v.StartsWith(name))) >= clean.Count * 0.7, name + " が鳴らない");
         }
     }
