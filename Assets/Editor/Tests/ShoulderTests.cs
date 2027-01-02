@@ -126,6 +126,9 @@ namespace KokoSim.EditorTests
             }
         }
 
+        /// <summary>しなりとひじの場所まで、フォームの側で作ってある投げ方（収録の腕を使わないので、「補正しないと足りない」という前提が当てはまらない）。</summary>
+        private static bool ShapesItsOwnArm(PitcherFormKind kind) => kind == PitcherFormKind.StillBalance;
+
         // ===== しなり（投げる肩の回旋） =====
 
         /// <summary>
@@ -152,7 +155,7 @@ namespace KokoSim.EditorTests
                     return best;
                 }
                 var was = Peak(true); var now = Peak(false);
-                Assert.That(was.Most, Is.LessThan(125f), kind + " 収録にもうしなりがある＝補正が要らない");
+                if (!ShapesItsOwnArm(kind)) Assert.That(was.Most, Is.LessThan(125f), kind + " 収録にもうしなりがある＝補正が要らない");
                 Assert.That(now.Most, Is.GreaterThan(150f), kind + " 前腕が倒れていない");
                 Assert.That(now.At, Is.InRange(2.90f, 2.95f), kind + " 倒れ切る時刻");
                 Assert.That(now.Bend, Is.InRange(55f, 95f), kind + " ひじの曲がり");
@@ -182,7 +185,7 @@ namespace KokoSim.EditorTests
                     if (rise < 50f) continue;   // 腕を下ろしている間は、前後の向きが決まらない
                     Assert.That(deg, Is.GreaterThan(t < 2.92f ? -27f : -3f), $"{kind} {t:0.00}");
                 }
-                Assert.That(was, Is.LessThan(-40f), kind + " 収録はもう背中側に入っていない＝直しが要らない");
+                if (!ShapesItsOwnArm(kind)) Assert.That(was, Is.LessThan(-40f), kind + " 収録はもう背中側に入っていない＝直しが要らない");
             }
         }
 

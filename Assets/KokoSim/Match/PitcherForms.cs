@@ -21,6 +21,8 @@ namespace KokoSim.Unity.Match
         OverTheTop,
         /// <summary>深く沈む速球派。背中が見えるまで体をひねり、前の足から深く踏み出す。</summary>
         DeepStride,
+        /// <summary>片足で止まって腕を隠す左腕。足を上げたまま両手を割り、グラブの腕を打者へ伸ばして片足で止まる。腕は小さくたたんだまま上げる。</summary>
+        StillBalance,
         /// <summary>横手投げ。横手の投手だけが、必ずこれになる。</summary>
         Sidearm,
     }
@@ -31,13 +33,14 @@ namespace KokoSim.Unity.Match
     /// </summary>
     public static class PitcherForms
     {
-        /// <summary>いつもの投げ方の割合。残りを、ほかの6種類で等しく分ける。</summary>
+        /// <summary>いつもの投げ方の割合。残りを、ほかの7種類で等しく分ける。</summary>
         public const float UsualShare = 0.20f;
 
         /// <summary>塁に走者がいるときの、投げ始めてから球を離すまでの長さ[秒]（いつもの投げ方と同じ）。これより長いフォームは、止まる所を縮める。</summary>
         public const float QuickSeconds = DuelStageRig.WindupSeconds;
 
         private const string Folder = "PitchingForms";
+        private const int First = (int)PitcherFormKind.DeepStride;     // はじめに作った6種類。足した投げ方は、この後ろに並べる
         private const int Common = (int)PitcherFormKind.Sidearm - 1;   // いつもの投げ方と横手を除いた数
 
         /// <summary>投げ方ごとのファイルの名前（＝投球フォームエディターでの名前）。</summary>
@@ -49,6 +52,7 @@ namespace KokoSim.Unity.Match
             PitcherFormKind.ElbowFirst => "ひじから上がる本格派",
             PitcherFormKind.OverTheTop => "上から投げ下ろす左腕",
             PitcherFormKind.DeepStride => "深く沈む速球派",
+            PitcherFormKind.StillBalance => "片足で止まって腕を隠す左腕",
             PitcherFormKind.Sidearm => "横手投げ",
             _ => "いつもの投げ方",
         };
@@ -59,7 +63,11 @@ namespace KokoSim.Unity.Match
             if (string.IsNullOrEmpty(pitcherName)) return PitcherFormKind.Usual;
             float roll = (ViewDice.Mix(ViewDice.Hash(pitcherName) ^ 0x3C6EF372u) >> 8) / 16777216f;   // 投げる前の癖・打者の構えと同じ名前から引くので、混ぜて独立にする
             if (roll < UsualShare) return PitcherFormKind.Usual;
-            return (PitcherFormKind)(1 + Mathf.Min(Common - 1, (int)((roll - UsualShare) / ((1f - UsualShare) / Common))));
+            int kind = 1 + Mathf.Min(First - 1, (int)((roll - UsualShare) / ((1f - UsualShare) / First)));
+            // 後から足した投げ方は、前からある投げ方のそれぞれから同じだけ分けてもらう＝残りの投手の投げ方は変わらない（分け直すと、育てた投手のほとんどが別の投げ方になる）
+            for (int k = First + 1; k <= Common; k++)
+                if ((ViewDice.Mix(ViewDice.Hash(pitcherName) ^ (0x9E3779B9u * (uint)k)) >> 8) / 16777216f < 1f / k) kind = k;
+            return (PitcherFormKind)kind;
         }
 
         private static readonly Dictionary<(PitcherFormKind, bool), PitchingForm> Loaded = new();

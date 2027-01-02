@@ -28,7 +28,7 @@ namespace KokoSim.EditorTests
 
         // ===== 誰がどれか =====
 
-        /// <summary>投げ方は名前から決まり、変わらない。いつもの投げ方は5人に1人ほど、ほかの6つは同じくらい。横手の投手は必ず横手。</summary>
+        /// <summary>投げ方は名前から決まり、変わらない。いつもの投げ方は5人に1人ほど、ほかの7つは同じくらい。横手の投手は必ず横手。</summary>
         [Test]
         public void Form_BelongsToThePitcher_InTheChosenShares()
         {
@@ -37,12 +37,26 @@ namespace KokoSim.EditorTests
             float Share(PitcherFormKind k) => kinds.Count(x => x == k) / (float)n;
             for (int i = 0; i < n; i += 97) Assert.That(PitcherForms.For(Name(i), false), Is.EqualTo(kinds[i]));
             Assert.That(Share(PitcherFormKind.Usual), Is.InRange(0.18f, 0.22f));
-            Assert.That(Shaped.Length, Is.EqualTo(6));
-            foreach (var k in Shaped) Assert.That(Share(k), Is.InRange(0.118f, 0.149f), k.ToString());
+            Assert.That(Shaped.Length, Is.EqualTo(7));
+            foreach (var k in Shaped) Assert.That(Share(k), Is.InRange(0.100f, 0.129f), k.ToString());
             Assert.That(Share(PitcherFormKind.Sidearm), Is.Zero, "横手でない投手に、横手の形を渡さない");
             for (int i = 0; i < 200; i++) Assert.That(PitcherForms.For(Name(i), true), Is.EqualTo(PitcherFormKind.Sidearm));
             Assert.That(PitcherForms.For(null, false), Is.EqualTo(PitcherFormKind.Usual));
             Assert.That(PitcherForms.For("", false), Is.EqualTo(PitcherFormKind.Usual));
+        }
+
+        /// <summary>投げ方を足しても、ほとんどの投手の投げ方は変わらない（新しい投げ方になる7人に1人だけ）。前の6種類だけの割り当てを控えて比べる。</summary>
+        [Test]
+        public void AddingAForm_LeavesTheOtherPitchersAlone()
+        {
+            // 2027-01-01 の割り当て（6種類）での投げ方
+            const string before = "152056651351643651102351643265204160406366303616011600606302"; int moved = 0;
+            for (int i = 0; i < before.Length; i++)
+            {
+                PitcherFormKind was = (PitcherFormKind)(before[i] - '0'), now = PitcherForms.For(Name(i * 53), false); if (now == was) continue;
+                moved++; Assert.That(now, Is.EqualTo(PitcherFormKind.StillBalance), Name(i * 53)); Assert.That(was, Is.Not.EqualTo(PitcherFormKind.Usual), "いつもの投げ方の投手は変わらない");
+            }
+            Assert.That(moved, Is.InRange(1, before.Length / 4));
         }
 
         /// <summary>投げ方と、投げる前の癖・打席での構えは、同じ名前から決めるが、組み合わせは偏らない。</summary>
@@ -154,6 +168,63 @@ namespace KokoSim.EditorTests
             Assert.That(late, Is.GreaterThan(-0.03f), say);
         }
 
+        /// <summary>
+        /// 「片足で止まって腕を隠す左腕」は、腰が先に回り、腕は後から振られる（オーナー指摘 2027-01-02「腕の振りはもっと溜めて、腰の回転でくるっと投げるように」）。
+        /// 球を離す直前に腰はもう打者へ正対していて、そのとき投げる手はまだ頭より後ろにある。
+        /// </summary>
+        [Test]
+        public void StillBalance_TurnsTheHipsWhileTheHandStaysBehindTheHead()
+        {
+            using var rig = NewRig(); var form = PitcherForms.Load(PitcherFormKind.StillBalance, false); float at = rig.UsualBallReleaseClipTime + form.ReleaseShift - 0.035f;
+            var x = rig.SamplePitchingForm(form).OrderBy(v => Mathf.Abs(v.Time - at)).First();
+            var hips = rig.PitcherFrame.ToForm(x.PivotHip - x.StrideHip); float turn = Mathf.Atan2(hips.z, hips.x) * Mathf.Rad2Deg, hand = rig.PitcherFrame.ToForm(x.ThrowHand - x.Head).z;
+            string say = $"腰の向き {turn:0}度（0=打者へ正対・負=まだ横向き）・手は頭から前へ {hand * 100f:0}cm";
+            Assert.That(turn, Is.InRange(-15f, 25f), say);
+            Assert.That(hand, Is.LessThan(-0.08f), say);
+        }
+
+        /// <summary>
+        /// 「片足で止まって腕を隠す左腕」は、投げ終わりに勢いで前へ軽く跳ぶ（オーナー指摘 2027-01-02「勢いで軽くジャンプするような形に」）。
+        /// 両足がそろって浮いている間があり、踏み出した足は少し前へ着き直す。ほかの投げ方は、踏み出した足を着けたまま終わる。
+        /// </summary>
+        [Test]
+        public void StillBalance_HopsForwardAfterTheThrow()
+        {
+            using var rig = NewRig();
+            foreach (var kind in All)
+            {
+                var form = PitcherForms.Load(kind, false); var s = rig.SamplePitchingForm(form); float release = rig.UsualBallReleaseClipTime + form.ReleaseShift; var (up, down) = PitchingFormChecks.StrideHop(s);
+                if (kind != PitcherFormKind.StillBalance) { Assert.That(up, Is.EqualTo(float.MaxValue), kind.ToString()); continue; }
+                PitchingFormSample At(float t) => s.OrderBy(x => Mathf.Abs(x.Time - t)).First();
+                float ground = At(release).StrideFoot.y, step = rig.PitcherFrame.ToForm(At(down).StrideFoot - At(release).StrideFoot).z;
+                var air = s.Where(x => x.Time > release && x.Time < release + 0.8f && x.StrideFoot.y > ground + 0.04f && x.PivotFoot.y > ground + 0.04f).ToList();
+                float aloft = air.Count == 0 ? 0f : air.Last().Real - air.First().Real;
+                string say = $"離してから {up - release:0.00}〜{down - release:0.00}秒・両足が浮いている間 {aloft:0.00}秒・前へ {step * 100f:0}cm";
+                Assert.That(up - release, Is.InRange(0.2f, 0.45f), say);
+                Assert.That(aloft, Is.InRange(0.08f, 0.25f), say);
+                Assert.That(step, Is.InRange(0.12f, 0.30f), say);
+            }
+        }
+
+        /// <summary>
+        /// 「片足で止まって腕を隠す左腕」が跳んで着くとき、後から着く足のつま先は、先に着いた足と同じ向き（オーナー指摘 2027-01-02「着地の瞬間、左足が外向いている」）。
+        /// 着く直前に、つま先が外から後ろ（127度）まで回っていた。地面に近づいてからずっと見る。
+        /// </summary>
+        [Test]
+        public void StillBalance_LandsWithBothFeetPointingTheSameWay([Values(false, true)] bool left)
+        {
+            using var rig = NewRig(left); var form = PitcherForms.Load(PitcherFormKind.StillBalance, false); rig.SetPitchingForm(form); var s = rig.SamplePitchingForm(form); float down = PitchingFormChecks.StrideHop(s).Down;
+            float ground = s.Where(x => x.Time > down).Min(x => x.PivotFoot.y), near = s.First(x => x.Time > down - 0.1f && x.PivotFoot.y < ground + 0.08f).Time; int seen = 0;
+            for (float t = near; t < down + 0.35f; t += 0.02f, seen++)
+            {
+                rig.PosePitcherAt(0f); rig.PosePitcherAt(t);
+                float Toe(HumanBodyBones foot, HumanBodyBones toe) { var v = rig.PitcherFrame.ToForm(rig.PitcherAnimator.GetBoneTransform(toe).position - rig.PitcherAnimator.GetBoneTransform(foot).position); return Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg; }
+                float a = Toe(HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes), b = Toe(HumanBodyBones.RightFoot, HumanBodyBones.RightToes);
+                Assert.That(Mathf.Abs(Mathf.DeltaAngle(a, b)), Is.LessThan(20f), $"{t:0.00}秒 左足 {a:0}度・右足 {b:0}度");
+            }
+            Assert.That(seen, Is.GreaterThan(10));
+        }
+
         /// <summary>どの投げ方でも、胸が腰に置いていかれない（オーナー指摘 2027-01-01「肩が後ろに入りすぎなのかな？」。「深く沈む速球派」が77度あった）。</summary>
         [Test]
         public void EveryForm_TurnsTheChestWithTheHips([ValueSource(nameof(All))] PitcherFormKind kind)
@@ -161,6 +232,33 @@ namespace KokoSim.EditorTests
             using var rig = NewRig(); var form = PitcherForms.Load(kind, false); float release = rig.UsualBallReleaseClipTime + form.ReleaseShift;
             var most = rig.SamplePitchingForm(form).Where(x => x.Time > release - 0.5f && x.Time < release).Max(PitchingFormChecks.ChestBehindHips);
             Assert.That(most, Is.InRange(25f, PitchingFormChecks.ChestBehindLimit), kind.ToString());
+        }
+
+        /// <summary>
+        /// どの投げ方でも、投げ始めから投げ終わりまで、腰が反ってお尻が突き出ない（オーナー指摘 2027-01-02「お尻がプリッと突き出てて変だ」）。
+        /// 「片足で止まって腕を隠す左腕」は、体を起こしても骨盤だけが前へ倒れたままで、78度まで反っていた。
+        /// </summary>
+        [Test]
+        public void EveryForm_KeepsTheHipsUnderTheBack([ValueSource(nameof(All))] PitcherFormKind kind)
+        {
+            using var rig = NewRig(); float set = PitchingFormChecks.Arch(rig.SamplePitchingForm(new PitchingForm())[0]);
+            var worst = rig.SamplePitchingForm(PitcherForms.Load(kind, false)).OrderByDescending(PitchingFormChecks.Arch).First();
+            Assert.That(PitchingFormChecks.Arch(worst) - set, Is.LessThan(PitchingFormChecks.ArchLimit), $"{kind} {worst.Time:0.00}秒");
+        }
+
+        /// <summary>骨盤だけを前へ倒した形は、点検で見つかる。</summary>
+        [Test]
+        public void Checks_FindHipsStickingOut()
+        {
+            using var rig = NewRig(); var form = new PitchingForm(); float release = rig.UsualBallReleaseClipTime;
+            foreach (var (t, turn) in new[] { (3.3f, 0f), (3.5f, 65f), (3.8f, 65f), (4.1f, 0f) })
+            {
+                form.SetKey(PitchingFormPart.Hips, t, new PitchingFormPose { Turn = new Vector3(turn, 0f, 0f) });
+                form.SetKey(PitchingFormPart.Waist, t, new PitchingFormPose { Turn = new Vector3(-turn, 0f, 0f) });
+            }
+            var basis = rig.SamplePitchingForm(new PitchingForm());
+            bool Out(PitchingForm f) => PitchingFormChecks.Run(rig.SamplePitchingForm(f), basis, release, release).Any(x => x.Text.Contains("お尻が突き出る"));
+            Assert.That(Out(form), Is.True); Assert.That(Out(new PitchingForm()), Is.False);
         }
 
         /// <summary>胸だけを後ろに残した形は、点検で見つかる。</summary>

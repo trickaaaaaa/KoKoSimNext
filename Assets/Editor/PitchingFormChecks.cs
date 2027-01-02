@@ -40,6 +40,34 @@ namespace KokoSim.EditorTools
             return DuelStageRig.ReleaseTime;
         }
 
+        /// <summary>
+        /// 球を離した後に、踏み出した足が地面を離れる時刻と、着き直す時刻[収録の秒]。跳ばない投げ方は、どちらも <see cref="float.MaxValue"/>。
+        /// </summary>
+        public static (float Up, float Down) StrideHop(IReadOnlyList<PitchingFormSample> s)
+        {
+            float ground = s.Where(x => x.Time > 2.3f && x.Time < DuelStageRig.ReleaseTime + 0.3f).Min(x => x.StrideFoot.y);
+            int top = -1;
+            for (int i = 0; i < s.Count; i++)
+                if (s[i].Time > DuelStageRig.ReleaseTime && s[i].StrideFoot.y > ground + 0.08f) { top = i; break; }
+            if (top < 0) return (float.MaxValue, float.MaxValue);
+            int up = top, down = top;
+            while (up > 0 && s[up - 1].StrideFoot.y > ground + 0.03f) up--;
+            while (down < s.Count - 1 && s[down].StrideFoot.y > ground + 0.01f) down++;
+            return (s[up].Time, s[down].Time);
+        }
+
+        /// <summary>腰の反りの上限[度]（構えたときとの差）。今ある投げ方は、しなる所がいちばん大きくて17〜24度。</summary>
+        public const float ArchLimit = 32f;
+
+        /// <summary>腰の反り[度]: 骨盤に対して、背骨が後ろへ倒れている角度（腰の線に直角な面で測る）。構えたときとの差で使う。</summary>
+        public static float Arch(PitchingFormSample x)
+        {
+            var side = (x.PivotHip - x.StrideHip).normalized;
+            var pelvis = Vector3.ProjectOnPlane(x.Hips - (x.PivotHip + x.StrideHip) * 0.5f, side);
+            var back = Vector3.ProjectOnPlane(x.Neck - x.Hips, side);
+            return Vector3.SignedAngle(back, pelvis, side);
+        }
+
         /// <summary>軸足が地面を離れる時刻[収録の秒]。</summary>
         public static float PivotLiftTime(IReadOnlyList<PitchingFormSample> s)
         {
@@ -71,10 +99,13 @@ namespace KokoSim.EditorTools
             if (whip < Whip(basis, baseReleaseTime) - 0.15f)
                 found.Add(new Finding(releaseTime, $"球を離す瞬間の手が、いちばん速い時の {whip * 100f:0}% の速さしかない"));
             float land = LandingTime(basis), lift = PivotLiftTime(basis);
-            float strideEnd = DuelStageRig.ReleaseTime + 0.4f;
+            // 投げた後に勢いで跳ぶ投げ方は、踏み出した足が地面を離れるまでと、着き直してからを別々に見る
+            float strideEnd = Mathf.Min(DuelStageRig.ReleaseTime + 0.4f, StrideHop(form).Up);
+            float again = StrideHop(form).Down;
 
             Slide("軸足", x => x.PivotFoot, basis[0].Time, lift);
             Slide("踏み出した足", x => x.StrideFoot, land, strideEnd);
+            if (again < float.MaxValue) Slide("跳んで着き直した足", x => x.StrideFoot, again, again + 0.3f);
             Below("軸足", x => x.PivotFoot);
             Below("踏み出した足", x => x.StrideFoot);
             Reach("投げる手", x => x.Reach.ThrowHand);
@@ -103,6 +134,9 @@ namespace KokoSim.EditorTools
             }
             var twisted = form.Where(x => x.Time > releaseTime - 0.5f && x.Time < releaseTime).OrderByDescending(ChestBehindHips).FirstOrDefault();
             if (twisted != null && ChestBehindHips(twisted) > ChestBehindLimit) found.Add(new Finding(twisted.Time, $"胸が腰に置いていかれる（ひねりの差 {ChestBehindHips(twisted):0}度）"));
+            // 胸だけを起こして骨盤を前へ倒したままにすると、腰が反ってお尻が突き出る（オーナー指摘 2027-01-02）
+            var arched = form.OrderByDescending(x => Arch(x)).First();
+            if (Arch(arched) - Arch(basis[0]) > ArchLimit) found.Add(new Finding(arched.Time, $"腰が反って、お尻が突き出る（構えより {Arch(arched) - Arch(basis[0]):0}度）"));
             return found.OrderBy(f => f.Time).ToList();
 
             void Through(string text, Func<PitchingFormSample, float> gap, float room)
