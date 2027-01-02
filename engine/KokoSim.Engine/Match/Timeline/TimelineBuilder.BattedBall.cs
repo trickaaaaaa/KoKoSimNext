@@ -1697,7 +1697,7 @@ public static partial class TimelineBuilder
                 ReachLeftM = play.ReachLeftM,
                 Dive = play.Dive,
                 SoftReadSeconds = play.SoftGrounderReadSeconds,
-                NearMissBy = play.ThroughInfield ? play.ClosestInfielderRole : null,
+                NearMissBy = play.ClosestInfielderRole,   // 抜けた打球と、弱いゴロに前を通られた三塁手
                 MixupBy = play.MixupBy,
                 MixupWith = play.MixupWith,
                 MixupLandAt = play.MixupBy is null ? null : landAt,

@@ -391,7 +391,7 @@ public sealed record PlayTimeline
     /// <summary>弱いゴロで内野手の一歩目が遅れた秒（<c>FieldingPlay.SoftGrounderReadSeconds</c> の写し・表示専用）。遅れが無い打球は 0。</summary>
     public double SoftReadSeconds { get; init; }
 
-    /// <summary>内野を抜けた打球に、最も惜しく迫った内野手（<c>FieldingPlay.ClosestInfielderRole</c> の写し。表示専用）。抜けていなければ null。</summary>
+    /// <summary>内野を抜けた打球に、最も惜しく迫った内野手（<c>FieldingPlay.ClosestInfielderRole</c> の写し。表示専用）。弱いゴロに前を通られ、後ろの遊撃手が捕ったときの三塁手も入る。ほかは null。</summary>
     public FieldPosition? NearMissBy { get; init; }
     /// <summary>お見合いした2人（捕るはずだった野手と、もう1人）と、球が落ちた時刻[s]。null＝お見合いではない。</summary>
     public FieldPosition? MixupBy { get; init; }

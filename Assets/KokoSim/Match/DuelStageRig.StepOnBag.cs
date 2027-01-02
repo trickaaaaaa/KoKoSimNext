@@ -43,12 +43,15 @@ namespace KokoSim.Unity.Match
 
         private struct StepOnPlan
         {
-            public bool Active, Across;
+            /// <summary>Miss＝届かない球へグラブを出すだけ（<c>DuelStageRig.GloveReach.cs</c>）。伸ばしたまま少し残し、顔は抜けた球を追い続ける。</summary>
+            public bool Active, Across, Miss;
             public FieldPosition Who;
             /// <summary>走り出し・捕る・踏む時刻。</summary>
             public float T0, TCatch, TBag, BallH;
             /// <summary>球の場所・体をずらす量・進む向き・本塁側（ステージの x,z）。</summary>
             public Vector2 Ball, Shift, Dir, Home;
+            /// <summary>Miss のとき、球が抜けていく向き。</summary>
+            public Vector2 Exit;
         }
         private StepOnPlan _step;
         private Vector3 _stepPosedHips;
@@ -108,12 +111,13 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private void PoseStepOnBag(float t)
         {
-            if (!_step.Active || _root == null || _stepThrow.On && t >= _stepThrow.TFire) return; float u = t - _step.TCatch; if (u < SbLookFrom || u > SbUpTo) return;
+            if (!_step.Active || _root == null || _stepThrow.On && t >= _stepThrow.TFire) return; float u = t - _step.TCatch; if (u < SbLookFrom || u > (_step.Miss ? GrWatchS + 0.25f : SbUpTo)) return;
+            if (_step.Miss && u > 0f) u = Mathf.Max(0f, u - GrHoldS);   // 出し切った形を少し残す（顔は下の StepLook が別に数える）
             var a = FielderActor(_step.Who); if (a?.Animator == null) return;
             var hips = a.Animator.GetBoneTransform(HumanBodyBones.Hips); var spine = a.Animator.GetBoneTransform(HumanBodyBones.Spine); if (hips == null || spine == null) return;
             if (hips.localPosition == _stepPosedHips && Mathf.Abs(Quaternion.Dot(spine.localRotation, _stepPosedSpine)) > 0.9999999f) return;
             var node = a.Mirrored ? a.MirrorNode : null; var mirrored = node != null ? node.localScale : Vector3.one; if (node != null) node.localScale = Vector3.one;
-            try { GroundFix(a); PoseStepOnBody(a, u); PoseStepOnGlove(a, t, u); StepWatchBall(a, t, u); }
+            try { if (!_step.Miss) GroundFix(a); PoseStepOnBody(a, u); PoseStepOnGlove(a, t, u); StepWatchBall(a, t, u); }
             finally { if (node != null) node.localScale = mirrored; }
             _stepPosedHips = hips.localPosition; _stepPosedSpine = spine.localRotation;
         }
@@ -127,14 +131,17 @@ namespace KokoSim.Unity.Match
             var hips = B(HumanBodyBones.Hips); var ul = new[] { B(HumanBodyBones.LeftUpperLeg), B(HumanBodyBones.RightUpperLeg) }; var ll = new[] { B(HumanBodyBones.LeftLowerLeg), B(HumanBodyBones.RightLowerLeg) }; var ft = new[] { B(HumanBodyBones.LeftFoot), B(HumanBodyBones.RightFoot) }; var toe = new[] { B(HumanBodyBones.LeftToes), B(HumanBodyBones.RightToes) };
             for (int k = 0; k < 2; k++) if (ul[k] == null || ll[k] == null || ft[k] == null) return;
             var up = _root.transform.up; Vector3 dir = StepDir(_step.Dir, a), home = StepDir(_step.Home, a); float low = 1f - Mathf.InverseLerp(SbLowBallM, SbHighBallM, _step.BallH);
-            float open = StepLook(u) * SbOpenDeg * Mathf.Sign(Vector3.SignedAngle(dir, home, up)); RotateBone(a, HumanBodyBones.Spine, up, open * 0.4f); RotateBone(a, HumanBodyBones.Chest, up, open * 0.6f);
-            float down = Ease01(SbDownFrom, SbDownTo, u) * (1f - Ease01(SbUpFrom, SbUpTo, u)) * low; if (down <= 0f) return;
+            float open = StepLook(u) * SbOpenDeg * Mathf.Sign(Vector3.SignedAngle(dir, home, up));
+            if (_step.Miss) open = Mathf.Lerp(open, StepLook(u) * GrTurnDeg * Mathf.Sign(Vector3.SignedAngle(dir, StepDir(_step.Exit, a), up)), Ease01(GrSweepFrom, GrSweepTo, u));   // 抜けた後は、胸を球の行った方へ開く
+            RotateBone(a, HumanBodyBones.Spine, up, open * 0.4f); RotateBone(a, HumanBodyBones.Chest, up, open * 0.6f);
+            float down = Ease01(_step.Miss ? GrDownFrom : SbDownFrom, SbDownTo, u) * (1f - Ease01(_step.Miss ? GrUpFrom : SbUpFrom, _step.Miss ? GrUpTo : SbUpTo, u)) * low; if (down <= 0f) return;
             float ground = _root.transform.position.y + a.GroundY, ankle = ground + a.AnkleOffset, leg = Vector3.Distance(ul[0].position, ll[0].position) + Vector3.Distance(ll[0].position, ft[0].position);
             var fp = new[] { ft[0].position, ft[1].position }; var fr = new[] { ft[0].rotation, ft[1].rotation };
 
-            float y = hips.position.y - ground, squat = Mathf.Lerp(1f, Mathf.Clamp01(leg * SbHipsRatio / Mathf.Max(0.1f, y)), down); hips.position += up * (Mathf.Min(0f, leg * SbHipsRatio - y) * down);
+            float ratio = _step.Miss ? GrHipsRatio : SbHipsRatio, lean = _step.Miss ? 0f : 1f;
+            float y = hips.position.y - ground, squat = Mathf.Lerp(1f, Mathf.Clamp01(leg * ratio / Mathf.Max(0.1f, y)), down); hips.position += up * (Mathf.Min(0f, leg * ratio - y) * down);
             var axis = Vector3.Cross(up, (dir * 0.8f + home * 0.6f).normalized);
-            RotateBone(a, HumanBodyBones.Hips, axis, SbHipsLeanDeg * down); RotateBone(a, HumanBodyBones.Spine, axis, SbSpineLeanDeg * down); RotateBone(a, HumanBodyBones.Chest, axis, SbChestLeanDeg * down);
+            RotateBone(a, HumanBodyBones.Hips, axis, SbHipsLeanDeg * lean * down); RotateBone(a, HumanBodyBones.Spine, axis, SbSpineLeanDeg * lean * down); RotateBone(a, HumanBodyBones.Chest, axis, SbChestLeanDeg * lean * down);
 
             float lift = (Mathf.Min(fp[0].y, fp[1].y) - ankle) * down;   // 走りの宙に浮く間も、低い方の足は地面へ
             for (int k = 0; k < 2; k++)
@@ -147,7 +154,7 @@ namespace KokoSim.Unity.Match
                 float sink = toe[k] == null ? 0f : ground - SbToeSinkM - toe[k].position.y;   // 蹴り足のつま先は下を向いている＝足首だけ見て下ろすと地面へ潜る
                 if (sink > 0f) { DuelIk.TwoBoneIk(ul[k], ll[k], ft[k], fp[k] + up * sink, 0f, dir + up * 0.15f); ft[k].rotation = fr[k]; }
             }
-            GroundFix(a);
+            if (!_step.Miss) GroundFix(a);   // Miss は、宙に浮く間も走りのまま（沈む量に合わせて、上の lift が足を地面へ近づける）
         }
 
         /// <summary>グラブを球の通り道へ、面を本塁へ向けて出し、捕ったら胸の前へ引き上げる。届かない分は背中をさらに倒す。顔は球を追う。</summary>
@@ -156,12 +163,19 @@ namespace KokoSim.Unity.Match
             Transform B(HumanBodyBones b) => a.Animator.GetBoneTransform(b);
             Transform la = B(HumanBodyBones.LeftUpperArm), le = B(HumanBodyBones.LeftLowerArm), lh = B(HumanBodyBones.LeftHand), lm = B(HumanBodyBones.LeftMiddleProximal), li = B(HumanBodyBones.LeftIndexProximal), ll = B(HumanBodyBones.LeftLittleProximal), spine = B(HumanBodyBones.Spine);
             if (la == null || le == null || lh == null || lm == null || li == null || ll == null || spine == null) return;
-            float w = Ease01(SbReachFrom, SbReachTo, u) * (1f - Ease01(SbPullFrom, SbPullTo, u)); if (w <= 0f) return;
+            float w = Ease01(SbReachFrom, SbReachTo, u) * (1f - Ease01(_step.Miss ? GrPullFrom : SbPullFrom, _step.Miss ? GrPullTo : SbPullTo, u)); if (w <= 0f) return;
             var up = _root.transform.up; Vector3 dir = StepDir(_step.Dir, a), home = StepDir(_step.Home, a);
 
             // 捕る瞬間に球の所へ来る位置を、体と一緒に運ぶ
-            var rel = _step.Ball + StepBodyAt(t) - StepBodyAt(_step.TCatch); float height = Mathf.Lerp(_step.BallH, Mathf.Clamp(_step.BallH, SbCarryLowM, SbCarryHighM), Ease01(0f, SbPullTo, u));
+            var rel = _step.Ball + StepBodyAt(t) - StepBodyAt(_step.TCatch); float height = Mathf.Lerp(_step.BallH, Mathf.Clamp(_step.BallH, SbCarryLowM, SbCarryHighM), _step.Miss ? Ease01(0.05f, GrPullTo, u) : Ease01(0f, SbPullTo, u));
             var goal = _root.transform.TransformPoint(new Vector3(rel.x * MirrorSign(a), a.GroundY + height, rel.y));
+            if (_step.Miss)
+            {
+                // 抜けた後は、体のまわりにグラブを球の行った方へ振る（指・手のひらの向きも一緒に回す）
+                var body = _root.transform.TransformPoint(new Vector3(StepBodyAt(t).x * MirrorSign(a), a.GroundY + height, StepBodyAt(t).y)); var arm = goal - body;
+                var turn = Quaternion.AngleAxis(Mathf.Clamp(Vector3.SignedAngle(arm, StepDir(_step.Exit, a), up), -GrSweepMaxDeg, GrSweepMaxDeg) * Ease01(GrSweepFrom, GrSweepTo, u), up);
+                goal = body + turn * arm; dir = turn * dir; home = turn * home;
+            }
             var fingers = (dir * 0.45f + home * 0.25f + up * Mathf.Lerp(-1f, 1f, Mathf.InverseLerp(SbFingersDownM, SbFingersUpM, _step.BallH))).normalized;   // 高く弾んだ球は指を上へ
             var palm = (home + dir * 0.25f + up * 0.35f).normalized; var elbow = (up * 0.35f - dir * 0.5f + home * (_step.Across ? 0.2f : 0.6f)).normalized;
             var was = lh.rotation; float len = Vector3.Distance(la.position, le.position) + Vector3.Distance(le.position, lh.position);
@@ -169,13 +183,13 @@ namespace KokoSim.Unity.Match
             for (int pass = 0; pass < 3; pass++)
             {
                 lh.rotation = rot; var wrist = goal - (lm.position - lh.position) * 0.5f; float lack = (wrist - la.position).magnitude - len * 0.97f; if (lack <= 0f) break;
-                var arm = la.position - spine.position; var q = Quaternion.FromToRotation(arm, arm + (wrist - la.position).normalized * (lack * w)); spine.rotation = Quaternion.RotateTowards(Quaternion.identity, q, 30f) * spine.rotation;
+                var arm = la.position - spine.position; var q = Quaternion.FromToRotation(arm, arm + (wrist - la.position).normalized * (lack * w)); spine.rotation = Quaternion.RotateTowards(Quaternion.identity, q, _step.Miss ? GrSpineMaxDeg : 30f) * spine.rotation;
             }
             lh.rotation = rot; var to = goal - (lm.position - lh.position) * 0.5f;
             DuelIk.TwoBoneIk(la, le, lh, Vector3.Lerp(lh.position, to, w), 0f, elbow); lh.rotation = Quaternion.Slerp(was, rot, w);
         }
 
-        private static float StepLook(float u) => Ease01(SbLookFrom, SbLookFull, u) * (1f - Ease01(SbLookOff, SbLookEnd, u));
+        private float StepLook(float u) => Ease01(SbLookFrom, SbLookFull, u) * (1f - (_step.Miss ? Ease01(GrWatchS - 0.2f, GrWatchS, u) : Ease01(SbLookOff, SbLookEnd, u)));
 
         /// <summary>
         /// 顔: 走り込む間から捕るまで球を追い、捕ったらグラブを見て、行く先へ上げる。頭はほぼ水平に保つ（上体の傾きのまま横へかしぐと、
@@ -185,9 +199,9 @@ namespace KokoSim.Unity.Match
         {
             float w = StepLook(u); if (w <= 0f) return; Transform B(HumanBodyBones b) => a.Animator.GetBoneTransform(b);
             Transform head = B(HumanBodyBones.Head), neck = B(HumanBodyBones.Neck), hips = B(HumanBodyBones.Hips), la = B(HumanBodyBones.LeftUpperArm), ra = B(HumanBodyBones.RightUpperArm); if (head == null || neck == null || la == null || ra == null) return;
-            var b = PlaybackEvaluator.BallAt(_fieldPlay, Mathf.Min(t, _step.TCatch - 0.01f)); if (!b.HasValue) return; var up = _root.transform.up;
+            var b = PlaybackEvaluator.BallAt(_fieldPlay, _step.Miss ? t : Mathf.Min(t, _step.TCatch - 0.01f)); if (!b.HasValue) return; var up = _root.transform.up;
             var ball = _root.transform.TransformPoint(new Vector3((float)b.Value.X * MirrorSign(a), a.GroundY + (float)b.Value.H, (float)b.Value.Y));
-            var look = Vector3.Lerp(ball, DuelCatcherPose.MittCenter(a.Animator), Ease01(-0.05f, 0.03f, u)) - head.position; var flat = Vector3.ProjectOnPlane(look, up); if (flat.sqrMagnitude < 1e-4f) return;
+            var look = Vector3.Lerp(ball, DuelCatcherPose.MittCenter(a.Animator), _step.Miss ? 0f : Ease01(-0.05f, 0.03f, u)) - head.position; var flat = Vector3.ProjectOnPlane(look, up); if (flat.sqrMagnitude < 1e-4f) return;
             var chest = Vector3.ProjectOnPlane(Vector3.Cross(ra.position - la.position, up), up); float off = Vector3.SignedAngle(chest, flat, up);
             if (chest.sqrMagnitude > 1e-4f && Mathf.Abs(off) > SbNeckMaxDeg) flat = Quaternion.AngleAxis(Mathf.Sign(off) * SbNeckMaxDeg, up) * chest.normalized * flat.magnitude;
             float pitch = Mathf.Min(Mathf.Atan2(-Vector3.Dot(look, up), flat.magnitude) * Mathf.Rad2Deg, SbFaceDownDeg); var to = Quaternion.AngleAxis(pitch, Vector3.Cross(up, flat.normalized)) * flat.normalized;

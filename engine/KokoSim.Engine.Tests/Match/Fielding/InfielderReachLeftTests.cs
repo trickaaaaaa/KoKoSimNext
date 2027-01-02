@@ -61,7 +61,7 @@ public sealed class InfielderReachLeftTests
             var tl = TimelineBuilder.BuildBattedBall(p, Field.StandardAlignment(), Field, null, false, TimelineBuilder.DescribeResult(p));
             var play = PlayTimelineAdapter.ToPlaybackPlay(tl);
             Assert.Equal(p.ReachLeftM, play.ReachLeftM);
-            Assert.Equal(p.ThroughInfield ? p.ClosestInfielderRole : null, play.NearMissBy);
+            Assert.Equal(p.ClosestInfielderRole, play.NearMissBy);   // 抜けた打球と、弱いゴロに前を通られた三塁手
         }
     }
 }

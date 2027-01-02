@@ -33,6 +33,7 @@ namespace KokoSim.EditorTests
 
         [TestCase("soft-grounder-routine-lab", FieldPosition.Shortstop)]
         [TestCase("soft-grounder-deep-lab", FieldPosition.Shortstop)]
+        [TestCase("soft-grounder-deep-lab", FieldPosition.ThirdBase)]
         [TestCase("soft-grounder-hole-lab", FieldPosition.ThirdBase)]
         [TestCase("soft-grounder-middle-lab", FieldPosition.Shortstop)]
         public void HeIsMovingWhileHeReadsTheBall(string id, FieldPosition who)

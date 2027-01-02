@@ -696,6 +696,24 @@ scenarios:
     outs: 0
     seed: 420022802 # issue #2453（弱いゴロの一歩目の遅れ 0.4秒）
 
+  - id: glove-reach-mid-lab
+    name: 守備検証・三遊間のゴロが、遊撃手の約4.3m先を抜ける（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 425017601 # 届かない内野手がグラブを出す（2027-01-02）
+
+  - id: glove-reach-far-lab
+    name: 守備検証・二遊間のゴロが、二塁手の約5.2m先を抜ける（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 425004766 # 届かない内野手がグラブを出す（2027-01-02）
+
   - id: third-line-through-lab
     name: 守備検証・三塁線を抜けるゴロ（1回表無死）
     away: { school: "AI:tier=C", score: 0 }

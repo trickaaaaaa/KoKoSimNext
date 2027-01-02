@@ -6967,6 +6967,7 @@ namespace KokoSim.Unity.Match
             play = RunningThrowPath.Apply(play, out _rt, play.RunningThrowBy is { } rtWho && ThrowsLeftNow(rtWho));
             play = HomeTagPath(play);     // 本塁のタッチの送球を受ける捕手は、送球へ正対して捕れる所へ入る（issue #3555）
             play = SlideMissPath(play);   // あと一歩で抜けた打球を、滑り込んで追う道に差し替える（design-18 §4.5-㊵）
+            play = GloveReachPath(play);  // それより遠い打球は、全力で走り込んで、抜けた後も勢いのまま流れる（design-18 §4.5-65）
 #if UNITY_EDITOR
             if (!DuelTuning.BatterOverrunLegOffForCapture)
 #endif
@@ -7042,6 +7043,7 @@ namespace KokoSim.Unity.Match
             BuildBaseCallPlan(play);           // 塁審のアウト／セーフの演技（issue #1595）
             BuildInfieldFlyCall(play);         // インフィールドフライの宣告（issue #3531）
             PlanSlideStop(play);               // ⚠ 捕球・送球の後（予定表から引く）。内野手の逆シングルのスライディング捕球（design-18 §4.5-㊵）
+            PlanGloveReach();                  // ⚠ 滑り込みの後。届かない内野手が、走りながらグラブを出す
             PlanHomeTag();                     // ⚠ タッチ・送球の予定の後（本塁のタッチは、捕る所から捕手の芝居をまとめて決める・issue #3555）
             PlanHomeRunStandHit(play);         // 本塁打の球が外野スタンドに当たる点（issue #704）
             _hrWatchPoint = HomeRunWatchPoint(play);   // 外野手が見送る先（issue #921）
@@ -7181,7 +7183,7 @@ namespace KokoSim.Unity.Match
             EndRunningThrowOverlay();
             if (_rt.Active && FielderActor(_rt.Who) is { } rtDone) rtDone.LoopCarry = false;
             if (_step.Active && FielderActor(_step.Who) is { } stepped) stepped.LoopCarry = false;
-            _step = default; _rt = RunningThrowPath.Plan.None; _sl = null; EndHomePlay();
+            _step = default; _reach = default; _rt = RunningThrowPath.Plan.None; _sl = null; EndHomePlay();
             _stepThrow = default;
             _stepThrowWritten = _stepArmWritten = false;
             _bareGaitCycles = -1f;
@@ -7323,9 +7325,9 @@ namespace KokoSim.Unity.Match
             if (_fieldPlay == null) return;
             float dt = t - _fieldT;
             _fieldT = t;
-            UndoStepTakeBall();
+            UndoStepTakeBall(); UndoReachFeet();
             UndoPivotSnapArms(); UndoPivotFeet();
-            UndoPoseBlend(); UndoSlideStop();   // 前のコマで足したつなぎを外す（下の処理は、つなぎの無い元の姿勢だけを見る）
+            UndoPoseBlend(); UndoGloveReach(); UndoSlideStop();   // 前のコマで足したつなぎを外す（下の処理は、つなぎの無い元の姿勢だけを見る）
             UndoStepThrowPose();
             // サヨナラの場面（issue #1176）: 集まり始める時刻に達したら場面へ。以降は場面の時計で進む（Tick）
             if (_woArmed && !_woActive && t >= _woTGather) BeginArmedWalkoff(t);
@@ -7366,12 +7368,14 @@ namespace KokoSim.Unity.Match
             else PoseRunningThrow(t);    // 収録の切り替えで骨が書き直されたコマにも当てる
             PoseSlideStop(t);    // 逆シングルのスライディング捕球
             PoseStepOnBag(t);    // 走り抜けながらすくい、塁を踏む
+            PoseGloveReach(t);   // 届かない内野手が、走りながらグラブを出す
             PoseStepThrow(t);    // 二塁を踏みながら投げる遊撃手（軸足をベースに固定する）
             PoseCatcherQuick(t); // 捕手の素早い送球（腕・足・腰）
             PoseFlyCall(t);      // 落下点に入って、両手を広げて声をかける
             PoseFlyMixup(t);     // お見合い: 手前で止まって顔を見合わせる
             PoseInfieldFlyCall(t);   // 塁審がインフィールドフライを宣告する
             ApplyPoseBlend(t);   // 収録の切り替わりをつなぐ。フェンスの離しと球はこの後＝描かれている体で見る
+            FixReachFeet(t);     // 走りながらグラブを出す内野手: 潜った足を地面の上へ
             PosePivotFeet(t);    // 併殺で二塁に入った野手: ベースの足と、踏み出す足
             PosePivotSnapArms(t);   // 併殺で二塁に入った野手: 持ち替えてすぐトップを作る腕
             StepTakeBall(t);     // 二塁を踏みながら投げる野手が、グラブから球をつかむ手

@@ -511,6 +511,31 @@ captures:
     view: rig
     attempts: 1
     video: {from: start, to: end, fps: 30}
+  # ── 届かない内野手が、走りながらグラブを出す（2027-01-02・オーナー指摘「ただ悠然と見送ってるように見える」） ──
+  - id: glove-reach-hole
+    name: "届かない内野手が、走りながらグラブを出す・三遊間"
+    scenario: soft-grounder-hole-lab
+    view: rig
+    attempts: 1
+    video: {from: start, to: end, fps: 30}
+  - id: glove-reach-middle
+    name: "届かない内野手が、走りながらグラブを出す・二遊間"
+    scenario: soft-grounder-middle-lab
+    view: rig
+    attempts: 1
+    video: {from: start, to: end, fps: 30}
+  - id: glove-reach-deep
+    name: "届かない内野手が、走りながらグラブを出す・三塁手の前を通ってショートが捕る"
+    scenario: soft-grounder-deep-lab
+    view: rig
+    attempts: 1
+    video: {from: start, to: end, fps: 30}
+  - id: glove-reach-mid
+    name: "届かない内野手が、走りながらグラブを出す・4.3m先"
+    scenario: glove-reach-mid-lab
+    view: rig
+    attempts: 1
+    video: {from: start, to: end, fps: 30}
   # ── 三塁線・一塁線を抜けるゴロ（issue #3665・オーナー指摘「ほとんど見ない」）: 角の内野手が飛びついて届かず、外野手が線ぎわで拾う ──
   - id: line-3665-third
     name: "三塁線を抜けるゴロ（issue #3665）"
