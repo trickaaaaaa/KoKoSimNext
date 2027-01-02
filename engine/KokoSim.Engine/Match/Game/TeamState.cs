@@ -1118,22 +1118,8 @@ public sealed partial class TeamState
     /// <summary>ゴロゴーを入れる／解く。</summary>
     public void SetContactPlay(bool on) => ContactPlay = on;
 
-    private readonly Queue<bool> _recentTakeOrders = new();
-
-    /// <summary>2ストライク前の1球ごとに、見送りの指示（待て・待球策）が出ていたかを控える（issue #3687。相手に気づかれるかの材料）。</summary>
-    public void NoteTakeOrder(bool ordered, int window)
-    {
-        _recentTakeOrders.Enqueue(ordered);
-        while (_recentTakeOrders.Count > window) _recentTakeOrders.Dequeue();
-    }
-
-    /// <summary>見送りの指示が続いていて、相手バッテリーに気づかれているか（この球より前の球だけで決める）。</summary>
-    public bool TakeOrdersNoticed(int count)
-    {
-        var n = 0;
-        foreach (var ordered in _recentTakeOrders) if (ordered) n++;
-        return n >= count;
-    }
+    /// <summary>相手バッテリーが覚えている、この打線の見送りの指示（issue #3687 #3694）。</summary>
+    public TakeOrderMemory TakeOrders { get; } = new();
 
     /// <summary>狙い球（issue #3683）。その打席の間だけ続き、2ストライクになるか打席が終わるとエンジンが下ろす。</summary>
     public PitchSit PitchSit { get; private set; } = PitchSit.None;

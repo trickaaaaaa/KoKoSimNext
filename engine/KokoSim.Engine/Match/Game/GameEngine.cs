@@ -1837,10 +1837,15 @@ public static partial class GameEngine
                     var takeOrdered = battingOverride == PitchBattingOverride.ForceTake;
                     if (workCount) battingOverride = PitchBattingOverride.ForceTake;
                     // 相手バッテリーは振ってこないと気づき、ストライクを置きにくる（issue #3687）。1球ずつの「待て」は、続けたときだけ気づかれる。
-                    if (workCount || takeOrdered && offense.TakeOrdersNoticed(ctx.Tactics.TakeNoticeCount))
+                    if (workCount || takeOrdered && offense.TakeOrders.NoticedOverall(ctx.Tactics))
                         pitchOverride = BattingApproachModel.PitcherAgainstWorkCount(
                             pitchOverride ?? abCtx.Directive ?? PitchDirective.Identity, ctx.Tactics);
-                    offense.NoteTakeOrder(workCount || takeOrdered, ctx.Tactics.TakeNoticeWindow);
+                    // ボール先行で待つと気づかれたカウントには、真ん中寄りの直球を投げてくる（issue #3694）。相手は次に打ってくるかまでは
+                    // 分からない＝この球に「待て」が出ていなくても同じ（そこで「直球狙え」に切り替えると得をする）。
+                    if (!workCount && offense.TakeOrders.NoticedWhenAhead(session.Balls, session.Strikes, ctx.Tactics))
+                        pitchOverride = BattingApproachModel.PitcherAgainstAheadTakes(
+                            pitchOverride ?? abCtx.Directive ?? PitchDirective.Identity, ctx.Tactics);
+                    offense.TakeOrders.Note(workCount || takeOrdered, session.Balls, session.Strikes, ctx.Tactics);
                 }
 
                 // 盗塁の指示（issue #3523・オーナー指示 2026-12-30）: 走者が走った球は、2ストライクになるまで見送る。振ると約3球に1球は

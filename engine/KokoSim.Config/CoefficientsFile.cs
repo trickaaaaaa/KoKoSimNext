@@ -3326,6 +3326,11 @@ public static class CoefficientsLoader
         public double WorkCountPitcherStraightShareDelta { get; set; } = D.WorkCountPitcherStraightShareDelta;
         public int TakeNoticeWindow { get; set; } = D.TakeNoticeWindow;
         public int TakeNoticeCount { get; set; } = D.TakeNoticeCount;
+        public int AheadTakeNoticeWindow { get; set; } = D.AheadTakeNoticeWindow;
+        public int AheadTakeNoticeCount { get; set; } = D.AheadTakeNoticeCount;
+        public double AheadTakePitcherAimFactor { get; set; } = D.AheadTakePitcherAimFactor;
+        public double AheadTakePitcherScatterFactor { get; set; } = D.AheadTakePitcherScatterFactor;
+        public double AheadTakePitcherStraightShareDelta { get; set; } = D.AheadTakePitcherStraightShareDelta;
         public double AggressiveSwingLv { get; set; } = D.AggressiveSwingLv;
         public double AggressiveChaseFactor { get; set; } = D.AggressiveChaseFactor;
         public double SqueezeReadBase { get; set; } = D.SqueezeReadBase;
@@ -3502,6 +3507,11 @@ public static class CoefficientsLoader
             WorkCountPitcherStraightShareDelta = WorkCountPitcherStraightShareDelta,
             TakeNoticeWindow = TakeNoticeWindow,
             TakeNoticeCount = TakeNoticeCount,
+            AheadTakeNoticeWindow = AheadTakeNoticeWindow,
+            AheadTakeNoticeCount = AheadTakeNoticeCount,
+            AheadTakePitcherAimFactor = AheadTakePitcherAimFactor,
+            AheadTakePitcherScatterFactor = AheadTakePitcherScatterFactor,
+            AheadTakePitcherStraightShareDelta = AheadTakePitcherStraightShareDelta,
             AggressiveSwingLv = AggressiveSwingLv,
             AggressiveChaseFactor = AggressiveChaseFactor,
             SqueezeReadBase = SqueezeReadBase,
