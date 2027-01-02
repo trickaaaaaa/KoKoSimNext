@@ -19,7 +19,7 @@ public enum FlyRunnerStart
 /// 走者が読む打球の材料（1打球ぶん・物理層）。落下点（捕球点）・落ちる（捕られる）時刻・捕球の余裕
 /// （<see cref="Fielding.FieldingPlay.CatchMarginSeconds"/>。正＝捕れる、負＝落ちる）。
 /// </summary>
-public readonly record struct FlyReadSituation(Vector3D LandingPoint, double LandAtSeconds, double CatchMarginSeconds);
+public readonly record struct FlyReadSituation(Vector3D LandingPoint, double LandAtSeconds, double CatchMarginSeconds, bool DroppedInInfield = false);
 
 /// <summary>走者1人の読みの結果。<paramref name="HoldLeadM"/>＝待つ位置（元の塁からの距離[m]。Hold は 0）。</summary>
 public readonly record struct FlyRunnerRead(FlyRunnerStart Start, double HoldLeadM);

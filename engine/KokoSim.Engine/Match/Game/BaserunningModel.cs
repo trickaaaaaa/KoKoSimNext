@@ -313,6 +313,7 @@ public static class BaserunningModel
                 // 全部解いた後に押し上げる＝途中で塁を動かして後段の判断と食い違わない（安打の悪送球と同じ形）。
                 PushRunnersBehindReturnWild(bases, returnWild, currentOuts + outs + (batterSafeOnFc ? 0 : 1),
                     home?.Situation.BallFieldedAtSeconds ?? 0.0, mv);
+                if (home is { IsFly: false } && flyReads is not null && mv is not null) HoldUntilItDrops(mv, flyReads, coeff);
                 return (runs, outs, (homeOuts, 0), batterSafeOnFc, false, Moves(mv)); // 凡打の塁上憤死は本塁のみ
             }
 
@@ -330,7 +331,7 @@ public static class BaserunningModel
     /// </summary>
     internal static double GroundSingleReadSeconds(HomePlayContext? home, int outs, BaserunningCoefficients c)
     {
-        if (outs >= 2 || home is not { } h || h.IsFly || h.UnrecoveredCatchError) return 0.0;
+        if (outs >= 2 || home is not { } h || h.IsFly || h.FlyRead is not null || h.UnrecoveredCatchError) return 0.0;
         return h.FielderRole == Field.FieldPosition.RightField
             ? c.GroundSingleSecondRunnerReadRightSeconds
             : c.GroundSingleSecondRunnerReadSeconds;
@@ -358,6 +359,13 @@ public static class BaserunningModel
             => At(baseNo) is { Start: not FlyRunnerStart.Go } rd
                 ? FlyReadModel.HoldExtraDelaySeconds(runner, rd.HoldLeadM, ResumeAt(baseNo), c)
                 : 0.0;
+
+        /// <summary>
+        /// 内野に落ちた打球（issue #3696）で、ゴロの走り出しの遅れ <paramref name="usual"/> を、落ちたのを見てから走る遅れまで延ばす。
+        /// 読んでいない走者（2アウト・投球と同時に走っていた）は <paramref name="usual"/> のまま。
+        /// </summary>
+        public double AtLeast(double usual, int baseNo, Player? runner, BaserunningCoefficients c)
+            => runner is null ? usual : Math.Max(usual, DelayFor(baseNo, runner, c));
 
         /// <summary>安打で待った走者の move に、絵の材料（待った位置・走り出した時刻）を載せる。</summary>
         public RunnerMove Mark(RunnerMove m)
@@ -395,7 +403,7 @@ public static class BaserunningModel
             // 高い飛球は見てから戻れる＝いつもどおり読む。乱数を引かない。
             if (baseNo == 3 && r3Contact && fr.LandAtSeconds <= coeff.ContactPlayLinerMaxSeconds) return new FlyRunnerRead(FlyRunnerStart.Go, 0.0);
             // 内野の打球（ポップ・内野のライナー）は塁に付いて動かない（「ライナーは止まれ」）＝読みの乱数を引かない。
-            if (range < coeff.FlyHalfwayMinRangeM) return new FlyRunnerRead(FlyRunnerStart.Hold, 0.0);
+            if (range < coeff.FlyHalfwayMinRangeM || fr.DroppedInInfield) return new FlyRunnerRead(FlyRunnerStart.Hold, 0.0);
             if (FlyReadModel.ReadGo(fr.CatchMarginSeconds, runner, currentOuts, coeff, rng))
                 return new FlyRunnerRead(FlyRunnerStart.Go, 0.0);
             if (baseNo == 3)
@@ -426,6 +434,20 @@ public static class BaserunningModel
         var read3 = Read(r3, 3, r3StealBreak, true);
         double ResumeOf(Player? runner) => runner is null ? 0.0 : FlyReadModel.ResumeAtSeconds(fr, runner, coeff);
         return new FlyReads(read1, read2, read3, fr, ResumeOf(r1), ResumeOf(r2), ResumeOf(r3));
+    }
+
+    /// <summary>
+    /// 内野に落ちた打球（issue #3696）で進んだ走者の move に、塁に付いて待ち、落ちてから走り出す絵の材料を載せる。勝負した走者の遅れは
+    /// 判定に使った値のまま、勝負なしで押し出された走者は待った分だけ遅く着く。塁も得点も変えない。
+    /// </summary>
+    private static void HoldUntilItDrops(List<RunnerMove> mv, FlyReads reads, BaserunningCoefficients coeff)
+    {
+        for (var i = 0; i < mv.Count; i++)
+        {
+            var m = mv[i];
+            if (m.FromBase is < 1 or > 3 || m.ToBase <= m.FromBase || m.Runner is not { } runner || !reads.Waited(m.FromBase)) continue;
+            mv[i] = reads.Mark(m with { ExtraStartDelaySeconds = reads.AtLeast(m.ExtraStartDelaySeconds, m.FromBase, runner, coeff) });
+        }
     }
 
     /// <summary>三塁走者が読む内野の深さ。1点で負けが決まる場面は、守備隊形によらず本塁で勝負する＝前進と同じ（issue #2435）。</summary>
@@ -779,7 +801,8 @@ public static class BaserunningModel
                         break;
                 }
             }
-            else if (home is { } hf && d1 > 0.0 && !outThrowUsed && !homeThrowMade && currentOuts + extraOuts < 3
+            // 三塁走者が還れば負ける場面では、二塁で封殺しても止められない＝投げない（issue #3696 で内野の落ちた打球も通るようになった）。
+            else if (home is { } hf && d1 > 0.0 && !outThrowUsed && !homeThrowMade && currentOuts + extraOuts < 3 && !(hf.RunEndsGame && r3 is not null)
                      && ResolveOutfieldForceAtSecond(r1, hf, d1, coeff, rng, mv, Mark, ref extraOuts) is { } forceOut)
             {
                 // 外野ゴロ（issue #1130）: 待った一塁走者を、落ちた打球を拾った外野手が二塁で狙った。
@@ -1132,6 +1155,7 @@ public static class BaserunningModel
         // 一・二塁のエンドラン（issue #2617）: 二塁走者も投球と同時に走っている。三盗の印（r2StealBreak）と違い、リード上乗せ（6m）は付かない。
         var r2Running = r2StealBreak || r2Contact;
         if (currentOuts >= 2) return (0, 0, 0, false); // この凡打が3アウト目。進塁なし。
+        double R3Wait(double usual) => reads?.AtLeast(usual, 3, r3, coeff) ?? usual;   // 内野に落ちた打球は、落ちるまで待つ
 
         // フォース進塁（2026-07-20, OPEN-QUESTIONS 2026-07-19項）: ゴロ凡打では打者走者が一塁へ向かうため、
         // 後方の占有で押し出される走者（一塁走者=常時 / 二塁走者=一塁走者あり / 三塁走者=満塁）は塁を
@@ -1180,6 +1204,13 @@ public static class BaserunningModel
             var r3DpDelay = r3StealBreak || r3Contact ? coeff.StealBreakGrounderStartDelaySeconds : coeff.DoublePlayR1StartDelaySeconds;
             // 本塁の勝負（後段）と同じ遅れ。重盗で走っていた三塁走者はゴロを読む遅れが無い（#2998）。
             var r3HomeDelay = coeff.ThirdRunnerGrounderDelay(r3StealBreak, r3Contact, R3Depth(home));
+            if (reads is not null)
+            {
+                r1DpDelay = reads.AtLeast(r1DpDelay, 1, r1, coeff);
+                r2DpDelay = reads.AtLeast(r2DpDelay, 2, r2, coeff);
+                r3DpDelay = reads.AtLeast(r3DpDelay, 3, r3, coeff);
+                r3HomeDelay = reads.AtLeast(r3HomeDelay, 3, r3, coeff);
+            }
             (extraOuts, batterSafeOnFc, dpTarget, r1AdvanceRecorded, tagOutAtSeconds, dpTagThrown) = ResolveDoublePlay(
                 bases, batter, r1, r2, r3, dp, coeff, rng, mv, r1DpDelay, r2DpDelay, r3DpDelay, currentOuts, dpWild, r3HomeDelay);
             if (extraOuts > 0)
@@ -1345,7 +1376,7 @@ public static class BaserunningModel
             var timePlayRuns = 0;
             if (tagOutAtSeconds is { } tagAt && r3 is not null && !r3RacedBack && home is { } tpHome)
             {
-                var r3Delay = coeff.ThirdRunnerGrounderDelay(r3StealBreak, r3Contact, R3Depth(home));
+                var r3Delay = R3Wait(coeff.ThirdRunnerGrounderDelay(r3StealBreak, r3Contact, R3Depth(home)));
                 if (HomePlayResolver.RunnerTimeSeconds(r3, 3, 4, tpHome.Field, coeff, r3Delay) < tagAt)
                 {
                     timePlayRuns = 1;
@@ -1369,7 +1400,7 @@ public static class BaserunningModel
             if (r3Forced && home is { IsFly: false } hforce && extraOuts == 0
                 && (hforce.InfieldDepth == Tactics.DefenseDepth.In || hforce.RunEndsGame))
             {
-                var delay = coeff.ThirdRunnerGrounderDelay(stealBreak: false, r3Contact, Tactics.DefenseDepth.In);
+                var delay = R3Wait(coeff.ThirdRunnerGrounderDelay(stealBreak: false, r3Contact, Tactics.DefenseDepth.In));
                 // 本塁はフォース＝捕手は捕ってベースを踏むだけ（issue #2447）。タッチ用の秒と校正項（HomeParams）で解くと
                 // 走者が約1.6秒得をして、送球が先に着いてもセーフになっていた。二塁封殺と同じ作りのフォース用で解く。
                 var forceHomeParams = HomePlayResolver.HomeForceParams(coeff);
@@ -1444,6 +1475,7 @@ public static class BaserunningModel
                 // 際どければ自重（三塁残留＝無得点）、行けば生還 or 憤死。
                 // 重盗で本塁へ走っていた三塁走者は打球を読む遅れが無い（issue #1138）。
                 var (delay, raceParams) = HomePlayResolver.HomeGrounderRace(coeff, r3StealBreak, r3Contact, Tactics.DefenseDepth.In);
+                delay += R3Wait(coeff.ThirdRunnerGrounderDelay(r3StealBreak, r3Contact, Tactics.DefenseDepth.In)) - coeff.ThirdRunnerGrounderDelay(r3StealBreak, r3Contact, Tactics.DefenseDepth.In);
                 var prob = HomePlayResolver.SuccessProbability(r3, 3, hi.Situation, hi.Field, coeff, raceParams, delay);
                 if (r3Contact || HomeSendDecision.ShouldSend(prob, currentOuts, hi.Aggression, hi.Tactics))   // ゴロゴーは見込みによらず走る
                 {
@@ -1517,6 +1549,7 @@ public static class BaserunningModel
             else if (home is { IsFly: false } hn && extraOuts == 0 && hn.InfieldDepth == Tactics.DefenseDepth.Normal)
             {
                 var (delay, raceParams) = HomePlayResolver.HomeGrounderRace(coeff, r3StealBreak, r3Contact, hn.InfieldDepth);
+                delay += R3Wait(coeff.ThirdRunnerGrounderDelay(r3StealBreak, r3Contact, hn.InfieldDepth)) - coeff.ThirdRunnerGrounderDelay(r3StealBreak, r3Contact, hn.InfieldDepth);
                 var prob = HomePlayResolver.SuccessProbability(r3, 3, hn.Situation, hn.Field, coeff, raceParams, delay);
                 if (r3Contact || HomeSendDecision.ShouldSend(prob, currentOuts, hn.Aggression, hn.Tactics))
                 {
@@ -1678,7 +1711,7 @@ public static class BaserunningModel
                 }
                 else
                 {
-                    ResolveGrounderAdvance(bases, r2, adv, coeff, rng, mv, ref extraOuts, r2Running);
+                    ResolveGrounderAdvance(bases, r2, adv, coeff, rng, mv, ref extraOuts, r2Running, reads?.AtLeast(0.0, 2, r2, coeff) ?? 0.0);
                 }
                 r2 = null; // 進塁・憤死・自重のいずれでも二塁走者の帰趨はここで確定（自重時は bases.Second のまま）。
             }
@@ -1766,7 +1799,7 @@ public static class BaserunningModel
     private static void ResolveGrounderAdvance(
         BaseState bases, Player r2, HomePlayContext home,
         BaserunningCoefficients coeff, IRandomSource rng, List<RunnerMove>? mv,
-        ref int extraOuts, bool stealBreak = false)
+        ref int extraOuts, bool stealBreak = false, double minDelaySeconds = 0.0)
     {
         // 0) 打球の方向で自重（issue #1418・オーナー決定 案C）。二塁走者は自分より前（三塁側）へのゴロでは進まない
         //    ＝野手が三塁へ投げやすく、走者の目の前で捕られる。右方向（一・二塁側）のゴロだけ転送との勝負に進む。
@@ -1775,7 +1808,7 @@ public static class BaserunningModel
 
         var advance = HomePlayResolver.AdvanceParams(home.Field, coeff);
         // 三盗で投球と同時に走っていた二塁走者は、ゴロを読んでから走る遅れが無い（issue #1138）。
-        var delay = stealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.GrounderAdvanceStartDelaySeconds;
+        var delay = Math.Max(stealBreak ? coeff.StealBreakGrounderStartDelaySeconds : coeff.GrounderAdvanceStartDelaySeconds, minDelaySeconds);
 
         // 0') 一塁・二塁方向（走者の後ろ）の一塁手・二塁手のゴロ＝必ず進む・三塁への転送なし（issue #1418・オーナー決定
         //     2026-11-23「1塁方向へのゴロは100%進塁する（投ゴロを除く）。ファーストもわざわざ三塁に送球しない」）。

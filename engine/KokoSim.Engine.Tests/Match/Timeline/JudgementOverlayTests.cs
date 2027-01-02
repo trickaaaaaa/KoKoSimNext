@@ -78,7 +78,8 @@ public sealed class JudgementOverlayTests
 
             if (!play.IsFly)
             {
-                Assert.Null(play.CatchMarginSeconds); // ゴロ・本塁打・ファウルはmargin無し
+                // ゴロ・本塁打・ファウルはmargin無し。内野に落ちて内野手が拾った打球（issue #3696）は、走者の読みの材料として負のmarginを持つ
+                if (play.DroppedInInfield) Assert.True(play.CatchMarginSeconds < 0); else Assert.Null(play.CatchMarginSeconds);
                 continue;
             }
 

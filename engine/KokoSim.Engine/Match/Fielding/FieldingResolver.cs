@@ -134,6 +134,12 @@ public sealed record FieldingPlay
     /// <summary>打者走者の一塁到達時刻[s]。</summary>
     public required double BatterToFirstSeconds { get; init; }
     public bool IsFly { get; init; }
+
+    /// <summary>
+    /// 空中で捕れずに内野へ落ち、内野手が拾ったフライ・ライナー（issue #3696）。捕られた打球ではないので <see cref="IsFly"/> は立てず、
+    /// ゴロと同じに一塁（併殺なら二塁）への送球と競走する。走者は落ちる（<see cref="HangTimeSeconds"/>）まで走り出せない。
+    /// </summary>
+    public bool DroppedInInfield { get; init; }
     /// <summary>処理野手の送球速度[m/s]（本塁クロスプレーの中継起点, 設計書12 §3 F2）。処理野手なしでは null。</summary>
     public double? FielderThrowSpeedMps { get; init; }
     /// <summary>処理野手の握り替え（守備の内訳 <see cref="Players.FielderAttributes.Transfer"/>・issue #2071）。返球・中継の握り替えの能力伸縮に使う（Issue #36）。既定50＝恒等。</summary>
@@ -611,6 +617,8 @@ public static class FieldingResolver
         }
 
         var isFly = ground.ApexHeightM >= coeff.FlyApexThresholdM;
+        (Fielder Fielder, double Seconds, Vector3D Point)? dropped = null;   // 内野に落ちて内野手が拾うフライ・ライナー
+        double? dropMargin = null;   // そのときの、空中で捕るのに足りなかった秒（走者の読みの材料）
 
         // 空中捕球判定（フライ／ライナー）。
         if (isFly)
@@ -645,22 +653,26 @@ public static class FieldingResolver
                     FlyDropRecoverSeconds = result == BattedBallResult.Error ? FlyDropRecover(coeff) : null,
                 };
             }
-            // 捕れないフライ → 安打。着地後の転がりと幾何・走力で塁打数を決める。
-            return Hit(Base, ground, landing, fenceDist, field, batter, fielders, coeff, runnerTime, rng)
-                with { IsFly = true, CatchMarginSeconds = catchMargin };
+            // 捕れないフライ。内野に落ちて内野手が拾う打球は、下のゴロと同じに一塁への送球と競走する（issue #3696）。以前はここも無条件の
+            // 安打で、打者の2秒以上前に拾った内野手が、球を持ったまま投げずに立っていた。それ以外は安打＝着地後の転がりと幾何・走力で塁打数を決める。
+            dropped = range <= coeff.InfieldDepthM ? InfielderPickup(ground, landing, fenceDist, field, fielders, coeff) : null;
+            if (dropped is null)
+                return Hit(Base, ground, landing, fenceDist, field, batter, fielders, coeff, runnerTime, rng)
+                    with { IsFly = true, CatchMarginSeconds = catchMargin };
+            dropMargin = catchMargin;
         }
 
         // ゴロ/低いライナー。着地後のバウンド積分（Issue #63 (a)）をここで解く。
         if (range <= coeff.InfieldDepthM)
         {
             // イレギュラーはここで一律確率で抽選する（Issue #63 (c)）。
-            var irregular = DrawIrregular(coeff, rng);
+            var irregular = dropped is null ? DrawIrregular(coeff, rng) : IrregularBounce.None;
             avg.Irregular = irregular;
             var path = BouncePath.Compute(landing, ground.LandingVelocity, ground.HangTimeSeconds, coeff, irregular);
-            var groundClass = path.MaxBounceApexM >= coeff.BouncerApexThresholdM
-                ? BattedBallClass.Bouncer : BattedBallClass.Grounder;
+            var groundClass = dropped is not null ? airClass   // 落ちた打球は、フライ・ライナーのまま数える
+                : path.MaxBounceApexM >= coeff.BouncerApexThresholdM ? BattedBallClass.Bouncer : BattedBallClass.Grounder;
 
-            var softRead = SoftGrounderReadSeconds(path, coeff);
+            var softRead = dropped is null ? SoftGrounderReadSeconds(path, coeff) : 0.0;
             double? reachLeftM = null;   // 内野が処理したと決まってから入れる
             var catchRun = Vector3D.Zero;   // 内野が処理したと決まってから入れる
             (Fielder Fielder, Vector3D Point, ChaseTiming Chase)? passed = null;   // 内野が処理したと決まってから入れる（表示専用）
@@ -678,6 +690,8 @@ public static class FieldingResolver
                 BounceApexHeightM = path.MaxBounceApexM,
                 BounceCount = path.Hops.Count,
                 IrregularBounce = path.Irregular,
+                DroppedInInfield = dropped is not null,
+                CatchMarginSeconds = dropMargin,
             };
 
             // Issue #63 (b) やること2: バウンド/転がりで内野手を抜けて外野へ達する打球。
@@ -686,7 +700,7 @@ public static class FieldingResolver
             // この頭上抜け判定（crossBoundary かつ !InfielderCanCutOff）は Issue #261 でも一切変えない
             // ＝ThroughInfield 件数・#63 の帯を保存する。内野で収まる打球の「処理野手」だけを実捕球点へ移す。
             var crossBoundary = path.TimeCrossingRange(coeff.InfieldDepthM, coeff.InfieldInterceptStepSeconds);
-            if (crossBoundary is { } oct && !InfielderCanCutOff(fielders, path, coeff))
+            if (dropped is null && crossBoundary is { } oct && !InfielderCanCutOff(fielders, path, coeff))
             {
                 // 抜けた先は Issue #24 で校正済みの集約転がりモデルへ引き継ぐ。
                 var td = path.TouchdownAtOrAfter(oct);
@@ -715,10 +729,11 @@ public static class FieldingResolver
 
             // 内野が処理 → 一塁送球 vs 打者走者。処理野手・処理時刻・捕球点はバウンド経路を辿って
             // 「打球が実際に転がり込む内野手」を実捕球点で決める（Issue #261。着地点決め打ちを廃止）。
-            var (infielder, fieldTimeRaw, catchPoint, advanceM) = FieldInfieldGrounder(fielders, path, coeff);
-            reachLeftM = InfielderReachLeftM(infielder, path, coeff);
+            var (infielder, fieldTimeRaw, catchPoint, advanceM) = dropped is { } pick
+                ? (pick.Fielder, pick.Seconds, pick.Point, 0.0) : FieldInfieldGrounder(fielders, path, coeff);
+            if (dropped is null) reachLeftM = InfielderReachLeftM(infielder, path, coeff);
             if (softRead > 0.0 && infielder.Position == FieldPosition.Shortstop) passed = ThirdBasemanPassedBy(fielders, path, coeff, catchPoint);
-            catchRun = CatchRunVelocity(infielder, catchPoint, fieldTimeRaw - ReadSecondsFor(infielder, SoftGrounderReadSeconds(path, coeff)));
+            catchRun = CatchRunVelocity(infielder, catchPoint, fieldTimeRaw - ReadSecondsFor(infielder, softRead));
             var fieldTime = fieldTimeRaw;
             // Issue #63 (a) やること1: 高く弾むバウンド（チョッパー）は落ちてくるまで野手が待たされる。
             // 待ち時間＝最大バウンド頂点からの自由落下時間×係数（バウンド分類のときだけ効かせる）。
@@ -749,7 +764,7 @@ public static class FieldingResolver
                            - (bareHand ? coeff.BareHandTransferSavingSeconds : 0.0);
             // 横っ飛びで捕って遠い一塁へ投げるときは、起き上がる時間が掛かる（2027-01-02 オーナー決定）。
             // 高く弾んだ打球は落ちてくるのを待って捕る＝飛びつかない。
-            var dive = groundClass == BattedBallClass.Bouncer ? InfieldDive.None
+            var dive = dropped is not null || groundClass == BattedBallClass.Bouncer ? InfieldDive.None
                 : DiveOf(infielder, reachLeftM, catchRun, catchPoint, path.HeightAt(fieldTimeRaw), throwDist, coeff);
             if (dive == InfieldDive.GetUp) transfer += coeff.DiveGetUpSeconds;
             // もたつき（判定境界の校正項を物理層へ移した項）。**引いた値がそのまま絵の秒**になる
@@ -784,7 +799,7 @@ public static class FieldingResolver
             // 一塁送球の飛行（issue #1685）: 前へ突っ込みながら・一塁と逆へ流れながらの送球は球が弱く、
             // 長い送球は失速する。内野安打の校正を「捕ってから長く持つ」から送球の物理へ移した項。
             var throwFlight = FirstBaseThrowFlightSeconds(
-                throwDist, infielder, chargeFrac, AwayMomentumFraction(infielder, catchPoint, fieldTimeRaw - ReadSecondsFor(infielder, SoftGrounderReadSeconds(path, coeff)), field.FirstBase), coeff, handFactor);
+                throwDist, infielder, chargeFrac, AwayMomentumFraction(infielder, catchPoint, fieldTimeRaw - ReadSecondsFor(infielder, softRead), field.FirstBase), coeff, handFactor);
             var throwTime = fieldTime + coeff.InfieldPlayOverheadSeconds
                             + transfer + handleJitter + throwFlight
                             + throwScatterBias;
@@ -1176,23 +1191,28 @@ public static class FieldingResolver
         var landing = ground.LandingPosition;
         var range = Math.Sqrt(landing.X * landing.X + landing.Z * landing.Z);
 
+        (Fielder Fielder, double Seconds, Vector3D Point)? dropped = null;
         if (ground.ApexHeightM >= coeff.FlyApexThresholdM)
         {
             if (fenceHitAboveReach) return (null, null);   // グラブの届かない高さで柵に当たる＝誰の担当でもない
             var (catcher, reach, budget) = BestAirCatcher(
                 avg, landing, ground.HangTimeSeconds, coeff.WallCatchPenalty(FenceDistanceAt(field, fenceDist, landing) - range), coeff);
-            return (budget - reach, catcher.Position);
+            // 捕れなくても、内野に落ちた球を拾って一塁で刺せるなら、その余裕で見る（本番の判定と同じ・issue #3696）
+            dropped = reach > budget && range <= coeff.InfieldDepthM ? InfielderPickup(ground, landing, fenceDist, field, avg, coeff) : null;
+            if (dropped is null) return (budget - reach, catcher.Position);
         }
         if (range > coeff.InfieldDepthM) return (null, null);   // 外野へ落ちる低い打球＝内野ゴロでもフライでもない
 
         var path = BouncePath.Compute(landing, ground.LandingVelocity, ground.HangTimeSeconds, coeff, a.Irregular);
-        if (path.TimeCrossingRange(coeff.InfieldDepthM, coeff.InfieldInterceptStepSeconds) is not null
+        if (dropped is null && path.TimeCrossingRange(coeff.InfieldDepthM, coeff.InfieldInterceptStepSeconds) is not null
             && !InfielderCanCutOff(avg, path, coeff))
             return ClosestInfielderMiss(avg, path, coeff) is { } miss ? (-miss.ShortfallSeconds, miss.Fielder.Position) : (null, null);
 
-        var (infielder, fieldTimeRaw, catchPoint, advanceM) = FieldInfieldGrounder(avg, path, coeff);
+        var (infielder, fieldTimeRaw, catchPoint, advanceM) = dropped is { } pick
+            ? (pick.Fielder, pick.Seconds, pick.Point, 0.0) : FieldInfieldGrounder(avg, path, coeff);
+        var softRead = dropped is null ? SoftGrounderReadSeconds(path, coeff) : 0.0;
         var fieldTime = fieldTimeRaw;
-        if (path.MaxBounceApexM >= coeff.BouncerApexThresholdM)
+        if (dropped is null && path.MaxBounceApexM >= coeff.BouncerApexThresholdM)
             fieldTime += coeff.ChopperWaitFactor * Math.Sqrt(2.0 * path.MaxBounceApexM / BouncePath.GravityMps2);
         var throwDist = (field.FirstBase - catchPoint).Length;
         var chargeFrac = MaxChargeAdvanceM(infielder.Position, coeff) is var maxAdvance and > 0.0
@@ -1205,12 +1225,12 @@ public static class FieldingResolver
         var transfer = coeff.ThrowTransferSeconds * TransferHandFactor(infielder.Attributes, runningThrow, coeff)
                        + coeff.ChargeThrowPenaltySeconds * chargeFrac
                        - (IsBareHand(runningThrow, path.HorizontalSpeedAt(fieldTimeRaw), coeff) ? coeff.BareHandTransferSavingSeconds : 0.0);
-        if (path.MaxBounceApexM < coeff.BouncerApexThresholdM && DiveOf(infielder, InfielderReachLeftM(infielder, path, coeff), CatchRunVelocity(infielder, catchPoint, fieldTimeRaw - ReadSecondsFor(infielder, SoftGrounderReadSeconds(path, coeff))),
+        if (dropped is null && path.MaxBounceApexM < coeff.BouncerApexThresholdM && DiveOf(infielder, InfielderReachLeftM(infielder, path, coeff), CatchRunVelocity(infielder, catchPoint, fieldTimeRaw - ReadSecondsFor(infielder, softRead)),
                 catchPoint, path.HeightAt(fieldTimeRaw), throwDist, coeff) == InfieldDive.GetUp) transfer += coeff.DiveGetUpSeconds;
         var handleJitter = ExpectedHandleJitterSeconds(coeff);
         var throwScatterBias = coeff.ThrowErrorBaseProb > 0.0 ? ThrowScatterCenteredBiasSeconds(throwAccuracy, coeff) : 0.0;
         var throwFlight = FirstBaseThrowFlightSeconds(
-            throwDist, infielder, chargeFrac, AwayMomentumFraction(infielder, catchPoint, fieldTimeRaw - ReadSecondsFor(infielder, SoftGrounderReadSeconds(path, coeff)), field.FirstBase), coeff, handFactor);
+            throwDist, infielder, chargeFrac, AwayMomentumFraction(infielder, catchPoint, fieldTimeRaw - ReadSecondsFor(infielder, softRead), field.FirstBase), coeff, handFactor);
         var defenseTime = fieldTime + coeff.InfieldPlayOverheadSeconds + transfer + handleJitter + throwFlight + throwScatterBias;
         if (infielder.Position == FieldPosition.FirstBase)
             defenseTime = Math.Min(defenseTime,
@@ -1949,6 +1969,19 @@ public static class FieldingResolver
     // 本塁から見た角度が、野手の立つ位置よりファウルライン寄りか（野手と同じ側だけ）。
     private static bool IsLineSideOf(Fielder f, Vector3D p)
         => p.X * f.Location.X > 0.0 && Math.Abs(p.X) * f.Location.Z > Math.Abs(f.Location.X) * p.Z;
+
+    /// <summary>
+    /// 内野に落ちたフライ・ライナーを内野手が拾うなら、その野手・時刻・場所。外野手が拾うなら null（＝従来どおり安打）。
+    /// 拾う野手と時刻は、安打の回収（<see cref="HitFromRoll"/>）と同じ式＝変わるのは「拾った後に投げる」ことだけ。乱数不使用。
+    /// </summary>
+    private static (Fielder Fielder, double Seconds, Vector3D Point)? InfielderPickup(
+        BallisticIntegrator.GroundResult ground, Vector3D landing, double fenceDistanceM, FieldGeometry field,
+        IReadOnlyList<Fielder> fielders, FieldingCoefficients coeff)
+    {
+        var roll = ExtraBaseResolver.ComputeRoll(landing, ground.LandingVelocity, ground.HangTimeSeconds, fenceDistanceM, coeff, field);
+        var (who, at) = ExtraBaseResolver.Retrieve(fielders, roll, coeff);
+        return IsOutfield(who.Position) ? null : (who, at, roll.PositionAt(at));
+    }
 
     /// <summary>
     /// 空中で捕れなかった打球（＝安打）の解決。着地後の転がり → 回収 → 各塁への送球 vs 打者走者。

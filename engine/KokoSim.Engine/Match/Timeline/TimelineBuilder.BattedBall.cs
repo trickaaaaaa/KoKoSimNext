@@ -243,7 +243,7 @@ public static partial class TimelineBuilder
             // 本塁打は IsFly が立たない（FieldingResolver は捕球判定に入る前に確定させて返すため。この
             // フラグはフェンス激突の受傷判定等エンジン側でも参照するので表示のために書き換えない, Issue #300）。
             // 表示だけ Result==HomeRun を見て放物線を選ぶ（着地点は柵の外＝本塁打らしく飛んでいく絵のまま）。
-            if (play.IsFly || play.Result == BattedBallResult.HomeRun)
+            if (play.IsFly || play.DroppedInInfield || play.Result == BattedBallResult.HomeRun)
             {
                 // 本塁打は柵上の点（判定に使った高さ）を必ず通す（issue #743）。対称な放物線のままだと、空気抵抗で
                 // 後半ほど急に落ちる実軌道より柵の位置で低く描かれ、ぎりぎりの当たりが柵の手前に落ちて見える。
@@ -335,7 +335,9 @@ public static partial class TimelineBuilder
         {
             var end = play.Carom is { } c ? ContactAt + c.HitAtSeconds : reachAt;
             var to = play.Carom is { } k ? new TimelinePoint(k.HitPoint.X, k.HitPoint.Z) : fieldPoint;
-            if (end > startAt + 1e-9 && ((play.Carom is null && outfieldFumble) || Distance(start, to) >= 0.5))
+            // 内野に落ちた打球（issue #3696）は、ほとんど転がらなくても、拾うまでの間を描く（着地の瞬間に拾う打球は、走りながら掬う絵が持つ）
+            var shortDrop = play.DroppedInInfield && end > startAt + MissedFlyMinLateSeconds;
+            if (end > startAt + 1e-9 && ((play.Carom is null && outfieldFumble) || shortDrop || Distance(start, to) >= 0.5))
             {
                 ball.Add(new BallSegment
                 {
@@ -1057,7 +1059,7 @@ public static partial class TimelineBuilder
                     // 決めているので、処理野手の出足にも同じ秒を足す（足さないと先に着いて球を待つ絵になる）。
                     if (isBallFielder && !play.IsFly) reaction += FieldingResolver.ReadSecondsFor(fielder, play.SoftGrounderReadSeconds);
                     // 投手は投げ終わりの分だけ出遅れる。判定が数えている秒を絵にも足す（足さないと先に着いて棒立ちになる）
-                    var pitcherGrounder = isBallFielder && !play.IsFly && a.Position == FieldPosition.Pitcher;
+                    var pitcherGrounder = isBallFielder && !play.IsFly && !play.DroppedInInfield && a.Position == FieldPosition.Pitcher;
                     if (pitcherGrounder) reaction += PitcherLateStart(from, to, reachAt - ContactAt - reaction, speed, fieldingCoeff?.PitcherFieldingReactionPenaltySeconds ?? 0.0);
                     // 走路取りの巧さ（issue fielder-body-far-from-ball-at-catch 案C）: 判定は打球判断（守備の内訳・#2071）が50より上の野手に
                     // 滞空時間比例の到達猶予（CatchTimeBudget の routeFactor）を与える＝「脚力より長く走れる」ことにして
@@ -1130,7 +1132,12 @@ public static partial class TimelineBuilder
                         (t0, t1, to) = (chase.Chase.T0, chase.Chase.T1, chase.Chase.To);
                         chaseProfile = chase.Chase.Profile;
                         afterLegs = chase.After;
-                        ball.AddRange(chase.Hops);
+                        // 内野に落ちた打球（issue #3696）は一塁への送球を先に積んである＝弾んだ区間は時刻の順に挟む
+                        foreach (var hop in chase.Hops)
+                        {
+                            var at = ball.FindIndex(b => b.T0 > hop.T0 + 1e-9);
+                            if (at < 0) ball.Add(hop); else ball.Insert(at, hop);
+                        }
                         if (chase.Leap) wallLeapBy = a.Position;
                     }
                     else if (isBallFielder && PlanRunningFlyCatch(

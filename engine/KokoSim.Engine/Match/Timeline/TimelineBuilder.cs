@@ -4659,7 +4659,8 @@ public static partial class TimelineBuilder
         // ＝壁のすぐ前なら跳んで届かず跳ね返りを拾う。壁から離れていれば、壁際でない打球と同じく弾んだ球を走りながら掬う
         // （フェンスに当たった跳ね返りを既に描いている打球は、その絵に任せる）
         var pickedAtLanding = play.Carom is null && plan.Chase.Task == FielderTask.FieldBall && Math.Abs(fieldedAt - landAt) <= MissedFlyMinLateSeconds
-            && Distance(landing, pickupTarget) < 1.0;
+            && Distance(landing, pickupTarget) < 1.0
+            && !(play.DroppedInInfield && play.Result == BattedBallResult.Error);   // 弾いた球は、弾いた先で拾い直す絵がある
         if (nearWall && pickedAtLanding && wallClearanceM < WallReboundZoneM
             && MissedFlyWallRebound(play, landAt, landing, pickupTarget, from, speed, startT, role, readyAt, wallClearanceM) is { } rebound)
             return (rebound.Chase, Array.Empty<FielderMove>(), rebound.Ball, true);
@@ -4916,8 +4917,8 @@ public static partial class TimelineBuilder
         FieldingPlay play, double landAt, double fieldedAt, TimelinePoint chaseTarget, TimelinePoint pickupTarget,
         TimelinePoint from, double speed, double startT, double reachM, FieldPosition role)
     {
-        if (!play.IsFly || play.CatchMarginSeconds is not { } margin || margin >= 0.0) return null;
-        if (play.Result is not (BattedBallResult.Single or BattedBallResult.Double or BattedBallResult.Triple)) return null;
+        if (!play.IsFly && !play.DroppedInInfield || play.CatchMarginSeconds is not { } margin || margin >= 0.0) return null;
+        if (!play.DroppedInInfield && play.Result is not (BattedBallResult.Single or BattedBallResult.Double or BattedBallResult.Triple)) return null;
 
         // 走りの速さ: 到着に間に合う速さ（歩き〜脚力）。小走りへ切り上げて早く着いてしまうときは、
         // 出足を遅らせて到着を合わせる。歩きと走りの収録の隙間の速さは足が滑る
