@@ -252,6 +252,31 @@ namespace KokoSim.EditorTests
             Assert.That(back, Is.GreaterThan(0.15f), say);
         }
 
+        /// <summary>
+        /// どの投げ方でも、投げ始めに両手を合わせている間、投げる手はグラブの中にある（オーナー指摘 2027-01-02「グラブに右手が入ってない」）。
+        /// 土台の収録は、構えた瞬間は手がグラブの外に添えてあり、少し後で中へ入る。構えた瞬間の両手の位置関係で作った2つの投げ方が、外に添えたままになっていた（指の付け根どうしが8〜9cm）。
+        /// </summary>
+        [Test]
+        public void EveryForm_HoldsTheBallInsideTheGlove([ValueSource(nameof(All))] PitcherFormKind kind)
+        {
+            using var rig = NewRig(); rig.SetPitchingForm(PitcherForms.Load(kind, false) ?? new PitchingForm());
+            foreach (float t in new[] { 1.90f, 1.93f, 1.96f })
+            {
+                rig.PosePitcherAt(0f); rig.PosePitcherAt(t); var an = rig.PitcherAnimator;
+                float gap = Vector3.Distance(an.GetBoneTransform(HumanBodyBones.RightMiddleProximal).position, an.GetBoneTransform(HumanBodyBones.LeftMiddleProximal).position);
+                Assert.That(gap, Is.LessThan(0.072f), $"{kind} {t:0.00}秒 指の付け根どうし {gap * 100f:0.0}cm");
+            }
+        }
+
+        /// <summary>「後ろ足が高く跳ね上がる右腕」は、足を高く上げている間、軸足をほぼまっすぐ伸ばして立つ（オーナー指摘 2027-01-02「軸足が折れてる」）。27度曲がり、ひざが本塁側へ横に折れていた。</summary>
+        [Test]
+        public void HighKick_StandsOnAStraightLeg()
+        {
+            using var rig = NewRig(); var s = rig.SamplePitchingForm(PitcherForms.Load(PitcherFormKind.HighKick, false));
+            foreach (var x in s.Where(x => x.Time > 2.05f && x.Time < 2.30f))
+                Assert.That(Vector3.Angle(x.PivotKnee - x.PivotHip, x.PivotFoot - x.PivotKnee), Is.LessThan(17f), $"{x.Time:0.00}秒");
+        }
+
         /// <summary>どの投げ方でも、胸が腰に置いていかれない（オーナー指摘 2027-01-01「肩が後ろに入りすぎなのかな？」。「深く沈む速球派」が77度あった）。</summary>
         [Test]
         public void EveryForm_TurnsTheChestWithTheHips([ValueSource(nameof(All))] PitcherFormKind kind)
