@@ -1595,6 +1595,8 @@ public static class CoefficientsLoader
         public double FlyReadScaleMinFactor { get; set; } = D.FlyReadScaleMinFactor;
         public double FlyReadCertainProbability { get; set; } = D.FlyReadCertainProbability;
         public double FlyReadResumeSeconds { get; set; } = D.FlyReadResumeSeconds;
+        public double FlyReadSureShare { get; set; } = D.FlyReadSureShare;
+        public double FlyHalfwayRetreatSpeedMps { get; set; } = D.FlyHalfwayRetreatSpeedMps;
         public double FlyHalfwayLeadM { get; set; } = D.FlyHalfwayLeadM;
         public double FlyHalfwaySafetySeconds { get; set; } = D.FlyHalfwaySafetySeconds;
         public double FlyHalfwayMinRangeM { get; set; } = D.FlyHalfwayMinRangeM;
@@ -1823,6 +1825,8 @@ public static class CoefficientsLoader
             FlyReadScaleMinFactor = FlyReadScaleMinFactor,
             FlyReadCertainProbability = FlyReadCertainProbability,
             FlyReadResumeSeconds = FlyReadResumeSeconds,
+            FlyReadSureShare = FlyReadSureShare,
+            FlyHalfwayRetreatSpeedMps = FlyHalfwayRetreatSpeedMps,
             FlyHalfwayLeadM = FlyHalfwayLeadM,
             FlyHalfwaySafetySeconds = FlyHalfwaySafetySeconds,
             FlyHalfwayMinRangeM = FlyHalfwayMinRangeM,

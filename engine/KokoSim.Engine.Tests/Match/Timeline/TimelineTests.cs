@@ -1660,7 +1660,8 @@ public sealed class TimelineTests
         for (ulong s = 0; s < 1500 && found == 0; s++)
         {
             var r = CapturedGame(s);
-            foreach (var tl in r.Log.Select(e => e.Timeline).Where(t => t is not null)!)
+            // フライを捕って二塁へ歩いて戻る場面も「球を持って二塁へ」になるので、ゴロだけを見る。
+            foreach (var tl in r.Log.Where(e => !e.BattedIsFly).Select(e => e.Timeline).Where(t => t is not null)!)
             {
                 var carry = tl!.Ball.FirstOrDefault(b => b.Kind == BallSegmentKind.Carry && b.ToBase == "second");
                 if (carry is null) continue;
@@ -2051,8 +2052,9 @@ public sealed class TimelineTests
                 if (!homeOutLeg) continue;
 
                 // 憤死には本塁で終わる送球と「タッチアウト」実況が伴う（Slice D）。
-                Assert.Contains(tl.Ball, b => b.Kind == BallSegmentKind.Throw
-                    && System.Math.Abs(b.To.X) < 0.5 && System.Math.Abs(b.To.Z) < 0.5);
+                // 横へそれた送球は、捕手が動いて捕ってから戻ってタッチする＝送球の終点は本塁から数m離れうる（issue #3550）
+                Assert.Contains(tl.Ball, b => b.Kind == BallSegmentKind.Throw && b.ToBase == "home"
+                    && System.Math.Abs(b.To.X) < 5.0 && System.Math.Abs(b.To.Z) < 3.0);
                 Assert.Contains(tl.Captions, c => c.Text.Contains("タッチアウト"));
                 foreach (var b in tl.Ball) Assert.True(b.T1 <= tl.Duration + 1e-6);
                 found++;

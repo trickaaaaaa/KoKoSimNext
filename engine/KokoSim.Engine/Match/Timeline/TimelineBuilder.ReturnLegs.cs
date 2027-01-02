@@ -67,4 +67,50 @@ public static partial class TimelineBuilder
         }
         return moves is null ? timeline : timeline with { Moves = moves, Duration = tail };
     }
+
+    /// <summary>送球が着くとき、受ける野手がこれより塁から離れていたら間に合っていないとみなす（m）。</summary>
+    private const double ReceiverLateMeters = 3.0;
+
+    /// <summary>
+    /// 失策のプレーで、送球が塁へ着くのに受ける野手がまだ塁から離れている（打球の後ろへ回り込んでいた）なら、回り込みを途中で
+    /// やめて塁へ戻らせる（issue #3677 の検査で見つかった・表示専用）。引き返すのは、球が着く少し前に塁へ入れる最後の時点。
+    /// <see cref="DelayReturnLegsPastThrows"/> の後に1回通す。間に合っている送球と、失策の付かないプレー（3D が決着後の動きを剥がす）は変えない。
+    /// </summary>
+    public static PlayTimeline BringReceiversBackInTime(PlayTimeline timeline)
+    {
+        if (timeline.FielderStarts is null) return timeline;
+        var hasError = false;
+        foreach (var j in timeline.Judgements)
+            if (j.Kind == JudgementKind.Error) { hasError = true; break; }
+        if (!hasError) return timeline;
+        foreach (var b in timeline.Ball)
+            if (b.Kind == BallSegmentKind.Throw && b.ToBase is not null && b.ToRole is { } role && role != b.FromRole)
+                timeline = WithReceiverBackInTime(timeline, role, b.To, b.T1);
+        return timeline;
+    }
+
+    private static PlayTimeline WithReceiverBackInTime(PlayTimeline timeline, FieldPosition role, TimelinePoint bag, double ballArrive)
+    {
+        if (Distance(FielderPositionAt(timeline, role, ballArrive), bag) <= ReceiverLateMeters) return timeline;
+        var speed = 0.8 * Math.Max(4.0, new Players.FielderAttributes().SprintSpeedMps);   // 向きを変えて走り直すぶん、全力より遅く見る
+        var inAt = ballArrive - 0.1;
+        for (var turn = inAt; turn > ContactAt + 0.5; turn -= 0.05)
+        {
+            var at = FielderPositionAt(timeline, role, turn);
+            if (Distance(at, bag) > speed * (inAt - turn)) continue;
+            // 引き返す時点で走っている動きだけを途中で切る（その前に始まって、もう次の動きに替わっているものは触らない）。
+            FielderMove? running = null;
+            foreach (var m in timeline.Moves)
+                if (m.Role == role && m.T0 < turn && (running is null || m.T0 > running.T0)) running = m;
+            var moves = new List<FielderMove>();
+            foreach (var m in timeline.Moves)
+            {
+                if (m.Role == role && m.T0 >= turn && m.T0 < ballArrive) continue;
+                moves.Add(ReferenceEquals(m, running) && m.T1 > turn ? m with { T1 = turn, To = at } : m);
+            }
+            moves.Add(new FielderMove { Role = role, T0 = turn, T1 = inAt, To = bag, Task = FielderTask.CoverBase });
+            return timeline with { Moves = moves };
+        }
+        return timeline;
+    }
 }

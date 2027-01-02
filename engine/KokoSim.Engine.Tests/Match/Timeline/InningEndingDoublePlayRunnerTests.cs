@@ -122,7 +122,7 @@ public sealed class InningEndingDoublePlayRunnerTests
     public void InGame_NoRunnerStandsStill_WhenAGrounderEndsTheInning()
     {
         int doublePlays = 0, tags = 0;
-        for (ulong seed = 1; seed <= 60; seed++)
+        for (ulong seed = 1; seed <= 60 || tags < 1 && seed <= 240; seed++)   // 3-6 のタッチはまれ＝出るまで延ばす
         {
             var rng = new Xoshiro256Random(seed);
             var game = GameEngine.Play(StrengthTeamFactory.Create(50, "A", rng), StrengthTeamFactory.Create(50, "H", rng),

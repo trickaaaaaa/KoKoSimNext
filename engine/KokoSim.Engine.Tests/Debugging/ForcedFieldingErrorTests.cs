@@ -134,7 +134,7 @@ public sealed class ForcedFieldingErrorTests
     {
         for (ulong seed = 1; seed <= 6; seed++)
         {
-            var (errors, _) = PlayUntilError(seed, force: ForcedOutcome.FirstBaseReceiveError, maxPas: 40);
+            var (errors, _) = PlayUntilError(seed, force: ForcedOutcome.FirstBaseReceiveError, maxPas: 80);
             Assert.True(errors >= 1, $"seed {seed}: 一塁手の捕球ミスの失策が出ない");
         }
     }

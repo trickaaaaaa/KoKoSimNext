@@ -114,7 +114,7 @@ namespace KokoSim.EditorTests
         public void EveryFarThrowAfterADive_IsShownAsADive()
         {
             using var rig = NewRig(); int n = 0; var bad = new List<string>();
-            for (ulong g = 1; g <= 60; g++)
+            for (ulong g = 1; g <= 60 || (n < 4 && g <= 240); g++)   // 場面の数は試合の並びしだい＝足りなければ4つ見つかるまで探す
             {
                 var rng = new Xoshiro256Random(g);
                 var prog = new MatchProgression(StrengthTeamFactory.Create(50, "A", rng), StrengthTeamFactory.Create(50, "H", rng), new GameContext { CaptureTimelines = true, CapturePitches = true }, g);

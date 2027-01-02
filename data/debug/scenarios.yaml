@@ -261,7 +261,7 @@ scenarios:
     top: true
     outs: 0
     bases: [1]
-    seed: 20300589 # issue #3434: 四死球率の調整で選び直し／issue #3382: 相手校の持ち球の抽選で選び直し／issue #1802: 外野の空中捕球に加速を入れて打球の結末が動いたため選び直し／issue #1904: 降下区間の捕球＋打球の質の戻しで選び直し／issue #2045: 打球方向のくせの生成で選び直し／issue #2056: ゴロ・フライを打たせるの生成で選び直し／issue #2054: 回転効率の生成で選び直し／issue #2074: 低い角度の逆回転を弱めて打球が動いたため選び直し／issue #2091: 投球の高さの項で選び直し／issue #2131: 打球の抗力と内野の加速で選び直し／issue #2049: コースの得意の生成で選び直し 20261207130→20261207362／issue #2250: 回転数を球速に比例させて選び直し 20261207362→20261207800
+    seed: 20270202002 # issue #3677: 走者が見て待つ形で選び直し／issue #3434: 四死球率の調整で選び直し／issue #3382: 相手校の持ち球の抽選で選び直し／issue #1802: 外野の空中捕球に加速を入れて打球の結末が動いたため選び直し／issue #1904: 降下区間の捕球＋打球の質の戻しで選び直し／issue #2045: 打球方向のくせの生成で選び直し／issue #2056: ゴロ・フライを打たせるの生成で選び直し／issue #2054: 回転効率の生成で選び直し／issue #2074: 低い角度の逆回転を弱めて打球が動いたため選び直し／issue #2091: 投球の高さの項で選び直し／issue #2131: 打球の抗力と内野の加速で選び直し／issue #2049: コースの得意の生成で選び直し 20261207130→20261207362／issue #2250: 回転数を球速に比例させて選び直し 20261207362→20261207800
   - id: flyread-force-lab
     name: フライの読み・外野ゴロ（待った一塁走者が二塁で封殺・1回表無死一塁）
     away: { school: "AI:tier=C" }
@@ -270,7 +270,34 @@ scenarios:
     top: true
     outs: 0
     bases: [1]
-    seed: 20261133922   # ライトゴロ。係数変更で解が動いたら選び直す（FlyReadScenarioTests が赤くなる）。issue #1904: 降下区間の捕球＋打球の質の戻しで選び直し／issue #2091: 投球の高さの項で選び直し／issue #2131: 打球の抗力と内野の加速で選び直し／issue #2057: 制球の形の生成で選び直し／issue #2047: 緩急（前の球との球速差）の効きで選び直し 20261133609→20261133887／issue #2179: 配球の高さで選び直し
+    seed: 20270108680   # 外野ゴロ。issue #3677: 走者が落ちるまで待つ形で選び直し。係数変更で解が動いたら選び直す（FlyReadScenarioTests が赤くなる）。issue #1904: 降下区間の捕球＋打球の質の戻しで選び直し／issue #2091: 投球の高さの項で選び直し／issue #2131: 打球の抗力と内野の加速で選び直し／issue #2057: 制球の形の生成で選び直し／issue #2047: 緩急（前の球との球速差）の効きで選び直し 20261133609→20261133887／issue #2179: 配球の高さで選び直し
+  - id: runner-read-blooper-lab
+    name: 走者の判断・二塁走者がポテンヒットを見て待ち、三塁で止まる（1回表無死二塁）
+    away: { school: "AI:tier=C" }
+    home: { school: "AI:tier=C" }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [2]
+    seed: 20270268690   # issue #3677。係数変更で解が動いたら選び直す（FlyReadScenarioTests が見張る）
+  - id: runner-read-overhead-lab
+    name: 走者の判断・二塁走者が頭を越す当たりで打った瞬間に走り、還る（1回表無死二塁）
+    away: { school: "AI:tier=C" }
+    home: { school: "AI:tier=C" }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [2]
+    seed: 20270102019   # issue #3677。係数変更で解が動いたら選び直す（FlyReadScenarioTests が見張る）
+  - id: runner-read-caught-lab
+    name: 走者の判断・一塁走者がハーフウェーで見て、捕られると分かって戻る（1回表無死一塁）
+    away: { school: "AI:tier=C" }
+    home: { school: "AI:tier=C" }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    seed: 20270102023   # issue #3677。係数変更で解が動いたら選び直す（FlyReadScenarioTests が見張る）
 
   # ── 遊撃手・二塁手が自分で二塁を踏んで一塁へ投げる併殺の絵の検証（issue #1549）。強制発動は使わず自然な解決をシードで固定 ──
   - id: dp-663-lab
@@ -1102,7 +1129,7 @@ scenarios:
     outs: 0
     bases: [2]
     force: Single
-    seed: 20261228257 # issue #3382: 相手校の持ち球の抽選で選び直し／issue #1870 案C: 直接返球で本塁憤死（旧 99 はショートのエラーにずれた＝issue #2994 で選び直し。ライト前ヒット→直接返球。CaptureScenarioFirstPlayTests が見張る）
+    seed: 20270102008 # issue #3382: 相手校の持ち球の抽選で選び直し／issue #1870 案C: 直接返球で本塁憤死（旧 99 はショートのエラーにずれた＝issue #2994 で選び直し。ライト前ヒット→直接返球。CaptureScenarioFirstPlayTests が見張る） ／ issue #3677: 走者が落ちるまで待つ形で選び直し
 
   # 本塁への送球が横へずれ、捕手が動いて捕ってからタッチに戻る場面（issue #3550）。無死二塁の単打。種は HomeOffLineScenarioTests が見張る
   - id: home-offline-out-lab
@@ -1113,7 +1140,7 @@ scenarios:
     top: true
     outs: 0
     bases: [2]
-    seed: 20356919
+    seed: 20270103758   # issue #3677: 走者が落ちるまで待つ形で選び直し
   - id: home-offline-out-third-lab
     name: 本塁返球が三塁側へ約1.5mそれ、捕手が走者の来る側で捕ってタッチアウト
     away: { school: "AI:tier=C", score: 0 }
@@ -1443,7 +1470,7 @@ scenarios:
     top: true
     outs: 1
     bases: [2, 3]
-    seed: 35890056
+    seed: 20270115332   # issue #3677: 走者が落ちるまで待つ形で選び直し
   - id: score-each-close-lab
     name: 得点の表示・二・三塁の2点タイムリー・2人目が本塁で際どい
     away: { school: "AI:tier=C", score: 1 }
@@ -1461,7 +1488,7 @@ scenarios:
     top: true
     outs: 1
     bases: [1, 2, 3]
-    seed: 35890675
+    seed: 20270102019   # issue #3677: 走者が落ちるまで待つ形で選び直し
   - id: score-each-slam-lab
     name: 得点の表示・満塁本塁打（4点）
     away: { school: "AI:tier=C", score: 1 }

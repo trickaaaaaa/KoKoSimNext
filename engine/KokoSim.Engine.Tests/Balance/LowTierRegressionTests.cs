@@ -39,6 +39,7 @@ public sealed class LowTierRegressionTests
 
     /// <summary>E(45) 相手のコールド負け率を測る試合数（揺れ約0.6ポイント）。</summary>
     private const int MercyLossGamesVsE45 = 3200;
+    private const int MercyLossGamesVsD50 = 3200;
 
     [Theory]
     [InlineData(42UL)]
@@ -102,9 +103,8 @@ public sealed class LowTierRegressionTests
         var coeffPath = TestData.Find("coefficients.yaml");
 
         var cells = TierMatchupSimulation.MeasureManagerLadder(
-            games: 800, seed, coeffPath, new RosterCoefficients(), new[] { 40.0, 50.0 }, mercy: true);
+            games: 800, seed, coeffPath, new RosterCoefficients(), new[] { 40.0 }, mercy: true);
         var e40 = cells[0];
-        var d50 = cells[1];
 
         Assert.True(targets.MercyLossRateVsE40.Contains(e40.AwayMercyLossRate),
             $"自校のコールド負け率 vs E(40) {e40.AwayMercyLossRate:P1} が帯外");
@@ -114,8 +114,12 @@ public sealed class LowTierRegressionTests
             games: MercyLossGamesVsE45, seed, coeffPath, new RosterCoefficients(), new[] { 45.0 }, mercy: true)[0];
         Assert.True(targets.MercyLossRateVsE45.Contains(e45Loss.AwayMercyLossRate),
             $"自校のコールド負け率 vs E(45) {e45Loss.AwayMercyLossRate:P1}（{MercyLossGamesVsE45}試合）が帯外");
-        Assert.True(targets.MercyLossRateVsD50.Contains(d50.AwayMercyLossRate),
-            $"自校のコールド負け率 vs D(50) {d50.AwayMercyLossRate:P1} が帯外");
+        // D(50) も同じ理由で 3200試合で測り直す（#3677）。800試合×12シードの平均は main 35.5%→#3677 後 35.7% で変わらないのに、
+        // 1シードの揺れが1.6ポイントあり、seed2024 が 36.5→38.4% と上限 38% をまたいだ。
+        var d50Loss = TierMatchupSimulation.MeasureManagerLadder(
+            games: MercyLossGamesVsD50, seed, coeffPath, new RosterCoefficients(), new[] { 50.0 }, mercy: true)[0];
+        Assert.True(targets.MercyLossRateVsD50.Contains(d50Loss.AwayMercyLossRate),
+            $"自校のコールド負け率 vs D(50) {d50Loss.AwayMercyLossRate:P1}（{MercyLossGamesVsD50}試合）が帯外");
         // 完封コールド負け率だけは E(45) のセルを 2000試合で測り直して判定する（issue #2983・2026-12-26 オーナー決定）。
         // 800試合×20シードの平均は #2983 の前後とも 4.7% だが、seed42 は 6.9%→7.6% と揺れで上限をまたいだ。
         // 2000試合の実測（#2983 後）: seed42 6.25%／seed2024 4.40%。セルのシードは強度ごとに独立なので、ほかの判定は変わらない。
