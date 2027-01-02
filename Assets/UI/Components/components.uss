@@ -2795,7 +2795,7 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
 
 /* ===== HoverTip（マウスを乗せている間だけ出る説明の吹き出し。2026-12-02） ===== */
 .hover-tip {
-    max-width: 300px;
+    max-width: 360px;   /* 読み方の1文（25字まで）が折り返さない幅（#3671） */
     padding: 6px 10px;
     margin: 0;
     background-color: var(--sbk-ink);

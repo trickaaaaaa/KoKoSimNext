@@ -17,9 +17,13 @@ namespace KokoSim.Unity.Components
             return false;
         }
 
-        /// <summary>付ける説明の文字。付けない指標は空。</summary>
-        public static string DescriptionFor(MetricDefinition def, bool allPitches = false) =>
-            !NameHasLatin(def) ? "" : (allPitches ? def.AllPitchesDescription : def.Description) ?? "";
+        /// <summary>付ける説明の文字（何の数字か。読み方のある指標は、その下に読み方を1文ずつ）。付けない指標は空。</summary>
+        public static string DescriptionFor(MetricDefinition def, bool allPitches = false)
+        {
+            if (!NameHasLatin(def)) return "";
+            var text = (allPitches ? def.AllPitchesDescription : def.Description) ?? "";
+            return string.IsNullOrEmpty(def.Reading) ? text : text + "\n" + def.Reading.Replace("。", "。\n").TrimEnd();
+        }
     }
 
     /// <summary>
