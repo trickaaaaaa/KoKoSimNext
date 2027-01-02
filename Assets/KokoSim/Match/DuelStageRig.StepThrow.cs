@@ -387,9 +387,11 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>グラブから球をつかむ時刻[秒]（プレーの時計）。踏む少し前＝収録で両手が離れ始める所。</summary>
-        private float StepTakeAt => Mathf.Max(_stepThrow.TFire + 0.05f, _stepThrow.TStep - StepTakeSeconds);
+        private float StepTakeAt => Mathf.Max(_stepThrow.TFire + 0.05f, _stepThrow.TStep - StepTakeSeconds, _stepThrow.TCatch + StepTakeAfterCatchSeconds);
         /// <summary>踏む何秒前に球をつかむか。</summary>
         private const float StepTakeSeconds = 0.13f;
+        /// <summary>捕ってすぐ踏む場面で、捕ってから球をつかむまでの下限[秒]。早すぎると、地面へ伸ばしたグラブに手が届かず（約24cm）、球だけが宙を渡った。</summary>
+        private const float StepTakeAfterCatchSeconds = 0.16f;
 
         private static Transform[] StepArm(Actor a) => new[]
         {

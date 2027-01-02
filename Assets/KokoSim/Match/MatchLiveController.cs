@@ -384,6 +384,9 @@ namespace KokoSim.Unity.Match
         /// <summary>野手が捕る前に、守備ビューで見せておく秒数と、対決ビューに残す上限の下限。</summary>
         private const float FieldLeadBeforeFieldedSeconds = 1.0f, BattedMaxWatchFloorSeconds = 0.6f;
 
+        /// <summary>投手・捕手が走り出してから、守備ビューへ切り替えるまでの秒数の上限。</summary>
+        private const float BattedWatchAfterRunStartSeconds = 0.1f;
+
         /// <summary>
         /// 対決ビューに残す秒数の上限（design-18 §4.5-54）。バントや弱いゴロは画面から出ないので、1.5秒の上限まで棒立ちの投手を映し、
         /// 見せた秒数も消えて、守備ビューが当たった瞬間から同じ球を流し直していた。野手が捕る1秒前には切り替え、走る所から見せる。
@@ -400,9 +403,13 @@ namespace KokoSim.Unity.Match
                 {
                     float fielded = (float)(play.Ball[i - 1].T1 - play.Ball[0].T1);
                     // 投手・捕手は対決ビューに映っている＝走り出すころに切り替える（映っているのに動かない絵にしない）。とっさのゴロは、そのぶん早く
-                    return who is KokoSim.Engine.Match.Field.FieldPosition.Pitcher or KokoSim.Engine.Match.Field.FieldPosition.Catcher
-                        ? Mathf.Clamp(fielded - BattedMaxWatchFloorSeconds, BattedMinWatchSeconds, BattedMaxWatchFloorSeconds)
-                        : Mathf.Clamp(fielded - FieldLeadBeforeFieldedSeconds, BattedMaxWatchFloorSeconds, cap);
+                    if (who is KokoSim.Engine.Match.Field.FieldPosition.Pitcher or KokoSim.Engine.Match.Field.FieldPosition.Catcher)
+                    {
+                        // 走り出しが早いときは、走り出した直後に切り替える。遅れると、対決ビューで立っていた投手が約2m先へ飛んで見える
+                        float run = play.Moves != null && play.Moves.TryGetValue(who, out var legs) && legs.Count > 0 ? (float)(legs[0].T0 - play.Ball[0].T1) + BattedWatchAfterRunStartSeconds : float.MaxValue;
+                        return Mathf.Clamp(Mathf.Min(fielded - BattedMaxWatchFloorSeconds, run), BattedMinWatchSeconds, BattedMaxWatchFloorSeconds);
+                    }
+                    return Mathf.Clamp(fielded - FieldLeadBeforeFieldedSeconds, BattedMaxWatchFloorSeconds, cap);
                 }
             return cap;
         }
