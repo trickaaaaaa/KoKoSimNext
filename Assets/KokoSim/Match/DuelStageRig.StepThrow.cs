@@ -63,6 +63,10 @@ namespace KokoSim.Unity.Match
         private struct StepThrowPlan
         {
             public bool On;
+            /// <summary>外野からの送球を半身で受けた中継の内野手（issue #3642）。ベースは踏まず、その場に軸足を置いて投げる。</summary>
+            public bool Relay;
+            /// <summary>軸足で踏むベースの厚み[m]（中継は地面なので0）。</summary>
+            public float BagThick;
             public FieldPosition Who;
             public float TCatch, TStep, TRelease, TFire, TStart, Rate, TargetYaw;
             public Vector2 Toe, RunDir, ThrowDir;   // 踏む点・走ってきた向き・投げる向き（ステージ XZ）
@@ -115,7 +119,7 @@ namespace KokoSim.Unity.Match
             }
             if (thr == null || thr.FromRole != carry.FromRole || thr.T0 - carry.T1 > StepThrowMaxHoldSeconds || thr.T0 - carry.T1 < 0.2) return default;
 
-            var p = new StepThrowPlan { On = true, Who = carry.FromRole.Value, TCatch = (float)carry.T0, TStep = (float)carry.T1, TRelease = (float)thr.T0 };
+            var p = new StepThrowPlan { On = true, BagThick = BagThickM, Who = carry.FromRole.Value, TCatch = (float)carry.T0, TStep = (float)carry.T1, TRelease = (float)thr.T0 };
             p.Rate = (StepReleaseT - StepPlantT) / (p.TRelease - p.TStep);
             p.TStart = p.TStep - StepPlantT / p.Rate;
             p.TFire = Mathf.Max(p.TStep - StepLeadSeconds, p.TCatch + 1f / PoseFps);
@@ -167,22 +171,25 @@ namespace KokoSim.Unity.Match
             float mir = MirrorSign(FielderActor(pos));
             float want = StepYawAt(_stepThrow, StepPoseT(FielderActor(pos), t), mir);
             float u = Mathf.InverseLerp(_stepThrow.TFire, _stepThrow.TStep + 0.03f, t);
-            yaw = StepTurnYaw(_stepThrow.YawAtFire, want, u, mir);
+            yaw = StepTurnYaw(_stepThrow.YawAtFire, want, u, mir, _stepThrow.Relay ? _stepThrow.TargetYaw : SecondToFirstYaw);
             return true;
         }
 
         /// <summary><paramref name="from"/> から <paramref name="want"/> へ、<paramref name="u"/>（0〜1）まで回した向き。
         /// <paramref name="want"/> が途中で動いても、回る側は入れ替わらない。</summary>
-        internal static float StepTurnYaw(float from, float want, float u, float mirror)
-            => u >= 1f ? want : Mathf.Lerp(StepUnwrapYaw(from, mirror), StepUnwrapYaw(want, mirror), Mathf.SmoothStep(0f, 1f, u));
+        internal static float StepTurnYaw(float from, float want, float u, float mirror, float targetYaw = SecondToFirstYaw)
+            => u >= 1f ? want : Mathf.Lerp(StepUnwrapYaw(from, mirror, targetYaw), StepUnwrapYaw(want, mirror, targetYaw), Mathf.SmoothStep(0f, 1f, u));
+
+        /// <summary>二塁から一塁への向き[度]。</summary>
+        private const float SecondToFirstYaw = 135f;
 
         /// <summary>
         /// 向きを、回り込まない側で切り開いた角度にする。右投げは胸が中堅（0度）を、左投げは左翼線の側（225度）を通らない
         /// ＝投げる構えと反対の側から大回りしない。毎コマ近いほうを選ぶと、途中で回る向きが入れ替わって1コマで100度以上回った。
         /// </summary>
-        private static float StepUnwrapYaw(float yaw, float mirror)
+        private static float StepUnwrapYaw(float yaw, float mirror, float targetYaw = SecondToFirstYaw)
         {
-            float cut = mirror > 0f ? 0f : 225f;
+            float cut = mirror > 0f ? targetYaw - 135f : targetYaw + 90f;
             return cut + Mathf.Repeat(yaw - cut, 360f);
         }
 
@@ -190,7 +197,7 @@ namespace KokoSim.Unity.Match
         private bool StepRunYaw(FieldPosition pos, float t, float now, float target, float maxDelta, out float yaw)
         {
             yaw = now;
-            if (!_stepThrow.On || pos != _stepThrow.Who || t < _stepThrow.TCatch || t >= _stepThrow.TFire) return false;
+            if (!_stepThrow.On || _stepThrow.Relay || pos != _stepThrow.Who || t < _stepThrow.TCatch || t >= _stepThrow.TFire) return false;   // 中継は立ち止まって受ける
             float mir = MirrorSign(FielderActor(pos));
             yaw = Mathf.MoveTowards(StepUnwrapYaw(now, mir), StepUnwrapYaw(target, mir), maxDelta);
             return true;
@@ -325,7 +332,7 @@ namespace KokoSim.Unity.Match
             var by = Vector3.zero;
             // 横の位置は踏んでから留める。体より前へ突き出して踏むときは、踏む前から足をベースへ伸ばす
             float reach = t >= _stepThrow.TStep ? w : _stepThrow.TurnBack ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_stepThrow.TStep - StepReachSeconds, _stepThrow.TStep, t)) : 0f;
-            by = new Vector3((_stepThrow.Toe.x * mir - toe.x) * reach, BagThickM * w, (_stepThrow.Toe.y - toe.z) * reach);
+            by = new Vector3((_stepThrow.Toe.x * mir - toe.x) * reach, _stepThrow.BagThick * w, (_stepThrow.Toe.y - toe.z) * reach);
             float h = toe.y - a.GroundY;
             if (t > _stepThrow.TRelease && h > 0f) by.y -= h - StepKickMaxM * (1f - Mathf.Exp(-h / StepKickMaxM));
             if (by.sqrMagnitude > 1e-8f) PinStepToe(a, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.RightToes, by);

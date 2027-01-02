@@ -2499,9 +2499,9 @@ namespace KokoSim.Unity.Match
                     // 送球の捕球は構えてから捕るまでを短く切る（issue #859）。頭上・掬う収録は捕る1秒前から
                     // グラブが動き出し、逸れた送球を「投げる前から知っていた」ように見えた（試作の粗）。
                     TStart = tc - (relay ? RelayReadySeconds(play, who, tc) : isThrow ? Mathf.Min(an.Moment, ThrowCatchLeadSeconds) : (an.Moment - lateHead - tunnelHead) / lateRate),
-                    ClipHead = relay ? 0f : isThrow ? Mathf.Max(0f, an.Moment - ThrowCatchLeadSeconds) : lateHead + tunnelHead,
+                    ClipHead = relay ? RelayHold : isThrow ? Mathf.Max(0f, an.Moment - ThrowCatchLeadSeconds) : lateHead + tunnelHead,
                     LateClip = late,
-                    ClipRate = relay ? RelayMoment / RelayReadySeconds(play, who, tc) : lateRate,
+                    ClipRate = relay ? (RelayMoment - RelayHold) / RelayReadySeconds(play, who, tc) : lateRate,
                     Relay = relay, RelayYawDeg = relayYaw,
                     Kind = kind,
                     Anchor = anchor,
@@ -6969,6 +6969,7 @@ namespace KokoSim.Unity.Match
             play = AddHomeOverrunLegs(play);   // 余裕で還る走者は、本塁を踏んで駆け抜ける
             // 走りながら投げる野手は持ち替えでもたつかない（握り替えの窓が短い場面だけが対象・issue #3288）
             _stepThrow = PlanStepThrow(ref play);
+            if (!_stepThrow.On) _stepThrow = PlanRelayThrow(ref play);   // 半身で受けた中継は、軸足を置いて踏み出して投げる（issue #3642）
             _bobble = DuelTuning.HandleBobbleEnabled && !_rt.Active && !_stepThrow.On ? HandleBobblePlanner.Plan(play) : HandleBobble.NoneValue;
             _sideStep = (FieldPosition.Pitcher, -1f, -1f);
             _holdFollow = (FieldPosition.Pitcher, 0f, -1f, -1f);

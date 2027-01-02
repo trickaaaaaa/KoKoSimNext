@@ -1,4 +1,5 @@
 using KokoSim.Engine.Match.Field;
+using KokoSim.Engine.Match.Timeline;
 using KokoSim.Engine.Match.Timeline.Playback;
 using UnityEngine;
 
@@ -15,9 +16,12 @@ namespace KokoSim.Unity.Match
     /// </summary>
     public sealed partial class DuelStageRig
     {
-        private const string RelayClip = "AA_Baseball_Defender_Pass_the_ball_type01";
-        /// <summary>収録の出だしの、両手を胸で合わせている所の終わり[収録の秒]。</summary>
-        private const float RelayMoment = 0.20f;
+        /// <summary>受けた後に投げる収録（<see cref="StepThrowAnchor"/>）と同じ。</summary>
+        private const string RelayClip = "AA_Baseball_Defender_Pass_the_ball_type03";
+        /// <summary>構えて待つ間の、収録の中の時刻[秒]（両手を胸で合わせ、足を開いて立っている所）。待つ間はここをゆっくり進む。</summary>
+        private const float RelayHold = 0.47f, RelayMoment = 0.50f;
+        /// <summary>受けてから軸足を踏むまでの下限[秒]と、軸足を踏んでから離すまでの速回しの上限。これより短い中継は、ふつうの送球で投げる。</summary>
+        private const float RelayPlantMinSeconds = 0.15f, RelayStepMaxRate = 1.6f;
         /// <summary>球が着く何秒前から構えるか。中継の位置に着いたらすぐ構え、長くてもこの秒まで。</summary>
         private const float RelayReadyMaxSeconds = 1.20f;
         /// <summary>受ける瞬間に、球の来る方から投げる先へ体を回しておく角度の上限[度]。これより回すと、グラブの腕が胸の前を越えられない。</summary>
@@ -38,6 +42,9 @@ namespace KokoSim.Unity.Match
 
         /// <summary>受けた形から投げる構えへ: 腕と上体をつなぐ秒と、体を回す速さの上限[度/秒]（ふつうの送球は720度/秒で閉じる）。</summary>
         private const float RelayToThrowBlendSec = 0.20f, RelayToWindupDegPerSec = 240f;
+
+        /// <summary>受けた形から投げる形へつなぐ秒。軸足を踏むまで（<paramref name="untilPlant"/>）につなぎ終える＝踏んだ足を滑らせない。</summary>
+        private static float RelayBlendSeconds(float untilPlant) => Mathf.Clamp(untilPlant, 0.10f, RelayToThrowBlendSec);
 
         /// <summary>半身で受けて、いま投げ始めた野手（姿勢のつなぎを1回だけ頼む）。</summary>
         private FieldPosition? _relayToThrow;
@@ -91,6 +98,43 @@ namespace KokoSim.Unity.Match
             return false;
         }
 
+        /// <summary>
+        /// 半身で受けた中継が投げる予定。6-6-3 と同じく、収録に入っている体の回転と足の運びのまま投げる＝軸足を地面に置いて体を真横にし、反対の足を
+        /// 投げる先へ踏み出し、腰から回って離す（オーナー指摘 2027-01-02「体の軸が投げる方向と合っていない・無理やり合わせているように見える」。
+        /// ふつうの内野の送球は、足を横へ開いたまま体だけを外から的へ回している）。捕る・離す時刻は engine のまま。
+        /// </summary>
+        private StepThrowPlan PlanRelayThrow(ref PlaybackPlay play)
+        {
+            if (play?.Ball == null) return default;
+            foreach (var s in play.Ball)
+            {
+                if (!IsThrowSegment(s) || s is not EndpointBallSegment || s.ToRole is not { } who || !IsRelayCatch(play, s, who, (float)s.T1, out _)) continue;
+                EndpointBallSegment thr = null;
+                foreach (var n in play.Ball) if (n is EndpointBallSegment e && IsThrowSegment(n) && n.FromRole == who && n.T0 >= s.T1 - 1e-3 && (thr == null || n.T0 < thr.T0)) thr = e;
+                float window = (float)(thr.T0 - s.T1), stride = StepReleaseT - StepPlantT, plant = Mathf.Clamp(window - stride, RelayPlantMinSeconds, StepLeadSeconds);
+                if (window - plant < stride / RelayStepMaxRate) return default;
+                // 長く持つ中継は、投げる直前まで構えて待つ（踏んでから離すまでは収録の速さ）
+                var p = new StepThrowPlan { On = true, Relay = true, Who = who, TCatch = (float)s.T1, TRelease = (float)thr.T0 };
+                p.TStep = p.TRelease - Mathf.Min(stride, window - plant);
+                p.Rate = stride / (p.TRelease - p.TStep);
+                p.TStart = p.TStep - StepPlantT / p.Rate;
+                p.TFire = Mathf.Max(p.TStep - StepLeadSeconds, p.TCatch + 1f / PoseFps);
+                var end = thr.At(thr.T1 - thr.T0); var at = PlaybackEvaluator.FielderAt(play, who, p.TStep).Pos; var stand = new Vector2((float)at.X, (float)at.Y);
+                p.Target = new Vector3((float)end.X, ThrowCatchHeightM, (float)end.Y);
+                p.ThrowDir = (new Vector2(p.Target.x, p.Target.z) - stand).normalized;
+                p.TargetYaw = AzimuthDeg(p.ThrowDir);
+                float mir = ThrowsLeftNow(who) ? -1f : 1f;
+                p.Toe = stand + RotateYaw(StepYawAt(p, StepPlantT, mir), new Vector2(StepToeLocal.x * mir, StepToeLocal.y));   // いま立っている所に軸足を置く
+                // 送球の出発点だけ、絵の投げる位置（踏み出した先）へ移す。時刻は engine のまま
+                var release = p.Toe + p.ThrowDir * StepReleaseAheadM;
+                var ball = new System.Collections.Generic.List<PlaybackBallSegment>(play.Ball);
+                ball[ball.IndexOf(thr)] = thr.WithStart(new TimelinePoint(release.x, release.y));
+                play = play with { Ball = ball };
+                return p;
+            }
+            return default;
+        }
+
         /// <summary>球が着く何秒前に構えるか＝中継の位置に着いた時（長くても <see cref="RelayReadyMaxSeconds"/>）。</summary>
         private static float RelayReadySeconds(PlaybackPlay play, FieldPosition who, float tc) => Mathf.Min(RelayReadyMaxSeconds, tc - ArriveBefore(play, who, tc));
 
@@ -124,6 +168,7 @@ namespace KokoSim.Unity.Match
                 float release = float.PositiveInfinity; var target = Vector3.zero;
                 foreach (var th in _throwEvents)
                     if (th.From == e.Pos && th.TRelease > e.TCatch && th.TRelease < release) { release = th.TRelease; target = th.SegEnd; }
+                if (_stepThrow.On && _stepThrow.Relay && _stepThrow.Who == e.Pos) release = _stepThrow.TStep;   // 軸足を踏んだ後の顔は、投げる動きの側が持つ
                 if (t >= release) continue;
                 var a = FielderActor(e.Pos);
                 if (a?.Animator == null || !a.PoseAdvanced) continue;
