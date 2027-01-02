@@ -1766,7 +1766,7 @@ events:
           - who: narration
             say: "外部コーチは、{player}のノートに投げ方のメモを細かく書き込んでいた。"
 
-  # 見えない能力（選球眼・弾道・球威・盗塁）の伸びの言葉（issue #2068・#2052）。「はっきり」伸びたときだけノベルになる（「少し」は通知フィードの1行）。
+  # 見えない能力（選球眼・弾道・球威・走塁）の伸びの言葉（issue #2068・#3669）。「はっきり」伸びたときだけノベルになる（「少し」は通知フィードの1行）。
   # 監督に語らせない＝部員・マネージャー・主将・地の文だけ。数字（Lv・%・ランク）は出さない。何が伸びたかは最終行の結果行
   # （HiddenGrowthWordText・data/hidden-growth-words.yaml）が言い切る＝会話は雰囲気だけ。IDは hidden_growth_<能力>_<向き>。
   - id: hidden_growth_discipline_up
@@ -1862,27 +1862,27 @@ events:
           - who: captain
             say: "今の、{player}か。手を離れてから、ミットが鳴るまでが短い。"
 
-  - id: hidden_growth_steal_up
+  - id: hidden_growth_baserunning_up
     kind: System
     scene: ground
-    text: "選手のスタートが速くなってきた。"
+    text: "選手の走塁の判断がよくなってきた。"
     variants:
       - lines:
           - who: captain
-            say: "{player}、牽制の練習で一塁に戻ってこないんですよ。もう二塁にいるんで。"
+            say: "{player}、三塁コーチが腕を回す前に、もう三塁を回ってるんですよ。"
           - who: player
             name: "{player}"
-            say: "投手の肩が動いたら、体が勝手に出るんです。"
+            say: "回すだろうなって顔、してたんで。"
       - lines:
           - who: team_manager
-            say: "{player}君、ストップウォッチ押す前にもう走ってます。"
+            say: "{player}君、ベンチでずっと相手の外野手の肩を見てます。"
           - who: narration
-            say: "マネージャーは、測り直すのをあきらめた。"
+            say: "見られていた外野手は、試合のあとも肩を気にしていた。"
       - lines:
           - who: narration
-            say: "走塁練習で、{player}の一歩目だけ、土の跳ね方が違っていた。"
+            say: "打球が上がった。ほかの走者が見上げている間に、{player}は塁へ戻っていた。"
           - who: captain
-            say: "あいつ、投手の足が上がる前に半歩出てるぞ。"
+            say: "あいつ、捕られるかどうか、打った音でわかるらしいぞ。"
 
   # 特殊能力の変化（issue #1471・設計書10 §3）。何のスキルかは結果行（SkillChangeText）が言い切る＝会話は雰囲気だけ。
   # 気づき（育成眼）で隠しスキルを即開示／覚醒で身につく／公式戦の活躍で身につく／負スキルの克服（実戦・学年）。

@@ -188,7 +188,8 @@ public class AbilityReadabilityTests
         Assert.Equal("見えない", AbilityReadability.VisibilityOf("discipline"));
         Assert.Equal("見える", AbilityReadability.VisibilityOf("contact"));
         Assert.Equal("見えない", AbilityReadability.VisibilityOf("pitcher_sense_lopsided"));
-        Assert.Equal("見えない", AbilityReadability.VisibilityOf("steal_fast"));   // 場面も能力の見え方に従う（盗塁は #2052 で見えない）
+        Assert.Equal("見える", AbilityReadability.VisibilityOf("steal_fast"));   // 場面も能力の見え方に従う（盗塁は #3669 で見える側へ戻した）
+        Assert.Equal("見えない", AbilityReadability.VisibilityOf("baserunning"));
     }
 
     /// <summary>少ない試合数でも、台帳の能力から表の行が出て、レポートが書ける（数字の吟味は <c>ability-readability</c> の実測）。</summary>

@@ -59,7 +59,17 @@ internal static class ScoutingSaves
         .Add("player", DevelopingPlayerSaves.ToJson(p.Player))
         .Add("report", ReportToJson(p.Report));
 
-    private static ScoutCandidate CandidateFromJson(JsonObject o) => new()
+    private static ScoutCandidate CandidateFromJson(JsonObject o)
+    {
+        var c = CandidateCore(o);
+        // 盗塁の見立てを持たない旧セーブ（#3669 より前は走塁を見立てていた）: 走塁の見立てのずれを、そのまま盗塁に当てる。
+        var r = o.Obj("report");
+        if (c.Report.Tier >= 3 && !r.Has("steal"))
+            c.Report.Steal = Math.Clamp(c.Player.Level(AbilityKind.Steal) + r.Double("baserunning") - c.Player.Level(AbilityKind.Baserunning), 1.0, 99.0);
+        return c;
+    }
+
+    private static ScoutCandidate CandidateCore(JsonObject o) => new()
     {
         Index = o.Int("index"),
         PrefectureId = o.Int("prefectureId"),
@@ -93,7 +103,7 @@ internal static class ScoutingSaves
         .Add("fielding", r.Fielding)
         .Add("catching", r.Catching)
         .Add("throwAccuracy", r.ThrowAccuracy)
-        .Add("baserunning", r.Baserunning)
+        .Add("steal", r.Steal)
         .Add("velocity", r.Velocity)
         .Add("control", r.Control)
         .Add("pitchRank", r.PitchRank)
@@ -115,7 +125,7 @@ internal static class ScoutingSaves
         Fielding = o.Double("fielding"),
         Catching = o.Double("catching"),
         ThrowAccuracy = o.Double("throwAccuracy"),
-        Baserunning = o.Double("baserunning"),
+        Steal = o.Has("steal") ? o.Double("steal") : 0.0,
         Velocity = o.Double("velocity"),
         Control = o.Double("control"),
         PitchRank = o.Double("pitchRank"),

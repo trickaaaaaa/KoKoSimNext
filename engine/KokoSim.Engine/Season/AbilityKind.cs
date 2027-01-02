@@ -46,12 +46,12 @@ public static class AbilityKinds
 
     /// <summary>
     /// 画面に値を出さない能力（弾道・選球眼＝成績から読む能力。設計書24 §13・issue #1914。球威は回転数を分析画面で読む・issue #1976。
-    /// 盗塁はスタートの速さ＝成績からも3年では読めない前提で隠し、伸びは言葉で返す・issue #2052）。
+    /// 走塁＝進塁の判断は試合での走りぶりから感じ取るもの・issue #3669。盗塁は一度隠したが〈#2052〉、見えるほうがよいと戻した）。
     /// 値・解決式・総合ランク／スカウト寸評／ドラフト注目度への寄与は変わらない＝表示だけを消す。
     /// 台帳（<see cref="Players.AbilityCatalog"/>）の <c>Hidden</c> と一致する（テストで固定）。
     /// </summary>
     public static bool IsHidden(AbilityKind k)
-        => k is AbilityKind.LaunchTendency or AbilityKind.Discipline or AbilityKind.Stuff or AbilityKind.Steal;
+        => k is AbilityKind.LaunchTendency or AbilityKind.Discipline or AbilityKind.Stuff or AbilityKind.Baserunning;
 
     /// <summary>
     /// 能力が属する分野（伸びしろ倍率・成長タイプ・分野別指導力の分野判定の単一ソース）。

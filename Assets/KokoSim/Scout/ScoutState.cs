@@ -356,7 +356,7 @@ namespace KokoSim.Unity.Scout
             Add(0, "ミート", r.Contact);
             Add(0, "パワー", r.Power);
             Add(1, "走力", r.Speed);
-            Add(1, "走塁", r.Baserunning);
+            Add(1, "盗塁", r.Steal);
             Add(2, "守備", r.Fielding);
             Add(2, "捕球", r.Catching);
             Add(2, "送球", r.ThrowAccuracy);

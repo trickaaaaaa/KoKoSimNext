@@ -82,7 +82,7 @@ public static class AbilityScaleSaveMigration
         double L(double v) => Math.Max(AbilityScale.DisplayMin, Math.Min(99.0, v + by));
         r.Contact = L(r.Contact); r.Power = L(r.Power); r.Discipline = L(r.Discipline); r.Speed = L(r.Speed);
         r.Fielding = L(r.Fielding); r.Catching = L(r.Catching); r.ThrowAccuracy = L(r.ThrowAccuracy);
-        r.Baserunning = L(r.Baserunning); r.Velocity = L(r.Velocity); r.Control = L(r.Control);
+        r.Steal = L(r.Steal); r.Velocity = L(r.Velocity); r.Control = L(r.Control);
         r.PitchRank = L(r.PitchRank); r.Stamina = L(r.Stamina);
     }
 

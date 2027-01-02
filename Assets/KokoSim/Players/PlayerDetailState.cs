@@ -238,6 +238,7 @@ namespace KokoSim.Unity.Players
             v.FielderAbilities.Add(Bar(p, AbilityKind.Contact, "ミート"));
             v.FielderAbilities.Add(Bar(p, AbilityKind.Power, "パワー"));
             v.FielderAbilities.Add(Bar(p, AbilityKind.Speed, "走力"));
+            v.FielderAbilities.Add(Bar(p, AbilityKind.Steal, AbilityLabels.Jp(AbilityKind.Steal)));   // オーナー決定 2027-01-02（issue #3669）
             v.FielderAbilities.Add(Bar(p, AbilityKind.ArmStrength, "肩"));
             v.FielderAbilities.Add(Bar(p, AbilityKind.ThrowAccuracy, AbilityLabels.Jp(AbilityKind.ThrowAccuracy)));
             v.FielderAbilities.Add(Bar(p, AbilityKind.Fielding, "守備"));
@@ -282,16 +283,16 @@ namespace KokoSim.Unity.Players
         // ===== 成長推移（設計書06 §3.2・issue #1027） =====
 
         /// <summary>
-        /// 分野タブの中身。並びと顔ぶれは左の能力表と同じ（弾道・選球眼は見えない能力なので線にしない・issue #1914）。
+        /// 分野タブの中身。並びと顔ぶれは左の能力表と同じ（弾道・選球眼・走塁は見えない能力なので線にしない・issue #1914・#3669）。
         /// どの分野を見るかはプレイヤーが選ぶ＝投手/野手の判定でタブや線を出し分けない（Issue #93）。
-        /// 色は練習メニュー色（その能力を伸ばす練習と同じ色）。
+        /// 色は練習メニュー色（その能力を伸ばす練習と同じ色）。盗塁は走力と同じ走塁練習で伸びるので、線を見分けられる橙にする。
         /// </summary>
         private static readonly (AbilityKind Kind, string Color)[][] GrowthFields =
         {
             new[] { (AbilityKind.Contact, "batting"), (AbilityKind.Power, "power") },
             new[] { (AbilityKind.Velocity, "velocity"), (AbilityKind.Control, "pitching"), (AbilityKind.Stamina, "running"),
                     (AbilityKind.PitchRank, "breaking") },
-            new[] { (AbilityKind.Speed, "baserun"), (AbilityKind.ArmStrength, "throwing"), (AbilityKind.ThrowAccuracy, "bunt"),
+            new[] { (AbilityKind.Speed, "baserun"), (AbilityKind.Steal, "discipline"), (AbilityKind.ArmStrength, "throwing"), (AbilityKind.ThrowAccuracy, "bunt"),
                     (AbilityKind.Fielding, "defense"), (AbilityKind.Catching, "defpos") },
         };
 

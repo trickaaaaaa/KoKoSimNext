@@ -191,7 +191,7 @@ public sealed class ScoutReport
     public double Fielding { get; set; }
     public double Catching { get; set; }
     public double ThrowAccuracy { get; set; }
-    public double Baserunning { get; set; }
+    public double Steal { get; set; }
     public double Velocity { get; set; }
     public double Control { get; set; }
     public double PitchRank { get; set; }
@@ -601,7 +601,7 @@ public static class ScoutModel
         report.Fielding = NL(AbilityKind.Fielding);
         report.Catching = NL(AbilityKind.Catching);
         report.ThrowAccuracy = NL(AbilityKind.ThrowAccuracy);
-        report.Baserunning = NL(AbilityKind.Baserunning);
+        report.Steal = NL(AbilityKind.Steal);   // 走塁を見えない能力にした（#3669）ので、同じ番の乱数で盗塁を見立てる
         report.Velocity = NL(AbilityKind.Velocity);
         report.Control = NL(AbilityKind.Control);
         report.PitchRank = NL(AbilityKind.PitchRank);
