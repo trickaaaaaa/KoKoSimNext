@@ -902,7 +902,7 @@ namespace KokoSim.Unity.Match
         {
             _stealPlay = null;
             _batteryMissPlay = null;
-            _foulFieldPlay = null;
+            _foulFieldPlay = null; _foulReveal = null;
             _squeezeRundownPlay = null;
             _dropThirdStrikePlay = null;
             _battedHoldActive = false;
@@ -3369,10 +3369,14 @@ namespace KokoSim.Unity.Match
         /// <summary>守備ビュー（スクイズの挟殺・暴投など）から戻ったあとに待つ秒（試合の時計）。2倍速は、対決ビューのままの球と同じ割合の実時間を残す。</summary>
         internal static float BuntThinkHoldSeconds(float speed) => BuntThinkSeconds * speed / PitchClockScale(speed, true);
 
+        /// <summary>このファウルを守備ビューで見せるか。</summary>
+        private static bool ShowsInField(PlaybackPlay foul)
+            => foul != null && foul.FoulView != KokoSim.Engine.Match.Fielding.FoulViewKind.None;
+
         /// <summary>この球の続きを守備ビューで見せるか（盗塁・スクイズの挟殺・暴投や捕逸・振り逃げ・守備ビューのファウル）。</summary>
         private bool PlayFollows(QueuedPitch q)
             => q.Live?.StealPlay != null || q.Live?.SqueezeRundownPlay != null || q.Live?.BatteryMissPlay != null || q.Live?.DropThirdStrikePlay != null
-               || (_pendingFoulFlight != null && _pendingFoulFlight.FoulView != KokoSim.Engine.Match.Fielding.FoulViewKind.None);
+               || ShowsInField(_pendingFoulFlight);
 
         /// <summary>
         /// この球のあとに捕手の返球を見せるか（オーナー承認 2026-12-26・issue #3296）。捕手が捕って打席が続く球と、
@@ -3790,6 +3794,20 @@ namespace KokoSim.Unity.Match
         // 暴投・捕逸（EnterBatteryMissPlay）と同型。違いは始まり方だけで、ファウルは打球なので
         // インプレーと同じく「対決ビューで見せた打球の続き」から再生する（ContactMomentOf）。
 
+        /// <summary>行方が決まるまで伏せている、ファウルのカウントと投球の印（issue #3675）。</summary>
+        private (PitchToken Pitch, int No)? _foulReveal;
+
+        /// <summary>この球の「ファール」を、守備ビューで行方が決まるまで待つか。</summary>
+        private bool FoulCallWaits(PitchToken pt)
+            => pt.Kind == KokoSim.Engine.Match.AtBat.PitchKind.Foul && !IsTerminalPitch(_pitchIdx) && DuelPacingActive && _duelRig != null && _duelRig.Available
+               && ShowsInField(_pendingFoulFlight);
+
+        private void RevealFoulCount()
+        {
+            if (_foulReveal is not { } f) return; _foulReveal = null;
+            SetCount(f.Pitch.BallsAfter, f.Pitch.StrikesAfter); AddPitchLocationMark(f.Pitch, f.No);
+        }
+
         private void EnterFoulFieldPlay(PlaybackPlay foul)
         {
             BeginMidPaPlayStage();
@@ -3806,6 +3824,7 @@ namespace KokoSim.Unity.Match
         private void RenderFoulFieldFrame()
         {
             if (_foulFieldPlay == null) return;
+            if (_foulFieldPlay.Judgements.Count == 0 || _t >= _foulFieldPlay.Judgements[0].T) RevealFoulCount();
             _view.SetTime(_t);
             if (FieldPlayActive) _duelRig.SetFieldTime((float)_t);
             if (_caption != null) _caption.text = PlaybackEvaluator.CaptionAt(_foulFieldPlay, _t);
@@ -3828,6 +3847,7 @@ namespace KokoSim.Unity.Match
         /// <summary>ファウルの再生が終わった: 対決構図へ戻し、次の球を振りかぶりから投げる（打席の続き）。</summary>
         private void FinishFoulFieldView()
         {
+            RevealFoulCount();
             EndMidPaFieldView();
             _foulFieldPlay = null;
             ResumeAtBatAfterMidPaPlay(terminalPitchEntersBattedBall: false);
@@ -4181,11 +4201,14 @@ namespace KokoSim.Unity.Match
                     _pitchCallDone = true;
                     var q = _paQueue[_pitchIdx];
                     var pt = q.Token;
-                    SetCount(pt.BallsAfter, pt.StrikesAfter);
-                    ShowPitchCall(pt);
+                    // 守備ビューで見せるファウルは、行方が決まるまでカウントも「ファール」も出さない（issue #3675）
+                    bool foulWaits = FoulCallWaits(pt);
+                    if (foulWaits) _foulReveal = (pt, _pitchIdx + 1); else SetCount(pt.BallsAfter, pt.StrikesAfter);
+                    ShowPitchCall(pt, foulWaits);
+                    if (!foulWaits && pt.Kind == KokoSim.Engine.Match.AtBat.PitchKind.Foul) _duelRig?.UmpireCallsFoul();   // 守備ビューで見せる物は、そちらで行方が決まってから
                     // バントの球が終わったら、打者は体を起こして構え直す（issue #3534）。続けてバントするなら、次の振りかぶりでもう一度構える
                     if (IsBuntSign(pt) && !IsTerminalPitch(_pitchIdx)) PrepareBuntStance(false, DuelPitchInterval - _pitchClock);
-                    AddPitchLocationMark(pt, _pitchIdx + 1);   // 投球チャート（issue #1541）。判定と同時に印を打つ
+                    if (!foulWaits) AddPitchLocationMark(pt, _pitchIdx + 1);   // 投球チャート（issue #1541）。判定と同時に印を打つ
                     // 球数もこの瞬間に1増やす（issue #1689）。HUD 全体は組み直さない＝打球の結果（今日の成績）を先に出さない。
                     _paPitchesCalled = System.Math.Max(_paPitchesCalled, _pitchIdx + 1);
                     UpdateShownPitchCounts();
@@ -4251,8 +4274,7 @@ namespace KokoSim.Unity.Match
                     // 見どころのあるファウル（issue #1074: あと一歩届かなかったファウルフライ・ポール際の大ファウル）は
                     // 守備ビューで見せる。インプレーと同じく、打球が対決ビューの画面から出るまで据え置いてから切り替える。
                     // 俯瞰固定（対決ビューを使わない）中は従来どおり盤面で流すだけ。
-                    if (_pendingFoulFlight != null && _pendingFoulFlight.FoulView != KokoSim.Engine.Match.Fielding.FoulViewKind.None
-                        && DuelPacingActive && _duelRig != null && _duelRig.Available)
+                    if (ShowsInField(_pendingFoulFlight) && DuelPacingActive && _duelRig != null && _duelRig.Available)
                     {
                         var foul = _pendingFoulFlight;
                         _pendingFoulFlight = null;
@@ -4688,14 +4710,14 @@ namespace KokoSim.Unity.Match
         // インプレーは判定文言を持たない（打球が飛ぶのは盤面で見えており、決着後はアウト/セーフと
         // 結果ラベルが別途出る＝冗長。打球の飛び際に文字を被せない）。何を打たれたかを残すため
         // 球種・球速の下段だけを出す。上下どちらも空なら器ごと出さない。
-        private void ShowPitchCall(PitchToken pt)
+        private void ShowPitchCall(PitchToken pt, bool callLater = false)
         {
             if (_pitchCall == null) return;
             // プレイボール／ゲームセット／ホームランは打ち切らない＝その間に来た判定は捨てる（issue #1179）。
             if (_gameTelopOn || (_homeRunTelop?.IsPlaying ?? false)) { HidePitchCall(); return; }
 
             // 画像テロップ（issue #1179）。1プレー1枚。
-            var callClass = PitchCallClassOf(pt);
+            var callClass = callLater ? null : PitchCallClassOf(pt);
 
             // 計器表示（球種・球速）。実1球記録がある打席だけ値が入る＝合成投球列では丸ごと畳む。
             var note = PitchNoteJp(pt);

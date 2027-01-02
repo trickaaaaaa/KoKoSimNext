@@ -67,6 +67,7 @@ namespace KokoSim.Unity.Match
         /// </summary>
         public IReadOnlyList<FieldLabel> CurrentFieldLabels(int maxCount)
         {
+            if (_bn != null) return new List<FieldLabel>();   // 網の裏からの絵では、名前の札が球に重なる（issue #3675）
             if (_fieldPlay == null || !Available || _camera == null) return Array.Empty<FieldLabel>();
             var t = _fieldT;
             var candidates = new List<(string Name, bool IsRunner, Vector3 World, float Priority)>();

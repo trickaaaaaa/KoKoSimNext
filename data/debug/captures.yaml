@@ -676,6 +676,39 @@ captures:
     duel_seconds: 2.0
     video: {from: start, to: end, fps: 60}
 
+  # ── 線ぎわのファウルは守備ビューで・バックネット直撃も見せる（issue #3675） ──
+  - id: foul-line-third-3675
+    name: "三塁線のすぐ外を抜けるファウル（issue #3675）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: LineFoulThird
+    duel_seconds: 4.2
+    video: {from: start, to: end, fps: 30}
+
+  - id: foul-line-first-3675
+    name: "一塁線のすぐ外を抜けるファウル（issue #3675）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: LineFoulFirst
+    duel_seconds: 4.2
+    video: {from: start, to: end, fps: 30}
+
+  - id: foul-line-fly-3675
+    name: "三塁線のすぐ外、外野へのファウルフライ（issue #3675）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: LineFoulFly
+    duel_seconds: 5.5
+    video: {from: start, to: end, fps: 30}
+
+  - id: foul-backstop-3675
+    name: "バックネット直撃のファウル（issue #3675）"
+    scenario: of-grounder-norunner-lab
+    manager: home
+    force: BackstopFoul
+    duel_seconds: 4.6
+    video: {from: start, to: end, fps: 30}
+
   - id: fair-liner-1766
     name: "フェアのライナーも打った瞬間に来た線を戻らず、一瞬の溜めの後に飛ぶ（issue #1766 C案・foul-liner-1766 と見比べる）"
     scenario: fair-fly-out-lab

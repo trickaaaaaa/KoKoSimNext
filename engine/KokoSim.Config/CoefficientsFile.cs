@@ -1114,6 +1114,7 @@ public static class CoefficientsLoader
         public double FoulFlyBearingMaxDeg { get; set; } = D.FoulFlyBearingMaxDeg;
         public double FoulViewChaseSeconds { get; set; } = D.FoulViewChaseSeconds;
         public double FoulViewPoleMarginDeg { get; set; } = D.FoulViewPoleMarginDeg;
+        public double FoulViewLineDeg { get; set; } = D.FoulViewLineDeg;
         public double TunnelShareProb { get; set; } = D.TunnelShareProb;
         public double TunnelShareZeroLateralM { get; set; } = D.TunnelShareZeroLateralM;
         public double CatchReachFieldingSlope { get; set; } = D.CatchReachFieldingSlope;
@@ -1272,6 +1273,7 @@ public static class CoefficientsLoader
             FoulFlyBearingMaxDeg = FoulFlyBearingMaxDeg,
             FoulViewChaseSeconds = FoulViewChaseSeconds,
             FoulViewPoleMarginDeg = FoulViewPoleMarginDeg,
+            FoulViewLineDeg = FoulViewLineDeg,
             TunnelShareProb = TunnelShareProb,
             TunnelShareZeroLateralM = TunnelShareZeroLateralM,
             CatchReachFieldingSlope = CatchReachFieldingSlope,

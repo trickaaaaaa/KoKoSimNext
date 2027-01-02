@@ -462,6 +462,9 @@ public sealed record FieldingCoefficients
     /// </summary>
     public double FoulViewPoleMarginDeg { get; init; } = 8.0;
 
+    /// <summary>三塁線・一塁線からこの角度[度]以内を抜ける低いファウルを、守備ビューで見せる（issue #3675・2027-01-02 オーナー決定・表示専用）。0＝出さない。</summary>
+    public double FoulViewLineDeg { get; init; } = 5.0;
+
     /// <summary>
     /// トンネル（股・脇を抜けて球が外野へ行く失策, issue #632）の割合。
     /// <b>捕球エラーの内訳</b>＝失策の総数は変えず、お手玉が減ってトンネルが増える

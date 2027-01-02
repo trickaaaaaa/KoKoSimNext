@@ -75,6 +75,14 @@ public enum ForcedOutcome
     HighFoul,
     /// <summary>打席の初球を「鋭いライナー性のファウル」にする（issue #1766 の撮影用。対決ビューで一瞬で画面の外へ出る当たり）。</summary>
     LinerFoul,
+    /// <summary>打席の初球を「三塁線のすぐ外を抜けるゴロのファウル」にする（issue #3675 の撮影用）。</summary>
+    LineFoulThird,
+    /// <summary>打席の初球を「一塁線のすぐ外を抜けるゴロのファウル」にする（同上）。</summary>
+    LineFoulFirst,
+    /// <summary>三塁線のすぐ外、外野へのファウルフライ（issue #3675）。</summary>
+    LineFoulFly,
+    /// <summary>打席の初球を「低くまっすぐ後ろへ飛んで、バックネットに直接当たるファウル」にする（同上）。</summary>
+    BackstopFoul,
     /// <summary>
     /// 打席の初球を「三遊間（三塁手と遊撃手の間）を抜けるゴロの安打」にする（issue #1591 の撮影用）。
     /// 実際の守備位置で内野を抜け、両側の内野手が追う球を決まった順で探して当てる（乱数を引かない）。

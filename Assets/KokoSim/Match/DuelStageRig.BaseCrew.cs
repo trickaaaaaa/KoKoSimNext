@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using KokoSim.Engine.Match.Field;
+using KokoSim.Engine.Match.Fielding;
 using KokoSim.Engine.Match.Timeline.Playback;
 
 namespace KokoSim.Unity.Match
@@ -75,6 +76,7 @@ namespace KokoSim.Unity.Match
             public int Ump;        // 0=一塁・1=二塁・2=三塁
             public float TStart;   // 演技の開始時刻（判定の時刻 − リード）
             public bool Out;       // true=アウト／false=際どいセーフ
+            public bool Foul;      // 線ぎわのファウル＝両手を上げる（issue #3675）
             public bool Fired;
         }
 
@@ -164,7 +166,7 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private void BuildBaseCallPlan(PlaybackPlay play)
         {
-            _baseCalls.Clear();
+            _baseCalls.Clear(); PlaceLineUmpire(play);
             if (play?.Runners == null || play.Judgements == null) return;
 
             var legs = new List<(int Ump, float T1, bool Out, string Label)>();
@@ -232,6 +234,29 @@ namespace KokoSim.Unity.Match
             return false;
         }
 
+        /// <summary>両手を上げ始める所（タイムの収録の頭からの秒）・塁審が球の通り道から離れて立つ幅[m]。</summary>
+        private const float LineFoulCallOnsetSeconds = 0.55f, LineFoulUmpireClearM = 3.6f, LineFoulUmpireDeepM = 4.5f;
+
+        /// <summary>本塁からこの距離[m]より手前で終わるファウルは、球審だけが身ぶりをする。</summary>
+        private const float BaseUmpireFoulFromM = 15f;
+
+        /// <summary>
+        /// 守備ビューで見せるファウル（issue #3675）: 行方が決まったら、球の行った側の塁審が両手を上げる。線ぎわを抜ける打球では、球の通り道と追う内野手を
+        /// よけて立たせておく。ほかのプレーでは定位置へ戻す。
+        /// </summary>
+        private void PlaceLineUmpire(PlaybackPlay play)
+        {
+            for (int i = 0; i < 3; i += 2) { var s = BaseUmpireSpot(i); SetActorXZ(_baseUmps[i], s.x, s.y); }
+            if (play == null || play.FoulView is FoulViewKind.None or FoulViewKind.Backstop || play.Judgements.Count == 0) return;
+            var last = play.Ball[play.Ball.Count - 1]; var e = last.At(last.T1 - last.T0); int ump = e.X > 0 ? 0 : 2; float x = Mathf.Abs((float)e.X), z = (float)e.Y;
+            if (new Vector2(x, z).magnitude < BaseUmpireFoulFromM) return;
+            _baseCalls.Add(new BaseCall { Ump = ump, TStart = (float)play.Judgements[0].T - BaseCallLeadSeconds, Foul = true });
+            if (play.FoulView != FoulViewKind.LineFoul) return;
+            float off = (x - z) * 0.70711f / Mathf.Max(1f, (x + z) * 0.70711f) * 32.4f;   // 塁審の立つ奥行きで、球が線から外れている幅
+            var move = BaseUnitFoul1B * Mathf.Max(0f, off + LineFoulUmpireClearM - 2.8f) + BaseUnitAlongLine1B * LineFoulUmpireDeepM; var spot = BaseUmpireSpot(ump) + (ump == 2 ? Mirror(move) : move);
+            SetActorXZ(_baseUmps[ump], spot.x, spot.y);
+        }
+
         /// <summary>予定の時刻が来た判定を流す。絶対時刻で判定する＝途中から再生を始めても同じ絵になる。</summary>
         private void FireDueBaseCalls(float t)
         {
@@ -240,10 +265,10 @@ namespace KokoSim.Unity.Match
                 var c = _baseCalls[i];
                 if (c.Fired || t < c.TStart) continue;
                 var a = _baseUmps[c.Ump];
-                var clip = LoadClip(c.Out ? BaseUmpireOutClipName : BaseUmpireSafeClipName);
+                var clip = LoadClip(c.Foul ? TimeoutUmpireClipName : c.Out ? BaseUmpireOutClipName : BaseUmpireSafeClipName);
                 if (a != null && a.Enabled && clip != null)
                 {
-                    float seek = (c.Out ? BaseCallOutOnsetSeconds : BaseCallSafeOnsetSeconds) - BaseCallLeadSeconds;
+                    float seek = (c.Foul ? LineFoulCallOnsetSeconds : c.Out ? BaseCallOutOnsetSeconds : BaseCallSafeOnsetSeconds) - BaseCallLeadSeconds;
                     CrossfadeActorToClip(a, clip, seek + Mathf.Max(0f, t - c.TStart), 0f, BaseCallFadeSeconds);   // 終わったら待機（IdleClip）へ戻る
                     a.Speed = 1f;
                     GroundBaseUmps();   // 判定の頭出しでポーズが変わる＝高さを合わせ直す（issue #3326）

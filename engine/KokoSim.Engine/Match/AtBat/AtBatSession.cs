@@ -698,7 +698,7 @@ public sealed class AtBatSession
     private FoulChase? FoulChaseOf(
         Batting.BattedBall? ball, AtBatContext ctx, IReadOnlyList<Fielder> fielders)
         => ball is { } b && _ctx.CaptureTimeline
-            ? FoulView.Chase(b, ctx.Field, ctx.Aerodynamics, fielders, ctx.Fielding)
+            ? FoulView.Chase(b, ctx.Field, ctx.Aerodynamics, fielders, ctx.Fielding) ?? FoulView.LineChase(b, ctx.Field, ctx.Aerodynamics, fielders, ctx.Fielding)
             : null;
 
     /// <summary>ファウルフライ（issue #830）の打球の Fork 用ストリーム番号（本流の乱数順を変えないための分岐）。</summary>

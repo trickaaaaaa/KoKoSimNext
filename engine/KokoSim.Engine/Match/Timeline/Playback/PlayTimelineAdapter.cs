@@ -112,6 +112,7 @@ public static class PlayTimelineAdapter
             FenceHitPoint = t.FenceHitPoint is { } fenceHit ? new PlaybackVec(fenceHit.X, fenceHit.Z) : null,
             HomeRun = t.HomeRunStyle,
             FoulView = t.FoulView,
+            BackstopHit = t.BackstopHit is { } net ? (net.T, new PlaybackVec(net.At.X, net.At.Z), net.HeightM) : null,
             Caps = caps,
             Judgements = judgements,
         };
@@ -232,6 +233,7 @@ public sealed record EndpointBallSegment : PlaybackBallSegment
 
     // 滞空が必ず通る点（issue #743・本塁打の柵上）。null なら対称な放物線。
     private double? _passU;
+    private double? _endH;   // 終わりの高さ（網・壁に当たる打球。issue #3675）
     private double _passH;
     // ゴロ系の実際の弾み列（issue #759）。null なら種別ごとの決め打ちプロファイル。
     private IReadOnlyList<SegmentHop>? _hops;
@@ -281,6 +283,7 @@ public sealed record EndpointBallSegment : PlaybackBallSegment
         {
             _passU = s.PassFraction is { } pu && pu > 1e-6 && pu < 1 - 1e-6 ? pu : null,
             _passH = Math.Max(0.0, s.PassHeightM),
+            _endH = s.Kind == BallSegmentKind.Flight ? s.EndHeightM : null,
             // 送球にも弾み列を許す（issue #812: 手前で弾む悪送球＝離しの高さから地面へ落ちる）
             _hops = s.Kind is BallSegmentKind.Roll or BallSegmentKind.Bounce or BallSegmentKind.Throw
                     && s.Hops is { Count: > 0 } hs ? hs : null,
@@ -551,6 +554,7 @@ public sealed record EndpointBallSegment : PlaybackBallSegment
                 return 1.7 - 1.1 * u;                          // リリース→やや低め（mock pitch）
             case BallSegmentKind.Flight:
                 if (_passU is { } pu) return PassHeight(u, pu);
+                if (_endH is { } end) return Math.Max(0.0, _launch * (1 - u) + end * u + 4.9 * (T1 - T0) * (T1 - T0) * u * (1 - u));
                 // 打点→頂点ApexHeightM→着地0 の放物線（issue duel-view-fly-leaves-bat-flat-then-rises）。
                 // 線形項 launch·(1−u) で打点から始め、放物線項の振幅を launch/2 だけ削ると頂点はほぼ ApexHeightM
                 // のまま（誤差 launch²/(16·(Apex−launch/2))＝1mの打点・20mの弧で 0.3cm）。launch=0 なら従来式。

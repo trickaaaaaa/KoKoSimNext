@@ -1211,6 +1211,7 @@ public static partial class GameEngine
                 // 初球に指定の結果を起こす強制（ファウル・内野を抜ける安打・悪送球など19種・issue #1074 の撮影用）。それ以外は同一参照＝乱数順・結果は不変
                 return force is Debugging.ForcedOutcome.ChasedFoulFly or Debugging.ForcedOutcome.BigFoul
                                or Debugging.ForcedOutcome.GroundFoul or Debugging.ForcedOutcome.HighFoul or Debugging.ForcedOutcome.LinerFoul
+                               or Debugging.ForcedOutcome.LineFoulThird or Debugging.ForcedOutcome.LineFoulFirst or Debugging.ForcedOutcome.LineFoulFly or Debugging.ForcedOutcome.BackstopFoul
                                or Debugging.ForcedOutcome.ThroughInfieldLeft or Debugging.ForcedOutcome.ThroughInfieldMiddle
                                or Debugging.ForcedOutcome.ThroughInfieldRight or Debugging.ForcedOutcome.SlowHandleGrounder
                                or Debugging.ForcedOutcome.VerySlowHandleGrounder or Debugging.ForcedOutcome.InfieldLineOut
