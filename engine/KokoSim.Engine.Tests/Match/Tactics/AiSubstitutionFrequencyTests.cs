@@ -35,8 +35,8 @@ public sealed class AiSubstitutionFrequencyTests
 
     // 200 試合では ±0.1 揺れて生成の変化だけで E が 0.97 になった（#2056）。400 試合に増やした。
     internal const int GamesPerTier = 400;
-    // A・S の投手交代は1試合0.5回と少なく、目安の下限（A 0.45・S 0.40）に近い。400試合の揺れ（±0.025）では関係の無い変更で割るので、多く測る（±0.011）。
-    private const int GamesForTopTiers = 2000;
+    // C・A・S の投手交代は、目安の下限（C 0.65・A 0.45・S 0.40）に近い。400試合の揺れ（±0.03）では関係の無い変更で割るので、多く測る（±0.012）。
+    private const int GamesNearFloor = 2000;
 
     /// <summary>1校1試合あたりの平均交代回数（投手交代/代打/代走/守備固め）。</summary>
     internal readonly record struct Freq(double Relief, double PinchHit, double PinchRun, double DefSub);
@@ -120,7 +120,7 @@ public sealed class AiSubstitutionFrequencyTests
         for (var i = 0; i < TierPoints.Length; i++)
         {
             var (tier, strength) = TierPoints[i];
-            rows.Add((tier, Measure(strength, tierRank: i, tier is "A" or "S" ? GamesForTopTiers : GamesPerTier, SeedOf(i))));
+            rows.Add((tier, Measure(strength, tierRank: i, tier is "C" or "A" or "S" ? GamesNearFloor : GamesPerTier, SeedOf(i))));
         }
 
         var table = BuildTable(rows);
@@ -132,7 +132,7 @@ public sealed class AiSubstitutionFrequencyTests
             var outDir = Path.Combine(RepoRoot(), "out");
             Directory.CreateDirectory(outDir);
             var path = Path.Combine(outDir, "ai-sub-frequency.md");
-            File.WriteAllText(path, $"# 敵AI交代頻度（1校1試合あたり・{GamesPerTier}試合×両軍・A と S は{GamesForTopTiers}試合）\n\n{table}\n");
+            File.WriteAllText(path, $"# 敵AI交代頻度（1校1試合あたり・{GamesPerTier}試合×両軍・C と A と S は{GamesNearFloor}試合）\n\n{table}\n");
             _out.WriteLine($"written: {path}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -161,7 +161,9 @@ public sealed class AiSubstitutionFrequencyTests
             // 替える場面が減った（5000試合の実測 B 0.63→0.56・A 0.60→0.49・S 0.63→0.48。得点と代打は変わらない）。約8試合に1回の差。
             // S だけ下限 0.40（オーナー決定 2027-01-01・#3617）: 16,000試合の実測で、盗塁の送球の変更の前 0.464・後 0.456（差は揺れの範囲）。
             // もとから下限 0.45 とほとんど差が無く、2000試合の揺れ（±0.011）で関係の無い変更でも割れていた。A は 0.49・B は 0.56 で余裕がある。
-            var floor = tier is "S" ? 0.40 : tier is "B" or "A" ? 0.45 : tier is "C" ? 0.7 : 0.8;
+            // C は下限 0.65（オーナー決定 2027-01-02・PR #3667）: 16,000試合の実測で、併殺の握り替えの変更の前 0.709・後 0.702（差は揺れの範囲）。
+            // もとから下限 0.7 とほとんど差が無く、400試合の測り方では前でも5回に1回は割れていた。
+            var floor = tier is "S" ? 0.40 : tier is "B" or "A" ? 0.45 : tier is "C" ? 0.65 : 0.8;
             Assert.True(f.Relief >= floor && f.Relief <= 2.2, $"投手交代が目安({floor:F2}〜2.2)外: {tier}={f.Relief:F2}\n{table}");
         }
 
