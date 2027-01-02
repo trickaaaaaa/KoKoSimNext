@@ -1378,18 +1378,18 @@ public static class FieldingResolver
     {
         var step = Math.Max(0.005, coeff.InfieldInterceptStepSeconds);
         var read = SoftGrounderReadSeconds(path, coeff);
-        var shortM = double.PositiveInfinity;
+        var left = double.NegativeInfinity;
         var t = path.HangTimeSeconds;
         for (var i = 0; i < MaxInterceptScanSteps && t <= path.SettleAtSeconds + step; i++, t += step)
         {
             var p = path.PositionAt(t);
             if (Math.Sqrt(p.X * p.X + p.Z * p.Z) > coeff.InfieldDepthM) break; // 内野を出た
             if (path.HeightAt(t) > coeff.InfielderReachHeightM) continue;     // グラブが届かない高さ
-            shortM = Math.Min(shortM, BodyShortfallM(f, p, path.HorizontalSpeedAt(t), t, coeff, read));
+            var shortM = BodyShortfallM(f, p, path.HorizontalSpeedAt(t), t, coeff, read);
+            left = Math.Max(left, InfielderRadiusToward(f, p, coeff) - shortM);
             if (shortM <= 0.0) break;
         }
-        var radius = Math.Max(0.0, InfielderRadius(f, coeff));
-        return double.IsPositiveInfinity(shortM) ? -radius : radius - shortM;   // 一度も機会が無かった
+        return double.IsNegativeInfinity(left) ? -Math.Max(0.0, InfielderRadius(f, coeff)) : left;   // 一度も機会が無かった
     }
 
     /// <summary>
@@ -1474,7 +1474,7 @@ public static class FieldingResolver
                 foreach (var f in fielders)
                 {
                     if (!IsInfield(f)) continue;
-                    var radius = Math.Max(0.0, InfielderRadius(f, coeff));
+                    var radius = InfielderRadiusToward(f, p, coeff);
                     if (FielderReachSeconds(f, p, radius, ballSpeed, coeff, read) <= t) return true; // この時刻・位置で捕えられる
                 }
             }
@@ -1512,7 +1512,7 @@ public static class FieldingResolver
             foreach (var f in fielders)
             {
                 if (!IsInfield(f)) continue;
-                var radius = Math.Max(0.0, InfielderRadius(f, coeff));
+                var radius = InfielderRadiusToward(f, p, coeff);
                 var shortfall = FielderReachSeconds(f, p, radius, ballSpeed, coeff, read) - t; // 正=間に合わない。最小=最も惜しかった。
                 if (shortfall < bestShortfall)
                 {
@@ -1561,7 +1561,7 @@ public static class FieldingResolver
             {
                 if (!IsInfield(f) || f.Position == FieldPosition.Pitcher || f.Position == first.Position) continue;
                 if (!anySide && SideOf(f) * firstSide >= 0.0) continue;
-                var radius = Math.Max(0.0, InfielderRadius(f, coeff));
+                var radius = InfielderRadiusToward(f, p, coeff);
                 var shortfall = FielderReachSeconds(f, p, radius, ballSpeed, coeff, read) - t;
                 if (shortfall < bestShortfall)
                 {
@@ -1641,9 +1641,7 @@ public static class FieldingResolver
         var zoneBallTime = new double[n];   // その最接近点を打球が通る時刻
         var zonePoint = new Vector3D[n];    // その最接近点
         var zoneAtGloveHeight = new bool[n]; // zone* がグラブの届く高さの点で更新済みか
-        // 守備範囲・飛びつきリーチは野手ごと（issue #1661: 守備力で半径が変わる）。
-        var cutRadius = new double[n];
-        var diveReach = new double[n];
+        // 守備範囲・飛びつきリーチは野手ごと（issue #1661: 守備力で半径が変わる・#3665: 三塁手と一塁手は線の側だけ狭い）。
         for (var k = 0; k < n; k++)
         {
             gloveTime[k] = double.PositiveInfinity;
@@ -1654,8 +1652,6 @@ public static class FieldingResolver
             zoneDist[k] = double.MaxValue;
             zoneBallTime[k] = path.HangTimeSeconds;
             zonePoint[k] = path.Landing;
-            cutRadius[k] = Math.Max(0.0, InfielderRadius(infield[k], coeff));
-            diveReach[k] = Math.Max(0.0, Math.Min(cutRadius[k], coeff.InfielderDiveReachM));
         }
 
         for (var t = path.HangTimeSeconds; t <= end + step; t += step)
@@ -1679,11 +1675,13 @@ public static class FieldingResolver
                 else if (!zoneAtGloveHeight[k] && dist < zoneDist[k])
                 { zoneDist[k] = dist; zoneBallTime[k] = tt; zonePoint[k] = p; }
                 if (aboveGlove) continue;
+                var cutRadius = InfielderRadiusToward(f, p, coeff);
+                var diveReach = Math.Max(0.0, Math.Min(cutRadius, coeff.InfielderDiveReachM));
                 if (double.IsPositiveInfinity(cutTime[k]))
                 {
                     // 頭上抜け判定（InfielderCanCutOff）と**同じ式**（投手の追加反応遅延込み）。あちらが
                     // 「抜けていない」と言った打球は、必ずここで誰かが触れる時刻・点を持つ＝2つの判定が食い違わない。
-                    if (FielderReachSeconds(f, p, cutRadius[k], ballSpeed, coeff, read) <= tt)
+                    if (FielderReachSeconds(f, p, cutRadius, ballSpeed, coeff, read) <= tt)
                     {
                         cutTime[k] = tt;
                         cutPoint[k] = p;
@@ -1693,7 +1691,7 @@ public static class FieldingResolver
                 {
                     // 処理点・処理時刻の候補（issue fielder-body-far-from-ball-at-catch）: 体が「飛びつきの
                     // 実効リーチ」まで球に寄れた最初の時刻。守備範囲の半径は「内野を抜けるか」の判定にだけ残す。
-                    if (FielderReachSeconds(f, p, diveReach[k], ballSpeed, coeff, read) <= tt)
+                    if (FielderReachSeconds(f, p, diveReach, ballSpeed, coeff, read) <= tt)
                     {
                         bodyTime[k] = tt;
                         bodyPoint[k] = p;
@@ -1868,6 +1866,28 @@ public static class FieldingResolver
         => f.Attributes.InfielderFieldingRadiusM(
             coeff.InfielderFieldingRadiusM, coeff.InfielderFieldingRadiusSlopeMPerPoint,
             coeff.InfielderFieldingRadiusFloorM, coeff.InfielderFieldingRadiusCapM);
+
+    /// <summary>
+    /// 打球の通る点 <paramref name="p"/> に対する守備範囲[m]（issue #3665）。三塁手・一塁手は、自分よりファウルライン寄りを
+    /// 通る打球だけ <see cref="FieldingCoefficients.ThirdBaseLineSideReachCutM"/>／
+    /// <see cref="FieldingCoefficients.FirstBaseLineSideReachCutM"/> を引く。ほかの内野手と反対の側は <see cref="InfielderRadius"/> のまま。
+    /// 「内野を抜けるか」と「誰がどこで触れるか」の全部がこの入口を通る＝2つの判定が食い違わない。
+    /// </summary>
+    internal static double InfielderRadiusToward(Fielder f, Vector3D p, FieldingCoefficients coeff)
+    {
+        var radius = Math.Max(0.0, InfielderRadius(f, coeff));
+        var cut = f.Position switch
+        {
+            FieldPosition.ThirdBase => coeff.ThirdBaseLineSideReachCutM,
+            FieldPosition.FirstBase => coeff.FirstBaseLineSideReachCutM,
+            _ => 0.0,
+        };
+        return cut > 0.0 && IsLineSideOf(f, p) ? Math.Max(0.0, radius - cut) : radius;
+    }
+
+    // 本塁から見た角度が、野手の立つ位置よりファウルライン寄りか（野手と同じ側だけ）。
+    private static bool IsLineSideOf(Fielder f, Vector3D p)
+        => p.X * f.Location.X > 0.0 && Math.Abs(p.X) * f.Location.Z > Math.Abs(f.Location.X) * p.Z;
 
     /// <summary>
     /// 空中で捕れなかった打球（＝安打）の解決。着地後の転がり → 回収 → 各塁への送球 vs 打者走者。

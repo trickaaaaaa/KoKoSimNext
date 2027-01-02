@@ -704,6 +704,10 @@ fielding:
   infielder_fielding_radius_slope_m_per_point: 0.027  # 守備1点あたりの増減[m]。叩き台: 守備20/80でおおよそ±0.8m
   infielder_fielding_radius_floor_m: 3.4  # 守備が低くてもここまでしか狭まらない
   infielder_fielding_radius_cap_m: 5.0    # 守備が高くてもここまでしか広がらない
+  # 三塁手・一塁手の守備範囲を、線の側だけ縮める量[m]（issue #3665・2027-01-02 オーナー決定）。線まで横に3.95m＝範囲の内側なので、
+  # 縮めないと線の上の強い打球もほとんど捕れて、三塁線を抜けるゴロが約17試合に1本しか出なかった。守備位置と三遊間の側は変えない
+  third_base_line_side_reach_cut_m: 1.6
+  first_base_line_side_reach_cut_m: 1.2
   infielder_dive_reach_m: 2.0       # 飛びつきの実効リーチ（体の中心→捕球点）。半径で触れると判定した打球の処理点・処理時刻は体がここまで寄れた時刻で採る（体が3〜4m離れたまま捕球・送球しない）
   chopper_wait_factor: 0.55  # issue #1789（2026-11-29・オーナー承認 案R）: 0.85→0.55（内野安打の締め）。旧値の経緯→ issue #1685: 0.55→0.85。高く弾んだ打球は落ちてくるのを待つ＝内野安打の起き方の一つ。1.0（地面まで）は待ちすぎ（旧 0.55）。高バウンド（チョッパー）で野手が待たされる時間の係数（内野安打に効く）
   infield_intercept_step_seconds: 0.02  # 内野境界の通過時刻を求める走査刻み

@@ -660,6 +660,24 @@ scenarios:
     outs: 0
     seed: 2026041440 # issue #3651
 
+  - id: third-line-through-lab
+    name: 守備検証・三塁線を抜けるゴロ（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 2027017690 # issue #3665
+
+  - id: first-line-through-lab
+    name: 守備検証・一塁線を抜けるゴロ（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 2027017038 # issue #3665
+
   - id: second-base-hustle-lab
     name: 走塁検証・打者が二塁まで行き、送球と競って滑り込む（1回表無死）
     away: { school: "AI:tier=C", score: 0 }
