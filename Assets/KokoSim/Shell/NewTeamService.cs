@@ -270,7 +270,7 @@ namespace KokoSim.Unity.Shell
             if (anyRetired) TutorialService.Raise(KokoSim.Engine.Career.TutorialScene.SummerRetirement);
             NewTeamService.Open(transition);
             // 引退で枠の大半が穴になった前チームのスタメンは捨てる（issue #955・第18週の発足と同じ）。
-            if (anyRetired) GameSession.Current.LastLineup = null;
+            if (anyRetired) GameSession.Current.ForgetLineups();
             return true;
         }
     }

@@ -151,6 +151,8 @@
     border-color: var(--sbk-patch-line);
     border-radius: var(--sbk-r-patch);
 }
+/* 背番号の無い部員: 布を出さず「—」だけ（幅は布と同じ＝列がそろう） */
+.sbk-patch-none { width: 30px; font-size: 14px; color: var(--tx-1); -unity-text-align: middle-center; margin: 0; padding: 0; flex-shrink: 0; }
 
 /* ── PositionChip：守備位置チップ（高さ30・15px。系統で色分け。ボタンとして押せる） ── */
 .sbk-pos {

@@ -221,10 +221,13 @@ namespace KokoSim.Unity.Lineup
         // カテゴリ別指標のメモ（並べ替えキー・比較カードで共用。null＝未集計）。
         private readonly PlayerStrength[] _strength;
 
-        // 出場登録できる選手＝ベンチ入り（背番号1〜20。設計書06 §3.3b）のロスターindex。
+        // 編成しているチーム（練習試合だけBチームがある・issue #3662）。
+        private readonly PracticeTeam _team;
+
+        // 出場登録できる選手＝ベンチ入り（背番号1〜20。設計書06 §3.3b）のロスターindex。Bチームは部員全員。
         // スタメン・控えはすべてこの集合からしか選べない（ベンチ外は候補に出さない）。
         private readonly List<int> _eligible;
-        private readonly bool _shortage;   // ベンチ入りが9人未満＝打順を組めない（確定を塞ぐ）
+        private readonly bool _shortage;   // 選べる選手が9人未満＝打順を組めない（確定を塞ぐ）
 
         // 打順（9スロット）：各スロットのロスターindexと守備位置。
         private readonly int[] _idx = new int[9];
@@ -250,18 +253,24 @@ namespace KokoSim.Unity.Lineup
         private int _hovered = -1;
         private int _tab;
 
-        public LineupSettingState()
+        public LineupSettingState(PracticeTeam team = PracticeTeam.A)
         {
+            _team = team;
             _roster = RosterService.Active;
             _strength = new PlayerStrength[_roster.Count];
-            var benchIn = Enumerable.Range(0, _roster.Count).Where(i => _roster[i].UniformNumber >= 1).ToList();
+            var benchIn = Enumerable.Range(0, _roster.Count)
+                .Where(i => team == PracticeTeam.B || _roster[i].UniformNumber >= 1).ToList();
             // ベンチ入りが9人に満たない編成では打順を組めない。画面は従来通り全部員で描いたうえで確定を塞ぎ、
             // メンバー設定でベンチ入りを増やしてもらう（不正な LineupSpec はエンジンが弾く）。
             _shortage = benchIn.Count < 9;
             _eligible = _shortage ? Enumerable.Range(0, _roster.Count).ToList() : benchIn;
             var spent = KokoSim.Unity.Shell.PlayerMatchResolver.PlayersAtWeeklyPitchLimit();
             foreach (var i in _eligible) if (spent.Contains(_roster[i].Id)) _spent.Add(i);
-            if (!TryRestoreLastLineup()) SeedFromUniformNumbers();
+            var gs = KokoSim.Unity.Shell.GameSession.Current;
+            var restored = team == PracticeTeam.B
+                ? TryRestore(gs.LastPracticeBLineup) || TryRestore(PracticeBTeamLineup.Seed(_roster, Coeff))
+                : TryRestore(gs.LastLineup);
+            if (!restored) SeedFromUniformNumbers();
             ReplaceSpentStarter();
         }
 
@@ -290,11 +299,9 @@ namespace KokoSim.Unity.Lineup
         // 照合・穴埋め・DHの畳み・守備網羅の確認は engine の純関数 LineupRestorer が単一ソース。
         // 穴埋めの順位は自動シードと同じ（打順＝打撃力順・投手枠＝投手力順）を渡す。
         // ベンチ入り9人未満（_shortage）は従来どおり全部員で描いて確定を塞ぐだけなので復元しない。
-        private bool TryRestoreLastLineup()
+        private bool TryRestore(LineupMemory memory)
         {
-            if (_shortage) return false;
-            var memory = KokoSim.Unity.Shell.GameSession.Current.LastLineup;
-            if (memory == null) return false;
+            if (_shortage || memory == null) return false;
             var eligible = new HashSet<int>(_eligible);
             var r = LineupRestorer.Restore(
                 memory, _roster, eligible.Contains, ByBatting().ToList(), ByPitching().ToList());
@@ -379,7 +386,7 @@ namespace KokoSim.Unity.Lineup
             return ByPitching().First(i => !InOrder(i));
         }
 
-        // 候補列挙は常にベンチ入りのみ（自動シード・控え一覧・ToLineupSpec の控えが全部これを通る）。
+        // 候補列挙は常に _eligible だけ（自動シード・控え一覧・ToLineupSpec の控えが全部これを通る）。
         // 並べ替えキーは枠の用途に合わせる（issue #270／#30 で「選手個人の総合ランク」は廃止済み）。
         // 打順・控え＝打撃力、投手枠＝投手力。指標はカテゴリ別ランクと同じ単一ソース。
         private IEnumerable<int> ByBatting() =>
@@ -390,9 +397,10 @@ namespace KokoSim.Unity.Lineup
 
         // 控え（名簿・控え一覧の表示）は背番号順。プレイヤーがメンバー設定で振った番号が
         // そのまま控えの優先度＝継投順・代打順になる（オーナー決定 2026-07-26, issue #270）。
-        // ベンチ入り9人未満の異常編成では背番号なし（0）が混じるので末尾へ送る。
+        // 背番号なし（Bチームのベンチ外・ベンチ入り9人未満の異常編成）は末尾へ、メンバー設定のベンチ外の列と同じ打撃力順で送る。
         private IEnumerable<int> ByUniformNumber() =>
-            _eligible.OrderBy(i => _roster[i].UniformNumber == 0 ? int.MaxValue : _roster[i].UniformNumber);
+            _eligible.Where(i => _roster[i].UniformNumber > 0).OrderBy(i => _roster[i].UniformNumber)
+                .Concat(ByBatting().Where(i => _roster[i].UniformNumber == 0));
 
         // カテゴリ別指標はロスターが変わらない限り不変なので1度だけ集計する（並べ替えのたびに再計算しない）。
         private PlayerStrength Strength(int index)
@@ -474,7 +482,7 @@ namespace KokoSim.Unity.Lineup
         public void ClickBench(int idx)
         {
             if (idx < 0 || idx >= _roster.Count) return;
-            if (!_eligible.Contains(idx)) return;   // ベンチ外は出場登録できない（安全網。候補にも出していない）
+            if (!_eligible.Contains(idx)) return;   // Aチームと公式戦は、ベンチ外を出場登録できない（安全網。候補にも出していない）
             if (_pickKind == PickKind.SlotPosition) ClearPick();   // 守備位置ピックとは排他
             if (_picked < 0) { _picked = idx; _pickKind = PickKind.OrderPlayer; return; }
             if (_picked == idx) { ClearPick(); return; }
@@ -731,7 +739,10 @@ namespace KokoSim.Unity.Lineup
                 DhSlot: _usesDh ? DhSlot : -1,
                 StartingPitcher: _usesDh && _spIdx >= 0 ? _roster[_spIdx] : null,
                 Reserves: reserves,
-                Name: KokoSim.Unity.Shell.NationService.ManagerSchoolDisplayName);
+                Name: KokoSim.Unity.Shell.NationService.ManagerSchoolDisplayName)
+            {
+                AllowsUnregistered = _team == PracticeTeam.B,
+            };
         }
 
         // ── View 構築 ──
@@ -793,7 +804,9 @@ namespace KokoSim.Unity.Lineup
         {
             var v = new LineupSettingView { Tab = _tab, DhMode = DhMode, UsesDh = _usesDh, CanConfirm = CanConfirm };
             if (_shortage)
-                v.WarnText = "ベンチ入りが9人未満です。メンバー設定で背番号を割り当ててください。";
+                v.WarnText = _team == PracticeTeam.B
+                    ? "部員が9人未満です。"
+                    : "ベンチ入りが9人未満です。メンバー設定で背番号を割り当ててください。";
             else if (!CoversAllPositions)
                 v.WarnText = "守備位置が9ポジションを網羅していません。「守」チップの入替で直してください。";
             else if (StarterIsSpent)

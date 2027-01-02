@@ -9,6 +9,9 @@ public sealed record PracticeMatchCoefficients
     /// <summary>1試合あたりの費用[万円]（<see cref="Career.Manager.Funds"/> から減算）。</summary>
     public double Cost { get; init; } = 1.0;
 
+    /// <summary>1週間に行える練習試合の数（issue #3662・2027-01-02 オーナー決定で 1→2）。</summary>
+    public int MatchesPerWeek { get; init; } = 2;
+
     /// <summary>同格・名声0のときの受諾確率。</summary>
     public double BaseAccept { get; init; } = 0.80;
 

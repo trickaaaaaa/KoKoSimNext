@@ -130,10 +130,13 @@ public sealed class SaveState
     /// <summary>監督の1年の記録（年度の始めの値・その年のイベント・次の週に出す大敗の話。issue #3571・v66）。旧セーブは空。</summary>
     public Career.ManagerYearLog ManagerYear { get; set; } = new();
     /// <summary>
-    /// 最後に練習試合を消化した絶対週（未消化は null）。「週1回まで」の判定を保存→読込で消さないための値。
+    /// 最後に練習試合を消化した絶対週（未消化は null）。週の試合数の判定を保存→読込で消さないための値。
     /// v36 で追加（issue #1114）。
     /// </summary>
     public int? PracticeLastPlayedWeek { get; set; }
+
+    /// <summary>その週に消化した練習試合の数（issue #3662・v67）。週に1回だった頃のセーブは、消化していれば1。</summary>
+    public int PracticePlayedInLastWeek { get; set; }
 
     // --- 全国（materialize 済みロスターのみ。学校・県は再生成） ---
     public List<AiSchoolRoster> NationRosters { get; set; } = new();
@@ -471,6 +474,9 @@ public sealed class SaveState
     /// 選手IDで持つ純データ。<b>null＝まだ一度も確定していない</b>（v13 以前のセーブは常に null＝自動シード）。
     /// </summary>
     public LineupMemory? LastLineup { get; set; }
+
+    /// <summary>練習試合のBチームで前に確定したスタメン（issue #3662・v67）。null＝まだ一度も確定していない。</summary>
+    public LineupMemory? LastPracticeBLineup { get; set; }
 
     /// <summary>
     /// 自校のチームの勢い段階（issue #863・v24）。大会の進行状態として持つ＝大会中に保存→再開しても

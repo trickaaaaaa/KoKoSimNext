@@ -358,7 +358,7 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public static KokoSim.Engine.Season.LineupSpec UsableLineup()
         {
-            var lineup = GameSession.Current.Lineup;
+            var lineup = GameSession.Current.LineupForPendingMatch;
             return lineup != null && RosterTeamBuilder.IsStillRegistrable(lineup, RosterService.Active) ? lineup : null;
         }
     }

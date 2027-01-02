@@ -519,6 +519,7 @@ public static class CoefficientsLoader
         public int PickCount { get; set; } = D.PickCount;
         public double PickMinAccept { get; set; } = D.PickMinAccept;
         public double PickLikelyAccept { get; set; } = D.PickLikelyAccept;
+        public int MatchesPerWeek { get; set; } = D.MatchesPerWeek;
 
         public PracticeMatchCoefficients ToModel() => new()
         {
@@ -531,6 +532,7 @@ public static class CoefficientsLoader
             PickCount = PickCount,
             PickMinAccept = PickMinAccept,
             PickLikelyAccept = PickLikelyAccept,
+            MatchesPerWeek = MatchesPerWeek,
         };
     }
 

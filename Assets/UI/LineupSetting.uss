@@ -31,6 +31,8 @@
 .lu-root .lu-head__title { font-size: 30px; letter-spacing: 3.6px; color: var(--sbk-text); margin-right: 20px; }
 .lu-root .lu-head__match { font-size: 15px; color: var(--tx-1); margin-right: 16px; }
 .lu-root .lu-head__opp { font-size: 15px; color: var(--sbk-text); }
+.lu-root .lu-head__team { display: none; margin-left: 24px; }
+.lu-root .lu-head__team--on { display: flex; }
 .lu-root .lu-head__spacer { flex-grow: 1; }
 .lu-root .lu-head__cap { font-size: 14px; color: var(--tx-1); margin-right: 10px; }
 .lu-root .lu-head__rank { flex-direction: row; align-items: center; }

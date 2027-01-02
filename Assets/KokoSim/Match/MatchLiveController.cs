@@ -1821,7 +1821,7 @@ namespace KokoSim.Unity.Match
                 var idx = i;
                 var row = new VisualElement();
                 row.AddToClassList("bench-row");
-                row.Add(MakeLabel(NumText(p.UniformNumber), "num-badge", "num-badge--sm", "f-num"));
+                row.Add(SideNumber(p.UniformNumber, "num-badge", "num-badge--sm", "f-num"));
                 row.Add(MakeLabel(p.Name, "bench-row__name"));
                 if (p.Grade > 0)
                 {
@@ -5788,27 +5788,27 @@ namespace KokoSim.Unity.Match
             {
                 pitcherHost.Clear();
                 pitcherHost.Add(BuildPitcherRow(team.Pitcher, defending));
-                // 控え（ベンチ入り＝背番号ありのメンバのみ。ベンチ外は出さない）。控えは1本の名簿なので
-                // そのまま背番号の昇順で並べる（issue #381）。投手として置かれている控えも同じ行の作り
+                // 控えは1本の名簿なので、そのまま背番号の昇順で並べる（issue #381）。背番号の無い控えは練習試合の
+                // Bチームにだけ居て、末尾へ名簿順に並ぶ（issue #3662）。投手として置かれている控えも同じ行の作り
                 //（背番号・名前・調子）で、材料だけ投手側の観測から引く。
-                var benchRows = new List<(int Number, VisualElement Row)>();
+                var benchRows = new List<(int Key, VisualElement Row)>();
                 foreach (var b in team.Reserves)
                 {
-                    if (b.Number <= 0) continue;
-                    var asPitcher = FindReservePitcher(team, b.Number);
-                    benchRows.Add((b.Number, asPitcher is null
+                    var asPitcher = FindReservePitcher(team, b);
+                    benchRows.Add((b.Number > 0 ? b.Number : 1000 + benchRows.Count, asPitcher is null
                         ? BuildBenchRow(b.Number, b.Name, b.SourceId, b.ConditionValue, schoolId)
                         : BuildBenchRow(asPitcher.Number, asPitcher.Name, asPitcher.SourceId, asPitcher.ConditionValue, schoolId)));
                 }
                 if (benchRows.Count > 0)
                 {
-                    benchRows.Sort((a, c) => a.Number.CompareTo(c.Number));
+                    benchRows.Sort((a, c) => a.Key.CompareTo(c.Key));   // 背番号の無い者どうしは名簿の順のまま
                     var head = new VisualElement();
                     head.AddToClassList("mside-bench-head");
                     head.Add(MakeLabel("控え", "mside-bench-head__t"));
                     head.Add(MakeLabel(benchRows.Count + "人", "mside-bench-head__t"));
                     pitcherHost.Add(head);
-                    foreach (var r in benchRows) pitcherHost.Add(r.Row);
+                    var rows = BenchRowsHost(pitcherHost, benchRows.Count);
+                    foreach (var r in benchRows) rows.Add(r.Row);
                 }
             }
         }
@@ -5826,7 +5826,7 @@ namespace KokoSim.Unity.Match
             // 退いた選手（←旧選手名）は出さない＝名前の幅を食って入った選手の名前が切れるため。
             // 交代は交代テロップ（#920）と速報の1行（高速中）で見せる（issue #947・監督決定）。
             row.Add(MakeLabel(SideName(s.Name), "mside-row__name"));   // フルネーム
-            row.Add(MakeLabel(NumText(s.Number), "mside-num", "f-body-bd"));
+            row.Add(SideNumber(s.Number, "mside-num", "f-body-bd"));
             var face = new ConditionFace();
             face.Set(_statsProvider.ConditionOf(schoolId, s.SourceId, s.ConditionValue, s.Name));
             row.Add(face);
@@ -5861,12 +5861,32 @@ namespace KokoSim.Unity.Match
         /// <summary>
         /// その控えが投手として置かれているか（issue #381）。控えは1本の名簿で、
         /// <c>ReservePitchers</c> はそのうち投手枠の者を投手行の材料つきで別に持つ観測データ。
-        /// 突き合わせは背番号（ベンチ入りは1〜20で一意）。置かれていなければ null。
+        /// 突き合わせは選手ID（背番号の無い控えが何人も居るBチームで取り違えない・issue #3662）。IDの無い選手は背番号と名前。
+        /// 置かれていなければ null。
         /// </summary>
-        private static LivePitcherToday FindReservePitcher(LiveTeamSnapshot team, int number)
+        private static LivePitcherToday FindReservePitcher(LiveTeamSnapshot team, LiveBatterSlot reserve)
         {
-            foreach (var p in team.ReservePitchers) if (p.Number == number) return p;
+            foreach (var p in team.ReservePitchers)
+                if (p.SourceId == reserve.SourceId && p.Number == reserve.Number && p.Name == reserve.Name) return p;
             return null;
+        }
+
+        /// <summary>欄の下の余白に収まる控えの人数（ベンチ入り20人から打順の9人を除いた、公式戦でいちばん多い人数）。</summary>
+        private const int BenchRowsThatFit = UniformNumberAssigner.BenchSize - 9;
+
+        // 控えの行の入れ物。公式戦の人数までは欄へ直に並べ、Bチーム（部員全員が控え）で入りきらないときだけ送れるようにする。
+        // 欄は打席ごとに作り直すので、送った位置は欄が覚えておいて戻す。
+        private VisualElement BenchRowsHost(VisualElement column, int count)
+        {
+            column.EnableInClassList("mlive-pitcher-host--scroll", count > BenchRowsThatFit);
+            if (count <= BenchRowsThatFit) return column;
+            var scroll = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
+            scroll.AddToClassList("mside-bench-scroll");
+            var at = column.userData is float y ? y : 0f;
+            scroll.RegisterCallback<GeometryChangedEvent>(_ => { if (at > 0f) scroll.scrollOffset = new Vector2(0f, at); });
+            scroll.verticalScroller.valueChanged += v => { at = v; column.userData = v; };
+            column.Add(scroll);
+            return scroll;
         }
 
         // 控えの行: 背番号の箱 | 名前(フルネーム) | 調子の顔。守備位置は出さない。代打・代走・守備固めの候補。
@@ -5874,7 +5894,7 @@ namespace KokoSim.Unity.Match
         {
             var row = new VisualElement();
             row.AddToClassList("mside-bench");
-            row.Add(MakeLabel(NumText(number), "mside-bench__num", "f-num"));
+            row.Add(SideNumber(number, "mside-bench__num", "f-num"));
             row.Add(MakeLabel(SideName(name), "mside-bench__name"));
             var face = new ConditionFace();
             face.Set(_statsProvider.ConditionOf(schoolId, sourceId, conditionValue, name));
@@ -5906,7 +5926,7 @@ namespace KokoSim.Unity.Match
             if (letters >= 6) name.AddToClassList("mside-pitcher__name--xlong");
             else if (letters == 5) name.AddToClassList("mside-pitcher__name--long");
             row.Add(name);
-            row.Add(MakeLabel(NumText(p.Number), "mside-num", "f-body-bd"));
+            row.Add(SideNumber(p.Number, "mside-num", "f-body-bd"));
             var count = new VisualElement();
             count.AddToClassList("mside-pitcher__count");
             countLabel = MakeLabel(pitches.ToString(), "mside-pitcher__n", "f-num-bd");
@@ -6406,6 +6426,14 @@ namespace KokoSim.Unity.Match
 
         // 背番号テキスト（0＝番号なしは空表示）。
         private static string NumText(int n) => n > 0 ? n.ToString() : "";
+
+        // 一覧の背番号の箱。背番号の無い選手（練習試合のBチーム・issue #3662）は箱を出さず「—」だけ。
+        private static Label SideNumber(int n, params string[] classes)
+        {
+            var label = MakeLabel(n > 0 ? NumText(n) : "—", classes);
+            label.EnableInClassList("num-none", n <= 0);
+            return label;
+        }
 
         // ── スクショ用（決定論シーク不要：進行状態を外部から操作するフックだけ提供） ──
         public MatchProgression Progression => _prog;

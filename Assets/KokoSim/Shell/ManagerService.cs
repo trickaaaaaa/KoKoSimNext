@@ -339,6 +339,7 @@ namespace KokoSim.Unity.Shell
             s.ManagerPowerhouseSchoolId = _yearPowerhouseSchoolId;
             s.ManagerYear = new ManagerYearLog { Start = _year.Start, Marks = new List<ManagerYearMark>(_year.Marks), PendingBigLoss = _year.PendingBigLoss };
             s.PracticeLastPlayedWeek = _practice?.LastPlayedWeek;
+            s.PracticePlayedInLastWeek = _practice?.LastPlayedWeek is int played ? _practice.PlayedIn(played) : 0;
         }
 
         /// <summary>セーブ復元: 監督メタ・施設・年契約・成長ガードを据える（練習スケジューラは作り直して最終消化週だけ戻す）。</summary>
@@ -360,7 +361,7 @@ namespace KokoSim.Unity.Shell
             _year = s.ManagerYear ?? new ManagerYearLog();
             YearSummaryService.Clear();
             _practice = null;
-            if (s.PracticeLastPlayedWeek.HasValue) Practice.Restore(s.PracticeLastPlayedWeek);
+            if (s.PracticeLastPlayedWeek.HasValue) Practice.Restore(s.PracticeLastPlayedWeek, s.PracticePlayedInLastWeek);
             ContractRenewalService.Clear();
             LastGrowthNotices = System.Array.Empty<ManagerGrowthNotice>();
         }

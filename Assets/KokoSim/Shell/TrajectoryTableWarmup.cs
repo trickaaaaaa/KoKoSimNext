@@ -123,7 +123,7 @@ namespace KokoSim.Unity.Shell
                 var opponent = session.PracticeOpponent;
                 if (opponent == null) return null;
                 var practiceRng = PracticeMatchScheduler.MatchRngAfterAcceptance(
-                    GameSession.PracticeMatchRng(opponent.Id, session.PracticeWeek));
+                    GameSession.PracticeMatchRng(opponent.Id, session.PracticeWeek), session.PracticeGameInWeek);
                 return WeatherModel.SampleForMatch(practiceRng.Fork(2), coefficients).TemperatureC;
             }
             var runner = session.Runner;

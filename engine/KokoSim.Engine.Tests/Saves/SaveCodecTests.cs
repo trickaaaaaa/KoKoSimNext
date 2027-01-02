@@ -904,6 +904,41 @@ public sealed class SaveCodecTests
         Assert.Equal(4, s.LastLineup.DhSlot);
     }
 
+    // 練習試合のBチームの記憶と、その週の試合数（issue #3662・v67）。
+    [Fact]
+    public void PracticeBTeamLineup_AndMatchesThisWeek_RoundTrip()
+    {
+        var state = SaveTestFixtures.BuildRichState();
+        Assert.True(SaveCodec.TryDeserialize(SaveCodec.Serialize(state), out var s, out var err), err);
+
+        Assert.Equal(state.LastPracticeBLineup!.PlayerIds, s.LastPracticeBLineup!.PlayerIds);
+        Assert.Equal(state.LastPracticeBLineup.Positions, s.LastPracticeBLineup.Positions);
+        Assert.Null(s.LastPracticeBLineup.StartingPitcherId);
+        Assert.NotEqual(s.LastLineup!.PlayerIds, s.LastPracticeBLineup.PlayerIds);
+        Assert.Equal(2, s.PracticePlayedInLastWeek);
+    }
+
+    // v66 以前は週に1回＝消化済みの週があれば1試合。Bチームの記憶は無い。
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void V66Save_WithoutPracticeBTeam_StillLoads(bool playedOnce, int expected)
+    {
+        var state = SaveTestFixtures.BuildRichState();
+        if (!playedOnce) state.PracticeLastPlayedWeek = null;
+        state.LastPracticeBLineup = null;
+        var json = SaveCodec.Serialize(state);
+        var v66 = json.Replace(",\"practicePlayedInLastWeek\":2", "").Replace(",\"lastPracticeBLineup\":null", "")
+            .Replace($"\"version\":{SaveCodec.CurrentVersion}", "\"version\":66");
+        Assert.DoesNotContain("practicePlayedInLastWeek", v66);
+        Assert.DoesNotContain("lastPracticeBLineup", v66);
+
+        Assert.True(SaveCodec.TryDeserialize(v66, out var s, out var err), err);
+        Assert.Equal(expected, s.PracticePlayedInLastWeek);
+        Assert.Null(s.LastPracticeBLineup);
+        Assert.NotNull(s.LastLineup);   // 公式戦の記憶はそのまま
+    }
+
     [Fact]
     public void LastLineup_Null_RoundTripsAsNull()
     {

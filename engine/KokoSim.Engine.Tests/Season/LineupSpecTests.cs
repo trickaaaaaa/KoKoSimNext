@@ -207,6 +207,26 @@ public sealed class LineupSpecTests
         Assert.Throws<ArgumentException>(() => RosterTeamBuilder.BuildFromLineup(spec));   // 使うと例外になる組み合わせ
     }
 
+    // 練習試合のBチーム（issue #3662）: 背番号の無い部員も、決めたとおりの打順・守備位置・控えで出られる。
+    [Fact]
+    public void UnregisteredPlayers_CanPlay_WhenTheSpecAllowsThem()
+    {
+        var order = StandardOrder(out _);
+        order[2] = order[2] with { Player = Dp(30, "ベンチ外の先発", number: 0) };
+        var reserve = Dp(31, "ベンチ外の控え", number: 0);
+        var spec = new LineupSpec(order, Reserves: new List<DevelopingPlayer> { reserve }) { AllowsUnregistered = true };
+        var active = order.Select(s => s.Player).Append(reserve).ToList();
+
+        Assert.True(RosterTeamBuilder.IsStillRegistrable(spec, active));
+        var team = RosterTeamBuilder.BuildFromLineup(spec);
+        Assert.Equal(30, team.BattingOrder[2].SourceId);
+        Assert.Equal(order[2].Position, team.BattingOrder[2].Position);
+        Assert.Equal(31, Assert.Single(team.Reserves).SourceId);
+
+        Assert.False(RosterTeamBuilder.IsStillRegistrable(spec, active.Skip(1)));   // 引退・卒業した選手が居れば使わない
+        Assert.False(RosterTeamBuilder.IsStillRegistrable(spec with { AllowsUnregistered = false }, active));
+    }
+
     [Fact]
     public void IsStillRegistrable_FalseWhenAPlayerLeftTheClub()
     {

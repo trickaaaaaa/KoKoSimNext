@@ -18,7 +18,7 @@ namespace KokoSim.Engine.Season;
 public static class RosterTeamBuilder
 {
     // 野手8守備位置（投手を除く）。StrengthTeamFactory.FieldSlots と同順。
-    private static readonly FieldPosition[] FieldSlots =
+    internal static readonly FieldPosition[] FieldSlots =
     {
         FieldPosition.Catcher, FieldPosition.FirstBase, FieldPosition.SecondBase,
         FieldPosition.ThirdBase, FieldPosition.Shortstop, FieldPosition.LeftField,
@@ -131,7 +131,7 @@ public static class RosterTeamBuilder
     /// 全員の適性が同値（既定50）などで割当が同点の場合は、探索順の性質上 fielders[i]→FieldSlots[i]
     /// （割当前の既定順）が選ばれる。
     /// </summary>
-    private static int[] AssignFieldPositions(IReadOnlyList<DevelopingPlayer> fielders, FieldingCoefficients coeff)
+    internal static int[] AssignFieldPositions(IReadOnlyList<DevelopingPlayer> fielders, FieldingCoefficients coeff)
     {
         var n = FieldSlots.Length;
         var m = Math.Min(fielders.Count, n);
@@ -187,7 +187,7 @@ public static class RosterTeamBuilder
         var referenced = spec.BattingOrder.Select(s => s.Player)
             .Concat(spec.StartingPitcher != null ? new[] { spec.StartingPitcher } : Array.Empty<DevelopingPlayer>())
             .Concat(spec.Reserves ?? Array.Empty<DevelopingPlayer>());
-        return referenced.All(p => p.UniformNumber >= 1 && members.Contains(p));
+        return referenced.All(p => (spec.AllowsUnregistered || p.UniformNumber >= 1) && members.Contains(p));
     }
 
     /// <summary>
@@ -219,8 +219,9 @@ public static class RosterTeamBuilder
 
         // ベンチ入り検証（設計書06 §3.3b: 背番号1〜20＝ベンチ入り・0＝ベンチ外）。
         // 出場登録（スタメン／先発／控え）はベンチ入り選手のみ。UIが防ぐが安全網としてここで弾く。
+        // 練習試合のBチームだけは全部員から選べる（issue #3662）。
         var benchOut = referenced.Where(p => p.UniformNumber < 1).Select(p => p.Name).Distinct().ToList();
-        if (benchOut.Count > 0)
+        if (benchOut.Count > 0 && !spec.AllowsUnregistered)
             throw new ArgumentException(
                 "ベンチ外（背番号なし）の選手は出場登録できません: " + string.Join("、", benchOut), nameof(spec));
 

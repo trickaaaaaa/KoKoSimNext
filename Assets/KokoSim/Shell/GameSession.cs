@@ -247,6 +247,19 @@ namespace KokoSim.Unity.Shell
         public LineupMemory LastLineup { get; set; }
 
         /// <summary>
+        /// 練習試合のBチームで前に確定したスタメン（issue #3662・セーブ v67）。<see cref="LastLineup"/>（Aチームと公式戦）
+        /// とは別に覚える＝Bチームで戦っても、公式戦のスタメンと守備練習で伸ばす位置は変わらない。
+        /// </summary>
+        public LineupMemory LastPracticeBLineup { get; set; }
+
+        /// <summary>覚えているスタメンをすべて捨てる（引退・転任で顔ぶれが変わったとき）。</summary>
+        public void ForgetLineups()
+        {
+            LastLineup = null;
+            LastPracticeBLineup = null;
+        }
+
+        /// <summary>
         /// チームの勢い段階（0〜3、issue #863）。自校の公式戦だけで増減する（練習試合・AI校・裏試合は
         /// 常に0のまま触らない）。大会の進行状態として**セーブに載る**（v24）＝ロード後も引き継ぐ。
         /// 大会の敗退・大会の終了（<see cref="ExitTournamentIfFinished"/>）で0に戻す。
@@ -1476,7 +1489,8 @@ namespace KokoSim.Unity.Shell
                 ? GrowthEventsCoeff.PracticeGraspProb
                 : GrowthEventModel.PracticeGraspProb(NationService.ManagerSchool().Strength, opponent.Strength, GrowthEventsCoeff);
             var rng = new Xoshiro256Random(PracticeGraspStream
-                ^ StreamKey.Of(GameClock.YearIndex, _practiceWeek, opponent?.Id ?? 0) ^ GameSeed.SeedMix);
+                ^ StreamKey.Of(GameClock.YearIndex, _practiceWeek, opponent?.Id ?? 0) ^ GameSeed.SeedMix
+                ^ ((ulong)PracticeGameInWeek * 0x9E37_79B9_7F4A_7C15UL));   // 同じ週の2試合目は別の抽選（1試合目は今までと同じ）
             _practiceGraspNotices.AddRange(GrowthEventModel.PracticeGrasp(
                 detail, managerWasAway, RosterService.Roster, prob, rng, GrowthEventsCoeff));
         }
@@ -1528,6 +1542,39 @@ namespace KokoSim.Unity.Shell
         /// <summary>申込中の練習試合の週（試合開始前の画面が、実試合と同じ種で天気を先読みするのに使う）。</summary>
         public int PracticeWeek => _practiceWeek;
 
+        /// <summary>
+        /// 申込中の練習試合が、その週の何試合目か（0始まり・issue #3662）。同じ週に同じ学校と2回戦っても別の試合になるよう、
+        /// 試合の種と「掴む」の抽選がこれで分かれる。1試合目は 0＝週に1回だった頃と同じ試合。
+        /// </summary>
+        public int PracticeGameInWeek { get; private set; }
+
+        /// <summary>この練習試合に出すチーム（issue #3662）。フローに入ったときはいつもAチーム。</summary>
+        public PracticeTeam PracticeTeam { get; private set; }
+
+        /// <summary>練習試合のBチームで確定したスタメン（この1試合だけ。<see cref="Lineup"/> は動かさない）。</summary>
+        public LineupSpec PracticeBLineup { get; private set; }
+
+        /// <summary>
+        /// スタメンを確定する（スタメン設定画面の決定）。Aチームは公式戦と同じ <see cref="Lineup"/>・<see cref="LastLineup"/> へ、
+        /// 練習試合のBチームは別の入れ物へ書く＝Bチームの顔ぶれが公式戦へ出ない。
+        /// </summary>
+        public void ConfirmLineup(LineupSpec spec, PracticeTeam team)
+        {
+            PracticeTeam = PendingMatchIsPractice ? team : PracticeTeam.A;
+            if (PracticeTeam == PracticeTeam.B)
+            {
+                PracticeBLineup = spec;
+                LastPracticeBLineup = LineupMemory.FromSpec(spec);
+                return;
+            }
+            Lineup = spec;
+            LastLineup = LineupMemory.FromSpec(spec);
+        }
+
+        /// <summary>次の試合に使う、確定済みのスタメン（練習試合のBチームならBチームのもの）。未確定は null。</summary>
+        public LineupSpec LineupForPendingMatch
+            => PendingMatchIsPractice && PracticeTeam == PracticeTeam.B ? PracticeBLineup : Lineup;
+
         /// <summary>開始した練習試合で自校が先攻か（<see cref="PlayerMatchResolver.ManagerIsAway"/> の結果を保持）。</summary>
         private bool _practiceManagerIsAway;
 
@@ -1539,11 +1586,19 @@ namespace KokoSim.Unity.Shell
         {
             PracticeOpponent = opponent;
             _practiceWeek = week;
+            PracticeGameInWeek = ManagerService.Practice.PlayedIn(week);
+            PracticeTeam = PracticeTeam.A;
+            PracticeBLineup = null;
             AwaitingMatchStart = true;
         }
 
         /// <summary>試合開始フローを大会戦へ戻す（キャンセル・終局後の後始末）。</summary>
-        public void ClearPracticeMatchFlow() => PracticeOpponent = null;
+        public void ClearPracticeMatchFlow()
+        {
+            PracticeOpponent = null;
+            PracticeTeam = PracticeTeam.A;
+            PracticeBLineup = null;
+        }
 
         /// <summary>
         /// 練習試合の乱数種。相手校ID＋絶対週＋母種（issue #1228。母種導入前のセーブは混ぜない）から決定論で導く（不変条件#2）。同じ週に同じ相手なら同じ試合になる。
@@ -2209,6 +2264,7 @@ namespace KokoSim.Unity.Shell
             s.LastRegionalMatches = LastRegionalMatches != null ? new List<BracketMatch>(LastRegionalMatches) : new List<BracketMatch>();
             s.LastJinguChampionId = LastJinguChampionId;
             s.LastLineup = LastLineup;
+            s.LastPracticeBLineup = LastPracticeBLineup;
             s.MomentumLevel = MomentumLevel;
             s.PendingMatchPressure = PendingMatchPressure;
             PruneBatteryLedger();
@@ -2314,6 +2370,7 @@ namespace KokoSim.Unity.Shell
             Analytics = s.Analytics ?? new AnalyticsEventStore();
             ClearTransient();
             LastLineup = s.LastLineup;   // ClearTransient の後（一時状態と違いセーブに載る＝ロードで戻す）
+            LastPracticeBLineup = s.LastPracticeBLineup;
             MomentumLevel = s.MomentumLevel;   // 同上（v24・issue #863）
             PendingMatchPressure = s.PendingMatchPressure;   // 取材の保留（issue #1467）
             BatteryLedger = BatteryLedger.From(s.BatteryInnings ?? new List<BatteryInningsEntry>());   // 同上（v28・issue #933）
@@ -2498,9 +2555,9 @@ namespace KokoSim.Unity.Shell
             LastAutumnMatches = null;
             LastJinguChampionId = null;
             Lineup = null;
-            LastLineup = null;   // 新規ゲームは白紙。ロードは Restore がこの後で書き戻す
+            ForgetLineups();   // 新規ゲームは白紙。ロードは Restore がこの後で書き戻す
             AwaitingMatchStart = false;
-            PracticeOpponent = null;
+            ClearPracticeMatchFlow();
             _practiceManagerIsAway = false;
             // タスクを握ったまま参照だけ切ると、旧進行のプレフェッチが新しい NationRosters を背景で
             // 読み続ける（issue #1226）。Join で完了を待ってから外す（未開始/既完了なら即返る）。

@@ -16,5 +16,15 @@ namespace KokoSim.Unity.Components
         }
 
         public void Set(int number) => text = number > 0 ? number.ToString() : "";
+
+        /// <summary>一覧の背番号。背番号の無い部員（ベンチ外・練習試合のBチーム #3662）は布なしの「—」。</summary>
+        public static VisualElement OrDash(int number)
+        {
+            if (number > 0) return new NumberPatch(number);
+            var none = new Label("—");
+            none.AddToClassList("sbk-patch-none");
+            none.AddToClassList("f-num");
+            return none;
+        }
     }
 }

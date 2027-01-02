@@ -32,7 +32,7 @@ namespace KokoSim.Unity.Practice
 
             var week = Box("pm-band__item");
             week.Add(Text("今週", "pm-band__key", "f-body-bd"));
-            week.Add(Icon(v.WeekOpen ? "ball-on" : "ball-off", "band"));
+            for (var i = 0; i < v.WeekSlots; i++) week.Add(Icon(i < v.WeekRemaining ? "ball-on" : "ball-off", "band"));
             week.Add(Text(v.WeekText, "pm-band__val", "f-body-bd"));
             band.Add(week);
 
