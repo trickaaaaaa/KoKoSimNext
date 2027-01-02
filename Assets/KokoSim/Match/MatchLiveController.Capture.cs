@@ -450,7 +450,6 @@ namespace KokoSim.Unity.Match
             _pitchBattingChoice = v;
             var id = v switch
             {
-                PitchBattingOverride.ForceSwing => "batting-swing",
                 PitchBattingOverride.ForceTake => "batting-take",
                 PitchBattingOverride.Bunt => "batting-bunt",
                 PitchBattingOverride.Squeeze => "batting-squeeze",

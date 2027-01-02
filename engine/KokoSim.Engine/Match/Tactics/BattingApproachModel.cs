@@ -6,7 +6,8 @@ namespace KokoSim.Engine.Match.Tactics;
 /// <summary>
 /// 打撃姿勢（<see cref="BattingApproach"/>）の効果（2026-07-31・采配カードの拡充）。
 /// 毎球評価する純関数で、効果は実効能力（ミート/パワー/弾道）への倍率にしか落ちない。
-/// 待球策だけは能力を動かさず、ストライクが2つ未満の球を見送る（GameEngine が1球ごとに見送りを指示する）。
+/// 待球策と積極的には能力を動かさない。待球策はストライクが2つ未満の球を見送り（GameEngine が1球ごとに見送りを指示する）、
+/// 積極的にはその反対で、2ストライクになるまで早く振る（<see cref="SwingLeanFor"/>）。
 ///
 /// <para>確率へ直接触らず、表示能力→物理層の変換の前段で能力を動かすだけ（不変条件#1）。
 /// エンドラン（<see cref="TacticsCoefficients.HitAndRunContactBoost"/> 等）とまったく同じ流儀で、
@@ -30,14 +31,27 @@ public static class BattingApproachModel
                 Power = Clamp(batter.Power * (1.0 + c.SlugPowerBoost)),
                 LaunchTendency = Clamp(batter.LaunchTendency * (1.0 + c.SlugLaunchBoost)),
             },
-            BattingApproach.PutInPlay => batter with
-            {
-                Contact = Clamp(batter.Contact * (1.0 + c.PutInPlayContactBoost)),
-                Power = Clamp(batter.Power * (1.0 - c.PutInPlayPowerPenalty)),
-            },
-            _ => batter,   // Normal / WorkCount は能力を動かさない
+            _ => batter,   // Normal / WorkCount / Aggressive は能力を動かさない
         };
+
+    /// <summary>
+    /// 「積極的に」の、この球のスイング判断への効き（2ストライク前だけ。ほかの姿勢・追い込まれた後は恒等）。
+    /// 甘い球は隠し能力「積極性」と同じ口で早く振り、ボール球にも手が出やすくなる。
+    /// </summary>
+    public static SwingLean SwingLeanFor(BattingApproach approach, int strikes, TacticsCoefficients c)
+        => approach == BattingApproach.Aggressive && strikes < 2
+            ? new SwingLean(c.AggressiveSwingLv, c.AggressiveChaseFactor)
+            : SwingLean.None;
 
     // 丸めない（issue #1631）: 打撃姿勢はエンドラン・チャンスと同じ経路で double のまま積み重なる。
     private static double Clamp(double v) => Math.Clamp(v, 1.0, 100.0);
+}
+
+/// <summary>1球のスイング判断のずれ（「積極的に」・issue #3683）。</summary>
+/// <param name="AggressivenessLv">隠し能力「積極性」の実効Lvのずれに足す量。</param>
+/// <param name="ChaseFactor">ボール球を振る率の倍率。</param>
+public readonly record struct SwingLean(double AggressivenessLv, double ChaseFactor)
+{
+    /// <summary>ずれなし（恒等）。</summary>
+    public static readonly SwingLean None = new(0.0, 1.0);
 }

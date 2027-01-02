@@ -689,6 +689,33 @@ public sealed record BattingCoefficients
     /// リーグの得点が今と揃う値を simulate-games（4000試合・seed42／7）で合わせた。
     /// </summary>
     public double SpeedChangeQualityRefKmh { get; init; } = 4.3;
+
+    // === 狙い球（監督の「直球狙え」「変化球狙え」・issue #3683・2027-01-02 オーナー決定「中」）。SitOnPitch ===
+    // 読まずに出しっぱなしだと損得なし（直球）か損（変化球）、打者有利のカウントだけ直球を狙うと長打率 約+.04 になる大きさ。
+    /// <summary>直球狙いで直球が来た: 空振りの logit を下げる量。</summary>
+    public double SitFastballHitWhiff { get; init; } = 0.10;
+    /// <summary>直球狙いで直球が来た: コンタクトの質を上げる量。</summary>
+    public double SitFastballHitQuality { get; init; } = 0.02;
+    /// <summary>直球狙いで直球が来た: 見極めの良さ（<see cref="SitOnPitch.SwingFactor"/>）。</summary>
+    public double SitFastballHitEye { get; init; } = 0.20;
+    /// <summary>直球狙いで変化球が来た: 空振りの logit を上げる量。</summary>
+    public double SitFastballMissWhiff { get; init; } = 1.60;
+    /// <summary>直球狙いで変化球が来た: コンタクトの質を下げる量。</summary>
+    public double SitFastballMissQuality { get; init; } = 0.18;
+    /// <summary>直球狙いで変化球が来た: 見極めの悪さ。</summary>
+    public double SitFastballMissEye { get; init; } = 1.10;
+    /// <summary>変化球狙いで変化球が来た: 空振りの logit を下げる量。</summary>
+    public double SitBreakingHitWhiff { get; init; } = 0.72;
+    /// <summary>変化球狙いで変化球が来た: コンタクトの質を上げる量。</summary>
+    public double SitBreakingHitQuality { get; init; } = 0.145;
+    /// <summary>変化球狙いで変化球が来た: 見極めの良さ。</summary>
+    public double SitBreakingHitEye { get; init; } = 0.36;
+    /// <summary>変化球狙いで直球が来た: 空振りの logit を上げる量。</summary>
+    public double SitBreakingMissWhiff { get; init; } = 0.90;
+    /// <summary>変化球狙いで直球が来た: コンタクトの質を下げる量。</summary>
+    public double SitBreakingMissQuality { get; init; } = 0.08;
+    /// <summary>変化球狙いで直球が来た: 見極めの悪さ。</summary>
+    public double SitBreakingMissEye { get; init; } = 0.60;
     /// <summary>ズレ寄与0となる誘発変化合成量[m]（リーグ平均球速×平均キレ）。issue #2250: 0.47→0.409（<see cref="ContactQualityBreakRefM"/> と同じ）。</summary>
     public double TimingBreakRefM { get; init; } = 0.409;
     /// <summary>誘発変化合成量[m]あたりの平均ズレ。正＝変化が大きいほど差し込まれる。</summary>

@@ -893,6 +893,20 @@ public sealed partial class MatchProgression
             On: on, PitchIndex: PendingPitchIndex));
     }
 
+    /// <summary>
+    /// 狙い球（issue #3683・設計書09 §1.1b）: 直球か変化球のどちらかだけを待つ。その打席の間だけ続き、2ストライクになると消える。
+    /// 打撃姿勢と重ねて出せる。<see cref="PitchSit.None"/> で取り消し。乱数を消費しない。
+    /// </summary>
+    public void SetPitchSit(bool offenseIsAway, PitchSit sit)
+    {
+        _p.OffenseOf(offenseIsAway).SetPitchSit(sit);
+        Record(new GameDecision(_confirmed, GameDecisionKind.PitchSit, offenseIsAway, BenchIndex: 0,
+            PitchIndex: PendingPitchIndex, Sit: sit));
+    }
+
+    /// <summary>いまの狙い球（表示専用の読み口）。</summary>
+    public PitchSit PitchSitOf(bool offenseIsAway) => _p.OffenseOf(offenseIsAway).PitchSit;
+
     /// <summary>ゴロゴーが入っているか（表示専用の読み口）。</summary>
     public bool ContactPlayOn(bool offenseIsAway) => _p.OffenseOf(offenseIsAway).ContactPlay;
 

@@ -25,10 +25,11 @@ namespace KokoSim.EditorTests
         {
             if (_called != null) return;
             _called = new List<PlaybackPlay>(); _plain = new List<PlaybackPlay>();
-            for (ulong g = 34; g <= 55; g++)
+            // 51試合目からは普通の設定（捕る場面）。捕る・落とすの両方がそろうまで足す（めったに出ないので、配球などが変わると集まる試合がずれる）
+            for (ulong g = 34; g <= 55 || g < 200 && !(_called.Any(p => p.MixupBy != null) && _called.Any(p => p.MixupBy == null)); g++)
             {
                 var ctx = new GameContext { CaptureTimelines = true };
-                if (g < 51) ctx = ctx with { Fielding = ctx.Fielding with { FlyMixupBaseProb = 10.0, FlyMixupMaxProb = 1.0, FlyMixupInfieldMult = 1.0 } };
+                if (g < 51 || g > 55 && g % 2 == 0) ctx = ctx with { Fielding = ctx.Fielding with { FlyMixupBaseProb = 10.0, FlyMixupMaxProb = 1.0, FlyMixupInfieldMult = 1.0 } };
                 var rng = new Xoshiro256Random(g); var prog = new MatchProgression(StrengthTeamFactory.Create(50, "A", rng), StrengthTeamFactory.Create(50, "H", rng), ctx, g);
                 while (prog.Advance())
                     if (prog.Current?.Play is { Judgements: { } js } play)

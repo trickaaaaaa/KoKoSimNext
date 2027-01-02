@@ -247,6 +247,7 @@ namespace KokoSim.Unity.Match
         // 表示の点灯は窓ごとにエンジンの実状態へ合わせ直す（エンジン側で解けていれば消灯する）。
         private bool _pitchAroundOn;
         private bool _contactPlayOn;   // ゴロゴー（issue #3521）
+        private PitchSit _pitchSit;    // 狙い球（issue #3683）
         // バントシフト（issue #1473）＝構え。陣形と同じく、自校が守備の窓ごとに1球の口へ再予約して続ける。
         private bool _defBuntShift;
         // 守備のサイン（issue #1473）＝ウエスト。その1球へ押し込んで自動で解ける。申告敬遠は手札でなくタイムのメニューから（issue #1563）。
@@ -1003,6 +1004,7 @@ namespace KokoSim.Unity.Match
             _stealChoice = null;
             _pitchAroundOn = false;
             _contactPlayOn = false;
+            _pitchSit = PitchSit.None;
             _defSignChoice = null;
             _defBuntShift = false;
             // 方針カードは試合をまたがない（前の試合の前進守備が次の試合に残らないよう明示的に戻す）。
@@ -1520,6 +1522,7 @@ namespace KokoSim.Unity.Match
                 _contactPlayOn = false;
                 _signPad?.ClearSelection("contact");
             }
+            SyncPitchSit();
             // 際どい所の点灯はエンジンの実状態に合わせる（エンジン側で解けていたら消灯する）。
             if (_pitchAroundOn && _prog != null && !_prog.PitchAroundOn(_managerIsAway))
             {
@@ -2098,7 +2101,7 @@ namespace KokoSim.Unity.Match
         // 采配カードの定義（定義配列駆動＝種類を増やすときはここへ1件足すだけ）。
         //
         // 寿命が2種類ある（2026-07-31 ユーザー判断）。
-        //  ①勝負の1手（バント/スクイズ/盗塁/エンドラン/積極的に/待て）＝次に解決される打席へ1回だけ効き、
+        //  ①勝負の1手（バント/スクイズ/盗塁/エンドラン/待て）＝次に解決される打席へ1回だけ効き、
         //    消費したら自動で消灯する。選択はいったん choice フィールドへ溜め、Advance の直前に押し込む。
         //  ②方針（打撃姿勢4種・守備6種）＝解除するまで続く。押した瞬間にエンジンへ入れっぱなしにし、
         //    もう一度押すと解除（トグル）。既定カード「任せ/通常」は置かない。
@@ -2108,9 +2111,6 @@ namespace KokoSim.Unity.Match
             _signPad?.SetDefs(new[]
             {
                 // ── 攻撃: 打ち方（1手）──  Art はカードの絵（Assets/UI/Images/cards）。Icon は絵が無いときに敷く1文字。
-                new SignDef { Id = "batting-swing", Label = "積極的に", Icon = "打", Art = "swing", Offense = true, Group = "batting",
-                    OnSelect = () => { _pitchBattingChoice = PitchBattingOverride.ForceSwing; PrepareBuntStance(false); },
-                    OnClear = () => _pitchBattingChoice = null },
                 new SignDef { Id = "batting-take", Label = "待て", Icon = "待", Art = "take", Offense = true, Group = "batting",
                     OnSelect = () => { _pitchBattingChoice = PitchBattingOverride.ForceTake; PrepareBuntStance(false); },
                     OnClear = () => _pitchBattingChoice = null },
@@ -2142,7 +2142,7 @@ namespace KokoSim.Unity.Match
                         PrepareBuntStance(false);
                         _signPad?.RefreshEnabled();
                     } },
-                new SignDef { Id = "sign-hitrun", Label = "エンドラン", CardLabel = "エンドラン", Icon = "走", Art = "hitrun", Offense = true, Group = "batting",
+                new SignDef { Id = "sign-hitrun", Label = "エンドラン", CardLabel = "エンド\nラン", Icon = "走", Art = "hitrun", Offense = true, Group = "batting",
                     // 盗塁と同じ球に押せない（engine は盗塁で一塁走者を先に動かすので、エンドランが効かなくなる・issue #1263）。
                     EnabledIf = () => EndrunAvailable && _stealChoice == null,
                     OnSelect = () => { _signChoice = OffensiveSign.HitAndRun; _signPad?.RefreshEnabled(); },
@@ -2160,6 +2160,15 @@ namespace KokoSim.Unity.Match
                 new SignDef { Id = "run-contact", Stance = true, Label = "ゴロゴー", CardLabel = "ゴロゴー", Icon = "本", Art = "contact", Offense = true, Group = "contact",
                     EnabledIf = () => _atBat != null && ContactPlayRules.IsAvailable(_atBat.BaseThird, _atBat.Outs),
                     OnSelect = () => PushContactPlay(true), OnClear = () => PushContactPlay(false) },
+                // 狙い球（issue #3683）: 打撃姿勢と重ねて出せる（群が別）。2ストライクになると押せない・点いていれば消える
+                new SignDef { Id = "sit-fast", Stance = true, Label = "直球狙え", CardLabel = "直球\n狙え", Icon = "直", Art = "sitfast", Offense = true, Group = "sit",
+                    EnabledIf = CanSit, OnSelect = () => PushSit(PitchSit.Fastball), OnClear = () => PushSit(PitchSit.None) },
+                new SignDef { Id = "sit-break", Stance = true, Label = "変化球狙え", CardLabel = "変化球\n狙え", Icon = "変", Art = "sitbreak", Offense = true, Group = "sit",
+                    EnabledIf = CanSit, OnSelect = () => PushSit(PitchSit.Breaking), OnClear = () => PushSit(PitchSit.None) },
+                // 積極的に（issue #3683）: 2ストライクになるまで、初球からどんどん振っていく。待球策の反対
+                new SignDef { Id = "app-aggressive", Stance = true, Label = "積極的に", Icon = "打", Art = "swing", Offense = true, Group = "approach",
+                    OnSelect = () => PushApproach(BattingApproach.Aggressive),
+                    OnClear = () => PushApproach(BattingApproach.Normal) },
                 new SignDef { Id = "app-work", Stance = true, Label = "待球策", Icon = "粘", Art = "work", Offense = true, Group = "approach",
                     OnSelect = () => PushApproach(BattingApproach.WorkCount),
                     OnClear = () => PushApproach(BattingApproach.Normal) },
@@ -2168,9 +2177,6 @@ namespace KokoSim.Unity.Match
                     OnClear = () => PushApproach(BattingApproach.Normal) },
                 new SignDef { Id = "app-slug", Stance = true, Label = "長打狙い", Icon = "長", Art = "slug", Offense = true, Group = "approach",
                     OnSelect = () => PushApproach(BattingApproach.Slug),
-                    OnClear = () => PushApproach(BattingApproach.Normal) },
-                new SignDef { Id = "app-put", Stance = true, Label = "当てに行け", Icon = "当", Art = "put", Offense = true, Group = "approach",
-                    OnSelect = () => PushApproach(BattingApproach.PutInPlay),
                     OnClear = () => PushApproach(BattingApproach.Normal) },
 
                 // ── 守備・左＝サイン（その1球・使うと解ける。issue #1473）──
@@ -2289,6 +2295,24 @@ namespace KokoSim.Unity.Match
             _contactPlayOn = on;
             if (_prog == null || !ManagerIsOnOffense()) return;
             _prog.SetContactPlay(_managerIsAway, on);
+        }
+
+        // 狙い球は2ストライクになるか打席が終わるとエンジンが下ろす＝札の点灯も合わせる（issue #3683）。
+        // エンジンは絵より先に進むので、呼ぶのは窓を開くときと、その球のカウントを盤面へ映した後だけ（早く消すと結果がばれる）。
+        private void SyncPitchSit()
+        {
+            if (_pitchSit == PitchSit.None || _prog == null || _prog.PitchSitOf(_managerIsAway) != PitchSit.None) return;
+            _pitchSit = PitchSit.None;
+            _signPad?.ClearSelection("sit");
+        }
+
+        // 狙い球（issue #3683）は打席の間だけ続く。押した次の1球から効く。自校が攻撃側の窓でだけ入れられる。
+        private bool CanSit() => PadAtBat is { Strikes: < 2 };
+        private void PushSit(PitchSit sit)
+        {
+            _pitchSit = sit;
+            if (_prog == null || !ManagerIsOnOffense()) return;
+            _prog.SetPitchSit(_managerIsAway, sit);
         }
 
         // 守備方針を1球の口へ即予約する（issue #492）。押した次の1球から効き、以降は PushPitchTacticsChoice が
@@ -3614,6 +3638,7 @@ namespace KokoSim.Unity.Match
             SetBases(q.Live.BaseFirst, q.Live.BaseSecond, q.Live.BaseThird);
             PostMidPaScore(q.Live);
             _pitchBoardShown = true;
+            SyncPitchSit();
             _signPad?.RefreshEnabled();   // 盤面が動いたので、采配カードの可否も次の球の窓で引き直す（issue #2520）
         }
 

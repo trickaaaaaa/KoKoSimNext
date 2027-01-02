@@ -80,6 +80,8 @@ public static class ContactModel
                 + releaseHeightWhiffLogit
                 // 緩急（issue #2047）: 前の球との球速差が大きいほど空振りが増える。緩急への強さで縮む。打席の頭の1球は0。
                 + SpeedChange.WhiffLogit(batter, plan.SpeedChangeKmh, coeff)
+                // 狙い球（issue #3683）: 狙いどおりなら空振りが減り、違う球なら増える。指示なしは0。
+                + plan.SitWhiffLogit
                 // 高めの直球の伸び（issue #2178）: 伸びる球は高めで空振り↑・低めで↓。変化球・高さ0は0。
                 + RideHeightWhiffTerm(features, plan.VelocityKmh, heightInZone, coeff)
                 // 手元で落ちる球（issue #3255）: ストレートに近い速さで縦に大きく沈む球ほど空振りが増える。基準を引くので平均は動かない。
@@ -326,6 +328,8 @@ public static class ContactModel
                 + SwingSpeed.FastBallQualityShift(swingLv, plan.ReactionKmh, coeff)
                 // 緩急（issue #2047）: 前の球との球速差が大きいほど当たっても弱い。緩急への強さで縮む。打席の頭の1球は0。
                 + SpeedChange.QualityShift(batter, plan.SpeedChangeKmh, coeff)
+                // 狙い球（issue #3683）: 狙いどおりなら強く、違う球なら弱い。指示なしは0。
+                + plan.SitQualityShift
                 // コースの得意（issue #2049）: 得意なコースの球ほど強く打ち返す（ZonePreference.QualityShift）。
                 // 空振りには効かせない。平均の打者・真ん中の球は0＝恒等。乱数は引かない。
                 + zoneQualityShift

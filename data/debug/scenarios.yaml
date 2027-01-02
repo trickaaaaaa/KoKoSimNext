@@ -187,7 +187,7 @@ scenarios:
     inning: 9
     top: true
     outs: 2
-    seed: 20260726
+    seed: 2027010200003
 
   - id: game-end-walkoff-lab
     name: 終局検証・サヨナラ安打（9回裏2死三塁・同点）
@@ -581,6 +581,17 @@ scenarios:
     bases: [3]
     seed: 20260737
 
+  # 1ストライクから「直球狙え」を押す（issue #3683）。次の球がストライク＝2ストライクになり、札が消える
+  - id: sit-two-strikes-lab
+    name: 直球狙えを押した次の球で追い込まれる（3回表1死・1ボール1ストライク）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 3
+    top: true
+    outs: 1
+    count: { balls: 1, strikes: 1 }
+    seed: 1
+
   # DH制の守備（1回表無死・自校が守る）。交代パネルの「指⇄投」＝DHの登板の撮影用（issue #1725）
   - id: dh-mound-lab
     name: DH制で守備・交代パネルでDHを登板させる（1回表無死）
@@ -748,7 +759,7 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    seed: 2027017690 # issue #3665
+    seed: 2027010200546 # issue #3665
 
   - id: first-line-through-lab
     name: 守備検証・一塁線を抜けるゴロ（1回表無死）
@@ -829,7 +840,7 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    seed: 2026011022 # issue #3651
+    seed: 2027010200005 # issue #3651
 
   - id: fly-back-run-catch-left-lab
     name: 守備検証・下がりながら捕る・球は左手側（1回表無死）
@@ -838,7 +849,7 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    seed: 2026011093 # issue #3651
+    seed: 2027010200021 # issue #3651
 
   # 捕ったアウトの球が、打席が畳まれるまでグラブの中にあるかを見る（issue #1081）。打者が走らないファウルフライは
   # 再生の長さ（play.Dur＝捕球の約1.9秒後）が短く、判定表示の窓で再生が play.Dur を越えたとき球が足元へ落ちて見えた。
@@ -978,7 +989,7 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    seed: 20300004 # issue #3434: 四死球率の調整で選び直し／issue #2056: ゴロ・フライを打たせるの生成で選び直し／issue #2091: 投球の高さの項で選び直し／issue #2179: 配球の高さで選び直し／issue #2071: 守備の内訳の生成で選び直し
+    seed: 2027010200019 # issue #3434: 四死球率の調整で選び直し／issue #2056: ゴロ・フライを打たせるの生成で選び直し／issue #2091: 投球の高さの項で選び直し／issue #2179: 配球の高さで選び直し／issue #2071: 守備の内訳の生成で選び直し
 
   # フェンスに当たって跳ね返った球を外野手が処理する場面（issue #2395）。強制発動は使わず自然な解決をシードで固定。
   # 係数変更で崩れたらテスト（CaromScenarioTests）が赤くなる → seed を選び直す
@@ -1089,7 +1100,7 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    seed: 20311081
+    seed: 2027010869549
   - id: hr-nodoubt-right-lab
     name: 「打った瞬間」の本塁打を投手が振り返る（右翼・1回表無死・issue #3471）
     away: { school: "AI:tier=C", score: 0 }
@@ -1177,7 +1188,7 @@ scenarios:
     top: true
     outs: 0
     bases: [2]
-    seed: 20270109667 # issue #3680: 外野手の脚と転がりを直して選び直し
+    seed: 2027010200014 # issue #3680: 外野手の脚と転がりを直して選び直し
 
   # 内野ゴロの一塁送球（issue #1095: 送球の振りかぶりで体を閉じる補正の確認）。最初の打席がサードゴロ。
   # チームは呼び出し側シード 1 で組む前提（ThrowWindupScenarioTests と同じ。撮影時は GameSeedOverrideForCapture = 1）

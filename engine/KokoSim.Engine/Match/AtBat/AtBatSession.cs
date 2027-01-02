@@ -269,7 +269,9 @@ public sealed class AtBatSession
         double? squeezeWasteOverride = null,
         Game.BaseState? basesNow = null,
         bool pitchout = false,
-        int outsNow = 0)
+        int outsNow = 0,
+        Tactics.PitchSit sit = Tactics.PitchSit.None,
+        Tactics.SwingLean? swingLean = null)
     {
         // この球を投げる時点の塁上（issue #740 の統計回帰で発覚）。打席頭のスナップショットのままだと、打席中に
         // 盗塁した走者を元の塁の走者として扱う（例: 二塁へ盗んだ走者をバントの小フライで「一塁走者の飛び出し」にして
@@ -328,7 +330,8 @@ public sealed class AtBatSession
         // ① 配球（球種選択＋毎球球速サンプリング §1.1d） → ② 投球生成（狙い＋コントロールσ散布）
         var gear = gearOverride ?? ctx.Gear;
         var directive = pitchOverride ?? ctx.Directive;
-        var plan = PitchSelection.Select(pitcher, ctx.StrikeZone, batting, ctx.Pitching, rng, gear, directive, ctx.CatcherLead, ctx.PitcherSense);
+        var plan = PitchSelection.Select(pitcher, ctx.StrikeZone, batting, ctx.Pitching, rng, gear, directive, ctx.CatcherLead, ctx.PitcherSense,
+            count: (_balls, _strikes));
         // 荒れ球ほか（設計書10）: 球速に依らない球威の上乗せ（空振り誘発の質的個性）。
         if (ctx.Skills.StuffBonus != 0.0) plan = plan with { Stuff = plan.Stuff + ctx.Skills.StuffBonus };
 
@@ -354,6 +357,8 @@ public sealed class AtBatSession
         // 打席の頭の1球は0。乱数は使わない。
         plan = plan with { SpeedChangeKmh = _previousReactionKmh is { } prev ? plan.ReactionKmh - prev : 0.0 };
         _previousReactionKmh = plan.ReactionKmh;
+        // 狙い球（issue #3683）: 指示があれば、比べる相手を「前の球」から「狙った球」に替え、当たり外れの効きを載せる。指示なしはそのまま。
+        plan = SitOnPitch.Apply(plan, sit, pitcher, batting, ctx.Pitching);
 
         var pitchFamiliarityLevel = ctx.PitchFamiliarity?.Level(plan.Type);
         _pitchFamiliarityThisPitch = pitchFamiliarityLevel;
@@ -552,12 +557,15 @@ public sealed class AtBatSession
         var forcedSwing = forcedFirstPitchNow
             || battingOverride == Tactics.PitchBattingOverride.ForceSwing;
         // 積極性（隠し能力・issue #2046）: 平均からの実効Lvのずれ。平均の打者は0＝スイング判断は今と同じ。
-        var aggressivenessLv = Aggressiveness.EffectLv(batter, batting.AbilityEffect);
+        var lean = swingLean ?? Tactics.SwingLean.None;   // 「積極的に」（issue #3683）。指示なしは恒等
+        var aggressivenessLv = Aggressiveness.EffectLv(batter, batting.AbilityEffect) + lean.AggressivenessLv;
         // 変化球対応（隠し能力・issue #2048）: 平均からの実効Lvのずれ。変化球だけ0でない（腕の振りと対）。
         var curveballAdjustmentLv = BatterCurveballAdjustment.EffectLv(batter, plan.Type, batting.AbilityEffect);
         _forcedTakeThisPitch = forcedTake;   // 観測用の写し（issue #1908）
         _forcedSwingThisPitch = battingOverride == Tactics.PitchBattingOverride.ForceSwing;
         var distanceOutsideM = ctx.StrikeZone.DistanceOutsideM(loc.X, loc.Y);
+        if (!inZone) swingFactor *= lean.ChaseFactor;
+        if (plan.SitEye != 0.0) swingFactor *= SitOnPitch.SwingFactor(plan.SitEye, inZone);   // 狙い球の見極め（issue #3683）
         // ゾーン内の縁への近さ（issue #403）。隅のいい球ほど見逃されやすい。ゾーン外は0＝チェイス側は距離減衰が担う。
         var zoneEdgeProximity = inZone ? ctx.StrikeZone.EdgeProximity(loc.X, loc.Y) : 0.0;
         // ストレートからの外れ（issue #1967）。ストレート自身は常に0＝2ストライク・ゾーン内の「真ん中の変化球だけ

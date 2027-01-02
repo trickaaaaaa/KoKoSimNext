@@ -81,7 +81,9 @@ public sealed record GameDecision(
     // 采配窓（AdvancePitch が Pitch を返した直後）で積んだか（issue #2275）。PitchIndex=0 は「打席の境界」と
     // 「その打席の1球目の窓」の両方を指し、間に半回の頭の処理（予約の破棄・守備固めなど）が挟まるので、
     // 再生はこれで当てる時点を分ける。false＝境界（古い決定列も境界として読む＝従来どおり）。
-    bool AtPitchWindow = false);
+    bool AtPitchWindow = false,
+    // PitchSit 専用（狙い球・issue #3683）。None＝解く（古い決定列には無い）。
+    PitchSit Sit = PitchSit.None);
 
 public enum GameDecisionKind
 {
@@ -162,6 +164,8 @@ public enum GameDecisionKind
     ForcedSub,
     /// <summary>ゴロゴー（issue #3521）。OffenseIsAway=**攻撃側**が先攻か。On=入れる／解く。その打席の間だけ続く。</summary>
     ContactPlay,
+    /// <summary>狙い球（issue #3683）。OffenseIsAway=**攻撃側**が先攻か。Sit=狙う球（None＝解く）。その打席の間だけ続く。</summary>
+    PitchSit,
 }
 
 /// <summary>復元された進行（状態＋続きを回すための enumerator）。drain して <see cref="GameEngine.BuildResult"/> へ。</summary>
@@ -335,6 +339,9 @@ public static class GameReplay
                     break;
                 case GameDecisionKind.ContactPlay:
                     p.OffenseOf(d.OffenseIsAway).SetContactPlay(d.On);
+                    break;
+                case GameDecisionKind.PitchSit:
+                    p.OffenseOf(d.OffenseIsAway).SetPitchSit(d.Sit);
                     break;
                 case GameDecisionKind.OffensiveSign:
                     p.OffenseOf(d.OffenseIsAway).SetPendingOffensiveSign(d.Sign);

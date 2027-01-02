@@ -134,6 +134,27 @@ public sealed record PitchingCoefficients
     /// <summary>ストレートを選ぶ基礎シェア（残りを変化球で等分）。</summary>
     public double StraightShare { get; init; } = 0.55;
 
+    // === カウントの癖（issue #3683・2027-01-02 オーナー決定）。PitchSelection.CountStraightShift ===
+    /// <summary>
+    /// カウントごとの、ストレートの割合のずれ。並びは 0-0,1-0,2-0,3-0,0-1,1-1,2-1,3-1,0-2,1-2,2-2,3-2（ボール-ストライク）。
+    /// 打者有利で増え（2-0・3-0・3-1）、ストライクが先行すると減る。初球（0-0）は型の寄せも含めて使わない＝常に0。
+    /// </summary>
+    public IReadOnlyList<double> CountStraightShift { get; init; } = new[]
+    {
+        0.00, 0.06, 0.25, 0.35,
+        -0.06, -0.02, 0.12, 0.27,
+        -0.05, -0.08, -0.05, 0.08,
+    };
+
+    /// <summary>投手の型（ストレートの質−変化球の質の平均）が振り切れる差。</summary>
+    public double CountLeanFullRankGap { get; init; } = 30.0;
+
+    /// <summary>型で、ストレートが増える側の幅を何割動かすか（ストレートが得意＝広がる・変化球が得意＝縮む）。</summary>
+    public double CountLeanScale { get; init; } = 0.6;
+
+    /// <summary>型で、どのカウントでもストレートの割合をどれだけ寄せるか。</summary>
+    public double CountLeanShift { get; init; } = 0.06;
+
     /// <summary>
     /// スローカーブを投げる割合（全投球に占める目安・ほかの変化球も持つ投手・issue #3256）。スローカーブは変化球の等分に入れず、
     /// 変化球を選んだ球のうち これ÷(1−ストレートの割合) の確率でスローカーブにする。抽選は変化球の1回のまま（乱数の回数を変えない）。

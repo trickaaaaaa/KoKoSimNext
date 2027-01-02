@@ -46,13 +46,24 @@ public sealed class TacticsCardWindowsTests
         Assert.True(slug.LaunchTendency > b.LaunchTendency, "長打狙いで弾道が上がっていない");
         Assert.True(slug.Contact < b.Contact, "長打狙いでミートが下がっていない");
 
-        var put = BattingApproachModel.Apply(b, BattingApproach.PutInPlay, c);
-        Assert.True(put.Contact > b.Contact, "当てに行けでミートが上がっていない");
-        Assert.True(put.Power < b.Power, "当てに行けでパワーが下がっていない");
-        Assert.Equal(b.LaunchTendency, put.LaunchTendency);   // 弾道には触らない軸
-
-        // 待球策は能力を動かさない（見送りは GameEngine が1球ごとに指示する）。
+        // 待球策と積極的には能力を動かさない（振る・見送るだけを変える）。
         Assert.Equal(b, BattingApproachModel.Apply(b, BattingApproach.WorkCount, c));
+        Assert.Equal(b, BattingApproachModel.Apply(b, BattingApproach.Aggressive, c));
+    }
+
+    /// <summary>積極的に（issue #3683）: 2ストライクになるまで、甘い球もボール球も早く振る。追い込まれたら普通に戻る。</summary>
+    [Fact]
+    public void Aggressive_SwingsEarlier_UntilTwoStrikes()
+    {
+        var c = new TacticsCoefficients();
+        foreach (var strikes in new[] { 0, 1 })
+        {
+            var lean = BattingApproachModel.SwingLeanFor(BattingApproach.Aggressive, strikes, c);
+            Assert.True(lean.AggressivenessLv > 0 && lean.ChaseFactor > 1.0);
+        }
+        Assert.Equal(SwingLean.None, BattingApproachModel.SwingLeanFor(BattingApproach.Aggressive, 2, c));
+        foreach (var other in new[] { BattingApproach.Normal, BattingApproach.WorkCount, BattingApproach.GroundBall, BattingApproach.Slug })
+            Assert.Equal(SwingLean.None, BattingApproachModel.SwingLeanFor(other, 0, c));
     }
 
     /// <summary>待球策の倍率はスイング確率へそのまま掛かる（確率を作り直さない＝二層構造の一貫性）。</summary>
@@ -72,7 +83,7 @@ public sealed class TacticsCardWindowsTests
     [InlineData(BattingApproach.WorkCount)]
     [InlineData(BattingApproach.GroundBall)]
     [InlineData(BattingApproach.Slug)]
-    [InlineData(BattingApproach.PutInPlay)]
+    [InlineData(BattingApproach.Aggressive)]
     public void SetBattingApproach_ChangesTheGame(BattingApproach approach)
     {
         Assert.NotEqual(BaselineSha(), ShaWith(prog => prog.SetBattingApproach(true, approach)));

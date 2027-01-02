@@ -19,10 +19,11 @@ namespace KokoSim.Unity.Match
         private float _ifCallAt = float.NaN, _ifLowerAt;
         private readonly int[] _ifOrder = new int[3];                             // 塁審ごとの、手を上げる順（0=先）
         private readonly Quaternion[] _ifPosedArm = new Quaternion[3];
+        private readonly float[] _ifPosedUp = new float[3];                       // 前に直したときの、手の上がり具合（0〜1）
 
         private void BuildInfieldFlyCall(PlaybackPlay play)
         {
-            _ifCallAt = float.NaN;
+            _ifCallAt = float.NaN; System.Array.Clear(_ifPosedUp, 0, 3);
             if (play?.Judgements == null) return;
             float end = float.NaN;
             foreach (var j in play.Judgements)
@@ -50,7 +51,8 @@ namespace KokoSim.Unity.Match
             {
                 var a = _baseUmps[i]; if (a == null || !a.Enabled || a.Animator == null) continue;
                 var an = a.Animator; var arm = an.GetBoneTransform(HumanBodyBones.RightUpperArm); var head = an.GetBoneTransform(HumanBodyBones.Head); if (arm == null || head == null) continue;
-                if (Mathf.Abs(Quaternion.Dot(arm.localRotation, _ifPosedArm[i])) > 0.9999999f) continue;
+                // 上げ始めは、直した形が立ち姿とほとんど同じ＝「もう直した」と取り違えて数コマ止まり、手が一気に跳ぶ（issue #3683 で見つけた）
+                if (_ifPosedUp[i] > 0.05f && Mathf.Abs(Quaternion.Dot(arm.localRotation, _ifPosedArm[i])) > 0.9999999f) continue;
 
                 float call = _ifCallAt + _ifOrder[i] * IfFollowSeconds;
                 float up = Ease01(call - IfRaiseSeconds, call, t) * (1f - Ease01(_ifLowerAt, _ifLowerAt + IfLowerSeconds, t));
@@ -60,7 +62,7 @@ namespace KokoSim.Unity.Match
                 var at = _root.transform.TransformPoint(new Vector3((float)ball.Value.X, a.GroundY + (float)ball.Value.H, (float)ball.Value.Y));
                 FaceToward(a, at - head.position, look, fwd);
                 if (up > 0f) { RaiseArm(an, false, fwd, right, up, 1f, 0f); HbHand(an, false, ChPoint, up); }
-                _ifPosedArm[i] = arm.localRotation;
+                _ifPosedArm[i] = arm.localRotation; _ifPosedUp[i] = up;
             }
         }
     }

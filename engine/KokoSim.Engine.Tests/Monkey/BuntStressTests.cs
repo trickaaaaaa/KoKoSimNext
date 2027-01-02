@@ -133,7 +133,8 @@ public sealed class BuntStressTests
         Catches("R8", e => e with { Rbi = e.RunsScored + 1 });
         Catches("B1", e => Move(e, t => t with { Ball = t.Ball.Select(b => b with { To = b.To with { X = double.NaN } }).ToList() }));
         Catches("B8", e => Move(e, t => t with { Moves = t.Moves.Select(m => m.Task == KokoSim.Engine.Match.Timeline.FielderTask.CoverBase ? m with { T1 = m.T1 + 2.0 } : m).ToList() }),
-            e => e.Timeline!.Moves.Any(m => m.Role == KokoSim.Engine.Match.Field.FieldPosition.SecondBase && m.Task == KokoSim.Engine.Match.Timeline.FielderTask.CoverBase));
+            // それた送球は、受ける野手の位置を見ない（B8 の対象外）
+            e => e.Timeline!.Ball.All(b => b.WildThrow is null) && e.Timeline!.Moves.Any(m => m.Role == KokoSim.Engine.Match.Field.FieldPosition.SecondBase && m.Task == KokoSim.Engine.Match.Timeline.FielderTask.CoverBase));
         Catches("B10", e => Move(e, t => t with { Ball = t.Ball.Select((b, i) => i == t.Ball.Count - 1 ? b with { From = b.From with { X = b.From.X + 40 } } : b).ToList() }), e => e.Timeline!.Ball.Count > 2);
         Catches("F1", e => Move(e, t => t with { Moves = t.Moves.Select(m => m with { To = m.To with { X = m.To.X + 60 } }).ToList() }), e => e.Timeline!.Moves.Any());
         Catches("N6", e => Move(e, t => t with { Runners = t.Runners.Where(r => r.Label == "打").ToList() }), e => e.OutsBefore + e.OutsThisPa < 3 && e.Timeline!.Runners.Any(r => r.Label != "打" && !r.OutAtEnd));

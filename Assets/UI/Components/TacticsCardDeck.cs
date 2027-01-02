@@ -72,10 +72,16 @@ namespace KokoSim.Unity.Components
         /// 手札でいちばん長い1行（下限 14px）がこの内側に入る幅まで、<see cref="BaseStep"/> から広げる（issue #1533）。
         /// 3字までの行は級数が大きい（18〜23px）が字数が少ないので <see cref="BaseStep"/> の帯に入る（モックで詰めた比率）。
         /// 攻撃の手札（最長「セーフティ」「エンドラン」5字）は 80px、守備の手札（「コントロール」6字）は 94px。
-        /// 1列に並べた手札（攻撃 7＋4枚・守備 1＋9枚）は盤面の幅（1600×900 で 1036px）に収まる（攻撃 956px・守備 1016px）。
+        /// 1列に並べた手札は盤面の幅（<see cref="MaxHandWidth"/>）に収める（攻撃 6＋7枚は帯 73px で 1025px・守備 1＋9枚は 1016px）。
         /// 守備の手札はこれ以上広げると盤面の左右の打順表に重なる（帯 96px で 1036px＝ちょうど縁まで）。
         /// </summary>
         private float _step = BaseStep;
+
+        /// <summary>手札1列の幅の上限（盤面の幅。1600×900 で 1036px）。これを超える枚数では帯を狭めて1列に収める。</summary>
+        public const float MaxHandWidth = 1036f;
+
+        /// <summary>サインと構えの塊の間（components.uss の .tcards__row--stance の margin-left＝--sp-4）。</summary>
+        private const float RowGap = 16f;
 
         private float Step => _step;
         private float CardWidthNow => _step + Overlap;
@@ -91,6 +97,18 @@ namespace KokoSim.Unity.Components
             var need = Mathf.Ceil(longest * NameCharWidth) + NameSlack + CardBorderLeft;
             return Mathf.Max(BaseStep, need);
         }
+
+        /// <summary>
+        /// 手札が1列に収まる帯の幅の上限（2027-01-02 オーナーが「細くして1列」を選んだ・issue #3683）。
+        /// 攻撃の手札は 6＋7枚で 73px。守備（10枚）は名前で決まる 94px のまま。
+        /// </summary>
+        private static float FitStep(int cards, int rows)
+            => cards <= 0 ? float.MaxValue
+                : Mathf.Floor((MaxHandWidth - rows * Overlap - (rows - 1) * RowGap) / cards);
+
+        /// <summary>名前の級数の上限＝1行が帯の内側に入る大きさ（帯を狭めた手札でだけ効く。0.5px 刻み）。</summary>
+        private static float MaxFontForBand(float band, int perLine)
+            => Mathf.Floor((band - NameSlack) / Mathf.Max(1, perLine) / (NameCharWidth / MinNameFontSize) * 2f) / 2f;
 
         /// <summary>長い名前を2行に割る（自動折り返しに任せず、割る位置を自分で決めて級数を確定させる）。</summary>
         private static string WrapLabel(string label, string cardLabel = null)
@@ -246,7 +264,10 @@ namespace KokoSim.Unity.Components
             var names = new List<string>();
             foreach (var def in _defs)
                 if (def.Offense == _offense) names.Add(CardText(def));
-            _step = StepFor(names);
+            int signs = 0, stances = 0;
+            foreach (var def in _defs)
+                if (def.Offense == _offense) { if (def.Stance) stances++; else signs++; }
+            _step = Mathf.Min(StepFor(names), FitStep(signs + stances, (signs > 0 ? 1 : 0) + (stances > 0 ? 1 : 0)));
 
             foreach (var def in _defs)
             {
@@ -449,7 +470,8 @@ namespace KokoSim.Unity.Components
                         foreach (var row in rows) perLine = Mathf.Max(perLine, row.Length);
                         var byWidth = BaseStep * CapRatioByLen[Mathf.Clamp(perLine, 1, CapRatioByLen.Length - 1)];
                         var byHeight = capHeight / (rows.Length * LineHeightFactor);
-                        name.style.fontSize = Mathf.Max(MinNameFontSize, Mathf.Round(Mathf.Min(byWidth, byHeight)));
+                        var size = Mathf.Max(MinNameFontSize, Mathf.Round(Mathf.Min(byWidth, byHeight)));
+                        name.style.fontSize = Mathf.Min(size, MaxFontForBand(NameBand, perLine));
                     }
                 }
             }

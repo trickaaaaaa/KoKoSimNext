@@ -121,7 +121,7 @@ public sealed class InfieldFlyTests
     {
         var fielding = mixup ? AlwaysMixup with { FlyErrorBaseProb = 0, ErrorMinProb = 0 } : C with { FlyMixupBaseProb = 0, FlyErrorBaseProb = 10.0, FlyErrorRoutineMarginSeconds = 100.0 };
         var seen = 0;
-        foreach (var (game, seed) in Games(mixup ? 320 : 160, c => c with { Fielding = fielding }, timelines: true))
+        foreach (var (game, seed) in Games(mixup ? 320 : 480, c => c with { Fielding = fielding }, timelines: true))
         {
             foreach (var e in game.Log.Where(e => e.InfieldFly == InfieldFlyCall.Dropped))
             {
