@@ -133,7 +133,7 @@ namespace KokoSim.Unity.Match
                 // 二塁を踏みながら投げる野手は、踏む瞬間に足がベースに乗っていること
                 if (_stepThrow.On && pos == _stepThrow.Who && _stepThrow.TStep > t) untilCatch = Mathf.Min(untilCatch, _stepThrow.TStep - t);
                 bool rises = leapThrow || (pos is { } picker && float.IsPositiveInfinity(untilCatch) && ThrowsAfterPickup(picker, t));
-                b.Seconds = rises ? CrouchToThrowBlendSec : relay ? RelayBlendSeconds(untilCatch) : PoseBlendSeconds(gap, untilCatch);
+                b.Seconds = rises ? CrouchToThrowBlendSec : relay ? _stepThrow.On && _stepThrow.Snap ? PsBlendSeconds : RelayBlendSeconds(untilCatch) : PoseBlendSeconds(gap, untilCatch);
                 b.Start = t; b.Running = true;
                 for (int i = 1; i < BlendBones; i++) if (b.Bones[i] != null) b.Offset[i] = Quaternion.Inverse(b.Raw[i]) * b.Shown[i];
                 b.HipsOffset = b.ShownHips - hips; b.HipsRotOffset = b.ShownHipsRot * Quaternion.Inverse(hipsRot);

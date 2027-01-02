@@ -1529,6 +1529,8 @@ public static class CoefficientsLoader
         public double DoublePlayForceOnlyMaxRunnerSuccess { get; set; } = D.DoublePlayForceOnlyMaxRunnerSuccess;
         public double DoublePlayRelayMaxLateSeconds { get; set; } = D.DoublePlayRelayMaxLateSeconds;
         public double DoublePlayPivotTransferSeconds { get; set; } = D.DoublePlayPivotTransferSeconds;
+        public double DoublePlayPivotTransferFieldingSlope { get; set; } = D.DoublePlayPivotTransferFieldingSlope;
+        public double DoublePlayPivotTransferFactorMin { get; set; } = D.DoublePlayPivotTransferFactorMin;
         public double DoublePlayRelayMarginScale { get; set; } = D.DoublePlayRelayMarginScale;
         public double DoublePlayRelayBias { get; set; } = D.DoublePlayRelayBias;
         // 併殺の代替ルート（三塁/本塁の自己フォース, Q31）
@@ -1761,6 +1763,8 @@ public static class CoefficientsLoader
             DoublePlayForceOnlyMaxRunnerSuccess = DoublePlayForceOnlyMaxRunnerSuccess,
             DoublePlayRelayMaxLateSeconds = DoublePlayRelayMaxLateSeconds,
             DoublePlayPivotTransferSeconds = DoublePlayPivotTransferSeconds,
+            DoublePlayPivotTransferFieldingSlope = DoublePlayPivotTransferFieldingSlope,
+            DoublePlayPivotTransferFactorMin = DoublePlayPivotTransferFactorMin,
             DoublePlayRelayMarginScale = DoublePlayRelayMarginScale,
             DoublePlayRelayBias = DoublePlayRelayBias,
             ThirdForceTagSeconds = ThirdForceTagSeconds,

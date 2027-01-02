@@ -2606,13 +2606,13 @@ public static class BaserunningModel
     {
         var arriveAtSecond = HomePlayResolver
             .ResolveThrowPath(home.Situation, home.Field.SecondBase, coeff).ArriveAtSeconds;
-        var pivotTransfer = coeff.DoublePlayPivotTransferSeconds;
         // 中継球速は二塁カバーに実際に入った野手の地肩（issue⑦。渡されなければ従来のカットマン用
         // 共通定数 RelayThrowSpeedMps へフォールバック＝旧挙動と恒等）。
         var pivotArm = home.DoublePlayPivotArmMps ?? coeff.RelayThrowSpeedMps;
         var pivot = new HomePlaySituation(
             home.Field.SecondBase, arriveAtSecond, pivotArm,
             home.DoublePlayPivotTransfer ?? home.Situation.OutfielderFielding);   // 握り替えは二塁で受けて投げる野手の値（issue #2616）
+        var pivotTransfer = coeff.PivotTransferOverrideSeconds(pivot.OutfielderFielding);
         var relayToFirst = HomePlayResolver
             .ResolveThrowPath(pivot, home.Field.FirstBase, coeff, transferSecondsOverride: pivotTransfer)
             .ArriveAtSeconds + coeff.SecondForceTagSeconds;

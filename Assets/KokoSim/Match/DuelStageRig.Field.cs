@@ -4745,7 +4745,12 @@ namespace KokoSim.Unity.Match
                     if (HoldsUnderFly(e.From, t))
                         CrossfadeActorToClip(a, clip, head, e.Anchor.Release + ThrowFollowSeconds, UnderFlyThrowFade(t, e.TRelease), 1f);
                     else if (CatcherThrowsQuick(e)) { if (!CqRunning) StartCatcherQuick(e, clip, t); }   // 対決ビューから続けて流しているときは、そのまま
-                    else SetActorClip(a, clip, head, e.Anchor.Release + (IsStepThrowEvent(e.From, e.TRelease) ? StepFollowSeconds : ThrowFollowSeconds));
+                    else
+                    {
+                        bool snap = IsStepThrowEvent(e.From, e.TRelease) && _stepThrow.Snap;
+                        if (snap) { StartPivotSnap(a); head = StepClipT(_stepThrow, t); }
+                        SetActorClip(a, clip, head, e.Anchor.Release + (IsStepThrowEvent(e.From, e.TRelease) ? StepFollowSeconds : ThrowFollowSeconds));
+                    }
                     a.Speed = e.Rate;                    // 走りの倍率を持ち越さない（捕手だけ握り替え圧縮の倍率）
                     a.HoldSeconds = ThrowHoldSeconds;    // 投げ終わりの形を見せてから待機へ戻る
                     FielderMotion st;
@@ -6969,6 +6974,7 @@ namespace KokoSim.Unity.Match
             play = AddHomeOverrunLegs(play);   // 余裕で還る走者は、本塁を踏んで駆け抜ける
             // 走りながら投げる野手は持ち替えでもたつかない（握り替えの窓が短い場面だけが対象・issue #3288）
             _stepThrow = PlanStepThrow(ref play);
+            play = PivotPath(play);       // 併殺で二塁に入る野手は、ベースの横に立って半身で受ける
             if (!_stepThrow.On) _stepThrow = PlanRelayThrow(ref play);   // 半身で受けた中継は、軸足を置いて踏み出して投げる（issue #3642）
             _bobble = DuelTuning.HandleBobbleEnabled && !_rt.Active && !_stepThrow.On ? HandleBobblePlanner.Plan(play) : HandleBobble.NoneValue;
             _sideStep = (FieldPosition.Pitcher, -1f, -1f);
@@ -7317,6 +7323,7 @@ namespace KokoSim.Unity.Match
             float dt = t - _fieldT;
             _fieldT = t;
             UndoStepTakeBall();
+            UndoPivotSnapArms(); UndoPivotFeet();
             UndoPoseBlend(); UndoSlideStop();   // 前のコマで足したつなぎを外す（下の処理は、つなぎの無い元の姿勢だけを見る）
             UndoStepThrowPose();
             // サヨナラの場面（issue #1176）: 集まり始める時刻に達したら場面へ。以降は場面の時計で進む（Tick）
@@ -7364,6 +7371,8 @@ namespace KokoSim.Unity.Match
             PoseFlyMixup(t);     // お見合い: 手前で止まって顔を見合わせる
             PoseInfieldFlyCall(t);   // 塁審がインフィールドフライを宣告する
             ApplyPoseBlend(t);   // 収録の切り替わりをつなぐ。フェンスの離しと球はこの後＝描かれている体で見る
+            PosePivotFeet(t);    // 併殺で二塁に入った野手: ベースの足と、踏み出す足
+            PosePivotSnapArms(t);   // 併殺で二塁に入った野手: 持ち替えてすぐトップを作る腕
             StepTakeBall(t);     // 二塁を踏みながら投げる野手が、グラブから球をつかむ手
             // フェンス際の離しは、体の動きが全部済んだ後にもう一度見る。Tick の側はポーズが進むコマ（1/12秒）だけなので、
             // その後の収録の切り替え・位置の置き直し・グラブの寄せで、頭や足が最大17cmフェンスへ入っていた

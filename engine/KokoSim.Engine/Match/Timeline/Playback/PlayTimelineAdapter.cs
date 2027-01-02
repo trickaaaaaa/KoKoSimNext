@@ -207,8 +207,8 @@ public sealed record EndpointBallSegment : PlaybackBallSegment
     public BallSegmentKind Kind => _kind;
 
     private readonly BallSegmentKind _kind;
-    private double _fx, _fy;
-    private readonly double _tx, _ty, _apex, _launch;
+    private double _fx, _fy, _tx, _ty;
+    private readonly double _apex, _launch;
 
     private EndpointBallSegment(
         BallSegmentKind kind, double t0, double t1, TimelinePoint from, TimelinePoint to, double apex, double launch)
@@ -223,6 +223,9 @@ public sealed record EndpointBallSegment : PlaybackBallSegment
 
     /// <summary>始点だけを差し替えた写し（時刻・終点・弾み列はそのまま）。お手玉で球が止まった点から送球を始めるのに使う。</summary>
     public EndpointBallSegment WithStart(TimelinePoint from) => this with { _fx = from.X, _fy = from.Z };
+
+    /// <summary>終点だけを差し替えた写し（時刻・始点はそのまま）。二塁の横に立つ野手の胸へ、送球を届かせるのに使う。</summary>
+    public EndpointBallSegment WithEnd(TimelinePoint to) => this with { _tx = to.X, _ty = to.Z };
 
     // 滞空が必ず通る点（issue #743・本塁打の柵上）。null なら対称な放物線。
     private double? _passU;

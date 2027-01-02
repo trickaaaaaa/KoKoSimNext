@@ -64,16 +64,13 @@ namespace KokoSim.Unity.Match
         private bool IsRelayCatch(PlaybackPlay play, PlaybackBallSegment seg, FieldPosition who, float tc, out float yawDeg)
         {
             yawDeg = 0f;
+            if (IsPivotCatch(who, tc)) { yawDeg = _pivot.YawDeg; return true; }   // 併殺で二塁に入った野手（立つ場所と向きは PivotPath で決めてある）
             if (RelayHalfTurnOff || seg is not EndpointBallSegment eb || !string.IsNullOrEmpty(eb.ToBase)) return false;
             if (seg.FromRole is not { } from || !IsOutfield(from) || IsOutfield(who)) return false;
-            if (eb.HasScatter && (eb.ScatterIsShortHop || Mathf.Abs((float)eb.ScatterVerticalM) > RelayReachUpDownM || Mathf.Abs((float)eb.ScatterLateralM) > RelayReachSideM)) return false;
-            PlaybackBallSegment next = null;
-            foreach (var s in play.Ball)
-                if (IsThrowSegment(s) && s.FromRole == who && s.T0 >= tc - 1e-3 && (next == null || s.T0 < next.T0)) next = s;
+            if (ScatteredBeyondArms(eb)) return false;
+            var next = NextThrowBy(play, who, tc);
             if (next == null || next.T0 - tc > RelayThrowWithinSeconds || ArriveBefore(play, who, tc) > tc - RelaySettledSeconds) return false;
-            var inFrom = seg.At(0.0); var at = seg.At(seg.T1 - seg.T0); var to = next.At(next.T1 - next.T0);
-            float ball = Mathf.Atan2((float)(inFrom.X - at.X), (float)(inFrom.Y - at.Y)) * Mathf.Rad2Deg;
-            float target = Mathf.Atan2((float)(to.X - at.X), (float)(to.Y - at.Y)) * Mathf.Rad2Deg;
+            float ball = BackAzimuth(seg), target = TargetAzimuth(next);
             if (Mathf.Abs(Mathf.DeltaAngle(ball, target)) < RelayBehindDeg) return false;
             // グラブ側の肩が投げる先を向く体の向き＝右投げは的の右へ90度、左投げは左へ90度
             float side = target + 90f * MirrorSign(FielderActor(who));
@@ -112,7 +109,7 @@ namespace KokoSim.Unity.Match
                 EndpointBallSegment thr = null;
                 foreach (var n in play.Ball) if (n is EndpointBallSegment e && IsThrowSegment(n) && n.FromRole == who && n.T0 >= s.T1 - 1e-3 && (thr == null || n.T0 < thr.T0)) thr = e;
                 float window = (float)(thr.T0 - s.T1), stride = StepReleaseT - StepPlantT, plant = Mathf.Clamp(window - stride, RelayPlantMinSeconds, StepLeadSeconds);
-                if (window - plant < stride / RelayStepMaxRate) return default;
+                if (window - plant < stride / RelayStepMaxRate && !IsPivotCatch(who, (float)s.T1)) return default;
                 // 長く持つ中継は、投げる直前まで構えて待つ（踏んでから離すまでは収録の速さ）
                 var p = new StepThrowPlan { On = true, Relay = true, Who = who, TCatch = (float)s.T1, TRelease = (float)thr.T0 };
                 p.TStep = p.TRelease - Mathf.Min(stride, window - plant);
@@ -125,6 +122,12 @@ namespace KokoSim.Unity.Match
                 p.TargetYaw = AzimuthDeg(p.ThrowDir);
                 float mir = ThrowsLeftNow(who) ? -1f : 1f;
                 p.Toe = stand + RotateYaw(StepYawAt(p, StepPlantT, mir), new Vector2(StepToeLocal.x * mir, StepToeLocal.y));   // いま立っている所に軸足を置く
+                if (IsPivotCatch(who, p.TCatch))
+                {
+                    // 走ってきた勢いを軸足で止め、反対の足を一塁へ踏み出して投げる（DuelStageRig.PivotCatch.cs・PivotSnap.cs）。体の位置は腰の通り道で決める
+                    p.Snap = true; p.TFire = p.TCatch + 1f / PoseFps; p.TStep = p.TCatch; p.TStart = p.TCatch - 1f; p.Toe = _pivot.Plant;
+                    p.Rate = (StepReleaseT - PsClipWhip) / PsWhipSeconds;
+                }
                 // 送球の出発点だけ、絵の投げる位置（踏み出した先）へ移す。時刻は engine のまま
                 var release = p.Toe + p.ThrowDir * StepReleaseAheadM;
                 var ball = new System.Collections.Generic.List<PlaybackBallSegment>(play.Ball);
@@ -136,7 +139,7 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>球が着く何秒前に構えるか＝中継の位置に着いた時（長くても <see cref="RelayReadyMaxSeconds"/>）。</summary>
-        private static float RelayReadySeconds(PlaybackPlay play, FieldPosition who, float tc) => Mathf.Min(RelayReadyMaxSeconds, tc - ArriveBefore(play, who, tc));
+        private float RelayReadySeconds(PlaybackPlay play, FieldPosition who, float tc) => IsPivotCatch(who, tc) ? PivotReadySeconds : Mathf.Min(RelayReadyMaxSeconds, tc - ArriveBefore(play, who, tc));
 
         /// <summary>半身へ向き終えるまでの秒。</summary>
         private static float RelayTurnBy(float untilCatch) => Mathf.Max(1f / PoseFps, Mathf.Min(RelayTurnSeconds, untilCatch - RelayFacedBeforeSeconds));
