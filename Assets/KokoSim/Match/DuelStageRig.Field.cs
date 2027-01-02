@@ -6976,7 +6976,7 @@ namespace KokoSim.Unity.Match
             _stepThrow = PlanStepThrow(ref play);
             play = PivotPath(play);       // 併殺で二塁に入る野手は、ベースの横に立って半身で受ける
             if (!_stepThrow.On) _stepThrow = PlanRelayThrow(ref play);   // 半身で受けた中継は、軸足を置いて踏み出して投げる（issue #3642）
-            _bobble = DuelTuning.HandleBobbleEnabled && !_rt.Active && !_stepThrow.On ? HandleBobblePlanner.Plan(play) : HandleBobble.NoneValue;
+            _bobble = DuelTuning.HandleBobbleEnabled && !_rt.Active && !_stepThrow.On && (DiveOff || play.Dive == KokoSim.Engine.Match.Fielding.InfieldDive.None) ? HandleBobblePlanner.Plan(play) : HandleBobble.NoneValue;
             _sideStep = (FieldPosition.Pitcher, -1f, -1f);
             _holdFollow = (FieldPosition.Pitcher, 0f, -1f, -1f);
             if (_bobble.Kind == HandleBobbleKind.Fumble)

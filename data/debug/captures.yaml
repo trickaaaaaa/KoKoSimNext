@@ -499,6 +499,37 @@ captures:
     scenario: first-line-through-lab
     view: rig
     video: {from: start, to: end, fps: 30}
+  # ── 内野手の横っ飛び: グラブの側へ飛ぶ。遠い一塁へは起き上がって投げ、二塁手はひざ立ちのまま／届かず腹ばいで見送る ──
+  - id: dive-first-line
+    name: "一塁線へ横っ飛び・届かない"
+    scenario: dive-first-line-lab
+    view: rig
+    video: {from: start, to: end, fps: 30}
+  - id: dive-short-miss
+    name: "遊撃手が二遊間へ横っ飛び・届かない"
+    scenario: dive-short-miss-lab
+    view: rig
+    video: {from: start, to: end, fps: 30}
+  - id: dive-third-hole
+    name: "三塁手が三遊間へ横っ飛びで捕り、起き上がって投げてアウト"
+    scenario: dive-third-hole-lab
+    view: rig
+    video: {from: start, to: end, fps: 30}
+  - id: dive-short-middle
+    name: "遊撃手が二遊間へ横っ飛びで捕り、起き上がって投げてアウト"
+    scenario: dive-short-middle-lab
+    view: rig
+    video: {from: start, to: end, fps: 30}
+  - id: dive-short-single
+    name: "遊撃手が横っ飛びで止めるが内野安打"
+    scenario: dive-short-single-lab
+    view: rig
+    video: {from: start, to: end, fps: 30}
+  - id: dive-second-knee
+    name: "二塁手が横っ飛びで捕り、ひざ立ちのまま投げる"
+    scenario: dive-second-knee-lab
+    view: rig
+    video: {from: start, to: end, fps: 30}
   - id: of-fumble-2966-left
     name: "外野手のお手玉・全員左投げ（右投げは of-fumble-2393-short・issue #2966）"
     scenario: of-grounder-norunner-lab

@@ -662,6 +662,23 @@ public sealed record FieldingCoefficients
     public double FirstBaseLineSideReachCutM { get; init; } = 1.2;
 
     /// <summary>
+    /// 横っ飛びで捕った後、起き上がって投げるまでに余分に掛かる時間[s]（2027-01-02 オーナー決定）。これが無いと、
+    /// 腹ばいで捕った三塁手・遊撃手が、ふつうに捕ったときと同じ早さで30m先の一塁へ投げることになる。0＝横っ飛びの判定ごと無効。
+    /// </summary>
+    public double DiveGetUpSeconds { get; init; } = 0.5;
+
+    /// <summary>ひざ立ちのまま投げて届く送球の距離[m]（二塁手の一塁送球は13〜19m・遊撃手と三塁手は27〜39m）。</summary>
+    public double DiveKneelThrowMaxM { get; init; } = 22.0;
+
+    /// <summary>これ以上の球速で投げられる選手[m/s]は、遠い一塁へもひざ立ちのままノーバウンドで投げる（見える肩の強さ90＝全国でもまれ）。</summary>
+    public double DiveStrongArmMps { get; init; } = 38.4;
+
+    /// <summary>横っ飛びとみなす打球: 守備範囲の端までの余り[m]の上限・グラブの側へ走る速さ[m/s]の下限・捕る球の高さ[m]の上限。</summary>
+    public double DiveMaxReachLeftM { get; init; } = 0.5;
+    public double DiveMinRunMps { get; init; } = 3.0;
+    public double DiveMaxBallHeightM { get; init; } = 0.45;
+
+    /// <summary>
     /// 飛びつきの実効リーチ[m]（体の中心から捕球点まで。伸ばした腕＋倒れ込む体）。
     /// <see cref="InfielderFieldingRadiusM"/> が「内野を抜けるか」の判定半径なのに対し、こちらは
     /// **処理点・処理時刻**を決める（issue fielder-body-far-from-ball-at-catch）: 半径で触れると判定した打球も、

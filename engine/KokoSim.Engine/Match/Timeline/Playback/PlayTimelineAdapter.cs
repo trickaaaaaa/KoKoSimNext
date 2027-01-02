@@ -101,6 +101,7 @@ public static class PlayTimelineAdapter
             RunningThrowBy = RunningThrowOf(t),
             BareHandPickup = t.BareHandPickup && RunningThrowOf(t) is not null,
             ReachLeftM = t.ReachLeftM,
+            Dive = t.Dive,
             NearMissBy = t.NearMissBy,
             MixupBy = t.MixupBy,
             MixupWith = t.MixupWith,

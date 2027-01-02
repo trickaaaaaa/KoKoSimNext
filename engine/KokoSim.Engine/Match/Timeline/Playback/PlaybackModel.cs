@@ -243,6 +243,9 @@ public sealed record PlaybackPlay
     public bool BareHandPickup { get; init; }
     /// <summary>ゴロが守備範囲の端まで余っていた距離[m]（0＝あと少しで抜けていた・負＝最も惜しかった内野手 <see cref="NearMissBy"/> に足りなかった分）（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.ReachLeftM"/> の写し）。</summary>
     public double? ReachLeftM { get; init; }
+
+    /// <summary>内野手が横っ飛びで捕ったか・どう投げるか（<c>FieldingPlay.Dive</c> の写し）。</summary>
+    public Fielding.InfieldDive Dive { get; init; }
     /// <summary>内野を抜けた打球に、最も惜しく迫った内野手（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.NearMissBy"/> の写し）。</summary>
     public FieldPosition? NearMissBy { get; init; }
     /// <summary>お見合いした2人（捕るはずだった野手と、もう1人）と、球が落ちた時刻[s]。null＝お見合いではない。</summary>
