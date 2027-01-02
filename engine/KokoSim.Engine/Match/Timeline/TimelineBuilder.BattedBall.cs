@@ -1570,7 +1570,7 @@ public static partial class TimelineBuilder
             // エラーでこぼれた/逸れた球は野手が追いかけて拾いに行く（issue #439 ①）。
             // 捕球エラー＝弾いた本人が拾い直す／悪送球＝一塁カバーが振り返って追う。
             // 表示専用の定点計算のみ（乱数不使用）。3D側はエラープレーの決着後レッグを剥がさない
-            // （StripPostResolutionReturnMoves の例外）ことで、このレッグが絵に出る。
+            // （Playback.ReturnWalks の例外）ことで、このレッグが絵に出る。
             if (wildStep is { } step && errorChaser is { } stepRole)
             {
                 // 自分の直前のレッグ（一塁カバーへの走り込み）が終わってからでないと離れない＝走行中に重ねない

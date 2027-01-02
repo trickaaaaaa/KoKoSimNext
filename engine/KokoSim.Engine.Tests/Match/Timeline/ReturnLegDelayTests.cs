@@ -76,7 +76,11 @@ public sealed class ReturnLegDelayTests
         var tl = TimelineBuilder.BringReceiversBackInTime(src); var p = PositionAt(tl, FieldPosition.Shortstop, 6.4);
         Assert.True(System.Math.Abs(p.X - SecondBag.X) + System.Math.Abs(p.Z - SecondBag.Z) < 0.5, $"塁に居ない ({p.X:F1},{p.Z:F1})");
         Assert.Equal(2, tl.Moves.Count); Assert.Equal(1.5, tl.Moves[0].T0, 6);
-        Assert.Same(src.Moves, TimelineBuilder.BringReceiversBackInTime(src with { Judgements = new List<JudgementEvent>() }).Moves);
+        // 失策の付かないプレーも、外野手からの送球なら同じ（issue #3707）。内野手からの送球は変えない
+        var clean = src with { Judgements = new List<JudgementEvent>() }; var c = PositionAt(TimelineBuilder.BringReceiversBackInTime(clean), FieldPosition.Shortstop, 6.4);
+        Assert.True(System.Math.Abs(c.X - SecondBag.X) + System.Math.Abs(c.Z - SecondBag.Z) < 0.5, $"失策なしで塁に居ない ({c.X:F1},{c.Z:F1})");
+        var fromInfield = clean with { Ball = clean.Ball.Select(b => b.Kind == BallSegmentKind.Throw ? b with { FromRole = FieldPosition.ThirdBase } : b).ToList() };
+        Assert.Same(fromInfield.Moves, TimelineBuilder.BringReceiversBackInTime(fromInfield).Moves);
         var onTime = Make(throwArrive: 6.4, returnT0: 9.0); Assert.Same(onTime, TimelineBuilder.BringReceiversBackInTime(onTime));
     }
 

@@ -6924,55 +6924,6 @@ namespace KokoSim.Unity.Match
         }
 
         /// <summary>
-        /// 3Dの守備ビュー用に、決着後の定位置復帰レッグ（Backup/Cutoff の戻り・寄った内野手の戻り
-        /// [Issue #336②]）を取り除いた <see cref="PlaybackPlay"/> を作る（issue #406①）。
-        ///
-        /// このレッグは TimelineBuilder が <c>Math.Max(resolvedAt, ...) + 0.3</c> でしか積まない
-        /// ＝<c>T0 &gt;= play.ResAt</c> であることが唯一かつ確実な見分け方（<see cref="FielderTask"/> は
-        /// <see cref="PlaybackMove"/> に運ばれておらず、ここでは読めない）。プレーは既に決まっているのに
-        /// 野手が定位置へ歩いて戻るだけの絵を待たされる（テンポが悪い）のが症状で、直し方は
-        /// 「エンジンのタイムラインからは消さない」こと＝2D俯瞰（デバッグ）はこのレッグを見せ続ける
-        /// （"寄ったまま"を防ぐ元の目的は2Dでは今も有効。issue #406 の申し送り）。<see cref="EndFieldPlay"/>
-        /// が <c>PlaceFieldCastAtDefault</c> で全員を定位置へ置き直すので、歩いて戻る絵を1コマも
-        /// 描かなくても次の打席の配置は狂わない。
-        /// </summary>
-        private static PlaybackPlay StripPostResolutionReturnMoves(PlaybackPlay play)
-        {
-            if (play.FoulView is KokoSim.Engine.Match.Fielding.FoulViewKind.LineFoul or KokoSim.Engine.Match.Fielding.FoulViewKind.Backstop) return play;   // ファウルは、判定のあとの動きも見せる（issue #3675）
-            if (play.Moves == null || play.Moves.Count == 0) return play;
-            // エラー出塁（issue #439）は決着（ResAt=処理時刻）の後もプレーが続く＝こぼれ球・逸れた球を
-            // 追いかけて拾うレッグ（T0 >= ResAt）が本編なので剥がさない。「決着後レッグ＝退屈な定位置復帰」
-            // の前提はエラーでは成り立たない
-            if (play.Judgements != null)
-                foreach (var j in play.Judgements)
-                    if (j.Kind == JudgementKind.Error || play.Fumbled && j.Kind == JudgementKind.InfieldFly) return play;   // 落球の宣告も拾い直しが続く（issue #3531）
-            // 本塁への送球を横へ動いて捕り、戻ってタッチする捕手（issue #3550）も本編＝剥がさない
-            EndpointBallSegment homeTag = null;
-            if (play.Ball != null)
-                foreach (var b in play.Ball)
-                    if (b is EndpointBallSegment { TagSeconds: not null } h) homeTag = h;
-            var resAt = play.ResAt;
-            var filtered = new Dictionary<FieldPosition, IReadOnlyList<PlaybackMove>>();
-            var changed = false;
-            foreach (var kv in play.Moves)
-            {
-                var segs = kv.Value;
-                var kept = new List<PlaybackMove>(segs.Count);
-                foreach (var m in segs)
-                {
-                    // 走りながら掬った後に勢いのまま運ぶ移動（RunOut。issue #1079）は定位置への戻りではない＝
-                    // 捕球の瞬間（決着の後）に始まっても剥がさない。剥がすと野手が捕球点に残り、送球の始点
-                    // （運んで止まった点）から最大4m離れた所で投げていた
-                    bool tagging = homeTag != null && kv.Key == homeTag.ToRole && m.T0 >= homeTag.T0 - 1e-6 && m.T0 <= homeTag.T1 + homeTag.TagSeconds;
-                    if (m.T0 >= resAt && m.Profile != MoveProfile.RunOut && !tagging) { changed = true; continue; }
-                    kept.Add(m);
-                }
-                if (kept.Count > 0) filtered[kv.Key] = kept;
-            }
-            return changed ? play with { Moves = filtered } : play;
-        }
-
-        /// <summary>
         /// 打球プレーの再生を始める。<paramref name="t0"/> は対決ビューで既に見せたぶんの続き
         /// （<c>MatchLiveController.ContactMomentOf</c> と同じ時計）。
         /// </summary>
@@ -6984,7 +6935,7 @@ namespace KokoSim.Unity.Match
             // 再入: 前のプレーを先に畳む。畳まないと PlaceFielder に汚された投手・捕手の基準を Snapshot してしまう
             if (_fieldPlay != null) EndFieldPlay();
             _ballGrowW = 1f;   // 前のプレーの終わりに持っていた球の大きさを持ち越さない
-            play = StripPostResolutionReturnMoves(play);
+            play = ReturnWalks.Strip(play);   // 決着後に定位置へ歩いて戻るだけの動きは見せない（issue #406①）。次の打席は EndFieldPlay が全員を置き直す
             // 走りながら投げる野手（issue #3288）の通り道を作り直す（捕る・投げる・着く時刻は engine のまま）
             play = RunningThrowPath.Apply(play, out _rt, play.RunningThrowBy is { } rtWho && ThrowsLeftNow(rtWho));
             play = HomeTagPath(play);     // 本塁のタッチの送球を受ける捕手は、送球へ正対して捕れる所へ入る（issue #3555）
