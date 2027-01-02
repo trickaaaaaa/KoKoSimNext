@@ -1430,3 +1430,50 @@ scenarios:
     top: true
     outs: 0
     seed: 364100609
+
+  # ── 外野→内野→本塁の中継（issue #3642）。2死二塁・初球の安打（RelayCatchScenarioTests が見張る） ──
+  - id: relay-half-center-lab
+    name: 守備検証・センターの返球をセカンドが中継して本塁へ（5回表2死二塁）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 5
+    top: true
+    outs: 2
+    bases: [2]
+    seed: 364200639
+  - id: relay-half-left-lab
+    name: 守備検証・レフトの返球をショートが中継して本塁へ（5回表2死二塁）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 5
+    top: true
+    outs: 2
+    bases: [2]
+    seed: 364203357
+  - id: relay-half-right-lab
+    name: 守備検証・ライトの返球をセカンドが中継して本塁へ（5回表2死二塁）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 5
+    top: true
+    outs: 2
+    bases: [2]
+    seed: 364225400
+  - id: relay-half-far-lab
+    name: 守備検証・ライトの返球をセカンドが中継して本塁へ・遠い送球48m（5回表2死二塁）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 5
+    top: true
+    outs: 2
+    bases: [2]
+    seed: 364227900
+  - id: relay-half-high-lab
+    name: 守備検証・頭の高さの返球をセカンドが中継して本塁へ（5回表2死二塁）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 5
+    top: true
+    outs: 2
+    bases: [2]
+    seed: 364202086
