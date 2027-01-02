@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using KokoSim.Engine.Analytics;
 using KokoSim.Engine.Analytics.Metrics;
 using Xunit;
@@ -7,7 +8,16 @@ namespace KokoSim.Engine.Tests.Analytics;
 /// <summary>全国での「上位◯%」の引き方（設計書24 §14・issue #1958）。</summary>
 public sealed class MetricStandingTests
 {
-    private static readonly AnalyticsCoefficients C = new();
+    /// <summary>引き方だけを確かめる＝測り直しで動く本番の分位は使わず、ここで決めた表で見る（#2538）。</summary>
+    private static readonly AnalyticsCoefficients C = new()
+    {
+        Quantiles = new Dictionary<string, IReadOnlyList<double>>
+        {
+            ["A12"] = new[] { 0.182, 0.221, 0.262, 0.304, 0.343 },
+            ["D2"] = new[] { 1.86, 2.74, 3.63, 4.66, 6.05 },
+            ["B6"] = new[] { 0.210, 0.253, 0.308, 0.364, 0.419 },
+        },
+    };
 
     private static MetricValue V(string id, double? v, MetricState s = MetricState.Normal)
         => new(id, v, null, null, s);

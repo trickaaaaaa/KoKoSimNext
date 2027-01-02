@@ -98,7 +98,7 @@ public sealed class MetricCatalog
                 x => MetricRaw.Ratio(x.Batting.Walks, x.Batting.StrikeOuts, sample: x.Batting.PlateAppearances), Pa),
             B("A19", "ISO", "長打だけの力（長打率から打率を引いた値）", MetricFormat.Rate, Hi,
                 x => MetricRaw.Ratio(x.Batting.TotalBases - x.Batting.Hits, x.Batting.AtBats), Pa),
-            B("A20", "BABIP", "本塁打を除くインプレー打球が安打になった割合", MetricFormat.Rate, Hi, x => MetricRaw.Ratio(x.Batting.Hits - x.Batting.HomeRuns,
+            B("A20", "BABIP", "本塁打を除くインプレー打球が安打になった割合", MetricFormat.Rate, Flat, x => MetricRaw.Ratio(x.Batting.Hits - x.Batting.HomeRuns,
                 x.Batting.AtBats - x.Batting.StrikeOuts - x.Batting.HomeRuns + x.Batting.SacrificeFlies), Pa),
             B("A21", "得点圏打率", "走者が二塁か三塁にいる打席の打率", MetricFormat.Rate, Flat, x => AvgOf(x.Pas.Where(p => p.BaseSecondBefore || p.BaseThirdBefore)), Pa),
             B("A22", "対右投手打率", "右投手との打席の打率", MetricFormat.Rate, Hi, x => AvgOf(x.Pas.Where(p => p.PitcherThrows == Handedness.Right)), Pa),
@@ -109,7 +109,7 @@ public sealed class MetricCatalog
             N("A30", "死球", "受けた死球の数", Hi, c => c.HitByPitches),
             N("A24SB", "盗塁", "盗塁に成功した数", Hi, c => c.StolenBases),
             N("A24CS", "盗塁死", "盗塁に失敗した数", Lo, c => c.CaughtStealing),
-            B("A25", "盗塁成功率 SB%", "盗塁を試みたうち成功した割合", MetricFormat.Percent, Hi,
+            B("A25", "盗塁成功率 SB%", "盗塁を試みたうち成功した割合", MetricFormat.Percent, Flat,
                 x => MetricRaw.Ratio(x.Batting.StolenBases, x.Batting.StolenBases + x.Batting.CaughtStealing)),
             B("A26", "失策数", "失策の数", MetricFormat.Count, Lo, x => MetricRaw.Count(x.Errors)),
             B("G13B", "対戦相手強度", "打席ごとに見た相手校の強さの平均", MetricFormat.Tier, Flat, x => MetricRaw.Ratio(x.BattingOpponentTiers.Sum(), x.BattingOpponentTiers.Count)),
@@ -163,8 +163,8 @@ public sealed class MetricCatalog
                 (_, y) => y.Ball.Class is BattedBallClass.Grounder or BattedBallClass.Bouncer),
             Share("B7", "FB%", "打球のうちフライの割合（内野フライを含む）", "打たれた打球のうちフライの割合（内野フライを含む）", Flat, Flat,
                 (_, y) => y.Ball.Class == BattedBallClass.Fly),
-            Share("B8", "LD%", "打球のうちライナーの割合", "打たれた打球のうちライナーの割合", Hi, Flat, (_, y) => y.Ball.Class == BattedBallClass.Liner),
-            Def("B9", "IFFB%", "フライのうち内野フライの割合", "打たれたフライのうち内野フライの割合", MetricFormat.Percent, Flat, Flat, x => MetricRaw.Ratio(
+            Share("B8", "LD%", "打球のうちライナーの割合", "打たれた打球のうちライナーの割合", Flat, Lo, (_, y) => y.Ball.Class == BattedBallClass.Liner),
+            Def("B9", "IFFB%", "フライのうち内野フライの割合", "打たれたフライのうち内野フライの割合", MetricFormat.Percent, Flat, Hi, x => MetricRaw.Ratio(
                 Of(x).Count(y => y.Ball.Class == BattedBallClass.Fly && Infield(y.Ball.FieldedBy)),
                 Of(x).Count(y => y.Ball.Class == BattedBallClass.Fly)), c => c.MinFlyBalls),
         };
@@ -184,7 +184,7 @@ public sealed class MetricCatalog
                 x => x.Balls.Count > 0 ? MetricRaw.Count(x.Balls.Max(y => y.Ball.ExitVelocityKmh)) : MetricRaw.Missing));
         tail.Add(Def("B15", "Launch Angle", "打球の角度の平均（度）", "打たれた打球の角度の平均（度）", MetricFormat.Decimal1, Flat, Flat,
             x => MetricRaw.Ratio(Of(x).Sum(y => y.Ball.LaunchAngleDeg), Of(x).Count), Bb));
-        tail.Add(Share("B16", "Sweet Spot%", "安打になりやすい角度に上がった打球の割合", "打たれた打球のうち、安打になりやすい角度に上がった割合", Hi, Flat,
+        tail.Add(Share("B16", "Sweet Spot%", "安打になりやすい角度に上がった打球の割合", "打たれた打球のうち、安打になりやすい角度に上がった割合", Flat, Flat,
             (c, y) => y.Ball.LaunchAngleDeg >= c.SweetSpotMinDeg && y.Ball.LaunchAngleDeg <= c.SweetSpotMaxDeg));
         return shared.Concat(batterOnly).Concat(tail);
     }
@@ -197,8 +197,7 @@ public sealed class MetricCatalog
         // 打者に良い向きを渡す。投手側は逆になる。
         MetricDefinition D(string id, string name, string batterText, string pitcherText, MetricBaseline batter, Func<AnalyticsCoefficients, int> min, Func<MetricInputs, MetricRaw> f)
         {
-            // 投手のボール球のスイング率は能力で決まる分が小さい（issue #1911）＝順位を出さない。
-            var b = pitcher && id == "C3" ? Flat : !pitcher || batter == Flat ? batter : batter == Hi ? Lo : Hi;
+            var b = !pitcher || batter == Flat ? batter : batter == Hi ? Lo : Hi;
             return pitcher ? P("P" + id, name, pitcherText, MetricFormat.Percent, b, f, min) : B(id, name, batterText, MetricFormat.Percent, b, f, min);
         }
         MetricRaw Of(IEnumerable<PitchEvent> den, Func<PitchEvent, bool> num)
@@ -249,8 +248,8 @@ public sealed class MetricCatalog
             Per9("D8", "K/9", "9回あたりの奪三振", Hi, c => c.StrikeOuts),
             P("D9", "K%", "対戦した打者のうち三振を奪った割合", MetricFormat.Percent, Hi, x => MetricRaw.Ratio(x.Pitching.StrikeOuts, x.Pitching.BattersFaced), Bf),
             Against("D10", "被打率", "打者に打たれた打率", Lo, _ => true),
-            Against("D11", "右打者被打率", "右打席の打者に打たれた打率", Flat, p => p.BatterSide == Handedness.Right),
-            Against("D12", "左打者被打率", "左打席の打者に打たれた打率", Flat, p => p.BatterSide == Handedness.Left),
+            Against("D11", "右打者被打率", "右打席の打者に打たれた打率", Lo, p => p.BatterSide == Handedness.Right),
+            Against("D12", "左打者被打率", "左打席の打者に打たれた打率", Lo, p => p.BatterSide == Handedness.Left),
             Per9("D13", "被安打率 H/9", "9回あたりに打たれた安打", Lo, c => c.Hits),
             P("D14", "WHIP", "1回あたりに安打と四球で出した走者", MetricFormat.Decimal2, Lo, x => MetricRaw.Ratio(x.Pitching.Hits + x.Pitching.Walks, x.Pitching.Outs, 3.0)),
             Per9("D15", "BB/9", "9回あたりに与えた四球（死球は含まない）", Lo, c => c.Walks),

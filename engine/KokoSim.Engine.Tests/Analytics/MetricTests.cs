@@ -60,7 +60,7 @@ public sealed class MetricTests
         ["D1"] = (1, 1, null), ["D2"] = (13.5, 3, 6), ["D3"] = (6, 6, null), ["D4"] = (4, 4, null), ["D5"] = (1, 1, null),
         ["D6"] = (3, 3, null), ["D7"] = (1, 1, null), ["D8"] = (4.5, 1, 6), ["D9"] = (1 / 12.0, 1, 12), ["D10"] = (4 / 7.0, 4, 7),
         ["D11"] = (4 / 7.0, 4, 7), ["D12"] = (null, 0, 0), ["D13"] = (18, 4, 6), ["D14"] = (3, 6, 6), ["D15"] = (9, 2, 6),
-        ["D16"] = (4.5, 1, 6), ["D17"] = (3 / 5.6, 3, 5.6), ["D18"] = (13.5, 20, 6), ["D19"] = (1, 1, null), ["D20"] = (2, 2, null), ["D21"] = (1, 1, null), ["G13P"] = (null, 0, 0),
+        ["D16"] = (4.5, 1, 6), ["D17"] = (3 / 5.6, 3, 5.6), ["D18"] = (20 / 2.0 + new AnalyticsCoefficients().FipConstant, 20, 6), ["D19"] = (1, 1, null), ["D20"] = (2, 2, null), ["D21"] = (1, 1, null), ["G13P"] = (null, 0, 0),
         ["E1"] = (2300 / 18.0, 2300, 18), ["E2"] = (39200 / 18.0, 39200, 18), ["E4"] = (280 / 18.0, 2.8, 18), ["E5"] = (100 / 18.0, 1.0, 18), ["E9"] = (460 / 18.0, 4.6, 18),
         ["E3"] = (30, 210, 7), ["E6"] = (1.70, 1.70 * 18, 18), ["E7"] = (1.80, 1.80 * 18, 18), ["E8"] = (0.10, 0.10 * 18, 18),
         // 回転1000あたりの変化[cm]＝変化の合計 4.6m ÷ 回転数の合計 39200rpm（ストレート7球×2300＋スライダー11球×2100）。
@@ -931,7 +931,7 @@ public sealed class MetricTests
         Assert.Equal(2, calc.EvaluateAll(MetricSubject.Batter, new AnalyticsQuery(Batter), team).First(v => v.MetricId == "A12").Rank);
     }
 
-    /// <summary>能力で決まる分が0.10未満の指標と LOB% は順位を出さない。基準の分位も持たない（LOB% は持つ）。issue #1911。</summary>
+    /// <summary>能力で決まる分が0.10未満の指標と LOB% は順位を出さない。基準の分位も持たない（LOB% は持つ）。issue #1911・#2538。</summary>
     [Theory]
     [InlineData("A16")]
     [InlineData("A18")]
@@ -948,14 +948,13 @@ public sealed class MetricTests
     [InlineData("C2")]
     [InlineData("C8")]
     [InlineData("C9")]
-    [InlineData("D11")]
-    [InlineData("D12")]
     [InlineData("D16")]
-    [InlineData("PC3")]
     [InlineData("PB2")]
-    [InlineData("PB8")]
-    [InlineData("PB9")]
     [InlineData("PB16")]
+    [InlineData("A20")]   // ここから下の4つは、#2538 の測り直しで0.10を割った（2027-01-02 オーナー決定）
+    [InlineData("A25")]
+    [InlineData("B8")]
+    [InlineData("B16")]
     public void MetricsThatDoNotReflectAbility_HaveNoRankAndNoQuantiles(string id)
     {
         Assert.Equal(MetricBaseline.None, MetricCatalog.Default[id].Baseline);
@@ -967,7 +966,7 @@ public sealed class MetricTests
     {
         Assert.Equal(MetricBaseline.None, MetricCatalog.Default["D17"].Baseline);
         var q = new AnalyticsCoefficients().Quantiles;
-        Assert.Equal(52, q.Count);
+        Assert.Equal(53, q.Count);
         Assert.All(q, x =>
         {
             Assert.Equal(x.Key, MetricCatalog.Default[x.Key].Id);
@@ -976,13 +975,25 @@ public sealed class MetricTests
         });
     }
 
+    /// <summary>測り直しで能力の差が出るようになった投手の5つは、順位と分位を持つ（#2538・2027-01-02 オーナー決定）。</summary>
+    [Theory]
+    [InlineData("D11", MetricBaseline.LowerIsBetter)]
+    [InlineData("D12", MetricBaseline.LowerIsBetter)]
+    [InlineData("PC3", MetricBaseline.HigherIsBetter)]
+    [InlineData("PB8", MetricBaseline.LowerIsBetter)]
+    [InlineData("PB9", MetricBaseline.HigherIsBetter)]
+    public void PitcherMetricsThatNowReflectAbility_HaveRankAndQuantiles(string id, MetricBaseline expected)
+    {
+        Assert.Equal(expected, MetricCatalog.Default[id].Baseline);
+        Assert.True(new AnalyticsCoefficients().Quantiles.ContainsKey(id));
+    }
+
     /// <summary>選手側に良い向きは、投手側では逆になる。</summary>
     [Fact]
     public void Baseline_IsMirroredForPitchers()
     {
         foreach (var d in MetricCatalog.Default.Definitions.Where(d => d.Id.StartsWith("PC")))
         {
-            if (d.Id == "PC3") { Assert.Equal(MetricBaseline.None, d.Baseline); continue; }   // 能力で決まる分が小さい
             var b = MetricCatalog.Default[d.Id.Substring(1)].Baseline;
             Assert.Equal(b == MetricBaseline.None ? MetricBaseline.None
                 : b == MetricBaseline.HigherIsBetter ? MetricBaseline.LowerIsBetter : MetricBaseline.HigherIsBetter, d.Baseline);
@@ -991,7 +1002,7 @@ public sealed class MetricTests
 
     /// <summary>
     /// 投手の被打球の順位の向き（2026-12-05 オーナー承認）。打者に良い打球は投手に悪い。
-    /// ただし能力で決まる分が0.10未満の被LD%・被IFFB%・被Sweet Spot% は優劣なし（8000試合で 0.03・0.06・0.03＝設計書24 §3.2）。
+    /// 被LD%・被IFFB% は、測り直しで能力の差が出るようになったので向きを付けた（0.13・0.13）。被Sweet Spot% は境目（0.10）なので優劣なし（設計書24 §3.2・#2538）。
     /// </summary>
     [Theory]
     [InlineData("PB1", MetricBaseline.None)]
@@ -1001,8 +1012,8 @@ public sealed class MetricTests
     [InlineData("PB5", MetricBaseline.LowerIsBetter)]
     [InlineData("PB6", MetricBaseline.None)]
     [InlineData("PB7", MetricBaseline.None)]
-    [InlineData("PB8", MetricBaseline.None)]
-    [InlineData("PB9", MetricBaseline.None)]
+    [InlineData("PB8", MetricBaseline.LowerIsBetter)]
+    [InlineData("PB9", MetricBaseline.HigherIsBetter)]
     [InlineData("PB13", MetricBaseline.LowerIsBetter)]
     [InlineData("PB15", MetricBaseline.None)]
     [InlineData("PB16", MetricBaseline.None)]
