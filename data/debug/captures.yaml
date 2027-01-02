@@ -1944,6 +1944,34 @@ captures:
     window_calls: [OpenPauseMenuForCapture, OpenIntentionalWalkConfirm, shot, CloseMessengerPicker, shot, OnResume]
     window_after: 4
 
+  # ── スキップ（委任）の確認（issue #3698）。ボタンを本当に押して、いいえ＝試合が続く・はい＝結果まで進む、を expect で確かめる ──
+  - id: skip-confirm-no-3698
+    name: "「スキップ（委任）」→ 確認 → いいえ: メニューへ戻り、試合は終わらない（issue #3698）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenPauseMenuForCapture, shot, PressPauseButtonForCapture(pm-skip), wait(0.3), expect(SkipConfirmOpenForCapture=True), expect(MatchOverForCapture=False), shot, PressPauseButtonForCapture(pm-skip-no), wait(0.3), expect(SkipConfirmOpenForCapture=False), expect(PauseMenuOpenForCapture=True), expect(MatchOverForCapture=False), shot, PressPauseButtonForCapture(pm-skip), OnResume, OpenPauseMenuForCapture, wait(0.3), expect(SkipConfirmOpenForCapture=False), OnResume]
+    window_after: 3
+
+  - id: skip-confirm-narrow-3698
+    name: "「スキップ（委任）」の確認: 1280×720 でも字が切れない（issue #3698）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    size: {w: 1280, h: 720}
+    game_scale: true
+    attempts: 1
+    window_calls: [OpenPauseMenuForCapture, PressPauseButtonForCapture(pm-skip), wait(0.3), shot]
+
+  - id: skip-confirm-yes-3698
+    name: "「スキップ（委任）」→ 確認 → はい: 残りを任せて試合が終わる（issue #3698）"
+    scenario: steal-sign-lab
+    manager: home
+    view: panel
+    attempts: 1
+    window_calls: [OpenPauseMenuForCapture, PressPauseButtonForCapture(pm-skip), wait(0.3), expect(MatchOverForCapture=False), PressPauseButtonForCapture(pm-skip-yes), wait(0.5), expect(MatchOverForCapture=True), expect(PauseMenuOpenForCapture=False), shot]
+
   - id: ibb-timeout-offense-1563
     name: "自校が攻撃のタイムのメニューには「申告敬遠」が出ない（issue #1563）"
     scenario: steal-sign-lab

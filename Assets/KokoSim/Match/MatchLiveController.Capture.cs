@@ -219,6 +219,22 @@ namespace KokoSim.Unity.Match
         /// <summary>【撮影ハーネス用】「以降を委任」を押す（issue #3009）。</summary>
         public void SkipToAiForCapture() => OnSkip();
 
+        /// <summary>【撮影ハーネス用】タイムのメニューのボタンを、押したのと同じ通り道で押す（issue #3698）。</summary>
+        public void PressPauseButtonForCapture(string name)
+        {
+            var button = _pauseModal?.Q<Button>(name);
+            if (button == null) throw new System.InvalidOperationException($"タイムのメニューに {name} が無い");
+            using var e = NavigationSubmitEvent.GetPooled();
+            e.target = button;
+            button.SendEvent(e);
+        }
+
+        /// <summary>【撮影ハーネス用】試合が終わったか。</summary>
+        public bool MatchOverForCapture => _gameOver;
+
+        /// <summary>【撮影ハーネス用】スキップの確認が出ているか。</summary>
+        public bool SkipConfirmOpenForCapture => _pmSkipConfirm != null && _pmSkipConfirm.style.display == DisplayStyle.Flex;
+
         /// <summary>【撮影ハーネス用】終局処理が走った回数（1試合で1回のはず・issue #3009）。</summary>
         public int EndGameCallsForCapture { get; private set; }
 

@@ -349,7 +349,7 @@
     border-radius: 12px;
 }
 .tmo-back:hover { background-color: var(--sbk-rule-soft); }
-.tmo-ibb__no { margin-right: 16px; }
+.tmo-confirm__no { margin-right: 16px; }
 
 /* ── 選手能力ビューア（issue #3432・案A「1人を大きく」）──────────────────────
    器・見出し・閉じるは選手交代（MatchSubstitution.uss の sx-*）をそのまま使う（親の scout-modal に sbk sx-scrim）。
