@@ -757,7 +757,7 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    seed: 2027344132
+    seed: 2027062353
 
   - id: dive-second-knee-lab
     name: 守備検証・二塁手が横っ飛びで捕り、ひざ立ちのまま投げる（1回表無死）
@@ -766,7 +766,7 @@ scenarios:
     inning: 1
     top: true
     outs: 0
-    seed: 2027314310
+    seed: 2027063076
 
   - id: second-base-hustle-lab
     name: 走塁検証・打者が二塁まで行き、送球と競って滑り込む（1回表無死）
