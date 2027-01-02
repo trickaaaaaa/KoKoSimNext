@@ -3444,6 +3444,7 @@ public static partial class GameEngine
             // 送球が全部積まれたあとに1回通す＝返球の受け手が球の届く前に定位置へ戻らない。
             timeline = Match.Timeline.TimelineBuilder.DelayReturnLegsPastThrows(timeline);
             timeline = Match.Timeline.TimelineBuilder.BringReceiversBackInTime(timeline);
+            timeline = Match.Timeline.TimelineBuilder.KeepCoverOffTakenBag(timeline, ctx.Field);
         }
         return timeline;
     }
