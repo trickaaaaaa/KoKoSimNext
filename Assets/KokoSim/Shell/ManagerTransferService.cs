@@ -355,6 +355,7 @@ namespace KokoSim.Unity.Shell
                 GameSession.Current.MatchHistory.HandOverSchool(result.OldSchoolId, target.SchoolId);
                 GameSession.Current.MatchReplays.HandOverSchool(result.OldSchoolId, target.SchoolId);
                 GameSession.Current.Analytics.HandOverSchool(result.OldSchoolId, target.SchoolId);
+                GameSession.Current.TraitTalks.Clear();   // 旧校の部員の話（issue #3672）。新しい学校では最初から
                 TeamColorProvider.LeaveSchool(result.OldSchoolId, departingColors);
                 TeamColorProvider.ArriveAtSchool(target.SchoolId);
             }

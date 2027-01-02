@@ -29,6 +29,8 @@ public sealed class MetricCalculator
         _zone = zone ?? new StrikeZone();
     }
 
+    /// <summary>計算のもとの試合の記録。</summary>
+    public IReadOnlyList<GameEventLog> Games => _events.Games;
     public AnalyticsCoefficients Coefficients { get; }
     public MetricCatalog Catalog { get; }
 

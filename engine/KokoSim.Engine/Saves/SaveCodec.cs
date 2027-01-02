@@ -134,6 +134,7 @@ public static class SaveCodec
             .Add("matchRecords", MatchRecordSaves.ToJson(s.MatchRecords))
             .Add("matchReplays", MatchReplaySaves.ToJson(s.MatchReplays))
             .Add("analytics", AnalyticsSaves.ToJson(s.Analytics))
+            .Add("traitTalks", TraitTalkSaves.ToJson(s.TraitTalks))
             .Add("events", EventSaves.ToJson(s.Events))
             .Add("tutorial", TutorialSaves.ToJson(s.Tutorial))
             .Add("trainingBoosts", EventSaves.BoostsToJson(s.TrainingBoosts))
@@ -939,6 +940,9 @@ public static class SaveCodec
         // 自校の試合の記録は v57 で追加（issue #1912）。キーが無い旧セーブは空（1球の記録は捨てていた）。
         s.Analytics = new AnalyticsEventStore();
         if (root.Has("analytics")) AnalyticsSaves.RestoreInto(s.Analytics, root.Obj("analytics"));
+
+        // 特徴の会話の記録は任意のキー（issue #3672）。無い旧セーブは空＝最初の話からやり直すだけ。
+        s.TraitTalks = root.Has("traitTalks") ? TraitTalkSaves.FromJson(root.Arr("traitTalks")) : new List<TraitTalkRecord>();
 
         // 隠しパラメータの見立て（issue #3455）を本人が持つ前のセーブは、1年生の分を入部予定者の見立てから補う。
         s.Incoming?.CarryOverTo(s.Roster);

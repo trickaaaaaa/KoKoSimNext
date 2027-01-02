@@ -228,6 +228,7 @@ namespace KokoSim.Unity.Home
             RunManagerGrowthFeed();                     // 監督成長の節目（設計書04 §1.1b）
             RunDraftFeed();                             // ドラフト候補入り・評価変化（設計書20 §5）
             RunKoshienFeed();                           // 観るだけの甲子園の決着（設計書05 §1.1a）
+            RunTraitTalkWeek();                         // 成績から見える特徴の会話（ほかの会話が無い週だけ・issue #3672）
             PushFeed(NewspaperFeedItems());             // 敗退後に消化された県大会の決勝などの取りこぼし（設計書05 §1.4）
             RunEventWeek();                             // 週次イベントの発火（設計書03 §5）
             RunDraftResultFeed();                       // 指名結果の通知フィード（ドラフトの会話は確定時に1場面で積み済み・issue #1731）
@@ -979,6 +980,26 @@ namespace KokoSim.Unity.Home
                         KokoSim.Unity.Shell.HiddenGrowthWordText.Effect(n), n.Player.Id);
             }
             PushFeed(items);
+        }
+
+        /// <summary>
+        /// 成績から見える選手の特徴を、マネージャーや主将が話しかけて気づかせる（issue #3672・設計書03 §5.6b）。月に1回くらいまで。
+        /// 選び方は engine（<see cref="TraitTalkModel"/>）が持ち、根拠は選手分析に出ている指標だけ。乱数は引かない。
+        /// 大会中と、ほかの会話がある週には出さない（次の週に回る）。
+        /// </summary>
+        private void RunTraitTalkWeek()
+        {
+            var session = KokoSim.Unity.Shell.GameSession.Current; var games = session.Analytics.Games;
+            if (games.Count == 0 || session.InTournament || !KokoSim.Unity.Shell.EventService.IsQuiet) return;
+            var last = games[games.Count - 1].Header; var now = KokoSim.Unity.Shell.HiddenGrowthWordText.AbsoluteWeek;
+            var n = TraitTalkModel.Pick(
+                Roster, new KokoSim.Engine.Analytics.Metrics.MetricCalculator(session.Analytics, session.Stats), session.TraitTalks,
+                KokoSim.Unity.Shell.GameClock.YearIndex, now, KokoSim.Unity.Shell.GameClock.AbsoluteWeekOf(last.Year, last.Week), new TraitTalkCoefficients());
+            if (n == null) return;
+            session.TraitTalks.Add(new TraitTalkRecord(n.Player.Id, n.Topic, KokoSim.Unity.Shell.GameClock.YearIndex, now));
+            var id = TraitTalkModel.EventId(n.Topic); KokoSim.Unity.Shell.EventService.Push(id, n.Player.Name, null, n.Player.Id);
+            var text = KokoSim.Unity.Shell.EventService.FeedTextOf(id, n.Player.Name);
+            if (text.Length > 0) PushFeed(new List<FeedItem> { new FeedItem { When = "今週", Text = text, Tag = "発見", Screen = FeedLinks.Players, PlayerId = n.Player.Id } });
         }
 
         /// <summary>

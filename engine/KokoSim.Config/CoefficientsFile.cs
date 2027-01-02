@@ -74,6 +74,8 @@ public sealed record CoefficientsBundle
     public KokoSim.Engine.Stats.RecordsCoefficients Records { get; init; } = new();
     /// <summary>選手成績の詳細分析（設計書24・表示専用）。</summary>
     public KokoSim.Engine.Analytics.AnalyticsCoefficients Analytics { get; init; } = new();
+    /// <summary>成績から見える特徴の会話（設計書03 §5.6b・issue #3672）。</summary>
+    public TraitTalkCoefficients TraitTalk { get; init; } = new();
     public PracticeMatchCoefficients PracticeMatch { get; init; } = new();
     /// <summary>センバツの地区別一般選考枠（設計書05 §4）。</summary>
     public SenbatsuBerths SenbatsuBerths { get; init; } = new();
@@ -151,6 +153,7 @@ public static class CoefficientsLoader
         public TournamentDto? Tournament { get; set; }
         public RecordsDto? Records { get; set; }
         public AnalyticsDto? Analytics { get; set; }
+        public TraitTalkDto? TraitTalk { get; set; }
         public PracticeMatchDto? PracticeMatch { get; set; }
         public MercyRuleDto? MercyRule { get; set; }
         public SenbatsuBerthsDto? SenbatsuBerths { get; set; }
@@ -207,6 +210,7 @@ public static class CoefficientsLoader
             Tournament = Tournament?.ToModel() ?? new TournamentSchedule(),
             Records = Records?.ToModel() ?? new KokoSim.Engine.Stats.RecordsCoefficients(),
             Analytics = Analytics?.ToModel() ?? new KokoSim.Engine.Analytics.AnalyticsCoefficients(),
+            TraitTalk = TraitTalk?.ToModel() ?? new TraitTalkCoefficients(),
             PracticeMatch = PracticeMatch?.ToModel() ?? new PracticeMatchCoefficients(),
             MercyRule = MercyRule?.ToModel() ?? new MercyRuleCoefficients(),
             SenbatsuBerths = SenbatsuBerths?.ToModel() ?? new SenbatsuBerths(),
@@ -4701,6 +4705,43 @@ public static class CoefficientsLoader
             FameDecay = FameDecay,
             FameChampion = FameChampion,
             FamePerWin = FamePerWin,
+        };
+    }
+
+    private sealed class TraitTalkDto
+    {
+        private static readonly TraitTalkCoefficients D = new();
+        public int GapWeeks { get; set; } = D.GapWeeks;
+        public int RecentGameWeeks { get; set; } = D.RecentGameWeeks;
+        public int SamePlayerGapWeeks { get; set; } = D.SamePlayerGapWeeks;
+        public int AfterGrowthWordWeeks { get; set; } = D.AfterGrowthWordWeeks;
+        public double Line { get; set; } = D.Line;
+        public double PairLine { get; set; } = D.PairLine;
+        public double BattingWeight { get; set; } = D.BattingWeight;
+        public double PitchingWeight { get; set; } = D.PitchingWeight;
+        public double FieldingWeight { get; set; } = D.FieldingWeight;
+        public int TeamCompareMin { get; set; } = D.TeamCompareMin;
+        public int MinimumAppearances { get; set; } = D.MinimumAppearances;
+        public int MinimumPitches { get; set; } = D.MinimumPitches;
+        public Dictionary<string, int>? Minimums { get; set; }
+        public Dictionary<string, List<double>>? Norms { get; set; }
+
+        public TraitTalkCoefficients ToModel() => new()
+        {
+            GapWeeks = GapWeeks,
+            RecentGameWeeks = RecentGameWeeks,
+            SamePlayerGapWeeks = SamePlayerGapWeeks,
+            AfterGrowthWordWeeks = AfterGrowthWordWeeks,
+            Line = Line,
+            PairLine = PairLine,
+            BattingWeight = BattingWeight,
+            PitchingWeight = PitchingWeight,
+            FieldingWeight = FieldingWeight,
+            TeamCompareMin = TeamCompareMin,
+            MinimumAppearances = MinimumAppearances,
+            MinimumPitches = MinimumPitches,
+            Minimums = Minimums ?? D.Minimums,
+            Norms = Norms is null ? D.Norms : Norms.ToDictionary(x => x.Key, x => (IReadOnlyList<double>)x.Value.ToArray()),
         };
     }
 

@@ -1,3 +1,4 @@
+using KokoSim.Engine.Season;
 using System.Globalization;
 using KokoSim.Balance;
 using KokoSim.Config;
@@ -104,6 +105,8 @@ internal static class CommandLine
         ["summer-profile"] = a => RunSummerProfile(a),
         ["hr-measure"] = a => RunHrMeasure(a),
         ["analytics-profile"] = a => RunAnalyticsProfile(a),
+        ["trait-talk-probe"] = a => RunTraitTalkProbe(a),
+        ["trait-talk"] = a => RunTraitTalk(a),
         ["home-throws"] = a => RunHomeThrows(a),
         ["pitcher-role-calibration"] = a => RunPitcherRoleCalibration(a),
         ["monkey"] = a => KokoSim.Balance.Monkey.MonkeyCommand.Run(a),
@@ -1003,6 +1006,46 @@ internal static class CommandLine
     }
 
     /// <summary>分析の指標の校正（設計書24 P3b・issue #1911）: 比の線・FIP・LOB%・分位表・能力で決まる分と揺れを測る。係数・帯は動かさない計測専用コマンド。</summary>
+    private static int RunTraitTalk(string[] args)
+    {
+        var schools = 16;
+        var seed = 42UL;
+        double fame = 50, opponent = 50;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--schools": schools = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
+                case "--fame": fame = RequireInt(args, ref i); break;
+                case "--opponent": opponent = RequireInt(args, ref i); break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        Console.WriteLine(TraitTalkSimulation.Run(schools, fame, opponent, seed, new TraitTalkCoefficients()));
+        return 0;
+    }
+
+    private static int RunTraitTalkProbe(string[] args)
+    {
+        int teams = 60, games = 48;
+        var seed = 42UL;
+        var strength = 50.0;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--teams": teams = RequireInt(args, ref i); break;
+                case "--games": games = RequireInt(args, ref i); break;
+                case "--seed": seed = RequireULong(args, ref i); break;
+                case "--strength": strength = RequireInt(args, ref i); break;
+                default: return Fail($"未知のオプション: {args[i]}");
+            }
+        }
+        Console.WriteLine(TraitTalkProbe.Run(teams, games, seed, strength));
+        return 0;
+    }
+
     private static int RunAnalyticsProfile(string[] args)
     {
         var games = 8000;
@@ -1634,6 +1677,8 @@ internal static class CommandLine
         Console.WriteLine("  monkey [--seed S] [--minutes M] [--max-cases N] [--kinds match,illegal,save,nation] [--corpus path] [--report path] [--json path] [--replay mk1:...]   # 乱打して壊れ方を探す（設計書26・issue #2077）");
         Console.WriteLine("  save-json --in path.sav --out path.json   # セーブを人が読める JSON に書き出す（全国ロスターを戻す・issue #2192）");
         Console.WriteLine("  analytics-profile [--games N] [--seed S] [--skills-only] [--report path]");
+        Console.WriteLine("  trait-talk-probe [--teams N] [--games N] [--seed S] [--strength S]");
+        Console.WriteLine("  trait-talk [--schools N] [--fame F] [--opponent S] [--seed S]");
         Console.WriteLine("  hr-measure      [--games N]   [--seed S] [--report path] [--save path/to.sav] [--only id,id] [--coefficients path]");
         Console.WriteLine("                  # 本塁打の実測（issue #1014・計測のみ）: 帯の条件／球場別／季節の気温／実ゲーム条件（県大会・甲子園）／ティア格子／監督の試合");
         Console.WriteLine("  simulate-tiers  [--games N]   [--seed S] [--report path] [--coefficients data/coefficients.yaml] [--compress-slope X] [--compress-pivot Y] [--compress-knee Z]");

@@ -193,6 +193,7 @@ public sealed class SaveFieldGuardTests
             return book;
         },
         [nameof(SaveState.Analytics)] = () => AnalyticsSavesTests.Store(1),
+        [nameof(SaveState.TraitTalks)] = () => new List<TraitTalkRecord> { new(3, TraitTalkTopic.HardButLow, 2, 61) },
         [nameof(SaveState.Tutorial)] = () => TutorialProgress.Restore(new[] { TutorialScene.FirstTournament }, dismissed: true),
         [nameof(SaveState.LastAutumnMatches)] = () => new List<BracketMatch>
         {

@@ -281,6 +281,9 @@ public sealed class SaveState
     /// <summary>自校の全試合（公式戦と練習試合）の記録。全部残す。空＝旧セーブか、まだ試合をしていない。</summary>
     public Analytics.Events.AnalyticsEventStore Analytics { get; set; } = new();
 
+    /// <summary>成績から見える特徴の会話を話した記録（issue #3672・古い順）。同じ年度に同じ話をくり返さないために残す。空＝旧セーブか、まだ話していない。</summary>
+    public List<TraitTalkRecord> TraitTalks { get; set; } = new();
+
     // --- 週次イベントの発火状態（issue #609。v9 で追加） ---
     /// <summary>
     /// クールダウンと年次フラグ（設計書03 §5）。<b>null＝旧セーブ</b>（イベントが週送りに繋がる前の進行）。

@@ -1884,6 +1884,542 @@ events:
           - who: captain
             say: "あいつ、捕られるかどうか、打った音でわかるらしいぞ。"
 
+  # 成績から見える選手の特徴（issue #3672・設計書03 §5.6b）。画面に出ている指標だけを根拠に、月に1回くらいまで話しかける。
+  # 監督に語らせない・数字と能力の名前を出さない・断定しない。打てる手（練習・指示・起用）をそれとなく匂わせる。IDは trait_talk_<話題>。
+  - id: trait_talk_hard_but_low
+    kind: System
+    scene: ground
+    text: "{player}の打球は速いが、あまり上がっていないようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君の打球、速さは十分なんですけど、あまり上がってないんですよね。"
+          - who: player
+            name: "{player}"
+            say: "内野の人に、よく「痛い」って言われます。"
+          - who: team_manager
+            say: "上げる練習、合うかもしれません。"
+      - lines:
+          - who: captain
+            say: "{player}の打球、内野の間を抜けるか、正面でグラブを弾くか、どっちかなんですよ。"
+          - who: player
+            name: "{player}"
+            say: "狙ってはいないです。"
+          - who: captain
+            say: "上がったら、けっこう飛ぶ気がするんですけど。"
+      - lines:
+          - who: narration
+            say: "{player}の打球が、低いまま外野の奥まで転がっていった。"
+          - who: team_manager
+            say: "あれがもう少し上がってたら、って毎回スコアブックの端に書いてます。"
+          - who: player
+            name: "{player}"
+            say: "端っこ、もう真っ黒ですね。"
+
+  - id: trait_talk_high_but_weak
+    kind: System
+    scene: ground
+    text: "{player}の打球は上がるが、あまり伸びていないようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君のフライ、外野の人が前に出て捕ってるのを、よく見るんです。"
+          - who: player
+            name: "{player}"
+            say: "上がった瞬間は、毎回いったと思ってます。"
+          - who: team_manager
+            say: "もうひと押し、力がつけば変わりそうです。"
+      - lines:
+          - who: captain
+            say: "{player}、打球は上がるのに、伸びないんですよね。"
+          - who: player
+            name: "{player}"
+            say: "いつも向かい風で。"
+          - who: captain
+            say: "今日、無風だぞ。筋トレ、付き合うから。"
+      - lines:
+          - who: narration
+            say: "高く上がった{player}の打球を、ショートが下がって捕った。"
+          - who: player
+            name: "{player}"
+            say: "けっこう手ごたえ、あったんですけど。"
+          - who: team_manager
+            say: "転がしたほうが、相手は困るかもしれません。"
+
+  - id: trait_talk_hits_hard
+    kind: System
+    scene: ground
+    text: "{player}は、強い打球がチームの中でも多いようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君の打球、うちの中でも一段と強いみたいです。"
+          - who: narration
+            say: "スコアブックの{player}の欄だけ、線が太く引いてあった。"
+          - who: team_manager
+            say: "書くほうも、つい力が入っちゃって。"
+      - lines:
+          - who: captain
+            say: "{player}の打席、ベンチのみんなが前のめりになるんですよ。"
+          - who: player
+            name: "{player}"
+            say: "緊張するんで、普通に座っててください。"
+          - who: captain
+            say: "走者がいるときに回したいっすね。"
+      - lines:
+          - who: player
+            name: "{player}"
+            say: "バットの同じ所だけ、へこんできたんです。"
+          - who: team_manager
+            say: "強い当たりが多いの、記録を見ても{player}君なんですよ。"
+          - who: player
+            name: "{player}"
+            say: "バット代、部費で出ますか。"
+
+  - id: trait_talk_chases_balls
+    kind: System
+    scene: ground
+    text: "{player}は、ボール球に手を出すことが多いようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君、ボール球に手が出てることが多い気がします。"
+          - who: player
+            name: "{player}"
+            say: "打てそうに見えるんですよ、全部。"
+          - who: team_manager
+            say: "全部は、たぶん打てないです。見る練習、してみませんか。"
+      - lines:
+          - who: captain
+            say: "{player}、今日もワンバウンドを振ってました。"
+          - who: player
+            name: "{player}"
+            say: "途中まではストライクだったんです。"
+          - who: captain
+            say: "途中で決めるな。最後まで見る練習、やるぞ。"
+      - lines:
+          - who: narration
+            say: "{player}が、顔の高さの球を元気よく空振りした。"
+          - who: team_manager
+            say: "思い切りはいいんです、思い切りは。"
+          - who: player
+            name: "{player}"
+            say: "待てって言われたら、ちゃんと待てます。"
+
+  - id: trait_talk_lays_off_balls
+    kind: System
+    scene: ground
+    text: "{player}は、ボール球をあまり振らないようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君、ボール球をほとんど振らないんです。数えてて気づきました。"
+          - who: player
+            name: "{player}"
+            say: "振らないほうが、楽なんで。"
+          - who: team_manager
+            say: "先頭にいたら、相手の投手は嫌でしょうね。"
+      - lines:
+          - who: captain
+            say: "{player}の打席、長いんですよ。次の打者がずっと素振りしてます。"
+          - who: player
+            name: "{player}"
+            say: "くさい球、振りたくないんです。"
+          - who: captain
+            say: "おかげで、次の打者は球がよく見えるらしいです。"
+      - lines:
+          - who: narration
+            say: "際どい球を、{player}は平気な顔で見送った。"
+          - who: team_manager
+            say: "ああいうの、ほかの人は振っちゃうんですよね。"
+          - who: narration
+            say: "相手の投手が、帽子をかぶり直した。"
+
+  - id: trait_talk_whiffs
+    kind: System
+    scene: ground
+    text: "{player}は、空振りが多いようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君、空振りがちょっと多いみたいです。"
+          - who: player
+            name: "{player}"
+            say: "風は来てるって、よく言われます。"
+          - who: team_manager
+            say: "当てる練習、増やしてもいいかもしれません。"
+      - lines:
+          - who: captain
+            say: "{player}が振ると、ベンチまで涼しいんですよ。"
+          - who: player
+            name: "{player}"
+            say: "夏は喜ばれます。"
+          - who: captain
+            say: "当ててくれたほうが、もっと喜ぶぞ。"
+      - lines:
+          - who: narration
+            say: "{player}のバットが、また空を切った。"
+          - who: player
+            name: "{player}"
+            say: "当たれば飛ぶんです、当たれば。"
+          - who: team_manager
+            say: "追い込まれたら、当てに行くのも手だと思います。"
+
+  - id: trait_talk_makes_contact
+    kind: System
+    scene: ground
+    text: "{player}は、空振りが少ないようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君、空振りをほとんどしないんです。"
+          - who: player
+            name: "{player}"
+            say: "前に飛ぶかは、別の話ですけど。"
+          - who: team_manager
+            say: "走者を動かしたい場面で、頼りになりそうです。"
+      - lines:
+          - who: captain
+            say: "{player}、何を投げても当ててくるんで、打撃投手がすねてました。"
+          - who: player
+            name: "{player}"
+            say: "外された球も、つい当てちゃって。"
+          - who: captain
+            say: "エンドラン、あいつのときなら怖くないっすね。"
+      - lines:
+          - who: narration
+            say: "{player}の打席は、ファウルが続いていた。"
+          - who: team_manager
+            say: "当てるの、上手ですよね。球拾いは大変ですけど。"
+          - who: narration
+            say: "球拾いの部員が、また茂みへ走っていった。"
+
+  - id: trait_talk_misses_zone
+    kind: System
+    scene: ground
+    text: "{player}は、ストライクがなかなか入らないようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君の日は、スコアブックのボールの欄がすぐ埋まるんです。"
+          - who: player
+            name: "{player}"
+            say: "入れにいくと、よけいに入らないんですよ。"
+          - who: team_manager
+            say: "投げ込みで、感じがつかめるといいんですけど。"
+      - lines:
+          - who: captain
+            say: "{player}の球、いい所に来たり、とんでもない所に来たりで。"
+          - who: player
+            name: "{player}"
+            say: "自分でも、どこに行くか楽しみにしてます。"
+          - who: captain
+            say: "楽しむな。コントロールを大事に、って言ってやってください。"
+      - lines:
+          - who: narration
+            say: "{player}の投げた球を追って、捕手がまたバックネットへ走った。"
+          - who: team_manager
+            say: "ストライク、もう少しほしいですね。"
+          - who: player
+            name: "{player}"
+            say: "あいつの足腰は、強くなってると思います。"
+
+  - id: trait_talk_fills_zone
+    kind: System
+    scene: ground
+    text: "{player}は、どんどんストライクを投げ込めるようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君、ストライクが本当によく入るんです。"
+          - who: player
+            name: "{player}"
+            say: "四球を出すと、守ってるみんなの目が怖いんで。"
+          - who: team_manager
+            say: "歩かせたくない場面で、安心して見ていられます。"
+      - lines:
+          - who: captain
+            say: "{player}が投げると、試合が早く終わるんですよ。"
+          - who: player
+            name: "{player}"
+            say: "早く帰りたいわけじゃないです。"
+          - who: captain
+            say: "守りやすいんで、みんな助かってます。"
+      - lines:
+          - who: narration
+            say: "{player}の球は、構えたミットの近くへ続けて収まった。"
+          - who: team_manager
+            say: "ボールの欄、ほとんど白いままです。"
+          - who: narration
+            say: "マネージャーは、空いた欄に小さく花丸を描いた。"
+
+  - id: trait_talk_misses_bats
+    kind: System
+    scene: ground
+    text: "{player}は、空振りをよく取れているようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君の球、相手がよく空振りするんです。"
+          - who: player
+            name: "{player}"
+            say: "自分が打席にいたら、たぶん僕も振ります。"
+          - who: team_manager
+            say: "三振がほしい場面で、頼れそうですね。"
+      - lines:
+          - who: captain
+            say: "{player}が投げてる間、内野がひまなんですよ。"
+          - who: player
+            name: "{player}"
+            say: "すみません、たまには打たせます。"
+          - who: captain
+            say: "いや、ピンチのときほど、それで頼む。"
+      - lines:
+          - who: narration
+            say: "相手の打者が、首をひねりながらベンチへ戻っていった。"
+          - who: team_manager
+            say: "{player}君が投げると、ああいう人が増えますね。"
+          - who: player
+            name: "{player}"
+            say: "寝違えたんじゃないですか。"
+
+  - id: trait_talk_fastball_gets_hit
+    kind: System
+    scene: ground
+    text: "{player}の真っすぐは、バットに当てられることが多いようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君の真っすぐ、振られると、だいたい当てられてるみたいです。"
+          - who: player
+            name: "{player}"
+            say: "いい音、しますもんね。"
+          - who: team_manager
+            say: "変化球を多めにしたら、違うかもしれません。"
+      - lines:
+          - who: captain
+            say: "{player}の真っすぐ、相手のタイミングが合ってる気がします。"
+          - who: player
+            name: "{player}"
+            say: "投げた瞬間に、自分でも分かります。"
+          - who: captain
+            say: "速くするか、曲げるか、どっちかやろうぜ。"
+      - lines:
+          - who: narration
+            say: "{player}の真っすぐを、相手の打者が続けてファウルにした。"
+          - who: player
+            name: "{player}"
+            say: "最後に真っすぐで空振りを取ったの、いつだっけな。"
+          - who: team_manager
+            say: "真っすぐばかりだと、苦しそうですね。"
+
+  - id: trait_talk_induces_grounders
+    kind: System
+    scene: ground
+    text: "{player}は、ゴロを打たせることが多いようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君が投げる日は、ゴロが多いんです。"
+          - who: narration
+            say: "内野手たちのユニフォームだけが、もう真っ黒だった。"
+          - who: team_manager
+            say: "守りのいい人を内野に並べておくと、よさそうです。"
+      - lines:
+          - who: player
+            name: "{player}"
+            say: "打たせて取るの、好きなんです。"
+          - who: captain
+            say: "取ってるの、俺らだけどな。"
+          - who: team_manager
+            say: "{player}君の日は、内野の守りが大事になりそうですね。"
+      - lines:
+          - who: narration
+            say: "{player}が投げたあとは、内野の土だけがよく荒れていた。"
+          - who: team_manager
+            say: "グラウンド整備、いつもの倍かかるそうです。"
+          - who: player
+            name: "{player}"
+            say: "手伝います。"
+
+  - id: trait_talk_hit_hard
+    kind: System
+    scene: ground
+    text: "{player}は、強い打球を打たれることが多いようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君、強い打球を打たれることが多いみたいです。"
+          - who: player
+            name: "{player}"
+            say: "最近、外野のみんなの足が速くなってきた気がします。"
+          - who: team_manager
+            say: "変化球を増やすと、少しは違うかもしれません。"
+      - lines:
+          - who: captain
+            say: "{player}が投げる日、サードが痛み止めを持ってくるんですよ。"
+          - who: player
+            name: "{player}"
+            say: "そんなに痛いですか。"
+          - who: captain
+            say: "痛いらしい。芯を外すの、一緒に考えようぜ。"
+      - lines:
+          - who: narration
+            say: "打球の音が、グラウンドに高く響いた。"
+          - who: player
+            name: "{player}"
+            say: "いい音だな、って思っちゃいました。"
+          - who: team_manager
+            say: "{player}君、打たれた側です。早めに次の投手を用意しておくのも、手かもしれません。"
+
+  - id: trait_talk_infield_gems
+    kind: System
+    scene: ground
+    text: "{player}は、内野の難しい打球をよくアウトにしているようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君、普通なら抜けてる打球を、けっこうアウトにしてるんです。"
+          - who: player
+            name: "{player}"
+            say: "たまたま、そこにいるんですよ。"
+          - who: team_manager
+            say: "たまたまが、ずいぶん続いてます。"
+      - lines:
+          - who: captain
+            say: "{player}のところに飛ぶと、ベンチが先に手をたたくんですよ。"
+          - who: player
+            name: "{player}"
+            say: "捕る前はやめてください。"
+          - who: captain
+            say: "大事な場面は、あいつに守っててほしいっすね。"
+      - lines:
+          - who: narration
+            say: "抜けそうな打球に、{player}が追いついた。"
+          - who: team_manager
+            say: "ヒットって書きかけて、また消しました。"
+          - who: narration
+            say: "スコアブックのその欄だけ、紙が薄くなっていた。"
+
+  - id: trait_talk_infield_misses
+    kind: System
+    scene: ground
+    text: "{player}のところで、内野の難しい打球が抜けることが多いようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君のところ、際どい打球が抜けることが多い気がします。"
+          - who: player
+            name: "{player}"
+            say: "あと一歩なんです、いつも。"
+          - who: team_manager
+            say: "その一歩、ノックで埋まりませんかね。"
+      - lines:
+          - who: captain
+            say: "{player}、飛びついたあと、しばらく寝てるんですよ。"
+          - who: player
+            name: "{player}"
+            say: "土の味、だいぶ分かってきました。"
+          - who: captain
+            say: "内野のノック、多めに打ってやってください。"
+      - lines:
+          - who: narration
+            say: "{player}のグラブの先を、打球が抜けていった。"
+          - who: player
+            name: "{player}"
+            say: "もう少し長いグラブ、ないですか。"
+          - who: team_manager
+            say: "守る場所を変えるほうが、早いかもしれません。"
+
+  - id: trait_talk_outfield_gems
+    kind: System
+    scene: ground
+    text: "{player}は、外野の難しい打球をよく捕っているようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君、落ちたと思った打球を、よく捕ってるんです。"
+          - who: player
+            name: "{player}"
+            say: "僕も、落ちたと思いました。"
+          - who: team_manager
+            say: "捕った本人が言わないでください。"
+      - lines:
+          - who: captain
+            say: "{player}が外野にいると、投手が打たれてもへこまないんですよ。"
+          - who: player
+            name: "{player}"
+            say: "走るほうの身にもなってください。"
+          - who: captain
+            say: "勝ってる終盤は、外野に置いときたいっすね。"
+      - lines:
+          - who: narration
+            say: "落ちそうな打球の下へ、{player}が走り込んだ。"
+          - who: team_manager
+            say: "相手のベンチ、もう喜びかけてましたよ。"
+          - who: narration
+            say: "一塁を回っていた打者が、しばらくそこに立っていた。"
+
+  - id: trait_talk_outfield_misses
+    kind: System
+    scene: ground
+    text: "{player}のところで、外野の難しい打球が落ちることが多いようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君のところに飛ぶと、落ちることが多いみたいです。"
+          - who: player
+            name: "{player}"
+            say: "走ってはいるんです、すごく。"
+          - who: team_manager
+            say: "外野のノック、増やしてみますか。"
+      - lines:
+          - who: captain
+            say: "{player}、打球を追う姿はいいんですけど、だいたい間に合わないんですよ。"
+          - who: player
+            name: "{player}"
+            say: "姿がいいなら、まあ。"
+          - who: captain
+            say: "そこで満足するな。外野ノック、行くぞ。"
+      - lines:
+          - who: narration
+            say: "打球は、{player}の少し前で弾んだ。"
+          - who: player
+            name: "{player}"
+            say: "あと二歩、近くにいたらなあ。"
+          - who: team_manager
+            say: "終盤は、守りの得意な人に任せるのも、ありだと思います。"
+
+  - id: trait_talk_throws_out_runners
+    kind: System
+    scene: ground
+    text: "{player}は、盗塁をよく刺しているようだ。"
+    variants:
+      - lines:
+          - who: team_manager
+            say: "{player}君、盗塁をよく刺してるんです。"
+          - who: player
+            name: "{player}"
+            say: "走ってくれると、出番が来た感じがします。"
+          - who: team_manager
+            say: "相手も、だんだん走りにくくなりそうですね。"
+      - lines:
+          - who: captain
+            say: "{player}が捕手だと、走者がベースから離れないんですよ。"
+          - who: player
+            name: "{player}"
+            say: "にらんでるつもりは、ないです。"
+          - who: captain
+            say: "にらんでる。そのままでいてくれ。"
+      - lines:
+          - who: narration
+            say: "二塁ベースの手前で、相手の走者が空を見上げた。"
+          - who: team_manager
+            say: "{player}君の送球、走るほうがかわいそうになってきます。"
+          - who: narration
+            say: "受けた二塁手が、しびれた手を振っていた。"
+
+
   # 特殊能力の変化（issue #1471・設計書10 §3）。何のスキルかは結果行（SkillChangeText）が言い切る＝会話は雰囲気だけ。
   # 気づき（育成眼）で隠しスキルを即開示／覚醒で身につく／公式戦の活躍で身につく／負スキルの克服（実戦・学年）。
   - id: skill_insight_revealed

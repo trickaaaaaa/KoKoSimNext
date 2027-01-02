@@ -312,6 +312,17 @@ namespace KokoSim.Unity.Shell
         /// <summary>週送りの先頭で呼ぶ（この週にノベルへ載せた件数を数え直す）。</summary>
         public static void BeginWeek() => _queuedThisWeek = 0;
 
+        /// <summary>この週に、まだ会話が1つも無いか。急がない話（成績から見える特徴・issue #3672）は、ほかの会話が無い週にだけ出す。</summary>
+        public static bool IsQuiet => _queuedThisWeek == 0 && _pending.Count == 0;
+
+        /// <summary>その会話の、通知欄に残す1行（主役の名前入り）。表に無ければ空。</summary>
+        public static string FeedTextOf(string eventId, string subjectName)
+        {
+            var e = Scheduler.Find(eventId); if (e == null) return "";
+            var values = BuildValues(); if (!string.IsNullOrEmpty(subjectName)) values["player"] = subjectName;
+            return EventTextFormat.Apply(e.Text, values);
+        }
+
         /// <summary>
         /// 実際に起きた出来事を<b>主役つき</b>でノベルのキューへ積む（issue #610〜）。
         /// 週次抽選（<see cref="RunWeek"/>）とは別経路で、クールダウンも年次フラグも通さない
