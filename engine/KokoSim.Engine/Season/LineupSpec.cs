@@ -21,6 +21,12 @@ public sealed record LineupSpec(
     string Name = "自校",
     ITacticsBrain? Tactics = null)
 {
+    /// <summary>
+    /// ベンチ入りしていない部員（背番号なし）も出場できるか（練習試合のBチーム・issue #3662）。
+    /// 既定の false では <see cref="RosterTeamBuilder.BuildFromLineup"/> が例外で弾く。
+    /// </summary>
+    public bool AllowsUnregistered { get; init; }
+
     /// <summary>DH制か。</summary>
     public bool UsesDh => DhSlot >= 0;
 }

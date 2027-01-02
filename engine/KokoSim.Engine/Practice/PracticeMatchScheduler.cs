@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using KokoSim.Engine.Career;
 using KokoSim.Engine.Core;
@@ -10,8 +11,8 @@ namespace KokoSim.Engine.Practice;
 public enum PracticeMatchRejection
 {
     None,
-    /// <summary>今週はすでに練習試合を消化済み（週末アクション枠は週1）。</summary>
-    AlreadyPlayedThisWeek,
+    /// <summary>今週の練習試合は上限まで消化済み（<see cref="PracticeMatchCoefficients.MatchesPerWeek"/>）。</summary>
+    WeekFull,
     /// <summary>資金不足（費用に足りない）。</summary>
     InsufficientFunds,
     /// <summary>相手校に断られた（名声/ティア差）。</summary>
@@ -53,10 +54,28 @@ public sealed class PracticeMatchScheduler
     /// <summary>最後に練習試合を消化した週（絶対週番号。未消化は null）。</summary>
     public int? LastPlayedWeek { get; private set; }
 
-    /// <summary>セーブから戻す（週1回の判定が保存→読込で消えないように。未消化は null）。</summary>
-    public void Restore(int? lastPlayedWeek)
+    private int _playedInLastWeek;
+
+    /// <summary>その週に消化した練習試合の数。</summary>
+    public int PlayedIn(int week) => LastPlayedWeek == week ? _playedInLastWeek : 0;
+
+    /// <summary>その週にまだ行える練習試合の数。</summary>
+    public int RemainingIn(int week) => Math.Max(0, _c.MatchesPerWeek - PlayedIn(week));
+
+    private void CountPlayed(int week)
+    {
+        _playedInLastWeek = PlayedIn(week) + 1;
+        LastPlayedWeek = week;
+    }
+
+    /// <summary>
+    /// セーブから戻す（週の試合数の判定が保存→読込で消えないように。未消化は null）。
+    /// <paramref name="playedInWeek"/>＝その週に消化した数（週に1回だった頃のセーブは1）。
+    /// </summary>
+    public void Restore(int? lastPlayedWeek, int playedInWeek = 1)
     {
         LastPlayedWeek = lastPlayedWeek;
+        _playedInLastWeek = lastPlayedWeek is null ? 0 : Math.Max(1, playedInWeek);
         _refused.Clear();
     }
 
@@ -87,7 +106,7 @@ public sealed class PracticeMatchScheduler
     /// </summary>
     public PracticeMatchRejection CanRequest(Manager manager, int week)
     {
-        if (LastPlayedWeek == week) return PracticeMatchRejection.AlreadyPlayedThisWeek;
+        if (RemainingIn(week) == 0) return PracticeMatchRejection.WeekFull;
         if (manager.Funds < _c.Cost) return PracticeMatchRejection.InsufficientFunds;
         return PracticeMatchRejection.None;
     }
@@ -113,9 +132,9 @@ public sealed class PracticeMatchScheduler
             return new PracticeMatchOutcome(false, rejection, chance, null);
 
         // 練習試合は大会ラウンドの概念がない＝コールドゲームは常にOFF（設計書05 §1.3, Q18は大会限定）。
-        var detail = resolver.Resolve(managerSchool, opponent, rng.Fork(MatchStreamId), mercyRuleEnabled: false);
+        var detail = resolver.Resolve(managerSchool, opponent, rng.Fork(StreamIdOf(PlayedIn(week))), mercyRuleEnabled: false);
         manager.Funds -= _c.Cost;
-        LastPlayedWeek = week;
+        CountPlayed(week);
         return new PracticeMatchOutcome(true, PracticeMatchRejection.None, chance, detail);
     }
 
@@ -137,15 +156,23 @@ public sealed class PracticeMatchScheduler
     private const ulong MatchStreamId = 0x9159_2AC5UL;
 
     /// <summary>
+    /// その週の何試合目か（0始まり）で Fork 番号を分ける（issue #3662）。種は相手校と週だけで決まるので、分けないと
+    /// 同じ週に同じ学校と2回戦ったときに同じ試合になる。1試合目は今までと同じ番号。
+    /// 受諾判定は番号を分けない＝「同じ週・同じ相手の返事は何度申し込んでも同じ」を2試合目でも守る。
+    /// </summary>
+    private static ulong StreamIdOf(int gameInWeek) => MatchStreamId + (ulong)gameInWeek * 0x9E37_79B9_7F4A_7C15UL;
+
+    /// <summary>
     /// 受諾された練習試合で <see cref="IPlayerMatchResolver"/> に渡される試合 rng を、試合を始めずに作る
     /// （試合開始前の画面の天気・気温の先読み用）。<see cref="BeginRequest"/> と同じく受諾判定で1回引いてから Fork する
     /// ＝<b>同じ種で作り直した</b> <paramref name="rng"/> を渡せば、実際の試合に渡る rng と同じ列になる。
     /// <paramref name="rng"/> は消費する（呼び出し側は使い捨ての複製を渡す）。
+    /// <paramref name="gameInWeek"/>＝その週の何試合目か（始める前の <see cref="PlayedIn"/>）。
     /// </summary>
-    public static IRandomSource MatchRngAfterAcceptance(IRandomSource rng)
+    public static IRandomSource MatchRngAfterAcceptance(IRandomSource rng, int gameInWeek)
     {
         PracticeMatchModel.Accepts(1.0, rng); // 受諾判定の「1回引く」＝Judge と同じ約束（結果は捨てる）
-        return rng.Fork(MatchStreamId);
+        return rng.Fork(StreamIdOf(gameInWeek));
     }
 
     /// <summary>
@@ -182,9 +209,9 @@ public sealed class PracticeMatchScheduler
         if (rejection != PracticeMatchRejection.None)
             return new PracticeMatchLiveOutcome(false, rejection, chance, null);
 
-        var live = resolver.BeginLive(managerSchool, opponent, rng.Fork(MatchStreamId), mercyRuleEnabled: false);
+        var live = resolver.BeginLive(managerSchool, opponent, rng.Fork(StreamIdOf(PlayedIn(week))), mercyRuleEnabled: false);
         manager.Funds -= _c.Cost;
-        LastPlayedWeek = week;
+        CountPlayed(week);
         return new PracticeMatchLiveOutcome(true, PracticeMatchRejection.None, chance, live);
     }
 }

@@ -132,6 +132,7 @@ namespace KokoSim.EditorTests
             {
                 var v = Longest();
                 v.WeekOpen = open;
+                v.WeekRemaining = open ? 1 : 0;
                 foreach (var icon in BuildScreen(v, 1600, 900).Query(className: "pm-ic").ToList())
                 {
                     var name = icon.GetClasses().Single(c => c.StartsWith("pm-ic--") && !c.StartsWith("pm-ic--at-")).Substring("pm-ic--".Length);

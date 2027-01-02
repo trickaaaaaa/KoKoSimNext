@@ -19,6 +19,11 @@
             <ui:Label text="オーダー" class="lu-head__title f-display" />
             <ui:Label name="lu-match" text="" class="lu-head__match" />
             <ui:Label name="lu-opp" text="" class="lu-head__opp f-body-md" />
+            <!-- 練習試合だけ出る、出すチームの切り替え（issue #3662） -->
+            <ui:VisualElement name="lu-team" class="sbk-seg lu-head__team">
+                <ui:Label name="lu-team-a" text="Aチーム" class="sbk-seg__opt f-body-bd" />
+                <ui:Label name="lu-team-b" text="Bチーム" class="sbk-seg__opt f-body-bd" />
+            </ui:VisualElement>
             <ui:VisualElement class="lu-head__spacer" />
             <ui:Label text="チーム総合" class="lu-head__cap" />
             <ui:VisualElement name="lu-team-rank" class="lu-head__rank" />

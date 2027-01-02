@@ -1,6 +1,8 @@
 #if UNITY_EDITOR
 using System.Linq;
+using KokoSim.Engine.Core;
 using KokoSim.Engine.Practice;
+using KokoSim.Engine.Season;
 using KokoSim.Unity.Practice;
 using KokoSim.Unity.Shell;
 
@@ -48,8 +50,39 @@ namespace KokoSim.Unity.Debugging
             return "";
         }
 
-        /// <summary>今週の練習試合を終えたことにする。</summary>
-        public static void SpendThisWeek() => ManagerService.Practice.Restore(ManagerService.AbsoluteWeek);
+        /// <summary>
+        /// 部員を、起こりうるいちばん多い人数（1学年13人＋スカウト4人の3学年＝51人）まで増やし、ベンチ外の2人を長い名前にする。
+        /// Bチームの控え（部員全員）が画面からはみ出さないかを見る用。
+        /// </summary>
+        public static int FillRoster()
+        {
+            var c = new RosterCoefficients();
+            var all = RosterService.Active.ToList();
+            var next = RosterService.NextPlayerId;
+            var rng = new Xoshiro256Random(3662UL);
+            for (var grade = 1; grade <= 3; grade++)
+            {
+                var missing = System.Math.Max(0, 17 - all.Count(x => x.Grade == grade));
+                foreach (var p in ProspectGenerator.Intake(1, c, rng.Fork((ulong)grade), existingNames: all.Select(x => x.Name).ToList(), fixedCount: missing))
+                {
+                    p.Id = next++;
+                    p.Grade = grade;
+                    p.UniformNumber = 0;
+                    all.Add(p);
+                }
+            }
+            all[all.Count - 1].Name = "勅使河原　龍之介";
+            all[all.Count - 2].Name = "小笠原　虎太朗";
+            RosterService.AdoptTransferRoster(all, next);
+            UniformNumberAssigner.AutoAssign(RosterService.Active);
+            return RosterService.Active.Count;
+        }
+
+        /// <summary>今週の練習試合をすべて終えたことにする。</summary>
+        public static void SpendThisWeek() => SpendGames(new PracticeMatchCoefficients().MatchesPerWeek);
+
+        /// <summary>今週の練習試合を n 試合終えたことにする。</summary>
+        public static void SpendGames(int n) => ManagerService.Practice.Restore(ManagerService.AbsoluteWeek, n);
     }
 }
 #endif

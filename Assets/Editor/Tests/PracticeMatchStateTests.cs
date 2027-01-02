@@ -158,11 +158,20 @@ namespace KokoSim.EditorTests
         {
             var open = View(PracticeAim.EvenMatch);
             Assert.IsTrue(open.WeekOpen && open.Cards.All(c => c.CanRequest));
-            Assert.AreEqual("あと1試合", open.WeekText);
+            Assert.AreEqual("あと2試合", open.WeekText);
+            Assert.AreEqual((2, 2), (open.WeekSlots, open.WeekRemaining));
 
-            ManagerService.Practice.Restore(ManagerService.AbsoluteWeek);
+            // 週に2試合まで（issue #3662）。1試合した後も、まだ申し込める。
+            ManagerService.Practice.Restore(ManagerService.AbsoluteWeek, 1);
+            var once = View(PracticeAim.EvenMatch);
+            Assert.IsTrue(once.WeekOpen && once.Cards.All(c => c.CanRequest));
+            Assert.AreEqual("あと1試合", once.WeekText);
+            Assert.AreEqual((2, 1), (once.WeekSlots, once.WeekRemaining));
+
+            ManagerService.Practice.Restore(ManagerService.AbsoluteWeek, 2);
             var played = View(PracticeAim.EvenMatch);
             Assert.IsFalse(played.WeekOpen);
+            Assert.AreEqual((2, 0), (played.WeekSlots, played.WeekRemaining));
             Assert.AreEqual("試合済み", played.WeekText);
             Assert.IsFalse(played.Cards.Any(c => c.CanRequest || c.Refused));
 

@@ -67,8 +67,10 @@ namespace KokoSim.Unity.Practice
         /// <summary>自校の6指標（0〜1・軸の順は <see cref="TeamRadarAxes"/>）。カードの6角形に重ねる。</summary>
         public List<float> OwnValues01 = new List<float>();
 
-        /// <summary>今週まだ試合を組めるか（白球のアイコン）。</summary>
+        /// <summary>今週まだ試合を組めるか。</summary>
         public bool WeekOpen;
+        /// <summary>今週の練習試合の枠と、残り（白球のアイコンを枠の数だけ並べ、残りのぶんを白くする）。</summary>
+        public int WeekSlots, WeekRemaining;
         public string WeekText = "";
         public string CostText = "";
         public bool FundsShort;
@@ -120,14 +122,16 @@ namespace KokoSim.Unity.Practice
             {
                 Aim = Aim,
                 EmptyText = Aims.First(a => a.Aim == Aim).Empty,
-                WeekOpen = !inTournament && block != PracticeMatchRejection.AlreadyPlayedThisWeek,
+                WeekOpen = !inTournament && block != PracticeMatchRejection.WeekFull,
+                WeekSlots = Coeff.MatchesPerWeek,
+                WeekRemaining = inTournament ? 0 : scheduler.RemainingIn(week),
                 CostText = scheduler.Cost.ToString("0"),
                 FundsShort = block == PracticeMatchRejection.InsufficientFunds,
                 OwnValues01 = TeamRadarAxes.Of(TeamStrengthProfile.Compute(RosterService.Active, TeamStrengthCoeff.Default))
                     .Select(a => a.Value01).ToList(),
                 Season = OpponentMeetings.PracticeOf(meetings, GameClock.YearIndex).Select(OutcomeOf).ToList(),
             };
-            v.WeekText = inTournament ? "大会期間中" : v.WeekOpen ? "あと1試合" : "試合済み";
+            v.WeekText = inTournament ? "大会期間中" : v.WeekOpen ? "あと" + v.WeekRemaining + "試合" : "試合済み";
             foreach (var a in Aims)
                 if (a.Aim != PracticeAim.Away || AwayOpen) v.Tabs.Add(new PracticeAimTab { Aim = a.Aim, Label = a.Label });
 

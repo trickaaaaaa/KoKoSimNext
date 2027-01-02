@@ -43,7 +43,7 @@ public readonly record struct SaveHeader(int Version, int Week, int YearIndex, s
 public static class SaveCodec
 {
     /// <summary>現行スキーマ版。項目を増やす破壊的変更のたびに +1 し、<see cref="Migrate"/> に移行を足す。</summary>
-    public const int CurrentVersion = 66;
+    public const int CurrentVersion = 67;
 
     /// <summary>
     /// セーブの JSON を、人が読める形に書き直す（デバッグ用・issue #2192）。全国ロスター（v61 から詰めたバイト列）を
@@ -93,6 +93,7 @@ public static class SaveCodec
             .Add("managerPowerhouseSchoolId", s.ManagerPowerhouseSchoolId)
             .Add("managerYear", ManagerYearLogSaves.ToJson(s.ManagerYear))
             .Add("practiceLastPlayedWeek", s.PracticeLastPlayedWeek.HasValue ? JsonValue.Of(s.PracticeLastPlayedWeek.Value) : JsonNull.Instance)
+            .Add("practicePlayedInLastWeek", s.PracticePlayedInLastWeek)
             .Add("nationRosters", RosterBlobSaves.ToJson(s.NationRosters))
             .Add("nationTournamentStats", StatsSaves.NationStatsToJson(s.TournamentStats))
             .Add("nationCareerStats", StatsSaves.NationCareerToJson(s.TournamentStats))
@@ -174,6 +175,7 @@ public static class SaveCodec
             .Add("lastRegionalPlacementIds", IntsToJson(s.LastRegionalPlacementIds))
             .Add("lastJinguChampionId", NullableIntToJson(s.LastJinguChampionId))
             .Add("lastLineup", LineupSaves.ToJson(s.LastLineup))
+            .Add("lastPracticeBLineup", LineupSaves.ToJson(s.LastPracticeBLineup))
             .Add("momentumLevel", s.MomentumLevel)
             .Add("pendingMatchPressure", s.PendingMatchPressure)
             .Add("batteryInnings", BatteryInningsToJson(s.BatteryInnings))
@@ -736,6 +738,9 @@ public static class SaveCodec
             ManagerYear = ManagerYearLogSaves.FromJson(root.Has("managerYear") ? root["managerYear"] as JsonObject : null),
             // 練習試合の最終消化週は v36 で追加。Migrate が旧セーブへ null を補うので素直に読む。
             PracticeLastPlayedWeek = root.IsNull("practiceLastPlayedWeek") ? null : root.Int("practiceLastPlayedWeek"),
+            // その週の試合数は v67（issue #3662）で追加。週に1回だった頃のセーブは、消化していれば1。
+            PracticePlayedInLastWeek = root.Has("practicePlayedInLastWeek") ? root.Int("practicePlayedInLastWeek")
+                : root.IsNull("practiceLastPlayedWeek") ? 0 : 1,
             // v61（issue #2192）から名簿は詰めたバイト列（オブジェクト）。v60 以前は配列＝形で分けて今までどおり読む。
             NationRosters = root["nationRosters"] is JsonObject blobRosters
                 ? RosterBlobSaves.FromJson(blobRosters)
@@ -859,6 +864,8 @@ public static class SaveCodec
             PendingSpringRegionalOpeningYearIndex = root.Has("pendingSpringRegionalOpeningYearIndex") ? root.Int("pendingSpringRegionalOpeningYearIndex") : 0,
             // 前回スタメンは v14 で追加。Migrate が旧セーブへ null を補うので素直に読む。
             LastLineup = LineupSaves.FromJson(root["lastLineup"]),
+            // 練習試合のBチームの記憶は v67（issue #3662）で追加。無ければ null＝初期案から始まる。
+            LastPracticeBLineup = root.Has("lastPracticeBLineup") ? LineupSaves.FromJson(root["lastPracticeBLineup"]) : null,
             // チームの勢いは v24 で追加。Migrate が旧セーブへ0を補うので素直に読む。
             MomentumLevel = root.Int("momentumLevel"),
             PendingMatchPressure = root.Has("pendingMatchPressure") ? root.Int("pendingMatchPressure") : 0,

@@ -5016,6 +5016,52 @@ screens:
       - wait: 5
       - shot: 07-played
 
+  # 週2試合と、Aチーム（ベンチ入り）・Bチーム（部員全員）の切り替え（issue #3662）。部員はいちばん多い51人。
+  - id: practice-ab-teams-3662
+    name: "練習試合: 残り2試合→1試合・オーダーのAチームとBチーム・Bチームで試合（控え42人）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - read: "=PracticeMatchSeeds.FillRoster()"
+      - call: EventService.Clear()
+      - call: NewTeamService.Skip()
+      - show: PracticeMatch
+      - wait: 8
+      - shot: 01-two-left
+      - click: pm-request-0
+      - wait: 20
+      - call: EventService.Clear()
+      - show: LineupSetting
+      - wait: 8
+      - shot: 02-team-a
+      - click: lu-team-b
+      - wait: 4
+      - shot: 03-team-b
+      - click: .lu-row[2]
+      - hover: .lu-bench-row[1]
+      - wait: 3
+      - shot: 04-team-b-compare
+      - click: lu-ok
+      - wait: 20
+      - shot: 05-preview
+      - click: mp-start
+      - wait: 14000ms
+      - shot: 06-live
+      - call: PracticeMatchSeeds.SpendGames(1)
+      - show: PracticeMatch
+      - wait: 8
+      - shot: 07-one-left
+
+  # 公式戦のオーダーには、チームの切り替えが出ない
+  - id: lineup-official-no-teams-3662
+    name: "オーダー画面: 公式戦ではAチーム・Bチームの切り替えが出ない（#3662）"
+    steps:
+      - new_game: {seed: 1}
+      - call: EventService.Clear()
+      - call: NewTeamService.Skip()
+      - show: LineupSetting
+      - wait: 5
+      - shot: 01-official
+
   - id: practice-away
     name: "目的のカード: 遠征の契約がある年（県外の学校）・始めた直後・負けた相手がいないとき・部費が無いとき"
     steps:

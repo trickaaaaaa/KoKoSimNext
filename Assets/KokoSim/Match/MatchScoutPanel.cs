@@ -478,7 +478,7 @@ namespace KokoSim.Unity.Match
             }
             row.Add(pos);
 
-            var no = new Label(p != null && p.UniformNumber > 0 ? p.UniformNumber.ToString() : "");
+            var no = new Label(p != null && p.UniformNumber > 0 ? p.UniformNumber.ToString() : "—");
             no.AddToClassList("sx-num");
             no.AddToClassList("f-num-bd");
             no.AddToClassList("mscout-row__no");

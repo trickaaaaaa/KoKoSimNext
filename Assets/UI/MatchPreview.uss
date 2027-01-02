@@ -286,6 +286,7 @@ Label {
     font-size: 14px;
     color: var(--ms-ink);
 }
+.mp-row .sbk-patch-none { width: 26px; margin-left: 12px; }
 .mp-row__meta-row { flex-shrink: 0; margin-left: 8px; }
 .mp-row__meta {
     flex-shrink: 0;

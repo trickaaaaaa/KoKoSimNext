@@ -2705,6 +2705,9 @@ Button.ucp-arrow:hover { background-color: var(--color-panel-hover); }
     padding: 14px 6px 4px 6px;
     margin-bottom: 4px;
 }
+/* 背番号の無い選手（練習試合のBチーム）: 箱を出さず「—」だけ */
+.mside .num-none, .bench-row .num-none { border-width: 0; background-color: rgba(0, 0, 0, 0); color: var(--tx-1); }
+.mside-bench-scroll { flex-grow: 1; flex-basis: 0; min-height: 0; }
 .mside-bench-head__t { font-size: 14px; color: var(--tx-1); margin: 0; padding: 0; }
 .mside-bench {
     flex-direction: row;

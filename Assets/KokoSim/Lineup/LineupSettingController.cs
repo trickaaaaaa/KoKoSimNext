@@ -25,7 +25,9 @@ namespace KokoSim.Unity.Lineup
 
         private void OnEnable()
         {
-            _state = new LineupSettingState();
+            // 練習試合だけ、Aチーム・Bチームを行き来できる（issue #3662）。もう片方は開いたときに作り、並べかけのまま残す。
+            _states.Clear();
+            ShowTeam(GameSession.Current.PracticeTeam);
             _root = GetComponent<UIDocument>().rootVisualElement;
             _accent = SchoolAccent.ForManager();
 
@@ -35,9 +37,25 @@ namespace KokoSim.Unity.Lineup
             // DHの使い方（3択）。選ばれていない側を押したときだけ切り替える。
             foreach (var (name, mode) in DhModes)
                 _root.Q<Label>(name)?.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); _state.SetDhMode(mode); Render(); });
+            foreach (var (name, team) in Teams)
+                _root.Q<Label>(name)?.RegisterCallback<ClickEvent>(e => { e.StopPropagation(); ShowTeam(team); Render(); });
 
             Render();
         }
+
+        private readonly System.Collections.Generic.Dictionary<PracticeTeam, LineupSettingState> _states = new();
+        private PracticeTeam _team;
+
+        private void ShowTeam(PracticeTeam team)
+        {
+            _team = team;
+            if (!_states.TryGetValue(team, out _state)) _states[team] = _state = new LineupSettingState(team);
+        }
+
+        private static readonly (string Name, PracticeTeam Team)[] Teams =
+        {
+            ("lu-team-a", PracticeTeam.A), ("lu-team-b", PracticeTeam.B),
+        };
 
         // ホバーを戻すのは、カーソルが一覧（本体の3列）の外へ出たときだけ。行・カード・列どうしの隙間では戻さない。
         private void WireHoverReset()
@@ -107,6 +125,8 @@ namespace KokoSim.Unity.Lineup
                     opp = "vs " + runner.NextOpponent.Name;
                 }
             }
+            _root.Q<VisualElement>("lu-team")?.EnableInClassList("lu-head__team--on", gs.PendingMatchIsPractice);
+            foreach (var (name, team) in Teams) _root.Q<Label>(name)?.EnableInClassList("sbk-seg__opt--on", _team == team);
             SetText("lu-match", match);
             SetText("lu-opp", opp);
 
@@ -144,7 +164,7 @@ namespace KokoSim.Unity.Lineup
                 if (r.IsPicked) ord.AddToClassList("acc-fg");
                 row.Add(ord);
 
-                row.Add(Cell("lu-c-num", new NumberPatch(r.UniformNumber)));
+                row.Add(Cell("lu-c-num", NumberPatch.OrDash(r.UniformNumber)));
                 row.Add(PosChip(r));
                 row.Add(NameCell(r.Name, r.IsCaptain, r.Injury, r.Promise));
 
@@ -239,7 +259,7 @@ namespace KokoSim.Unity.Lineup
             cap.AddToClassList("lu-c-ord");
             cap.AddToClassList("lu-sp-card__cap");
             card.Add(cap);
-            card.Add(Cell("lu-c-num", new NumberPatch(v.StartingPitcherNumber)));
+            card.Add(Cell("lu-c-num", NumberPatch.OrDash(v.StartingPitcherNumber)));
             var pos = new PositionChip("投");
             pos.AddToClassList("lu-c-pos");
             card.Add(pos);
@@ -327,7 +347,7 @@ namespace KokoSim.Unity.Lineup
                 // 選んだ控えは墨の枠（監督決定⑥）。比較パネルの「比較相手」と同じ色。
                 if (b.IsPicked) row.AddToClassList("sbk-card--sel-ink");
 
-                row.Add(Cell("lu-c-num", new NumberPatch(b.UniformNumber)));
+                row.Add(Cell("lu-c-num", NumberPatch.OrDash(b.UniformNumber)));
 
                 // 控えの投/野タグは出さない（役割はプレイヤーが決める, Issue #93）。識別は背番号と名前。
                 var block = new VisualElement();
@@ -496,10 +516,8 @@ namespace KokoSim.Unity.Lineup
                 Render();
                 return;
             }
-            var spec = _state.ToLineupSpec();
-            GameSession.Current.Lineup = spec;
             // 次の試合のスタメン画面はここから始まる（issue lineup-carry-over-previous-game）。選手IDで持つのでセーブにも載る。
-            GameSession.Current.LastLineup = KokoSim.Engine.Season.LineupMemory.FromSpec(spec);
+            GameSession.Current.ConfirmLineup(_state.ToLineupSpec(), _team);
             // AwaitingMatchStart は立てたまま → 試合開始前画面（対戦カード）を挟む（issue #7 / #325）。
             // クリック配信中に同期 Show すると UITK のイベント木が壊れるため遅延切替を使う。
             ScreenRouter.Instance?.ShowDeferred("MatchPreview");

@@ -72,7 +72,7 @@ public sealed class PracticeMatchTests
         Assert.Equal(byDisplayed, b.AcceptChance, 9);
     }
 
-    // ── 週1制約・資金 ──
+    // ── 週の試合数・資金 ──
 
     [Fact]
     public void Request_ConsumesWeeklySlotAndFunds_ThenBlocksSameWeek()
@@ -86,30 +86,45 @@ public sealed class PracticeMatchTests
         Assert.Equal(9, manager.Funds, 6);          // 1万円減算
         Assert.Equal(3, s.LastPlayedWeek);
 
-        var second = s.Request(manager, School(60), School(40), week: 3, resolver, Rng(2));
-        Assert.False(second.Played);
-        Assert.Equal(PracticeMatchRejection.AlreadyPlayedThisWeek, second.Rejection);
-        Assert.Equal(9, manager.Funds, 6);          // 拒否時は減らない
+        Assert.Equal(1, s.RemainingIn(3));
+
+        var second = s.Request(manager, School(60), School(40), week: 3, resolver, Rng(1));
+        Assert.True(second.Played);                 // 週に2試合まで（issue #3662）
+        Assert.Equal(8, manager.Funds, 6);
+        Assert.Equal(0, s.RemainingIn(3));
+
+        var third = s.Request(manager, School(60), School(40), week: 3, resolver, Rng(1));
+        Assert.False(third.Played);
+        Assert.Equal(PracticeMatchRejection.WeekFull, third.Rejection);
+        Assert.Equal(8, manager.Funds, 6);          // 拒否時は減らない
 
         var nextWeek = s.Request(manager, School(60), School(40), week: 4, resolver, Rng(1));
         Assert.True(nextWeek.Played);               // 週が変われば再び申込可能
+        Assert.Equal(1, s.RemainingIn(4));
     }
 
-    // 練習試合をした週にセーブ→ロードしても、同じ週にもう1回は組めない（issue #1114）。
-    [Fact]
-    public void SaveLoad_KeepsWeeklySlot_SoSameWeekStaysBlocked()
+    // 練習試合をした週にセーブ→ロードしても、その週に消化した数は消えない（issue #1114・#3662）。
+    [Theory]
+    [InlineData(1, PracticeMatchRejection.None)]
+    [InlineData(2, PracticeMatchRejection.WeekFull)]
+    public void SaveLoad_KeepsHowManyWerePlayedThisWeek(int played, PracticeMatchRejection afterLoad)
     {
         var s = new PracticeMatchScheduler(C);
         var manager = new Manager { Fame = 100, Funds = 10 };
-        Assert.True(s.Request(manager, School(60), School(40), week: 3, new StubResolver(), Rng(1)).Played);
+        for (var i = 0; i < played; i++)
+            Assert.True(s.Request(manager, School(60), School(40), week: 3, new StubResolver(), Rng(1)).Played);
 
-        var state = new KokoSim.Engine.Saves.SaveState { PracticeLastPlayedWeek = s.LastPlayedWeek };
+        var state = new KokoSim.Engine.Saves.SaveState
+        {
+            PracticeLastPlayedWeek = s.LastPlayedWeek, PracticePlayedInLastWeek = s.PlayedIn(3),
+        };
         Assert.True(KokoSim.Engine.Saves.SaveCodec.TryDeserialize(
             KokoSim.Engine.Saves.SaveCodec.Serialize(state), out var loaded, out var err), err);
 
         var restored = new PracticeMatchScheduler(C);
-        restored.Restore(loaded.PracticeLastPlayedWeek);
-        Assert.Equal(PracticeMatchRejection.AlreadyPlayedThisWeek, restored.CanRequest(manager, week: 3));
+        restored.Restore(loaded.PracticeLastPlayedWeek, loaded.PracticePlayedInLastWeek);
+        Assert.Equal(afterLoad, restored.CanRequest(manager, week: 3));
+        Assert.Equal(2 - played, restored.RemainingIn(3));
         Assert.Equal(PracticeMatchRejection.None, restored.CanRequest(manager, week: 4));
     }
 
@@ -236,12 +251,16 @@ public sealed class PracticeMatchTests
         Assert.Equal(9, manager.Funds, 6);
         Assert.Equal(3, s.LastPlayedWeek);
 
-        // 同じ週の2回目は週枠で弾かれ、費用も進行体も発生しない。
-        var second = s.BeginRequest(manager, School(60), School(40), week: 3, new EngineResolver(), Rng(2));
-        Assert.False(second.Started);
-        Assert.Equal(PracticeMatchRejection.AlreadyPlayedThisWeek, second.Rejection);
-        Assert.Null(second.Live);
-        Assert.Equal(9, manager.Funds, 6);
+        // 同じ週の2試合目も始められ、費用は1試合ごとにかかる（issue #3662）。
+        Assert.True(s.BeginRequest(manager, School(60), School(40), week: 3, new EngineResolver(), Rng(1)).Started);
+        Assert.Equal(8, manager.Funds, 6);
+
+        // 3試合目は週枠で弾かれ、費用も進行体も発生しない。
+        var third = s.BeginRequest(manager, School(60), School(40), week: 3, new EngineResolver(), Rng(1));
+        Assert.False(third.Started);
+        Assert.Equal(PracticeMatchRejection.WeekFull, third.Rejection);
+        Assert.Null(third.Live);
+        Assert.Equal(8, manager.Funds, 6);
 
         // 週が変われば再び開始できる。
         Assert.True(s.BeginRequest(manager, School(60), School(40), week: 4, new EngineResolver(), Rng(1)).Started);
@@ -330,8 +349,34 @@ public sealed class PracticeMatchTests
         var live = s.BeginRequest(m, School(60), School(40), week: 3, resolver, Rng(77));
         Assert.True(live.Started);
 
-        var peeked = PracticeMatchScheduler.MatchRngAfterAcceptance(Rng(77));
-        Assert.Equal(resolver.Fingerprint, Fingerprint(peeked));
+        var first = resolver.Fingerprint;
+        Assert.Equal(first, Fingerprint(PracticeMatchScheduler.MatchRngAfterAcceptance(Rng(77), gameInWeek: 0)));
+
+        // 同じ週に同じ学校ともう一度戦っても、同じ試合にはならない（issue #3662）。先読みも2試合目の列になる。
+        Assert.True(s.BeginRequest(m, School(60), School(40), week: 3, resolver, Rng(77)).Started);
+        Assert.NotEqual(first, resolver.Fingerprint);
+        Assert.Equal(resolver.Fingerprint, Fingerprint(PracticeMatchScheduler.MatchRngAfterAcceptance(Rng(77), gameInWeek: 1)));
+
+        // 次の週の1試合目は、また1試合目の列に戻る。
+        Assert.True(s.BeginRequest(m, School(60), School(40), week: 4, resolver, Rng(77)).Started);
+        Assert.Equal(first, resolver.Fingerprint);
+    }
+
+    // 断られた学校は、その週のうちに別の学校と1試合した後でも、同じ返事のまま（issue #3662。種を2試合目用に替えない）。
+    [Fact]
+    public void Declined_StaysDeclined_AfterAnotherMatchInTheSameWeek()
+    {
+        var checkedBoth = (Accepted: false, Declined: false);
+        for (ulong seed = 1; seed <= 40; seed++)
+        {
+            var s = new PracticeMatchScheduler(C);
+            var m = new Manager { Fame = 0, Funds = 10 };
+            var before = s.TryAccept(m, School(50), School(60), week: 3, Rng(seed)).Accepted;
+            Assert.True(s.Request(m, School(60), School(40), week: 3, new StubResolver(), new FixedRandom(0.0)).Played);
+            Assert.Equal(before, s.TryAccept(m, School(50), School(60), week: 3, Rng(seed)).Accepted);
+            checkedBoth = (checkedBoth.Accepted || before, checkedBoth.Declined || !before);
+        }
+        Assert.True(checkedBoth.Accepted && checkedBoth.Declined);   // 受ける・断るの両方を見ている
     }
 
     private static double Fingerprint(IRandomSource rng) => rng.Fork(2).NextDouble();

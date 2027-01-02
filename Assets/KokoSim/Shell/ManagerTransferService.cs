@@ -376,7 +376,7 @@ namespace KokoSim.Unity.Shell
             TrainingTemplateService.Clear();
 
             // 部員が丸ごと入れ替わるので前校のスタメンは意味を持たない（issue #955）。
-            GameSession.Current.LastLineup = null;
+            GameSession.Current.ForgetLineups();
 
             // 前の学校のバンドが残ると転任先の候補が全員「候補入り」と通知される（issue #2931）。
             DraftService.ResetBaseline();

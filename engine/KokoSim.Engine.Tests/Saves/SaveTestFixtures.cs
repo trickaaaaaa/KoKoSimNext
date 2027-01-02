@@ -182,6 +182,7 @@ internal static class SaveTestFixtures
             ManagerGrownKoshienBaseline = 1,
             ManagerPendingUpsetDeltas = new List<double> { 6.0, -3.5, 0.0 },
             PracticeLastPlayedWeek = 23,
+            PracticePlayedInLastWeek = 2,
             NationRosters = new List<AiSchoolRoster>(rosters.Snapshot()),
             TournamentStats = nationStats,
             SessionYear = 2,
@@ -228,8 +229,21 @@ internal static class SaveTestFixtures
             },
             // 前回スタメンの記憶（v14・issue lineup-carry-over-previous-game）。DH制で採る（先発IDが載ることまで測る）。
             LastLineup = BuildLastLineup(),
+            // 練習試合のBチームの記憶（v67・issue #3662）。上と取り違えたら分かるように、DHなしの別の並びにする。
+            LastPracticeBLineup = BuildLastPracticeBLineup(),
         };
     }
+
+    /// <summary>練習試合のBチームの前回スタメン（DHなし・9番が投手）。</summary>
+    public static LineupMemory BuildLastPracticeBLineup() => new(
+        new[] { 12, 13, 14, 15, 16, 17, 18, 19, 11 },
+        new[]
+        {
+            FieldPosition.Shortstop, FieldPosition.SecondBase, FieldPosition.CenterField, FieldPosition.FirstBase,
+            FieldPosition.LeftField, FieldPosition.ThirdBase, FieldPosition.RightField, FieldPosition.Catcher,
+            FieldPosition.Pitcher,
+        },
+        StartingPitcherId: null);
 
     /// <summary>前回スタメン（DH制・「指」は5番・先発ID=1）。</summary>
     public static LineupMemory BuildLastLineup() => new(
