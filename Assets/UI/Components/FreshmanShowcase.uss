@@ -83,7 +83,7 @@
 .fs-cols { flex-direction: row; height: 316px; flex-shrink: 0; margin-top: 8px; }
 .fs-col { width: 264px; flex-shrink: 0; }
 .fs-col--next { margin-left: 26px; }
-.fs-cols .pl-abils .abil-row { height: 38px; }
+.fs-cols .pl-abils .abil-row { height: 34px; }   /* 8行（盗塁を足した・#3669）が欄の高さに収まる */
 .fs-cols .pl-abils .abil-row__label { font-size: 18px; }
 .fs-cols .pl-abils .abil-row__value { font-size: 20px; }
 .fs-skills { flex-grow: 1; flex-basis: 0; min-height: 0; margin-top: 12px; }

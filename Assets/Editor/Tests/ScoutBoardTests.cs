@@ -248,7 +248,7 @@ namespace KokoSim.EditorTests
                 var r = ScoutService.Current.Candidates[i].Report;
                 var expected = new[]
                 {
-                    ("ミート", r.Contact), ("パワー", r.Power), ("走力", r.Speed), ("走塁", r.Baserunning), ("守備", r.Fielding), ("捕球", r.Catching),
+                    ("ミート", r.Contact), ("パワー", r.Power), ("走力", r.Speed), ("盗塁", r.Steal), ("守備", r.Fielding), ("捕球", r.Catching),
                     ("送球", r.ThrowAccuracy), ("球速", r.Velocity), ("制球", r.Control), ("キレ", r.PitchRank), ("スタミナ", r.Stamina),
                 }.OrderByDescending(x => x.Item2).Take(2).Select(x => x.Item1);
                 CollectionAssert.AreEqual(expected, v.Rows[i].Best.Select(a => a.Label), v.Rows[i].Name);

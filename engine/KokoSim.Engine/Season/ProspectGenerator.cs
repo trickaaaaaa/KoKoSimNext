@@ -1275,7 +1275,7 @@ public static class ProspectGenerator
             SetGrowthAptitude(p, AbilityKind.Steal, 0, 0.0, aptRng, c);
             SetGrowthAptitude(p, AbilityKind.Baserunning, 0, 0.0, aptRng, c);
             // 隠し能力（選球眼・弾道・球威）は今回対象外（オーナー決定2026-12-05: 振るのは見える能力だけ）＝既定1.0のまま。
-            // 盗塁は決定の後に隠した（#2052）が、育ち方は今のまま＝上で振ったまま残す。
+            // 走塁は決定の後に隠した（#3669）が、育ち方は今のまま＝上で振ったまま残す。
         }
 
         // 足の上げ方（表示専用）: 入部時の打力の傾きに寄せて抽選。専用Fork＝主RNG非消費・ほかの抽選も不変。入部時に決まり固定。

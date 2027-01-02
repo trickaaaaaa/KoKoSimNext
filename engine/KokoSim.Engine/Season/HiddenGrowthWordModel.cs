@@ -11,7 +11,7 @@ public enum HiddenGrowthKind
     LaunchUp,    // 弾道が上がった＝打球が上がるようになってきた
     LaunchDown,  // 弾道が下がった＝打球が低く転がるようになってきた
     Stuff,       // 球威が伸びた＝真っすぐが手元で伸びるようになってきた
-    StealUp,     // 盗塁が伸びた＝スタートの一歩目が速くなってきた（issue #2052）
+    BaserunningUp,   // 走塁が伸びた＝次の塁へ行くか止まるかの判断がよくなってきた（issue #3669）
 }
 
 /// <summary>言葉の大きさ。「少し」は通知フィードの1行だけ、「はっきり」はノベル（週1本まで）＋結果行。</summary>
@@ -32,17 +32,17 @@ public sealed record HiddenGrowthWordNotice(DevelopingPlayer Player, HiddenGrowt
 }
 
 /// <summary>
-/// 見えない能力（選球眼・弾道・球威・盗塁）の伸びを言葉で返す（issue #2068・設計書03 §5.6 の気づきを置き換える）。
+/// 見えない能力（選球眼・弾道・球威・走塁）の伸びを言葉で返す（issue #2068・設計書03 §5.6 の気づきを置き換える）。
 /// 選手×能力ごとに「前に言葉にしたときの値」（<see cref="DevelopingPlayer.HiddenWordMarks"/>）を持ち、そこからの伸びが閾値を越えたら
 /// 「少し」「はっきり」を返す。値そのものやランクの境目では判定しない（言葉が出た時点で値が分かってしまうため）。
 /// 乱数は引かない（決定論・帯不変）。伸び悩み（止まった）は言わない＝才能上限の位置を見せない約束（設計書04 §2.4）。
 /// </summary>
 public static class HiddenGrowthWordModel
 {
-    /// <summary>言葉の対象の能力（台帳の Hidden のうち練習・覚醒で伸びるもの）。</summary>
+    /// <summary>言葉の対象の能力（台帳の Hidden のうち練習・実戦・覚醒で伸びるもの。走塁は試合に出たときだけ伸びる）。</summary>
     public static readonly AbilityKind[] Abilities =
     {
-        AbilityKind.Discipline, AbilityKind.LaunchTendency, AbilityKind.Stuff, AbilityKind.Steal,
+        AbilityKind.Discipline, AbilityKind.LaunchTendency, AbilityKind.Stuff, AbilityKind.Baserunning,
     };
 
     /// <summary>言葉の種類の一覧（網羅テスト・語彙の読み込みが使う）。</summary>
@@ -54,7 +54,7 @@ public static class HiddenGrowthWordModel
         HiddenGrowthKind.Discipline => "discipline.up",
         HiddenGrowthKind.LaunchUp => "launch.up",
         HiddenGrowthKind.LaunchDown => "launch.down",
-        HiddenGrowthKind.StealUp => "steal.up",
+        HiddenGrowthKind.BaserunningUp => "baserunning.up",
         _ => "stuff.up",
     };
 
@@ -149,7 +149,7 @@ public static class HiddenGrowthWordModel
     {
         AbilityKind.Discipline => delta > 0 ? HiddenGrowthKind.Discipline : null,
         AbilityKind.Stuff => delta > 0 ? HiddenGrowthKind.Stuff : null,
-        AbilityKind.Steal => delta > 0 ? HiddenGrowthKind.StealUp : null,
+        AbilityKind.Baserunning => delta > 0 ? HiddenGrowthKind.BaserunningUp : null,
         AbilityKind.LaunchTendency => delta > 0 ? HiddenGrowthKind.LaunchUp : HiddenGrowthKind.LaunchDown,
         _ => null,
     };

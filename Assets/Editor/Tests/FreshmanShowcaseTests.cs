@@ -334,6 +334,10 @@ namespace KokoSim.EditorTests
             Assert.LessOrEqual(sheet.Q(className: "fs-from__blurb").worldBound.yMax,
                 sheet.Q(className: "fs-promise").worldBound.yMin + 0.5f, "寸評と約束が重なる");
             Assert.GreaterOrEqual(sheet.Q<ScrollView>("fs-skills").worldBound.height, 50f, "特殊能力が2行も見えない");
+            // 野手能力の最後の行が、下の「特殊能力」の見出しにかからない（盗塁を足して8行になった・#3669）
+            var abils = sheet.Q("fs-fielder").Children().ToList();
+            Assert.AreEqual(8, abils.Count, "前提: 野手能力は8行");
+            Assert.LessOrEqual(abils[abils.Count - 1].worldBound.yMax, sheet.Q(className: "fs-skills").worldBound.yMin + 0.5f, "野手能力が特殊能力の見出しに重なる");
         }
 
         /// <summary>約束のある子は、約束が出る前に次へ移っても見たことにならない（ほかの子は今まで通り）。</summary>

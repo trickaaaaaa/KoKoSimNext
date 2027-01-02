@@ -83,6 +83,18 @@ public sealed class HiddenGrowthWordTests
         Assert.Equal(HiddenGrowthKind.Stuff, Assert.Single(Week(new[] { p }, 11)).Kind);
     }
 
+    // 走塁は試合でだけ伸びる見えない能力（#3669）。盗塁は見える能力に戻したので、伸びても言葉にしない（「盗塁 +1」と出る）。
+    [Fact]
+    public void Baserunning_IsSpoken_AndStealIsNot()
+    {
+        var p = Player(1);
+        Week(new[] { p }, 10);
+        Raise(p, AbilityKind.Steal, 12);
+        Assert.Empty(Week(new[] { p }, 11));
+        Raise(p, AbilityKind.Baserunning, 5);
+        Assert.Equal(HiddenGrowthKind.BaserunningUp, Assert.Single(Week(new[] { p }, 12)).Kind);
+    }
+
     [Fact]
     public void AfterSpeaking_MarkMoves_AndSameAbilityWaitsFourWeeks()
     {

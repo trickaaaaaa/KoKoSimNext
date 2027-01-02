@@ -35,7 +35,7 @@ namespace KokoSim.Unity.Scout
 
         /// <summary>契約の段の見え方に並べる個別能力の名前。並びは <see cref="ProspectRow.Abilities"/> と同じ。</summary>
         private static readonly string[] SampleAbilityNames =
-            { "ミート", "パワー", "走力", "走塁", "守備", "捕球", "送球", "球速", "制球", "キレ", "スタミナ" };
+            { "ミート", "パワー", "走力", "盗塁", "守備", "捕球", "送球", "球速", "制球", "キレ", "スタミナ" };
 
         // ── 上の帯 ─────────────────────────────────────────
         public static void FillBand(VisualElement band, ScoutView v, ScoutBoardActions on)

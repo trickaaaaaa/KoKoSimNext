@@ -323,6 +323,26 @@ public sealed class ScoutingTests
         Assert.Equal(VisitResponse.None, old.Candidates[0].Response);
     }
 
+    // 盗塁の見立てを持たない旧セーブ（#3669 より前は走塁を見立てていた）は、走塁の見立てのずれを盗塁に当てて読む。
+    [Fact]
+    public void StealReading_SurvivesSaveLoad_AndOldSavesCarryOverTheReadingError()
+    {
+        var s = Build(800022, level: 3, field: ScoutField.Omakase);
+        var json = KokoSim.Engine.Saves.ScoutingSaves.ToJson(s);
+        var back = KokoSim.Engine.Saves.ScoutingSaves.FromJson(json)!;
+        Assert.All(s.Candidates.Zip(back.Candidates), x => Assert.Equal(x.First.Report.Steal, x.Second.Report.Steal, 6));
+
+        var text = json.ToString()!.Replace("\"steal\":", "\"baserunning\":");
+        Assert.DoesNotContain("\"steal\"", text);
+        var old = KokoSim.Engine.Saves.ScoutingSaves.FromJson(KokoSim.Engine.Saves.Json.JsonParser.Parse(text))!;
+        Assert.NotEmpty(old.Candidates);
+        foreach (var (now, read) in s.Candidates.Zip(old.Candidates))
+        {
+            var error = now.Report.Steal - now.Player.Level(AbilityKind.Baserunning);   // 旧セーブの「走塁の見立て」として置いた値のずれ
+            Assert.Equal(Math.Clamp(now.Player.Level(AbilityKind.Steal) + error, 1.0, 99.0), read.Report.Steal, 6);
+        }
+    }
+
     // ── 訪問（issue #1249） ─────────────────────────────────────
 
     private const ulong SeedBase = 0x5589_0000UL;

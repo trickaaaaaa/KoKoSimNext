@@ -107,9 +107,9 @@ public static class AbilityCatalog
         A("speed", "走力", AbilityScope.AllPlayers, AbilityEntry.Running,
             (p, v) => p with { Speed = Disp(v) }, new[] { "Player.Speed" }),
         A("steal", "盗塁", AbilityScope.AllPlayers, AbilityEntry.Running,
-            (p, v) => p with { Steal = Disp(v) }, new[] { "Player.Steal" }, AbilityVisibility.Hidden),   // #2052
+            (p, v) => p with { Steal = Disp(v) }, new[] { "Player.Steal" }),
         A("baserunning", "走塁", AbilityScope.AllPlayers, AbilityEntry.Running,
-            (p, v) => p with { Baserunning = Disp(v) }, new[] { "Player.Baserunning" }),
+            (p, v) => p with { Baserunning = Disp(v) }, new[] { "Player.Baserunning" }, AbilityVisibility.Hidden),   // #3669
 
         // ── 守備（§4.3） ──
         A("arm", "肩", AbilityScope.AllPlayers, AbilityEntry.Arm,
