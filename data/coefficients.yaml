@@ -1640,6 +1640,14 @@ tactics:
   slug_power_boost: 0.12           # 長打狙い
   slug_launch_boost: 0.20
   slug_contact_penalty: 0.12
+  # 待球策を出している打線への投げ方（issue #3687・2027-01-02 オーナー決定「中」）: 相手は振ってこないと気づき、2ストライクに追い込むまで
+  # 狙いを真ん中寄りにし（aim）・散らばりを小さくし（scatter）・ストレートを増やす。出しっぱなしで、制球の悪い投手に +0.8点・ふつうに −0.3点。
+  work_count_pitcher_aim_factor: 0.90
+  work_count_pitcher_scatter_factor: 0.90
+  work_count_pitcher_straight_share_delta: 0.05
+  # 1球ずつの「待て」も、続けると気づかれる: 2ストライク前の直近 window 球のうち count 球以上が見送りの指示（待て・待球策）なら、同じ投げ方をしてくる。
+  take_notice_window: 10
+  take_notice_count: 6
   # 積極的に（2ストライクになるまで。issue #3683・2027-01-02 オーナー決定）: 隠し能力「積極性」の実効Lvのずれに swing_lv を足し（初球から甘い球を振る）、
   # ボール球を振る率に chase_factor を掛ける（手も出やすくなる）。能力（ミート・パワー・弾道）は動かさない。
   aggressive_swing_lv: 40.0

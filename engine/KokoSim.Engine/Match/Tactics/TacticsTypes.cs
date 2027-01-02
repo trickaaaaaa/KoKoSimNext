@@ -294,6 +294,9 @@ public readonly record struct PitchDirective(
 
     /// <summary>null＝ゾーン中心を狙う（従来）。値があれば縁を狙う（くさい所, issue #872）。</summary>
     public PitchEdgeAim? Edge { get; init; }
+
+    /// <summary>狙いからの散らばりの倍率（null＝掛けない）。力を抜いてストライクを置きにいく球で 1 より小さくなる（issue #3687）。</summary>
+    public double? ScatterFactor { get; init; }
 }
 
 /// <summary>

@@ -3317,6 +3317,11 @@ public static class CoefficientsLoader
         public double SlugPowerBoost { get; set; } = D.SlugPowerBoost;
         public double SlugLaunchBoost { get; set; } = D.SlugLaunchBoost;
         public double SlugContactPenalty { get; set; } = D.SlugContactPenalty;
+        public double WorkCountPitcherAimFactor { get; set; } = D.WorkCountPitcherAimFactor;
+        public double WorkCountPitcherScatterFactor { get; set; } = D.WorkCountPitcherScatterFactor;
+        public double WorkCountPitcherStraightShareDelta { get; set; } = D.WorkCountPitcherStraightShareDelta;
+        public int TakeNoticeWindow { get; set; } = D.TakeNoticeWindow;
+        public int TakeNoticeCount { get; set; } = D.TakeNoticeCount;
         public double AggressiveSwingLv { get; set; } = D.AggressiveSwingLv;
         public double AggressiveChaseFactor { get; set; } = D.AggressiveChaseFactor;
         public double SqueezeReadBase { get; set; } = D.SqueezeReadBase;
@@ -3488,6 +3493,11 @@ public static class CoefficientsLoader
             SlugPowerBoost = SlugPowerBoost,
             SlugLaunchBoost = SlugLaunchBoost,
             SlugContactPenalty = SlugContactPenalty,
+            WorkCountPitcherAimFactor = WorkCountPitcherAimFactor,
+            WorkCountPitcherScatterFactor = WorkCountPitcherScatterFactor,
+            WorkCountPitcherStraightShareDelta = WorkCountPitcherStraightShareDelta,
+            TakeNoticeWindow = TakeNoticeWindow,
+            TakeNoticeCount = TakeNoticeCount,
             AggressiveSwingLv = AggressiveSwingLv,
             AggressiveChaseFactor = AggressiveChaseFactor,
             SqueezeReadBase = SqueezeReadBase,

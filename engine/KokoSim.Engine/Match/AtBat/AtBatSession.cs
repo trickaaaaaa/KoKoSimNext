@@ -370,6 +370,9 @@ public sealed class AtBatSession
         var loc = ControlScatter.Sample(plan.AimX, plan.AimY,
             ControlScatter.PitchControl(pitcher.Control, pitchCtl), ControlScatter.PitchControl(pitcher.BaseControl, pitchCtl),
             ctx.Pitching, rng, ControlShapeRatio());
+        // 置きにいく球（issue #3687）: 狙いからの散らばりを縮める。指示が無ければ掛けない。
+        if (directive?.ScatterFactor is { } tighten)
+            loc = new ControlScatter.Location(plan.AimX + (loc.X - plan.AimX) * tighten, plan.AimY + (loc.Y - plan.AimY) * tighten);
         var inZone = ctx.StrikeZone.Contains(loc.X, loc.Y);
         // 実着弾の縁への近さ（際の球は芯を外しやすい・issue #872）。判定に使われた実位置から引く＝狙いでなく結果で効く。
         plan = plan with { EdgeProximity = ctx.StrikeZone.EdgeProximity(loc.X, loc.Y) };
