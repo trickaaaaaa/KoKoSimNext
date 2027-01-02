@@ -928,8 +928,11 @@ public static partial class TimelineBuilder
                 var firstBaseFieldEnd = fieldPoint;
                 // 内野を抜けた打球で最も惜しかった内野手（Issue #336②）と、打球ラインを挟んで反対側で次に惜しかった
                 // 内野手（issue #1591）。この最大2人だけ、通常の役割移動の前に「打球を追って走る」レッグを1本挟む。
-                // ThroughInfield でない打球では常に null。
-                var missRole = play.ThroughInfield ? play.ClosestInfielderRole : null;
+                // 抜けていない打球では、弱いゴロに前を通られた三塁手（2027-01-02）が「球を捕りに行く」役のときだけ（下で捕る人でないと分かると、
+                // 持ち場で構えたまま動かなかった）。塁カバーなどの役目があるときは追わない。
+                var passedInFront = !play.ThroughInfield && play.ClosestInfielderRole is { } front
+                                    && rule.Assignments.Any(x => x.Position == front && x.Task == FielderTask.FieldBall);
+                var missRole = play.ThroughInfield || passedInFront ? play.ClosestInfielderRole : null;
                 var missRole2 = play.ThroughInfield ? play.SecondInfielderRole : null;
                 var chaseLegAdded = new HashSet<FieldPosition>();
                 // 内野手が捕るフライで、落下点に一番近い外野手が捕りに行く姿勢を見せる（issue #2106・表示専用）。
@@ -980,7 +983,8 @@ public static partial class TimelineBuilder
                         && chaseLegAdded.Add(a.Position))
                     {
                         var approachLen = Math.Sqrt(approachX * approachX + approachZ * approachZ);
-                        var follow = approachLen < 1e-6 ? 0.0 : ChaseFollowThroughM / approachLen;
+                        // 後ろの遊撃手が捕る球では、打球の先へは流れない（遊撃手に近づきすぎる）
+                        var follow = approachLen < 1e-6 || passedInFront ? 0.0 : ChaseFollowThroughM / approachLen;
                         var diveTarget = new TimelinePoint(approachX * (1.0 + follow), approachZ * (1.0 + follow));
                         var chaseTiming = missRole == a.Position ? play.ClosestChase : play.SecondChase;
                         if (chaseTiming is not null && approachLen > 1e-6)
@@ -1052,7 +1056,7 @@ public static partial class TimelineBuilder
                     var reaction = isBallFielder ? Math.Min(0.35, fielder.Attributes.ReactionDelaySeconds) : 0.35;
                     // 弱いゴロは行方を読むのに手間取って一歩目が遅れる（issue #2453）。判定はその遅れ込みで処理時刻を
                     // 決めているので、処理野手の出足にも同じ秒を足す（足さないと先に着いて球を待つ絵になる）。
-                    if (isBallFielder && !play.IsFly) reaction += play.SoftGrounderReadSeconds;
+                    if (isBallFielder && !play.IsFly) reaction += FieldingResolver.ReadSecondsFor(fielder, play.SoftGrounderReadSeconds);
                     // 投手は投げ終わりの分だけ出遅れる。判定が数えている秒を絵にも足す（足さないと先に着いて棒立ちになる）
                     var pitcherGrounder = isBallFielder && !play.IsFly && a.Position == FieldPosition.Pitcher;
                     if (pitcherGrounder) reaction += PitcherLateStart(from, to, reachAt - ContactAt - reaction, speed, fieldingCoeff?.PitcherFieldingReactionPenaltySeconds ?? 0.0);
@@ -1253,7 +1257,7 @@ public static partial class TimelineBuilder
                 // 既に Backup/Cutoff の自動復帰で定位置に着いている場合は距離0扱いで二重には積まない。
                 foreach (var missRoleFinal in new[] { missRole, missRole2 })
                 {
-                    if (missRoleFinal is null) continue;
+                    if (missRoleFinal is null || passedInFront) continue;   // 遊撃手が捕った球は、その場で見送る（戻りの分だけ場面を延ばさない）
                     FielderMove? lastMove = null;
                     foreach (var m in moves)
                     {

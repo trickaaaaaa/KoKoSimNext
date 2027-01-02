@@ -379,8 +379,8 @@ public sealed record FieldingPlay
 
     /// <summary>
     /// 内野を抜けた打球（<see cref="ThroughInfield"/>=true）で最も惜しく打球ラインに迫った内野手。
-    /// タイムラインの「寄る／飛びつく」演出の入力（表示専用・判定不使用）。抜けていない打球や
-    /// 該当が無い経路（想定外）では null。
+    /// タイムラインの「寄る／飛びつく」演出の入力（表示専用・判定不使用）。抜けていない打球では、弱いゴロが三塁手の前を通って
+    /// 後ろの遊撃手が捕ったときだけ三塁手（2027-01-02・追いかけて見送る絵）、ほかは null。
     /// </summary>
     public FieldPosition? ClosestInfielderRole { get; init; }
     /// <summary>その内野手が打球ラインに最も近づいた点[m]（X=一塁側, Z=センター方向）。表示専用。</summary>
@@ -663,6 +663,7 @@ public static class FieldingResolver
             var softRead = SoftGrounderReadSeconds(path, coeff);
             double? reachLeftM = null;   // 内野が処理したと決まってから入れる
             var catchRun = Vector3D.Zero;   // 内野が処理したと決まってから入れる
+            (Fielder Fielder, Vector3D Point, ChaseTiming Chase)? passed = null;   // 内野が処理したと決まってから入れる（表示専用）
             FieldingPlay GroundBase(BattedBallResult result) => Base(result) with
             {
                 ReachLeftM = reachLeftM,
@@ -670,6 +671,10 @@ public static class FieldingResolver
                 CatchRunZ = catchRun.Z,
                 Class = groundClass,
                 SoftGrounderReadSeconds = softRead,
+                ClosestInfielderRole = passed?.Fielder.Position,
+                ClosestApproachX = passed?.Point.X,
+                ClosestApproachZ = passed?.Point.Z,
+                ClosestChase = passed?.Chase,
                 BounceApexHeightM = path.MaxBounceApexM,
                 BounceCount = path.Hops.Count,
                 IrregularBounce = path.Irregular,
@@ -712,7 +717,8 @@ public static class FieldingResolver
             // 「打球が実際に転がり込む内野手」を実捕球点で決める（Issue #261。着地点決め打ちを廃止）。
             var (infielder, fieldTimeRaw, catchPoint, advanceM) = FieldInfieldGrounder(fielders, path, coeff);
             reachLeftM = InfielderReachLeftM(infielder, path, coeff);
-            catchRun = CatchRunVelocity(infielder, catchPoint, fieldTimeRaw - SoftGrounderReadSeconds(path, coeff));
+            if (softRead > 0.0 && infielder.Position == FieldPosition.Shortstop) passed = ThirdBasemanPassedBy(fielders, path, coeff, catchPoint);
+            catchRun = CatchRunVelocity(infielder, catchPoint, fieldTimeRaw - ReadSecondsFor(infielder, SoftGrounderReadSeconds(path, coeff)));
             var fieldTime = fieldTimeRaw;
             // Issue #63 (a) やること1: 高く弾むバウンド（チョッパー）は落ちてくるまで野手が待たされる。
             // 待ち時間＝最大バウンド頂点からの自由落下時間×係数（バウンド分類のときだけ効かせる）。
@@ -778,7 +784,7 @@ public static class FieldingResolver
             // 一塁送球の飛行（issue #1685）: 前へ突っ込みながら・一塁と逆へ流れながらの送球は球が弱く、
             // 長い送球は失速する。内野安打の校正を「捕ってから長く持つ」から送球の物理へ移した項。
             var throwFlight = FirstBaseThrowFlightSeconds(
-                throwDist, infielder, chargeFrac, AwayMomentumFraction(infielder, catchPoint, fieldTimeRaw - SoftGrounderReadSeconds(path, coeff), field.FirstBase), coeff, handFactor);
+                throwDist, infielder, chargeFrac, AwayMomentumFraction(infielder, catchPoint, fieldTimeRaw - ReadSecondsFor(infielder, SoftGrounderReadSeconds(path, coeff)), field.FirstBase), coeff, handFactor);
             var throwTime = fieldTime + coeff.InfieldPlayOverheadSeconds
                             + transfer + handleJitter + throwFlight
                             + throwScatterBias;
@@ -1204,7 +1210,7 @@ public static class FieldingResolver
         var handleJitter = ExpectedHandleJitterSeconds(coeff);
         var throwScatterBias = coeff.ThrowErrorBaseProb > 0.0 ? ThrowScatterCenteredBiasSeconds(throwAccuracy, coeff) : 0.0;
         var throwFlight = FirstBaseThrowFlightSeconds(
-            throwDist, infielder, chargeFrac, AwayMomentumFraction(infielder, catchPoint, fieldTimeRaw - SoftGrounderReadSeconds(path, coeff), field.FirstBase), coeff, handFactor);
+            throwDist, infielder, chargeFrac, AwayMomentumFraction(infielder, catchPoint, fieldTimeRaw - ReadSecondsFor(infielder, SoftGrounderReadSeconds(path, coeff)), field.FirstBase), coeff, handFactor);
         var defenseTime = fieldTime + coeff.InfieldPlayOverheadSeconds + transfer + handleJitter + throwFlight + throwScatterBias;
         if (infielder.Position == FieldPosition.FirstBase)
             defenseTime = Math.Min(defenseTime,
@@ -1285,7 +1291,7 @@ public static class FieldingResolver
         var lateralFrac = dist > 1e-9 ? Math.Abs(dx) / (Math.Abs(dx) + Math.Abs(dz) + 1e-9) : 0.0;
         var vmax = f.Attributes.SprintSpeedMps
                    * (1.0 - lateralFrac * (1.0 - coeff.InfielderLateralSpeedFactor));
-        return AddStartDelay(RunUpSeconds(travel, vmax, coeff.InfielderAccelMps2), f, ballSpeedMps, coeff) + readSeconds;
+        return AddStartDelay(RunUpSeconds(travel, vmax, coeff.InfielderAccelMps2), f, ballSpeedMps, coeff) + ReadSecondsFor(f, readSeconds);
     }
 
     /// <summary>
@@ -1411,7 +1417,14 @@ public static class FieldingResolver
     /// </summary>
     internal static double FielderStartDelaySeconds(Fielder f, double ballSpeedMps, FieldingCoefficients coeff,
         double readSeconds = 0.0)
-        => AddStartDelay(0.0, f, ballSpeedMps, coeff) + readSeconds;
+        => AddStartDelay(0.0, f, ballSpeedMps, coeff) + ReadSecondsFor(f, readSeconds);
+
+    /// <summary>
+    /// 弱いゴロの一歩目の遅れのうち、この野手に掛かる分[s]。投手には掛けない（2027-01-02）＝目の前の球へ反応するだけで、
+    /// 行方を読んで走り出すのではない。掛けると、正面の弱いゴロが動かずに捕れるのに「間に合わない」扱いでセンターへ抜けていた。
+    /// </summary>
+    internal static double ReadSecondsFor(Fielder f, double readSeconds)
+        => f.Position == FieldPosition.Pitcher ? 0.0 : readSeconds;
 
     /// <summary>
     /// 弱いゴロの一歩目の遅れ[s]（issue #2453・案C）。ゴロになった時点（最初の弾み）の水平速度が
@@ -1538,6 +1551,24 @@ public static class FieldingResolver
         }
         return best is null ? null : (best, bestPoint, ChaseTimingTo(best, bestPoint, bestBallSpeed, coeff, read), bestShortfall);
     }
+
+    /// <summary>
+    /// 表示専用（2027-01-02）: 弱いゴロが三塁手の前を通り、後ろの遊撃手が <paramref name="caughtAt"/> で捕ったときの、三塁手が最も惜しかった点。
+    /// 球が三塁手の横を通らない（遊撃手の捕球点のほうが手前・三塁手から遠い）ときは null。判定・乱数には触れない。
+    /// </summary>
+    private static (Fielder Fielder, Vector3D Point, ChaseTiming Chase)? ThirdBasemanPassedBy(
+        IReadOnlyList<Fielder> fielders, BouncePath path, FieldingCoefficients coeff, Vector3D caughtAt)
+    {
+        var third = fielders.Where(f => f.Position == FieldPosition.ThirdBase).ToList();
+        if (third.Count == 0 || FindClosestInfielderMiss(third, path, coeff) is not { } miss) return null;
+        static double FromHome(Vector3D p) => Math.Sqrt(p.X * p.X + p.Z * p.Z);
+        var dx = miss.Point.X - miss.Fielder.Location.X;
+        var dz = miss.Point.Z - miss.Fielder.Location.Z;
+        return FromHome(miss.Point) < FromHome(caughtAt) - 1.0 && Math.Sqrt(dx * dx + dz * dz) <= ThirdBasemanChaseMaxM ? miss : null;
+    }
+
+    /// <summary>三塁手が「追いかけて見送る」絵を出す、球までのいちばん遠い距離[m]（表示専用）。これより遠い球は遊撃手の正面寄りで、追わない。</summary>
+    private const double ThirdBasemanChaseMaxM = 9.0;
 
     /// <summary>
     /// 表示専用（issue #1591）: <paramref name="first"/>（最も惜しかった内野手）と打球ラインを挟んで反対側の、

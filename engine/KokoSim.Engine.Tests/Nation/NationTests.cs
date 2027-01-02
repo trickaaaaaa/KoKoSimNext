@@ -112,7 +112,9 @@ public sealed class NationTests
     [InlineData(60, 50)]
     public void AggregateModel_MatchesGameEngineWinRate(double sa, double sb)
     {
-        const int n = 300;
+        // 300→1200試合（2027-01-02・弱いゴロの一歩目の遅れ 0.4秒）: 300試合では標準誤差 0.02 で、許容 ±0.08 の縁へ種の偏りだけで触れる
+        // （55-45 の9000試合は変更の前 0.852・後 0.854 で同じなのに、最初の300試合だけ 0.860→0.887）。許容幅は変えない。
+        const int n = 1200;
         var engineWins = CountEngineWins(n, sa, sb, null);
         var engineRate = (double)engineWins / n;
         var modelRate = AggregateMatch.WinProbability(sa, sb, Coeff);
