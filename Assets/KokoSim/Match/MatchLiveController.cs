@@ -159,6 +159,8 @@ namespace KokoSim.Unity.Match
         // 申告敬遠（issue #1563）: タイムのメニューのカードと、押したあとの「はい／いいえ」確認（メニューと入れ替わる）。
         private Button _pmIbb, _pmIbbYes, _pmIbbNo;
         private VisualElement _pmIbbConfirm;
+        private VisualElement _pmSkipConfirm;   // スキップ（委任）の確認（issue #3698）
+        private Button _pmSkipYes, _pmSkipNo;
         // 伝令役の人選（issue #716・A案）: 「伝令を送る」でメニューと入れ替わる控え一覧。
         private VisualElement _pmMenu, _pmMessenger;
         private ScrollView _pmMessengerList;
@@ -734,7 +736,12 @@ namespace KokoSim.Unity.Match
             _pmIbbNo = _root.Q<Button>("pm-ibb-no");
             if (_pmIbbNo != null) _pmIbbNo.clicked += CloseMessengerPicker;
             _pmSkip = _root.Q<Button>("pm-skip");
-            if (_pmSkip != null) _pmSkip.clicked += OnSkip;
+            if (_pmSkip != null) _pmSkip.clicked += OpenSkipConfirm;
+            _pmSkipConfirm = _root.Q<VisualElement>("pm-skip-confirm");
+            _pmSkipYes = _root.Q<Button>("pm-skip-yes");
+            if (_pmSkipYes != null) _pmSkipYes.clicked += OnSkip;
+            _pmSkipNo = _root.Q<Button>("pm-skip-no");
+            if (_pmSkipNo != null) _pmSkipNo.clicked += CloseMessengerPicker;
             _pmResume = _root.Q<Button>("pm-resume");
             if (_pmResume != null) _pmResume.clicked += OnResume;
             _pauseModal?.RegisterCallback<PointerDownEvent>(OnPauseScrimDown);
@@ -871,7 +878,9 @@ namespace KokoSim.Unity.Match
             if (_pmIbbYes != null) _pmIbbYes.clicked -= OnConfirmIntentionalWalk;
             if (_pmIbbNo != null) _pmIbbNo.clicked -= CloseMessengerPicker;
             if (_pmMessengerBack != null) _pmMessengerBack.clicked -= CloseMessengerPicker;
-            if (_pmSkip != null) _pmSkip.clicked -= OnSkip;
+            if (_pmSkip != null) _pmSkip.clicked -= OpenSkipConfirm;
+            if (_pmSkipYes != null) _pmSkipYes.clicked -= OnSkip;
+            if (_pmSkipNo != null) _pmSkipNo.clicked -= CloseMessengerPicker;
             _pauseModal?.UnregisterCallback<PointerDownEvent>(OnPauseScrimDown);
             _inningBreak?.UnregisterCallback<PointerDownEvent>(OnInningBreakDown);
             _subTelop?.Host.UnregisterCallback<PointerDownEvent>(OnSubTelopDown);
@@ -1848,11 +1857,12 @@ namespace KokoSim.Unity.Match
             SetVisible(_pmMessenger, true);
         }
 
-        // 伝令役の人選・申告敬遠の確認（どちらもメニューと入れ替わる）を畳んでメニューへ戻る。
+        // 伝令役の人選・申告敬遠の確認・スキップの確認（どれもメニューと入れ替わる）を畳んでメニューへ戻る。
         private void CloseMessengerPicker()
         {
             SetVisible(_pmMessenger, false);
             SetVisible(_pmIbbConfirm, false);
+            SetVisible(_pmSkipConfirm, false);
             SetVisible(_pmMenu, true);
         }
 
@@ -1968,6 +1978,14 @@ namespace KokoSim.Unity.Match
             if (_caption != null) _caption.text = "選手交代を行った。";
         }
 
+        // 「スキップ（委任）」: 取り消せないので、先に確認を出す（issue #3698）。「はい」で OnSkip。
+        private void OpenSkipConfirm()
+        {
+            if (_gameOver || _prog == null || BackgroundGameOp.Running) return;
+            SetVisible(_pmMenu, false);
+            SetVisible(_pmSkipConfirm, true);
+        }
+
         private void OnSkip()
         {
             if (_gameOver || _prog == null) return;
@@ -1977,6 +1995,7 @@ namespace KokoSim.Unity.Match
             if (BackgroundGameOp.Running) return;
             _subPanel?.Close();
             _scoutPanel?.Close();
+            CloseMessengerPicker();
             SetVisible(_pauseModal, false);
             _paused = false;
             HoldDefenseStanceForFastMode(false);   // 委任したら守備も采配AIの判断に任せる（高速中に預けた札を残さない）
