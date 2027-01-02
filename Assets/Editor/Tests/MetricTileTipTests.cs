@@ -31,6 +31,19 @@ namespace KokoSim.EditorTests
         [TestCase("A12")] // 打率 AVG
         public void Tile_WithLatinName_HasTip(string id) => Assert.IsNotEmpty(TipOf(id));
 
+        /// <summary>読み方のある指標は、説明の下に1文ずつ改行して出る。無い指標は今までどおり1行（issue #3671）。</summary>
+        [Test]
+        public void Tip_ShowsTheReadingUnderTheDescription_OneSentencePerLine()
+        {
+            foreach (var id in MetricReadings.Ids)
+            {
+                var def = MetricCatalog.Default[id]; var lines = TipOf(id).Split('\n');
+                Assert.AreEqual(def.Description, lines[0], id); Assert.AreEqual(def.Reading, string.Concat(lines).Substring(def.Description.Length), id);
+                Assert.That(lines.Length, Is.InRange(2, 3), id); for (var i = 1; i < lines.Length; i++) StringAssert.EndsWith("。", lines[i], id);
+            }
+            Assert.AreEqual(MetricCatalog.Default["D14"].Description, TipOf("D14"));
+        }
+
         [Test]
         public void UxmlDisplayText_HasNoRealTournamentName()
         {

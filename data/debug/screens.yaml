@@ -249,6 +249,88 @@ screens:
       - wait: 4000ms   # 開幕の暗幕演出が終わるのを待つ（フェード途中を撮ると前後比較がずれる）
       - shot: 07-tournament-preview
 
+  # ── #3671 指標の読み方 ──
+  - id: analytics-readings-3671
+    name: "選手分析: 指標にカーソルを合わせると、説明の下に読み方が出る（#3671）"
+    steps:
+      - new_game: {seed: 1, prefecture: 13, school: 桜丘, district: 0}
+      - advance_to_week: {week: 9, year: 3}
+      - show: PlayerList
+      - call: EventService.Clear()
+      - show: PlayerList
+      - click: .pl-row[9]
+      - wait: 5
+      - click: open-analytics
+      - wait: 10
+      - shot: 01-batting
+      - hover: .pa-qitem[0]
+      - wait: 5
+      - shot: b-hardhit
+      - leave: .pa-qitem[0]
+      - hover: .pa-qitem[2]
+      - wait: 5
+      - shot: b-launch
+      - leave: .pa-qitem[2]
+      - hover: .pa-brow[2]
+      - wait: 5
+      - shot: b-oswing
+      - leave: .pa-brow[2]
+      - hover: .pa-brow[3]
+      - wait: 5
+      - shot: b-contact
+      - leave: .pa-brow[3]
+      - hover: .pa-kv[2]
+      - wait: 5
+      - shot: b-steal
+      - leave: .pa-kv[2]
+      - show: PlayerList
+      - click: .pl-row[6]
+      - wait: 5
+      - click: open-analytics
+      - wait: 10
+      - click: .pa-tab[1]
+      - wait: 10
+      - shot: 02-pitching
+      - hover: .pa-brow[9]
+      - wait: 5
+      - shot: p-zone
+      - leave: .pa-brow[9]
+      - hover: .pa-brow[17]
+      - wait: 5
+      - shot: p-swstr
+      - leave: .pa-brow[17]
+      - hover: .pa-tile[29]
+      - wait: 5
+      - shot: p-bb9
+      - leave: .pa-tile[29]
+      - hover: .pa-tile[30]
+      - wait: 5
+      - shot: p-hr9
+      - leave: .pa-tile[30]
+      - click: .pa-tab[3]
+      - wait: 10
+      - shot: 03-list
+      - scroll_to: .pa-lst__h[40]
+      - wait: 5
+      - hover: .pa-lst__h[40]
+      - wait: 5
+      - shot: l-launch
+      - leave: .pa-lst__h[40]
+      - click: .seg-tab[4]
+      - wait: 10
+      - shot: 04-list-pitching
+      - scroll_to: .pa-lst__h[21]
+      - wait: 5
+      - hover: .pa-lst__h[21]
+      - wait: 5
+      - shot: l-spin
+      - leave: .pa-lst__h[21]
+      - scroll_to: .pa-lst__h[26]
+      - wait: 5
+      - hover: .pa-lst__h[26]
+      - wait: 5
+      - shot: l-gb
+
   # ── #3012 Shell 軽バグ7件: 通知欄（約束の知らせ・成長文）が載るホームを撮る ──
   - id: home-feed-3012
     name: "ホームの通知欄（#3012・新規ゲーム直後と1週後。前の進行の新聞材料が出ないこと）"

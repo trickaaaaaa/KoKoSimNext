@@ -78,6 +78,7 @@ public sealed class MetricDefinition
         Compute = compute;
         Minimum = minimum;
         AllPitchesDescription = allPitchesDescription ?? description;
+        Reading = MetricReadings.For(id);
     }
 
     /// <summary>設計書24 の番号（投手側の選球眼系は P を付ける）。</summary>
@@ -88,6 +89,8 @@ public sealed class MetricDefinition
     public string Description { get; }
     /// <summary>球種を限らずに使う場面（対戦・場面の表）での説明。球種別の指標は「この球種で…」と書くので、それを外した言い方。無ければ <see cref="Description"/>。</summary>
     public string AllPitchesDescription { get; }
+    /// <summary>読み方（高い・低いと何が起きるか＋打てる手）。説明と同じく、カーソルを合わせたときだけ見せる。無い指標は null（<see cref="MetricReadings"/>）。</summary>
+    public string? Reading { get; }
     public MetricSubject Subject { get; }
     public MetricFormat Format { get; }
     public MetricBaseline Baseline { get; }
