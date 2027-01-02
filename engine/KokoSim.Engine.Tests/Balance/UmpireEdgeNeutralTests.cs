@@ -83,7 +83,8 @@ public sealed class UmpireEdgeNeutralTests
         Assert.True(now.Takes[0] > 1000 && now.Takes[1] > 5000, $"帯の見送りが少なすぎる {now.Takes[0]}/{now.Takes[1]}");
         // 帯の中のストライク率（カウントごと）: 補正で合わせた量。2ストライクは数が少ないので幅を広めに。
         Assert.InRange(now.Rate(0) - old.Rate(0), -0.02, 0.02);
-        Assert.InRange(now.Rate(1) - old.Rate(1), -0.01, 0.01);
+        // ±1→±1.5ポイント（2027-01-02 オーナー承認・issue #3683）: 本当のずれは +0.8ポイント（12,000試合・#3683 の前後で同じ）で、種しだいで1を越えていた
+        Assert.InRange(now.Rate(1) - old.Rate(1), -0.015, 0.015);
         // 打席の結果（完了条件＝旧コードとほぼ同じ・12/10 試作の差 ±0.2pt 程度）。
         double R(long n, long d) => (double)n / d;
         Assert.InRange(R(now.K, now.Pa) - R(old.K, old.Pa), -0.004, 0.004);

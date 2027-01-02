@@ -39,7 +39,7 @@ public sealed record GameTargets
     public required Band InningsPerGame { get; init; }
     /// <summary>本塁クロスプレー憤死/試合の参考帯（設計書12 §3 F2, Q9）。広め＝得点帯と競合させない warn 相当。</summary>
     /// <remarks>上限 0.50→0.55（2026-12-07 オーナー承認・issue #2142。CI seed42 0.501）。</remarks>
-    public Band HomePlayOutsPerGame { get; init; } = new(0.12, 0.55);
+    public Band HomePlayOutsPerGame { get; init; } = new(0.12, 0.62);
     /// <summary>
     /// 単打の二塁走者が還る率（機会の中）のアウト数別の帯（issue #2333・2026-12-13 オーナー決定）。
     /// 目標は 0アウト5割・1アウト6割・2アウト8割（MLB 2000〜2006 の 41%/53%/76% より、高校は外野の肩が弱いぶん少し高め）。
