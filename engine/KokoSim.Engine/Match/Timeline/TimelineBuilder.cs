@@ -2719,6 +2719,8 @@ public static partial class TimelineBuilder
     /// 転送の握り替え（0.90秒前後）の一部だけ＝飛ぶ時間（距離÷肩）は縮めないので球は肩を超えない。
     /// </summary>
     private const double DoublePlayTransferShrinkSeconds = 0.30;
+    /// <summary>縮めても残す、受けてから投げるまでの秒。プロの二塁手で約0.5秒＝これより短いと、持ち替える動きが見えない。</summary>
+    private const double DoublePlayMinHoldSeconds = 0.45;
 
     /// <summary>
     /// 打者アウトの併殺転送の到達を、握り替えを縮めた最速まで詰める（issue #2574）。
@@ -2729,7 +2731,7 @@ public static partial class TimelineBuilder
         double releaseAt, double physicalArrive, double batterArriveAnchor, bool batterOut, double minStart)
     {
         // 投げ始めは球を受けた時刻（minStart）より前へは詰めない。
-        var shrinkMax = Math.Min(DoublePlayTransferShrinkSeconds, Math.Max(0.0, releaseAt - minStart));
+        var shrinkMax = Math.Min(DoublePlayTransferShrinkSeconds, Math.Max(0.0, releaseAt - minStart - DoublePlayMinHoldSeconds));
         var arrive = GuardAgainstVerdict(physicalArrive, physicalArrive - shrinkMax, batterArriveAnchor, batterOut);
         var start = arrive < physicalArrive
             ? releaseAt - (physicalArrive - arrive)
@@ -2974,7 +2976,6 @@ public static partial class TimelineBuilder
         // 二塁手/遊撃手の地肩が併殺成立率に一切効かない不整合があった）。渡されない/該当が無ければ
         // 従来の定数へフォールバック（帯を動かす変更なので判定側 BaserunningModel.ResolveDoublePlay と
         // 必ず同じ値を使う＝呼び出し側 GameEngine が同一のソースから両方へ渡す）。
-        var pivotTransfer = c.DoublePlayPivotTransferSeconds;
         var pivotArm = pivotRole is { } pivotArmRole && pivotThrowSpeedByRole != null
             && pivotThrowSpeedByRole.TryGetValue(pivotArmRole, out var pArm) ? pArm : c.RelayThrowSpeedMps;
         var pivotSituation = new HomePlaySituation(
@@ -2982,6 +2983,7 @@ public static partial class TimelineBuilder
             // 握り替えは二塁で受けて投げる野手の値（issue #2616。判定側 BaserunningModel と同じ）。無ければ処理野手。
             pivotRole is { } pivotTrRole && pivotTransferByRole != null
             && pivotTransferByRole.TryGetValue(pivotTrRole, out var pTr) ? pTr : play.FielderFielding);
+        var pivotTransfer = c.PivotTransferOverrideSeconds(pivotSituation.OutfielderFielding);
         var pathToFirst = HomePlayResolver.ResolveThrowPath(
             pivotSituation, field.FirstBase, c, transferSecondsOverride: pivotTransfer);
         var pivotAt = ContactAt + pathToFirst.ReleaseAtSeconds;

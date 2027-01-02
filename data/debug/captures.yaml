@@ -4954,3 +4954,52 @@ captures:
     attempts: 1
     video: {from: 6.3, to: 9.2, fps: 30}
     probes: [FieldCatchPlan, FielderRunDiag]
+  - id: pivot-643
+    name: "併殺の中継・ショートゴロ・二塁はセカンド（6-4-3）"
+    scenario: pivot-643-lab
+    view: rig
+    attempts: 1
+    video: {from: 2.35, to: 4.9, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: pivot-543
+    name: "併殺の中継・サードゴロ・二塁はセカンド（5-4-3）"
+    scenario: pivot-543-lab
+    view: rig
+    attempts: 1
+    video: {from: 2.4, to: 4.95, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: pivot-463
+    name: "併殺の中継・セカンドゴロ・二塁はショート（4-6-3）"
+    scenario: pivot-463-lab
+    view: rig
+    attempts: 1
+    video: {from: 2.36, to: 4.92, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: pivot-163
+    name: "併殺の中継・ピッチャーゴロ・二塁はショート（1-6-3）"
+    scenario: pivot-163-lab
+    view: rig
+    attempts: 1
+    video: {from: 2.1, to: 4.66, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: pivot-643-fast
+    name: "併殺の中継・うまいセカンドの6-4-3"
+    scenario: pivot-643-fast-lab
+    view: rig
+    attempts: 1
+    video: {from: 2.28, to: 4.6, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: pivot-463-fast
+    name: "併殺の中継・うまいショートの4-6-3"
+    scenario: pivot-463-fast-lab
+    view: rig
+    attempts: 1
+    video: {from: 2.56, to: 4.9, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]
+  - id: pivot-643-slow
+    name: "併殺の中継・守備が苦手なセカンドの6-4-3"
+    scenario: pivot-643-slow-lab
+    view: rig
+    attempts: 1
+    video: {from: 2.29, to: 5.00, fps: 30}
+    probes: [FieldCatchPlan, FielderRunDiag]

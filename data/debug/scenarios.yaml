@@ -1495,3 +1495,68 @@ scenarios:
     outs: 2
     bases: [2]
     seed: 364202086
+
+  # ── 併殺で、二塁で受けて一塁へ投げる野手。無死一塁・初球のゴロ（PivotCatchScenarioTests が見張る） ──
+  - id: pivot-643-fast-lab
+    name: 守備検証・うまいセカンドの6-4-3・1回表無死一塁
+    away: { school: "AI:tier=C" }
+    home: { school: "AI:tier=S" }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    seed: 643000178
+  - id: pivot-463-fast-lab
+    name: 守備検証・うまいショートの4-6-3・1回表無死一塁
+    away: { school: "AI:tier=C" }
+    home: { school: "AI:tier=S" }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    seed: 643003507
+  - id: pivot-643-slow-lab
+    name: 守備検証・守備が苦手なセカンドの6-4-3・1回表無死一塁
+    away: { school: "AI:tier=C" }
+    home: { school: "AI:tier=F" }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    seed: 643001684
+  - id: pivot-643-lab
+    name: 守備検証・ショートゴロ・二塁はセカンド（6-4-3）・1回表無死一塁
+    away: { school: "AI:tier=C" }
+    home: { school: "AI:tier=C" }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    seed: 643000178
+  - id: pivot-543-lab
+    name: 守備検証・サードゴロ・二塁はセカンド（5-4-3）・1回表無死一塁
+    away: { school: "AI:tier=C" }
+    home: { school: "AI:tier=C" }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    seed: 643002131
+  - id: pivot-463-lab
+    name: 守備検証・セカンドゴロ・二塁はショート（4-6-3）・1回表無死一塁
+    away: { school: "AI:tier=C" }
+    home: { school: "AI:tier=C" }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    seed: 643003507
+  - id: pivot-163-lab
+    name: 守備検証・ピッチャーゴロ・二塁はショート（1-6-3）・1回表無死一塁
+    away: { school: "AI:tier=C" }
+    home: { school: "AI:tier=C" }
+    inning: 1
+    top: true
+    outs: 0
+    bases: [1]
+    seed: 643003708

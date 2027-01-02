@@ -65,6 +65,8 @@ namespace KokoSim.Unity.Match
             public bool On;
             /// <summary>外野からの送球を半身で受けた中継の内野手（issue #3642）。ベースは踏まず、その場に軸足を置いて投げる。</summary>
             public bool Relay;
+            /// <summary>併殺で二塁に入った野手。ステップを踏みながら持ち替え、すぐトップを作る（<c>DuelStageRig.PivotSnap.cs</c>）。</summary>
+            public bool Snap;
             /// <summary>軸足で踏むベースの厚み[m]（中継は地面なので0）。</summary>
             public float BagThick;
             public FieldPosition Who;
@@ -149,8 +151,8 @@ namespace KokoSim.Unity.Match
         private bool StepThrowSettled(FieldPosition who, float t) => _stepThrow.On && who == _stepThrow.Who && t >= _stepThrow.TRelease;
 
         /// <summary>収録の中の時刻（投げた後は収録の速さ）。</summary>
-        private static float StepClipT(in StepThrowPlan p, float t)
-            => t < p.TRelease ? (t - p.TStart) * p.Rate : StepReleaseT + (t - p.TRelease);
+        private float StepClipT(in StepThrowPlan p, float t)
+            => t >= p.TRelease ? StepReleaseT + (t - p.TRelease) : p.Snap ? PsClip(p, t) : (t - p.TStart) * p.Rate;
 
         /// <summary>いま描かれている姿勢の、収録の中の時刻。姿勢は描画より粗い刻みで進むので、体の向きや足もこれに合わせる
         /// （描画の時刻で回すと、姿勢の進まないコマだけ体が先に回って震える）。</summary>
@@ -170,6 +172,7 @@ namespace KokoSim.Unity.Match
             if (!_stepThrow.On || pos != _stepThrow.Who || t < _stepThrow.TFire) return false;
             float mir = MirrorSign(FielderActor(pos));
             float want = StepYawAt(_stepThrow, StepPoseT(FielderActor(pos), t), mir);
+            if (_stepThrow.Snap) { yaw = want; return true; }   // 軸足はもう着いている。回る動きは、受けた形からのつなぎが作る
             float u = Mathf.InverseLerp(_stepThrow.TFire, _stepThrow.TStep + 0.03f, t);
             yaw = StepTurnYaw(_stepThrow.YawAtFire, want, u, mir, _stepThrow.Relay ? _stepThrow.TargetYaw : SecondToFirstYaw);
             return true;
@@ -214,6 +217,7 @@ namespace KokoSim.Unity.Match
         /// <summary>この動きで回した骨を元へ戻す（毎コマの頭。戻さずに接地を解くと、ベースに乗せた分だけ体が沈む）。</summary>
         private void UndoStepThrowPose()
         {
+            UndoPsPelvis(_stepThrow.On ? FielderActor(_stepThrow.Who) : null);
             if (!_stepThrowWritten) return;
             _stepThrowWritten = false;
             var a = _stepThrow.On ? FielderActor(_stepThrow.Who) : null;
@@ -251,9 +255,9 @@ namespace KokoSim.Unity.Match
             try
             {
                 for (int i = 0; i < StepThrowBones.Length; i++) _stepThrowRaw[i] = a.Animator.GetBoneTransform(StepThrowBones[i]).localRotation;
-                StepLean(a, t, ct);
-                StepOpenChest(a, ct, mir);
-                StepRightFoot(a, t, ct, mir);
+                if (_stepThrow.Snap) { PsPelvis(a, t); PsTrunk(a, ct); PsTurn(a, t); } else StepLean(a, t, ct);
+                if (!_stepThrow.Snap) StepOpenChest(a, ct, mir);
+                if (!_stepThrow.Snap) StepRightFoot(a, t, ct, mir);   // 併殺の中継の足は PosePivotFeet が運ぶ
                 StepLeftFoot(a, t, ct, mir);
                 StepThrowLook(a, t, mir);
                 for (int i = 0; i < StepThrowBones.Length; i++) _stepThrowShown[i] = a.Animator.GetBoneTransform(StepThrowBones[i]).localRotation;
@@ -273,6 +277,7 @@ namespace KokoSim.Unity.Match
                 return;
             }
             if (!_stepThrow.Locked) { _stepThrow.Shift = StepThrowShiftNow(a); _stepThrow.Locked = true; }
+            if (_stepThrow.Snap) { PsLockBody(a, t); return; }
             HumanBodyBones Foot(int k) => k % 2 == 0 ? HumanBodyBones.RightToes : HumanBodyBones.LeftToes;
             var d = (_stepThrow.Stance == 0 ? _stepThrow.Toe + StepDrift(_stepThrow, t) : _stepThrow.StanceAt) - StepXZ(a, Foot(_stepThrow.Stance));
             int next = ct >= StepGatherT ? 3 : ct >= StepLandT ? 2 : ct >= StepStrideT ? 1 : 0;
@@ -409,7 +414,7 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private void StepTakeBall(float t)
         {
-            var a = _stepThrow.On && t < _stepThrow.TRelease ? FielderActor(_stepThrow.Who) : null;
+            var a = _stepThrow.On && !_stepThrow.Snap && t < _stepThrow.TRelease ? FielderActor(_stepThrow.Who) : null;
             if (a?.Animator == null) return;
             float at = StepTakeAt;
             float w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_stepThrow.TFire - 0.02f, at, t)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(at + 0.02f, at + 0.12f, t)));
@@ -437,6 +442,7 @@ namespace KokoSim.Unity.Match
         /// <summary>球の位置: つかむまではグラブの中、つかんだら投げる手の中。</summary>
         private Vector3 StepThrowBallInHands(float t, Vector3 hand)
         {
+            if (_stepThrow.Snap) return PivotSnapBall(t, hand);
             var a = FielderActor(_stepThrow.Who);
             if (a?.Animator == null) return hand;
             var mitt = GlovePocketNow(a);

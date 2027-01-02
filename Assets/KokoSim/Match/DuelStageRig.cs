@@ -1211,6 +1211,9 @@ namespace KokoSim.Unity.Match
             public Quaternion BaseRot;
             public float GroundY;
             public float AnkleOffset;
+            /// <summary>立ち姿（足の裏が平ら・正面向き）の足の向きと、足首からつま先までの向きと長さ。体の正面を+Zとした値。</summary>
+            public Quaternion FootFlatR = Quaternion.identity, FootFlatL = Quaternion.identity;
+            public Vector3 ArchR, ArchL;
             public bool HoldAtEnd;   // クリップ末尾で頭姿勢のまま停止する（投手＝アンカー同期の合間はセット姿勢で待つ）
             public bool Holding;
             public AnimationPlayableOutput Output;   // クリップ差し替え（結果分岐の一発物）用
@@ -5673,7 +5676,12 @@ namespace KokoSim.Unity.Match
             var lf = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
             var rf = animator.GetBoneTransform(HumanBodyBones.RightFoot);
             if (lf != null && rf != null)
+            {
                 actor.AnkleOffset = Mathf.Min(lf.position.y, rf.position.y) - go.transform.position.y;
+                var stand = Quaternion.Inverse(go.transform.rotation); Transform lt = animator.GetBoneTransform(HumanBodyBones.LeftToes), rt = animator.GetBoneTransform(HumanBodyBones.RightToes);
+                actor.FootFlatL = stand * lf.rotation; actor.FootFlatR = stand * rf.rotation;
+                if (lt != null && rt != null) { actor.ArchL = stand * (lt.position - lf.position); actor.ArchR = stand * (rt.position - rf.position); }
+            }
             // 接地は足首の骨で測る。審判の靴は底が足首より下に張り出す（球審・塁審の着衣メッシュの底の高さ）ので、
             // 足首の目標高さをその分上げて、靴底のいちばん低い所を地面に着ける（issue #3325）
             if (umpireBody && !vendorBody)
@@ -5975,6 +5983,7 @@ namespace KokoSim.Unity.Match
             if (a == _batter) adv = BuntRecoverStep(step, SwingFollowStep(a, step, adv));   // 振り終わりへ向けて緩める
             else if (a == _pitcher) adv = PitcherTempoStep(adv);   // 投球フォームのテンポ
             else if (a == _catcher) adv = CatcherQuickStep(adv);   // 捕手の素早い送球
+            else if (_stepThrow.On && _stepThrow.Snap) adv = PivotSnapStep(a, adv);   // 併殺で二塁に入った野手
             a.Time += adv;
             float end = a.EndAt > 0f && a.EndAt < a.Clip.length ? a.EndAt : a.Clip.length;
             if (a.Time >= end)

@@ -708,6 +708,25 @@ public sealed record BaserunningCoefficients
     /// <summary>二塁ベース経由の転送（ピボット）握り替え[s]。一塁手の中継 <see cref="RelayTransferSeconds"/> とは別値
     /// （捕って踏み替えて投げ返す連携動作＝中継より長い。#318 が外野値と分けたのと同じ扱い）。</summary>
     public double DoublePlayPivotTransferSeconds { get; init; } = 0.90;
+    /// <summary>
+    /// 転送の握り替えを、二塁に入った野手のうまさ（守備の内訳「握り替え」・効き後）で伸縮させる傾きと、倍率の下限。50で×1.0。
+    /// 内野ゴロ→一塁（<see cref="Fielding.FieldingCoefficients.InfieldTransferFieldingSlope"/>）と同じ傾き＝うまい内野手は、捕ってから投げるまでが
+    /// どちらの場面でも速い。以前は外野の返球と同じ <see cref="TransferFieldingSlope"/>（0.004）で、うまさがほとんど出なかった（オーナー指摘 2027-01-02）。
+    /// 下限 0.67＝約0.60秒は、日本のプロの試合の併殺（受けてから離すまで約0.6秒）に合わせた。
+    /// </summary>
+    public double DoublePlayPivotTransferFieldingSlope { get; init; } = 0.025;
+    public double DoublePlayPivotTransferFactorMin { get; init; } = 0.67;
+
+    /// <summary>
+    /// 二塁に入った野手（握り替え <paramref name="transfer"/>・効き後）が、送球を受けてから一塁へ投げるまでの秒。送球の経路の式
+    /// （<see cref="HomePlayResolver.ResolveThrowPath"/>）が掛ける倍率を先に割っておく＝差し替えの秒として渡す。判定と絵がこれを共有する。
+    /// </summary>
+    public double PivotTransferOverrideSeconds(int transfer)
+    {
+        var a = new Players.FielderAttributes { Fielding = transfer };
+        return DoublePlayPivotTransferSeconds * a.TransferFactor(DoublePlayPivotTransferFieldingSlope, DoublePlayPivotTransferFactorMin)
+            / a.TransferFactor(TransferFieldingSlope, TransferFactorMin);
+    }
     /// <summary>二塁→一塁の転送送球 margin→打者生存（野選）確率の logistic 幅[s]（一塁の際どい封殺＝狭め）。</summary>
     public double DoublePlayRelayMarginScale { get; init; } = 0.20;
     /// <summary>二塁→一塁の転送送球の校正項[s]（打者生存＝野選頻度を現実値へ寄せる。正で打者生存＝野選寄り）。
