@@ -273,8 +273,28 @@ namespace KokoSim.EditorTests
         public void HighKick_StandsOnAStraightLeg()
         {
             using var rig = NewRig(); var s = rig.SamplePitchingForm(PitcherForms.Load(PitcherFormKind.HighKick, false));
-            foreach (var x in s.Where(x => x.Time > 2.05f && x.Time < 2.30f))
+            foreach (var x in s.Where(x => x.Time > 2.05f && x.Time < 2.20f))   // この後は腰が前へ出て、軸足で押し始める
                 Assert.That(Vector3.Angle(x.PivotKnee - x.PivotHip, x.PivotFoot - x.PivotKnee), Is.LessThan(17f), $"{x.Time:0.00}秒");
+        }
+
+        /// <summary>
+        /// 「後ろ足が高く跳ね上がる右腕」は、腰から先に本塁へ出る（オーナー指摘 2027-01-02「もっとヒップファーストがいいな」）。
+        /// 球を離す約0.55秒前、まだ足を下ろす前に、腰は軸足より35cm以上前へ出ていて、首は腰より20cm以上後ろに残っている。ほかの投げ方は、腰が前へ出るのも首が残るのもこれより小さい。
+        /// </summary>
+        [Test]
+        public void HighKick_LeadsWithTheHips()
+        {
+            using var rig = NewRig(); var out_ = new Dictionary<PitcherFormKind, (float Hips, float Neck)>();
+            foreach (var kind in All)
+            {
+                var form = PitcherForms.Load(kind, false) ?? new PitchingForm(); var s = rig.SamplePitchingForm(form); float release = s.OrderBy(x => Mathf.Abs(x.Time - rig.UsualBallReleaseClipTime - form.ReleaseShift)).First().Real;
+                var x = s.OrderBy(v => Mathf.Abs(v.Real - (release - 0.55f))).First(); var hips = (x.PivotHip + x.StrideHip) * 0.5f;
+                out_[kind] = (rig.PitcherFrame.ToForm(hips - x.PivotFoot).z, rig.PitcherFrame.ToForm(x.Neck - hips).z);
+            }
+            string all = string.Join(" / ", out_.Select(k => $"{k.Key} 腰{k.Value.Hips * 100f:0} 首{k.Value.Neck * 100f:0}"));
+            Assert.That(out_[PitcherFormKind.HighKick].Hips, Is.GreaterThan(0.35f), all);
+            Assert.That(out_[PitcherFormKind.HighKick].Neck, Is.LessThan(-0.20f), all);
+            foreach (var kind in All.Where(k => k != PitcherFormKind.HighKick)) Assert.That(out_[kind].Hips, Is.LessThan(out_[PitcherFormKind.HighKick].Hips - 0.05f), all);
         }
 
         /// <summary>どの投げ方でも、胸が腰に置いていかれない（オーナー指摘 2027-01-01「肩が後ろに入りすぎなのかな？」。「深く沈む速球派」が77度あった）。</summary>
