@@ -54,6 +54,11 @@ namespace KokoSim.Unity.Match
         private const float RunningThrowStandHipsRatio = 1.12f;
         /// <summary>捕る何秒前に捕球の収録へ入るか（ふつうの動いたまま捕るゴロは0.30秒）。早めに入って、収録の沈みを走りから続ける。</summary>
         private const float RunningCatchLeadSeconds = 0.55f;
+        /// <summary>
+        /// 捕りに入る前の走りで、腰の高さの上限（脚の長さに対する割合）を下げていく間[秒]（捕る何秒前から・何秒前まで）と、下げ切った高さ。走りで体がいちばん
+        /// 高くなる瞬間が捕球の収録の入りに重なると、腰が0.08秒で9cm沈んだ（自由落下の3倍）。先に少しずつ低くして入る。
+        /// </summary>
+        private const float RunningCatchCrouchFrom = 0.85f, RunningCatchCrouchTo = 0.36f, RunningCatchCrouchHipsRatio = 0.85f;
         /// <summary>腕の振りかぶりを速回しする上限（窓が収録より短いとき）。</summary>
         private const float RunningThrowMaxRate = 1.6f;
 
@@ -256,7 +261,24 @@ namespace KokoSim.Unity.Match
             // （捕った直後に腰が最大6.5cm・上体が40度。135通り中17通り・issue #3291 で見つけた）
             // 捕る直前の高さはそのまま控える: 投げる瞬間の低さまで切り下げると、少し高い姿勢で捕ったプレーで捕った1コマに腰が落ちた
             // （左投げの遊撃手で3cm・issue #3434）。捕った後から見始めた場合だけ、立った高さを拾わないよう低さの上限を掛ける。
-            if (t < _rt.TCatch) { _rtCatchHipsY = y; _rtCatchLean = lean; }
+            void Lower(float by)   // 腰を下げ、膝を曲げて足を元の位置へ残す
+            {
+                if (by <= 0f) return;
+                Vector3 lp = lf.position, rp = rf.position;
+                Quaternion lr = lf.rotation, rr = rf.rotation;
+                var fwd = hips.rotation * Vector3.forward;
+                hips.position += _root.transform.up * -by;
+                DuelIk.TwoBoneIk(lu, ll, lf, lp, 0f, null, fwd);
+                DuelIk.TwoBoneIk(ru, rl, rf, rp, 0f, null, fwd);
+                lf.rotation = lr;
+                rf.rotation = rr;
+            }
+            if (t < _rt.TCatch)
+            {
+                float crouch = Mathf.InverseLerp(_rt.TCatch - RunningCatchCrouchFrom, _rt.TCatch - RunningCatchCrouchTo, t);
+                if (crouch > 0f) { float top = leg * Mathf.Lerp(1f, RunningCatchCrouchHipsRatio, crouch); Lower(y - top); y = Mathf.Min(y, top); }
+                _rtCatchHipsY = y; _rtCatchLean = lean;
+            }
             else if (_rtCatchHipsY < 0f) { _rtCatchHipsY = Mathf.Min(y, leg * RunningThrowReleaseHipsRatio); _rtCatchLean = lean; }
             if (t < _rt.TCatch) return;
 
@@ -265,18 +287,7 @@ namespace KokoSim.Unity.Match
             float riseEase = Mathf.SmoothStep(0f, 1f, rise);
             float cap = Mathf.Lerp(Mathf.Lerp(_rtCatchHipsY, leg * RunningThrowReleaseHipsRatio, hold),
                 leg * RunningThrowStandHipsRatio, riseEase);
-            float drop = y - cap;
-            if (drop > 0f)
-            {
-                Vector3 lp = lf.position, rp = rf.position;
-                Quaternion lr = lf.rotation, rr = rf.rotation;
-                var fwd = hips.rotation * Vector3.forward;
-                hips.position += _root.transform.up * -drop;
-                DuelIk.TwoBoneIk(lu, ll, lf, lp, 0f, null, fwd);
-                DuelIk.TwoBoneIk(ru, rl, rf, rp, 0f, null, fwd);
-                lf.rotation = lr;
-                rf.rotation = rr;
-            }
+            Lower(y - cap);
 
             // 上体: 捕った前傾 → 投げる瞬間の前傾 → 投げた後は収録の姿勢へ戻す
             float want = Mathf.Lerp(Mathf.Lerp(_rtCatchLean, RunningThrowReleaseLeanDeg, hold), lean, riseEase);

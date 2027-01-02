@@ -246,6 +246,8 @@ public sealed record PlaybackPlay
 
     /// <summary>内野手が横っ飛びで捕ったか・どう投げるか（<c>FieldingPlay.Dive</c> の写し）。</summary>
     public Fielding.InfieldDive Dive { get; init; }
+    /// <summary>弱いゴロで内野手の一歩目が遅れた秒（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.SoftReadSeconds"/> の写し）。守備ビューは、この間を細かく動き出す絵にする。</summary>
+    public double SoftReadSeconds { get; init; }
     /// <summary>内野を抜けた打球に、最も惜しく迫った内野手（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.NearMissBy"/> の写し）。</summary>
     public FieldPosition? NearMissBy { get; init; }
     /// <summary>お見合いした2人（捕るはずだった野手と、もう1人）と、球が落ちた時刻[s]。null＝お見合いではない。</summary>

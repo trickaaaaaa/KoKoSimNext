@@ -7017,6 +7017,7 @@ namespace KokoSim.Unity.Match
             }
 
             PlanStepOnBag(play);   // 走り抜けて塁を踏む内野手（捕球の予定が読む）
+            play = ReadStepsPath(play); _fieldPlay = play;   // 弱いゴロの行方を読む間も、細かく動き出す（ほかの道の差し替えが済んだ後）
             _fc = default;         // 前のプレーの「オーライ」を持ち越さない（捕球の予定が読む）
             // 捕球予定・送球予定を先に組む（_loco の初期 Yaw 種付けに使う＝下記。issue #511）。
             BuildFieldCatchPlan(play);
