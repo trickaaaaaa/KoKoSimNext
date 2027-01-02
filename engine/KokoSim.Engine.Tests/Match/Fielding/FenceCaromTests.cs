@@ -39,16 +39,16 @@ public sealed class FenceCaromTests
         Assert.True(roll.ReachedFence);
         var carom = ExtraBaseResolver.ComputeFenceCarom(roll, C)!.Value;
 
-        // 当たる前: 従来どおり減速直線
+        // 当たる前: 転がりの式のまま
         var before = carom.HitAtSeconds - 0.5;
         var tau = Math.Max(0.0, before - roll.HangTimeSeconds);
-        Assert.Equal(Math.Max(0.0, roll.InitialSpeedMps - roll.DecelMps2 * tau), roll.SpeedAt(before, C), 9);
+        Assert.Equal(roll.Roll.SpeedAt(tau), roll.SpeedAt(before, C), 9);
 
         // 当たった 1 秒後: 跳ね返り初速から減速した値（転がり続けている値より十分小さい）
         var after = carom.HitAtSeconds + 1.0;
         var expected = Math.Max(0.0, carom.SpeedMps - carom.DecelMps2 * 1.0);
         Assert.Equal(expected, roll.SpeedAt(after, C), 9);
-        Assert.True(roll.SpeedAt(after, C) < roll.InitialSpeedMps - roll.DecelMps2 * (after - roll.HangTimeSeconds));
+        Assert.True(roll.SpeedAt(after, C) < roll.Roll.SpeedAfter(roll.RollDistanceM));
     }
 
     /// <summary>
@@ -116,8 +116,8 @@ public sealed class FenceCaromTests
         Assert.NotNull(carom);
         var k = carom!.Value;
 
-        // 残速＝√(v0² − 2·a·d)、跳ね返り初速＝残速×反発係数、戻る距離＝v²/(2a)。
-        var remaining = Math.Sqrt(25.0 * 25.0 - 2.0 * C.RollDecelMps2 * roll.RollDistanceM);
+        // 残速＝転がりの式（芝・土の抵抗＋空気抵抗）、跳ね返り初速＝残速×反発係数、戻る距離＝v²/(2a)。
+        var remaining = new GroundRoll(25.0, C.RollDecelMps2, C.OutfieldRollAirDragPerM).SpeedAfter(roll.RollDistanceM);
         Assert.Equal(remaining * C.FenceRestitution, k.SpeedMps, 6);
         Assert.Equal(k.SpeedMps * k.SpeedMps / (2.0 * C.RollDecelMps2), k.DistanceM, 6);
 
@@ -197,7 +197,8 @@ public sealed class FenceCaromTests
         // ⚠ issue 本文の「二塁打の92.9%」は `ReachedFence`（＝放っておけばフェンスまで転がる）の割合。
         // 実際に**当たる**のは外野手が手前で回収できなかったぶんだけで、実測 93/149＝62%。
         // 残りは球が壁に届く前に回収されている＝跳ね返りを描かないのが正しい。
-        Assert.True((double)doubles.Fence / doubles.Total >= 0.55,
+        // issue #3680: 外野手が長く追うときの最高速を走者と揃え、転がりに空気抵抗を足したので、壁の手前で追いつく打球が増えた（実測50%）。
+        Assert.True((double)doubles.Fence / doubles.Total >= 0.42,
             $"長打の {(double)doubles.Fence / doubles.Total:P0} にしか跳ね返りが付いていない");
         Assert.True((double)singles.Fence / singles.Total <= 0.05,
             $"単打の {(double)singles.Fence / singles.Total:P0} に跳ね返りが付いている（フェンス手前で止まるはず）");
@@ -334,9 +335,14 @@ public sealed class FenceCaromTests
         var off = C with { OutfielderRetrieveAccelMps2 = 0.0 };
         var dist = (target - of.Location).Length;
         var flat = dist / of.Attributes.SprintSpeedMps + of.Attributes.ReactionDelaySeconds;
+        var top = of.Attributes.SprintSpeedMps * C.OutfielderRetrieveTopSpeedFactor;
 
-        Assert.Equal(flat, FieldingResolver.ReachTime(of, target, off, airCatch: false), 9);
+        // 外野手の最高速は、走者と同じ（同じ人の脚・issue #3680）。正面の近い球は立ち上がりの分だけ遅く、長く追うと最高速の分だけ速い
+        Assert.Equal(C.RunningTopSpeedFactor, C.OutfielderRetrieveTopSpeedFactor, 9); Assert.Equal(C.OutfielderAccelMps2, C.OutfielderRetrieveAccelMps2, 9);
+        Assert.Equal(dist / top + of.Attributes.ReactionDelaySeconds, FieldingResolver.ReachTime(of, target, off, airCatch: false), 9);
         Assert.True(FieldingResolver.ReachTime(of, target, C, airCatch: false) > flat);
+        Assert.True(FieldingResolver.ReachTime(of, new Vector3D(40, 0, 90), C, airCatch: false)
+                    < FieldingResolver.ReachTime(of, new Vector3D(40, 0, 90), C with { OutfielderRetrieveTopSpeedFactor = 1.0 }, airCatch: false) - 0.3);
         Assert.Equal(flat, FieldingResolver.ReachTime(inf, target, C, airCatch: false), 9);
         // 加速が弱いほど遅い。
         Assert.True(FieldingResolver.ReachTime(of, target, C with { OutfielderRetrieveAccelMps2 = 5.0 }, airCatch: false)

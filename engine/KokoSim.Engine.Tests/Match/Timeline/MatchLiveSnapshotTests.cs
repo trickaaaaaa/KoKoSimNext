@@ -62,10 +62,10 @@ public sealed class MatchLiveSnapshotTests
     // 代打シナリオ専用の進行（「7回到達後に代打の打順が回る」局面のシード）。
     // Issue #24 で 42→43、Issue #169 の送球エラー2段階化で rng 消費が変わり 43→1 に更新。
     // issue #976 追補（外野後退の相対基準・壁際の跳ね返りの秒）で試合の流れが変わり 1→2 に更新。
-    private static MatchProgression NewPinchHitProg() =>
+    private static MatchProgression NewPinchHitProg(ulong seed = 2UL) =>
         new(Team("A", withSourceIds: false, withBench: true),
             Team("H", withSourceIds: true, withBench: true),
-            new GameContext { CaptureTimelines = true }, 2UL);
+            new GameContext { CaptureTimelines = true }, seed);
 
     // スタメン列は打順1〜9で、名前・守備位置・SourceId が現ラインナップと一致する。
     [Fact]
@@ -264,9 +264,16 @@ public sealed class MatchLiveSnapshotTests
     [Fact]
     public void PinchHit_SwapsSlot()
     {
-        var prog = NewPinchHitProg();
+        // 代打の打順が回る前に試合が終わる種もある＝回るまで種を替える（試合の並びは係数の変更で動く）。
+        for (ulong seed = 2; seed <= 20; seed++) if (PinchHitSwaps(NewPinchHitProg(seed))) return;
+        Assert.Fail("代打が打席に立つ試合が見つからない");
+    }
+
+    /// <summary>7回に代打を送り、打席に立ったら打順の枠が入れ替わったことを確かめて true。打席が回る前に試合が終わったら false。</summary>
+    private static bool PinchHitSwaps(MatchProgression prog)
+    {
         while (prog.Advance() && prog.Current!.Inning < 7) { }
-        Assert.False(prog.IsFinished, "7回到達前に試合終了（別シードを使う）");
+        if (prog.IsFinished) return false;
 
         // 代打前: 該当打順スロットの元選手名を控えておく。
         var before = prog.Snapshot();
@@ -283,7 +290,7 @@ public sealed class MatchLiveSnapshotTests
         {
             if (prog.Current!.BatterName == PinchHitterName) { appeared = true; break; }
         }
-        Assert.True(appeared, "代打が打席に現れない");
+        if (!appeared) return false;
 
         var after = prog.Snapshot();
         var slot = after.Home.Lineup.FirstOrDefault(s => s.Name == PinchHitterName);
@@ -294,6 +301,7 @@ public sealed class MatchLiveSnapshotTests
         Assert.NotEqual(PinchHitterName, replaced); // 代打前には居なかった
         // 退いた選手は打順に残っていない。
         Assert.DoesNotContain(after.Home.Lineup, s => s.Name == replaced);
+        return true;
     }
 
     // 設計書16 §4-2 LineScorePanel の観測データ。完走後のラインスコアがボックススコアと一致すること

@@ -166,6 +166,11 @@ public sealed record TacticsCoefficients
     public double SendThirdMinSuccess { get; init; } = 0.60;
     /// <summary>2アウトは緩和（三塁で止めても得点に直結しない＝積極的に回す）。</summary>
     public double SendThirdTwoOutRelax { get; init; } = 0.25;
+    /// <summary>
+    /// 単打で一塁走者が三塁を狙う線（中立采配・到達の見込み。issue #3680）。無理なら二塁で止まる。捕球ミスの間に三塁を狙う線
+    /// （<see cref="SendThirdMinSuccess"/>）とは別。2アウトでもゆるめない＝二塁からでも単打で還れるので、三塁で刺される危険に見合わない。
+    /// </summary>
+    public double SendFirstToThirdMinSuccess { get; init; } = 0.75;
     /// <summary>aggression で閾値を動かす幅。</summary>
     public double SendThirdAggressionSpan { get; init; } = 0.45;
 

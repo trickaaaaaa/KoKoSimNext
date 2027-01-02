@@ -276,13 +276,26 @@ namespace KokoSim.Unity.Match
             var side = (home - dir * Vector2.Dot(home, dir)).normalized; var pc = at - dir * (reach + missM) - side * sideM; var stop = pc + dir * glide;
             var path = new List<PlaybackMove> { new(t0, tb, new PlaybackVec(pc.x, pc.y), MoveProfile.RunIn), new(tb, tb + stopU, new PlaybackVec(stop.x, stop.y), MoveProfile.RunOut) };
             float free = tb + (dive ? DvOutTo : SlStop + (SlOutTo - SlStop) / SlMissPace); var last = stop;
-            for (int i = 1; i < legs.Count; i++)   // その後の動きは、起き上がってから。間に合わないなら滑らせない
+            for (int i = 1; i < legs.Count; i++)   // その後の動きは、起き上がってから
             {
-                float a = Mathf.Max((float)legs[i].T0, free), z = (float)legs[i].T1; var to = new Vector2((float)legs[i].To.X, (float)legs[i].To.Y); if (z - a < 0.2f || (to - last).magnitude / (z - a) > SlMissMaxMps) return null;
+                float a = Mathf.Max((float)legs[i].T0, free), z = (float)legs[i].T1; var to = new Vector2((float)legs[i].To.X, (float)legs[i].To.Y); bool late = z - a < 0.2f || (to - last).magnitude / (z - a) > SlMissMaxMps;
+                if (late && (SlAtBase(to) || SlBallComesTo(play, who, tb))) return null;   // 塁に入る・球を受ける役に間に合わないなら、滑らせない
+                if (late) break;   // 球の来ない中継やカバーに間に合わないだけなら、起き上がってその場で見送る
                 path.Add(legs[i] with { T0 = a }); free = z; last = to;
             }
             var moves = new Dictionary<FieldPosition, IReadOnlyList<PlaybackMove>>(); foreach (var kv in play.Moves) moves[kv.Key] = kv.Value; moves[who] = path;
             _slMiss = (who, tb, at, h, dir, dive); return play with { Moves = moves };
+        }
+
+        private static readonly KokoSim.Engine.Core.Vector3D[] SlBases = { new FieldGeometry().FirstBase, new FieldGeometry().SecondBase, new FieldGeometry().ThirdBase, default };
+
+        private static bool SlAtBase(Vector2 p) { foreach (var b in SlBases) if ((new Vector2((float)b.X, (float)b.Z) - p).magnitude < 2f) return true; return false; }
+
+        /// <summary>この時刻より後に、その野手が球を受けるか投げるか。</summary>
+        private static bool SlBallComesTo(PlaybackPlay play, FieldPosition who, float after)
+        {
+            foreach (var b in play.Ball) if (b is EndpointBallSegment e && e.T1 > after && (e.ToRole == who || e.FromRole == who)) return true;
+            return false;
         }
 
         /// <summary>届かない場面: 伸ばしたグラブのすぐ先を、ゴロが抜けていく。</summary>

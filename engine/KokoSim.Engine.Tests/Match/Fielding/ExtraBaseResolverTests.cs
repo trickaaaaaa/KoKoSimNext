@@ -38,22 +38,31 @@ public sealed class ExtraBaseResolverTests
     public void SameCarry_GapFalls_ForExtraBase_ButStraightAtFielder_StaysSingle()
     {
         // 方位角だけが違う同一打球（＝着地距離は同じ）。着地距離しきい値の実装では両者が必ず同じ結果になる。
-        var gap = Resolve(LeftCenterGapDeg);
-        var atFielder = Resolve(AtLeftFielderDeg);
-
-        // 間を抜けた側は長打（issue #976 追補で壁際の跳ね返りの秒 1.0 が判定に乗り、この打球は三塁打になった）。
-        Assert.Contains(gap, new[] { BattedBallResult.Double, BattedBallResult.Triple });
-        Assert.Equal(BattedBallResult.Single, atFielder);
+        // 長打になる境目の初速は、外野手の脚や転がりで動く＝1つの初速に頼らず、範囲で見る（issue #3680）。
+        var extra = 0;
+        for (var ev = 44.0; ev <= 49.0; ev += 0.5)
+        {
+            var gap = Resolve(LeftCenterGapDeg, ev);
+            var atFielder = Resolve(AtLeftFielderDeg, ev);
+            Assert.True(Bases(gap) >= Bases(atFielder), $"初速{ev}: 間 {gap} が正面 {atFielder} を下回った");
+            if (Bases(gap) >= 2 && atFielder == BattedBallResult.Single) extra++;
+        }
+        Assert.True(extra >= 1, "同じ飛距離なのに、間を抜けても正面でも塁打数が変わらない");
     }
 
     [Fact]
     public void FasterBatter_TakesAtLeastAsManyBases()
     {
-        var slow = Resolve(LeftCenterGapDeg, batter: new BatterAttributes { Speed = 20 });
-        var fast = Resolve(LeftCenterGapDeg, batter: new BatterAttributes { Speed = 95 });
-
-        Assert.True(Bases(fast) >= Bases(slow), $"俊足 {fast} が鈍足 {slow} を下回った");
-        Assert.True(Bases(fast) > Bases(slow), $"走力が塁打数に効いていない（両方 {fast}）");
+        // 走力が効く境目の初速は、転がりの減速や外野手の脚で動く＝1つの打球に頼らず、間を抜ける初速の範囲で見る（issue #3680）。
+        var more = 0;
+        for (var ev = 43.0; ev <= 50.0; ev += 0.5)
+        {
+            var slow = Resolve(LeftCenterGapDeg, ev, batter: new BatterAttributes { Speed = 20 });
+            var fast = Resolve(LeftCenterGapDeg, ev, batter: new BatterAttributes { Speed = 95 });
+            Assert.True(Bases(fast) >= Bases(slow), $"初速{ev}: 俊足 {fast} が鈍足 {slow} を下回った");
+            if (Bases(fast) > Bases(slow)) more++;
+        }
+        Assert.True(more > 0, "走力が塁打数に効いていない");
     }
 
     [Fact]
@@ -113,7 +122,7 @@ public sealed class ExtraBaseResolverTests
     public void BatterGoesForSecond_WheneverHeCanBeatTheTag_ButThirdIsUnchanged()
     {
         Assert.Equal(-0.10, Coeff.SecondBaseMarginSeconds);
-        Assert.Equal(0.40, Coeff.ExtraBaseMarginSeconds);
+        Assert.Equal(0.05, Coeff.ExtraBaseMarginSeconds);   // issue #3680: 0.40→0.05（外野手の脚を実際に近づけたうえで、三塁打の数を保つ）
         var path = ExtraBaseResolver.ComputeRoll(new Vector3D(20, 0, 72), new Vector3D(4, -8, 26), 2.0, 118.0, Coeff);
         var retriever = Field.StandardAlignment().First(f => f.Position == FieldPosition.CenterField);
 

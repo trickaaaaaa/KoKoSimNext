@@ -2125,7 +2125,9 @@ public static partial class TimelineBuilder
             {
                 var leadPt = LeadPoint(field, m.FromBase, lead);
                 // 投球と同時に走る走者（issue #3567）は、投げる前にリードを取り終えている（走り出すまでの短い間に塁から出させない）。
-                var stand = m.ExtraStartDelaySeconds < 0.0 ? leadPt : BasePoint(field, BaseName(m.FromBase));
+                // 打つ前に走り出す走者だけ。打った直後の出足が早いだけの走者（一塁→三塁 #3680）は、ほかの走者と同じようにリードを取る
+                // ＝打つ前の立ち方で、どこまで進むかがばれない
+                var stand = t < ContactAt - 1e-9 ? leadPt : BasePoint(field, BaseName(m.FromBase));
                 legs.Add(new RunnerLeg { Label = label, T0 = 0, T1 = t, From = stand, To = leadPt, OutAtEnd = false, Runner = m.Runner });
             }
 
@@ -4233,7 +4235,7 @@ public static partial class TimelineBuilder
         var throwFrom = CaughtPointOf(play);
         // ファンブルは弾いて止まっている＝掛けない（返球は弾いた点で拾い直してから・issue #2393）
         if (runThrough && FumbledAtSeconds(play) is null && play.FielderRole is { } runner && FieldedOnTheGround(timeline, fieldedAt)
-            && ApplyOutfieldRunThrough(timeline, runner, fieldPoint, fieldedAt, readyAt) is { } rt)
+            && ApplyOutfieldRunThrough(timeline, runner, fieldPoint, fieldedAt, readyAt, field) is { } rt)
         {
             timeline = rt.Timeline;
             throwFrom = rt.ThrowFrom;
@@ -4287,7 +4289,7 @@ public static partial class TimelineBuilder
     /// 当てはまらない（捕りに行く移動が見つからない・近すぎる・遅すぎる・握り替えが無い）ときは null。
     /// </summary>
     public static (PlayTimeline Timeline, TimelinePoint ThrowFrom)? ApplyOutfieldRunThrough(
-        PlayTimeline timeline, FieldPosition role, TimelinePoint fieldPoint, double fieldedAt, double releaseAt)
+        PlayTimeline timeline, FieldPosition role, TimelinePoint fieldPoint, double fieldedAt, double releaseAt, FieldGeometry? field = null)
     {
         var hold = releaseAt - fieldedAt;
         if (hold <= 0.05) return null;
@@ -4326,6 +4328,11 @@ public static partial class TimelineBuilder
         var carry = Math.Min(RunThroughMaxCarryM, speed * Math.Min(hold, RunThroughMaxCarrySeconds) / 2);
         var dirX = (fieldPoint.X - start.X) / dist;
         var dirZ = (fieldPoint.Z - start.Z) / dist;
+        // フェンス際では、体が柵に入らない所までしか運ばない（issue #3680）
+        if (field is not null)
+            while (carry > 0.05 && Distance(Home, new TimelinePoint(fieldPoint.X + dirX * carry, fieldPoint.Z + dirZ * carry)) > field.FenceDistance(
+                       Math.Clamp(Math.Atan2(fieldPoint.X + dirX * carry, fieldPoint.Z + dirZ * carry), -Math.PI / 4, Math.PI / 4)) - FenceBodyMarginM) carry -= 0.05;
+        if (carry <= 0.05) return null;
         var carryTo = new TimelinePoint(fieldPoint.X + dirX * carry, fieldPoint.Z + dirZ * carry);
         // 上限で切った運びは等減速の秒も縮める＝始点の速さを捕球の瞬間の速さに揃える
         var carryEnd = fieldedAt + 2 * carry / speed;
@@ -4656,6 +4663,11 @@ public static partial class TimelineBuilder
         if (nearWall && pickedAtLanding && wallClearanceM < WallReboundZoneM
             && MissedFlyWallRebound(play, landAt, landing, pickupTarget, from, speed, startT, role, readyAt, wallClearanceM) is { } rebound)
             return (rebound.Chase, Array.Empty<FielderMove>(), rebound.Ball, true);
+        // 壁を探して減速すると拾う時刻に体が着かない打球（長く追って壁際で拾う・issue #3680）は、減速せずに走る
+        if (nearWall && !pickedAtLanding && Distance((plan.Pickup ?? plan.Chase).To, pickupTarget) > 0.5
+            && PlanMissedFlyChaseCore(play, landAt, fieldedAt, chaseTarget, pickupTarget, from, speed, startT, reachM, role) is { } direct
+            && Distance((direct.Pickup ?? direct.Chase).To, pickupTarget) < Distance((plan.Pickup ?? plan.Chase).To, pickupTarget) - 0.1)
+            return (direct.Chase, direct.Pickup is { } p ? new[] { p } : Array.Empty<FielderMove>(), none, false);
         if (nearWall && !(pickedAtLanding && wallClearanceM >= WallReboundZoneM))
             return (plan.Chase with { Profile = MoveProfile.WallSeek },
                 plan.Pickup is { } wallPickup ? new[] { wallPickup } : Array.Empty<FielderMove>(), none, false);
@@ -4840,7 +4852,7 @@ public static partial class TimelineBuilder
         var carryTo = new TimelinePoint(chase.To.X + dir.X * carry, chase.To.Z + dir.Z * carry);
         var need = Distance(carryTo, pickup.To);
         var (p0, p1) = ArriveByFieldedAt(carryEnd, carryEnd + need / speed, fieldedAt);
-        if (p0 < carryEnd - 1e-9 || need - speed * (p1 - p0) > reachM) return null;
+        if (p0 < carryEnd - 1e-9 || need - speed * (p1 - p0) > Math.Min(reachM, 0.5)) return null;
         var carryMove = new FielderMove
         {
             Role = chase.Role, T0 = chase.T1, T1 = carryEnd, To = carryTo, Task = chase.Task, Profile = MoveProfile.RunOut,
@@ -4921,13 +4933,29 @@ public static partial class TimelineBuilder
             return (t0, t0 + dist / pace, pace);
         }
 
+        // 落ちてすぐ弾んだ先で拾う打球（issue #3680）: 落下点まで追うと、拾う時刻に体が拾う点へ着けない（球から数m離れて拾う絵になる）。
+        // 追う先を拾う点の側へ半分までずらし、体が拾う点へ着ける一番落下点に近い所を追う。それでも着けなければ、拾う点へまっすぐ向かう1本にする
+        var straight = false;
+        if (Distance(chaseTarget, pickupTarget) is var apart && apart >= 0.5)
+        {
+            TimelinePoint? aim = null;
+            for (var u = 0.0; u < 0.55 && aim is null; u += 0.1)
+            {
+                var at = new TimelinePoint(chaseTarget.X + (pickupTarget.X - chaseTarget.X) * u, chaseTarget.Z + (pickupTarget.Z - chaseTarget.Z) * u);
+                var arrive = Math.Min(landAt - margin, fieldedAt - Math.Max(MinFieldLegSeconds, apart * (1.0 - u) / speed));
+                if (arrive - landAt >= MissedFlyMinLateSeconds && Distance(from, at) >= 0.5 && Distance(from, at) <= speed * (arrive - startT)) aim = at;
+            }
+            straight = aim is null;
+            chaseTarget = aim ?? chaseTarget;
+        }
+
         // ①落下点へ追う→②拾う点へ向かい直す。拾う段は脚力で走れる長さを残す（守備範囲 reachM ぶんは手が埋める
         // ＝StopWithinReach と同じ考え方）。残さないと拾う段が詰まって脚力を超える（LegSpeedTests）。
         // 残せない（遅れの見せ方が頭打ち・追う段が拾う時刻へ食い込む）ときは1本レッグへ落とす
         var chaseDist = Distance(from, chaseTarget);
-        var pickupNeed = Math.Max(MinFieldLegSeconds, (Distance(chaseTarget, pickupTarget) - reachM) / speed);
+        var pickupNeed = Math.Max(MinFieldLegSeconds, Distance(chaseTarget, pickupTarget) / speed);
         var lateArrive = Math.Min(landAt - margin, fieldedAt - pickupNeed);
-        if (chaseDist >= 0.5 && lateArrive - landAt >= MissedFlyMinLateSeconds)
+        if (!straight && chaseDist >= 0.5 && lateArrive - landAt >= MissedFlyMinLateSeconds)
         {
             var (t0, t1, pace) = Run(chaseTarget, lateArrive);
             if (t1 <= fieldedAt - MinFieldLegSeconds + 1e-9)

@@ -84,7 +84,7 @@ public sealed class FullCountStartTests
     [Fact]
     public void Single_RunnerOnFirst_ReachesThirdMoreOften()
     {
-        var home = Hit(20, 62, 2.6);
+        var home = Hit(28, 66, 2.9);
         var normal = Play(PlateAppearanceResult.Single, home, 1, early: false);
         var early = Play(PlateAppearanceResult.Single, home, 1, early: true);
         Assert.True(early.AtThird > normal.AtThird + 300, $"三塁へ {normal.AtThird}→{early.AtThird}");

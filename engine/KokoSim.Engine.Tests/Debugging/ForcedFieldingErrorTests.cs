@@ -132,10 +132,13 @@ public sealed class ForcedFieldingErrorTests
     [Fact]
     public void FirstBaseReceiveError_MakesAReceiveErrorOnTheFirstGroundBallToFirst_ForEverySeed()
     {
-        for (ulong seed = 1; seed <= 6; seed++)
+        for (ulong seed = 1; seed <= 12; seed++)
         {
-            var (errors, _) = PlayUntilError(seed, force: ForcedOutcome.FirstBaseReceiveError, maxPas: 80);
-            Assert.True(errors >= 1, $"seed {seed}: 一塁手の捕球ミスの失策が出ない");
+            // ふつうの失策に紛れないよう、最初の失策が一塁で受けそこなった失策であることまで見る（強制中は捕球・送球の失策を切ってある）。
+            var prog = new MatchProgression(DeterminismCards.Team("A"), DeterminismCards.Team("H"), new GameContext(), seed, Top1);
+            prog.ForceNext(ForcedOutcome.FirstBaseReceiveError);
+            while (prog.PlayLog.Count < 80 && prog.PlayLog.All(e => e.ErrorKind is null) && prog.Advance()) { }
+            Assert.Equal(KokoSim.Engine.Match.Fielding.FieldingErrorKind.Receive, prog.PlayLog.FirstOrDefault(e => e.ErrorKind is not null)?.ErrorKind);
         }
     }
 

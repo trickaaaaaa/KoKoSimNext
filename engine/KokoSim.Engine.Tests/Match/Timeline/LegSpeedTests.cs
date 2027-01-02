@@ -70,6 +70,10 @@ public sealed class LegSpeedTests
         const int speedRating = 50;
         var sprint = Pos(FieldPosition.Shortstop, speedRating).ToFielder().SprintSpeedMps;
         var fielderCap = sprint / (1.0 - PlaybackEvaluator.MoveRampFraction);          // 台形のピーク
+        // 外野手が抜けた球を長く追うときは、走者と同じ最高速に乗る（issue #3680）＝判定が60mを走る平均の速さの、台形のピークまで
+        var outfielderCap = Math.Max(fielderCap, KokoSim.Engine.Match.Fielding.FieldingResolver.OutfielderAverageSpeed(
+            new Fielder(FieldPosition.CenterField, new KokoSim.Engine.Core.Vector3D(0, 0, 82), Pos(FieldPosition.CenterField, speedRating).ToFielder()), 60.0, new FieldingCoefficients())
+            / (1.0 - PlaybackEvaluator.MoveRampFraction));
         var runnerCap = sprint * Math.Max(
             new BaserunningCoefficients().RunnerTopSpeedFactor,
             new FieldingCoefficients().RunningTopSpeedFactor);
@@ -100,9 +104,10 @@ public sealed class LegSpeedTests
                             var p0 = PlaybackEvaluator.FielderAt(play, role, t).Pos;
                             var p1 = PlaybackEvaluator.FielderAt(play, role, t + dt).Pos;
                             var v = Dist(p0, p1) / dt;
-                            if (v > worstFielder[i].Peak)
-                                worstFielder[i] = (v, string.Format(CultureInfo.InvariantCulture,
-                                    "seed{0} {1} {2} t={3:F2}→{4:F2} {5}", seeds[i], role, e.Timeline.Result, m.T0, m.T1, m.To));
+                            var cap = role is FieldPosition.LeftField or FieldPosition.CenterField or FieldPosition.RightField ? outfielderCap : fielderCap;
+                            if (v / cap > worstFielder[i].Peak)
+                                worstFielder[i] = (v / cap, string.Format(CultureInfo.InvariantCulture,
+                                    "{6:F2} m/s（上限 {7:F2}） seed{0} {1} {2} t={3:F2}→{4:F2} {5}", seeds[i], role, e.Timeline.Result, m.T0, m.T1, m.To, v, cap));
                         }
                     }
                 }
@@ -123,8 +128,7 @@ public sealed class LegSpeedTests
 
         var f = worstFielder.OrderByDescending(x => x.Peak).First();
         var g = worstRunner.OrderByDescending(x => x.Peak).First();
-        Assert.True(f.Peak <= fielderCap + tol,
-            $"野手が {f.Peak:F2} m/s（上限 {fielderCap:F2}）で動いている: {f.Where}");
+        Assert.True(f.Peak <= 1.0 + tol, $"野手が {f.Where} で動いている");
         Assert.True(g.Peak <= runnerCap + tol,
             $"走者が {g.Peak:F2} m/s（上限 {runnerCap:F2}）で動いている: {g.Where}");
     }

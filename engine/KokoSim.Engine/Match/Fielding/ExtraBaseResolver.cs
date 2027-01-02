@@ -25,18 +25,19 @@ public static class ExtraBaseResolver
         double RollDistanceM,
         double HangTimeSeconds,
         double SettleAtSeconds,
-        bool ReachedFence)
+        bool ReachedFence,
+        double DragPerM = 0.0)
     {
+        /// <summary>この転がりの減速の式（issue #3680）。</summary>
+        public GroundRoll Roll => new(InitialSpeedMps, DecelMps2, DragPerM);
+
         /// <summary>打球が止まる（またはフェンスに達する）位置。</summary>
         public Vector3D StopPosition => Landing + Direction * RollDistanceM;
 
         /// <summary>時刻 t における打球の位置（着地前は着地点＝まだ空中なので追いつけない扱い）。</summary>
         public Vector3D PositionAt(double t)
         {
-            var tau = Math.Max(0.0, t - HangTimeSeconds);
-            var tStop = DecelMps2 > 0 ? InitialSpeedMps / DecelMps2 : 0.0;
-            var te = Math.Min(tau, tStop);
-            var d = Math.Min(RollDistanceM, InitialSpeedMps * te - 0.5 * DecelMps2 * te * te);
+            var d = Math.Min(RollDistanceM, Roll.DistanceAt(t - HangTimeSeconds));
             return Landing + Direction * Math.Max(0.0, d);
         }
 
@@ -50,21 +51,18 @@ public static class ExtraBaseResolver
         public double SpeedAt(double t, FieldingCoefficients c)
         {
             var tau = Math.Max(0.0, t - HangTimeSeconds);
-            var tStop = DecelMps2 > 0 ? InitialSpeedMps / DecelMps2 : 0.0;
-            var te = Math.Min(tau, tStop);
             if (ReachedFence)
             {
                 var decel = Math.Max(0.1, DecelMps2);
-                var disc = Math.Max(0.0, InitialSpeedMps * InitialSpeedMps - 2.0 * decel * RollDistanceM);
-                var remaining = Math.Sqrt(disc);
-                var hitTau = (InitialSpeedMps - remaining) / decel;
+                var remaining = Roll.SpeedAfter(RollDistanceM);
+                var hitTau = Roll.SecondsTo(RollDistanceM);
                 if (tau > hitTau)
                 {
                     var bounce = remaining * Math.Max(0.0, c.FenceRestitution);
                     return Math.Max(0.0, bounce - decel * (tau - hitTau));
                 }
             }
-            return Math.Max(0.0, InitialSpeedMps - DecelMps2 * te);
+            return Roll.SpeedAt(tau);
         }
     }
 
@@ -117,9 +115,8 @@ public static class ExtraBaseResolver
         if (!path.ReachedFence) return null;
         var decel = Math.Max(0.1, path.DecelMps2);
         // フェンスに当たる時刻＝往路の転がりが rollDist に達する最初の t（RollFrom と同じ式）。
-        var disc = Math.Max(0.0, path.InitialSpeedMps * path.InitialSpeedMps - 2.0 * decel * path.RollDistanceM);
-        var remaining = Math.Sqrt(disc);
-        var hitAt = path.HangTimeSeconds + (path.InitialSpeedMps - remaining) / decel;
+        var remaining = path.Roll.SpeedAfter(path.RollDistanceM);
+        var hitAt = path.HangTimeSeconds + path.Roll.SecondsTo(path.RollDistanceM);
         var speed = remaining * Math.Max(0.0, c.FenceRestitution);
         if (speed <= 1e-6) return null;
 
@@ -175,7 +172,8 @@ public static class ExtraBaseResolver
         var landingRange = Math.Sqrt(landing.X * landing.X + landing.Z * landing.Z);
         var decel = Math.Max(0.1, c.RollDecelMps2);
 
-        var freeRoll = v0 * v0 / (2.0 * decel);
+        var motion = new GroundRoll(v0, decel, Math.Max(0.0, c.OutfieldRollAirDragPerM));
+        var freeRoll = motion.StopDistanceM;
         // 柵までの距離。転がる向きは放射方向とは限らない（横へ流れる打球・バウンドで逸れたゴロ）ので、
         // 球筋が柵の曲線と交わる点で決める（field が無い呼び出しは従来の「着地点の方位の柵までの半径差」）。
         var toFence = field is null
@@ -187,16 +185,14 @@ public static class ExtraBaseResolver
         double rollTime;
         if (reachedFence)
         {
-            // v0·t − ½at² = rollDist を満たす最初の t。
-            var disc = Math.Max(0.0, v0 * v0 - 2.0 * decel * rollDist);
-            rollTime = (v0 - Math.Sqrt(disc)) / decel + c.FenceCaromSeconds;
+            rollTime = motion.SecondsTo(rollDist) + c.FenceCaromSeconds;
         }
         else
         {
-            rollTime = v0 / decel;
+            rollTime = motion.StopSeconds;
         }
 
-        return new RollPath(landing, dir, v0, decel, rollDist, hangTimeSeconds, hangTimeSeconds + rollTime, reachedFence);
+        return new RollPath(landing, dir, v0, decel, rollDist, hangTimeSeconds, hangTimeSeconds + rollTime, reachedFence, motion.DragPerM);
     }
 
     /// <summary>
@@ -311,9 +307,7 @@ public static class ExtraBaseResolver
     private static double WithCarom(in RollPath path, double retrieveAt, FieldingCoefficients c)
     {
         if (!path.ReachedFence || c.FenceCaromSeconds <= 0.0) return retrieveAt;
-        var decel = Math.Max(0.1, path.DecelMps2);
-        var disc = Math.Max(0.0, path.InitialSpeedMps * path.InitialSpeedMps - 2.0 * decel * path.RollDistanceM);
-        var hitAt = path.HangTimeSeconds + (path.InitialSpeedMps - Math.Sqrt(disc)) / decel;
+        var hitAt = path.HangTimeSeconds + path.Roll.SecondsTo(path.RollDistanceM);
         // 壁に当たる前に（転がり途中で）回収できたなら跳ね返りは起きない。
         if (retrieveAt < hitAt - 1e-9) return retrieveAt;
         return Math.Max(retrieveAt, hitAt + CaromDelaySeconds(retrieveAt - hitAt, c));

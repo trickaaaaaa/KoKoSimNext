@@ -2329,9 +2329,8 @@ public static class FieldingResolver
     /// 外野の打球回収（<see cref="ExtraBaseResolver.Retrieve"/>）が共有する1つの式（issue #1802 で2つあった式をまとめた）。
     /// 内野手・投手・捕手は 距離÷脚力（内野ゴロの到達は <see cref="FielderReachSeconds"/> が別に持つ）。
     /// 外野手の空中捕球（<paramref name="airCatch"/>=true）は <see cref="RunSeconds"/>（加速・背走の割引）。
-    /// <para>外野の打球回収（<paramref name="airCatch"/>=false）は加速を掛けない。回収へ加速を入れると二塁打・三塁打が
-    /// 跳ねる（実測 200,000打席: 三塁打 1.05%→4.34%・二塁打 4.56→7.02%）。長打の帯は回収の旧式で校正されているので、
-    /// 回収の見直しは別に測ってから行う（issue #1802）。</para>
+    /// <para>外野の打球回収（<paramref name="airCatch"/>=false）は、人の脚の加速と、走者と同じ最高速で追う（issue #3680）。
+    /// 正面のゴロは立ち上がりの分だけ遅く、間を抜けた打球を長く追うときは最高速の分だけ速い。</para>
     /// </summary>
     internal static double ReachTime(Fielder f, Vector3D target, FieldingCoefficients coeff, bool airCatch = true)
     {
@@ -2339,10 +2338,14 @@ public static class FieldingResolver
         var d = target - f.Location;
         // 転がる球の回収は、外野手だけ立ち上がり（加速）を掛ける（issue #1930。無効値なら距離÷脚力と一致）。
         var run = airCatch ? RunSeconds(f, d.Length, d.X, d.Z, coeff)
-            : IsOutfield(f.Position) ? RunUpSeconds(d.Length, f.Attributes.SprintSpeedMps, coeff.OutfielderRetrieveAccelMps2)
+            : IsOutfield(f.Position) ? RunUpSeconds(d.Length, f.Attributes.SprintSpeedMps * coeff.OutfielderRetrieveTopSpeedFactor, coeff.OutfielderRetrieveAccelMps2)
             : d.Length / f.Attributes.SprintSpeedMps;
         return run + f.Attributes.ReactionDelaySeconds;
     }
+
+    /// <summary>外野手が転がる球を <paramref name="distanceM"/> 追うときの平均の速さ[m/s]（立ち上がり込み・反応は含まない）。絵の走りが判定と同じ秒で走るために使う。</summary>
+    internal static double OutfielderAverageSpeed(Fielder f, double distanceM, FieldingCoefficients coeff)
+        => distanceM / Math.Max(1e-6, RunUpSeconds(distanceM, f.Attributes.SprintSpeedMps * coeff.OutfielderRetrieveTopSpeedFactor, coeff.OutfielderRetrieveAccelMps2));
 
     /// <summary>
     /// 空中捕球で、距離 <paramref name="dist"/>（変位の水平成分 <paramref name="dx"/>,<paramref name="dz"/>）を走る時間[s]

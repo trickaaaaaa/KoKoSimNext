@@ -38,6 +38,10 @@ public static class HomeSendDecision
     public static double SendThirdThreshold(int outs, double aggression, TacticsCoefficients c)
         => Threshold(outs, aggression, c.SendThirdMinSuccess, c.SendThirdTwoOutRelax, c.SendThirdAggressionSpan);
 
+    /// <summary>単打の一塁→三塁を狙うか（issue #3680）。アウト数では変えない（<see cref="TacticsCoefficients.SendFirstToThirdMinSuccess"/>）。</summary>
+    public static bool ShouldSendFirstToThird(double reachProbability, double aggression, TacticsCoefficients c)
+        => reachProbability >= Threshold(0, aggression, c.SendFirstToThirdMinSuccess, 0.0, c.SendThirdAggressionSpan);
+
     /// <summary>三塁到達推定確率と状況から、回す(true)か自重(false)かを決める（Issue #89）。</summary>
     public static bool ShouldSendThird(double reachProbability, int outs, double aggression, TacticsCoefficients c)
         => reachProbability >= SendThirdThreshold(outs, aggression, c);

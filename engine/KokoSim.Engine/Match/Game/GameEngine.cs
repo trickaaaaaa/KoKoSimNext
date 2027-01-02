@@ -2367,8 +2367,6 @@ public static partial class GameEngine
             if (force == Debugging.ForcedOutcome.InfieldFumbleRecoveredOut
                 && !(res.Play?.Result == Match.Fielding.BattedBallResult.Out && res.Play.RecoveredCatchScatterM is not null && !res.Play.UnassistedPutout))
                 p.ForceNext(force);
-            if (force == Debugging.ForcedOutcome.FirstBaseReceiveError && res.Play?.ErrorKind != Match.Fielding.FieldingErrorKind.Receive)
-                p.ForceNext(force);
             defense.AddPitchesWithFatigue(res.Pitches - p.PaPitchesCommitted, PaFatiguePitches());
             p.TotalPitches += res.Pitches;
 
@@ -3036,6 +3034,10 @@ public static partial class GameEngine
                 intentionalWalk: defTactics.IntentionalWalk || force == Debugging.ForcedOutcome.IntentionalWalk,
                 changes: paChanges, throwErrors: throwErrors, midPaCommitted: p.PaPitchesCommitted,
                 strikeoutOwner: strikeoutOwner, runnerOutEndedHalf: outsBefore >= 3);
+            // 一塁手の捕球ミスも同じ作法。受けそこないと決まっても、野手が本塁・二塁などへ投げた打席では失策にならない（#3572）
+            // ＝記録に残った失策で見る。
+            if (force == Debugging.ForcedOutcome.FirstBaseReceiveError && p.Log[^1].ErrorKind != Match.Fielding.FieldingErrorKind.Receive)
+                p.ForceNext(force);
             // 敬遠（design-14 P1-3・設計書15 Phase D-2a）: 統一ステッパ経由でも、四球の内訳として別記録する。
             if (defTactics.IntentionalWalk) offense.IntentionalWalkCount++;
 

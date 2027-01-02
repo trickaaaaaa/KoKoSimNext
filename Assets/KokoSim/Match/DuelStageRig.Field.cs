@@ -3090,7 +3090,8 @@ namespace KokoSim.Unity.Match
                         // 実物の内野手と同じく**捕る前から体を的へ開いておく**。開ける量はグラブが
                         // ずれる量で頭打ちにする＝グラブは球の位置に居なければならない（上の掟）
                         if (e.Relay) yawGoal = e.RelayYawDeg;   // 体は半身・グラブは腕だけで球へ運ぶ（逸れた分へ体を向けない・issue #3642）
-                        else yawGoal += PreOpenTowardThrow(e.Pos, e.TCatch, yawGoal, gh.magnitude);
+                        // 「オーライ」と手を広げて待つ野手は、捕るまで球に正対する（開いておくと、横を向いたまま1秒以上手を広げていた・issue #3680）
+                        else if (!(_fc.On && _fc.Who == e.Pos && Mathf.Approximately(_fc.TCatch, e.TCatch))) yawGoal += PreOpenTowardThrow(e.Pos, e.TCatch, yawGoal, gh.magnitude);
                         if (e.LateClip || e.Relay)
                         {
                             // 走ってきた向きから、捕る1コマ前までに回し切る（一度に跳ばない・issue #2243）。

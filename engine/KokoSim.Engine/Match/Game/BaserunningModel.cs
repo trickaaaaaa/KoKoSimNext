@@ -796,9 +796,11 @@ public static class BaserunningModel
                 var third3 = HomePlayResolver.ThirdParams(h3.Field, coeff);
                 // 待った一塁走者（#1130）は落ちてから走る＝三塁の見込みも勝負もその遅れ込み。
                 // 拾い直せず確定した捕球ミス（#950）の読みの遅れも同じ1か所（二塁走者の三塁・本塁と同じ値）。
-                var d1Third = d1 + catchErrorStartDelay;
+                // 打つ瞬間に動き始めている分の出足（#3680）。見て待つ走者・早いスタート・失策の読みの遅れには足さない。
+                var jump = onHit && !isDouble && d1 == 0.0 && catchErrorStartDelay == 0.0 ? coeff.FirstToThirdJumpSeconds : 0.0;
+                var d1Third = d1 + catchErrorStartDelay - jump;
                 var prob = HomePlayResolver.SuccessProbability(r1, 1, h3.Situation, h3.Field, coeff, third3, d1Third);
-                if (!HomeSendDecision.ShouldSendThird(prob, currentOuts + extraOuts, h3.Aggression, h3.Tactics))
+                if (!HomeSendDecision.ShouldSendFirstToThird(prob, h3.Aggression, h3.Tactics))
                 {
                     second = r1; // 自重＝二塁で止まる（RNG非消費）
                     mv?.Add(Mark(new RunnerMove(r1, 1, 2, false) { ExtraStartDelaySeconds = d1 }));
@@ -806,7 +808,7 @@ public static class BaserunningModel
                 else if (outThrowUsed || homeThrowMade)
                 {
                     third = r1; // 送球は既に他塁・本塁で使用済み＝三塁は無血進塁（RNG非消費）
-                    mv?.Add(Mark(new RunnerMove(r1, 1, 3, false) { ExtraStartDelaySeconds = d1 }));
+                    mv?.Add(Mark(new RunnerMove(r1, 1, 3, false) { ExtraStartDelaySeconds = d1 - jump }));
                 }
                 else
                 {

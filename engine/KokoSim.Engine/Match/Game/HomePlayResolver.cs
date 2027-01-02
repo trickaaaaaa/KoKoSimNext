@@ -110,9 +110,11 @@ public static class HomePlayResolver
             ? (hold, p.OutfieldSuccessBias)
             : (transferSecondsOverride, p.SuccessBias);
 
-    /// <summary>三塁レースの係数束（Issue #89）。送球先は三塁ベース、タッチ/バイアス/幅は三塁固有。</summary>
+    /// <summary>三塁レースの係数束（Issue #89）。送球先は三塁ベース、タッチ/バイアス/幅は三塁固有。外野で処理した球は、持ち替えを
+    /// 本塁への送球・絵（<c>ExtraBaseResolver.ReadySeconds</c>）と同じ秒にする（issue #3680）。</summary>
     public static BasePlayParams ThirdParams(FieldGeometry field, BaserunningCoefficients c)
-        => new(3, field.ThirdBase, c.ThirdTagSeconds, c.ThirdSuccessBias, c.ThirdMarginScale);
+        => new(3, field.ThirdBase, c.ThirdTagSeconds, c.ThirdSuccessBias, c.ThirdMarginScale,
+            c.HomeThrowHoldSeconds, c.OutfieldThirdSuccessBias);
 
     /// <summary>ゴロ凡打の進塁打レース係数束（二塁→三塁, Issue #318）。送球先は三塁ベース、
     /// タッチ/バイアス/幅は進塁固有（<see cref="ThirdParams"/> と同型・係数だけ分離）。</summary>
