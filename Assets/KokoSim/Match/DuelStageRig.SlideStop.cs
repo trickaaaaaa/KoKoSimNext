@@ -53,6 +53,20 @@ namespace KokoSim.Unity.Match
         private const float SlMissLeftM = 0.25f, SlMissM = 0.22f, SlMissPace = 0.7f;
         /// <summary>同・走る速さ（平均）の上限[m/s]と、走りのうち真横の割合の下限。前へ斜めに詰めていると、抜けた球が足元に紛れる。</summary>
         private const float SlMissMaxMps = 6.3f, SlMissSideways = 0.8f;
+        /// <summary>
+        /// 抜ける場面の「あと何m足りなかった」の上限。三塁手・一塁手の線の側は、判定の守備範囲をそのぶん縮めてある（issue #3665）ので、
+        /// 縮めた量を足す＝体は球のすぐそばまで行けている打球。走って間に合うか・真横へ動いているかは、ほかの場面と同じ条件で見る。
+        /// </summary>
+        private static float SlideMissLimitM(FieldPosition who, Vector2 from, PlaybackPlay play)
+        {
+            float cut = who == FieldPosition.ThirdBase ? (float)SlCoeff.ThirdBaseLineSideReachCutM : who == FieldPosition.FirstBase ? (float)SlCoeff.FirstBaseLineSideReachCutM : 0f;
+            if (cut <= 0f || PlaybackEvaluator.BallAt(play, play.Ball[0].T0 + 0.5) is not { } b) return SlMissLeftM;
+            bool lineSide = b.X * from.x > 0.0 && Mathf.Abs((float)b.X) * from.y > Mathf.Abs(from.x) * (float)b.Y;
+            return lineSide ? SlMissLeftM + cut : SlMissLeftM;
+        }
+
+        private static readonly KokoSim.Engine.Match.Fielding.FieldingCoefficients SlCoeff = new();
+
         /// <summary>抜ける場面を探す範囲（本塁からの距離[m]）。</summary>
         private const float SlInfieldM = 46f;
 
@@ -217,9 +231,9 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private PlaybackPlay SlideMissPath(PlaybackPlay play)
         {
-            _slMiss = null; if (SlideStopOff || play.ReachLeftM is not { } left || left >= 0.0 || left < -SlMissLeftM || play.NearMissBy is not { } who || IsOutfield(who) || who is FieldPosition.Pitcher or FieldPosition.Catcher) return play;
+            _slMiss = null; if (SlideStopOff || play.ReachLeftM is not { } left || left >= 0.0 || play.NearMissBy is not { } who || IsOutfield(who) || who is FieldPosition.Pitcher or FieldPosition.Catcher) return play;
             if (play.Moves == null || !play.Moves.TryGetValue(who, out var legs) || legs.Count == 0) return play;
-            float t0 = (float)legs[0].T0, flip = ThrowsLeftNow(who) ? -1f : 1f; var from = SlFielderAt(play, who, t0); float need = float.MaxValue, tb = 0f, h = 0f; var at = Vector2.zero;
+            float t0 = (float)legs[0].T0, flip = ThrowsLeftNow(who) ? -1f : 1f; var from = SlFielderAt(play, who, t0); if (left < -SlideMissLimitM(who, from, play)) return play; float need = float.MaxValue, tb = 0f, h = 0f; var at = Vector2.zero;
             for (float t = t0 + 0.4f; t < t0 + 3f; t += 1f / 60f)   // いちばん遅い足で間に合う所＝いちばん惜しい所
             {
                 var b = PlaybackEvaluator.BallAt(play, t); if (!b.HasValue || b.Value.H > SlMaxBallM) continue; var q = new Vector2((float)b.Value.X, (float)b.Value.Y); if (q.magnitude > SlInfieldM) break;

@@ -651,6 +651,17 @@ public sealed record FieldingCoefficients
     public double InfielderFieldingRadiusCapM { get; init; } = 5.0;
 
     /// <summary>
+    /// 三塁手の守備範囲を、線の側（自分よりファウルライン寄りを通る打球）だけ縮める量[m]（issue #3665・2027-01-02 オーナー決定）。
+    /// 三塁手から線までは横に3.95m＝守備範囲 4.20m の内側なので、縮めないと線の上を通る強い打球もほとんど捕れて、
+    /// 三塁線を抜けるゴロが約17試合に1本しか出ない（大リーグの公開データでは約3〜4試合に1本）。線の側は逆シングル＝届きにくい。
+    /// 三遊間の側・守備位置・飛びつきの実効リーチ（<see cref="InfielderDiveReachM"/>）は変えない。0＝左右で同じ。
+    /// </summary>
+    public double ThirdBaseLineSideReachCutM { get; init; } = 1.6;
+
+    /// <summary>一塁手の守備範囲を、線の側だけ縮める量[m]（issue #3665）。線の側がグラブの手になるぶん、三塁手より小さい。</summary>
+    public double FirstBaseLineSideReachCutM { get; init; } = 1.2;
+
+    /// <summary>
     /// 飛びつきの実効リーチ[m]（体の中心から捕球点まで。伸ばした腕＋倒れ込む体）。
     /// <see cref="InfielderFieldingRadiusM"/> が「内野を抜けるか」の判定半径なのに対し、こちらは
     /// **処理点・処理時刻**を決める（issue fielder-body-far-from-ball-at-catch）: 半径で触れると判定した打球も、

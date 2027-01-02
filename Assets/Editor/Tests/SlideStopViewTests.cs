@@ -25,14 +25,14 @@ namespace KokoSim.EditorTests
 
         /// <summary>engine で解いた、左右の内野の間へのゴロの再生データと、守備範囲の端までの余り[m]。</summary>
         /// <param name="toSecond">捕って二塁へ送る場面にする。左投げが逆シングルで捕ると一塁は進む先なので、来た方へ投げ返すのは二塁だけ。</param>
-        private static IEnumerable<(PlaybackPlay Play, float Left)> Grounders(float from, float to, int max, bool leftHanded, bool toSecond = false)
+        private static IEnumerable<(PlaybackPlay Play, float Left)> Grounders(float from, float to, int max, bool leftHanded, bool toSecond = false, bool downTheLine = false)
         {
             var coeff = new FieldingCoefficients { ErrorBaseProb = 0, ThrowErrorBaseProb = 0, IrregularBounceProb = 0 };
             var fielders = Field.StandardAlignment();
             if (toSecond) fielders = RunnerAlignment.Adjust(fielders, true, false, 0, DefensiveTactics.Default, new TacticsCoefficients());   // 併殺態勢＝深い所へ下がりながら滑る
             int found = 0; float side = leftHanded ? 1f : -1f;   // 右投げは三塁側、左投げは一塁側が逆シングル
             for (double ev = 28; ev <= 46 && found < max; ev += 1)
-            for (double bearing = toSecond ? 13 : 17; bearing <= 32 && found < max; bearing += 0.05)
+            for (double bearing = downTheLine ? 42 : toSecond ? 13 : 17; bearing <= (downTheLine ? 44.9 : 32) && found < max; bearing += 0.05)
             {
                 var ball = new BattedBall { ExitVelocityMps = ev, LaunchAngleDeg = -4, BearingDeg = bearing * side };
                 var play = FieldingResolver.ResolveDetailed(ball, Field, new Aerodynamics(), BatterAttributes.LeagueAverage, fielders, coeff, new Xoshiro256Random(1));
@@ -125,6 +125,32 @@ namespace KokoSim.EditorTests
                     rig.Tick(dt); rig.SetFieldTime(t); var p = rig.SlideStopPoseForTest(); near = Mathf.Min(near, Vector3.Distance(p.Mitt, p.Ball));
                 }
                 Assert.That(near, Is.InRange(0.10f, 0.60f), $"{who} 余り{left:F2}m: 球がグラブのすぐ先を通っていない");
+                n++;
+            }
+            Assert.That(n, Is.GreaterThanOrEqualTo(2), $"確かめた場面が {n} 件しかない（探す条件が外れている）");
+        }
+
+        /// <summary>
+        /// 三塁線（左投げの一塁手なら一塁線）を抜けるゴロにも滑り込む（issue #3665）。判定の守備範囲は線の側だけ縮めてあるので、
+        /// 「あと0.25m以内」を超えて届かなかった打球でも、体は球のすぐそばまで行く。棒立ちで見送ると、取りに行っていないように見える。
+        /// </summary>
+        [TestCase(false, FieldPosition.ThirdBase)]
+        [TestCase(true, FieldPosition.FirstBase)]
+        public void Miss_DownTheLine_SlidesEvenWhenTheJudgedReachIsFarShort(bool leftHanded, FieldPosition corner)
+        {
+            using var rig = NewRig(leftHanded); int n = 0;
+            foreach (var (play, left) in Grounders(-1.6f, -0.3f, 900, leftHanded, downTheLine: true))
+            {
+                if (n >= 4) break;
+                rig.BeginFieldPlay(play, 0f);
+                if (!rig.SlideStopForTest(out var who, out float tc, out _, out var result)) continue;
+                Assert.That((who, result), Is.EqualTo((corner, DuelStageRig.SlideResult.Miss)));
+                float near = float.MaxValue; const float dt = 1f / 60f;
+                for (float t = Mathf.Max(0f, tc - 0.6f); t < tc + 0.4f; t += dt)
+                {
+                    rig.Tick(dt); rig.SetFieldTime(t); var p = rig.SlideStopPoseForTest(); near = Mathf.Min(near, Vector3.Distance(p.Mitt, p.Ball));
+                }
+                Assert.That(near, Is.InRange(0.10f, 0.60f), $"{who} 足りない{-left:F2}m: 球がグラブのすぐ先を通っていない");
                 n++;
             }
             Assert.That(n, Is.GreaterThanOrEqualTo(2), $"確かめた場面が {n} 件しかない（探す条件が外れている）");

@@ -482,6 +482,23 @@ captures:
     scenario: of-run-at-contact-lab
     view: rig
     video: {from: flight_end-3.5, to: flight_end+1.2, fps: 30}
+  # ── 三塁線・一塁線を抜けるゴロ（issue #3665・オーナー指摘「ほとんど見ない」）: 角の内野手が飛びついて届かず、外野手が線ぎわで拾う ──
+  - id: line-3665-third
+    name: "三塁線を抜けるゴロ（issue #3665）"
+    scenario: third-line-through-lab
+    view: rig
+    video: {from: start, to: end, fps: 30}
+  - id: line-3665-third-lefty
+    name: "三塁線を抜けるゴロ・全員左投げ（issue #3665）"
+    scenario: third-line-through-lab
+    view: rig
+    video: {from: start, to: end, fps: 30}
+    overrides: {MatchLiveController.FieldersLeftForceForCapture: true}
+  - id: line-3665-first
+    name: "一塁線を抜けるゴロ（issue #3665）"
+    scenario: first-line-through-lab
+    view: rig
+    video: {from: start, to: end, fps: 30}
   - id: of-fumble-2966-left
     name: "外野手のお手玉・全員左投げ（右投げは of-fumble-2393-short・issue #2966）"
     scenario: of-grounder-norunner-lab

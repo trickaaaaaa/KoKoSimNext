@@ -556,7 +556,9 @@ ability_sensitivity:
     # ボール球スイングと空振りを下げる（変化量は変えない）。2026-12-08 の試作（500試合×seed42・20→80）の実測:
     # 自軍得点 +1.51・C4@G16 Contact% 75.6%→88.7%（+0.131）・C7@G16 SwStr% 12.9%→5.2%（−0.077）・C3@G16 O-Swing% 42.1%→28.9%（−0.132）。min は約半分。
     # 対ストレート（C7@G15）は項が0（ストレートでは効かない）で、実測も +0.001＝カウントの巡りだけ。腕の振りと同じ流儀で invariant で見張る（issue #2119）。
-    batter_curveball_adjustment: { offense: { expect: up, min_runs: 0.75 }, metrics: { C4@G16: { expect: up, min: 0.065 }, C7@G16: { expect: down, min: 0.038 }, C3@G16: { expect: down, min: 0.066 }, C7@G15: { expect: invariant, max_abs: 0.01 } } }
+    # 試合数 1000→2000（#3665・2027-01-02）: いまの効きは +0.9 前後（main +0.92/+0.96/+0.92・線の側の守備範囲を縮めた後 +0.86/+0.91/+0.90。2000試合×seed 42/7/2024）で、
+    # 1000試合の揺れ（σ0.14）だと、効きが変わらなくても下限に触れる（+0.746 で赤）。下限はそのまま、揺れを減らす。
+    batter_curveball_adjustment: { games: 2000, offense: { expect: up, min_runs: 0.75 }, metrics: { C4@G16: { expect: up, min: 0.065 }, C7@G16: { expect: down, min: 0.038 }, C3@G16: { expect: down, min: 0.066 }, C7@G15: { expect: invariant, max_abs: 0.01 } } }
     # コースの得意（隠し能力・issue #2049・2026-12-09 オーナー決定＝打球の強さだけ・σ 0.03）: 到達位置の比×値を品質に足す。
     # 掃引 −2σ→+2σ（±0.06）・1000試合×seed42: 内外 B13@G19.Inside 130.4→139.5（+9.1）・B13@G19.Outside 139.6→130.2（−9.4）・
     # B4@G19.Inside 21.4%→38.5%・B4@G19.Outside 38.7%→21.3%。高低 B13@G18.High 130.7→139.2（+8.5）・B13@G18.Low 139.7→130.7（−9.0）・

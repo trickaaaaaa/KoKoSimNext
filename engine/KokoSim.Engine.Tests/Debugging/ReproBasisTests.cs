@@ -121,8 +121,9 @@ public sealed class ReproBasisTests
     // 次打席が1球で終わるようになった。9 は変わらず）→2/9（issue #1967 の2ストライク・ゾーン内の縁減衰で
     // 列がずれた。1 は次打席が1球で終わるようになった。9 は変わらず）→2/8（issue #3434 の四死球率の調整。9 は次打席が1球で終わるようになった）。
     // →2/10（守備位置を打者の左右で変えた 2026-12-29。8 は次打席が1球で終わるようになった。1〜16 のうち前提に合う13個は全部一致）
+    // →3/10（issue #3665 の線の側の守備範囲。2 は次打席が1球で終わるようになった。1〜16 のうち前提に合う13個はすべて一致）
     [Theory]
-    [InlineData(2UL)]
+    [InlineData(3UL)]
     [InlineData(10UL)]
     public void InjectedRng_SaveMidPlateAppearance_MatchesUninterrupted(ulong seed)
     {
