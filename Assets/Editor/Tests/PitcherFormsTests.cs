@@ -331,6 +331,23 @@ namespace KokoSim.EditorTests
             Assert.That(fall.Where(k => k.Key != PitcherFormKind.HighKick && k.Key != PitcherFormKind.OverTheTop).Max(k => k.Value), Is.LessThan(fall[PitcherFormKind.HighKick]), all);
         }
 
+        /// <summary>
+        /// 「後ろ足が高く跳ね上がる右腕」の投げ終わりで、後ろ足のひざが横へねじれて曲がらない（オーナー指摘 2027-01-02「フィニッシュの右足の曲がり方が変」）。
+        /// ひざの曲がる軸と、腰の線とのずれで見る。跳ね上げる所と着いた後に、40度を超えてねじれていた。
+        /// </summary>
+        [Test]
+        public void HighKick_FoldsTheBackLegStraight()
+        {
+            using var rig = NewRig(); var form = PitcherForms.Load(PitcherFormKind.HighKick, false); float release = rig.UsualBallReleaseClipTime + form.ReleaseShift; int seen = 0;
+            foreach (var x in rig.SamplePitchingForm(form).Where(x => x.Time > release + 0.17f && x.Time < release + 0.8f))
+            {
+                Vector3 thigh = (x.PivotKnee - x.PivotHip).normalized, shin = (x.PivotFoot - x.PivotKnee).normalized; if (Vector3.Angle(thigh, shin) < 30f) continue;
+                float twist = Vector3.Angle(Vector3.Cross(thigh, shin), Vector3.ProjectOnPlane(x.PivotHip - x.StrideHip, thigh)); seen++;
+                Assert.That(Mathf.Min(twist, 180f - twist), Is.LessThan(30f), $"{x.Time:0.00}秒");
+            }
+            Assert.That(seen, Is.GreaterThan(10));
+        }
+
         /// <summary>どの投げ方でも、胸が腰に置いていかれない（オーナー指摘 2027-01-01「肩が後ろに入りすぎなのかな？」。「深く沈む速球派」が77度あった）。</summary>
         [Test]
         public void EveryForm_TurnsTheChestWithTheHips([ValueSource(nameof(All))] PitcherFormKind kind)
