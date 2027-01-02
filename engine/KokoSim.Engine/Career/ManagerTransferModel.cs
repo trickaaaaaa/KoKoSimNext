@@ -63,9 +63,7 @@ public static class ManagerTransferModel
             // 断れば教員のまま。初めての誘いは必ず来る。一度断った後は、フリーの監督への誘いと同じ割合で時々来て、来ない年は下の転任の判定へ進む。
             if (IsInvitable(manager, c) && (!manager.FreeInviteDeclined || rng.NextDouble() < c.FreeAgentOfferChance))
             {
-                var candidates = PickCandidates(
-                    nation, currentPrefectureId, samePrefectureOnly: false,
-                    c.FreeChoiceSchoolStrength, c.FreeAgentOfferSpread, OfferCandidateCount(manager.Fame, c), rng);
+                var candidates = PickOffers(nation, currentPrefectureId, currentStrength, shownStrength, manager.Fame, rng, c);
                 return new TransferResult(TransferEventKind.TeacherInvited, candidates, CanStay: true);
             }
 
@@ -90,9 +88,7 @@ public static class ManagerTransferModel
         if (manager.Contract is not { Finished: true } contract) return TransferResult.Stayed;
         if (ManagerContracts.Kept(contract, c))
         {
-            var candidates = PickCandidates(
-                nation, currentPrefectureId, samePrefectureOnly: false,
-                c.FreeChoiceSchoolStrength, c.FreeAgentOfferSpread, OfferCandidateCount(manager.Fame, c), rng);
+            var candidates = PickOffers(nation, currentPrefectureId, currentStrength, shownStrength, manager.Fame, rng, c);
             return new TransferResult(TransferEventKind.FreeAgentOffer, candidates, CanStay: true);
         }
         // 契約が切れた: 名声が下がった後の評判で、今より弱い学校からだけ声がかかる。
@@ -194,17 +190,27 @@ public static class ManagerTransferModel
     }
 
     /// <summary>
-    /// 契約が切れた後に声がかかる、今より弱い県外の学校を選ぶ。くじで <see cref="CareerCoefficients.ContractEndedPool"/> 校を引いて画面に出す総合を調べ、
-    /// 今の学校より <see cref="CareerCoefficients.ContractEndedStrengthGap"/> 弱い所を中心に並べる（差がその半分に足りない学校は並べない）。
-    /// 引いた中に弱い学校が無いとき（今の学校が全国でいちばん弱いくらいのとき）は、いちばん弱い学校を並べる＝行き先は必ずある。
+    /// 就任の誘いをくれる県外の学校を選ぶ（issue #3645・オーナー決定 2027-01-02）。今の学校と同じくらいの所を中心に、名声が高いほど強い学校が混ざる。
+    /// 強さは、選ぶ画面に出る総合で比べる。以前は今の学校も実績も見ずに「夏の強さ48±10」から選んでいて、今より強い学校がある誘いは全体の7%しか無かった。
     /// </summary>
-    private static IReadOnlyList<TransferCandidate> PickWeaker(NationState nation, int prefectureId, double current,
-        Func<School, double> shown, int count, IRandomSource rng, CareerCoefficients c)
+    private static IReadOnlyList<TransferCandidate> PickOffers(NationState nation, int prefectureId, double current,
+        Func<School, double>? shownStrength, double fame, IRandomSource rng, CareerCoefficients c)
+    {
+        var count = OfferCandidateCount(fame, c);
+        // 今の学校の総合が渡されない呼び出し（統計の道具・古いテスト）は、フリー監督の目安の強さを中心にする
+        var center = double.IsPositiveInfinity(current) ? c.FreeChoiceSchoolStrength
+            : current + c.FreeAgentOfferStrengthOffset + c.FreeAgentOfferStrengthPerFame * Math.Max(0.0, fame - c.FreeFameThreshold);
+        var drawn = DrawSchools(nation, prefectureId, shownStrength ?? (x => x.Strength), Math.Max(count, c.FreeAgentOfferPool), rng);
+        return PickNear(drawn, center, c.FreeAgentOfferSpread, count, rng);
+    }
+
+    /// <summary>県外の学校をくじで引き、選ぶ画面に出る総合を調べる（弱い順）。全校を調べると名簿を作る手間が重いので、数を決めて引く。</summary>
+    private static List<(School School, double Shown)> DrawSchools(NationState nation, int prefectureId, Func<School, double> shown, int draws, IRandomSource rng)
     {
         var pool = new List<School>();
         foreach (var s in nation.Schools) if (s.PrefectureId != prefectureId) pool.Add(s);
         var drawn = new List<(School School, double Shown)>();
-        for (var n = Math.Max(count, c.ContractEndedPool); n > 0 && pool.Count > 0; n--)
+        for (var n = draws; n > 0 && pool.Count > 0; n--)
         {
             var i = rng.NextInt(0, pool.Count);
             drawn.Add((pool[i], shown(pool[i])));
@@ -212,21 +218,38 @@ public static class ManagerTransferModel
             pool.RemoveAt(pool.Count - 1);
         }
         drawn.Sort((a, b) => a.Shown != b.Shown ? a.Shown.CompareTo(b.Shown) : a.School.Id.CompareTo(b.School.Id));
-        var limit = current - c.ContractEndedStrengthGap / 2.0;
-        var weaker = drawn.FindAll(x => x.Shown < limit);
-        if (weaker.Count == 0) weaker = drawn.GetRange(0, Math.Min(count, drawn.Count));
+        return drawn;
+    }
 
+    /// <summary>引いた学校から、<paramref name="center"/> を中心に散らした強さへ近い順に <paramref name="count"/> 校を並べる。</summary>
+    private static IReadOnlyList<TransferCandidate> PickNear(List<(School School, double Shown)> drawn, double center, double spread, int count, IRandomSource rng)
+    {
         var picked = new List<TransferCandidate>(count);
-        while (picked.Count < count && weaker.Count > 0)
+        while (picked.Count < count && drawn.Count > 0)
         {
-            var target = rng.NextGaussian(current - c.ContractEndedStrengthGap, c.ContractEndedStrengthSpread);
+            var target = rng.NextGaussian(center, spread);
             var best = 0;
-            for (var i = 1; i < weaker.Count; i++)
-                if (Math.Abs(weaker[i].Shown - target) < Math.Abs(weaker[best].Shown - target)) best = i;
-            var s = weaker[best].School;
-            weaker.RemoveAt(best);
+            for (var i = 1; i < drawn.Count; i++)
+                if (Math.Abs(drawn[i].Shown - target) < Math.Abs(drawn[best].Shown - target)) best = i;
+            var s = drawn[best].School;
+            drawn.RemoveAt(best);
             picked.Add(new TransferCandidate(s.Id, s.Name, s.PrefectureId, s.DistrictId, s.Strength, s.Fame));
         }
         return picked;
+    }
+
+    /// <summary>
+    /// 契約が切れた後に声がかかる、今より弱い県外の学校を選ぶ。くじで <see cref="CareerCoefficients.ContractEndedPool"/> 校を引いて画面に出す総合を調べ、
+    /// 今の学校より <see cref="CareerCoefficients.ContractEndedStrengthGap"/> 弱い所を中心に並べる（差がその半分に足りない学校は並べない）。
+    /// 引いた中に弱い学校が無いとき（今の学校が全国でいちばん弱いくらいのとき）は、いちばん弱い学校を並べる＝行き先は必ずある。
+    /// </summary>
+    private static IReadOnlyList<TransferCandidate> PickWeaker(NationState nation, int prefectureId, double current,
+        Func<School, double> shown, int count, IRandomSource rng, CareerCoefficients c)
+    {
+        var drawn = DrawSchools(nation, prefectureId, shown, Math.Max(count, c.ContractEndedPool), rng);
+        var limit = current - c.ContractEndedStrengthGap / 2.0;
+        var weaker = drawn.FindAll(x => x.Shown < limit);
+        if (weaker.Count == 0) weaker = drawn.GetRange(0, Math.Min(count, drawn.Count));
+        return PickNear(weaker, current - c.ContractEndedStrengthGap, c.ContractEndedStrengthSpread, count, rng);
     }
 }
