@@ -556,7 +556,7 @@ public static partial class ChampionExtra
             _ => "",
         };
         if (at.Length == 0) return "凡打";
-        return at + (o.BattedClass switch { BattedBallClass.Liner => "直", BattedBallClass.Fly => "飛", null => o.BattedIsFly ? "飛" : "ゴロ", _ => "ゴロ" });
+        return at + (o.BattedClass switch { BattedBallClass.Liner when o.BattedIsFly => "直", BattedBallClass.Fly when o.BattedIsFly => "飛", null => o.BattedIsFly ? "飛" : "ゴロ", _ => "ゴロ" });
     }
 
     private static string InningKanji(int inning) => (inning == 1 ? "初" : inning > 9 ? "延長" + Kanji(inning) : Kanji(inning)) + "回";

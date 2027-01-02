@@ -2702,8 +2702,9 @@ public static partial class GameEngine
                     UnrecoveredCatchError: fp.CatchErrorReadyAtSeconds is not null,
                     // フライの読み（issue #1130）: フェアの飛球・ライナー（空中で捕る／落ちる）だけ。落下点（捕球点）・
                     // 落ちる（捕られる）時刻・捕球の余裕。ファウルフライは塁上の走者が離れない＝読まない。
-                    FlyRead: fp is { IsFly: true, FoulFly: false, CatchMarginSeconds: { } catchMargin }
-                        ? new FlyReadSituation(new Vector3D(fp.LandingX, 0, fp.LandingZ), fp.HangTimeSeconds, catchMargin)
+                    // 内野に落ちて内野手が拾った打球（issue #3696）も、落ちるまでは捕られるかもしれない＝塁に付いて待つ。
+                    FlyRead: (fp.IsFly || fp.DroppedInInfield) && fp is { FoulFly: false, CatchMarginSeconds: { } catchMargin }
+                        ? new FlyReadSituation(new Vector3D(fp.LandingX, 0, fp.LandingZ), fp.HangTimeSeconds, catchMargin, fp.DroppedInInfield)
                         : null,
                     SelfForceSprintSpeedMps: selfForceSprintSpeedMps,
                     // 中継に入る野手（issue #2359）。絵の陣形と同じ表・同じ処理点で引く＝中継の悪送球の失策が、

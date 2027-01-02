@@ -9,6 +9,7 @@
 | 選球眼 / 走力 / 肩 | Discipline / Speed / ArmStrength | |
 | 守備 / 捕球 | Fielding / Catching | Fieldingは反応・判断 |
 | お見合い（2人とも捕れるフライを譲り合って落とす） | FlyMixup | 安打になる（失策ではない）。設計書14 P3-17 |
+| 内野に落ちた打球（捕れなかったフライ・ライナーを内野手が拾う） | DroppedInInfield | ゴロと同じに投げて競走する。`IsFly`（空中で捕った）は立てない。設計書12 §2.4c |
 | インフィールドフライ | InfieldFly | 0・1アウトの一二塁か満塁。落ちても打者アウト・走者は押し出されない。設計書14 P3-18 |
 | 球速 / コントロール / スタミナ | Velocity / Control / Stamina | |
 | キレ（球種ランク） | PitchRank | 変化球の有効軸（Sharpness→rpm→変化量）。変化球練習(BreakingBall)の主効果。ストレートでは未使用 |
