@@ -184,7 +184,7 @@ public sealed class CatchErrorTwoOutsAndHomeCapTests
         {
             var s = ShortstopRecovery(t);
             var withDelay = HomePlayResolver.SuccessProbability(runner, 1, s, Field, Coeff, third, delay);
-            if (HomeSendDecision.ShouldSendThird(withDelay, outs, 0.5, Tactics) && withDelay < 0.97)
+            if (HomeSendDecision.ShouldSendFirstToThird(withDelay, 0.5, Tactics) && withDelay < 0.97)
             { found = s; break; }
         }
         Assert.NotNull(found);

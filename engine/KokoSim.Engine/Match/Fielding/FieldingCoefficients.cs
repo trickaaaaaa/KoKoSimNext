@@ -495,6 +495,13 @@ public sealed record FieldingCoefficients
     /// <summary>着地後の転がりの減速度[m/s²]（芝・土の摩擦＋バウンドの損失を集約）。</summary>
     public double RollDecelMps2 { get; init; } = 2.60;
 
+    /// <summary>
+    /// 内野を抜けた球・外野に落ちた球の転がりに掛かる空気抵抗[1/m]（減速＝これ×速さ²・issue #3680）。内野の中のゴロ（<see cref="BouncePath"/>）には
+    /// 掛けない＝内野手の一歩目・届く範囲は、掛けない速さで校正してある。飛んでいる打球と同じ球・同じ空気なので、
+    /// ½·空気密度·抗力係数(0.35×打球の倍率1.2)·断面積÷質量＝0.00743（<c>GroundRollTests</c> が弾道の係数と一致するかを見張る）。0＝掛けない（従来）。
+    /// </summary>
+    public double OutfieldRollAirDragPerM { get; init; } = 0.00743;
+
     /// <summary>水平に近い打球（ライナー）が最初のバウンドで保持する前進速度の割合。滑って伸びる。</summary>
     public double RollRetentionFlat { get; init; } = 0.72;
 
@@ -587,7 +594,7 @@ public sealed record FieldingCoefficients
     /// 進塁を試みる判断マージン[s]（走者所要＋この値 ≤ 送球到達 なら次の塁を陥れる）。
     /// 送球の逸れ・捕球・タッチのロスがあるため「送球より僅かに遅い」程度なら実戦では次の塁を陥れる。
     /// </summary>
-    public double ExtraBaseMarginSeconds { get; init; } = 0.40;
+    public double ExtraBaseMarginSeconds { get; init; } = 0.05;
 
     /// <summary>
     /// 打者走者が<b>二塁</b>を狙う判断マージン[s]（二塁への所要＋この値 ≤ 二塁への送球到達 なら二塁を陥れる。issue #3651・
@@ -761,8 +768,14 @@ public sealed record FieldingCoefficients
     /// <summary>
     /// 外野手が転がる球を拾いに行くときの加速度[m/s²]（issue #1930）。0以下＝無効（一歩目から全力の旧式）。
     /// 空中捕球（<see cref="OutfielderAccelMps2"/>）とは別の係数＝長打・進塁への効きを独立に校正する。
+    /// issue #3680（2027-01-02 オーナー決定）: 20→6＝人の脚（フライを追うときと同じ）。20 は得点を帯に入れるための値で、正面のゴロを早く拾いすぎていた。
     /// </summary>
-    public double OutfielderRetrieveAccelMps2 { get; init; } = 20.0;
+    public double OutfielderRetrieveAccelMps2 { get; init; } = 6.0;
+
+    /// <summary>
+    /// 外野手が転がる球を追うときの最高速の倍率（issue #3680）。同じ人の脚なので、走者（<see cref="RunningTopSpeedFactor"/>）と同じ値。
+    /// </summary>
+    public double OutfielderRetrieveTopSpeedFactor { get; init; } = 1.15;
 
     /// <summary>
     /// 外野手が後ろ（本塁から遠ざかる向き）へ走るときのトップスピード倍率（issue #1802）。背走は前や横より遅い

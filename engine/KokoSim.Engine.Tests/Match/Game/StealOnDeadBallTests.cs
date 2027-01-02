@@ -156,7 +156,8 @@ public sealed class StealOnDeadBallTests
         var (result, pitches) = PlayStealingEveryPitch(seed, StealTarget.Second);
 
         var withPlay = 0;
-        foreach (var p in pitches) if (p.StealPlay is not null) withPlay++;
+        // 走った球が暴投・捕逸になったときは、盗塁の絵でなく後逸の絵1本にまとめる（issue #2421）＝それも「絵のある盗塁」に数える。
+        foreach (var p in pitches) if (p.StealPlay is not null || (p.BatteryMissPlay is not null && p.RunnersStarted != 0)) withPlay++;
         var recorded = result.AwayTactics.StealAttempts + result.HomeTactics.StealAttempts;
 
         Assert.True(withPlay == recorded, $"絵 {withPlay} 件 ≠ 記録 {recorded} 件＝記録と絵のどちらかだけが巻き戻された／欠けた");

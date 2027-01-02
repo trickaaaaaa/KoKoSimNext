@@ -1045,6 +1045,10 @@ public static partial class TimelineBuilder
                     if (dist < 0.5) continue;
 
                     var speed = Math.Max(4.0, fielder.Attributes.SprintSpeedMps);
+                    // 外野手が落ちた球・抜けた球を長く追うときは、判定（FieldingResolver.ReachTime）と同じ秒で走る＝立ち上がってから走者と同じ
+                    // 最高速に乗る（issue #3680）。近い球では脚力のまま（着く時刻は拾う時刻から決まる）
+                    if (isBallFielder && play.Result is not BattedBallResult.Out && IsOutfield(a.Position))
+                        speed = Math.Max(speed, FieldingResolver.OutfielderAverageSpeed(fielder, dist, fieldingCoeff ?? new FieldingCoefficients()));
                     // 反応 0.35s。処理野手だけは判定の反応遅延（守備力で縮む・F80=0.28s）より遅く出さない
                     // （issue fielder-body-far-from-ball-at-catch）: 判定は「体が実効リーチまで寄れた時刻」で処理点を
                     // 採るので、絵の出足が判定より遅いと守備の巧い野手ほど体が球に届かない絵になる。

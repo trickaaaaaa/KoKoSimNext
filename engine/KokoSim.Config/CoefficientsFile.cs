@@ -1120,6 +1120,7 @@ public static class CoefficientsLoader
         public double CatchReachFieldingSlope { get; set; } = D.CatchReachFieldingSlope;
         public double CatchReachCapSeconds { get; set; } = D.CatchReachCapSeconds;
         public double RollDecelMps2 { get; set; } = D.RollDecelMps2;
+        public double OutfieldRollAirDragPerM { get; set; } = D.OutfieldRollAirDragPerM;
         public double RollRetentionFlat { get; set; } = D.RollRetentionFlat;
         public double RollRetentionSteep { get; set; } = D.RollRetentionSteep;
         public double FenceCaromSeconds { get; set; } = D.FenceCaromSeconds;
@@ -1170,6 +1171,7 @@ public static class CoefficientsLoader
         public double InfielderLateralSpeedFactor { get; set; } = D.InfielderLateralSpeedFactor;
         public double OutfielderAccelMps2 { get; set; } = D.OutfielderAccelMps2;
         public double OutfielderRetrieveAccelMps2 { get; set; } = D.OutfielderRetrieveAccelMps2;
+        public double OutfielderRetrieveTopSpeedFactor { get; set; } = D.OutfielderRetrieveTopSpeedFactor;
         public double OutfielderBackSpeedFactor { get; set; } = D.OutfielderBackSpeedFactor;
         public double FastGrounderReactionThresholdMps { get; set; } = D.FastGrounderReactionThresholdMps;
         public double FastGrounderReactionExtraSecPerMps { get; set; } = D.FastGrounderReactionExtraSecPerMps;
@@ -1279,6 +1281,7 @@ public static class CoefficientsLoader
             CatchReachFieldingSlope = CatchReachFieldingSlope,
             CatchReachCapSeconds = CatchReachCapSeconds,
             RollDecelMps2 = RollDecelMps2,
+            OutfieldRollAirDragPerM = OutfieldRollAirDragPerM,
             RollRetentionFlat = RollRetentionFlat,
             RollRetentionSteep = RollRetentionSteep,
             FenceCaromSeconds = FenceCaromSeconds,
@@ -1328,6 +1331,7 @@ public static class CoefficientsLoader
             InfielderLateralSpeedFactor = InfielderLateralSpeedFactor,
             OutfielderAccelMps2 = OutfielderAccelMps2,
             OutfielderRetrieveAccelMps2 = OutfielderRetrieveAccelMps2,
+            OutfielderRetrieveTopSpeedFactor = OutfielderRetrieveTopSpeedFactor,
             OutfielderBackSpeedFactor = OutfielderBackSpeedFactor,
             FastGrounderReactionThresholdMps = FastGrounderReactionThresholdMps,
             FastGrounderReactionExtraSecPerMps = FastGrounderReactionExtraSecPerMps,
@@ -1527,6 +1531,8 @@ public static class CoefficientsLoader
         public double ThirdTagSeconds { get; set; } = D.ThirdTagSeconds;
         public double ThirdMarginScale { get; set; } = D.ThirdMarginScale;
         public double ThirdSuccessBias { get; set; } = D.ThirdSuccessBias;
+        public double OutfieldThirdSuccessBias { get; set; } = D.OutfieldThirdSuccessBias;
+        public double FirstToThirdJumpSeconds { get; set; } = D.FirstToThirdJumpSeconds;
         // ゴロ凡打の進塁打レース（二塁→三塁, Issue #318）
         public double GrounderAdvanceStartDelaySeconds { get; set; } = D.GrounderAdvanceStartDelaySeconds;
         public double AdvanceTagSeconds { get; set; } = D.AdvanceTagSeconds;
@@ -1765,6 +1771,8 @@ public static class CoefficientsLoader
             ThirdTagSeconds = ThirdTagSeconds,
             ThirdMarginScale = ThirdMarginScale,
             ThirdSuccessBias = ThirdSuccessBias,
+            OutfieldThirdSuccessBias = OutfieldThirdSuccessBias,
+            FirstToThirdJumpSeconds = FirstToThirdJumpSeconds,
             GrounderAdvanceStartDelaySeconds = GrounderAdvanceStartDelaySeconds,
             AdvanceTagSeconds = AdvanceTagSeconds,
             AdvanceMarginScale = AdvanceMarginScale,
@@ -3215,6 +3223,7 @@ public static class CoefficientsLoader
         public double SendHomeAggressionSpan { get; set; } = D.SendHomeAggressionSpan;
         // 三塁への送り判定（単打の一塁→三塁, Issue #89）
         public double SendThirdMinSuccess { get; set; } = D.SendThirdMinSuccess;
+        public double SendFirstToThirdMinSuccess { get; set; } = D.SendFirstToThirdMinSuccess;
         public double SendThirdTwoOutRelax { get; set; } = D.SendThirdTwoOutRelax;
         public double SendThirdAggressionSpan { get; set; } = D.SendThirdAggressionSpan;
         // ゴロ凡打の進塁打の送り判定（二塁→三塁, Issue #318。アウト数を取らない＝2アウト緩和なし）
@@ -3393,6 +3402,7 @@ public static class CoefficientsLoader
             SendHomeOnHitTwoOutMinSuccess = SendHomeOnHitTwoOutMinSuccess,
             SendHomeAggressionSpan = SendHomeAggressionSpan,
             SendThirdMinSuccess = SendThirdMinSuccess,
+            SendFirstToThirdMinSuccess = SendFirstToThirdMinSuccess,
             SendThirdTwoOutRelax = SendThirdTwoOutRelax,
             SendThirdAggressionSpan = SendThirdAggressionSpan,
             SendAdvanceMinSuccess = SendAdvanceMinSuccess,

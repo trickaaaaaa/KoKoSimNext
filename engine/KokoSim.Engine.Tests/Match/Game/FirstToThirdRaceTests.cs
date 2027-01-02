@@ -1,3 +1,5 @@
+using KokoSim.Engine.Match.Timeline;
+using KokoSim.Engine.Match.Fielding;
 using System;
 using System.Linq;
 using KokoSim.Engine.Core;
@@ -83,6 +85,69 @@ public sealed class FirstToThirdRaceTests
         Assert.True(pEasy > pHard, $"深いライト前(={pEasy:F3})が浅いレフト前(={pHard:F3})より到達しやすいはず");
         Assert.True(pHard < 0.30, $"浅い当たり＋強肩は到達率が低いはず（{pHard:F3}）");
         Assert.True(pEasy > 0.70, $"深い当たり＋鈍足肩は到達率が高いはず（{pEasy:F3}）");
+    }
+
+    /// <summary>外野手が三塁へ投げるまでの秒は、絵（<c>ExtraBaseResolver.ReadySeconds</c>）と本塁への送球と同じ（issue #3680）。</summary>
+    [Fact]
+    public void OutfielderHold_IsTheSameAsThePicture()
+    {
+        var third = HomePlayResolver.ThirdParams(Field, C);
+        var picture = ExtraBaseResolver.ReadySeconds(0.0, 50, new FieldingCoefficients());
+        Assert.Equal(picture, third.OutfieldHoldSeconds!.Value, 9);
+        // 揃えた分だけ校正項を引いてある＝持ち替えを揃えただけでは勝負は動かない
+        Assert.Equal(C.ThirdSuccessBias - (third.OutfieldHoldSeconds.Value - C.OutfieldTransferSeconds), third.OutfieldSuccessBias, 9);
+    }
+
+    /// <summary>行けるときだけ行く: 見込み75%から走り、2アウトでも線はゆるめない（issue #3680）。</summary>
+    [Fact]
+    public void Runner_GoesOnlyWhenHeIsLikelySafe_EvenWithTwoOuts()
+    {
+        var t = new TacticsCoefficients();
+        Assert.True(HomeSendDecision.ShouldSendFirstToThird(0.76, 0.5, t)); Assert.False(HomeSendDecision.ShouldSendFirstToThird(0.74, 0.5, t));
+        // 実際の進塁でも: 五分の当たりでは、2アウトでも二塁で止まる（乱数は引かない）
+        var third = HomePlayResolver.ThirdParams(Field, C); var runner = new Player { Speed = 50, Baserunning = 50 }; var at = 2.0;
+        while (HomePlayResolver.SuccessProbability(runner, 1, Context(34, 70, at, 50).Situation, Field, C, third, -C.FirstToThirdJumpSeconds) < 0.55) at += 0.02;
+        for (var outs = 0; outs <= 2; outs++)
+        {
+            var bases = new BaseState { First = runner };
+            BaserunningModel.ApplyDetailed(bases, PlateAppearanceResult.Single, new Player(), outs, C, new Xoshiro256Random(1), collectMoves: true, Context(34, 70, at, 50));
+            Assert.Same(runner, bases.Second);
+        }
+    }
+
+    /// <summary>打つ瞬間に動き始めている出足の分だけ、三塁へ行く走者は早く走り出す。見て待つ走者には足さない（issue #3680）。</summary>
+    [Fact]
+    public void RunnerToThird_StartsEarly()
+    {
+        var home = Context(x: 40, z: 78, fieldedAt: 3.6, arm: 20); var bases = new BaseState { First = new Player { Speed = 60, Baserunning = 50 } };
+        var moves = BaserunningModel.ApplyDetailed(bases, PlateAppearanceResult.Single, new Player(), 0, C, new Xoshiro256Random(3), collectMoves: true, home).Moves;
+        var go = moves.Single(m => m.FromBase == 1);
+        Assert.Equal(3, go.ToBase); Assert.False(go.Out); Assert.Equal(-C.FirstToThirdJumpSeconds, go.ExtraStartDelaySeconds, 9);
+    }
+
+    /// <summary>打つ前の一塁走者の絵は、三塁まで行くときも二塁で止まるときも同じ（打つ前に、どこまで進むかがばれない・issue #3680）。</summary>
+    [Fact]
+    public void BeforeContact_TheRunnerLooksTheSame_WhetherOrNotHeGoesToThird()
+    {
+        int third = 0, second = 0;
+        foreach (var e in Timeline.AllFiftyTimelineGames.Plays(120))
+        {
+            if (e.Result != PlateAppearanceResult.Single || !e.BaseFirstBefore || e.BaseSecondBefore || e.BaseThirdBefore || e.OutsThisPa > 0 || e.Timeline is not { } tl) continue;
+            var first = tl.Runners.Where(l => l.Label == "走1").OrderBy(l => l.T0).First();
+            if (first.T1 < TimelineBuilder.ContactAt) continue;   // 投球と同時に走った走者（2アウト・フルカウント、エンドラン）
+            Assert.Equal(Field.FirstBase.X, first.From.X, 6); Assert.Equal(Field.FirstBase.Z, first.From.Z, 6);
+            if (e.BaseThirdAfter) third++; else second++;
+        }
+        Assert.True(third >= 20 && second >= 50, $"三塁まで {third}・二塁まで {second}");
+    }
+
+    /// <summary>同じ深さなら、三塁から遠いライト前のほうが、センター前・レフト前より行きやすい（issue #3680）。</summary>
+    [Fact]
+    public void RightField_IsEasierThanLeftField()
+    {
+        var third = HomePlayResolver.ThirdParams(Field, C); var runner = new Player { Speed = 50, Baserunning = 50 };
+        double P(double x) => HomePlayResolver.SuccessProbability(runner, 1, Context(x, 60, 3.0, 50).Situation, Field, C, third, -C.FirstToThirdJumpSeconds);
+        Assert.True(P(33) > P(0) + 0.3 && P(33) > P(-33) + 0.3, $"右{P(33):F2} 中{P(0):F2} 左{P(-33):F2}");
     }
 
     // ---- 進塁解決への配線（rng 使用）----

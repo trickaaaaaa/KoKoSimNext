@@ -19,7 +19,7 @@ public sealed class OutfieldWildThrowErrorTests
     private static readonly FieldGeometry Field = new();
     private static readonly TacticsCoefficients SendAll = new()
     {
-        SendHomeMinSuccess = 0.0, SendHomeAggressionSpan = 0.0, SendThirdMinSuccess = 0.0, SendThirdAggressionSpan = 0.0,
+        SendHomeMinSuccess = 0.0, SendHomeAggressionSpan = 0.0, SendThirdMinSuccess = 0.0, SendFirstToThirdMinSuccess = 0.0, SendThirdAggressionSpan = 0.0,
         SendHomeOnHitMinSuccess = 0.0, SendHomeOnHitOneOutMinSuccess = 0.0, SendHomeOnHitTwoOutMinSuccess = 0.0, // 安打の本塁送り（#2333）
     };
 

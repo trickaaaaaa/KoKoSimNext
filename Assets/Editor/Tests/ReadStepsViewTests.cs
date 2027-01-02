@@ -61,11 +61,13 @@ namespace KokoSim.EditorTests
                 {
                     if (prog.Current?.Play is not { } play || play.SoftReadSeconds < 0.08) continue; var moved = _rig.ReadStepsPathForTest(play); if (ReferenceEquals(moved, play)) continue;
                     double contact = play.Ball[0].T1, hold = play.Ball.OfType<EndpointBallSegment>().Where(b => b.FromRole != null && b.T0 > contact + 0.05).Select(b => b.T0).DefaultIfEmpty(play.Ball[^1].T1).First();
+                    var picker = play.Ball.OfType<EndpointBallSegment>().FirstOrDefault(b => b.FromRole != null && b.T0 > contact + 0.05)?.FromRole;
                     foreach (var who in new[] { FieldPosition.FirstBase, FieldPosition.SecondBase, FieldPosition.ThirdBase, FieldPosition.Shortstop })
                     {
                         if (!play.Moves.TryGetValue(who, out var was) || ReferenceEquals(moved.Moves[who], was)) continue; changed++;
                         PlaybackVec At(PlaybackPlay p, double t) => PlaybackEvaluator.FielderAt(p, who, t).Pos; double Gap(PlaybackVec a, PlaybackVec b) => System.Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
-                        if (Gap(At(moved, hold), At(play, hold)) > 0.15) off += $"{g}:{who} {Gap(At(moved, hold), At(play, hold)):F2}m ";
+                        double settle = who == picker ? hold : System.Math.Max(hold, was[0].T1);   // 惜しくも届かず、ほかの野手が捕った打球では、走り終えた所で比べる
+                        if (Gap(At(moved, settle), At(play, settle)) > 0.15) off += $"{g}:{who} {Gap(At(moved, settle), At(play, settle)):F2}m ";
                         double top = 0, was0 = 0; for (double t = contact; t < hold; t += 0.05) { top = System.Math.Max(top, Gap(At(moved, t), At(moved, t + 0.05)) / 0.05); was0 = System.Math.Max(was0, Gap(At(play, t), At(play, t + 0.05)) / 0.05); }
                         if (top > System.Math.Max(was0, 6) + 0.6) fast += $"{g}:{who} {was0:F1}→{top:F1}m/秒 ";
                         if (Gap(At(moved, contact + 0.24), At(moved, contact)) > 0.01) early += $"{g}:{who} ";

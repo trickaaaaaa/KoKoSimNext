@@ -420,7 +420,7 @@ public static class ForcedOutcomes
         },
         ForcedOutcome.WildThrowThird => c with
         {
-            ThirdSuccessBias = 5.0, ThirdThrowErrorBaseProb = 1.0, WildThrowAccuracySlope = 0.0,
+            ThirdSuccessBias = 5.0, OutfieldThirdSuccessBias = 5.0, ThirdThrowErrorBaseProb = 1.0, WildThrowAccuracySlope = 0.0,
         },
         _ => c,
     };

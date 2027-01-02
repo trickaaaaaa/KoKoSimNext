@@ -666,6 +666,7 @@ fielding:
   catch_reach_cap_seconds: 99.0   # issue #740 で実質撤去（4.00）。判定を絵の物理（反応＋距離÷脚力）にそろえる
   # --- 塁打数の決定（Issue #24 原因1: 距離しきい値を廃止し、転がり＋幾何＋走力の連続量へ） ---
   roll_decel_mps2: 2.60          # 着地後の転がりの減速度（芝・土の摩擦＋バウンド損失）
+  outfield_roll_air_drag_per_m: 0.00743   # issue #3680: 内野を抜けた球・外野に落ちた球の転がりに掛かる空気の抗力[1/m]（減速＝これ×速さの2乗）。空気密度×抗力係数（打球と同じ 0.35×1.2）×断面積÷質量÷2。0=掛けない
   roll_retention_flat: 0.72      # 水平に近いライナーがバウンドで保持する前進速度の割合（滑って伸びる）
   roll_retention_steep: 0.25     # 真上から落ちる大飛球が保持する割合（失速して死ぬ）
   fence_carom_seconds: 1.00      # フェンス到達打球の跳ね返り処理の追加時間（壁際の回収は「当たってから これ 秒後」より早くならない。#976 追補まで判定に乗っていなかった。オーナー決定 ④ で 0.40→1.00）
@@ -687,7 +688,7 @@ fielding:
   throw_distance_drag_per_m: 0.0045  # 送球の失速: 到達 = 距離÷送球速度×(1+距離×この値)。外野の返球に加え、issue #1685 から内野ゴロ→一塁送球にも同じ式で掛ける（長い送球は山なり）
   running_top_speed_factor: 1.15 # 一塁到達後の巡航速度倍率（本塁→一塁の平均速度に対する比）
   base_turn_seconds: 0.30        # 塁を回る方向転換のロス
-  extra_base_margin_seconds: 0.40  # 三塁を狙う判断マージン（走者所要＋この値 ≤ 送球到達 で三塁へ）
+  extra_base_margin_seconds: 0.05  # issue #3680: 0.40→0.05（外野手の脚を実際に近づけたうえで、三塁打の数を保つ）。 三塁を狙う判断マージン（走者所要＋この値 ≤ 送球到達 で三塁へ）
   second_base_margin_seconds: -0.10  # issue #3651（2027-01-02 オーナー指示）: 二塁を狙う判断マージン（マイナス＝送球より遅れてもよい秒。捕ってタッチする間がある）。0.40（三塁と共通）だと、送球より0.4秒早く着ける打球でも一塁で止まっていた
   # --- 打球のバウンド（Issue #63 / OPEN-QUESTIONS Q14）: 着地後も物理層で軌道を継続する ---
   bounce_restitution: 0.45          # 反発係数 e（バウンド頂点は e² で減衰）
@@ -741,7 +742,8 @@ fielding:
   infielder_accel_mps2: 7.5
   infielder_lateral_speed_factor: 1.0  # issue #1789（2026-11-29・オーナー承認 案R）: 横（一塁/三塁側）へ動くときのトップスピード倍率。1.0=割引なし。実測で 0.9 でも抜ける割合が 2.0→2.6% しか動かず得点だけ +0.1 したため今回はオフ（式は残す） 横（一塁/三塁側）へ動くときのトップスピード倍率。1.0=割引なし（無効値・現状オフ）
   outfielder_accel_mps2: 6.0  # issue #1802: 外野手の加速度[m/s²]。空中捕球（着地点・通り道のライナー）だけに効く（回収は旧式のまま）。0以下=無効（一歩目から全力の旧式）。打ってから2.28sで10.4m先の打球の捕球率 97%→66%（Statcast 6%。outfield_catch_reach_factor 1.08 と組で外野の捕球率 53.0% は不変）
-  outfielder_retrieve_accel_mps2: 20.0  # issue #1930（2026-12-09 オーナー決定で 10→20・帯に入れる）: 外野手が転がる球を拾いに行くときの加速度[m/s²]（空中捕球の outfielder_accel_mps2 とは別）。0以下=無効（一歩目から全力の旧式）
+  outfielder_retrieve_accel_mps2: 6.0  # issue #3680（2027-01-02 オーナー決定）: 20→6（人の脚。フライを追うときと同じ）。issue #1930（2026-12-09 オーナー決定で 10→20・帯に入れる）: 外野手が転がる球を拾いに行くときの加速度[m/s²]（空中捕球の outfielder_accel_mps2 とは別）。0以下=無効（一歩目から全力の旧式）
+  outfielder_retrieve_top_speed_factor: 1.15  # issue #3680: 外野手が転がる球を追うときの最高速の倍率。同じ人の脚なので走者（running_top_speed_factor）と同じ値
   outfielder_back_speed_factor: 1.0  # issue #1802: 外野手が後ろへ走るときのトップスピード倍率。1.0=割引なし（現状オフ・式は残す。背走の難しさの数字の出典が無いため）
   fast_grounder_reaction_threshold_mps: 30.0  # 一歩目が遅れ始める打球速度のしきい（≈108km/h）。∞=無効値。有効（加速 infielder_accel_mps2 も有効。無効なのは横移動の倍率 1.0 だけ）
   fast_grounder_reaction_extra_sec_per_mps: 0.02  # しきいを超える1m/sあたりの追加反応遅延
@@ -1019,7 +1021,7 @@ baserunning:
   normal_depth_home_throw_max_runner_success: 0.70
   home_margin_scale: 0.25                    # margin→生還確率のlogistic幅
   home_success_bias: 1.24                    # #316: 走者の加速をモデル化した分(-0.43s)を引いて 2.00→1.57。issue #1139: home_tag_secondsの増分(+0.16)をさらに引いて 1.57→1.41。issue #1870 案C: タッチ秒の増分(+0.17)を引いて 1.41→1.24
-  outfield_home_success_bias: 0.64           # 2026-12-31 オーナー決定「本塁のアウトを増やす」で0.2秒引いた（外野からの返球だけ。送る数は send_home_on_hit_* の閾値で同じに保つ）: 0.84→0.64。以下は経緯。issue #1870 案A: 外野で処理した球の本塁レースの校正項。home_success_bias から持ち替えの延び(1.00−0.60)を引いた値＝margin不変。内野ゴロの本塁・スクイズは home_success_bias のまま。案C: タッチ秒の増分(+0.17)も引いて 1.01→0.84
+  outfield_home_success_bias: 0.45           # issue #3680: 0.64→0.45（外野手が拾うのが約0.2秒遅くなった分。二塁からの生還 5/6/8割を保つ）。2026-12-31 オーナー決定「本塁のアウトを増やす」で0.2秒引いた（外野からの返球だけ。送る数は send_home_on_hit_* の閾値で同じに保つ）: 0.84→0.64。以下は経緯。issue #1870 案A: 外野で処理した球の本塁レースの校正項。home_success_bias から持ち替えの延び(1.00−0.60)を引いた値＝margin不変。内野ゴロの本塁・スクイズは home_success_bias のまま。案C: タッチ秒の増分(+0.17)も引いて 1.01→0.84
   # 本塁でのダブルタッチアウト（issue #984, OPEN-QUESTIONS Q27選択肢2, 監督決定2026-11-15）: 1人目を本塁で
   # 刺した直後、同じボールを持った捕手がそのまま2人目にもタッチできるかを物理層で解く。新しい送球は
   # 引かない＝守備所要は「1人目のタッチ完了時刻（送球到達＋タッチと1人目の到達の遅い方）＋切り替え秒」だけ
@@ -1028,8 +1030,10 @@ baserunning:
   home_double_tag_success_bias: 0.0           # 校正項[s]。0.0＝物理のみ（home_success_bias は流用しない＝捕手が球を持って待つ絵と食い違うため）
   # 三塁への進塁レース（単打の一塁→三塁, Issue #89, 設計書12 §3.5/§4.6）: 本塁と同型で三塁ベースへ解く
   third_tag_seconds: 0.22                     # issue #1139: 0.10→0.22（フォースと区別。タッチ固有の遅れ）
-  third_margin_scale: 0.45                    # margin→確率のlogistic幅（本塁より広め＝打球の深さ・外野の肩を効かせる）
+  third_margin_scale: 0.30                    # margin→確率のlogistic幅。issue #3680: 0.45→0.30（余裕のある走者が刺される・無理な走者が生きるを減らす。本塁は0.25）
   third_success_bias: 0.76                    # #316: 加速+回る損失をモデル化した分(-0.62s)を引いて 1.50→0.88。issue #1139: third_tag_secondsの増分(+0.12)をさらに引いて 0.88→0.76
+  outfield_third_success_bias: 0.36           # issue #3680: 外野で処理した球用。持ち替えを絵と同じ1.00秒へ揃えた0.40秒を引いた 0.76→0.36
+  first_to_third_jump_seconds: 0.30           # issue #3680: 単打で三塁を狙う一塁走者の出足[s]（打つ瞬間に動き始めている分）
   # ゴロ凡打の進塁打（二塁→三塁, Issue #318／issue productive-out-second-to-third-not-advancing, 設計書12 §3.5）:
   # 18%固定テーブルを「一塁送球到達→三塁への転送レース」へ。打者走者はこの場面に至った時点で一塁アウトが確定して
   # おり（実際の内野は確実な1アウトを捨てて三塁の走者を直接狙わない）、二塁走者は転送の脅威（P_relay）だけで
@@ -1538,8 +1542,9 @@ tactics:
   send_home_on_hit_two_out_min_success: 0.10
   send_home_aggression_span: 0.50    # aggression(0..1)で閾値を±動かす幅
   # 三塁への送り判定（単打の一塁→三塁, Issue #89）: 三塁は失うものが小さく閾値は本塁より低め
-  send_third_min_success: 0.60       # 中立采配で三塁へ回す閾値
+  send_third_min_success: 0.60       # 中立采配で三塁へ回す閾値（捕球ミスの間に三塁を狙う場面）
   send_third_two_out_relax: 0.25     # 2アウトは緩和
+  send_first_to_third_min_success: 0.75  # issue #3680: 単打で一塁走者が三塁を狙う線。無理なら二塁で止まる・2アウトでもゆるめない
   send_third_aggression_span: 0.45   # aggression(0..1)で閾値を±動かす幅
   # ゴロ凡打の進塁打の送り判定（二塁→三塁, Issue #318）: アウト数を取らない（2アウト緩和なし）。
   # ゴロ凡打は currentOuts>=2 で ApplyInPlayOut が即 return するため 2アウト緩和は死にコードになる。

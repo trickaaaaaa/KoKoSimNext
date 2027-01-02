@@ -38,7 +38,9 @@ public sealed class OutfieldFumbleRuleTests
                 // だれも余分に進んでいない単打: 打者は一塁、走者は押し出された1つだけ（または止まったまま）
                 var nobodyGained = e.Result == PlateAppearanceResult.Single && e.OutsThisPa == 0
                     && e.RunsScored == (e.BaseThirdBefore ? 1 : 0) && e.BaseFirstAfter
-                    && e.BaseSecondAfter == e.BaseFirstBefore && e.BaseThirdAfter == e.BaseSecondBefore;
+                    && e.BaseSecondAfter == e.BaseFirstBefore && e.BaseThirdAfter == e.BaseSecondBefore
+                    // 落ちるか見て待っていた走者は、弾かなければ二塁で封殺されえた（外野ゴロ #1130）＝アウトを1つ失った失策は正しい
+                    && !e.Timeline.Runners.Any(l => l.Label.StartsWith("走") && l.From == l.To && l.T0 > 1.0 && l.T1 - l.T0 > 0.5);
                 if (nobodyGained)
                 {
                     Assert.True(e.ErrorKind is null, $"seed {seed}: だれも余分に進んでいないのに失策（{e.Inning}回）");

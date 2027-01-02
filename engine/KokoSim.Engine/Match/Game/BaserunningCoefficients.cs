@@ -585,8 +585,10 @@ public sealed record BaserunningCoefficients
     /// 案C のタッチ秒の増分(0.17)も同じく引いて 1.01 → 0.84。
     /// 2026-12-31 オーナー決定「本塁のアウトを増やす」: 0.84 → 0.64。<b>ここまでと違い、判定を変える 0.2秒</b>。外野からの返球だけ（内野ゴロの本塁・
     /// スクイズは変えない）。送る走者の数は変えないよう、安打の送りの閾値（<see cref="Tactics.TacticsCoefficients.SendHomeOnHitMinSuccess"/> ほか）を同じ秒だけ緩めた。
+    /// issue #3680: 0.64 → 0.45。外野手の脚と転がりを実際に近づけて拾うのが約0.2秒遅くなった分だけ、走者へのおまけを減らした
+    /// （単打で二塁から還る割合の目標 5/6/8割と、本塁のアウト 約0.44/試合を保つ）。
     /// </summary>
-    public double OutfieldHomeSuccessBias { get; init; } = 0.64;
+    public double OutfieldHomeSuccessBias { get; init; } = 0.45;
     /// <summary>ゴロ凡打で三塁走者が本塁を狙う際の追加スタート遅延[s]（G1, 設計書12 §4）。
     /// ヒットの走者(既に進行中)と違い、打球を読んでから走り出すぶん遅い＝内野前進で刺せる余地を作る。
     /// 1.55 で「内野前進は生還率を抑える(通常より下)＝AIの前進判断が正しく報われる」。</summary>
@@ -629,7 +631,7 @@ public sealed record BaserunningCoefficients
     public double ThirdTagSeconds { get; init; } = 0.22;
     /// <summary>三塁到達 margin→確率の logistic 幅[s]。本塁より広め＝打球の深さ・外野の肩が
     /// 送り/自重の境界を跨ぐよう感度を持たせる（Issue #89 の主眼）。</summary>
-    public double ThirdMarginScale { get; init; } = 0.45;
+    public double ThirdMarginScale { get; init; } = 0.30;
     /// <summary>三塁到達確率バイアス[s]（一塁→三塁の到達率・三塁憤死頻度を現実値へ寄せる校正項）。
     /// 走者物理の保守性を吸収する。
     /// Issue #316 で加速ランプとベースを回る損失をモデル化し、一塁→三塁が 0.62s 速くなったため、
@@ -638,6 +640,16 @@ public sealed record BaserunningCoefficients
     /// （同じ作法。margin は不変＝帯は動かない）。
     /// Heavy 実測: 三塁憤死 0.219–0.239/試合＝#316 前（0.222–0.234）とほぼ同値に戻る。</summary>
     public double ThirdSuccessBias { get; init; } = 0.76;
+    /// <summary>
+    /// 外野で処理した球の三塁到達バイアス[s]（issue #3680）。外野手の持ち替えを 0.60秒（<see cref="OutfieldTransferSeconds"/>）から、
+    /// 絵と同じ 1.00秒（<see cref="HomeThrowHoldSeconds"/>）へ揃えた分 0.40秒を <see cref="ThirdSuccessBias"/> から引いた値。
+    /// </summary>
+    public double OutfieldThirdSuccessBias { get; init; } = 0.36;
+    /// <summary>
+    /// 単打で三塁を狙う一塁走者の出足[s]（issue #3680）。打つ瞬間には第二リードで動き始めているので、止まった所から反応する
+    /// 計算（<see cref="HomeRunnerReactionIntercept"/>）よりこの秒だけ早く走り出す。落ちるか見て待つ走者・早くスタートした走者には足さない。
+    /// </summary>
+    public double FirstToThirdJumpSeconds { get; init; } = 0.30;
 
     // === ゴロ凡打の進塁打レース（二塁→三塁, Issue #318, 設計書12 §3.5）===
     // ゴロ凡打×二塁走者あり×一塁走者なし×三塁空きの1場面（＝典型的な進塁打）を 18%固定テーブル

@@ -27,6 +27,8 @@ public sealed class OutfieldHomeHoldTests
 
     /// <summary>外野からの返球の校正項から、本塁のアウトを増やすために引いた秒（2026-12-31 オーナー決定）。持ち替えの移し替えとは別。</summary>
     private const double MoreOutsSeconds = 0.20;
+    /// <summary>外野手の脚と転がりを実際に近づけて拾うのが遅くなった分、走者へのおまけを減らした秒（issue #3680）。</summary>
+    private const double SlowerPickupSeconds = 0.19;
 
     /// <summary>移す前の margin（外野手の持ち替え 0.60・校正項は内野と同じ値）。</summary>
     private static double MarginBefore(Player runner, int fromBase, HomePlaySituation s)
@@ -35,7 +37,7 @@ public sealed class OutfieldHomeHoldTests
 
     [Fact]
     public void Coefficients_MoveExactlyTheHoldExtension()
-        => Assert.Equal(C.HomeSuccessBias - (C.HomeThrowHoldSeconds - C.OutfieldTransferSeconds) - MoreOutsSeconds, C.OutfieldHomeSuccessBias, 12);
+        => Assert.Equal(C.HomeSuccessBias - (C.HomeThrowHoldSeconds - C.OutfieldTransferSeconds) - MoreOutsSeconds - SlowerPickupSeconds, C.OutfieldHomeSuccessBias, 12);
 
     [Theory]
     [InlineData(60.0, 2)]
@@ -46,7 +48,7 @@ public sealed class OutfieldHomeHoldTests
         var runner = new Player();
         var s = At(distanceM);
 
-        Assert.Equal(MarginBefore(runner, fromBase, s) - MoreOutsSeconds, HomePlayResolver.Margin(runner, fromBase, s, Field, C), 9);
+        Assert.Equal(MarginBefore(runner, fromBase, s) - MoreOutsSeconds - SlowerPickupSeconds, HomePlayResolver.Margin(runner, fromBase, s, Field, C), 9);
 
         var before = HomePlayResolver.ResolveThrowPath(s, Home, C);
         var hold = HomePlayResolver.OutfieldHomeHoldSeconds(s, C);

@@ -1,3 +1,4 @@
+using KokoSim.Engine.Match.Timeline.Playback;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -287,9 +288,11 @@ public sealed class MissedFlyChaseTests
                 if (flight is null) continue;
                 flyHits++;
                 var hopped = tl.Ball.Any(b => b.Kind == BallSegmentKind.Bounce && Math.Abs(b.T0 - flight.T1) < 1e-6);
-                if (hopped) hop++;
+                // 落ちて一度弾んだところをすぐ拾う（着地から0.35秒以内）のも同じ「弾ませて掬う」芝居（issue #3680 で、落ちた瞬間に拾う打球の多くがこちらへ移った）
+                var scooped = tl.Ball.Where(b => b.Kind is BallSegmentKind.Roll && b.T0 >= flight.T1 - 1e-6).Select(b => b.T1).DefaultIfEmpty(double.MaxValue).Min() - flight.T1 <= 0.35;
+                if (hopped || scooped) hop++;
                 if (tl.CatchMarginSeconds is not { } m || m >= 0) continue;
-                if (!hopped && m > -0.5) missAct++;
+                if (!hopped && !scooped && m > -0.5) missAct++;
                 var landAt = flight.T1;
                 n++;
                 var fielderRole = tl.Moves.FirstOrDefault(x => x.Task == FielderTask.FieldBall)?.Role;
@@ -316,5 +319,26 @@ public sealed class MissedFlyChaseTests
         Assert.True(twoStage >= 100, $"追う→拾う直しの2段が {twoStage} 件しか出ていない");
     }
 
-
+    /// <summary>ヒットを拾う瞬間、外野手の体は球の所にある（issue #3680）。以前は落下点まで追ってから戻る途中で、球から数m離れて拾う絵が
+    /// 1試合に約0.8本あった。お見合いだけは、止まった所から拾いに行くので除く。</summary>
+    [Fact]
+    public void RealGames_OutfielderIsAtTheBall_WhenHePicksItUp()
+    {
+        int n = 0; var far = new List<string>();
+        foreach (var e in AllFiftyTimelineGames.Plays(150))
+        {
+            if (e.Timeline is not { } tl || e.ErrorKind is not null || e.MixupBy is not null) continue;
+            if (e.FieldedBy is not (FieldPosition.LeftField or FieldPosition.CenterField or FieldPosition.RightField)) continue;
+            if (e.Result is not (PlateAppearanceResult.Single or PlateAppearanceResult.Double or PlateAppearanceResult.Triple)) continue;
+            if (tl.Ball.FirstOrDefault(b => b.Kind == BallSegmentKind.Throw) is not { } back) continue;
+            if (tl.Ball.Where(b => b.T1 <= back.T0 + 1e-6 && b.Kind is BallSegmentKind.Roll or BallSegmentKind.Bounce or BallSegmentKind.Flight)
+                    .OrderBy(b => b.T1).LastOrDefault() is not { } last) continue;
+            n++;
+            var at = PlaybackEvaluator.FielderAt(PlayTimelineAdapter.ToPlaybackPlay(tl), e.FieldedBy.Value, last.T1).Pos;
+            var d = Math.Sqrt((at.X - last.To.X) * (at.X - last.To.X) + (at.Y - last.To.Z) * (at.Y - last.To.Z));
+            if (d > 1.5) far.Add($"{tl.Result} {e.FieldedBy} {d:F1}m");
+        }
+        Assert.True(n >= 1500, $"ヒットが {n} 件しか採れていない");
+        Assert.True(far.Count <= n / 500, $"{far.Count}/{n}件: " + string.Join(" / ", far.Take(6)));
+    }
 }
