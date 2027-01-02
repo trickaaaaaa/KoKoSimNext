@@ -128,6 +128,9 @@ public sealed record FieldingPlay
     /// 握り替えが <see cref="FieldingCoefficients.BareHandTransferSavingSeconds"/> だけ短い。守備ビューは素手でつかむ絵にする。
     /// </summary>
     public bool BareHand { get; init; }
+
+    /// <summary>内野手が横っ飛びで捕ったか・捕った後どう投げるか。起き上がる時間は、もう送球の時刻に入っている。</summary>
+    public InfieldDive Dive { get; init; }
     /// <summary>打者走者の一塁到達時刻[s]。</summary>
     public required double BatterToFirstSeconds { get; init; }
     public bool IsFly { get; init; }
@@ -738,6 +741,11 @@ public static class FieldingResolver
             var transfer = coeff.ThrowTransferSeconds * TransferHandFactor(infielder.Attributes, runningThrow, coeff)
                            + coeff.ChargeThrowPenaltySeconds * chargeFrac
                            - (bareHand ? coeff.BareHandTransferSavingSeconds : 0.0);
+            // 横っ飛びで捕って遠い一塁へ投げるときは、起き上がる時間が掛かる（2027-01-02 オーナー決定）。
+            // 高く弾んだ打球は落ちてくるのを待って捕る＝飛びつかない。
+            var dive = groundClass == BattedBallClass.Bouncer ? InfieldDive.None
+                : DiveOf(infielder, reachLeftM, catchRun, catchPoint, path.HeightAt(fieldTimeRaw), throwDist, coeff);
+            if (dive == InfieldDive.GetUp) transfer += coeff.DiveGetUpSeconds;
             // もたつき（判定境界の校正項を物理層へ移した項）。**引いた値がそのまま絵の秒**になる
             // ＝送球開始が遅れる形で見える。守備力で伸縮（issue #765: 名手はほぼもたつかず、下手ほど握り損ねる）。
             // 乱数は守備に関係なく必ず1つ引く（不変条件#2）。
@@ -931,6 +939,7 @@ public static class FieldingResolver
                     FirstThrowSpeedMps = firstThrowSpeed,
                     RunningThrow = runningThrow && !unassistedPutout,
                     BareHand = bareHand && !unassistedPutout,
+                    Dive = unassistedPutout ? InfieldDive.None : dive,
                 };
             }
             // お手玉の失策（2026-11-03 監督報告「あれだけファンブルしたら内野安打じゃなくて普通にエラーでは？」）:
@@ -961,6 +970,7 @@ public static class FieldingResolver
                     FirstThrowSpeedMps = firstThrowSpeed,
                     RunningThrow = runningThrow && !unassistedPutout,
                     BareHand = bareHand && !unassistedPutout,
+                    Dive = unassistedPutout ? InfieldDive.None : dive,
                 };
             }
             // 間に合わず内野安打（失策ロールは引かない＝main の校正モデルを保つ）。
@@ -982,6 +992,7 @@ public static class FieldingResolver
                 FirstThrowSpeedMps = firstThrowSpeed,
                 RunningThrow = runningThrow && !unassistedPutout,
                 BareHand = bareHand && !unassistedPutout,
+                Dive = unassistedPutout ? InfieldDive.None : dive,
             };
         }
 
@@ -1188,6 +1199,8 @@ public static class FieldingResolver
         var transfer = coeff.ThrowTransferSeconds * TransferHandFactor(infielder.Attributes, runningThrow, coeff)
                        + coeff.ChargeThrowPenaltySeconds * chargeFrac
                        - (IsBareHand(runningThrow, path.HorizontalSpeedAt(fieldTimeRaw), coeff) ? coeff.BareHandTransferSavingSeconds : 0.0);
+        if (path.MaxBounceApexM < coeff.BouncerApexThresholdM && DiveOf(infielder, InfielderReachLeftM(infielder, path, coeff), CatchRunVelocity(infielder, catchPoint, fieldTimeRaw - SoftGrounderReadSeconds(path, coeff)),
+                catchPoint, path.HeightAt(fieldTimeRaw), throwDist, coeff) == InfieldDive.GetUp) transfer += coeff.DiveGetUpSeconds;
         var handleJitter = ExpectedHandleJitterSeconds(coeff);
         var throwScatterBias = coeff.ThrowErrorBaseProb > 0.0 ? ThrowScatterCenteredBiasSeconds(throwAccuracy, coeff) : 0.0;
         var throwFlight = FirstBaseThrowFlightSeconds(
@@ -1883,6 +1896,23 @@ public static class FieldingResolver
             _ => 0.0,
         };
         return cut > 0.0 && IsLineSideOf(f, p) ? Math.Max(0.0, radius - cut) : radius;
+    }
+
+    /// <summary>
+    /// 横っ飛びで捕ったか（2027-01-02 オーナー決定）: 二塁手・三塁手・遊撃手が、守備範囲の端すれすれの低い打球へ、グラブの側
+    /// （右投げなので一塁の側）へ走って捕った。一塁が近いか、肩がまれに強ければひざ立ちのまま、それ以外は起き上がって投げる。
+    /// 乱数は使わない。
+    /// </summary>
+    internal static InfieldDive DiveOf(Fielder f, double? reachLeftM, Vector3D run, Vector3D catchPoint, double ballHeightM, double throwDistM, FieldingCoefficients coeff)
+    {
+        if (coeff.DiveGetUpSeconds <= 0.0 || reachLeftM is not { } left) return InfieldDive.None;
+        if (f.Position is not (FieldPosition.SecondBase or FieldPosition.ThirdBase or FieldPosition.Shortstop)) return InfieldDive.None;
+        if (left > coeff.DiveMaxReachLeftM || ballHeightM > coeff.DiveMaxBallHeightM) return InfieldDive.None;
+        var r = Math.Sqrt(catchPoint.X * catchPoint.X + catchPoint.Z * catchPoint.Z);
+        if (r < 1e-6) return InfieldDive.None;
+        var gloveSide = (run.X * catchPoint.Z - run.Z * catchPoint.X) / r;   // 本塁を向いて左（一塁の側）へ横切る速さ
+        if (gloveSide < coeff.DiveMinRunMps) return InfieldDive.None;
+        return throwDistM <= coeff.DiveKneelThrowMaxM || f.Attributes.ThrowSpeedMps >= coeff.DiveStrongArmMps ? InfieldDive.Kneel : InfieldDive.GetUp;
     }
 
     // 本塁から見た角度が、野手の立つ位置よりファウルライン寄りか（野手と同じ側だけ）。

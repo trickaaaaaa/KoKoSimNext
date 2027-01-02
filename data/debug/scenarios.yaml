@@ -678,6 +678,60 @@ scenarios:
     outs: 0
     seed: 2027017038 # issue #3665
 
+  - id: dive-first-line-lab
+    name: 守備検証・一塁線へ横っ飛び・届かない（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 2027147657
+
+  - id: dive-short-miss-lab
+    name: 守備検証・遊撃手が二遊間へ横っ飛び・届かない（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 2027022549
+
+  - id: dive-third-hole-lab
+    name: 守備検証・三塁手が三遊間へ横っ飛びで捕り、起き上がって投げてアウト（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 2027318012
+
+  - id: dive-short-middle-lab
+    name: 守備検証・遊撃手が二遊間へ横っ飛びで捕り、起き上がって投げてアウト（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 2027319378
+
+  - id: dive-short-single-lab
+    name: 守備検証・遊撃手が横っ飛びで止めるが内野安打（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 2027344132
+
+  - id: dive-second-knee-lab
+    name: 守備検証・二塁手が横っ飛びで捕り、ひざ立ちのまま投げる（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 2027314310
+
   - id: second-base-hustle-lab
     name: 走塁検証・打者が二塁まで行き、送球と競って滑り込む（1回表無死）
     away: { school: "AI:tier=C", score: 0 }

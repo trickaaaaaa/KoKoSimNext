@@ -1155,6 +1155,12 @@ public static class CoefficientsLoader
         public double InfielderFieldingRadiusCapM { get; set; } = D.InfielderFieldingRadiusCapM;
         public double ThirdBaseLineSideReachCutM { get; set; } = D.ThirdBaseLineSideReachCutM;
         public double FirstBaseLineSideReachCutM { get; set; } = D.FirstBaseLineSideReachCutM;
+        public double DiveGetUpSeconds { get; set; } = D.DiveGetUpSeconds;
+        public double DiveKneelThrowMaxM { get; set; } = D.DiveKneelThrowMaxM;
+        public double DiveStrongArmMps { get; set; } = D.DiveStrongArmMps;
+        public double DiveMaxReachLeftM { get; set; } = D.DiveMaxReachLeftM;
+        public double DiveMinRunMps { get; set; } = D.DiveMinRunMps;
+        public double DiveMaxBallHeightM { get; set; } = D.DiveMaxBallHeightM;
         public double InfielderDiveReachM { get; set; } = D.InfielderDiveReachM;
         public double ChopperWaitFactor { get; set; } = D.ChopperWaitFactor;
         public double InfieldInterceptStepSeconds { get; set; } = D.InfieldInterceptStepSeconds;
@@ -1306,6 +1312,12 @@ public static class CoefficientsLoader
             InfielderFieldingRadiusCapM = InfielderFieldingRadiusCapM,
             ThirdBaseLineSideReachCutM = ThirdBaseLineSideReachCutM,
             FirstBaseLineSideReachCutM = FirstBaseLineSideReachCutM,
+            DiveGetUpSeconds = DiveGetUpSeconds,
+            DiveKneelThrowMaxM = DiveKneelThrowMaxM,
+            DiveStrongArmMps = DiveStrongArmMps,
+            DiveMaxReachLeftM = DiveMaxReachLeftM,
+            DiveMinRunMps = DiveMinRunMps,
+            DiveMaxBallHeightM = DiveMaxBallHeightM,
             InfielderDiveReachM = InfielderDiveReachM,
             ChopperWaitFactor = ChopperWaitFactor,
             InfieldInterceptStepSeconds = InfieldInterceptStepSeconds,

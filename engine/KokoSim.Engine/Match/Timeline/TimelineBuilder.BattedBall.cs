@@ -1691,6 +1691,7 @@ public static partial class TimelineBuilder
                 RunningThrowBy = runningThrowBy,
                 BareHandPickup = bareHandPickup,
                 ReachLeftM = play.ReachLeftM,
+                Dive = play.Dive,
                 NearMissBy = play.ThroughInfield ? play.ClosestInfielderRole : null,
                 MixupBy = play.MixupBy,
                 MixupWith = play.MixupWith,

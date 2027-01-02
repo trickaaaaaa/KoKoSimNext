@@ -73,6 +73,7 @@
 | 強制交代 | ForcedSub | 怪我（中度以上）・2回目の足つりで、次のプレーの前に必ず代えること（design-09 §6.4）。球数制限の強制交代は ForcedPitcherChange |
 | 痛みを押して残る | PlayThrough（MatchAilmentOutcome.PlaysThrough） | 強制交代なのに出せる控えがいないとき。能力が大きく落ち、怪我なら試合後の全治が延びる |
 | 練習試合の目的／相手選び／前回の対戦／相手の注目選手 | PracticeAim / PracticeOpponentPicker / OpponentMeeting(s) / OpponentKeyPlayers | 目的のタブごとに合う相手を8校選ぶ（設計書06 §3.3c） |
+| 横っ飛び（内野手） | InfieldDive（None / Kneel / GetUp） | グラブの側へ飛んで捕る。Kneel＝ひざ立ちのまま投げる・GetUp＝起き上がって投げる（設計書12・18 §4.5-63）。逆シングルの側は滑り込み |
 | 練習試合のAチーム／Bチーム | PracticeTeam.A / PracticeTeam.B | Aはベンチ入りだけ・Bは部員全員から組む（設計書06 §3.3c）。公式戦はいつもA |
 | 注目試合の再生データ | MatchReplayRecord / MatchReplayBook / MatchReplayer / MatchReplayVersion / NotableReason | 試合の中身でなく解き直す入力（開始乱数状態・出場メンバーと能力・試合設定・采配の決定列）だけを残す（設計書05 §1.4・issue #1580）。自校の全試合＋自県ティアB以上＋甲子園。自校の公式戦＝全履歴・自校の練習試合＝今年度だけ・他校＝直近2年。版が違えば再生できないので捨てる |
 | 1球トレース / 観測の出口 | PitchTrace / IDebugTraceSink | 設計書17。`GameContext.CaptureTrace`＋`TraceSink` の両方が揃った時だけ走る観測データ（既定オフ・帯不変） |

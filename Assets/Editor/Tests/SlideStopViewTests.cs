@@ -83,7 +83,7 @@ namespace KokoSim.EditorTests
             {
                 if (n >= 4) break;
                 rig.BeginFieldPlay(play, 0f);
-                if (!rig.SlideStopForTest(out var who, out float tc, out float tr, out var result)) continue;
+                if (!rig.SlideStopForTest(out var who, out float tc, out float tr, out var result) || rig.IsDiveForTest) continue;   // グラブの側は横っ飛び（InfieldDiveViewTests）
                 Assert.That(result, Is.EqualTo(DuelStageRig.SlideResult.Catch));
                 string id = $"{who} 余り{left:F2}m"; const float dt = 1f / 60f; float glove = float.MaxValue, hips = float.MaxValue, around = 0f; Vector3 foot = default, last = default; bool planted = false;
                 for (float t = Mathf.Max(0f, tc - 0.6f); t < tr - 0.02f; t += dt)
@@ -117,7 +117,7 @@ namespace KokoSim.EditorTests
             {
                 if (n >= 4) break;
                 rig.BeginFieldPlay(play, 0f);
-                if (!rig.SlideStopForTest(out var who, out float tc, out _, out var result)) continue;
+                if (!rig.SlideStopForTest(out var who, out float tc, out _, out var result) || rig.IsDiveForTest) continue;
                 Assert.That(result, Is.EqualTo(DuelStageRig.SlideResult.Miss), $"{who} 余り{left:F2}m: 抜けた打球を捕っている");
                 float near = float.MaxValue; const float dt = 1f / 60f;
                 for (float t = Mathf.Max(0f, tc - 0.6f); t < tc + 0.4f; t += dt)
@@ -143,7 +143,7 @@ namespace KokoSim.EditorTests
             {
                 if (n >= 4) break;
                 rig.BeginFieldPlay(play, 0f);
-                if (!rig.SlideStopForTest(out var who, out float tc, out _, out var result)) continue;
+                if (!rig.SlideStopForTest(out var who, out float tc, out _, out var result) || rig.IsDiveForTest) continue;
                 Assert.That((who, result), Is.EqualTo((corner, DuelStageRig.SlideResult.Miss)));
                 float near = float.MaxValue; const float dt = 1f / 60f;
                 for (float t = Mathf.Max(0f, tc - 0.6f); t < tc + 0.4f; t += dt)
