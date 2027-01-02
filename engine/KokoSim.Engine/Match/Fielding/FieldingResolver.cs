@@ -1205,7 +1205,7 @@ public static class FieldingResolver
         var transfer = coeff.ThrowTransferSeconds * TransferHandFactor(infielder.Attributes, runningThrow, coeff)
                        + coeff.ChargeThrowPenaltySeconds * chargeFrac
                        - (IsBareHand(runningThrow, path.HorizontalSpeedAt(fieldTimeRaw), coeff) ? coeff.BareHandTransferSavingSeconds : 0.0);
-        if (path.MaxBounceApexM < coeff.BouncerApexThresholdM && DiveOf(infielder, InfielderReachLeftM(infielder, path, coeff), CatchRunVelocity(infielder, catchPoint, fieldTimeRaw - SoftGrounderReadSeconds(path, coeff)),
+        if (path.MaxBounceApexM < coeff.BouncerApexThresholdM && DiveOf(infielder, InfielderReachLeftM(infielder, path, coeff), CatchRunVelocity(infielder, catchPoint, fieldTimeRaw - ReadSecondsFor(infielder, SoftGrounderReadSeconds(path, coeff))),
                 catchPoint, path.HeightAt(fieldTimeRaw), throwDist, coeff) == InfieldDive.GetUp) transfer += coeff.DiveGetUpSeconds;
         var handleJitter = ExpectedHandleJitterSeconds(coeff);
         var throwScatterBias = coeff.ThrowErrorBaseProb > 0.0 ? ThrowScatterCenteredBiasSeconds(throwAccuracy, coeff) : 0.0;
