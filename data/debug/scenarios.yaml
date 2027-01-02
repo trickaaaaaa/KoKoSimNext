@@ -1388,3 +1388,45 @@ scenarios:
     top: true
     outs: 0
     seed: 363600706
+
+  # ── 内野手が弾いた球を拾い直して一塁アウト・一塁手が送球を捕り損ねる（issue #3641）。1番打者の初球（FumbleThrowScenarioTests が見張る） ──
+  - id: fumble-out-short-lab
+    name: 守備検証・ショートが弾いて拾い直し、一塁アウト（送球36m・1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 364105372
+  - id: fumble-out-third-lab
+    name: 守備検証・サードが弾いて拾い直し、一塁アウト（送球39m・1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 364107443
+  - id: fumble-out-second-lab
+    name: 守備検証・セカンドが弾いて拾い直し、一塁アウト（送球23m・1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 364110692
+  - id: fumble-out-pitcher-lab
+    name: 守備検証・投手が弾いて拾い直し、一塁アウト（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 364130811
+  - id: fumble-first-receive-lab
+    name: 守備検証・一塁手が送球を捕り損ね、拾って投手へ返す（1回表無死）
+    away: { school: "AI:tier=C", score: 0 }
+    home: { school: "AI:tier=C", score: 0 }
+    inning: 1
+    top: true
+    outs: 0
+    seed: 364100609

@@ -1750,8 +1750,15 @@ public static partial class TimelineBuilder
         return Math.Max(ideal, startAt + CoverRunSeconds(f.Location, to, f.Attributes.SprintSpeedMps));
     }
 
-    /// <summary>失策球の返球を握り替える間[s]（表示専用の演出値）。</summary>
+    /// <summary>弾いた球を拾い直してアウトにする絵で、球がこぼれる距離の上限[m]（足元。表示専用・issue #3641）。</summary>
+    private const double FumbleAtFeetM = 0.8;
+
+    /// <summary>失策球を拾ってすぐ投げる間[s]（表示専用の演出値）。アウトに間に合わせる送球と、「まだ走っている走者がいるか」を見る時刻に使う。</summary>
     private const double ErrorReturnTransferSeconds = 0.25;
+
+    /// <summary>失策球を拾って、急がずに返す間[s]（表示専用）。判定の握り替え（<see cref="FieldingCoefficients.ThrowTransferSeconds"/>）と同じ。
+    /// 0.25秒だと、投げる動き（球が離れるまで0.76秒・速回しでも0.48秒）が間に合わず、拾った瞬間に球が飛び出した（issue #3641）。</summary>
+    private const double ErrorReturnHandlingSeconds = 0.70;
 
     /// <summary>失策球を投手へ返してよい「マウンドに居る」とみなす半径[m]（マウンド接地半径 2.74m と同程度）。</summary>
     private const double ErrorReturnPitcherOnMoundM = 3.0;
@@ -1887,8 +1894,8 @@ public static partial class TimelineBuilder
             // 拾い直せず確定した捕球ミス（issue #1733）: 判定は「拾い直し＋握り替え・もたつき＋飛翔」でも一塁に間に合わないと
             // 決めている。投げ始めを拾った直後（0.25秒）にすると、判定が間に合わないと言った一塁へ投げれば間に合う絵になる。
             // 判定が払った手間と同じだけ構えてから投げる＝先の塁も、一塁へ投げたら遅いのと同じ時計で描く。
-            var leadT0 = play.ErrorKind == FieldingErrorKind.Catch && play.CatchErrorHandlingSeconds is { } handling
-                ? Math.Max(t0, pickAt + handling) : t0;
+            var leadT0 = pickAt + (play.ErrorKind == FieldingErrorKind.Catch && play.CatchErrorHandlingSeconds is { } handling
+                ? Math.Max(ErrorReturnTransferSeconds, handling) : ErrorReturnHandlingSeconds);
             var leadTo = BasePoint(field, lead.BaseName);
             var leadRole = CoverRoleAt(timeline, leadTo, DefaultBaseGuard(lead.BaseName));
             var ballLead = new List<BallSegment>(timeline.Ball);
@@ -1917,7 +1924,7 @@ public static partial class TimelineBuilder
             }
             var end = heldFrom;
             // プレーが止まってから投手へ返す（受け手が持ち直す間を置く）。投手がマウンドに居ないなら返さない
-            var backT0 = Math.Max(heldFrom + ErrorReturnTransferSeconds, AllRunnersStoppedAt(timeline) + ErrorReturnTransferSeconds);
+            var backT0 = Math.Max(heldFrom + ErrorReturnHandlingSeconds, AllRunnersStoppedAt(timeline) + ErrorReturnTransferSeconds);
             var pitcherHome = Distance(FielderPositionAt(timeline, FieldPosition.Pitcher, backT0), Mound) < ErrorReturnPitcherOnMoundM;
             if (pitcherHome && holder != FieldPosition.Pitcher && Distance(holderAt, Mound) >= 5.0)
             {
@@ -1938,6 +1945,7 @@ public static partial class TimelineBuilder
 
         // 投手のお手玉＝拾った本人が投手。自分から自分へは投げないし、他所へ投げる理由も無い＝そのまま持っている。
         if (fromRole == FieldPosition.Pitcher) return timeline;
+        t0 = pickAt + ErrorReturnHandlingSeconds;   // 誰も走っていない＝急がずに返す
         var deep = Distance(Home, from) > FieldGeometry.OutfieldBoundaryM;
         // 投手がマウンドを離れている（本塁バックアップ・一塁カバー・戻りの途中）なら投手へは返さない。
         // 送球が着く頃の位置ではなく**投げ始めの位置**で見る＝実物の野手も「いま居る人」へ投げる。

@@ -146,9 +146,9 @@ public sealed class ErrorPickupThrowTests
         Assert.True(toFirstArrive > batterArrive, $"前提: 手間ぶん払った一塁送球は打者の到達に間に合わない（送球{toFirstArrive:F2} 打者{batterArrive:F2}）");
     }
 
-    /// <summary>手間が無い（判定がお手玉の回収レースを持たない失策）なら従来どおり拾った直後に投げる。</summary>
+    /// <summary>手間が無い（判定がお手玉の回収レースを持たない失策）なら、判定の握り替えと同じ間を置いて投げる（0.25秒だと投げる動きが間に合わない・issue #3641）。</summary>
     [Fact]
-    public void ErrorWithoutHandling_KeepsTheShortTransfer()
+    public void ErrorWithoutHandling_TakesAnOrdinaryTransfer()
     {
         var play = ShortstopBobble();
         var before = Build(play);
@@ -162,7 +162,7 @@ public sealed class ErrorPickupThrowTests
 
         var tl = TimelineBuilder.AppendErrorReturnThrow(before, play, Field);
         var toThird = tl.Ball.Skip(before.Ball.Count).First();
-        Assert.Equal(pick + 0.25, toThird.T0, 6);
+        Assert.Equal(pick + new FieldingCoefficients().ThrowTransferSeconds, toThird.T0, 6);
     }
 
     /// <summary>拾った時点で全員止まっている → 従来どおり1本で投手へ返す。</summary>
