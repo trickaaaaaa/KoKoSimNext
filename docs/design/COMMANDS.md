@@ -20,6 +20,8 @@ dotnet run --project engine/KokoSim.Balance -c Release -- \
   ability-sweep --pairs --extremes --games 500 --report out/ability-pairs.md  # 組み合わせの四隅（yaml の pairs）と極端な値（表示1/99）の章だけ出す（設計書25 段階5）
 dotnet run --project engine/KokoSim.Balance -c Release -- \
   ability-readability --games 500 --report out/ability-readability.md  # 主指標を何年で読めるか・ほかの能力との混ざり（約8分・設計書25 段階6）
+  trait-talk-probe --teams 60 --games 48   # 特徴の会話の目印の候補が、翌年も同じ側に出るか（約1分・設計書24 §14.3）
+  trait-talk --schools 12 --fame 50 --opponent 50   # 育てながら3年、会話が年に何回・どの話題で出て、能力と合っているか（約20秒）
 dotnet run --project engine/KokoSim.Balance -c Release -- \
   monkey --seed 42 --minutes 1 --report out/monkey.md  # 乱打して壊れ方を探す（試合・セーブ・全国・設計書26・issue #2077）。--replay mk1:... で1件を再現
 ```

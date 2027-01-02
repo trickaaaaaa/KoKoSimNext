@@ -230,6 +230,9 @@ namespace KokoSim.Unity.Shell
         /// </summary>
         public AnalyticsEventStore Analytics { get; private set; } = new AnalyticsEventStore();
 
+        /// <summary>成績から見える特徴の会話を話した記録（issue #3672）。</summary>
+        public List<TraitTalkRecord> TraitTalks { get; private set; } = new List<TraitTalkRecord>();
+
         /// <summary>いま解いている自校の一戦の入力の控え（<see cref="PlayerMatchResolver"/> が積み、終局の記録が取り出す）。</summary>
         public PendingOwnReplay PendingReplay { get; set; }
 
@@ -2218,6 +2221,7 @@ namespace KokoSim.Unity.Shell
             MatchReplays.Prune(Year);   // 古い試合と、今の版で再生できない試合は保存の前に落とす（MatchReplayPolicy・issue #1580・#2493）
             s.MatchReplays = MatchReplays;
             s.Analytics = Analytics;
+            s.TraitTalks = new List<TraitTalkRecord>(TraitTalks);
             s.Tournament = CaptureTournament();
             s.Koshien = CaptureSpectatedKoshien();
             s.Senbatsu = CaptureSpectatedSenbatsu();
@@ -2368,6 +2372,7 @@ namespace KokoSim.Unity.Shell
             MatchHistory = s.MatchRecords;
             MatchReplays = s.MatchReplays ?? new MatchReplayBook();
             Analytics = s.Analytics ?? new AnalyticsEventStore();
+            TraitTalks = s.TraitTalks ?? new List<TraitTalkRecord>();
             ClearTransient();
             LastLineup = s.LastLineup;   // ClearTransient の後（一時状態と違いセーブに載る＝ロードで戻す）
             LastPracticeBLineup = s.LastPracticeBLineup;
@@ -2480,6 +2485,7 @@ namespace KokoSim.Unity.Shell
             MatchHistory = new MatchRecordBook();
             MatchReplays = new MatchReplayBook();
             Analytics = new AnalyticsEventStore();
+            TraitTalks = new List<TraitTalkRecord>();
             PendingReplay = null;
             Year = 1;
             MomentumLevel = 0;
