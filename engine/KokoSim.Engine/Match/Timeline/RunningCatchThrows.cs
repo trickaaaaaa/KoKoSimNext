@@ -5,42 +5,45 @@ using KokoSim.Engine.Match.Field;
 namespace KokoSim.Engine.Match.Timeline;
 
 /// <summary>
-/// 下がりながら捕った外野手の、次の送球の起点をそろえる（issue #3651・表示専用・乱数不使用の純関数）。
+/// 走りながら捕った外野手の、次の送球に合わせた仕上げ（issue #3651・表示専用・乱数不使用の純関数）。
 /// 捕った後に勢いのまま数歩運ぶ（<see cref="MoveProfile.RunOut"/>）ので、球は捕った場所でなく止まった場所から投げる。
+/// 運び終わる前に投げる打球（飛び出した走者を刺す送球は、捕って0.30秒後）は、走りながら捕らず、先に着いて止まって捕る
+/// ＝全力で走ったまま捕って、0.3秒で止まって投げるのは人には無理。
 /// 送球は捕球の後に別々の所（犠牲フライ・タッチアップ・返球）で積まれるため、絵のデータの仕上げで1か所にまとめて直す。
-/// 投げ始め・着く時刻は変えない。
+/// 捕る時刻と場所・投げ始め・着く時刻は変えない。
 /// </summary>
 public static class RunningCatchThrows
 {
-    /// <summary>すぐ投げるとき、投げ始めの何秒前までに止まるか・それでも運ぶ最短の秒。</summary>
-    private const double StopBeforeThrowSeconds = 0.05, MinCarrySeconds = 0.30;
+    /// <summary>投げ始めの何秒前までに運び終えるか・先に着いて待つ秒の上限（捕球の余裕がそれより短ければ、余裕のぶんだけ）。</summary>
+    private const double StopBeforeThrowSeconds = 0.05, MaxWaitSeconds = 0.30;
 
     public static PlayTimeline Apply(PlayTimeline t)
     {
         if (FindCarry(t) is not { } c) return t;
-        var (stopAt, stop) = (c.StopAt, c.StopPoint);
-        var moves = t.Moves;
-        // 運び終わる前に投げるなら、捕った瞬間の速さのまま減速を早めて、投げ始めまでに止まる
-        foreach (var b in t.Ball)
-        {
-            if (!IsNextBall(b, c)) continue;
-            var until = Math.Max(c.CaughtAt + MinCarrySeconds, b.T0 - StopBeforeThrowSeconds);
-            if (until >= stopAt - 1e-9) break;
-            var k = (until - c.CaughtAt) / (stopAt - c.CaughtAt);
-            (stopAt, stop) = (until, new TimelinePoint(c.BodyPoint.X + (stop.X - c.BodyPoint.X) * k, c.BodyPoint.Z + (stop.Z - c.BodyPoint.Z) * k));
-            var m = new List<FielderMove>(moves);
-            m[c.Index] = m[c.Index] with { T1 = stopAt, To = stop };
-            moves = m;
-            break;
-        }
         List<BallSegment>? ball = null;
         for (var i = 0; i < t.Ball.Count; i++)
         {
             if (!IsNextBall(t.Ball[i], c)) continue;
+            if (t.Ball[i].T0 - StopBeforeThrowSeconds < c.StopAt) return WaitUnderIt(t, c);
             ball ??= new List<BallSegment>(t.Ball);
-            ball[i] = t.Ball[i] with { From = stop };
+            ball[i] = t.Ball[i] with { From = c.StopPoint };
         }
-        return ball is null ? t : t with { Ball = ball, Moves = moves };
+        return ball is null ? t : t with { Ball = ball };
+    }
+
+    /// <summary>走りながら捕るのをやめ、捕球の余裕のぶんだけ先に着いて止まる形へ戻す。</summary>
+    private static PlayTimeline WaitUnderIt(PlayTimeline t, Found c)
+    {
+        var moves = new List<FielderMove>(t.Moves.Count);
+        for (var i = 0; i < t.Moves.Count; i++)
+        {
+            if (i == c.Index) continue;
+            var m = t.Moves[i];
+            if (m.Role == c.Role && m.Profile == MoveProfile.RunIn && Math.Abs(m.T1 - c.CaughtAt) < 1e-6)
+                m = m with { T1 = c.CaughtAt - Math.Min(MaxWaitSeconds, t.CatchMarginSeconds ?? 0.0), Profile = MoveProfile.Trapezoid };
+            moves.Add(m);
+        }
+        return t with { Moves = moves };
     }
 
     /// <summary>その外野手が、捕った場所から投げる（持って運ぶ）区間か。</summary>
@@ -51,7 +54,7 @@ public static class RunningCatchThrows
     internal readonly record struct Found(
         int Index, FieldPosition Role, double CaughtAt, double StopAt, TimelinePoint CaughtPoint, TimelinePoint BodyPoint, TimelinePoint StopPoint);
 
-    /// <summary>下がりながら捕って運んだ区間。無ければ null。</summary>
+    /// <summary>走りながら捕って運んだ区間。無ければ null。</summary>
     internal static Found? FindCarry(PlayTimeline t)
     {
         if (t.CatchMarginSeconds is not >= 0.0) return null;

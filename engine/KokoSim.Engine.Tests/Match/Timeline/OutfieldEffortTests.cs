@@ -81,28 +81,57 @@ public sealed class OutfieldEffortTests
         Assert.True(legs[1].To.Z < FenceM - 0.9);  // フェンスへ入らない
     }
 
-    /// <summary>余裕のあるフライ・前へ走るフライ・フェンスのすぐ前のフライは、従来どおり先に着いて待つ。</summary>
+    /// <summary>ぎりぎりで間に合う前・斜め前のフライも、止まらずに捕って、走ってきた向きへ数歩運ぶ（オーナー要望 2027-01-02）。</summary>
+    [Theory]
+    [InlineData(50.0, 8.0)]
+    [InlineData(46.0, 22.0)]
+    public void BarelyReachedFlyInFrontOfHim_IsCaughtOnTheRun(double beforeFenceM, double x)
+    {
+        var tl = Build(Caught(FenceM - beforeFenceM, margin: 0.2, landingX: x)); var legs = Legs(tl);
+        Assert.Equal(new[] { MoveProfile.RunIn, MoveProfile.RunOut }, legs.Select(l => l.Profile));
+        Assert.Equal(LandAt, legs[0].T1, 6);
+        Assert.True(legs[1].To.Z < legs[0].To.Z, "前へ運んでいない");
+        var from = tl.FielderStarts![FieldPosition.CenterField];   // 走ってきた向きのまま
+        double ax = legs[0].To.X - from.X, az = legs[0].To.Z - from.Z, bx = legs[1].To.X - legs[0].To.X, bz = legs[1].To.Z - legs[0].To.Z;
+        Assert.True(ax * bx + az * bz > 0.999 * System.Math.Sqrt(ax * ax + az * az) * System.Math.Sqrt(bx * bx + bz * bz));
+    }
+
+    /// <summary>余裕のあるフライ・フェンスのすぐ前のフライは、従来どおり先に着いて待つ。</summary>
     [Theory]
     [InlineData(12.0, 1.2)]
-    [InlineData(50.0, 0.2)]
+    [InlineData(50.0, 1.2)]
     [InlineData(1.2, 0.2)]
     public void OtherCaughtFlies_StillWaitUnderTheBall(double beforeFenceM, double margin)
         => Assert.DoesNotContain(Legs(Build(Caught(FenceM - beforeFenceM, margin))), l => l.Profile == MoveProfile.RunOut);
 
-    /// <summary>すぐ投げるときは、投げ始めまでに止まり、止まった所から投げる。投げ始め・着く時刻は変えない。</summary>
-    [Fact]
-    public void ThrowAfterARunningCatch_StartsWhereHeStopped()
+    private static (PlayTimeline Before, PlayTimeline After, BallSegment Thrown) ThrowAfter(double seconds)
     {
         var tl = Build(Caught(FenceM - 12.0, margin: 0.2));
         var at = tl.Ball.First(b => b.Kind == BallSegmentKind.Flight).To;
-        var thrown = new BallSegment { Kind = BallSegmentKind.Throw, T0 = LandAt + 0.5, T1 = LandAt + 2.5, From = at, To = new TimelinePoint(0, 38.8), FromRole = FieldPosition.CenterField };
-        var got = RunningCatchThrows.Apply(tl with { Ball = tl.Ball.Append(thrown).ToArray() });
-        var stop = Legs(got)[1];
+        var thrown = new BallSegment { Kind = BallSegmentKind.Throw, T0 = LandAt + seconds, T1 = LandAt + seconds + 2.0, From = at, To = new TimelinePoint(0, 38.8), FromRole = FieldPosition.CenterField };
+        return (tl, RunningCatchThrows.Apply(tl with { Ball = tl.Ball.Append(thrown).ToArray() }), thrown);
+    }
+
+    /// <summary>運び終えてから投げるときは、止まった所から投げる。投げ始め・着く時刻は変えない。</summary>
+    [Fact]
+    public void ThrowAfterARunningCatch_StartsWhereHeStopped()
+    {
+        var (before, got, thrown) = ThrowAfter(1.0);
+        Assert.Equal(Legs(before), Legs(got));
         var ball = got.Ball.Last();
-        Assert.Equal(stop.To, ball.From);
-        Assert.True(stop.T1 <= ball.T0 + 1e-9, "投げ始めまでに止まっていない");
+        Assert.Equal(Legs(got)[1].To, ball.From);
         Assert.Equal((thrown.T0, thrown.T1, thrown.To), (ball.T0, ball.T1, ball.To));
-        Assert.True(stop.To.Z < Legs(tl)[1].To.Z);
+    }
+
+    /// <summary>捕って0.3秒で投げる打球（飛び出した走者を刺す送球）は、走りながら捕らない。余裕のぶん先に着いて止まり、捕った所から投げる。</summary>
+    [Fact]
+    public void QuickThrow_IsCaughtStanding()
+    {
+        var (before, got, thrown) = ThrowAfter(0.30);
+        var run = Assert.Single(Legs(got));
+        Assert.Equal((MoveProfile.Trapezoid, Legs(before)[0].To), (run.Profile, run.To));
+        Assert.Equal(LandAt - 0.2, run.T1, 6);
+        Assert.Equal(thrown, got.Ball.Last());
     }
 
     /// <summary>実際の試合（40試合）: 落ちる瞬間に落下点で止まって待つ・約1秒立ち止まってから走り出す、が無い。下がりながら捕る場面はある。</summary>
@@ -131,7 +160,7 @@ public sealed class OutfieldEffortTests
         Assert.True(missed > 200);
         Assert.True(waiting <= missed * 0.005, $"落下点で待っているのに捕らない {waiting}/{missed}");
         Assert.Equal(0, lateStart);
-        Assert.InRange(onTheRun / (double)games, 0.8, 4.0);
+        Assert.InRange(onTheRun / (double)games, 1.5, 7.0);   // 前・斜め前も走りながら捕るようにして 2.9→5.4回（全員50の試合）
     }
 
     private static double Dist(TimelinePoint a, TimelinePoint b) => Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));

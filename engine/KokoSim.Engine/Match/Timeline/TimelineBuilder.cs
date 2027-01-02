@@ -4735,9 +4735,10 @@ public static partial class TimelineBuilder
     private const double RunningCatchMinRunM = 5.0, RunningCatchMaxCarryM = 2.5, RunningCatchMaxCarrySeconds = 0.7, RunningCatchWallRoomM = 1.0;
 
     /// <summary>
-    /// ぎりぎりで間に合う外野フライを、止まらずに下がりながら捕る（issue #3651・オーナー要望 2027-01-02・表示専用）。
+    /// ぎりぎりで間に合う外野フライを、止まらずに走りながら捕る（issue #3651・オーナー要望 2027-01-02・表示専用）。
+    /// 最初は後ろへ走るときだけだった。前・斜め前へ走るときも同じ形にした（オーナー要望 2027-01-02）。
     /// 以前は捕れるフライの全部が、捕る0.2秒以上前に着いて止まって待つ絵だった。捕る時刻と場所は判定のまま。
-    /// 捕った後は勢いのまま数歩運んで止まる。後ろ（本塁から離れる向き）へ走るときだけ。落球も同じ走り方＝落とす前に分からない。
+    /// 捕った後は勢いのまま数歩運んで止まる。落球も同じ走り方＝落とす前に分からない。
     /// </summary>
     private static (FielderMove Run, FielderMove Carry)? PlanRunningFlyCatch(
         FieldingPlay play, double catchAt, TimelinePoint target, TimelinePoint from, double speed, double startT,
@@ -4747,10 +4748,8 @@ public static partial class TimelineBuilder
         if (play.Result != BattedBallResult.Out && !(play.Result == BattedBallResult.Error && play.ErrorKind == FieldingErrorKind.Catch)) return null;
         if (play.CatchMarginSeconds is not { } margin || margin < 0.0 || margin >= RunningCatchMarginSeconds) return null;
         var dist = Distance(from, target);
-        var fromR = Math.Sqrt(from.X * from.X + from.Z * from.Z);
-        if (dist < RunningCatchMinRunM || fromR < 1e-6 || catchAt - startT <= 0.5) return null;
+        if (dist < RunningCatchMinRunM || catchAt - startT <= 0.5) return null;
         double ux = (target.X - from.X) / dist, uz = (target.Z - from.Z) / dist;
-        if (ux * from.X / fromR + uz * from.Z / fromR <= 0.0) return null;   // 前へ走って捕るのは従来どおり
         var to = StopWithinReach(from, target, speed * (catchAt - startT), reachM);
         var vEnd = Distance(from, to) / (catchAt - startT) * Playback.PlaybackEvaluator.PeakSpeedFactor(MoveProfile.RunIn);
         var carry = Math.Min(Math.Min(RunningCatchMaxCarryM, wallClearanceM - RunningCatchWallRoomM), vEnd * RunningCatchMaxCarrySeconds / 2);

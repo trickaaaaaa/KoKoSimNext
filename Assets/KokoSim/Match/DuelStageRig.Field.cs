@@ -281,6 +281,7 @@ namespace KokoSim.Unity.Match
             HomeTagLeavePlace(a, ref x, ref z); // 本塁で触った捕手: 触った所から続ける
             CatcherThrowPlace(a, ref x, ref z); // 捕手の送球: 収録の通りに踏み出す
             StepPlace(a, ref x, ref z);         // 走り抜けて塁を踏む: 球の少し外野側を通る
+            RunFlyPlace(a, ref x, ref z);       // 走りながら捕る外野手: 球の半歩手前を通る
             var step = StepThrowShiftNow(a);      // 二塁を踏みながら投げる遊撃手: 軸足をベースに置いたまま投げる
             x += step.x;
             z += step.y;
@@ -1694,14 +1695,20 @@ namespace KokoSim.Unity.Match
 
         /// <summary>走る向きから見て、球が左手側（左投げは裏返る）から来るか。</summary>
         private bool BallOnLeftWhenRunning(PlaybackPlay play, FieldPosition who, float t, PlaybackBallSegment seg, double tEnd)
+            => BallAngleWhenRunning(play, who, t, seg, tEnd) * ClipSideSign(who) > 0f;
+
+        /// <summary>走る向きと、球が来る向きの差[度]がこれより小さければ、正面から来る球として捕る。</summary>
+        private const float RunningFlyFrontDeg = 62f;
+
+        /// <summary>走る向きから見た、球が来る向き[度]（0＝正面・＋＝左手側）。</summary>
+        private static float BallAngleWhenRunning(PlaybackPlay play, FieldPosition who, float t, PlaybackBallSegment seg, double tEnd)
         {
             var pa = PlaybackEvaluator.FielderAt(play, who, t - LocoSampleDt).Pos;
             var pb = PlaybackEvaluator.FielderAt(play, who, t + LocoSampleDt).Pos;
             var end = seg.At(tEnd);
             var back = seg.At(System.Math.Max(0.0, tEnd - 0.1));
-            float ang = Vector2.SignedAngle(
+            return Vector2.SignedAngle(
                 new Vector2((float)(pb.X - pa.X), (float)(pb.Y - pa.Y)), new Vector2((float)(back.X - end.X), (float)(back.Y - end.Y)));
-            return ang * ClipSideSign(who) > 0f;
         }
 
         /// <summary>走りながら掬う外野ゴロの捕球の収録の候補（issue #1079・見比べで選ぶ）。</summary>
@@ -1815,6 +1822,8 @@ namespace KokoSim.Unity.Match
             public bool SkipClip;
             /// <summary>素手でつかむ予定か（issue #3291）。収録もグラブの寄せも使わず、走りの段のまま（<see cref="PoseBareHand"/>）。</summary>
             public bool BareHand;
+            /// <summary>走りながら捕る外野フライ（脚は走りのまま・DuelStageRig.RunningFly.cs）。</summary>
+            public bool RunFly;
             /// <summary>外野手のファンブルで弾く瞬間か（issue #2393）。球はグラブから跳ねて落ち、こぼれた球を追うなら走りの段へ返す。</summary>
             /// <summary>フェンスの前で跳んで届かなかった芝居（issue #3651）。</summary>
             public bool WallLeap;
@@ -2026,7 +2035,7 @@ namespace KokoSim.Unity.Match
         private void BuildFieldCatchPlan(PlaybackPlay play)
         {
             _stretch = default;
-            _catchEvents.Clear();
+            _catchEvents.Clear(); _rf = default;
             _outfieldFumbleAt = float.PositiveInfinity;
             _missDiag = null;
             // プレーごとの実測（撮影レシピ probes: FieldDiveDiag が読む）。送球前の横歩きで2回組むプレーでも、そのプレーだけの数になるよう頭で戻す（#3027）
@@ -2476,15 +2485,23 @@ namespace KokoSim.Unity.Match
                 if (stepOn) { pt = new Vector3((float)end.X, _step.BallH, (float)end.Y); bodyShift = Vector2.zero; pulled = 0f; lineOff = 0f; }
                 bool ofFumble = kind == FieldCatchKind.Fumble && play.Fumbled && !isThrow && !missBy.HasValue && IsOutfield(who);
                 if (ofFumble) _outfieldFumbleAt = tc;
+                bool runFly = runningFly && (kind == FieldCatchKind.Catch || kind == FieldCatchKind.Drop);
+                if (runFly)
+                {
+                    var before = seg.At(System.Math.Max(0.0, tLocal - 0.06)); var atEnd = seg.At(tLocal);
+                    PlanRunningFly(play, who, tc, ref pt, new Vector3((float)(before.X - atEnd.X), (float)(before.H - atEnd.H), (float)(before.Y - atEnd.Y)));
+                    runFly = _rf.On;
+                }
                 _catchEvents.Add(new FieldCatchEvent
                 {
                     OutfieldFumble = ofFumble,
                     WallLeap = kind == FieldCatchKind.DiveMiss && play.WallLeapBy == who,
                     BareHand = bareHand,
-                    SkipClip = bareHand || stepOn,
+                    SkipClip = bareHand || stepOn || runFly,
+                    RunFly = runFly,
                     ChaseAt = ofFumble ? FumbleChaseStart(play, who, tc) : 0f,
                     PopS = FumblePopS,
-                    BodyShift = bodyShift,
+                    BodyShift = runFly ? Vector2.zero : bodyShift,
                     LineOffM = lineOff,
                     RunThrough = runThroughCatch,
                     Rolling = rollingCatch,
@@ -2974,7 +2991,7 @@ namespace KokoSim.Unity.Match
                     // 飛び込みの尻尾に食い込む回収。**クリップは譲る**（倒れたまま掴む絵）が、
                     // 球はこの予定のものなので狙点とIKはそのまま生かす
                     FielderMotion sk;
-                    if (!e.BareHand && _loco.TryGetValue(e.Pos, out sk))
+                    if (!e.BareHand && !e.RunFly && _loco.TryGetValue(e.Pos, out sk))
                     {
                         sk.CatchEvent = i;
                         _loco[e.Pos] = sk;
@@ -4698,7 +4715,7 @@ namespace KokoSim.Unity.Match
             if (!play.Moves.TryGetValue(who, out segs) || segs == null) return catchAt;
             float floor = catchAt;
             foreach (var m in segs)
-                if ((m.Profile == MoveProfile.RunOut && Mathf.Abs((float)m.T0 - catchAt) < 0.05f
+                if ((m.Profile == MoveProfile.RunOut && (float)m.T0 - catchAt is > -0.05f and < 0.3f   // 飛球は、捕る時刻を球がグラブの高さを通る時刻まで遡らせている
                         // こぼした球を拾って戻る外野手（issue #2393）も、戻り終えてから投げる
                         || play.Fumbled && IsOutfield(who) && (float)m.T0 >= catchAt - 1e-3f)
                     && (float)m.T1 <= beforeT + 1e-4f)
@@ -7186,7 +7203,7 @@ namespace KokoSim.Unity.Match
             if (_fieldPlay == null) return;
             _fieldPlay = null;
             _fieldPlan = null; EndStealCamera(); EndBackstop(); EndFoulGesture();
-            EndRunningThrowOverlay();
+            EndRunningThrowOverlay(); _rf = default;
             if (_rt.Active && FielderActor(_rt.Who) is { } rtDone) rtDone.LoopCarry = false;
             if (_step.Active && FielderActor(_step.Who) is { } stepped) stepped.LoopCarry = false;
             _step = default; _reach = default; _rt = RunningThrowPath.Plan.None; _sl = null; EndHomePlay();
@@ -7374,6 +7391,7 @@ namespace KokoSim.Unity.Match
             }
             else PoseRunningThrow(t);    // 収録の切り替えで骨が書き直されたコマにも当てる
             PoseSlideStop(t);    // 逆シングルのスライディング捕球
+            PoseRunningFly(t);   // 走りながら捕る外野手: 体・グラブ・顔
             PoseStepOnBag(t);    // 走り抜けながらすくい、塁を踏む
             PoseGloveReach(t);   // 届かない内野手が、走りながらグラブを出す
             PoseStepThrow(t);    // 二塁を踏みながら投げる遊撃手（軸足をベースに固定する）
