@@ -265,6 +265,8 @@ public sealed record PlaybackPlay
     /// <summary>ファウルの見せ方（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.FoulView"/> の写し。issue #1074）。
     /// None 以外なら対決ビューのままにせず守備ビューで見せる。</summary>
     public KokoSim.Engine.Match.Fielding.FoulViewKind FoulView { get; init; }
+    /// <summary>ファウルがバックネットに当たった時刻・点・高さ[m]（<see cref="KokoSim.Engine.Match.Timeline.PlayTimeline.BackstopHit"/> の写し）。</summary>
+    public (double T, PlaybackVec At, double HeightM)? BackstopHit { get; init; }
     public IReadOnlyList<PlaybackCaption> Caps { get; init; } = Array.Empty<PlaybackCaption>();
     /// <summary>判定イベント列（Issue #260）。<see cref="PlaybackEvaluator.JudgementAt"/> の単一ソース。</summary>
     public IReadOnlyList<PlaybackJudgement> Judgements { get; init; } = Array.Empty<PlaybackJudgement>();

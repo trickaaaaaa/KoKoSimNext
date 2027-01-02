@@ -332,8 +332,11 @@ public static partial class TimelineBuilder
             landing = new TimelinePoint(v.X * DisplayFoulRollSpeedFactor * DisplayFoulRollSeconds, v.Z * DisplayFoulRollSpeedFactor * DisplayFoulRollSeconds);
             landAt = ContactAt + DisplayFoulRollSeconds;
         }
+        var held = new FoulRunners(runnerOnFirst, runnerOnSecond, runnerOnThird, fullCount, runners0, baserunning);
+        if (chase is null && BackstopHitOf(ball, aero, field) is { } net) return BuildBackstopFoul(ball, net, field, held);
         var view = FoulView.Classify(ball.BearingDeg, FoulView.AlongLine(landing.X, landing.Z), chase, field, coeff);
         if (displayOnly || (view == FoulViewKind.ChasedFly && chase is null)) view = FoulViewKind.None;
+        if (view == FoulViewKind.LineFoul) return BuildLineFoul(ball, ground, coeff, field, chase!, held);
 
         var segments = new List<BallSegment>
         {
@@ -359,10 +362,15 @@ public static partial class TimelineBuilder
             // 出発点は判定が距離を測った実際の守備位置（陣形で動いていれば標準位置と違う）。
             var c = chase!;
             starts = new Dictionary<FieldPosition, TimelinePoint>(starts) { [c.Role] = new(c.StartX, c.StartZ) };
-            var arrive = landAt + c.LateSeconds;
+            var arrive = landAt + c.LateSeconds; var chaseTo = landing;
+            if (c.LateSeconds > coeff.FoulViewChaseSeconds)
+            {   // とても間に合わない線ぎわの飛球は、落ちた少し後まで追って止まる（issue #3675）
+                var quit = landAt + ChasedFlyQuitSeconds; var k = (quit - ContactAt) / (arrive - ContactAt); arrive = quit;
+                chaseTo = new TimelinePoint(c.StartX + (landing.X - c.StartX) * k, c.StartZ + (landing.Z - c.StartZ) * k);
+            }
             moves.Add(new FielderMove
             {
-                Role = c.Role, T0 = ContactAt, T1 = arrive, To = landing, Task = FielderTask.Chase,
+                Role = c.Role, T0 = ContactAt, T1 = arrive, To = chaseTo, Task = FielderTask.Chase,
                 Profile = MoveProfile.RunIn,
             });
             end = Math.Max(end, arrive);
@@ -390,23 +398,7 @@ public static partial class TimelineBuilder
         // 着地後の一呼吸（対決ビュー復帰までの間）。守備ビューで見せるファウルは行方を見届ける間を長めに取る
         var duration = end + (view == FoulViewKind.None ? 0.6 : 1.2);
 
-        var runners = new List<RunnerLeg>();
-        void Held(bool occupied, int b, string label)
-        {
-            if (!occupied) return;
-            var pt = BasePoint(field, BaseName(b));
-            if (fullCount.From(b))
-            {
-                var on = runners0 is { } o ? b switch { 1 => o.First, 2 => o.Second, _ => o.Third } : null;
-                AppendFoulReturnLegs(runners, on ?? new Player(), b, label, fullCount, field, baserunning ?? new BaserunningCoefficients(),
-                    foulKnownAt: Math.Min(landAt, end), duration);
-                return;
-            }
-            runners.Add(new RunnerLeg { Label = label, T0 = 0, T1 = duration, From = pt, To = pt, OutAtEnd = false });
-        }
-        Held(runnerOnFirst, 1, "走一");
-        Held(runnerOnSecond, 2, "走二");
-        Held(runnerOnThird, 3, "走三");
+        var runners = held.Legs(field, foulKnownAt: Math.Min(landAt, end), duration);
 
         return new PlayTimeline
         {

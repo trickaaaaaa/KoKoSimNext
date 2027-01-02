@@ -8,6 +8,31 @@ namespace KokoSim.Engine.Match.Timeline;
 
 public static partial class TimelineBuilder
 {
+    /// <summary>ファウルの再生に載せる走者（塁と、投球と同時に走っていた分）。</summary>
+    private readonly record struct FoulRunners(
+        bool First, bool Second, bool Third, PitchStartRunners FullCount, RunnersOnBase? Who, BaserunningCoefficients? Baserunning)
+    {
+        /// <summary>塁に立ったままの走者と、走り出してから戻る走者のレッグ。</summary>
+        public List<RunnerLeg> Legs(FieldGeometry field, double foulKnownAt, double duration)
+        {
+            var legs = new List<RunnerLeg>();
+            for (var b = 1; b <= 3; b++)
+            {
+                if (!(b switch { 1 => First, 2 => Second, _ => Third })) continue;
+                var label = b switch { 1 => "走一", 2 => "走二", _ => "走三" };
+                if (FullCount.From(b))
+                {
+                    var on = Who is { } o ? b switch { 1 => o.First, 2 => o.Second, _ => o.Third } : null;
+                    AppendFoulReturnLegs(legs, on ?? new Player(), b, label, FullCount, field, Baserunning ?? new BaserunningCoefficients(), foulKnownAt, duration);
+                    continue;
+                }
+                var pt = BasePoint(field, BaseName(b));
+                legs.Add(new RunnerLeg { Label = label, T0 = 0, T1 = duration, From = pt, To = pt, OutAtEnd = false });
+            }
+            return legs;
+        }
+    }
+
     /// <summary>ファウルと分かってから、走者が足を止めるまで[s]。</summary>
     private const double FoulStopSeconds = 0.35;
 

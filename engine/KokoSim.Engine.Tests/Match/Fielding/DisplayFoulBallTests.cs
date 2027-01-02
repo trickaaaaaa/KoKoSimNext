@@ -35,7 +35,7 @@ public sealed class DisplayFoulBallTests
     public void EveryFoulInRealGames_FliesOutOfTheDuelView_AndStaysOutOfTheRecords()
     {
         var (fouls, ctx) = Fouls(20);
-        var made = 0;
+        int made = 0, net = 0;
         foreach (var p in fouls)
         {
             var play = PitchTokenFactory.From(p, ctx, false, false, false).FoulFlight;
@@ -44,8 +44,9 @@ public sealed class DisplayFoulBallTests
             made++;
 
             Assert.Null(p.FoulChase);
-            Assert.Equal(FoulViewKind.None, play!.FoulView);   // 守備ビューへ移らない
-            Assert.Empty(play.Judgements);
+            // 守備ビューへ移るのは、バックネットに直接当たる球だけ（issue #3675）
+            if (play!.FoulView == FoulViewKind.Backstop) net++;
+            else { Assert.Equal(FoulViewKind.None, play.FoulView); Assert.Empty(play.Judgements); }
             Assert.DoesNotContain(play.Moves.Values, m => m.Count > 0);   // 追う野手を作らない
 
             // 打った瞬間から動き、ファウルの向きへ、画面の外まで届く（横か後ろへ5m以上、または頭より上へ）。
@@ -58,6 +59,7 @@ public sealed class DisplayFoulBallTests
             Assert.True(side > 5.0 || end.Y < -5.0 || top > 4.0, $"打った所の近くに残る ({end.X:F1},{end.Y:F1}) 高さ{top:F1}");
         }
         Assert.True(made > fouls.Length / 2, $"打球を持たないファウルが {made}/{fouls.Length} しかない（前提の確認）");
+        Assert.InRange(net, 1, made / 10);
     }
 
     [Fact]

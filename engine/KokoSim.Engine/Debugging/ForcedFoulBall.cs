@@ -24,6 +24,10 @@ public static class ForcedFoulBall
             ForcedOutcome.HighFoul => new BattedBall { ExitVelocityMps = 33.0, LaunchAngleDeg = 62.0, BearingDeg = 135.0 },
             // 鋭いライナー性のファウル（一塁側のファウルグラウンドへ低く速く）
             ForcedOutcome.LinerFoul => new BattedBall { ExitVelocityMps = 40.0, LaunchAngleDeg = 8.0, BearingDeg = 55.0 },
+            ForcedOutcome.LineFoulThird => new BattedBall { ExitVelocityMps = 38.0, LaunchAngleDeg = -1.5, BearingDeg = -46.6 },
+            ForcedOutcome.LineFoulFirst => new BattedBall { ExitVelocityMps = 34.0, LaunchAngleDeg = -2.0, BearingDeg = 47.5 },
+            ForcedOutcome.LineFoulFly => new BattedBall { ExitVelocityMps = 37.0, LaunchAngleDeg = 24.0, BearingDeg = -47.5 },
+            ForcedOutcome.BackstopFoul => new BattedBall { ExitVelocityMps = 23.0, LaunchAngleDeg = 23.0, BearingDeg = 172.0 },
             _ => null,
         };
 

@@ -854,7 +854,8 @@ namespace KokoSim.Unity.Match
             // 追いつけず立ち止まった野手が本塁（≈カメラの向き）へフォールバックし、打球を見送るはずの
             // 瞬間にこちらを向いてしまう不自然さの対策（issue fence-camera-zoom-and-outfielder-facing）
             else if (want < 0 && TryFacingLiveBall(t, cur.Pos, out pending)) targetYaw = pending;
-            if (st.Started && StepRunYaw(pos, t, st.Yaw, targetYaw, yawRate * Mathf.Max(0f, dt), out float stepRunYaw)) st.Yaw = stepRunYaw;
+            if (LookBackYaw(pos, t, out float lookBack)) st.Yaw = lookBack;   // 真後ろのファウルで振り向く捕手（issue #3675）
+            else if (st.Started && StepRunYaw(pos, t, st.Yaw, targetYaw, yawRate * Mathf.Max(0f, dt), out float stepRunYaw)) st.Yaw = stepRunYaw;
             else st.Yaw = st.Started
                 ? Mathf.MoveTowardsAngle(st.Yaw, targetYaw, yawRate * Mathf.Max(0f, dt))
                 : targetYaw;
@@ -6919,6 +6920,7 @@ namespace KokoSim.Unity.Match
         /// </summary>
         private static PlaybackPlay StripPostResolutionReturnMoves(PlaybackPlay play)
         {
+            if (play.FoulView is KokoSim.Engine.Match.Fielding.FoulViewKind.LineFoul or KokoSim.Engine.Match.Fielding.FoulViewKind.Backstop) return play;   // ファウルは、判定のあとの動きも見せる（issue #3675）
             if (play.Moves == null || play.Moves.Count == 0) return play;
             // エラー出塁（issue #439）は決着（ResAt=処理時刻）の後もプレーが続く＝こぼれ球・逸れた球を
             // 追いかけて拾うレッグ（T0 >= ResAt）が本編なので剥がさない。「決着後レッグ＝退屈な定位置復帰」
@@ -7042,7 +7044,7 @@ namespace KokoSim.Unity.Match
             PlanCaromWatch(play);              // ⚠ 捕球の後（捕る野手と時刻を捕球の予定表から引く）
             BuildFieldThrowPlan(play);         // ⚠ 捕球の後（投げ始めの下限に「その野手の捕球時刻」を使う）
             BuildFieldTagPlan(play);           // ⚠ 捕球の後（タッチする野手を捕球の予定表から引く。issue #489）
-            BuildBaseCallPlan(play);           // 塁審のアウト／セーフの演技（issue #1595）
+            EndFoulGesture(); BuildBaseCallPlan(play);           // 塁審のアウト／セーフの演技（issue #1595）
             BuildInfieldFlyCall(play);         // インフィールドフライの宣告（issue #3531）
             PlanSlideStop(play);               // ⚠ 捕球・送球の後（予定表から引く）。内野手の逆シングルのスライディング捕球（design-18 §4.5-㊵）
             PlanGloveReach();                  // ⚠ 滑り込みの後。届かない内野手が、走りながらグラブを出す
@@ -7101,6 +7103,7 @@ namespace KokoSim.Unity.Match
             if (_batter?.Go != null) _batter.Go.SetActive(false);
             LayBatOnGround(play);
             PlanStealCamera(play);
+            PlanBackstop(play);            // バックネットに当たるファウル（issue #3675）
             SetRunnerCastForPlay(play);
             _runnerMaxPosErr = _runnerMaxSpeed = 0f;
             _runnerHeadMin = float.MaxValue;
@@ -7181,7 +7184,7 @@ namespace KokoSim.Unity.Match
             if (_woArmed) EndWalkoffScene();
             if (_fieldPlay == null) return;
             _fieldPlay = null;
-            _fieldPlan = null; EndStealCamera();
+            _fieldPlan = null; EndStealCamera(); EndBackstop(); EndFoulGesture();
             EndRunningThrowOverlay();
             if (_rt.Active && FielderActor(_rt.Who) is { } rtDone) rtDone.LoopCarry = false;
             if (_step.Active && FielderActor(_step.Who) is { } stepped) stepped.LoopCarry = false;
@@ -7328,7 +7331,7 @@ namespace KokoSim.Unity.Match
             float dt = t - _fieldT;
             _fieldT = t;
             UndoStepTakeBall(); UndoReachFeet();
-            UndoPivotSnapArms(); UndoPivotFeet();
+            UndoPivotSnapArms(); UndoPivotFeet(); UndoLookBack();
             UndoPoseBlend(); UndoGloveReach(); UndoSlideStop();   // 前のコマで足したつなぎを外す（下の処理は、つなぎの無い元の姿勢だけを見る）
             UndoStepThrowPose();
             // サヨナラの場面（issue #1176）: 集まり始める時刻に達したら場面へ。以降は場面の時計で進む（Tick）
@@ -7346,6 +7349,7 @@ namespace KokoSim.Unity.Match
             // 発進は最後（捕る・投げる・タッチが同じ野手に入っていたらそちらが勝つ）
             FireDueStarts(t);
             FireDueBaseCalls(t);
+            FieldFoulGesture(t);
 
             // 守備9人（投手・捕手を含む）。位置は engine の真値、足と向きは Unity が合わせる
             foreach (var pos in AllFieldPositions)
@@ -7378,6 +7382,7 @@ namespace KokoSim.Unity.Match
             PoseInfieldFlyCall(t);   // 塁審がインフィールドフライを宣告する
             ApplyPoseBlend(t);   // 収録の切り替わりをつなぐ。フェンスの離しと球はこの後＝描かれている体で見る
             FixReachFeet(t);     // 走りながらグラブを出す内野手: 潜った足を地面の上へ
+            PoseLookBack(t);     // 真後ろのファウルで振り向く捕手の、足の踏み替えと顔
             PosePivotFeet(t);    // 併殺で二塁に入った野手: ベースの足と、踏み出す足
             PosePivotSnapArms(t);   // 併殺で二塁に入った野手: 持ち替えてすぐトップを作る腕
             StepTakeBall(t);     // 二塁を踏みながら投げる野手が、グラブから球をつかむ手
@@ -7434,6 +7439,7 @@ namespace KokoSim.Unity.Match
             ApplyFieldCamera(t, dt);
             ApplyHomePlayCamera(t);
             ApplyStealCamera(t);
+            ApplyBackstopView(t);
             // 撮影専用（issue #859 の確認）: 守備ビューのカメラを固定する。null の間は何もしない
             if (FieldCameraOverrideForCapture is { } co) FramePreview(co.Pos, co.Look, co.FrameH);
             // びっくりマーク（issue #439 ②）はカメラを動かした後＝このフレームの視点へ正対させる

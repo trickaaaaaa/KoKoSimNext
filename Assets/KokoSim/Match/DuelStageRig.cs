@@ -1279,7 +1279,7 @@ namespace KokoSim.Unity.Match
 
             /// <summary>
             /// 待機ループ中だけ水平位置を <see cref="BasePos"/> へ毎コマ戻す（収録の水平ドリフト対策・#291）。
-            /// 打者だけ true。旧実装は StepActor 内の `a == _batter` identity 判定だったが、
+            /// 打者と球審だけ true。旧実装は StepActor 内の `a == _batter` identity 判定だったが、
             /// 守備・走者を同じ StepActor で回すためフラグへ移した。
             /// </summary>
             public bool RebaseXZWhileIdle;
@@ -1449,6 +1449,7 @@ namespace KokoSim.Unity.Match
             _umpire = SpawnActor(body, umpClip, new Vector3(cal0.UmpireX, 0f, cal0.UmpireZ), 0f,
                 UniformPalette.Umpire, 0f, layer, umpireBody: true);
             _umpire.IdleClip = umpClip;
+            _umpire.RebaseXZWhileIdle = true;   // 身ぶりの収録から構えへ替わると、構えが1周するまで約35cm 横にずれて立っていた（issue #3675）
 
             // 結果分岐の一発物（§7-2第2弾）。素の向きは打者系/捕手系とも+Z（RunFacingProbe実測の規約どおり）。
             // 空振り/ミートとも自作打撃クリップの同じスイング区間を使う（収録が1本なので分岐を持てない）。
@@ -2551,7 +2552,7 @@ namespace KokoSim.Unity.Match
             SetActorXZ(_catcher, CatcherBaseX, _cal.CatcherZ);
             _catcherResidual = Vector2.zero;
             if (_catcher != null && _catcher.IdleClip != null) SetActorClip(_catcher, _catcher.IdleClip, 0f, _catcher.IdleEndAt);
-            _umpireCallCountdown = -1f;
+            _umpireCallCountdown = _fgIn = -1f;
             ResetPitcherSweat();   // 前の球の汗を持ち越さない（issue #1178）
             PendingResultHoldSeconds = 0f;   // 打席をまたいで前の球の据え置き延長を引き継がない（issue #533）
             _catchCountdown = -1f;
@@ -3063,7 +3064,7 @@ namespace KokoSim.Unity.Match
             AimBunt(isBuntAttempt || _batterBunting, outcome, batterSwung);
             _batAimsBall = outcome == DuelPitchOutcome.InPlayContact
                 || outcome == DuelPitchOutcome.FoulContact;
-            _umpireCallCountdown = -1f;
+            _umpireCallCountdown = _fgIn = -1f;
             _swingCountdown = -1f;   // 振らない結果は前球のスイング予約を持ち越さない
             PendingResultHoldSeconds = 0f;
             // 見逃し三振（issue #533）: 専用クリップが揃っている・この球が実際に見逃し三振の球である
@@ -4116,7 +4117,7 @@ namespace KokoSim.Unity.Match
             PwStop();   // 本塁打を振り返っている途中なら畳む（issue #3471）
             RtnStop();
             _cutCountdown = -1f;
-            _umpireCallCountdown = -1f;
+            _umpireCallCountdown = _fgIn = -1f;
             _catchCountdown = -1f;        // 終局後に発火すると止めた姿勢が別のクリップへ変わる
             _passedBallCountdown = -1f;
             _swingCountdown = -1f;
@@ -4311,6 +4312,7 @@ namespace KokoSim.Unity.Match
                 }
             }
 
+            StepFoulGesture(deltaTime);
             TickBunt(deltaTime);   // バントで球が着いたあとの動き（issue #3535）
 
             // セーフティバントの構え直し（リリースの直前。issue #1658）
@@ -4443,6 +4445,7 @@ namespace KokoSim.Unity.Match
                     PwAfter();   // 本塁打を振り返る足腰・顔（issue #3471）
                 }
                 RtnAfter(true);             // 返球のつなぎ・足・球（issue #3296）
+                OpenFoulHands();   // ファウルの身ぶりの手の形（issue #3675）
                 HbAfter(true, deltaTime);   // 死球の場面の骨の補正（issue #3306）。AlignBat の後＝バットも上書きする
                 TurnBatterArmRoll();        // 手のひねりを前腕の補助の骨へ分ける。手の向きが決まった後
                 TurnSleeves(_batter); TurnSleeves(_pitcher); TurnSleeves(_catcher);   // 腕を直し終えた向きに、袖の付け根を合わせる
@@ -4925,6 +4928,7 @@ namespace KokoSim.Unity.Match
                 DrawStrikeZone();
                 DrawBatTrail();
                 DrawBattedTrail();
+                DrawBackstopOverlay();
                 DrawRattledFx();
                 return;
             }
@@ -4933,6 +4937,7 @@ namespace KokoSim.Unity.Match
             DrawStrikeZone();   // ポスタライズの**後**。前に置くと薄さが量子化に潰される（下の説明）
             DrawBatTrail();     // 打球の残像より**先**＝接触の瞬間は打球の線を上に出したい
             DrawBattedTrail();
+            DrawBackstopOverlay();   // バックネットに当たるファウルの網と球（issue #3675）
             DrawRattledFx();    // 動揺の渦巻き・汗（issue #1178）。頭の上なので打球の線とは重ならない
         }
 

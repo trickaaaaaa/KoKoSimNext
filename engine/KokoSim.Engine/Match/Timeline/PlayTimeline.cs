@@ -54,6 +54,12 @@ public sealed record BallSegment
     public double LaunchHeightM { get; init; }
 
     /// <summary>
+    /// 滞空の終わりの高さ[m]（<see cref="BallSegmentKind.Flight"/> のみ・表示専用・issue #3675）。網や壁に当たって止まる打球と、
+    /// そこから落ちる球に使う。弧は重力どおり（<see cref="ApexHeightM"/> は見ない）。null なら従来どおり地面で終わる。
+    /// </summary>
+    public double? EndHeightM { get; init; }
+
+    /// <summary>
     /// 滞空（<see cref="BallSegmentKind.Flight"/>）が必ず通る点（issue #743・本塁打だけ）。区間の水平距離に
     /// 対する割合 <see cref="PassFraction"/>（0〜1）の位置で高さ <see cref="PassHeightM"/> を通る。
     /// 本塁打の柵上の高さ（判定に使った値）を絵の弧にも通すためのもの。null なら従来の対称な放物線。
@@ -420,6 +426,9 @@ public sealed record PlayTimeline
     /// 対決ビューのままにせず守備ビューで見せる。ファウル以外は常に None。
     /// </summary>
     public Fielding.FoulViewKind FoulView { get; init; }
+
+    /// <summary>ファウルがバックネットに当たった時刻と点と高さ[m]（表示専用・issue #3675）。当たらなければ null。</summary>
+    public (double T, TimelinePoint At, double HeightM)? BackstopHit { get; init; }
 
     public IReadOnlyList<BallSegment> Ball { get; init; } = System.Array.Empty<BallSegment>();
     public IReadOnlyList<FielderMove> Moves { get; init; } = System.Array.Empty<FielderMove>();
